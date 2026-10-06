@@ -45,6 +45,9 @@ final class CityScreen implements Disposable {
     private static final int[] COMMERCE = {66, 4, 25, 24};
     private static final int[] SHIELD = {132, 9, 16, 18};
     private static final int[] FOOD = {192, 8, 20, 19};
+    /** Пустые места в ящиках щитов и еды: бледные щит и хлеб. */
+    private static final int[] EMPTY_SHIELD = {256, 10, 15, 16};
+    private static final int[] EMPTY_FOOD = {285, 9, 19, 17};
     /** Кнопка производства: место в рамке; в листе три состояния по {@link #BUTTON_W} в ряд. */
     private static final int BUTTON_X = 904;
     private static final int BUTTON_Y = 512;
@@ -238,11 +241,6 @@ final class CityScreen implements Disposable {
         batch.draw(background.get(), originX, originY, WIDTH * scale, HEIGHT * scale);
         batch.end();
 
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-        shapes.setColor(CELL);
-        cells(shapes, FOOD_BOX_X, FOOD_BOX_Y, FOOD_BOX_W, foodColumns, foodBox);
-        cells(shapes, SHIELD_BOX_X, SHIELD_BOX_Y, SHIELD_BOX_W, shieldColumns, cost);
-        shapes.end();
         // Полоска цвета владельца под именем города.
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(ownerColor);
@@ -297,7 +295,7 @@ final class CityScreen implements Disposable {
         String growth = surplus > 0 ? "Growth in " + turns((foodBox - foodStock + surplus - 1) / surplus)
                 : surplus < 0 ? "Starvation!" : "No growth";
         small(batch, growth, 776, 560, 124, Align.center, surplus < 0 ? Color.FIREBRICK : INK);
-        fill(batch, FOOD, foodStock, FOOD_BOX_X, FOOD_BOX_Y, FOOD_BOX_W, foodColumns, foodBox);
+        fill(batch, FOOD, EMPTY_FOOD, foodStock, FOOD_BOX_X, FOOD_BOX_Y, FOOD_BOX_W, foodColumns, foodBox);
 
         // Торговля: казна, наука, роскошь. Науки и роскоши пока нет — вся торговля идёт в казну.
         small(batch, "COMMERCE   " + commerce + " per turn", 294, 615, 300, Align.left, INK);
@@ -334,7 +332,8 @@ final class CityScreen implements Disposable {
             boolean waits = left == 1 && map.unitTypes().get(build).populationCost() >= population;
             small(batch, left < 0 ? "No shields" : waits ? "Needs citizens" : "Complete in " + turns(left),
                     900, 611, 124, Align.center, INK);
-            fill(batch, SHIELD, shieldStock, SHIELD_BOX_X, SHIELD_BOX_Y, SHIELD_BOX_W, shieldColumns, cost);
+            fill(batch, SHIELD, EMPTY_SHIELD, shieldStock, SHIELD_BOX_X, SHIELD_BOX_Y, SHIELD_BOX_W, shieldColumns,
+                    cost);
         }
         batch.end();
 
@@ -398,22 +397,18 @@ final class CityScreen implements Disposable {
         batch.end();
     }
 
-    /** Сетка ящика: {@code count} клеток по {@code columns} в ряд; вызывать внутри {@code shapes.begin(Line)}. */
-    private void cells(ShapeRenderer shapes, float x, float yFromTop, float width, int columns, int count) {
-        float cell = width / columns;
-        for (int i = 0; i < count; i++) {
-            shapes.rect(sx(x + i % columns * cell), sy(yFromTop + (i / columns + 1) * cell), cell * scale, cell * scale);
-        }
-    }
-
-    /** Заполняет первые клетки ящика значками: по одному на единицу запаса, не больше размера ящика. */
-    private void fill(SpriteBatch batch, int[] source, int stock, float x, float yFromTop, float width,
+    /**
+     * Ящик из {@code count} мест по {@code columns} в ряд: первые {@code stock} заняты значком,
+     * остальные — его бледным «пустым» двойником из того же листа, как в оригинале.
+     */
+    private void fill(SpriteBatch batch, int[] full, int[] empty, int stock, float x, float yFromTop, float width,
                       int columns, int count) {
         float cell = width / columns;
-        float height = cell - 2;
-        float iconWidth = height * source[2] / source[3];
-        for (int i = 0; i < Math.min(stock, count); i++) {
-            icon(batch, source, x + i % columns * cell + (cell - iconWidth) / 2, yFromTop + i / columns * cell + 1, height);
+        float height = cell - 1;
+        for (int i = 0; i < count; i++) {
+            int[] source = i < stock ? full : empty;
+            float iconWidth = height * source[2] / source[3];
+            icon(batch, source, x + i % columns * cell + (cell - iconWidth) / 2, yFromTop + i / columns * cell, height);
         }
     }
 
