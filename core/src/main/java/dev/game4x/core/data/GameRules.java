@@ -19,6 +19,11 @@ package dev.game4x.core.data;
  * @param growthFoodMetropolis то же для мегаполиса
  * @param workRadius          на сколько шагов от города лежат клетки, которые он может обрабатывать
  *                            (без дальних угловых — «толстый крест»)
+ * @param riverDefensePercent прибавка к защите, когда нападают через реку
+ * @param townDefensePercent  прибавка к защите юнита в посёлке
+ * @param cityDefensePercent  то же в городе
+ * @param metropolisDefensePercent то же в мегаполисе
+ * @param healPerTurn         сколько очков здоровья возвращает юниту ход, проведённый на месте
  */
 public record GameRules(
         int foodPerCitizen,
@@ -34,8 +39,23 @@ public record GameRules(
         int growthFoodTown,
         int growthFoodCity,
         int growthFoodMetropolis,
-        int workRadius
+        int workRadius,
+        int riverDefensePercent,
+        int townDefensePercent,
+        int cityDefensePercent,
+        int metropolisDefensePercent,
+        int healPerTurn
 ) {
+    /** Правила без боевых прибавок и без лечения: для расчётов, где бой не важен. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, 0, 0, 0, 0, 0);
+    }
+
     public GameRules {
         if (townMaxSize <= 0 || cityMaxSize < townMaxSize) {
             throw new IllegalArgumentException("City size levels must grow: " + townMaxSize + ", " + cityMaxSize);

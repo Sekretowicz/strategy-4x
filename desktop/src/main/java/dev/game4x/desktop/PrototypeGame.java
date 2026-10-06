@@ -19,6 +19,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
@@ -29,6 +30,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SplittableRandom;
 import java.util.zip.Deflater;
 
 /**
@@ -53,7 +55,9 @@ import java.util.zip.Deflater;
  *       {@code s4x.wrapY} (true/false), {@code s4x.continents}, {@code s4x.land}, {@code s4x.islands},
  *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}; {@code s4x.found=x,y;x,y} — основать
  *       города на этих клетках; затем по порядку {@code s4x.turns=N} — закончить N ходов,
- *       {@code s4x.select=x,y} и {@code s4x.move=x,y} — щелчки по этим клеткам в режиме игры,
+ *       {@code s4x.place=игрок:тип:x,y;...} — поставить юнитов, {@code s4x.select=x,y} и
+ *       {@code s4x.move=x,y} — щелчки по этим клеткам в режиме игры (щелчок по врагу — нападение;
+ *       кубики боя — {@code s4x.combatseed}); со снимком в консоль печатаются стартовые клетки,
  *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита
  *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
  *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства, {@code s4x.hills}, {@code s4x.mountains},
@@ -100,6 +104,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3RiverRenderer> civ3Rivers = Optional.empty();
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private Pathfinder.Scratch pathScratch;
+    /** Кубики боя: на каждой карте начинают с одного и того же зерна ({@code s4x.combatseed}). */
+    private SplittableRandom combatRandom = new SplittableRandom(1);
     private TilePos hovered;
     /** Путь выбранного юнита до клетки под курсором: номера клеток, первая — где он стоит. */
     private int[] path = new int[0];
@@ -221,6 +227,28 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'P' -> cityScreen.openChooser(openCity);
                 default -> {
                 }
+            }
+        }
+        // s4x.place=игрок:тип:x,y;... — поставить юнитов (игроки с нуля).
+        for (String place : System.getProperty("s4x.place", "").split(";")) {
+            String[] parts = place.trim().split(":");
+            if (parts.length != 3) {
+                continue;
+            }
+            String[] xy = parts[2].split(",");
+            int tile = grid.indexOf(Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
+            for (int type = 0; tile != GridTopology.NO_TILE && type < world.unitTypes().size(); type++) {
+                if (world.unitTypes().get(type).id().equals(parts[1])) {
+                    world.addUnit(type, Integer.parseInt(parts[0]), tile);
+                    refresh();
+                    break;
+                }
+            }
+        }
+        if (System.getProperty("s4x.screenshot") != null) {
+            for (int player = 0; player < map.startCount(); player++) {
+                int start = map.startTile(player);
+                System.out.println("start " + player + ": " + grid.x(start) + "," + grid.y(start));
             }
         }
         Integer selectAt = tileProperty("s4x.select");
@@ -379,6 +407,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
+        combatRandom = new SplittableRandom(Long.getLong("s4x.combatseed", 1L));
         selectedUnit = World.NONE;
         openCity = World.NONE;
         unitTypeToPlace = Math.max(0, unitType(shown, "warrior", false));
@@ -935,8 +964,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit)) {
             var def = map.unitDef(selectedUnit);
             lines.add(def.id() + "  " + def.attack() + "." + def.defense() + "." + def.moves());
-            lines.add((russian ? "Ход: " : "Moves: ") + map.unitMoves(selectedUnit) + " / " + def.moves());
-            lines.add(map.terrainAt(map.unitTile(selectedUnit)).name());
+            lines.add("Moves " + map.unitMoves(selectedUnit) + "/" + def.moves() + "   HP "
+                    + map.unitHitPoints(selectedUnit) + "/" + def.hitPoints());
+            // Над соседним врагом — шансы нападения, иначе рельеф под юнитом.
+            double chance = hovered == null ? -1 : CombatRules.winChance(world, selectedUnit, grid.indexOf(hovered));
+            lines.add(chance >= 0 ? "Attack: " + Math.round(100 * chance) + "% to win"
+                    : map.terrainAt(map.unitTile(selectedUnit)).name());
         } else {
             lines.add(switch (mode) {
                 case PLAY -> russian ? "Юнит не выбран" : "No unit selected";
@@ -1073,13 +1106,17 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void moveSelected(int tile) {
         boolean russian = panel.isRussian();
         int unit = selectedUnit;
+        if (CombatRules.hasEnemy(world, world.unitOwner(unit), tile)) {
+            attackWithSelected(tile);
+            return;
+        }
         int steps = UnitRules.moveToward(world, unit, tile, pathfinder, pathScratch);
         if (steps == 0) {
             UnitRules.Move verdict = UnitRules.canStand(world, unit, tile);
             panel.showError(world.unitMoves(unit) <= 0
                     ? (russian ? "У юнита в этом ходу не осталось очков движения" : "The unit has no movement left")
                     : verdict == UnitRules.Move.TERRAIN ? (russian ? "Этот юнит туда не ходит" : "This unit cannot go there")
-                    : verdict == UnitRules.Move.FOREIGN ? (russian ? "Там чужие: боя пока нет" : "Foreign units there: no combat yet")
+                    : verdict == UnitRules.Move.FOREIGN ? (russian ? "Этот юнит не может войти в чужой город" : "This unit cannot enter an enemy city")
                     : (russian ? "Туда нет пути" : "No path there"));
             return;
         }
@@ -1089,6 +1126,39 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Сходил — как в Civ3, выбор переходит к следующему юниту, которому есть чем ходить.
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
         }
+    }
+
+    /** Выбранный юнит нападает на клетку с врагом; итог боя — строкой в панели. */
+    private void attackWithSelected(int tile) {
+        int unit = selectedUnit;
+        CombatRules.Attack verdict = CombatRules.canAttack(world, unit, tile);
+        if (verdict != CombatRules.Attack.OK) {
+            panel.showError(switch (verdict) {
+                case NOT_ADJACENT -> "Move next to the enemy to attack";
+                case NO_MOVES -> "The unit has no movement left";
+                case CANNOT_ATTACK -> "This unit cannot attack";
+                case TERRAIN -> "This unit cannot attack there";
+                default -> "Nothing to attack there";
+            });
+            return;
+        }
+        String attacker = Civ3UnitRenderer.displayName(world.unitDef(unit).id());
+        int defender = CombatRules.defender(world, unit, tile);
+        String defended = Civ3UnitRenderer.displayName(world.unitDef(defender).id());
+        int chance = (int) Math.round(100 * CombatRules.winChance(world, unit, tile));
+        CombatRules.attack(world, unit, tile, combatRandom);
+        boolean won = world.unitExists(unit);
+        String result = won
+                ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
+                        + world.unitDef(unit).hitPoints() + " HP left, odds were " + chance + "%)"
+                : attacker + " was lost attacking " + defended + " (odds were " + chance + "%)";
+        refresh();
+        if (won) {
+            panel.showNote(result);
+        } else {
+            panel.showError(result);
+        }
+        selectedUnit = won && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
     private void foundCityWithSelected() {

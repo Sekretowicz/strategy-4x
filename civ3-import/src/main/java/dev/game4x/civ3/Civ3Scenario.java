@@ -45,6 +45,12 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
+    /** Прибавки к защите в стандартных правилах Civ3 — на случай файла без раздела правил. */
+    private static final int DEFAULT_RIVER_DEFENSE = 25;
+    private static final int DEFAULT_CITY_DEFENSE = 50;
+    private static final int DEFAULT_METROPOLIS_DEFENSE = 100;
+    /** В Civ3 юнит, простоявший ход на месте, возвращает одно очко здоровья; в файле этого числа нет. */
+    private static final int HEAL_PER_TURN = 1;
 
     /**
      * Числа правил, которые в Civ3 зашиты в саму игру, а не записаны в файл: города не вплотную,
@@ -152,6 +158,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         int foodPerCitizen = DEFAULT_FOOD_PER_CITIZEN;
         int townMaxSize = DEFAULT_TOWN_MAX_SIZE;
         int cityMaxSize = DEFAULT_CITY_MAX_SIZE;
+        int riverDefense = DEFAULT_RIVER_DEFENSE;
+        int townDefense = 0;
+        int cityDefense = DEFAULT_CITY_DEFENSE;
+        int metropolisDefense = DEFAULT_METROPOLIS_DEFENSE;
         List<BiqFile.Record> rules = biq.section("RULE");
         if (!rules.isEmpty()) {
             BiqFile.Record rule = rules.get(0);
@@ -160,10 +170,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             foodPerCitizen = rule.int32(numbers + 96);
             townMaxSize = rule.int32(numbers + 144);
             cityMaxSize = rule.int32(numbers + 148);
+            riverDefense = rule.int32(numbers + 100);
+            townDefense = rule.int32(numbers + 132);
+            cityDefense = rule.int32(numbers + 136);
+            metropolisDefense = rule.int32(numbers + 140);
         }
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
                 CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
-                GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS);
+                GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS,
+                riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN);
     }
 
     /**

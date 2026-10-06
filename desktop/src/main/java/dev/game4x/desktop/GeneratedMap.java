@@ -48,7 +48,7 @@ final class GeneratedMap {
                 new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
         this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
-        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2));
+        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1));
     }
 
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */

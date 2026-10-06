@@ -8,8 +8,8 @@ import dev.game4x.core.world.WorldMap;
 
 /**
  * Правила юнитов: куда юнит может шагнуть, сколько это стоит, как он основывает город, и что
- * происходит в конце хода. Боя пока нет, поэтому на клетку с чужими юнитами или чужим городом
- * зайти нельзя.
+ * происходит в конце хода. На клетку с чужими юнитами зайти нельзя — на неё нападают
+ * ({@link CombatRules}); чужой город без защитников сухопутный боевой юнит занимает, просто войдя.
  *
  * <p>Проверки — чистые функции от состояния мира; мир меняют {@link #move}, {@link #moveToward},
  * {@link #foundCity} и {@link #endTurn}, вызывать их можно только последовательно.
@@ -41,7 +41,7 @@ public final class UnitRules {
         NO_MOVES,
         /** Рельеф не для этого юнита: вода для сухопутного, суша для корабля, непроходимое. */
         TERRAIN,
-        /** На клетке чужие юниты или чужой город. */
+        /** На клетке чужие юниты или чужой город, который этот юнит занять не может. */
         FOREIGN
     }
 
@@ -50,14 +50,15 @@ public final class UnitRules {
 
     /**
      * Может ли юнит вообще стоять на клетке, без оглядки на расстояние и очки движения.
-     * Корабль может зайти в свой город на берегу.
+     * Корабль может зайти в свой город на берегу. Чужой город без юнитов открыт для того, кто
+     * способен его занять, см. {@link #canCapture}.
      */
     public static Move canStand(World world, int unit, int tile) {
         WorldMap map = world.map();
         UnitDef def = world.unitDef(unit);
         int owner = world.unitOwner(unit);
         int city = world.cityAt(tile);
-        if (city != World.NONE && world.cityOwner(city) != owner) {
+        if (city != World.NONE && world.cityOwner(city) != owner && !canCapture(world, unit, tile)) {
             return Move.FOREIGN;
         }
         if (!def.tags().contains(TAG_AIR)) {
@@ -72,6 +73,18 @@ public final class UnitRules {
             return Move.FOREIGN;
         }
         return Move.OK;
+    }
+
+    /**
+     * Может ли юнит занять город на клетке: город чужой, юнитов в нём нет, а сам юнит —
+     * сухопутный и умеет нападать.
+     */
+    public static boolean canCapture(World world, int unit, int tile) {
+        int city = world.cityAt(tile);
+        UnitDef def = world.unitDef(unit);
+        return city != World.NONE && world.cityOwner(city) != world.unitOwner(unit)
+                && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
+                && !def.tags().contains(TAG_SEA) && !def.tags().contains(TAG_AIR);
     }
 
     /** Может ли юнит прямо сейчас шагнуть на соседнюю клетку. */
@@ -90,13 +103,17 @@ public final class UnitRules {
 
     /**
      * Шаг на соседнюю клетку. Стоит столько очков движения, сколько стоит вход на клетку; если
-     * очков осталось меньше, шаг всё равно делается и забирает остаток — как в Civ3.
+     * очков осталось меньше, шаг всё равно делается и забирает остаток — как в Civ3. Шаг в чужой
+     * город без защитников занимает его.
      *
      * @return {@link Move#OK}, если юнит шагнул; иначе причина отказа, и ничего не меняется
      */
     public static Move move(World world, int unit, int tile) {
         Move verdict = canMove(world, unit, tile);
         if (verdict == Move.OK) {
+            if (canCapture(world, unit, tile)) {
+                CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
+            }
             world.setUnitTile(unit, tile);
             world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - stepCost(world, unit, tile)));
         }
@@ -187,8 +204,8 @@ public final class UnitRules {
     }
 
     /**
-     * Конец хода для всего мира: города растут или голодают и строят, юниты получают очки
-     * движения на следующий ход. Пока все игроки ходят одновременно, отдельных очередей нет.
+     * Конец хода для всего мира: города растут или голодают и строят, юниты лечатся и получают
+     * очки движения на следующий ход. Пока все игроки ходят одновременно, отдельных очередей нет.
      */
     public static void endTurn(World world) {
         for (int city = 0; city < world.cityCount(); city++) {
@@ -196,7 +213,13 @@ public final class UnitRules {
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {
-                world.setUnitMoves(unit, world.unitDef(unit).moves());
+                UnitDef def = world.unitDef(unit);
+                // Юнит, простоявший весь ход на месте, лечится.
+                if (world.unitMoves(unit) == def.moves() && world.unitHitPoints(unit) < def.hitPoints()) {
+                    world.setUnitHitPoints(unit,
+                            Math.min(def.hitPoints(), world.unitHitPoints(unit) + world.rules().healPerTurn()));
+                }
+                world.setUnitMoves(unit, def.moves());
             }
         }
         world.advanceTurn();

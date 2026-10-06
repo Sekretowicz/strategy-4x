@@ -300,6 +300,10 @@ public final class World {
         link(unit, tile);
     }
 
+    public void setUnitHitPoints(int unit, int hitPoints) {
+        unitHitPoints[unit] = (short) hitPoints;
+    }
+
     public void setUnitMoves(int unit, int moves) {
         unitMoves[unit] = (short) moves;
     }
@@ -391,6 +395,25 @@ public final class World {
     /** Отмечает, какой город обрабатывает клетку; {@link #NONE} — никакой. */
     public void setTileWorker(int tile, int city) {
         tileWorker[tile] = (short) city;
+    }
+
+    /** Передаёт город другому игроку вместе с клетками его территории. Столицей он быть перестаёт. */
+    public void setCityOwner(int city, int owner) {
+        cityOwner[city] = (byte) owner;
+        cityCapital[city >>> 6] &= ~(1L << city);
+        for (int tile = 0; tile < tileBorderCity.length; tile++) {
+            if (tileBorderCity[tile] == city) {
+                tileOwner[tile] = (byte) owner;
+            }
+        }
+    }
+
+    public void setCapital(int city, boolean capital) {
+        if (capital) {
+            cityCapital[city >>> 6] |= 1L << city;
+        } else {
+            cityCapital[city >>> 6] &= ~(1L << city);
+        }
     }
 
     public void setCityPopulation(int city, int population) {

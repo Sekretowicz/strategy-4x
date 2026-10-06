@@ -27,6 +27,8 @@ final class Civ3UnitRenderer implements Disposable {
     private static final float DRAWN = 44;
     private static final float BASE_W = 46;
     private static final float BASE_H = 24;
+    /** Высота одного деления полоски здоровья. */
+    private static final float HP_STEP = 7;
 
     private final Optional<Texture> texture;
     private final IsoProjection iso;
@@ -87,6 +89,23 @@ final class Civ3UnitRenderer implements Disposable {
             float light = map.unitMoves(unit) > 0 ? 1f : 0.55f;
             shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
             shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
+            // Полоска здоровья слева от юнита, как в Civ3: деление на очко, цвет — по доле уцелевшего.
+            int full = map.unitDef(unit).hitPoints();
+            int left = map.unitHitPoints(unit);
+            float barX = cx - BASE_W / 2 - 7;
+            float barY = cy - 2;
+            shapes.setColor(0, 0, 0, 0.8f);
+            shapes.rect(barX - 1, barY - 1, 6, full * HP_STEP + 1);
+            if (left * 3 > full * 2) {
+                shapes.setColor(0.2f, 0.85f, 0.2f, 1);
+            } else if (left * 3 > full) {
+                shapes.setColor(0.95f, 0.85f, 0.15f, 1);
+            } else {
+                shapes.setColor(0.9f, 0.2f, 0.15f, 1);
+            }
+            for (int point = 0; point < left; point++) {
+                shapes.rect(barX, barY + point * HP_STEP, 4, HP_STEP - 1);
+            }
         }
     }
 

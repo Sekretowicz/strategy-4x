@@ -251,6 +251,35 @@ public final class CityRules {
         };
     }
 
+    /**
+     * Город переходит к другому игроку: с территорией, жителями и запасом еды. Накопленные щиты
+     * пропадают, строить он начинает заново. Если это была столица, столицей прежнего владельца
+     * становится самый старый из оставшихся у него городов.
+     */
+    public static void capture(World world, int city, int newOwner) {
+        int oldOwner = world.cityOwner(city);
+        boolean wasCapital = world.isCapital(city);
+        world.setCityOwner(city, newOwner);
+        world.setCityShieldStock(city, 0);
+        world.setCityBuild(city, defaultProduction(world, city));
+        // Соседние города прежнего владельца теряют клетки, ушедшие вместе с городом.
+        int tiles = world.map().grid().tileCount();
+        for (int tile = 0; tile < tiles; tile++) {
+            int worker = world.tileWorker(tile);
+            if (world.tileBorderCity(tile) == city && worker != World.NONE && worker != city) {
+                world.setTileWorker(tile, World.NONE);
+                assignWorkers(world, worker);
+            }
+        }
+        assignWorkers(world, city);
+        for (int other = 0; wasCapital && other < world.cityCount(); other++) {
+            if (world.cityOwner(other) == oldOwner) {
+                world.setCapital(other, true);
+                break;
+            }
+        }
+    }
+
     // ---- Производство
 
     /** Может ли город строить юнита такого типа. */
