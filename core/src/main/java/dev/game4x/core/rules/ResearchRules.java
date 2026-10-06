@@ -94,9 +94,20 @@ public final class ResearchRules {
         return true;
     }
 
-    /** Игрок меняет долю торговли, идущую в науку; она укладывается в 0..100 процентов. */
+    /**
+     * Игрок меняет долю торговли, идущую в науку. Наука и развлечения вместе не больше всей
+     * торговли: доля укладывается в то, что осталось от развлечений.
+     */
     public static void setScienceRate(World world, int player, int percent) {
-        world.setPlayerScienceRate(player, Math.max(0, Math.min(100, percent)));
+        world.setPlayerScienceRate(player, Math.max(0, Math.min(100 - world.playerLuxuryRate(player), percent)));
+    }
+
+    /**
+     * Игрок меняет долю торговли, идущую на развлечения; она укладывается в то, что осталось от
+     * науки. Пока довольства жителей в игре нет, эти деньги ничего не дают.
+     */
+    public static void setLuxuryRate(World world, int player, int percent) {
+        world.setPlayerLuxuryRate(player, Math.max(0, Math.min(100 - world.playerScienceRate(player), percent)));
     }
 
     /**

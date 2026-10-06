@@ -71,6 +71,9 @@ public final class MapSnapshot {
     private final short[] techTurns;
     private final int[] techCosts;
     private final int[] playerBeakers;
+    /** По два числа на игрока: доля развлечений и сколько торговли на них уходит за ход. */
+    private final int[] playerLuxury;
+    private final int[] cityLuxury;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     private final List<UnitDef> unitTypes;
@@ -100,6 +103,7 @@ public final class MapSnapshot {
         this.techTurns = new short[playerCount * techs.size()];
         this.techCosts = new int[techs.size()];
         this.playerBeakers = new int[playerCount];
+        this.playerLuxury = new int[playerCount * 2];
         for (int tech = 0; tech < techs.size(); tech++) {
             techCosts[tech] = ResearchRules.cost(world, tech);
         }
@@ -109,6 +113,7 @@ public final class MapSnapshot {
             playerLeader[player] = world.playerCiv(player) == null ? "" : world.playerCiv(player).leader();
             int research = world.playerResearch(player);
             playerBeakers[player] = world.playerBeakers(player);
+            playerLuxury[player * 2] = world.playerLuxuryRate(player);
             playerState[player * 6] = world.playerGold(player);
             playerState[player * 6 + 1] = ResearchRules.income(world, player);
             playerState[player * 6 + 2] = ResearchRules.science(world, player);
@@ -171,6 +176,7 @@ public final class MapSnapshot {
         this.cityYield = new int[cities * 3];
         this.cityGrowth = new int[cities * 3];
         this.cityMoney = new int[cities * 2];
+        this.cityLuxury = new int[cities];
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
         this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
@@ -198,6 +204,8 @@ public final class MapSnapshot {
             cityYield[city * 3] = CityRules.cityFood(world, city);
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
+            cityLuxury[city] = CityRules.cityLuxury(world, city);
+            playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
             cityGrowth[city * 3] = world.cityFoodStock(city);
@@ -367,6 +375,21 @@ public final class MapSnapshot {
 
     public int cityCommerce(int city) {
         return cityYield[city * 3 + 2];
+    }
+
+    /** Торговля города, уходящая на развлечения. */
+    public int cityLuxury(int city) {
+        return cityLuxury[city];
+    }
+
+    /** Доля торговли игрока, идущая на развлечения, в процентах. */
+    public int playerLuxuryRate(int player) {
+        return playerLuxury[player * 2];
+    }
+
+    /** Сколько торговли игрока уходит на развлечения за ход. */
+    public int playerLuxury(int player) {
+        return playerLuxury[player * 2 + 1];
     }
 
     /** Колбы города за ход. */

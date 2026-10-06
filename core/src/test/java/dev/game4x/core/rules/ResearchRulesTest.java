@@ -131,6 +131,29 @@ class ResearchRulesTest {
     }
 
     @Test
+    void scienceAndLuxuryShareCommerce() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), null);
+
+        ResearchRules.setLuxuryRate(world, 0, 30);
+        assertThat(world.playerLuxuryRate(0)).isEqualTo(30);
+        // Науке осталось не больше семидесяти процентов, развлечениям — не больше того, что не взяла наука.
+        ResearchRules.setScienceRate(world, 0, 90);
+        assertThat(world.playerScienceRate(0)).isEqualTo(70);
+        ResearchRules.setLuxuryRate(world, 0, 100);
+        assertThat(world.playerLuxuryRate(0)).isEqualTo(30);
+
+        // Торговля 6: наука 4, развлечения 1, казне остаток.
+        assertThat(CityRules.cityScience(world, city)).isEqualTo(4);
+        assertThat(CityRules.cityLuxury(world, city)).isEqualTo(1);
+        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(1);
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.playerLuxuryRate(0)).isEqualTo(30);
+        assertThat(snapshot.playerLuxury(0)).isEqualTo(1);
+        assertThat(snapshot.cityLuxury(city)).isEqualTo(1);
+    }
+
+    @Test
     void researchIsNeitherFasterThanMinimumNorSlowerThanMaximum() {
         World world = world();
         CityRules.found(world, 0, at(10, 10), null);

@@ -19,6 +19,8 @@ public final class Civ3Install {
     private static final String[] EXPANSION_DIRS = {"Conquests", "civ3PTW", ""};
 
     private final Path root;
+    /** Каталог графики сценария: в нём ищут прежде всего остального. {@code null} — сценария нет. */
+    private Path scenario;
 
     private Civ3Install(Path root) {
         this.root = root;
@@ -47,17 +49,46 @@ public final class Civ3Install {
         return root;
     }
 
+    /**
+     * Подключает графику сценария: у сценариев Conquests свой каталог (например
+     * {@code Conquests/Conquests/WWII in the Pacific}), и его файлы перекрывают общие. Каталог
+     * ищется по имени файла сценария без номера и пометки «MP» в начале; не нашёлся — ничего не меняется.
+     */
+    public void useScenario(Path biqFile) {
+        String name = biqFile.getFileName().toString().replaceFirst("(?i)[.]biq$", "")
+                .replaceFirst("^[0-9]+ +", "").replaceFirst("^MP +", "");
+        for (String parent : new String[] {"Conquests/Conquests", "Conquests/Scenarios"}) {
+            Path folder = root.resolve(parent).resolve(name);
+            if (Files.isDirectory(folder)) {
+                scenario = folder;
+                return;
+            }
+        }
+    }
+
+    /** Каталоги, в которых игра ищет файл, по порядку: сценарий, Conquests, Play the World, базовая игра. */
+    public java.util.List<Path> searchRoots() {
+        java.util.List<Path> roots = new java.util.ArrayList<>();
+        if (scenario != null) {
+            roots.add(scenario);
+        }
+        for (String expansion : EXPANSION_DIRS) {
+            roots.add(root.resolve(expansion));
+        }
+        return roots;
+    }
+
     public Optional<RgbaImage> terrainSheet(Civ3TerrainSheet sheet) {
         return art("Art/Terrain/" + sheet.fileName());
     }
 
     /**
      * Картинка по пути внутри установки, например {@code Art/Terrain/xhills.pcx}. Как и сама игра,
-     * ищет сначала в Conquests, затем в Play the World, затем в базовой игре.
+     * ищет сначала в каталоге сценария, затем в Conquests, в Play the World и в базовой игре.
      */
     public Optional<RgbaImage> art(String relativePath) {
-        for (String expansion : EXPANSION_DIRS) {
-            Path file = root.resolve(expansion).resolve(relativePath);
+        for (Path from : searchRoots()) {
+            Path file = from.resolve(relativePath);
             if (Files.isRegularFile(file)) {
                 return Optional.of(Civ3Palette.toRgba(PcxReader.read(file)));
             }

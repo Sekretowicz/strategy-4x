@@ -84,7 +84,7 @@ final class Civ3UnitSprites implements Disposable {
             for (String word : unitId.split("_")) {
                 name.append(name.isEmpty() ? "" : " ").append(word);
             }
-            art.put(unitId, civ3.flatMap(install -> Civ3UnitArt.find(install.root(), name.toString())).orElse(null));
+            art.put(unitId, civ3.flatMap(install -> Civ3UnitArt.find(install.searchRoots(), name.toString())).orElse(null));
         }
         return art.get(unitId);
     }

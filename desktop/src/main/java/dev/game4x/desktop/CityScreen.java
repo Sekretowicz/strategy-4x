@@ -304,9 +304,13 @@ final class CityScreen implements Disposable {
         int rate = map.playerScienceRate(map.cityOwner(city));
         rowFromRight(batch, COMMERCE, taxes, 292, 680, 626, 20, 14);
         rowFromRight(batch, COMMERCE, science, 292, 680, 657, 20, 14);
-        small(batch, taxes + " (" + (100 - rate) + "%)", 722, 630, 80, Align.left, INK);
+        small(batch, taxes + " (" + (100 - rate - map.playerLuxuryRate(map.cityOwner(city))) + "%)", 722, 630, 80,
+                Align.left, INK);
         small(batch, science + " (" + rate + "%)", 722, 661, 80, Align.left, INK);
-        small(batch, "0 (0%)", 722, 693, 80, Align.left, FAINT_INK);
+        int luxury = map.cityLuxury(city);
+        int luxuryRate = map.playerLuxuryRate(map.cityOwner(city));
+        rowFromRight(batch, COMMERCE, luxury, 292, 680, 688, 20, 14);
+        small(batch, luxury + " (" + luxuryRate + "%)", 722, 693, 80, Align.left, INK);
         icon(batch, SCIENCE, 694, 655, 24);
         icon(batch, LUXURY, 694, 687, 24);
         icon(batch, COMMERCE, 690, 624, 22);

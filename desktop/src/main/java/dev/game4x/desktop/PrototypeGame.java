@@ -192,6 +192,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void create() {
         civ3 = findCiv3();
+        // Графика сценария подключается до того, как кто-нибудь начнёт читать картинки.
+        if (!"generated".equals(System.getProperty("s4x.map"))) {
+            scenarioFile(System.getProperty("s4x.biq", DEFAULT_SCENARIO))
+                    .ifPresent(file -> civ3.ifPresent(install -> install.useScenario(file)));
+        }
         generatedMaps = new GeneratedMap(civ3);
         panel = new GeneratorPanel();
         cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
@@ -357,6 +362,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
+                if (advisors.kind() != AdvisorScreen.NONE) {
+                    // У советника колесо листает список городов.
+                    advisors.scroll((int) Math.signum(amountY), map, activePlayer);
+                    return true;
+                }
                 if (cityScreenOpen()) {
                     return true; // на экране города масштаб карты закреплён
                 }
@@ -578,14 +588,28 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) advisors.shiftEra(-1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) advisors.shiftEra(1);
         advisors.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        if (!leftJustDown) {
-            // Ползунок науки можно тянуть: пока кнопка зажата на дорожке, доля идёт за мышью.
-            float sliderX = advisors.sliderTrack(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
-            if (Gdx.input.isButtonPressed(Input.Buttons.LEFT) && sliderX >= 0
-                    && (int) sliderX != world.playerScienceRate(activePlayer)) {
-                ResearchRules.setScienceRate(world, activePlayer, (int) sliderX);
-                refresh();
+        // Ползунки науки и развлечений: щелчок по дорожке, «−» или «+»; зажатой мышью ручку можно тянуть.
+        if (Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+            for (int slider = 0; slider < 2; slider++) {
+                boolean science = slider == AdvisorScreen.SCIENCE_SLIDER;
+                int current = science ? world.playerScienceRate(activePlayer) : world.playerLuxuryRate(activePlayer);
+                int value = advisors.sliderValue(slider, Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight(),
+                        current, !leftJustDown);
+                if (value < 0) {
+                    continue;
+                }
+                if (value != current) {
+                    if (science) {
+                        ResearchRules.setScienceRate(world, activePlayer, value);
+                    } else {
+                        ResearchRules.setLuxuryRate(world, activePlayer, value);
+                    }
+                    refresh();
+                }
+                return;
             }
+        }
+        if (!leftJustDown) {
             return;
         }
         int action = advisors.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight(), map, activePlayer);
@@ -605,10 +629,6 @@ public final class PrototypeGame extends ApplicationAdapter {
             case AdvisorScreen.ACT_RESEARCH -> {
                 sounds.ui(SoundPlayer.CLICK);
                 ResearchRules.setResearch(world, activePlayer, value);
-                refresh();
-            }
-            case AdvisorScreen.ACT_RATE -> {
-                ResearchRules.setScienceRate(world, activePlayer, value);
                 refresh();
             }
             default -> {

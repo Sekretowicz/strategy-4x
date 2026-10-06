@@ -48,12 +48,11 @@ final class AdvisorScreen implements Disposable {
     private static final int SURPRISED = 3;
     private static final String[] ERAS = {"Ancient Times", "Middle Ages", "Industrial Ages", "Modern Times"};
 
-    /** Что значит щелчок: ничего, закрыть, открыть город, изучать технологию, сменить долю науки. */
+    /** Что значит щелчок: ничего, закрыть, открыть город, изучать технологию. */
     static final int ACT_NONE = 0;
     static final int ACT_CLOSE = 1;
     static final int ACT_CITY = 2;
     static final int ACT_RESEARCH = 3;
-    static final int ACT_RATE = 4;
 
     private static final int WIDTH = 1024;
     private static final int HEIGHT = 768;
@@ -83,10 +82,23 @@ final class AdvisorScreen implements Disposable {
     private static final int ROW_Y = 282;
     private static final int ROW_H = 45;
     private static final int ROWS = 9;
-    /** Ползунок науки: дорожка и её высота на экране. */
+    /**
+     * Ползунки внутреннего советника — наука и развлечения. Дорожки нарисованы на фоне: по X от
+     * {@link #SLIDER_X} на {@link #SLIDER_W}, по Y — {@link #SLIDER_TRACK_Y}. Под дорожкой науки и
+     * над дорожкой развлечений — «−» слева и «+» справа из {@code domestic_plusminus.pcx}.
+     */
+    static final int SCIENCE_SLIDER = 0;
+    static final int LUXURY_SLIDER = 1;
     private static final int SLIDER_X = 566;
-    private static final int SLIDER_W = 196;
-    private static final int SLIDER_Y = 92;
+    private static final int SLIDER_W = 190;
+    private static final int[] SLIDER_TRACK_Y = {101, 146};
+    private static final int MINUS_X = 563;
+    private static final int PLUS_X = 735;
+    private static final int[] MINUS_Y = {116, 130};
+    private static final int[] PLUS_Y = {112, 126};
+    private static final int SIGN_W = 11;
+    private static final int MINUS_H = 5;
+    private static final int PLUS_H = 12;
     /** Рамка технологии в листе: ширина, высота, шаг столбцов состояний и строка по эпохе. */
     private static final int BOX_W = 160;
     private static final int BOX_H = 70;
@@ -120,6 +132,7 @@ final class AdvisorScreen implements Disposable {
     private final Optional<Texture> nav;
     private final Optional<Texture> icons;
     private final Optional<Texture> tabs;
+    private final Optional<Texture> signs;
     private final Optional<Texture> speech;
     private final Optional<Texture> heads;
     private final Optional<Texture>[] portraits;
@@ -128,6 +141,8 @@ final class AdvisorScreen implements Disposable {
     private Map<String, int[]> techPositions = Map.of();
 
     private int kind = NONE;
+    /** На сколько строк прокручен список городов внутреннего советника. */
+    private int scroll;
     /** Эпоха, дерево которой показывает научный экран. */
     private int era;
     private int actionValue;
@@ -154,6 +169,7 @@ final class AdvisorScreen implements Disposable {
         nav = load(civ3, "Art/Tech Chooser/scienceNAV.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
         tabs = load(civ3, "Art/SmallHeads/advisor_tab.pcx");
+        signs = load(civ3, "Art/Advisors/domestic_plusminus.pcx");
         speech = load(civ3, "Art/Advisors/dialogbox.pcx");
         heads = load(civ3, "Art/SmallHeads/popHeads.pcx");
         portraits = new Optional[PORTRAITS.length];
@@ -179,6 +195,7 @@ final class AdvisorScreen implements Disposable {
     /** Открывает советника; научный встаёт на эпоху технологии, которую игрок изучает или может изучать. */
     void open(int advisor, MapSnapshot map, int player) {
         kind = advisor;
+        scroll = 0;
         if (advisor == SCIENCE && player < map.playerCount()) {
             int tech = map.playerResearch(player);
             for (int other = 0; tech == MapSnapshot.NONE && other < map.techs().size(); other++) {
@@ -256,35 +273,43 @@ final class AdvisorScreen implements Disposable {
         return MapSnapshot.NONE;
     }
 
+    /** Знак ползунка под точкой фона: -1 — «−», 1 — «+», 0 — ни тот ни другой. Зона щелчка шире самой картинки. */
+    private static int signAt(int slider, float fx, float fy) {
+        if (inside(fx, fy, MINUS_X - 4, MINUS_Y[slider] - 5, SIGN_W + 8, MINUS_H + 10)) {
+            return -1;
+        }
+        return inside(fx, fy, PLUS_X - 4, PLUS_Y[slider] - 2, SIGN_W + 8, PLUS_H + 4) ? 1 : 0;
+    }
+
     /**
-     * Доля науки, на которую указывает точка экрана на ползунке внутреннего советника, десятками
-     * процентов; -1 — точка не на ползунке. Ползунок можно и щёлкать, и тянуть, а щелчок по «-» и
-     * «+» под дорожкой сдвигает его на десять.
+     * Новое значение ползунка, на которое указывает точка экрана: щелчок по дорожке ставит ручку
+     * под курсор, по «−» и «+» — сдвигает на десять. Доли идут десятками процентов, как в оригинале.
+     *
+     * @param slider    {@link #SCIENCE_SLIDER} или {@link #LUXURY_SLIDER}
+     * @param current   нынешнее значение
+     * @param trackOnly смотреть только дорожку: так ручку тянут зажатой мышью
+     * @return значение 0..100 или -1, если точка не на ползунке
      */
-    int scienceRateAt(int x, int yDown, int screenHeight, int current) {
+    int sliderValue(int slider, int x, int yDown, int screenHeight, int current, boolean trackOnly) {
         if (kind != DOMESTIC) {
             return -1;
         }
         float fx = frameX(x);
         float fy = frameY(yDown, screenHeight);
-        if (inside(fx, fy, SLIDER_X - 8, SLIDER_Y - 10, SLIDER_W + 16, 30)) {
+        if (inside(fx, fy, SLIDER_X - 10, SLIDER_TRACK_Y[slider] - 8, SLIDER_W + 20, 16)) {
             return Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10;
         }
-        if (inside(fx, fy, SLIDER_X - 8, SLIDER_Y + 20, 20, 18)) {
-            return Math.max(0, current - 10);
-        }
-        if (inside(fx, fy, SLIDER_X + SLIDER_W - 30, SLIDER_Y + 20, 20, 18)) {
-            return Math.min(100, current + 10);
-        }
-        return -1;
+        int sign = trackOnly ? 0 : signAt(slider, fx, fy);
+        return sign == 0 ? -1 : Math.max(0, Math.min(100, current + sign * 10));
     }
 
-    /** Доля науки под точкой экрана на самой дорожке ползунка (без «-» и «+»); -1 — мимо дорожки. */
-    float sliderTrack(int x, int yDown, int screenHeight) {
-        float fx = frameX(x);
-        float fy = frameY(yDown, screenHeight);
-        return kind == DOMESTIC && inside(fx, fy, SLIDER_X - 8, SLIDER_Y - 10, SLIDER_W + 16, 30)
-                ? Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10 : -1;
+    /** Прокручивает список городов внутреннего советника на {@code rows} строк. */
+    void scroll(int rows, MapSnapshot map, int player) {
+        int cities = 0;
+        for (int city = 0; city < map.cityCount(); city++) {
+            cities += map.cityOwner(city) == player ? 1 : 0;
+        }
+        scroll = Math.max(0, Math.min(Math.max(0, cities - ROWS), scroll + rows));
     }
 
     /**
@@ -305,13 +330,9 @@ final class AdvisorScreen implements Disposable {
             }
         }
         if (kind == DOMESTIC) {
-            int rate = scienceRateAt(x, yDown, screenHeight, map.playerScienceRate(player));
-            if (rate >= 0) {
-                actionValue = rate;
-                return ACT_RATE;
-            }
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
-            int city = fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972 ? cityInRow(map, player, row) : MapSnapshot.NONE;
+            int city = fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972 ? cityInRow(map, player, row + scroll)
+                    : MapSnapshot.NONE;
             if (city != MapSnapshot.NONE) {
                 actionValue = city;
                 return ACT_CITY;
@@ -376,7 +397,7 @@ final class AdvisorScreen implements Disposable {
         }
         drawAdvisor(batch, map, player);
         switch (kind) {
-            case DOMESTIC -> drawDomestic(batch, map, player, units);
+            case DOMESTIC -> drawDomestic(batch, map, player, units, fx, fy);
             case TRADE -> drawTrade(batch, map, player);
             case MILITARY -> drawMilitary(batch, map, player, units);
             case FOREIGN -> drawForeign(batch, map, player);
@@ -387,13 +408,10 @@ final class AdvisorScreen implements Disposable {
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         if (kind == DOMESTIC) {
-            // Ручка ползунка науки и подсветка строки города под курсором.
-            float knob = SLIDER_X + SLIDER_W * map.playerScienceRate(player) / 100f;
-            // Заполненная часть дорожки науки; сами ручки — значки, их рисует drawDomestic.
-            shapes.setColor(PURPLE_INK.r, PURPLE_INK.g, PURPLE_INK.b, 0.35f);
-            shapes.rect(sx(SLIDER_X), sy(SLIDER_Y + 11), (knob - SLIDER_X) * scale, 4 * scale);
+            // Подсветка строки города под курсором.
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
-            if (fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972 && cityInRow(map, player, row) != MapSnapshot.NONE) {
+            if (fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972
+                    && cityInRow(map, player, row + scroll) != MapSnapshot.NONE) {
                 shapes.setColor(ROW_HOVER);
                 shapes.rect(sx(78), sy(ROW_Y + (row + 1) * ROW_H - 2), 892 * scale, (ROW_H - 2) * scale);
             }
@@ -470,7 +488,8 @@ final class AdvisorScreen implements Disposable {
         smallFont.setColor(Color.WHITE);
     }
 
-    private void drawDomestic(SpriteBatch batch, MapSnapshot map, int player, Civ3UnitRenderer units) {
+    private void drawDomestic(SpriteBatch batch, MapSnapshot map, int player, Civ3UnitRenderer units, float fx,
+                              float fy) {
         int rate = map.playerScienceRate(player);
         int income = map.playerIncome(player) + map.playerScience(player);
         // Как в оригинале: доход — вся торговля городов, наука — первая из трат.
@@ -479,21 +498,35 @@ final class AdvisorScreen implements Disposable {
             text(smallFont, batch, sources[line], 80, 98 + line * 16, 128, Align.right, INK);
         }
         text(smallFont, batch, "Income: " + income, 250, 106, 120, Align.left, GREEN_INK);
-        String[] costs = {"-" + map.playerScience(player) + ": Science", "-0: Entertainment", "-0: Corruption",
-                "-0: Maintenance", "-0: Unit costs", "-0: To other civs"};
+        int luxury = map.playerLuxury(player);
+        String[] costs = {"-" + map.playerScience(player) + ": Science", "-" + luxury + ": Entertainment",
+                "-0: Corruption", "-0: Maintenance", "-0: Unit costs", "-0: To other civs"};
         for (int line = 0; line < costs.length; line++) {
             text(smallFont, batch, costs[line], 384, 90 + line * 16, 160, Align.left, INK);
         }
-        text(smallFont, batch, "Expenses: " + map.playerScience(player), 250, 154, 120, Align.left, HOT_INK);
+        text(smallFont, batch, "Expenses: " + (map.playerScience(player) + luxury), 250, 154, 120, Align.left, HOT_INK);
         text(smallFont, batch, "Treasury: " + map.playerGold(player) + " Gold", 92, 197, 148, Align.left, FAINT_INK);
         text(smallFont, batch, "Net Gain:+" + map.playerIncome(player), 250, 197, 110, Align.left, INK);
-        // Ручки ползунков: колба — наука, лицо — развлечения (их в игре пока нет, ручка стоит на нуле).
-        icon(batch, FLASK, SLIDER_X + SLIDER_W * rate / 100f - 7, SLIDER_Y - 6, 26);
-        icon(batch, FACE, SLIDER_X - 7, SLIDER_Y + 44, 16);
-        text(smallFont, batch, "-", SLIDER_X - 2, SLIDER_Y + 22, 12, Align.left, FAINT_INK);
-        text(smallFont, batch, "+", SLIDER_X + SLIDER_W - 24, SLIDER_Y + 22, 12, Align.left, FAINT_INK);
-        text(smallFont, batch, rate + "%", 764, 95, 30, Align.center, INK);
-        text(smallFont, batch, "0%", 764, 140, 30, Align.center, INK);
+        // Ползунки: ручка-колба на дорожке науки, ручка-лицо на дорожке развлечений, проценты — в
+        // рамках справа, «−» и «+» — между дорожками.
+        int[] rates = {rate, map.playerLuxuryRate(player)};
+        for (int slider = 0; slider < 2; slider++) {
+            int at = slider;
+            int sign = signAt(slider, fx, fy);
+            signs.ifPresent(texture -> {
+                batch.draw(texture, sx(MINUS_X), sy(MINUS_Y[at] + MINUS_H), SIGN_W * scale, MINUS_H * scale,
+                        1 + (sign < 0 ? 12 : 0), 2, SIGN_W, MINUS_H, false, false);
+                batch.draw(texture, sx(PLUS_X), sy(PLUS_Y[at] + PLUS_H), SIGN_W * scale, PLUS_H * scale,
+                        1 + (sign > 0 ? 12 : 0), 9, SIGN_W, PLUS_H, false, false);
+            });
+            float knob = SLIDER_X + SLIDER_W * rates[slider] / 100f;
+            if (slider == SCIENCE_SLIDER) {
+                icon(batch, FLASK, knob - 7, SLIDER_TRACK_Y[slider] - 17, 26);
+            } else {
+                icon(batch, FACE, knob - 7, SLIDER_TRACK_Y[slider] - 8, 16);
+            }
+            text(smallFont, batch, rates[slider] + "%", 757, SLIDER_TRACK_Y[slider] - 6, 30, Align.center, INK);
+        }
         text(smallFont, batch, "Government", 560, 192, 90, Align.left, INK);
         text(smallFont, batch, "not in the game yet", 658, 192, 140, Align.left, FAINT_INK);
 
@@ -507,8 +540,13 @@ final class AdvisorScreen implements Disposable {
         text(smallFont, batch, "Producing", 870, 256, 100, Align.center, INK);
         int row = 0;
         int more = 0;
+        int skipped = 0;
         for (int city = 0; city < map.cityCount(); city++) {
             if (map.cityOwner(city) != player) {
+                continue;
+            }
+            if (skipped < scroll) {
+                skipped++;
                 continue;
             }
             if (row >= ROWS) {
@@ -549,8 +587,12 @@ final class AdvisorScreen implements Disposable {
         if (row == 0) {
             text(font, batch, "No cities yet", 90, ROW_Y + 14, 400, Align.left, FAINT_INK);
         }
-        if (more > 0) {
-            text(smallFont, batch, "... and " + more + " more", 90, 700, 300, Align.left, FAINT_INK);
+        if (more > 0 || scroll > 0) {
+            // Стрелки прокрутки справа от списка, как полоса прокрутки оригинала; листает и колесо мыши.
+            text(smallFont, batch, scroll > 0 ? "^" : "", 962, ROW_Y + 6, 14, Align.center, INK);
+            text(smallFont, batch, more > 0 ? "v" : "", 962, ROW_Y + ROWS * ROW_H - 18, 14, Align.center, INK);
+            text(smallFont, batch, (scroll + 1) + "-" + (scroll + row) + " of " + (scroll + row + more), 760, 704, 200,
+                    Align.right, FAINT_INK);
         }
     }
 
@@ -727,6 +769,7 @@ final class AdvisorScreen implements Disposable {
         nav.ifPresent(Texture::dispose);
         icons.ifPresent(Texture::dispose);
         tabs.ifPresent(Texture::dispose);
+        signs.ifPresent(Texture::dispose);
         speech.ifPresent(Texture::dispose);
         heads.ifPresent(Texture::dispose);
         for (Optional<Texture> texture : portraits) {

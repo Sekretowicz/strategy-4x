@@ -565,9 +565,14 @@ public final class CityRules {
         return cityCommerce(world, city) * world.playerScienceRate(world.cityOwner(city)) / 100;
     }
 
-    /** Золото города в казну за ход: торговля, не ушедшая в науку. */
+    /** Торговля города, уходящая на развлечения. */
+    public static int cityLuxury(World world, int city) {
+        return cityCommerce(world, city) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
+    }
+
+    /** Золото города в казну за ход: торговля, не ушедшая ни в науку, ни на развлечения. */
     public static int cityTaxes(World world, int city) {
-        return cityCommerce(world, city) - cityScience(world, city);
+        return cityCommerce(world, city) - cityScience(world, city) - cityLuxury(world, city);
     }
 
     /** Сколько еды за ход остаётся городу после того, как жители поели; отрицательное — голод. */

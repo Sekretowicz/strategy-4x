@@ -71,6 +71,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_ROAD_MOVES = 3;
     /** Тип владельца города или юнита в файле: цивилизация (а не игрок сценария). */
     private static final long OWNER_CIVILIZATION = 2;
+    private static final long OWNER_PLAYER = 3;
     /** Наука стандартной игры: на обычной карте единица цены технологии — 24 колбы, срок — от 4 до 50 ходов. */
     private static final int STANDARD_WORLD_SIZE = 2;
     private static final int DEFAULT_TECH_RATE = 240;
@@ -427,14 +428,48 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         for (int i = 0; i < units.size(); i++) {
             unitOwner[i] = ownerIndex(owners, units.get(i).int32(32), units.get(i).int32(40));
         }
-        // Владелец «цивилизация» (тип 2) называет её номером; у прочих цивилизация неизвестна.
+        // Владелец «цивилизация» (тип 2) называет её номером, владелец «игрок» (тип 3) — запись LEAD,
+        // где записаны его цивилизация, начальные технологии и казна. У прочих цивилизация неизвестна.
+        List<BiqFile.Record> leads = biq.section("LEAD");
         List<CivDef> players = new ArrayList<>();
-        for (int player = 0; player < Math.max(owners.size(), map.startCount()); player++) {
+        int count = Math.max(owners.size(), map.startCount());
+        int[] lead = new int[count];
+        for (int player = 0; player < count; player++) {
             long key = player < owners.size() ? owners.get(player) : 0;
-            int civ = (int) key;
-            players.add(key >>> 32 == OWNER_CIVILIZATION && civ >= 0 && civ < civs.size() ? civs.get(civ) : null);
+            int number = (int) key;
+            lead[player] = key >>> 32 == OWNER_PLAYER && number >= 0 && number < leads.size() ? number : -1;
+            int civ = key >>> 32 == OWNER_CIVILIZATION ? number
+                    : lead[player] >= 0 ? leads.get(number).int32(leadNumbers(leads.get(number)) + 16) : -1;
+            players.add(civ >= 0 && civ < civs.size() ? civs.get(civ) : null);
+            // Владельцу-цивилизации запись игрока находится по номеру цивилизации в ней.
+            for (int other = 0; lead[player] < 0 && civ >= 0 && other < leads.size(); other++) {
+                if (leads.get(other).int32(leadNumbers(leads.get(other)) + 16) == civ) {
+                    lead[player] = other;
+                }
+            }
         }
         World world = new World(map, rules, unitTypes, techs, players);
+        for (int player = 0; player < count; player++) {
+            if (lead[player] < 0) {
+                continue;
+            }
+            BiqFile.Record record = leads.get(lead[player]);
+            int techList = 52 + 8 * record.int32(48) + 4;
+            for (int i = 0; i < record.int32(techList); i++) {
+                int tech = record.int32(techList + 4 + 4 * i);
+                if (tech >= 0 && tech < techs.size()) {
+                    world.learn(player, tech);
+                }
+            }
+            // Игрок, начинающий не с первой эпохи, знает все технологии прежних эпох.
+            int startEra = record.int32(leadNumbers(record) + 4);
+            for (int tech = 0; tech < techs.size(); tech++) {
+                if (techs.get(tech).era() < startEra) {
+                    world.learn(player, tech);
+                }
+            }
+            world.setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
+        }
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
             int tail = 34 + 4 * city.int32(30);
@@ -454,6 +489,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
         }
         return world;
+    }
+
+    /**
+     * Где в записи игрока сценария (LEAD) начинаются числа после двух списков переменной длины —
+     * стартовых юнитов и начальных технологий: сложность, эпоха, казна, строй, цивилизация, цвет.
+     */
+    private static int leadNumbers(BiqFile.Record lead) {
+        int techList = 52 + 8 * lead.int32(48) + 4;
+        return techList + 4 + 4 * lead.int32(techList);
     }
 
     /** Номер игрока для владельца из файла: тип владельца (цивилизация или игрок) и его номер там. */

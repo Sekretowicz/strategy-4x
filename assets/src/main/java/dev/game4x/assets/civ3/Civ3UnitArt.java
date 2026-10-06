@@ -72,8 +72,13 @@ public final class Civ3UnitArt {
      * @param name имя каталога, например {@code Warrior} или {@code War Elephant}
      */
     public static Optional<Civ3UnitArt> find(Path root, String name) {
-        for (String expansion : new String[] {"Conquests", "civ3PTW", ""}) {
-            Path units = root.resolve(expansion).resolve("Art").resolve("Units");
+        return find(java.util.List.of(root.resolve("Conquests"), root.resolve("civ3PTW"), root), name);
+    }
+
+    /** То же по готовому списку каталогов поиска, см. {@code Civ3Install.searchRoots()}: так находятся юниты сценария. */
+    public static Optional<Civ3UnitArt> find(java.util.List<Path> roots, String name) {
+        for (Path from : roots) {
+            Path units = from.resolve("Art").resolve("Units");
             Optional<Path> directory = child(units, name, true);
             Optional<Path> ini = directory.flatMap(found -> child(found, name + ".ini", false));
             if (ini.isPresent()) {

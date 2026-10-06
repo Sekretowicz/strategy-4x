@@ -217,6 +217,25 @@ class LocalInstallTest {
     }
 
     @Test
+    void scenarioPlayersAreCivilizationsWithTheirStartingKnowledge() {
+        World world = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq")).world();
+
+        List<String> names = new java.util.ArrayList<>();
+        int knownByFirst = 0;
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (world.playerCiv(player) != null) {
+                names.add(world.playerCiv(player).name());
+            }
+        }
+        for (int tech = 0; tech < world.techs().size(); tech++) {
+            knownByFirst += world.knows(0, tech) ? 1 : 0;
+        }
+        assertThat(names).contains("Japan", "China", "United States");
+        // Война идёт в новейшее время: прежние эпохи игрокам известны целиком.
+        assertThat(knownByFirst).isGreaterThan(20);
+    }
+
+    @Test
     void importsUnitsOfScenario() {
         World world = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq")).world();
 

@@ -42,6 +42,8 @@ public final class World {
     private final int[] playerGold;
     /** Доля торговли игрока, идущая в науку, в процентах. */
     private final byte[] playerScienceRate;
+    /** Доля торговли игрока, идущая на развлечения, в процентах. */
+    private final byte[] playerLuxuryRate;
     /** Технология, которую игрок изучает: номер в {@link #techs} или {@link #NONE}. */
     private final short[] playerResearch;
     /** Колбы, накопленные на изучаемую технологию, и сколько ходов она уже изучается. */
@@ -141,6 +143,7 @@ public final class World {
         this.playerGold = new int[playerCount];
         this.playerScienceRate = new byte[playerCount];
         Arrays.fill(playerScienceRate, (byte) rules.scienceRatePercent());
+        this.playerLuxuryRate = new byte[playerCount];
         this.playerResearch = new short[playerCount];
         Arrays.fill(playerResearch, (short) NONE);
         this.playerBeakers = new int[playerCount];
@@ -244,6 +247,15 @@ public final class World {
 
     public void setPlayerScienceRate(int player, int percent) {
         playerScienceRate[player] = (byte) percent;
+    }
+
+    /** Доля торговли игрока, идущая на развлечения, в процентах. */
+    public int playerLuxuryRate(int player) {
+        return playerLuxuryRate[player];
+    }
+
+    public void setPlayerLuxuryRate(int player, int percent) {
+        playerLuxuryRate[player] = (byte) percent;
     }
 
     /** Технология, которую игрок изучает: номер в {@link #techs()} или {@link #NONE}. */
