@@ -4,6 +4,7 @@ import dev.game4x.core.combat.CombatCalculator;
 import dev.game4x.core.combat.CombatContext;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
@@ -45,6 +46,23 @@ public final class CombatRules {
         public static final int MAX = 64;
         private long attackerWon;
         private int count;
+        private int retreated;
+        private boolean promoted;
+
+        /** Никто не отступал: бой шёл до гибели одного из двоих. */
+        public static final int NOBODY = 0;
+        public static final int ATTACKER = 1;
+        public static final int DEFENDER = 2;
+
+        /** Кто вышел из боя живым, отступив: {@link #NOBODY}, {@link #ATTACKER} или {@link #DEFENDER}. */
+        public int retreated() {
+            return retreated;
+        }
+
+        /** Поднялся ли победитель на следующий уровень опыта. */
+        public boolean promoted() {
+            return promoted;
+        }
 
         /** Сколько раундов длился бой. */
         public int count() {
@@ -133,6 +151,45 @@ public final class CombatRules {
         return percent;
     }
 
+    /** Шанс юнита отступить из боя с этим противником: он есть только у быстрого против медленного. */
+    private static int retreatPercent(World world, int unit, int opponent) {
+        GameRules rules = world.rules();
+        if (rules.experience().isEmpty() || world.unitDef(unit).moves() <= 1 || world.unitDef(opponent).moves() > 1) {
+            return 0;
+        }
+        return rules.experience().get(world.unitLevel(unit)).retreatPercent();
+    }
+
+    /** Клетка за защитником, если смотреть от нападающего: туда он отступает. */
+    private static int tileBehind(World world, int from, int tile) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            if (neighbors[from * directions + d] == tile) {
+                return neighbors[tile * directions + d];
+            }
+        }
+        return GridTopology.NO_TILE;
+    }
+
+    /**
+     * Победитель боя с шансом своего уровня поднимается на следующий и получает очко здоровья.
+     *
+     * @return поднялся ли
+     */
+    private static boolean promote(World world, int unit, RandomGenerator random) {
+        GameRules rules = world.rules();
+        int level = world.unitLevel(unit);
+        if (level + 1 >= rules.experience().size()
+                || random.nextInt(1000) >= rules.experience().get(level).promotionPermille()) {
+            return false;
+        }
+        world.setUnitLevel(unit, level + 1);
+        world.setUnitHitPoints(unit, Math.min(world.unitMaxHitPoints(unit), world.unitHitPoints(unit) + 1));
+        return true;
+    }
+
     private static CombatContext context(World world, int attacker, int defender) {
         return new CombatContext(world.unitDef(attacker), world.unitHitPoints(attacker), 0,
                 world.unitDef(defender), world.unitHitPoints(defender),
@@ -152,7 +209,9 @@ public final class CombatRules {
     }
 
     /**
-     * Нападение. Раунд за раундом один из двоих теряет очко здоровья: нападающий выигрывает раунд
+     * Нападение. Быстрый юнит (ход больше одного) в бою с медленным может отступить, когда
+     * у него осталось одно очко здоровья: тогда оба остаются живы. Победитель, убивший противника,
+     * может подняться на уровень опыта. Раунд за раундом один из двоих теряет очко здоровья: нападающий выигрывает раунд
      * с вероятностью A / (A + D). Проигравший бой исчезает, победитель остаётся с тем здоровьем,
      * что уцелело. Нападение стоит одно очко движения. Если нападающий победил и клетка опустела,
      * он тут же занимает её (а с нею и город, если тот там стоит); когда в стопке остались другие
@@ -175,6 +234,8 @@ public final class CombatRules {
         if (rounds != null) {
             rounds.count = 0;
             rounds.attackerWon = 0;
+            rounds.retreated = Rounds.NOBODY;
+            rounds.promoted = false;
         }
         Attack verdict = canAttack(world, unit, tile);
         if (verdict != Attack.OK) {
@@ -186,10 +247,25 @@ public final class CombatRules {
         double defense = CombatCalculator.defenseStrength(context);
         int attackerHp = world.unitHitPoints(unit);
         int defenderHp = world.unitHitPoints(defender);
-        while (attackerHp > 0 && defenderHp > 0) {
+        int from = world.unitTile(unit);
+        // Быстрый юнит в бою с медленным может отступить вместо того, чтобы потерять последнее очко.
+        // Защитник отступает на клетку позади себя, если начал бой не с одним очком и стоит не в городе.
+        int attackerRetreat = retreatPercent(world, unit, defender);
+        int defenderRetreat = defenderHp > 1 && world.cityAt(tile) == World.NONE
+                ? retreatPercent(world, defender, unit) : 0;
+        int behind = defenderRetreat > 0 ? tileBehind(world, from, tile) : GridTopology.NO_TILE;
+        if (behind == GridTopology.NO_TILE || UnitRules.canStand(world, defender, behind) != UnitRules.Move.OK) {
+            defenderRetreat = 0;
+        }
+        int retreated = Rounds.NOBODY;
+        while (attackerHp > 0 && defenderHp > 0 && retreated == Rounds.NOBODY) {
             // Беззащитный проигрывает каждый раунд, не тратя случайных чисел.
             boolean won = defense <= 0 || random.nextDouble() * (attack + defense) < attack;
-            if (won) {
+            if (won && defenderHp == 1 && defenderRetreat > 0 && random.nextInt(100) < defenderRetreat) {
+                retreated = Rounds.DEFENDER;
+            } else if (!won && attackerHp == 1 && attackerRetreat > 0 && random.nextInt(100) < attackerRetreat) {
+                retreated = Rounds.ATTACKER;
+            } else if (won) {
                 defenderHp--;
             } else {
                 attackerHp--;
@@ -199,9 +275,26 @@ public final class CombatRules {
                 rounds.count++;
             }
         }
-        if (attackerHp > 0) {
-            world.removeUnit(defender);
+        if (rounds != null) {
+            rounds.retreated = retreated;
+        }
+        if (retreated == Rounds.ATTACKER) {
             world.setUnitHitPoints(unit, attackerHp);
+            world.setUnitHitPoints(defender, defenderHp);
+            world.setUnitMoves(unit, world.unitMoves(unit) - 1);
+            return Attack.OK;
+        }
+        if (attackerHp > 0) {
+            if (retreated == Rounds.DEFENDER) {
+                world.setUnitHitPoints(defender, defenderHp);
+                world.setUnitTile(defender, behind);
+            } else {
+                world.removeUnit(defender);
+            }
+            world.setUnitHitPoints(unit, attackerHp);
+            if (retreated == Rounds.NOBODY && promote(world, unit, random) && rounds != null) {
+                rounds.promoted = true;
+            }
             world.setUnitMoves(unit, world.unitMoves(unit) - 1);
             if (world.firstUnitAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
                 if (UnitRules.canCapture(world, unit, tile)) {
@@ -212,6 +305,9 @@ public final class CombatRules {
         } else {
             world.removeUnit(unit);
             world.setUnitHitPoints(defender, defenderHp);
+            if (promote(world, defender, random) && rounds != null) {
+                rounds.promoted = true;
+            }
         }
         return Attack.OK;
     }

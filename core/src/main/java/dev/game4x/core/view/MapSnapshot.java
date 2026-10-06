@@ -59,6 +59,9 @@ public final class MapSnapshot {
     private final byte[] unitOwner;
     private final int[] unitTile;
     private final short[] unitHitPoints;
+    /** По два байта на юнита: полное здоровье и уровень опыта. */
+    private final byte[] unitExperience;
+    private final List<String> experienceNames;
     private final short[] unitMoves;
     private final int[] unitNext;
     private final int[] tileFirstUnit;
@@ -75,6 +78,9 @@ public final class MapSnapshot {
         this.unitOwner = new byte[units];
         this.unitTile = new int[units];
         this.unitHitPoints = new short[units];
+        this.unitExperience = new byte[units * 2];
+        this.experienceNames = world == null ? List.of()
+                : world.rules().experience().stream().map(dev.game4x.core.data.ExperienceLevel::name).toList();
         this.unitMoves = new short[units];
         this.unitNext = new int[units];
         this.tileFirstUnit = new int[map.grid().tileCount()];
@@ -84,6 +90,8 @@ public final class MapSnapshot {
             unitOwner[unit] = (byte) (exists ? world.unitOwner(unit) : NONE);
             unitTile[unit] = exists ? world.unitTile(unit) : NONE;
             unitHitPoints[unit] = (short) (exists ? world.unitHitPoints(unit) : 0);
+            unitExperience[unit * 2] = (byte) (exists ? world.unitMaxHitPoints(unit) : 0);
+            unitExperience[unit * 2 + 1] = (byte) (exists ? world.unitLevel(unit) : 0);
             unitMoves[unit] = (short) (exists ? world.unitMoves(unit) : 0);
             unitNext[unit] = exists ? world.nextUnit(unit) : NONE;
         }
@@ -190,6 +198,16 @@ public final class MapSnapshot {
 
     public int unitTile(int unit) {
         return unitTile[unit];
+    }
+
+    public int unitMaxHitPoints(int unit) {
+        return unitExperience[unit * 2] & 0xFF;
+    }
+
+    /** Название уровня боевого опыта юнита; пустая строка, если опыта в правилах нет. */
+    public String unitLevelName(int unit) {
+        int level = unitExperience[unit * 2 + 1];
+        return level < experienceNames.size() ? experienceNames.get(level) : "";
     }
 
     public int unitHitPoints(int unit) {

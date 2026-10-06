@@ -98,7 +98,7 @@ final class Civ3UnitRenderer implements Disposable {
                 shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
                 shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
             }
-            drawHealth(shapes, cx, cy, map.unitHitPoints(unit), map.unitDef(unit).hitPoints());
+            drawHealth(shapes, cx, cy, map.unitHitPoints(unit), map.unitMaxHitPoints(unit));
         }
     }
 

@@ -3,6 +3,7 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -50,7 +51,9 @@ final class GeneratedMap {
         this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
         this.rangedUnits = rules.map(Civ3Scenario::rangedUnits).orElse(Set.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
-        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1));
+        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
+                List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
+                        new ExperienceLevel("Veteran", 4, 58, 125), new ExperienceLevel("Elite", 5, 66, 0)), 1));
     }
 
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */

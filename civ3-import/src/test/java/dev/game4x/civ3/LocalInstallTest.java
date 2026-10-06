@@ -155,6 +155,11 @@ class LocalInstallTest {
         assertThat(Civ3Scenario.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
         // С начала игры строят тех, кому не нужна технология: поселенец стоит двух жителей.
         assertThat(settler.populationCost()).isEqualTo(2);
+        // Четыре уровня опыта со здоровьем 2, 3, 4, 5; юнит появляется обычным.
+        var gameRules = Civ3Scenario.gameRules(rules);
+        assertThat(gameRules.experience()).extracting(level -> level.hitPoints()).containsExactly(2, 3, 4, 5);
+        assertThat(gameRules.experience().get(gameRules.startExperience()).name()).isEqualTo("Regular");
+        assertThat(gameRules.experience().get(1).retreatPercent()).isBetween(1, 99);
         assertThat(units.stream().filter(u -> u.tags().contains(UnitRules.TAG_BUILDABLE)).map(UnitDef::id))
                 .contains("settler", "worker", "warrior").doesNotContain("horseman", "galley", "tank");
     }

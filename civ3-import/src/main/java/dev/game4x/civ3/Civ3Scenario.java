@@ -1,5 +1,6 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -53,6 +54,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_METROPOLIS_DEFENSE = 100;
     /** В Civ3 юнит, простоявший ход на месте, возвращает одно очко здоровья; в файле этого числа нет. */
     private static final int HEAL_PER_TURN = 1;
+    /** Шансы повышения после победы в тысячных, от низшего уровня; построенный юнит — «обычный», второй уровень. */
+    private static final int[] PROMOTION_PERMILLE = {500, 250, 125};
+    private static final int REGULAR_LEVEL = 1;
 
     /**
      * Числа правил, которые в Civ3 зашиты в саму игру, а не записаны в файл: города не вплотную,
@@ -193,10 +197,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             cityDefense = rule.int32(numbers + 136);
             metropolisDefense = rule.int32(numbers + 140);
         }
+        // Уровни опыта: имя, здоровье и шанс отступления — из файла; шансы повышения в файле не
+        // записаны, в игре они зашиты: 1/2, 1/4, 1/8 от низшего уровня к высшему.
+        List<ExperienceLevel> experience = new ArrayList<>();
+        List<BiqFile.Record> levels = biq.section("EXPR");
+        for (int i = 0; i < levels.size(); i++) {
+            BiqFile.Record level = levels.get(i);
+            experience.add(new ExperienceLevel(level.string(0, 32), level.int32(32), level.int32(36),
+                    i + 1 < levels.size() && i < PROMOTION_PERMILLE.length ? PROMOTION_PERMILLE[i] : 0));
+        }
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
                 CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
                 GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS,
-                riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN);
+                riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN, experience,
+                Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)));
     }
 
     /**

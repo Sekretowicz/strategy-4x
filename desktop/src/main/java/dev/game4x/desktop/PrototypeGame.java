@@ -1040,9 +1040,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         java.util.List<String> lines = new java.util.ArrayList<>();
         if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit)) {
             var def = map.unitDef(selectedUnit);
-            lines.add(def.id() + "  " + def.attack() + "." + def.defense() + "." + def.moves());
+            String level = map.unitLevelName(selectedUnit);
+            lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id()) + "  "
+                    + def.attack() + "." + def.defense() + "." + def.moves());
             lines.add("Moves " + map.unitMoves(selectedUnit) + "/" + def.moves() + "   HP "
-                    + map.unitHitPoints(selectedUnit) + "/" + def.hitPoints());
+                    + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit));
             // Над соседним врагом — шансы нападения, иначе рельеф под юнитом.
             double chance = hovered == null ? -1 : CombatRules.winChance(world, selectedUnit, grid.indexOf(hovered));
             lines.add(chance >= 0 ? "Attack: " + Math.round(100 * chance) + "% to win"
@@ -1296,22 +1298,30 @@ public final class PrototypeGame extends ApplicationAdapter {
         int from = world.unitTile(unit);
         int attackerHp = world.unitHitPoints(unit);
         int defenderHp = world.unitHitPoints(defender);
-        int attackerFullHp = world.unitDef(unit).hitPoints();
-        int defenderFullHp = world.unitDef(defender).hitPoints();
+        int attackerFullHp = world.unitMaxHitPoints(unit);
+        int defenderFullHp = world.unitMaxHitPoints(defender);
         CombatRules.Rounds rounds = new CombatRules.Rounds();
         CombatRules.attack(world, unit, tile, combatRandom, rounds);
-        boolean won = world.unitExists(unit);
+        boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
+        boolean nobodyDied = rounds.retreated() != CombatRules.Rounds.NOBODY;
         animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
-                defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile);
-        String result = won
-                ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
-                        + world.unitDef(unit).hitPoints() + " HP left, odds were " + chance + "%)"
-                : attacker + " was lost attacking " + defended + " (odds were " + chance + "%)";
+                defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile,
+                nobodyDied);
+        int survivor = won ? unit : defender;
+        String promotion = rounds.promoted()
+                ? ", promoted to " + world.rules().experience().get(world.unitLevel(survivor)).name() : "";
+        String result = rounds.retreated() == CombatRules.Rounds.ATTACKER
+                ? attacker + " retreated from " + defended + " (odds were " + chance + "%)"
+                : rounds.retreated() == CombatRules.Rounds.DEFENDER
+                ? defended + " retreated from " + attacker + " (odds were " + chance + "%)"
+                : won ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
+                        + world.unitMaxHitPoints(unit) + " HP left, odds were " + chance + "%" + promotion + ")"
+                : attacker + " was lost attacking " + defended + " (odds were " + chance + "%" + promotion + ")";
         refresh();
         // Итог боя объявляется, когда сцена доиграна: иначе строка выдала бы исход заранее.
         fightResult = result;
         fightWon = won;
-        selectedUnit = won && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
+        selectedUnit = world.unitExists(unit) && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
     private void foundCityWithSelected() {

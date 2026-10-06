@@ -1,5 +1,7 @@
 package dev.game4x.core.data;
 
+import java.util.List;
+
 /**
  * Числа правил игры, не привязанные к типу рельефа или юнита. Пока приходят из импорта Civ3,
  * позже — из data/rules/*.json.
@@ -24,6 +26,8 @@ package dev.game4x.core.data;
  * @param cityDefensePercent  то же в городе
  * @param metropolisDefensePercent то же в мегаполисе
  * @param healPerTurn         сколько очков здоровья возвращает юниту ход, проведённый на месте
+ * @param experience          уровни боевого опыта от низшего к высшему; пустой список — опыта в игре нет
+ * @param startExperience     уровень, с которым юнит появляется на свет: номер в {@code experience}
  */
 public record GameRules(
         int foodPerCitizen,
@@ -44,8 +48,22 @@ public record GameRules(
         int townDefensePercent,
         int cityDefensePercent,
         int metropolisDefensePercent,
-        int healPerTurn
+        int healPerTurn,
+        List<ExperienceLevel> experience,
+        int startExperience
 ) {
+    /** Правила без боевого опыта. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, List.of(), 0);
+    }
+
     /** Правила без боевых прибавок и без лечения: для расчётов, где бой не важен. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -57,6 +75,10 @@ public record GameRules(
     }
 
     public GameRules {
+        experience = List.copyOf(experience);
+        if (!experience.isEmpty() && (startExperience < 0 || startExperience >= experience.size())) {
+            throw new IllegalArgumentException("Unknown start experience level " + startExperience);
+        }
         if (townMaxSize <= 0 || cityMaxSize < townMaxSize) {
             throw new IllegalArgumentException("City size levels must grow: " + townMaxSize + ", " + cityMaxSize);
         }

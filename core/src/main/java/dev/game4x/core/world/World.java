@@ -64,6 +64,8 @@ public final class World {
     private byte[] unitOwner = new byte[16];
     private int[] unitTile = new int[16];
     private short[] unitHitPoints = new short[16];
+    /** Уровень боевого опыта: номер в {@code rules.experience()}. */
+    private byte[] unitLevel = new byte[16];
     /** Сколько очков движения осталось у юнита в этом ходу. */
     private short[] unitMoves = new short[16];
     /** Следующий юнит на той же клетке или {@link #NONE}. */
@@ -233,6 +235,29 @@ public final class World {
         return unitHitPoints[unit];
     }
 
+    /** Уровень боевого опыта юнита: номер в {@code rules().experience()}; без опыта в правилах — ноль. */
+    public int unitLevel(int unit) {
+        return unitLevel[unit];
+    }
+
+    /** Меняет уровень опыта; здоровье не трогает. */
+    public void setUnitLevel(int unit, int level) {
+        unitLevel[unit] = (byte) level;
+    }
+
+    /**
+     * Полное здоровье юнита: у типа записано здоровье юнита стартового уровня, а каждый уровень
+     * опыта выше или ниже сдвигает его на разницу между уровнями.
+     */
+    public int unitMaxHitPoints(int unit) {
+        int base = unitTypes.get(unitType[unit]).hitPoints();
+        if (rules.experience().isEmpty()) {
+            return base;
+        }
+        return Math.max(1, base + rules.experience().get(unitLevel[unit]).hitPoints()
+                - rules.experience().get(rules.startExperience()).hitPoints());
+    }
+
     /** Сколько очков движения осталось у юнита в этом ходу. */
     public int unitMoves(int unit) {
         return unitMoves[unit];
@@ -270,6 +295,7 @@ public final class World {
                 unitOwner = Arrays.copyOf(unitOwner, size);
                 unitTile = Arrays.copyOf(unitTile, size);
                 unitHitPoints = Arrays.copyOf(unitHitPoints, size);
+                unitLevel = Arrays.copyOf(unitLevel, size);
                 unitMoves = Arrays.copyOf(unitMoves, size);
                 unitNext = Arrays.copyOf(unitNext, size);
             }
@@ -278,7 +304,8 @@ public final class World {
         UnitDef def = unitTypes.get(type);
         unitType[unit] = (short) type;
         unitOwner[unit] = (byte) owner;
-        unitHitPoints[unit] = (short) def.hitPoints();
+        unitLevel[unit] = (byte) rules.startExperience();
+        unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
         unitMoves[unit] = (short) def.moves();
         link(unit, tile);
         return unit;

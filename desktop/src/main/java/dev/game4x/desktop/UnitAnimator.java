@@ -61,6 +61,8 @@ final class UnitAnimator {
         boolean melee;
         /** Победив, нападающий занял клетку защитника. */
         boolean advanced;
+        /** Бой кончился отступлением: никто не падает. */
+        boolean nobodyDied;
         /** Здоровье до боя и полное: нападающего и защитника. */
         int hp;
         int fullHp;
@@ -171,10 +173,12 @@ final class UnitAnimator {
      * @param rounds   ход боя по раундам, как его записало ядро
      * @param advanced нападающий победил и занял клетку защитника
      * @param hp       здоровье нападающего до боя, {@code fullHp} — полное; то же для защитника
+     * @param nobodyDied бой кончился отступлением одного из двоих
      */
     void fight(int attacker, String attackerType, int attackerOwner, int attackerTile, int hp, int fullHp,
                int defender, String defenderType, int defenderOwner, int defenderTile, int defenderHp,
-               int defenderFullHp, CombatRules.Rounds rounds, boolean attackerWon, boolean advanced) {
+               int defenderFullHp, CombatRules.Rounds rounds, boolean attackerWon, boolean advanced,
+               boolean nobodyDied) {
         face(attacker, direction(attackerTile, defenderTile));
         face(defender, direction(defenderTile, attackerTile));
         if (sprites.clip(attackerType, Civ3UnitArt.DEFAULT) == null
@@ -206,9 +210,12 @@ final class UnitAnimator {
         float contact = contact(scene);
         scene.approach = scene.melee ? step * contact : 0;
         scene.round = duration(attackerType, Civ3UnitArt.ATTACK);
-        scene.death = duration(attackerWon ? defenderType : attackerType, Civ3UnitArt.DEATH);
-        // Победитель вбегает на опустевшую клетку; рукопашный, которому её занять нельзя, — назад на свою.
-        scene.exit = !attackerWon ? 0 : advanced ? step * (1 - contact) : scene.melee ? step * contact : 0;
+        scene.nobodyDied = nobodyDied;
+        scene.death = nobodyDied ? 0 : duration(attackerWon ? defenderType : attackerType, Civ3UnitArt.DEATH);
+        // Победитель вбегает на опустевшую клетку; рукопашный, которому её занять нельзя или который
+        // отступил, — назад на свою.
+        boolean alive = attackerWon || nobodyDied;
+        scene.exit = !alive ? 0 : advanced ? step * (1 - contact) : scene.melee ? step * contact : 0;
         scenes.add(scene);
     }
 
@@ -299,7 +306,7 @@ final class UnitAnimator {
                         sounds.play(sprites.sound(scene.type, Civ3UnitArt.RUN));
                     } else if (phase >= 1 && phase <= scene.rounds) {
                         sounds.play(sprites.sound(scene.type, Civ3UnitArt.ATTACK));
-                    } else if (phase == scene.rounds + 1) {
+                    } else if (phase == scene.rounds + 1 && !scene.nobodyDied) {
                         sounds.play(sprites.sound(loser, Civ3UnitArt.DEATH));
                         sounds.play(sprites.sound(winner, Civ3UnitArt.VICTORY));
                     }
@@ -402,7 +409,7 @@ final class UnitAnimator {
             } else if (scene.time < fightEnd + scene.death) {
                 clip = sprites.clip(type, wins ? Civ3UnitArt.VICTORY : Civ3UnitArt.DEATH);
                 seconds = scene.time - fightEnd;
-            } else if (!wins) {
+            } else if (!wins && !scene.nobodyDied) {
                 // Победитель уходит с места боя, павший остаётся лежать — последним кадром гибели.
                 clip = sprites.clip(type, Civ3UnitArt.DEATH);
                 seconds = scene.death;

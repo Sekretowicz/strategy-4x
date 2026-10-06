@@ -215,9 +215,10 @@ public final class UnitRules {
             if (world.unitExists(unit)) {
                 UnitDef def = world.unitDef(unit);
                 // Юнит, простоявший весь ход на месте, лечится.
-                if (world.unitMoves(unit) == def.moves() && world.unitHitPoints(unit) < def.hitPoints()) {
+                int full = world.unitMaxHitPoints(unit);
+                if (world.unitMoves(unit) == def.moves() && world.unitHitPoints(unit) < full) {
                     world.setUnitHitPoints(unit,
-                            Math.min(def.hitPoints(), world.unitHitPoints(unit) + world.rules().healPerTurn()));
+                            Math.min(full, world.unitHitPoints(unit) + world.rules().healPerTurn()));
                 }
                 world.setUnitMoves(unit, def.moves());
             }
