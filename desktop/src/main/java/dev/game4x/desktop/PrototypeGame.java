@@ -577,10 +577,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) advisors.shiftEra(-1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) advisors.shiftEra(1);
+        advisors.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (!leftJustDown) {
+            // Ползунок науки можно тянуть: пока кнопка зажата на дорожке, доля идёт за мышью.
+            float sliderX = advisors.sliderTrack(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
+            if (Gdx.input.isButtonPressed(Input.Buttons.LEFT) && sliderX >= 0
+                    && (int) sliderX != world.playerScienceRate(activePlayer)) {
+                ResearchRules.setScienceRate(world, activePlayer, (int) sliderX);
+                refresh();
+            }
             return;
         }
-        advisors.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         int action = advisors.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight(), map, activePlayer);
         int value = advisors.actionValue();
         switch (action) {

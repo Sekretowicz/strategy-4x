@@ -71,8 +71,10 @@ final class AdvisorScreen implements Disposable {
     private static final int PORTRAIT_CELL = 150;
     private static final int PORTRAIT_TOP = 40;
     private static final int PORTRAIT_SHOWN = 108;
-    /** Сколько строк сверху ячейки портрета не видно: голова, как в оригинале, уходит под край экрана. */
-    private static final int PORTRAIT_SKIP = 22;
+    /** Сколько строк сверху ячейки портрета не показывается: над причёской в листе пусто. */
+    private static final int PORTRAIT_SKIP = 2;
+    /** Верх портрета на экране: низ его на несколько точек заходит за рамку с репликой. */
+    private static final int PORTRAIT_Y = 6;
     private static final int SPEECH_X = 801;
     private static final int SPEECH_Y = 106;
     private static final int SPEECH_W = 207;
@@ -105,6 +107,7 @@ final class AdvisorScreen implements Disposable {
     private static final Color GOLD_INK = new Color(0.50f, 0.42f, 0.05f, 1);
     /** Вырезки значков в листе {@code CityIcons.pcx}: x, y, ширина, высота. */
     private static final int[] FLASK = {39, 3, 16, 28};
+    private static final int[] FACE = {382, 9, 13, 15};
     private static final int[] COMMERCE = {66, 4, 25, 24};
     private static final int[] SHIELD = {132, 9, 16, 18};
     private static final int[] FOOD = {192, 8, 20, 19};
@@ -254,6 +257,37 @@ final class AdvisorScreen implements Disposable {
     }
 
     /**
+     * Доля науки, на которую указывает точка экрана на ползунке внутреннего советника, десятками
+     * процентов; -1 — точка не на ползунке. Ползунок можно и щёлкать, и тянуть, а щелчок по «-» и
+     * «+» под дорожкой сдвигает его на десять.
+     */
+    int scienceRateAt(int x, int yDown, int screenHeight, int current) {
+        if (kind != DOMESTIC) {
+            return -1;
+        }
+        float fx = frameX(x);
+        float fy = frameY(yDown, screenHeight);
+        if (inside(fx, fy, SLIDER_X - 8, SLIDER_Y - 10, SLIDER_W + 16, 30)) {
+            return Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10;
+        }
+        if (inside(fx, fy, SLIDER_X - 8, SLIDER_Y + 20, 20, 18)) {
+            return Math.max(0, current - 10);
+        }
+        if (inside(fx, fy, SLIDER_X + SLIDER_W - 30, SLIDER_Y + 20, 20, 18)) {
+            return Math.min(100, current + 10);
+        }
+        return -1;
+    }
+
+    /** Доля науки под точкой экрана на самой дорожке ползунка (без «-» и «+»); -1 — мимо дорожки. */
+    float sliderTrack(int x, int yDown, int screenHeight) {
+        float fx = frameX(x);
+        float fy = frameY(yDown, screenHeight);
+        return kind == DOMESTIC && inside(fx, fy, SLIDER_X - 8, SLIDER_Y - 10, SLIDER_W + 16, 30)
+                ? Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10 : -1;
+    }
+
+    /**
      * Щелчок по экрану советника.
      *
      * @return что он значит ({@code ACT_*}); подробность — в {@link #actionValue()}
@@ -271,9 +305,9 @@ final class AdvisorScreen implements Disposable {
             }
         }
         if (kind == DOMESTIC) {
-            if (inside(fx, fy, SLIDER_X - 6, SLIDER_Y - 10, SLIDER_W + 12, 28)) {
-                // Доля науки — десятками процентов, как в оригинале.
-                actionValue = Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10;
+            int rate = scienceRateAt(x, yDown, screenHeight, map.playerScienceRate(player));
+            if (rate >= 0) {
+                actionValue = rate;
                 return ACT_RATE;
             }
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
@@ -355,8 +389,9 @@ final class AdvisorScreen implements Disposable {
         if (kind == DOMESTIC) {
             // Ручка ползунка науки и подсветка строки города под курсором.
             float knob = SLIDER_X + SLIDER_W * map.playerScienceRate(player) / 100f;
-            shapes.setColor(PURPLE_INK);
-            shapes.rect(sx(knob - 3), sy(SLIDER_Y + 16), 6 * scale, 22 * scale);
+            // Заполненная часть дорожки науки; сами ручки — значки, их рисует drawDomestic.
+            shapes.setColor(PURPLE_INK.r, PURPLE_INK.g, PURPLE_INK.b, 0.35f);
+            shapes.rect(sx(SLIDER_X), sy(SLIDER_Y + 11), (knob - SLIDER_X) * scale, 4 * scale);
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
             if (fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972 && cityInRow(map, player, row) != MapSnapshot.NONE) {
                 shapes.setColor(ROW_HOVER);
@@ -424,7 +459,7 @@ final class AdvisorScreen implements Disposable {
         }
         int column = mood;
         int row = playerEra(map, player);
-        portraits[kind].ifPresent(texture -> batch.draw(texture, sx(PORTRAIT_X), sy(PORTRAIT_SHOWN),
+        portraits[kind].ifPresent(texture -> batch.draw(texture, sx(PORTRAIT_X), sy(PORTRAIT_Y + PORTRAIT_SHOWN),
                 PORTRAIT_CELL * scale, PORTRAIT_SHOWN * scale, column * PORTRAIT_CELL,
                 PORTRAIT_TOP + row * PORTRAIT_CELL + PORTRAIT_SKIP, PORTRAIT_CELL, PORTRAIT_SHOWN,
                 false, false));
@@ -452,6 +487,11 @@ final class AdvisorScreen implements Disposable {
         text(smallFont, batch, "Expenses: " + map.playerScience(player), 250, 154, 120, Align.left, HOT_INK);
         text(smallFont, batch, "Treasury: " + map.playerGold(player) + " Gold", 92, 197, 148, Align.left, FAINT_INK);
         text(smallFont, batch, "Net Gain:+" + map.playerIncome(player), 250, 197, 110, Align.left, INK);
+        // Ручки ползунков: колба — наука, лицо — развлечения (их в игре пока нет, ручка стоит на нуле).
+        icon(batch, FLASK, SLIDER_X + SLIDER_W * rate / 100f - 7, SLIDER_Y - 6, 26);
+        icon(batch, FACE, SLIDER_X - 7, SLIDER_Y + 44, 16);
+        text(smallFont, batch, "-", SLIDER_X - 2, SLIDER_Y + 22, 12, Align.left, FAINT_INK);
+        text(smallFont, batch, "+", SLIDER_X + SLIDER_W - 24, SLIDER_Y + 22, 12, Align.left, FAINT_INK);
         text(smallFont, batch, rate + "%", 764, 95, 30, Align.center, INK);
         text(smallFont, batch, "0%", 764, 140, 30, Align.center, INK);
         text(smallFont, batch, "Government", 560, 192, 90, Align.left, INK);
