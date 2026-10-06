@@ -39,10 +39,13 @@ final class AdvisorScreen implements Disposable {
     static final int FOREIGN = 3;
     static final int CULTURE = 4;
     static final int SCIENCE = 5;
-    private static final String[] TITLES = {"Domestic Advisor", "Trade Advisor", "Military Advisor",
-            "Foreign Advisor", "Cultural Advisor", "Science Advisor"};
-    private static final String[] TABS = {"F1 Domestic", "F2 Trade", "F3 Military", "F4 Foreign", "F5 Culture",
-            "F6 Science"};
+    private static final String[] TITLES = {"DOMESTIC ADVISOR", "TRADE ADVISOR", "MILITARY ADVISOR",
+            "FOREIGN ADVISOR", "CULTURAL ADVISOR", "SCIENCE ADVISOR"};
+    /** Листы портретов советников: столбцы — настроение, строки — эпоха. */
+    private static final String[] PORTRAITS = {"DOMESTIC", "TRADE", "MILITARY", "FOREIGN", "CULTURE", "SCIENCE"};
+    private static final int HAPPY = 0;
+    private static final int SAD = 2;
+    private static final int SURPRISED = 3;
     private static final String[] ERAS = {"Ancient Times", "Middle Ages", "Industrial Ages", "Modern Times"};
 
     /** Что значит щелчок: ничего, закрыть, открыть город, изучать технологию, сменить долю науки. */
@@ -54,15 +57,26 @@ final class AdvisorScreen implements Disposable {
 
     private static final int WIDTH = 1024;
     private static final int HEIGHT = 768;
-    private static final int CLOSE_X = 986;
-    private static final int CLOSE_Y = 8;
+    private static final int CLOSE_X = 975;
+    private static final int CLOSE_Y = 726;
     private static final int CLOSE_W = 28;
     private static final int CLOSE_H = 34;
-    /** Вкладки советников — в выступе рамки справа вверху. */
-    private static final int TAB_X = 838;
-    private static final int TAB_Y = 66;
-    private static final int TAB_W = 180;
-    private static final int TAB_H = 18;
+    /** Головы советников в столбик слева, как в оригинале: по ним переходят от одного к другому. */
+    private static final int TAB_X = 6;
+    private static final int TAB_Y = 242;
+    private static final int TAB_STEP = 62;
+    private static final int TAB_SIZE = 56;
+    /** Портрет советника справа вверху и рамка с его репликой под ним. */
+    private static final int PORTRAIT_X = 850;
+    private static final int PORTRAIT_CELL = 150;
+    private static final int PORTRAIT_TOP = 40;
+    private static final int PORTRAIT_SHOWN = 108;
+    /** Сколько строк сверху ячейки портрета не видно: голова, как в оригинале, уходит под край экрана. */
+    private static final int PORTRAIT_SKIP = 22;
+    private static final int SPEECH_X = 801;
+    private static final int SPEECH_Y = 106;
+    private static final int SPEECH_W = 207;
+    private static final int SPEECH_H = 132;
     /** Список городов внутреннего советника: первая строка, шаг и сколько строк помещается. */
     private static final int ROW_Y = 282;
     private static final int ROW_H = 45;
@@ -85,6 +99,15 @@ final class AdvisorScreen implements Disposable {
     private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
     private static final Color HOT_INK = new Color(0.60f, 0.12f, 0.05f, 1);
+    private static final Color GREEN_INK = new Color(0.10f, 0.45f, 0.10f, 1);
+    private static final Color BLUE_INK = new Color(0.10f, 0.20f, 0.60f, 1);
+    private static final Color PURPLE_INK = new Color(0.55f, 0.10f, 0.55f, 1);
+    private static final Color GOLD_INK = new Color(0.50f, 0.42f, 0.05f, 1);
+    /** Вырезки значков в листе {@code CityIcons.pcx}: x, y, ширина, высота. */
+    private static final int[] FLASK = {39, 3, 16, 28};
+    private static final int[] COMMERCE = {66, 4, 25, 24};
+    private static final int[] SHIELD = {132, 9, 16, 18};
+    private static final int[] FOOD = {192, 8, 20, 19};
     private static final Color ROW_HOVER = new Color(0.80f, 0.66f, 0.38f, 0.45f);
 
     private final Optional<Texture>[] backgrounds;
@@ -93,6 +116,10 @@ final class AdvisorScreen implements Disposable {
     private final Optional<Texture> exit;
     private final Optional<Texture> nav;
     private final Optional<Texture> icons;
+    private final Optional<Texture> tabs;
+    private final Optional<Texture> speech;
+    private final Optional<Texture> heads;
+    private final Optional<Texture>[] portraits;
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private Map<String, int[]> techPositions = Map.of();
@@ -123,6 +150,13 @@ final class AdvisorScreen implements Disposable {
         exit = load(civ3, "Art/Advisors/advisor_EXIT.pcx");
         nav = load(civ3, "Art/Tech Chooser/scienceNAV.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
+        tabs = load(civ3, "Art/SmallHeads/advisor_tab.pcx");
+        speech = load(civ3, "Art/Advisors/dialogbox.pcx");
+        heads = load(civ3, "Art/SmallHeads/popHeads.pcx");
+        portraits = new Optional[PORTRAITS.length];
+        for (int i = 0; i < PORTRAITS.length; i++) {
+            portraits[i] = load(civ3, "Art/SmallHeads/popup" + PORTRAITS[i] + ".pcx");
+        }
     }
 
     private static Optional<Texture> load(Optional<Civ3Install> civ3, String path) {
@@ -230,8 +264,8 @@ final class AdvisorScreen implements Disposable {
         if (inside(fx, fy, CLOSE_X, CLOSE_Y, CLOSE_W, CLOSE_H)) {
             return ACT_CLOSE;
         }
-        for (int tab = 0; tab < TABS.length; tab++) {
-            if (inside(fx, fy, TAB_X, TAB_Y + tab * TAB_H, TAB_W, TAB_H)) {
+        for (int tab = 0; tab < TITLES.length; tab++) {
+            if (inside(fx, fy, TAB_X, TAB_Y + tab * TAB_STEP, TAB_SIZE, TAB_SIZE)) {
                 open(tab, map, player);
                 return ACT_NONE;
             }
@@ -292,17 +326,23 @@ final class AdvisorScreen implements Disposable {
         int closeState = inside(fx, fy, CLOSE_X, CLOSE_Y, CLOSE_W, CLOSE_H) ? 1 : 0;
         exit.ifPresent(texture -> batch.draw(texture, sx(CLOSE_X), sy(CLOSE_Y + CLOSE_H), CLOSE_W * scale,
                 CLOSE_H * scale, closeState * CLOSE_W, 0, CLOSE_W, CLOSE_H, false, false));
-        font.getData().setScale(1.25f);
-        text(font, batch, TITLES[kind] + "  -  " + map.playerName(player), 40, kind == SCIENCE ? 16 : 22, 800,
-                Align.center, INK);
-        font.getData().setScale(1);
-        for (int tab = 0; tab < TABS.length; tab++) {
-            boolean over = inside(fx, fy, TAB_X, TAB_Y + tab * TAB_H, TAB_W, TAB_H);
-            text(smallFont, batch, TABS[tab], TAB_X + 8, TAB_Y + tab * TAB_H + 3, TAB_W, Align.left,
-                    tab == kind || over ? HOT_INK : INK);
+        // Заголовок вразрядку, как в оригинале.
+        StringBuilder title = new StringBuilder();
+        for (char letter : TITLES[kind].toCharArray()) {
+            title.append(letter).append(letter == ' ' ? "   " : "  ");
         }
+        font.getData().setScale(1.5f);
+        text(font, batch, title.toString().trim(), 40, 18, 800, Align.center, INK);
+        font.getData().setScale(1);
+        for (int tab = 0; tab < TITLES.length; tab++) {
+            int row = tab;
+            int state = tab == kind ? 2 : inside(fx, fy, TAB_X, TAB_Y + tab * TAB_STEP, TAB_SIZE, TAB_SIZE) ? 1 : 0;
+            tabs.ifPresent(texture -> batch.draw(texture, sx(TAB_X), sy(TAB_Y + row * TAB_STEP + TAB_SIZE),
+                    TAB_SIZE * scale, TAB_SIZE * scale, state * TAB_SIZE, row * TAB_SIZE, TAB_SIZE, TAB_SIZE, false, false));
+        }
+        drawAdvisor(batch, map, player);
         switch (kind) {
-            case DOMESTIC -> drawDomestic(batch, map, player);
+            case DOMESTIC -> drawDomestic(batch, map, player, units);
             case TRADE -> drawTrade(batch, map, player);
             case MILITARY -> drawMilitary(batch, map, player, units);
             case FOREIGN -> drawForeign(batch, map, player);
@@ -315,8 +355,8 @@ final class AdvisorScreen implements Disposable {
         if (kind == DOMESTIC) {
             // Ручка ползунка науки и подсветка строки города под курсором.
             float knob = SLIDER_X + SLIDER_W * map.playerScienceRate(player) / 100f;
-            shapes.setColor(INK);
-            shapes.rect(sx(knob - 4), sy(SLIDER_Y + 16), 8 * scale, 22 * scale);
+            shapes.setColor(PURPLE_INK);
+            shapes.rect(sx(knob - 3), sy(SLIDER_Y + 16), 6 * scale, 22 * scale);
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
             if (fy >= ROW_Y && row < ROWS && fx > 76 && fx < 972 && cityInRow(map, player, row) != MapSnapshot.NONE) {
                 shapes.setColor(ROW_HOVER);
@@ -331,22 +371,100 @@ final class AdvisorScreen implements Disposable {
         shapes.end();
     }
 
-    private void drawDomestic(SpriteBatch batch, MapSnapshot map, int player) {
-        int rate = map.playerScienceRate(player);
-        text(smallFont, batch, "INCOME", 88, 88, 150, Align.left, INK);
-        text(smallFont, batch, "Taxes from cities:  +" + map.playerIncome(player) + " gold", 88, 108, 280, Align.left, INK);
-        text(smallFont, batch, "Science:  " + map.playerScience(player) + " beakers per turn", 88, 126, 280, Align.left, INK);
-        text(smallFont, batch, "EXPENSES", 382, 88, 150, Align.left, INK);
-        text(smallFont, batch, "Nothing costs gold yet", 382, 108, 160, Align.left, FAINT_INK);
-        text(smallFont, batch, "Treasury:  " + map.playerGold(player) + " gold", 86, 196, 150, Align.left, INK);
-        text(smallFont, batch, "+" + map.playerIncome(player) + " per turn", 250, 196, 110, Align.left, INK);
-        text(smallFont, batch, "Science " + rate + "%  -  taxes " + (100 - rate) + "%", 566, 114, 196, Align.center, INK);
-        text(smallFont, batch, "Luxury 0% (not in the game yet)", 566, 152, 220, Align.left, FAINT_INK);
+    /** Эпоха игрока: эпоха того, что он изучает или может изучать; по ней одет советник. */
+    private static int playerEra(MapSnapshot map, int player) {
+        int tech = map.playerResearch(player);
+        for (int other = 0; tech == MapSnapshot.NONE && other < map.techs().size(); other++) {
+            tech = map.playerCanResearch(player, other) ? other : tech;
+        }
+        return tech == MapSnapshot.NONE ? 0 : Math.min(ERAS.length - 1, Math.max(0, map.techs().get(tech).era()));
+    }
 
-        text(smallFont, batch, "CITY", 90, 254, 130, Align.left, INK);
-        text(smallFont, batch, "SIZE  /  GROWTH", 232, 254, 142, Align.center, INK);
-        text(smallFont, batch, "FOOD  /  SHIELDS  /  COMMERCE", 392, 254, 190, Align.center, INK);
-        text(smallFont, batch, "PRODUCTION", 600, 254, 360, Align.left, INK);
+    /** Портрет советника с выражением лица по делам игрока и его реплика в рамке. */
+    private void drawAdvisor(SpriteBatch batch, MapSnapshot map, int player) {
+        int cities = 0;
+        int starving = 0;
+        int units = 0;
+        for (int city = 0; city < map.cityCount(); city++) {
+            if (map.cityOwner(city) == player) {
+                cities++;
+                starving += map.cityFoodSurplus(city) < 0 ? 1 : 0;
+            }
+        }
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            units += map.unitExists(unit) && map.unitOwner(unit) == player && map.unitDef(unit).attack() > 0 ? 1 : 0;
+        }
+        int research = map.playerResearch(player);
+        int mood = HAPPY;
+        String remark;
+        switch (kind) {
+            case DOMESTIC -> {
+                mood = cities == 0 || starving > 0 ? SAD : HAPPY;
+                remark = cities == 0 ? "We have no cities yet. Let us found one."
+                        : starving > 0 ? starving + (starving == 1 ? " of our cities is" : " of our cities are") + " starving!"
+                        : "Our cities are doing well.";
+            }
+            case TRADE -> remark = "We have no one to trade with yet.";
+            case MILITARY -> {
+                mood = units == 0 ? SAD : HAPPY;
+                remark = units == 0 ? "We have no army to speak of."
+                        : "We have " + units + (units == 1 ? " fighting unit." : " fighting units.");
+            }
+            case FOREIGN -> {
+                mood = SAD;
+                remark = "We are at war with everyone we know.";
+            }
+            case CULTURE -> remark = "Our people have no culture to boast of yet.";
+            default -> {
+                mood = research == MapSnapshot.NONE ? SURPRISED : HAPPY;
+                remark = research == MapSnapshot.NONE ? "Our wise men await your orders. What shall we study?"
+                        : map.techs().get(research).name() + " will be ours in " + map.playerResearchTurns(player)
+                        + (map.playerResearchTurns(player) == 1 ? " turn." : " turns.");
+            }
+        }
+        int column = mood;
+        int row = playerEra(map, player);
+        portraits[kind].ifPresent(texture -> batch.draw(texture, sx(PORTRAIT_X), sy(PORTRAIT_SHOWN),
+                PORTRAIT_CELL * scale, PORTRAIT_SHOWN * scale, column * PORTRAIT_CELL,
+                PORTRAIT_TOP + row * PORTRAIT_CELL + PORTRAIT_SKIP, PORTRAIT_CELL, PORTRAIT_SHOWN,
+                false, false));
+        speech.ifPresent(texture -> batch.draw(texture, sx(SPEECH_X), sy(SPEECH_Y + SPEECH_H), SPEECH_W * scale,
+                SPEECH_H * scale));
+        smallFont.setColor(Color.BLACK);
+        smallFont.draw(batch, remark, sx(SPEECH_X + 12), sy(SPEECH_Y + 12), (SPEECH_W - 24) * scale, Align.left, true);
+        smallFont.setColor(Color.WHITE);
+    }
+
+    private void drawDomestic(SpriteBatch batch, MapSnapshot map, int player, Civ3UnitRenderer units) {
+        int rate = map.playerScienceRate(player);
+        int income = map.playerIncome(player) + map.playerScience(player);
+        // Как в оригинале: доход — вся торговля городов, наука — первая из трат.
+        String[] sources = {"From cities: +" + income, "From taxmen: +0", "From other civs: +0", "From interest: +0"};
+        for (int line = 0; line < sources.length; line++) {
+            text(smallFont, batch, sources[line], 80, 98 + line * 16, 128, Align.right, INK);
+        }
+        text(smallFont, batch, "Income: " + income, 250, 106, 120, Align.left, GREEN_INK);
+        String[] costs = {"-" + map.playerScience(player) + ": Science", "-0: Entertainment", "-0: Corruption",
+                "-0: Maintenance", "-0: Unit costs", "-0: To other civs"};
+        for (int line = 0; line < costs.length; line++) {
+            text(smallFont, batch, costs[line], 384, 90 + line * 16, 160, Align.left, INK);
+        }
+        text(smallFont, batch, "Expenses: " + map.playerScience(player), 250, 154, 120, Align.left, HOT_INK);
+        text(smallFont, batch, "Treasury: " + map.playerGold(player) + " Gold", 92, 197, 148, Align.left, FAINT_INK);
+        text(smallFont, batch, "Net Gain:+" + map.playerIncome(player), 250, 197, 110, Align.left, INK);
+        text(smallFont, batch, rate + "%", 764, 95, 30, Align.center, INK);
+        text(smallFont, batch, "0%", 764, 140, 30, Align.center, INK);
+        text(smallFont, batch, "Government", 560, 192, 90, Align.left, INK);
+        text(smallFont, batch, "not in the game yet", 658, 192, 140, Align.left, FAINT_INK);
+
+        text(smallFont, batch, "Cities", 116, 256, 100, Align.left, INK);
+        icon(batch, FOOD, 240, 250, 22);
+        icon(batch, SHIELD, 286, 250, 22);
+        icon(batch, COMMERCE, 330, 250, 22);
+        icon(batch, FLASK, 490, 247, 26);
+        icon(batch, COMMERCE, 530, 250, 22);
+        text(smallFont, batch, "Population", 640, 256, 180, Align.center, INK);
+        text(smallFont, batch, "Producing", 870, 256, 100, Align.center, INK);
         int row = 0;
         int more = 0;
         for (int city = 0; city < map.cityCount(); city++) {
@@ -357,21 +475,35 @@ final class AdvisorScreen implements Disposable {
                 more++;
                 continue;
             }
-            float y = ROW_Y + row * ROW_H + 14;
+            float y = ROW_Y + row * ROW_H + 26;
             int surplus = map.cityFoodSurplus(city);
-            String growth = surplus > 0
-                    ? "grows in " + (map.cityGrowthFood(city) - map.cityFoodStock(city) + surplus - 1) / surplus
-                    : surplus < 0 ? "starving" : "no growth";
-            text(font, batch, map.cityName(city) + (map.isCapital(city) ? " *" : ""), 90, y, 140, Align.left, INK);
-            text(smallFont, batch, map.cityPopulation(city) + "   " + growth, 232, y + 2, 142, Align.center, INK);
-            text(smallFont, batch, map.cityFood(city) + "  /  " + map.cityShields(city) + "  /  " + map.cityCommerce(city),
-                    392, y + 2, 190, Align.center, INK);
+            text(smallFont, batch, map.cityName(city), 111, y, 120, Align.left, Color.BLACK);
+            // Еда: всего и излишек через точку, как в оригинале; голод — красным.
+            text(smallFont, batch, map.cityFood(city) + "." + Math.max(0, surplus), 232, y, 40, Align.center,
+                    surplus < 0 ? Color.RED : HOT_INK);
+            text(smallFont, batch, Integer.toString(map.cityShields(city)), 278, y, 40, Align.center, BLUE_INK);
+            text(smallFont, batch, Integer.toString(map.cityCommerce(city)), 322, y, 40, Align.center, Color.BLACK);
+            text(smallFont, batch, Integer.toString(map.cityScience(city)), 478, y, 40, Align.center, PURPLE_INK);
+            text(smallFont, batch, Integer.toString(map.cityTaxes(city)), 522, y, 40, Align.center, GOLD_INK);
+            if (heads.isPresent()) {
+                int population = map.cityPopulation(city);
+                float step = Math.min(30, 210f / Math.max(1, population));
+                for (int citizen = 0; citizen < population; citizen++) {
+                    batch.draw(heads.get(), sx(606 + citizen * step), sy(y + 24), 40 * scale, 40 * scale,
+                            citizen % 2 * 50, 50, 50, 50, false, false);
+                }
+            }
             int build = map.cityBuild(city);
             int turns = map.cityBuildTurns(city);
-            text(smallFont, batch, build == MapSnapshot.NONE ? "nothing"
-                            : Civ3UnitRenderer.displayName(map.unitTypes().get(build).id()) + "  (" + map.cityShieldStock(city)
-                            + "/" + map.unitTypes().get(build).cost() + (turns < 0 ? "" : ",  " + turns + " turns") + ")",
-                    600, y + 2, 360, Align.left, INK);
+            if (build == MapSnapshot.NONE) {
+                text(smallFont, batch, "nothing", 895, y, 80, Align.left, FAINT_INK);
+            } else {
+                String id = map.unitTypes().get(build).id();
+                units.drawIcon(batch, font, id, sx(858), sy(y + 22), 32 * scale);
+                text(smallFont, batch, Civ3UnitRenderer.displayName(id), 895, y - 8, 80, Align.left, BLUE_INK);
+                text(smallFont, batch, turns < 0 ? "(never)" : "(" + turns + (turns == 1 ? " turn)" : " turns)"), 895, y + 6, 80,
+                        Align.left, BLUE_INK);
+            }
             row++;
         }
         if (row == 0) {
@@ -529,6 +661,12 @@ final class AdvisorScreen implements Disposable {
         text(smallFont, batch, "* not required to enter the next era", 80, 730, 200, Align.left, FAINT_INK);
     }
 
+    private void icon(SpriteBatch batch, int[] source, float x, float yFromTop, float height) {
+        float width = height * source[2] / source[3];
+        icons.ifPresent(texture -> batch.draw(texture, sx(x), sy(yFromTop + height), width * scale, height * scale,
+                source[0], source[1], source[2], source[3], false, false));
+    }
+
     private void text(BitmapFont with, SpriteBatch batch, String value, float x, float yFromTop, float width, int align,
                       Color color) {
         with.setColor(color);
@@ -548,5 +686,11 @@ final class AdvisorScreen implements Disposable {
         exit.ifPresent(Texture::dispose);
         nav.ifPresent(Texture::dispose);
         icons.ifPresent(Texture::dispose);
+        tabs.ifPresent(Texture::dispose);
+        speech.ifPresent(Texture::dispose);
+        heads.ifPresent(Texture::dispose);
+        for (Optional<Texture> texture : portraits) {
+            texture.ifPresent(Texture::dispose);
+        }
     }
 }
