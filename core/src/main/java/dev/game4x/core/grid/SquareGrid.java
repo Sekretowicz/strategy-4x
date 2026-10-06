@@ -64,6 +64,12 @@ public final class SquareGrid implements GridTopology {
     }
 
     @Override
+    public boolean touchesAtCorner(int direction) {
+        // Направления идут по кругу с севера: нечётные — диагонали.
+        return (direction & 1) != 0;
+    }
+
+    @Override
     public int[] neighborTable() {
         return neighborTable;
     }

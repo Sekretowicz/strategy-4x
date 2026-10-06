@@ -288,6 +288,19 @@ public final class WorldMap {
                 || cover[tile] != NONE && terrainTypes.get(cover[tile] & 0xFF).impassable();
     }
 
+    /**
+     * Бонус защиты клетки в процентах. Высота и покров складываются (холмы под лесом защищают
+     * лучше голых); у ровной открытой клетки — бонус грунта. Для клеток, какие бывают в Civ3,
+     * выходит то же число, что там.
+     */
+    public int defenseBonusPercent(int tile) {
+        if (relief[tile] == NONE && cover[tile] == NONE) {
+            return terrainTypes.get(ground[tile] & 0xFF).defenseBonusPercent();
+        }
+        return (relief[tile] == NONE ? 0 : terrainTypes.get(relief[tile] & 0xFF).defenseBonusPercent())
+                + (cover[tile] == NONE ? 0 : terrainTypes.get(cover[tile] & 0xFF).defenseBonusPercent());
+    }
+
     /** Можно ли основать город на клетке: это должны позволять и грунт, и высота, и покров. */
     public boolean allowsCity(int tile) {
         return terrainTypes.get(ground[tile] & 0xFF).allowsCities()

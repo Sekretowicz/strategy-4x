@@ -1,0 +1,42 @@
+package dev.game4x.core.data;
+
+/**
+ * Числа правил игры, не привязанные к типу рельефа или юнита. Пока приходят из импорта Civ3,
+ * позже — из data/rules/*.json.
+ *
+ * @param foodPerCitizen      сколько еды за ход съедает один житель
+ * @param townMaxSize         наибольший размер посёлка; город крупнее получает прибавки центра
+ * @param cityMaxSize         наибольший размер города; крупнее — мегаполис
+ * @param minCityDistance     города не ближе стольких шагов друг к другу (2 — не вплотную)
+ * @param cityCenterFood      еда клетки под городом, каким бы ни был её рельеф
+ * @param cityCenterShields   щиты клетки под посёлком; под городом на один больше, под мегаполисом на два
+ * @param cityCenterCommerce  торговля клетки под посёлком; под городом на одну больше, под мегаполисом на две
+ * @param capitalCommerce     торговля клетки под столицей, если она больше обычной
+ * @param riverCommerce       прибавка торговли клетке, вдоль которой течёт река
+ * @param borderRadius        на сколько шагов от нового города простирается его территория
+ * @param workRadius          на сколько шагов от города лежат клетки, которые он может обрабатывать
+ *                            (без дальних угловых — «толстый крест»)
+ */
+public record GameRules(
+        int foodPerCitizen,
+        int townMaxSize,
+        int cityMaxSize,
+        int minCityDistance,
+        int cityCenterFood,
+        int cityCenterShields,
+        int cityCenterCommerce,
+        int capitalCommerce,
+        int riverCommerce,
+        int borderRadius,
+        int workRadius
+) {
+    public GameRules {
+        if (townMaxSize <= 0 || cityMaxSize < townMaxSize) {
+            throw new IllegalArgumentException("City size levels must grow: " + townMaxSize + ", " + cityMaxSize);
+        }
+        if (minCityDistance < 1 || borderRadius < 0 || workRadius < 1 || workRadius > 2) {
+            throw new IllegalArgumentException("Unsupported city geometry: distance " + minCityDistance
+                    + ", border " + borderRadius + ", work " + workRadius);
+        }
+    }
+}

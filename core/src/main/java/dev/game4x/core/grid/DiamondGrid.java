@@ -106,6 +106,13 @@ public final class DiamondGrid implements GridTopology, CornerTopology {
     }
 
     @Override
+    public boolean touchesAtCorner(int direction) {
+        // Ромбы касаются сторонами по экранным диагоналям (нечётные направления), а строго
+        // вверх, вниз, влево и вправо — только углами.
+        return (direction & 1) == 0;
+    }
+
+    @Override
     public int[] neighborTable() {
         return neighborTable;
     }

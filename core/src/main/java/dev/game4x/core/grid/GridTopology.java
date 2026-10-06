@@ -65,6 +65,12 @@ public interface GridTopology {
      */
     int[] neighborTable();
 
+    /**
+     * Касается ли клетка соседа в этом направлении только углом, а не стороной. У квадратной сетки
+     * это диагонали; у гексов таких соседей нет.
+     */
+    boolean touchesAtCorner(int direction);
+
     /** {@link #distance(TilePos, TilePos)} по номерам клеток. */
     int distance(int a, int b);
 
