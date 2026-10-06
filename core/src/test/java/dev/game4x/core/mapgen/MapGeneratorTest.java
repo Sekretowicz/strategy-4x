@@ -634,6 +634,60 @@ class MapGeneratorTest {
     }
 
     @Test
+    void landmassWithoutCitySiteHasNoResources() {
+        int barren = 0;
+        for (long seed = 1; seed <= 6; seed++) {
+            MapGenParams params = MapGenParams.builder(seed).landPercent(40).islandsPercent(500)
+                    .mountainsPercent(35).players(6).build();
+            WorldMap map = MapGenerator.generate(GRID, params, TERRAINS, RESOURCES, true);
+            Regions land = Regions.label(GRID, tile -> !map.isWater(tile));
+            boolean[] habitable = new boolean[land.count()];
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (land.regionOf(tile) != Regions.NONE && map.allowsCity(tile)) {
+                    habitable[land.regionOf(tile)] = true;
+                }
+            }
+            for (boolean value : habitable) {
+                barren += value ? 0 : 1;
+            }
+            // Горам в тесте разрешено железо, но со скалы без места под город его не забрать.
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (land.regionOf(tile) != Regions.NONE && !habitable[land.regionOf(tile)]) {
+                    assertThat(map.resourceAt(tile)).as("seed %d, %s", seed, GRID.posAt(tile)).isNull();
+                }
+            }
+        }
+        assertThat(barren).isPositive();
+    }
+
+    @Test
+    void coastHasNoWaterTilesBoxedInByLandOnAllFourSides() {
+        int pinholes = 0;
+        int alternatingRows = 0;
+        for (long seed = 1; seed <= 8; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(50).continents(2)
+                    .waterBodiesPercent(0).build());
+            int[] table = GRID.neighborTable();
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (!map.isWater(tile)) {
+                    continue;
+                }
+                int landSides = 0;
+                for (int d = 1; d < 8; d += 2) {
+                    int n = table[tile * 8 + d];
+                    landSides += n != GridTopology.NO_TILE && !map.isWater(n) ? 1 : 0;
+                }
+                int rows = Math.min(GRID.y(tile), GRID.height() - 1 - GRID.y(tile));
+                pinholes += landSides == 4 && rows >= 12 ? 1 : 0;
+                // У полюсов суша с водой раньше чередовались через строку.
+                alternatingRows += landSides == 4 && rows < 12 ? 1 : 0;
+            }
+        }
+        assertThat(pinholes).isZero();
+        assertThat(alternatingRows).isLessThan(4);
+    }
+
+    @Test
     void luxuriesLieInNestsOfSeveralDeposits() {
         int deposits = 0;
         int withCompany = 0;
@@ -873,7 +927,8 @@ class MapGeneratorTest {
         List<TerrainDef> result = new ArrayList<>();
         for (String id : List.of("desert", "plains", "grassland", "tundra", "flood_plain", "hills", "mountains",
                 "forest", "jungle", "marsh")) {
-            result.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of()));
+            result.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0,
+                    id.equals("mountains") ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of()));
         }
         for (String id : List.of("coast", "sea", "ocean")) {
             result.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));

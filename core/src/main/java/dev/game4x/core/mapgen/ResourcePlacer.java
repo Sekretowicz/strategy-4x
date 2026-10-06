@@ -61,6 +61,9 @@ final class ResourcePlacer {
     private final long[] fits;
     private final int typeCount;
     private final int[] toLand;
+    private final Regions landmasses;
+    /** Есть ли на массиве суши хоть одна клетка под город. Без неё ресурс оттуда не забрать. */
+    private final boolean[] habitable;
     private final byte[] resource;
     /** Середины уже поставленных гнёзд роскоши, всех видов. */
     private int[] nests = new int[16];
@@ -97,6 +100,15 @@ final class ResourcePlacer {
             }
         }
         this.toLand = Regions.distanceFrom(grid, tile -> Bits.get(land, tile));
+        this.landmasses = Regions.label(grid, tile -> Bits.get(land, tile));
+        this.habitable = new boolean[landmasses.count()];
+        for (int tile = 0; tile < tileCount; tile++) {
+            if (Bits.get(land, tile) && terrainTypes.get(ground[tile] & 0xFF).allowsCities()
+                    && (relief[tile] == WorldMap.NONE || terrainTypes.get(relief[tile] & 0xFF).allowsCities())
+                    && (cover[tile] == WorldMap.NONE || terrainTypes.get(cover[tile] & 0xFF).allowsCities())) {
+                habitable[landmasses.regionOf(tile)] = true;
+            }
+        }
         this.resource = new byte[tileCount];
         this.score = new double[tileCount];
         Arrays.fill(resource, WorldMap.NONE);
@@ -131,10 +143,14 @@ final class ResourcePlacer {
         return placer.resource;
     }
 
-    /** Подходит ли клетка ресурсу: разрешённый рельеф, а на воде — ещё и близко к берегу. */
+    /**
+     * Подходит ли клетка ресурсу: разрешённый рельеф; на суше — массив, где есть место под город
+     * (со скалы посреди моря ресурс не забрать); на воде — близко к берегу.
+     */
     private boolean suits(int r, int tile) {
         return Bits.get(fits, r * typeCount + topType[tile])
-                && (Bits.get(land, tile) || toLand[tile] <= WATER_RESOURCE_REACH);
+                && (Bits.get(land, tile) ? habitable[landmasses.regionOf(tile)]
+                : toLand[tile] <= WATER_RESOURCE_REACH);
     }
 
     /**
@@ -142,7 +158,6 @@ final class ResourcePlacer {
      * там лежит редкий ресурс — один из тех, которым подходит рельеф острова.
      */
     private void enrichInlandIslands() {
-        Regions landmasses = Regions.label(grid, tile -> Bits.get(land, tile));
         Regions waters = Regions.label(grid, tile -> !Bits.get(land, tile));
         boolean[] open = waters.openToWorld(grid);
         // Массив суши, у которого есть берег мирового океана, — не остров внутреннего моря.

@@ -136,7 +136,9 @@ public record Civ3Scenario(String title, WorldMap map, Map<String, Integer> reso
                     r.int32(numbers + 24),
                     r.int32(numbers + 28),
                     r.int32(numbers + 12),
-                    i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? Set.of(TerrainDef.TAG_WATER) : Set.of()));
+                    // Флаг «можно ли строить города» у воды не нужен: на воде их нет и так.
+                    i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? Set.of(TerrainDef.TAG_WATER)
+                            : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of()));
         }
         return result;
     }

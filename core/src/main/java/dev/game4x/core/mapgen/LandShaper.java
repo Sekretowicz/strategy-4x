@@ -117,7 +117,9 @@ final class LandShaper {
                 : Math.max(MIN_POLAR_ZONE_ROWS, (int) Math.round(grid.height() * POLAR_ZONE));
         this.polarWater = Bits.create(tileCount);
         for (int tile = 0; tile < tileCount && !grid.wrapsY(); tile++) {
-            int ragged = (int) (POLAR_RAGGED_ROWS * noise.smooth(Layer.POLAR, grid.x(tile), grid.y(tile), 6));
+            // Шум зависит только от столбца: тогда полоса воды у полюса сплошная. С шумом и по строкам
+            // запрет шёл через строку, и суша с водой чередовались у полюса в шахматном порядке.
+            int ragged = (int) (POLAR_RAGGED_ROWS * noise.smooth(Layer.POLAR, grid.x(tile), 0, 10));
             if (rowsToPole(tile) < POLAR_WATER_ROWS + ragged) {
                 Bits.set(polarWater, tile);
             }
@@ -160,6 +162,7 @@ final class LandShaper {
         }
         shaper.fillEnclosedWater();
         shaper.erodeCoasts();
+        shaper.fillPinholes();
         shaper.carveInlandSeas();
         shaper.carveLakes();
         return new Result(shaper.land, shaper.owner);
@@ -391,6 +394,39 @@ final class LandShaper {
                 }
                 if (coastal && staysConnected(ring, landAround)) {
                     Bits.clear(land, tile);
+                }
+            }
+        }
+    }
+
+    /**
+     * Засыпает «проколы» в берегу: клетку воды, у которой суша со всех четырёх сторон. Через углы
+     * она соединена с морем и озером не считается, но на карте выглядит озером; вдоль ровного
+     * берега такие клетки выстраивались в ряд. Настоящие озёра вырезаются позже и сюда не попадают.
+     */
+    private void fillPinholes() {
+        if (directions != 8) {
+            return; // стороны клетки — диагональные направления; у сетки без диагоналей проколов нет
+        }
+        for (boolean filled = true; filled; ) {
+            filled = false;
+            for (int tile = 0; tile < tileCount; tile++) {
+                if (Bits.get(land, tile) || Bits.get(polarWater, tile) || edgeDistance[tile] < EDGE_MARGIN) {
+                    continue;
+                }
+                int sides = 0;
+                int side = GridTopology.NO_TILE;
+                for (int d = 1; d < directions; d += 2) {
+                    int n = neighbors[tile * directions + d];
+                    if (n != GridTopology.NO_TILE && Bits.get(land, n)) {
+                        sides++;
+                        side = n;
+                    }
+                }
+                if (sides == 4) {
+                    Bits.set(land, tile);
+                    owner[tile] = owner[side];
+                    filled = true;
                 }
             }
         }

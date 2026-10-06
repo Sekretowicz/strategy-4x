@@ -108,6 +108,11 @@ class LocalInstallTest {
         assertThat(hills.defenseBonusPercent()).isEqualTo(50);
         assertThat(terrains.get(2).food()).isEqualTo(2);
         assertThat(terrains.get(13).isWater()).isTrue();
+        // Города нельзя основать в горах и на вулкане; на холмах и в лесу — можно.
+        assertThat(terrains.get(6).allowsCities()).isFalse();
+        assertThat(terrains.get(10).allowsCities()).isFalse();
+        assertThat(hills.allowsCities()).isTrue();
+        assertThat(terrains.get(7).allowsCities()).isTrue();
     }
 
     @Test

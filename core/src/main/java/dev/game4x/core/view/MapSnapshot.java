@@ -94,6 +94,11 @@ public final class MapSnapshot {
         return map.impassable(tile);
     }
 
+    /** Можно ли основать город на клетке. */
+    public boolean allowsCity(int tile) {
+        return map.allowsCity(tile);
+    }
+
     /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */
     public int features(int tile) {
         return map.features(tile);

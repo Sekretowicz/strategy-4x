@@ -288,6 +288,13 @@ public final class WorldMap {
                 || cover[tile] != NONE && terrainTypes.get(cover[tile] & 0xFF).impassable();
     }
 
+    /** Можно ли основать город на клетке: это должны позволять и грунт, и высота, и покров. */
+    public boolean allowsCity(int tile) {
+        return terrainTypes.get(ground[tile] & 0xFF).allowsCities()
+                && (relief[tile] == NONE || terrainTypes.get(relief[tile] & 0xFF).allowsCities())
+                && (cover[tile] == NONE || terrainTypes.get(cover[tile] & 0xFF).allowsCities());
+    }
+
     /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */
     public int features(int tile) {
         return features[tile];

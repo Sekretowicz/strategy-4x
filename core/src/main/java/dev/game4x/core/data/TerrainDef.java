@@ -24,6 +24,8 @@ public record TerrainDef(
         Set<String> tags
 ) {
     public static final String TAG_WATER = "water";
+    /** На таком рельефе нельзя основать город (в Civ3 — горы и вулканы). */
+    public static final String TAG_NO_CITIES = "no_cities";
 
     public TerrainDef {
         if (id == null || id.isBlank()) {
@@ -41,5 +43,10 @@ public record TerrainDef(
 
     public boolean isWater() {
         return tags.contains(TAG_WATER);
+    }
+
+    /** Можно ли основать город на клетке с таким грунтом, высотой или покровом. */
+    public boolean allowsCities() {
+        return !tags.contains(TAG_WATER) && !tags.contains(TAG_NO_CITIES);
     }
 }
