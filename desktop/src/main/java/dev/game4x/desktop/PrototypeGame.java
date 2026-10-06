@@ -133,6 +133,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int hoveredButton = Hud.NO_BUTTON;
     private int pressedButton = Hud.NO_BUTTON;
     private boolean closeHovered;
+    /** Клетка с городом, по которой щёлкнули один раз и ждут второго щелчка, или {@link World#NONE}. */
+    private int pendingCityClick = World.NONE;
+    private float pendingCityClickAt;
+    private static final float DOUBLE_CLICK_SECONDS = 0.3f;
     /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
     private boolean productionHovered;
     private int chooserHovered = World.NONE;
@@ -221,11 +225,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         Integer selectAt = tileProperty("s4x.select");
         if (selectAt != null) {
-            clickTile(selectAt);
+            singleClick(selectAt);
         }
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
-            clickTile(moveTo);
+            singleClick(moveTo);
         }
         Integer cityAt = tileProperty("s4x.city");
         if (cityAt != null && world.cityAt(cityAt) != World.NONE) {
@@ -374,6 +378,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons) {
         world = shown;
         activePlayer = 0;
+        pendingCityClick = World.NONE;
         selectedUnit = World.NONE;
         openCity = World.NONE;
         unitTypeToPlace = Math.max(0, unitType(shown, "warrior", false));
@@ -709,6 +714,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         leftJustDown = leftDown && !leftWasDown;
         leftReleased = !leftDown && leftWasDown;
         leftWasDown = leftDown;
+        if (pendingCityClick != World.NONE && time - pendingCityClickAt >= DOUBLE_CLICK_SECONDS) {
+            // Второго щелчка не было: это был обычный щелчок по клетке с городом.
+            int tile = pendingCityClick;
+            pendingCityClick = World.NONE;
+            singleClick(tile);
+        }
         if (cityScreenOpen()) {
             handleCityScreenInput();
             return;
@@ -988,7 +999,29 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Щелчок по клетке карты: что он значит, зависит от режима. */
+    /**
+     * Щелчок по клетке. В игре город открывается двойным щелчком, а одиночный по клетке с городом
+     * действует как по любой другой — выбирает юнита или ведёт выбранного. Поэтому одиночный щелчок
+     * по городу выполняется с задержкой: иначе двойной успел бы отправить выбранного юнита в город.
+     */
     private void clickTile(int tile) {
+        if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE) {
+            if (pendingCityClick == tile) {
+                pendingCityClick = World.NONE;
+                openCity = world.cityAt(tile);
+                selectedUnit = World.NONE;
+                path = new int[0];
+            } else {
+                pendingCityClick = tile;
+                pendingCityClickAt = time;
+            }
+            return;
+        }
+        pendingCityClick = World.NONE;
+        singleClick(tile);
+    }
+
+    private void singleClick(int tile) {
         switch (mode) {
             case CITY -> foundCity(tile);
             case UNIT -> placeUnit(tile);
@@ -997,10 +1030,6 @@ public final class PrototypeGame extends ApplicationAdapter {
                     clickInCity(tile);
                 } else if (world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile) {
                     moveSelected(tile);
-                } else if (world.cityAt(tile) != World.NONE) {
-                    openCity = world.cityAt(tile);
-                    selectedUnit = World.NONE;
-                    path = new int[0];
                 } else {
                     selectUnitAt(tile);
                 }

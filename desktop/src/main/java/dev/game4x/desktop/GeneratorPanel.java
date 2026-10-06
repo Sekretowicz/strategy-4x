@@ -131,9 +131,9 @@ final class GeneratorPanel implements Disposable {
                 break;
             }
         }
-        // Во встроенном шрифте LibGDX кириллицы нет: без системного шрифта подписи будут английскими.
-        russian = loaded != null;
-        font = russian ? loaded : new BitmapFont();
+        // Игра на английском (решение пользователя); русские подписи остались в коде выключенными.
+        russian = false;
+        font = loaded != null ? loaded : new BitmapFont();
     }
 
     /**
