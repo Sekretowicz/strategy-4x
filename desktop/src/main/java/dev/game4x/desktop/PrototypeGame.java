@@ -333,6 +333,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
+                    cities.drawBorders(batch, dx, dy);
+                }
+            }
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
                     cities.drawCities(batch, dx, dy);
                 }
             }
@@ -386,15 +391,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         shapes.end();
 
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-        Gdx.gl.glLineWidth(2);
-        for (float dy : shiftsY) {
-            for (float dx : shiftsX) {
-                cities.drawBorders(shapes, dx, dy);
+        if (!cities.hasBorderSprites()) {
+            shapes.begin(ShapeRenderer.ShapeType.Line);
+            Gdx.gl.glLineWidth(2);
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    cities.drawBorderLines(shapes, dx, dy);
+                }
             }
+            shapes.end();
+            Gdx.gl.glLineWidth(1);
         }
-        shapes.end();
-        Gdx.gl.glLineWidth(1);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();

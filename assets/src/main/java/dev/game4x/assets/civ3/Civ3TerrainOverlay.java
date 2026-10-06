@@ -59,9 +59,9 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
         }
         if (pine && terrain.equals("forest")) {
             // Хвойный лес — третий блок листа, шесть вариантов в строке; «малых» спрайтов у него нет.
+            int variant = variant(tileX, tileY, 12);
             return Optional.of(new Civ3TerrainOverlay(DIR + forestFile(base),
-                    Math.floorMod(tileX / 2, 6) * WIDTH, 704 + Math.floorMod(tileY, 2) * TALL_HEIGHT,
-                    WIDTH, TALL_HEIGHT));
+                    variant % 6 * WIDTH, 704 + variant / 6 * TALL_HEIGHT, WIDTH, TALL_HEIGHT));
         }
         return switch (terrain) {
             case "hills" -> Optional.of(hilly(neighbors, ownCover, tileX, HILLS_HEIGHT,
@@ -173,9 +173,23 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
             nearWater |= isWater(neighbor);
         }
         int blockY = nearWater ? largeBlockY + 2 * TALL_HEIGHT : largeBlockY;
-        int column = Math.floorMod(tileX / 2, nearWater ? smallColumns : largeColumns);
-        int row = Math.floorMod(tileY, 2);
-        return new Civ3TerrainOverlay(DIR + file, column * WIDTH, blockY + row * TALL_HEIGHT, WIDTH, TALL_HEIGHT);
+        int columns = nearWater ? smallColumns : largeColumns;
+        int variant = variant(tileX, tileY, 2 * columns);
+        return new Civ3TerrainOverlay(DIR + file, variant % columns * WIDTH,
+                blockY + variant / columns * TALL_HEIGHT, WIDTH, TALL_HEIGHT);
+    }
+
+    /**
+     * Один из {@code count} равноценных вариантов картинки для клетки. Зависит только от позиции,
+     * поэтому картинка не мерцает, но выглядит случайным: если брать вариант по остатку от координат,
+     * как в OpenCiv3, одинаковые деревья выстраиваются в ряды.
+     */
+    static int variant(int tileX, int tileY, int count) {
+        int h = tileX * 0x9E3779B1 + tileY * 0x85EBCA6B;
+        h ^= h >>> 15;
+        h *= 0x2C1B3C6D;
+        h ^= h >>> 12;
+        return Math.floorMod(h, count);
     }
 
     private static String forestFile(String base) {

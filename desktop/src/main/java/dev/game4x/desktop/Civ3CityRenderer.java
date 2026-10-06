@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
+import dev.game4x.assets.RgbaImage;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.GridTopology;
@@ -19,7 +20,8 @@ import java.util.Optional;
 /**
  * Города и границы территорий. Город — спрайт Civ3 из листа {@code Art/Cities/rEURO.pcx}
  * (три столбца — посёлок, город, мегаполис; берётся первая эпоха) и подпись с именем и размером.
- * Граница — линия цвета игрока по сторонам клеток, за которыми территория уже не его.
+ * Граница — пунктир Civ3 из листа {@code Art/Terrain/Territory.pcx}, перекрашенный в цвет игрока,
+ * по сторонам клеток, за которыми территория уже не его; без Civ3 — простая линия.
  *
  * <p>Пересобирается целиком на каждый новый снимок мира: городов немного.
  */
@@ -30,7 +32,19 @@ final class Civ3CityRenderer implements Disposable {
     /** Дальше этого масштаба подписи не читаются и только мешают. */
     private static final float MAX_LABEL_ZOOM = 5f;
 
+    /** Лист границ: два столбца (ровная местность, возвышенности), четыре строки — стороны клетки. */
+    private static final int BORDER_W = 128;
+    private static final int BORDER_H = 72;
+    /** Строка листа для стороны клетки в порядке ядра: СВ, ЮВ, ЮЗ, СЗ. */
+    private static final int[] BORDER_ROW = {1, 3, 2, 0};
+
     private final Optional<Texture> texture;
+    private final Optional<RgbaImage> borderSheet;
+    /** Лист границ, перекрашенный под каждого игрока; заводится, когда игрок впервые нужен. */
+    private final Texture[] borderTextures;
+    /** Для каждого отрезка границы: клетка, сторона и рисовать ли вариант для возвышенностей. */
+    private int[] borderTile = new int[0];
+    private byte[] borderSide = new byte[0];
     private final IsoProjection iso;
     private final GridTopology grid;
     private final Color[] playerColors;
@@ -44,6 +58,8 @@ final class Civ3CityRenderer implements Disposable {
 
     Civ3CityRenderer(Optional<Civ3Install> civ3, IsoProjection iso, MapSnapshot map, Color[] playerColors) {
         this.texture = civ3.flatMap(install -> install.art("Art/Cities/rEURO.pcx")).map(Civ3TerrainRenderer::toTexture);
+        this.borderSheet = civ3.flatMap(install -> install.art("Art/Terrain/Territory.pcx"));
+        this.borderTextures = new Texture[playerColors.length];
         this.iso = iso;
         this.grid = map.grid();
         this.playerColors = playerColors;
@@ -78,7 +94,14 @@ final class Civ3CityRenderer implements Disposable {
                     int size = Math.max(64, borderCount * 2);
                     borders = java.util.Arrays.copyOf(borders, size * 4);
                     borderOwner = java.util.Arrays.copyOf(borderOwner, size);
+                    borderTile = java.util.Arrays.copyOf(borderTile, size);
+                    borderSide = java.util.Arrays.copyOf(borderSide, size);
                 }
+                // По гребню между двумя возвышенностями граница идёт дугой — своим спрайтом.
+                boolean hilly = map.reliefIndex(tile) != MapSnapshot.NO_TYPE && other != GridTopology.NO_TILE
+                        && map.reliefIndex(other) != MapSnapshot.NO_TYPE;
+                borderTile[borderCount] = tile;
+                borderSide[borderCount] = (byte) (side + (hilly ? CornerTopology.SIDES : 0));
                 int next = (side + 1) % CornerTopology.SIDES;
                 // Чуть внутрь клетки, чтобы границы соседей не сливались в одну линию.
                 borders[borderCount * 4] = cx + cornerX[side] * 0.94f;
@@ -90,8 +113,64 @@ final class Civ3CityRenderer implements Disposable {
         }
     }
 
-    /** Границы территорий; вызывать между {@code shapes.begin(Line)} и {@code end()}. */
-    void drawBorders(ShapeRenderer shapes, float dx, float dy) {
+    /** Есть ли лист границ Civ3; иначе границы рисуются линиями через {@link #drawBorderLines}. */
+    boolean hasBorderSprites() {
+        return borderSheet.isPresent();
+    }
+
+    /** Границы пунктиром Civ3; вызывать между {@code batch.begin()} и {@code end()}, до городов. */
+    void drawBorders(SpriteBatch batch, float dx, float dy) {
+        if (borderSheet.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < borderCount; i++) {
+            int player = borderOwner[i] % playerColors.length;
+            if (borderTextures[player] == null) {
+                borderTextures[player] = tinted(borderSheet.get(), playerColors[player]);
+            }
+            int tile = borderTile[i];
+            int side = borderSide[i] % CornerTopology.SIDES;
+            int column = borderSide[i] / CornerTopology.SIDES;
+            // Как все спрайты клеток выше самой клетки: низ спрайта — в нижнем углу клетки.
+            batch.draw(borderTextures[player],
+                    iso.worldX(grid.x(tile), grid.y(tile)) - BORDER_W / 2f + dx,
+                    iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() + dy,
+                    BORDER_W, BORDER_H,
+                    column * BORDER_W, BORDER_ROW[side] * BORDER_H, BORDER_W, BORDER_H, false, false);
+        }
+    }
+
+    /**
+     * Лист границ в цвете игрока. В листе пунктир нарисован жёлтым и красным — они заменяются
+     * цветом игрока и его затемнённым вариантом; серый ромб-подложка становится прозрачным.
+     */
+    private static Texture tinted(RgbaImage sheet, Color color) {
+        int[] source = sheet.argb();
+        int[] pixels = new int[source.length];
+        // Середина первого ромба листа заведомо залита подложкой.
+        int backdrop = source[(BORDER_H - 32) * sheet.width() + BORDER_W / 2] & 0xFFFFFF;
+        int main = Color.rgb888(color);
+        int shade = Color.rgb888(color.r * 0.8f, color.g * 0.8f, color.b * 0.8f);
+        for (int i = 0; i < source.length; i++) {
+            int argb = source[i];
+            int r = argb >> 16 & 0xFF;
+            int g = argb >> 8 & 0xFF;
+            int b = argb & 0xFF;
+            if ((argb & 0xFFFFFF) == backdrop) {
+                pixels[i] = 0;
+            } else if (r > 200 && g > 200 && b < 90) {
+                pixels[i] = argb & 0xFF000000 | main;
+            } else if (r > 200 && g < 90 && b < 90) {
+                pixels[i] = argb & 0xFF000000 | shade;
+            } else {
+                pixels[i] = argb;
+            }
+        }
+        return Civ3TerrainRenderer.toTexture(new RgbaImage(sheet.width(), sheet.height(), pixels));
+    }
+
+    /** Границы простыми линиями — когда листа Civ3 нет; вызывать между {@code shapes.begin(Line)} и {@code end()}. */
+    void drawBorderLines(ShapeRenderer shapes, float dx, float dy) {
         for (int i = 0; i < borderCount; i++) {
             shapes.setColor(playerColors[borderOwner[i] % playerColors.length]);
             shapes.line(borders[i * 4] + dx, borders[i * 4 + 1] + dy, borders[i * 4 + 2] + dx, borders[i * 4 + 3] + dy);
@@ -136,6 +215,11 @@ final class Civ3CityRenderer implements Disposable {
 
     @Override
     public void dispose() {
+        for (Texture tinted : borderTextures) {
+            if (tinted != null) {
+                tinted.dispose();
+            }
+        }
         texture.ifPresent(Texture::dispose);
     }
 }

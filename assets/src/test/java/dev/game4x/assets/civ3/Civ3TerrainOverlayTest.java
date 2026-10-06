@@ -42,7 +42,10 @@ class Civ3TerrainOverlayTest {
         var plains = Civ3TerrainOverlay.select("forest", "plains", false, false, "plains", "plains", "plains", "plains", 0, 0);
         var tundra = Civ3TerrainOverlay.select("forest", "tundra", false, false, "plains", "plains", "plains", "plains", 0, 0);
 
-        assertThat(grass).contains(new Civ3TerrainOverlay("Art/Terrain/grassland forests.pcx", 0, 352, 128, 88));
+        assertThat(grass.orElseThrow().file()).isEqualTo("Art/Terrain/grassland forests.pcx");
+        // Блок больших лиственных лесов: четыре столбца, две строки, начиная с 352-й.
+        assertThat(grass.orElseThrow().x()).isIn(0, 128, 256, 384);
+        assertThat(grass.orElseThrow().y()).isIn(352, 440);
         assertThat(plains.orElseThrow().file()).isEqualTo("Art/Terrain/plains forests.pcx");
         assertThat(tundra.orElseThrow().file()).isEqualTo("Art/Terrain/tundra forests.pcx");
     }
@@ -52,9 +55,12 @@ class Civ3TerrainOverlayTest {
         var inland = Civ3TerrainOverlay.select("jungle", "grassland", false, false, "plains", "plains", "plains", "plains", 6, 3);
         var coastal = Civ3TerrainOverlay.select("jungle", "grassland", false, false, "plains", "coast", "plains", "plains", 6, 3);
 
-        // Столбец 3, вторая строка варианта; малые спрайты лежат блоком ниже больших.
-        assertThat(inland).contains(new Civ3TerrainOverlay("Art/Terrain/grassland forests.pcx", 384, 88, 128, 88));
-        assertThat(coastal).contains(new Civ3TerrainOverlay("Art/Terrain/grassland forests.pcx", 384, 264, 128, 88));
+        // Большие джунгли — две верхние строки листа; малые лежат блоком ниже, в нём шесть столбцов.
+        assertThat(inland.orElseThrow().y()).isIn(0, 88);
+        assertThat(inland.orElseThrow().x()).isLessThan(4 * 128);
+        assertThat(coastal.orElseThrow().y()).isIn(176, 264);
+        assertThat(coastal.orElseThrow().x()).isLessThan(6 * 128);
+        assertThat(coastal.orElseThrow().file()).isEqualTo("Art/Terrain/grassland forests.pcx");
     }
 
     @Test
@@ -74,7 +80,9 @@ class Civ3TerrainOverlayTest {
     void pineForestUsesThirdBlockOfForestSheet() {
         var pine = Civ3TerrainOverlay.select("forest", "plains", false, true, "plains", "coast", "plains", "plains", 6, 3);
 
-        assertThat(pine).contains(new Civ3TerrainOverlay("Art/Terrain/plains forests.pcx", 384, 792, 128, 88));
+        assertThat(pine.orElseThrow().file()).isEqualTo("Art/Terrain/plains forests.pcx");
+        assertThat(pine.orElseThrow().y()).isIn(704, 792);
+        assertThat(pine.orElseThrow().x()).isLessThan(6 * 128);
     }
 
     @Test
@@ -112,7 +120,9 @@ class Civ3TerrainOverlayTest {
     void marshHasItsOwnSheet() {
         var overlay = Civ3TerrainOverlay.select("marsh", "grassland", false, false, "plains", "plains", "plains", "plains", 2, 0);
 
-        assertThat(overlay).contains(new Civ3TerrainOverlay("Art/Terrain/marsh.pcx", 128, 0, 128, 88));
+        assertThat(overlay.orElseThrow().file()).isEqualTo("Art/Terrain/marsh.pcx");
+        assertThat(overlay.orElseThrow().y()).isIn(0, 88);
+        assertThat(overlay.orElseThrow().x()).isLessThan(4 * 128);
     }
 
     @Test
@@ -127,5 +137,29 @@ class Civ3TerrainOverlayTest {
         assertThat(Civ3TerrainOverlay.select("hills", null, "grassland", false, false,
                 "grassland", "grassland", "grassland", "grassland", 4, 4).orElseThrow().file())
                 .isEqualTo("Art/Terrain/xhills.pcx");
+    }
+
+    @Test
+    void vegetationUsesAllVariantsWithoutVisibleRows() {
+        // На куске карты встречаются все восемь больших лесов...
+        java.util.Set<Integer> seen = new java.util.TreeSet<>();
+        int sameAsRightNeighbour = 0;
+        int pairs = 0;
+        for (int y = 0; y < 20; y++) {
+            for (int x = y % 2; x < 40; x += 2) {
+                var here = Civ3TerrainOverlay.select("forest", "grassland", false, false,
+                        "plains", "plains", "plains", "plains", x, y).orElseThrow();
+                var right = Civ3TerrainOverlay.select("forest", "grassland", false, false,
+                        "plains", "plains", "plains", "plains", x + 2, y).orElseThrow();
+                seen.add(here.x() * 1000 + here.y());
+                sameAsRightNeighbour += here.equals(right) ? 1 : 0;
+                pairs++;
+            }
+        }
+        assertThat(seen).hasSize(8);
+        // ...и соседи по строке совпадают примерно в одном случае из восьми, а не по правилу.
+        assertThat((double) sameAsRightNeighbour / pairs).isBetween(0.04, 0.25);
+        // Одна и та же клетка всегда рисуется одинаково.
+        assertThat(Civ3TerrainOverlay.variant(7, 3, 8)).isEqualTo(Civ3TerrainOverlay.variant(7, 3, 8));
     }
 }
