@@ -206,8 +206,23 @@ class ResearchRulesTest {
 
         world.learn(0, IRON);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
-        // Новый город Рима сразу берётся за лучшего из дешёвых защитников — воина.
-        assertThat(world.cityBuild(rome)).isEqualTo(WARRIOR);
+        // Новый город Рима сразу берётся за лучшего защитника из доступных — копейщика.
+        assertThat(world.cityBuild(rome)).isEqualTo(SPEARMAN);
+    }
+
+    @Test
+    void eraIsTheFirstOneWithRequiredTechsLeft() {
+        World world = world();
+        assertThat(ResearchRules.era(world, 0)).isZero();
+
+        world.learn(0, POTTERY);
+        world.learn(0, IRON);
+        // Литература необязательна: первая эпоха пройдена и без неё.
+        assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
+        world.learn(0, FEUDALISM);
+        assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
+        assertThat(MapSnapshot.of(world).playerEra(0)).isEqualTo(1);
+        assertThat(MapSnapshot.of(world).playerEra(1)).isZero();
     }
 
     @Test

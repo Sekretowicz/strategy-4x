@@ -39,6 +39,23 @@ public final class ResearchRules {
         return true;
     }
 
+    /**
+     * Эпоха игрока: первая, в которой ему ещё осталось изучить что-то обязательное. Когда изучено
+     * всё, — последняя из эпох. По эпохе игрока выглядят его города и жители.
+     */
+    public static int era(World world, int player) {
+        int last = 0;
+        int era = Integer.MAX_VALUE;
+        for (int tech = 0; tech < world.techs().size(); tech++) {
+            TechDef def = world.techs().get(tech);
+            last = Math.max(last, def.era());
+            if (!def.optional() && !world.knows(player, tech)) {
+                era = Math.min(era, def.era());
+            }
+        }
+        return Math.min(era, last);
+    }
+
     /** Сколько колб стоит технология. */
     public static int cost(World world, int tech) {
         return Math.max(1, world.techs().get(tech).cost() * world.rules().techRate() / 10);

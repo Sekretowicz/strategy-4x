@@ -194,6 +194,9 @@ class LocalInstallTest {
         assertThat(rome.traits()).containsExactlyInAnyOrder("militaristic", "commercial");
         assertThat(rome.startTechs()).containsExactlyInAnyOrder("warrior_code", "alphabet");
         assertThat(Civ3Scenario.civColors(rules)).containsKey("rome");
+        // Рим — средиземноморская группа, Китай — азиатская, Англия — европейская.
+        assertThat(Civ3Scenario.civCultures(rules)).containsEntry("rome", 2).containsEntry("china", 4)
+                .containsEntry("england", 1);
         int[] bronzeBox = Civ3Scenario.techPositions(rules).get("bronze_working");
         assertThat(bronzeBox[0]).isBetween(1, 1023);
         assertThat(bronzeBox[1]).isBetween(1, 767);

@@ -123,6 +123,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private Civ3ImprovementRenderer improvements;
     private AdvisorScreen advisors;
+    /** Лица жителей; заодно помнит культурную группу каждого игрока — по ней же выглядят города. */
+    private CitizenHeads citizenHeads;
     /** Кнопка меню вверху слева под курсором, см. {@code Civ3Hud.MENU_*}. */
     private int menuButtonHovered = Civ3Hud.MENU_NONE;
     private Pathfinder.Scratch pathScratch;
@@ -204,14 +206,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         hud = new Hud(panel.font(), panel.isRussian());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
-        advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont());
+        citizenHeads = new CitizenHeads(civ3);
+        advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
         animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         cityView = new CityView(civ3, iso);
-        cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont());
+        cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
         civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
         panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -226,7 +229,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
-                    loaded.civColors());
+                    loaded.civColors(), loaded.civCultures());
             lookAt(centerTile());
         } else {
             regenerate();
@@ -368,7 +371,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return true;
                 }
                 if (cityScreenOpen()) {
-                    return true; // на экране города масштаб карты закреплён
+                    // На экране города масштаб карты закреплён, а колесо листает список производства.
+                    cityScreen.scrollChooser((int) Math.signum(amountY), map, openCity);
+                    return true;
                 }
                 zoomBy((float) Math.pow(1.15, amountY));
                 return true;
@@ -428,7 +433,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             advisors.setTechPositions(generatedMaps.techPositions());
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
-                    generatedMaps.rangedUnits(), generatedMaps.civColors());
+                    generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
             panel.showGenerated(generated.grid().tileCount(), millis, composition(generated));
             if (System.getProperty("s4x.screenshot") == null) {
@@ -523,8 +528,16 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons,
-                         java.util.Set<String> rangedUnits, Map<String, Integer> civColors) {
+                         java.util.Set<String> rangedUnits, Map<String, Integer> civColors,
+                         Map<String, Integer> civCultures) {
         applyCivColors(shown, civColors);
+        int[] cultures = new int[shown.playerCount()];
+        for (int player = 0; player < cultures.length; player++) {
+            // У безымянного игрока — европейская группа: так города выглядели до появления цивилизаций.
+            cultures[player] = shown.playerCiv(player) == null ? 1
+                    : civCultures.getOrDefault(shown.playerCiv(player).id(), 1);
+        }
+        citizenHeads.setPlayerCultures(cultures);
         advisors.close();
         world = shown;
         activePlayer = 0;
@@ -543,7 +556,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (cities != null) {
             cities.dispose();
         }
-        cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS);
+        cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS, citizenHeads);
         pathfinder = new Pathfinder(grid);
         pathScratch = pathfinder.newScratch();
         civ3Terrain = civ3.flatMap(install -> Civ3TerrainRenderer.create(install, iso, map));
@@ -1984,6 +1997,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         unitSprites.dispose();
         improvements.dispose();
         advisors.dispose();
+        citizenHeads.dispose();
         sounds.dispose();
         cityView.dispose();
         cityScreen.dispose();

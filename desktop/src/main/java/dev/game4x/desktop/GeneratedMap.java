@@ -44,6 +44,7 @@ final class GeneratedMap {
     private final List<CivDef> civs;
     private final Map<String, Integer> civColors;
     private final Map<String, int[]> techPositions;
+    private final Map<String, Integer> civCultures;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -63,6 +64,7 @@ final class GeneratedMap {
         this.civs = rules.map(Civ3Scenario::civs).orElse(List.of());
         this.civColors = rules.map(Civ3Scenario::civColors).orElse(Map.of());
         this.techPositions = rules.map(Civ3Scenario::techPositions).orElse(Map.of());
+        this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
@@ -78,6 +80,11 @@ final class GeneratedMap {
     /** Место рамки технологии на экране научного советника по её id. */
     Map<String, int[]> techPositions() {
         return techPositions;
+    }
+
+    /** Культурная группа цивилизации по её id. */
+    Map<String, Integer> civCultures() {
+        return civCultures;
     }
 
     /** Номер цвета цивилизации по её id. */

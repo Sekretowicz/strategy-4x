@@ -77,7 +77,7 @@ final class CityScreen implements Disposable {
 
     private final Optional<Texture> background;
     private final Optional<Texture> icons;
-    private final Optional<Texture> heads;
+    private final CitizenHeads heads;
     private final Optional<Texture> close;
     private final Optional<Texture> button;
     private final Optional<Texture> queueBox;
@@ -86,17 +86,19 @@ final class CityScreen implements Disposable {
     private final int[] area = new int[CityRules.MAX_WORK_AREA];
     /** Город, для которого открыт список производства, или {@link MapSnapshot#NONE}. */
     private int chooserCity = MapSnapshot.NONE;
+    /** Сколько первых строк списка производства прокручено вверх. */
+    private int chooserScroll;
 
     /** Положение рамки на экране: левый нижний угол и масштаб; считается в {@link #layout}. */
     private float originX;
     private float originY;
     private float scale = 1;
 
-    CityScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont) {
+    CityScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont, CitizenHeads heads) {
         this.smallFont = smallFont;
         this.background = load(civ3, "Art/city screen/background.pcx");
         this.icons = load(civ3, "Art/city screen/CityIcons.pcx");
-        this.heads = load(civ3, "Art/SmallHeads/popHeads.pcx");
+        this.heads = heads;
         this.close = load(civ3, "Art/city screen/XandView.pcx");
         this.button = load(civ3, "Art/city screen/ProdButton.pcx");
         this.queueBox = load(civ3, "Art/city screen/ProductionQueueBox.pcx");
@@ -156,7 +158,17 @@ final class CityScreen implements Disposable {
     }
 
     void openChooser(int city) {
+        chooserScroll = 0;
         chooserCity = city;
+    }
+
+    /** Прокручивает список производства на {@code rows} строк: он длиннее, чем помещается в рамку. */
+    void scrollChooser(int rows, MapSnapshot map, int city) {
+        int count = 0;
+        for (int type = 0; type < map.unitTypes().size(); type++) {
+            count += map.cityCanBuild(city, type) ? 1 : 0;
+        }
+        chooserScroll = Math.max(0, Math.min(Math.max(0, count - CHOOSER_MAX_ROWS), chooserScroll + rows));
     }
 
     void closeChooser() {
@@ -178,8 +190,9 @@ final class CityScreen implements Disposable {
             return MapSnapshot.NONE;
         }
         int row = 0;
+        int skipped = 0;
         for (int type = 0; type < map.unitTypes().size() && row < CHOOSER_MAX_ROWS; type++) {
-            if (!map.cityCanBuild(city, type)) {
+            if (!map.cityCanBuild(city, type) || skipped++ < chooserScroll) {
                 continue;
             }
             float top = CHOOSER_Y + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
@@ -266,14 +279,14 @@ final class CityScreen implements Disposable {
         }
 
         // Головы жителей — внизу окна с картой. Жители на клетках — довольные труженики, остальные —
-        // артисты; мужчины и женщины через одного.
-        if (heads.isPresent()) {
+        // артисты; лица — культурной группы и эпохи владельца, мужчины и женщины через одного.
+        if (heads.available()) {
+            int owner = map.cityOwner(city);
             float step = Math.min(HEAD - 5, (WIDTH - 2f * HEAD) / Math.max(1, population));
             float left = (WIDTH - (HEAD + step * (population - 1))) / 2;
             for (int citizen = 0; citizen < population; citizen++) {
-                boolean idle = citizen >= working;
-                batch.draw(heads.get(), sx(left + citizen * step), sy(432 + HEAD), HEAD * scale, HEAD * scale,
-                        idle ? HEAD : citizen % 2 * HEAD, idle ? 16 * HEAD : HEAD, HEAD, HEAD, false, false);
+                heads.draw(batch, owner, map.playerEra(owner), citizen, citizen >= working,
+                        sx(left + citizen * step), sy(432 + HEAD), HEAD * scale);
             }
         }
 
@@ -363,6 +376,8 @@ final class CityScreen implements Disposable {
                 CHOOSER_W * scale, CHOOSER_H * scale));
         batch.end();
 
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         if (queueBox.isEmpty()) {
             shapes.setColor(0.93f, 0.87f, 0.72f, 1);
@@ -371,8 +386,9 @@ final class CityScreen implements Disposable {
         shapes.setColor(CELL);
         shapes.rect(sx(CHOOSER_X + 4), sy(CHOOSER_Y + CHOOSER_FIRST_ROW - 5), (CHOOSER_W - 8) * scale, scale);
         int row = 0;
+        int skipped = 0;
         for (int type = 0; type < map.unitTypes().size() && row < CHOOSER_MAX_ROWS; type++) {
-            if (!map.cityCanBuild(city, type)) {
+            if (!map.cityCanBuild(city, type) || skipped++ < chooserScroll) {
                 continue;
             }
             if (type == hover || type == map.cityBuild(city)) {
@@ -387,10 +403,12 @@ final class CityScreen implements Disposable {
         batch.begin();
         batch.setColor(Color.WHITE);
         small(batch, "PRODUCTION", CHOOSER_X, CHOOSER_Y + 10, CHOOSER_W, Align.center, INK);
-        small(batch, "choose what to build", CHOOSER_X, CHOOSER_Y + 32, CHOOSER_W, Align.center, FAINT_INK);
+        small(batch, "choose what to build (wheel scrolls)", CHOOSER_X, CHOOSER_Y + 32, CHOOSER_W, Align.center,
+                FAINT_INK);
         row = 0;
+        skipped = 0;
         for (int type = 0; type < map.unitTypes().size() && row < CHOOSER_MAX_ROWS; type++) {
-            if (!map.cityCanBuild(city, type)) {
+            if (!map.cityCanBuild(city, type) || skipped++ < chooserScroll) {
                 continue;
             }
             float top = CHOOSER_Y + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
@@ -463,7 +481,6 @@ final class CityScreen implements Disposable {
     public void dispose() {
         background.ifPresent(Texture::dispose);
         icons.ifPresent(Texture::dispose);
-        heads.ifPresent(Texture::dispose);
         close.ifPresent(Texture::dispose);
         button.ifPresent(Texture::dispose);
         queueBox.ifPresent(Texture::dispose);

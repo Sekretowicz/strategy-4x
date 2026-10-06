@@ -71,6 +71,7 @@ public final class MapSnapshot {
     private final short[] techTurns;
     private final int[] techCosts;
     private final int[] playerBeakers;
+    private final byte[] playerEra;
     /** По два числа на игрока: доля развлечений и сколько торговли на них уходит за ход. */
     private final int[] playerLuxury;
     private final int[] cityLuxury;
@@ -103,6 +104,7 @@ public final class MapSnapshot {
         this.techTurns = new short[playerCount * techs.size()];
         this.techCosts = new int[techs.size()];
         this.playerBeakers = new int[playerCount];
+        this.playerEra = new byte[playerCount];
         this.playerLuxury = new int[playerCount * 2];
         for (int tech = 0; tech < techs.size(); tech++) {
             techCosts[tech] = ResearchRules.cost(world, tech);
@@ -113,6 +115,7 @@ public final class MapSnapshot {
             playerLeader[player] = world.playerCiv(player) == null ? "" : world.playerCiv(player).leader();
             int research = world.playerResearch(player);
             playerBeakers[player] = world.playerBeakers(player);
+            playerEra[player] = (byte) ResearchRules.era(world, player);
             playerLuxury[player * 2] = world.playerLuxuryRate(player);
             playerState[player * 6] = world.playerGold(player);
             playerState[player * 6 + 1] = ResearchRules.income(world, player);
@@ -409,6 +412,11 @@ public final class MapSnapshot {
     /** Название цивилизации игрока; у безымянного — «Player N». */
     public String playerName(int player) {
         return playerName[player];
+    }
+
+    /** Эпоха игрока, с нуля: по ней выглядят его города и жители. */
+    public int playerEra(int player) {
+        return playerEra[player];
     }
 
     /** Имя правителя цивилизации игрока; пустая строка у безымянного игрока. */

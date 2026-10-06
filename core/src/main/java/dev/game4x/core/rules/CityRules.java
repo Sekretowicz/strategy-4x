@@ -51,7 +51,9 @@ public final class CityRules {
         /** Владелец города не знает нужной технологии. */
         NO_TECH,
         /** Юнит другой цивилизации. */
-        OTHER_CIV
+        OTHER_CIV,
+        /** Юнит устарел: город уже может строить то, во что он улучшается. */
+        OBSOLETE
     }
 
     /** Больше клеток в рабочей округе города не бывает: квадрат 5×5. */
@@ -306,8 +308,27 @@ public final class CityRules {
 
     // ---- Производство
 
-    /** Может ли город строить юнита такого типа. */
+    /**
+     * Может ли город строить юнита такого типа. Как в Civ3, устаревшего строить нельзя: если городу
+     * доступен тип, в который этот улучшается (или следующий по цепочке), остаётся только новый.
+     */
     public static Build canBuild(World world, int city, int unitType) {
+        Build verdict = canBuildIgnoringUpgrades(world, city, unitType);
+        if (verdict != Build.OK) {
+            return verdict;
+        }
+        // Цепочка улучшений не длиннее числа типов: защита от круга в данных.
+        int next = world.unitTypeUpgrade(unitType);
+        for (int guard = world.unitTypes().size(); next != World.NONE && guard > 0; guard--) {
+            if (canBuildIgnoringUpgrades(world, city, next) == Build.OK) {
+                return Build.OBSOLETE;
+            }
+            next = world.unitTypeUpgrade(next);
+        }
+        return Build.OK;
+    }
+
+    private static Build canBuildIgnoringUpgrades(World world, int city, int unitType) {
         if (city < 0 || city >= world.cityCount()) {
             return Build.NO_CITY;
         }
@@ -360,8 +381,8 @@ public final class CityRules {
     }
 
     /**
-     * Что город строит, пока игрок не выбрал сам: самого дешёвого из тех, кто умеет защищаться;
-     * если таких нет — просто самого дешёвого.
+     * Что город строит, пока игрок не выбрал сам: лучшего сухопутного защитника из доступных
+     * (при равной защите — того, кто дешевле); если защищаться некому — просто самого дешёвого.
      *
      * @return номер типа юнита или {@link World#NONE}, если строить городу нечего
      */
@@ -373,9 +394,14 @@ public final class CityRules {
                 continue;
             }
             UnitDef def = world.unitTypes().get(type);
-            boolean defends = def.defense() > 0 && !def.tags().contains(UnitRules.TAG_SEA);
-            if (best == World.NONE || defends && !bestDefends
-                    || defends == bestDefends && def.cost() < world.unitTypes().get(best).cost()) {
+            boolean defends = def.defense() > 0 && !def.tags().contains(UnitRules.TAG_SEA)
+                    && !def.tags().contains(UnitRules.TAG_AIR);
+            UnitDef current = best == World.NONE ? null : world.unitTypes().get(best);
+            boolean better = current == null || defends && !bestDefends
+                    || defends && bestDefends && (def.defense() > current.defense()
+                            || def.defense() == current.defense() && def.cost() < current.cost())
+                    || !defends && !bestDefends && def.cost() < current.cost();
+            if (better) {
                 best = type;
                 bestDefends = defends;
             }

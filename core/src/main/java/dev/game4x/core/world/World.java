@@ -55,6 +55,8 @@ public final class World {
     private final short[] playerCitiesFounded;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
     private final short[] unitTypeTech;
+    /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes} или {@link #NONE}; по номеру типа. */
+    private final short[] unitTypeUpgrade;
 
     /** Игрок, которому принадлежит клетка, или {@link #NONE}. */
     private final byte[] tileOwner;
@@ -151,8 +153,17 @@ public final class World {
         this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size()));
         this.playerCitiesFounded = new short[playerCount];
         this.unitTypeTech = new short[unitTypes.size()];
+        this.unitTypeUpgrade = new short[unitTypes.size()];
         for (int type = 0; type < unitTypes.size(); type++) {
             unitTypeTech[type] = (short) techIndex(unitTypes.get(type).requiresTech());
+            unitTypeUpgrade[type] = (short) NONE;
+            List<String> upgrades = unitTypes.get(type).upgradesTo();
+            for (int other = 0; !upgrades.isEmpty() && other < unitTypes.size(); other++) {
+                if (other != type && unitTypes.get(other).id().equals(upgrades.get(0))) {
+                    unitTypeUpgrade[type] = (short) other;
+                    break;
+                }
+            }
         }
         for (int player = 0; player < playerCount; player++) {
             for (String id : playerCiv[player] == null ? List.<String>of() : playerCiv[player].startTechs()) {
@@ -297,6 +308,11 @@ public final class World {
     /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
     public int unitTypeTech(int unitType) {
         return unitTypeTech[unitType];
+    }
+
+    /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes()} или {@link #NONE}. */
+    public int unitTypeUpgrade(int unitType) {
+        return unitTypeUpgrade[unitType];
     }
 
     /** Сколько городов игрок основал за партию. */

@@ -48,11 +48,14 @@ import java.util.TreeSet;
  * @param rangedUnits   id типов, которые нападают, не сходя с места (стрелки, орудия); остальные
  *                      перед боем подбегают к цели
  * @param civColors     номер цвета цивилизации (палитры {@code ntpNN.pcx}) по её id
+ * @param civCultures   культурная группа цивилизации по её id (0 — американская, 1 — европейская,
+ *                      2 — средиземноморская, 3 — ближневосточная, 4 — азиатская): по ней выбираются
+ *                      вид городов и лица жителей
  * @param techPositions место рамки технологии на экране научного советника по её id: {@code {x, y}}
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
-                           Map<String, int[]> techPositions) {
+                           Map<String, Integer> civCultures, Map<String, int[]> techPositions) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -127,7 +130,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
-                resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), techPositions(biq));
+                resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
+                techPositions(biq));
     }
 
     /**
@@ -287,6 +291,17 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             colors.put(ids[i], records.get(i).int32(raceNumbers(biq, records.get(i)) + 28));
         }
         return colors;
+    }
+
+    /** Культурная группа каждой цивилизации: по ней клиент берёт листы городов и столбец лиц жителей. */
+    public static Map<String, Integer> civCultures(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        Map<String, Integer> cultures = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            cultures.put(ids[i], records.get(i).int32(raceNumbers(biq, records.get(i))));
+        }
+        return cultures;
     }
 
     /** id цивилизаций: как {@link #ids(List, int, int, String)}, но имя лежит по смещению от блока строк записи. */

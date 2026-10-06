@@ -15,8 +15,9 @@ import dev.game4x.core.view.MapSnapshot;
 import java.util.Optional;
 
 /**
- * Города и границы территорий. Город — спрайт Civ3 из листа {@code Art/Cities/rEURO.pcx}
- * (три столбца — посёлок, город, мегаполис; берётся первая эпоха); таблички рисует {@link CityLabels}.
+ * Города и границы территорий. Город — спрайт Civ3 из листа {@code Art/Cities/r*.pcx} культурной
+ * группы владельца (три столбца — посёлок, город, мегаполис; строка — эпоха владельца); таблички
+ * рисует {@link CityLabels}.
  * Граница — пунктир Civ3 из листа {@code Art/Terrain/Territory.pcx}, перекрашенный в цвет игрока,
  * по сторонам клеток, за которыми территория уже не его; без Civ3 — простая линия.
  *
@@ -33,7 +34,12 @@ final class Civ3CityRenderer implements Disposable {
     /** Строка листа для стороны клетки в порядке ядра: СВ, ЮВ, ЮЗ, СЗ. */
     private static final int[] BORDER_ROW = {1, 3, 2, 0};
 
-    private final Optional<Texture> texture;
+    /** Листы городов по культурной группе: американская, европейская, средиземноморская, ближневосточная, азиатская. */
+    private static final String[] SHEETS = {"rAMER", "rEURO", "rROMAN", "rMIDEAST", "rASIAN"};
+    private static final int ERAS = 4;
+
+    private final Optional<Texture>[] textures;
+    private final CitizenHeads cultures;
     private final Optional<RgbaImage> borderSheet;
     /** Лист границ, перекрашенный под каждого игрока; заводится, когда игрок впервые нужен. */
     private final Texture[] borderTextures;
@@ -50,8 +56,16 @@ final class Civ3CityRenderer implements Disposable {
     private byte[] borderOwner = new byte[0];
     private int borderCount;
 
-    Civ3CityRenderer(Optional<Civ3Install> civ3, IsoProjection iso, MapSnapshot map, Color[] playerColors) {
-        this.texture = civ3.flatMap(install -> install.art("Art/Cities/rEURO.pcx")).map(Civ3TerrainRenderer::toTexture);
+    /** @param cultures знает культурную группу каждого игрока */
+    @SuppressWarnings("unchecked")
+    Civ3CityRenderer(Optional<Civ3Install> civ3, IsoProjection iso, MapSnapshot map, Color[] playerColors,
+                     CitizenHeads cultures) {
+        this.cultures = cultures;
+        this.textures = new Optional[SHEETS.length];
+        for (int i = 0; i < SHEETS.length; i++) {
+            String sheet = "Art/Cities/" + SHEETS[i] + ".pcx";
+            textures[i] = civ3.flatMap(install -> install.art(sheet)).map(Civ3TerrainRenderer::toTexture);
+        }
         this.borderSheet = civ3.flatMap(install -> install.art("Art/Terrain/Territory.pcx"));
         this.borderTextures = new Texture[playerColors.length];
         this.iso = iso;
@@ -173,14 +187,17 @@ final class Civ3CityRenderer implements Disposable {
 
     /** Спрайты городов; без установленной Civ3 ничего не рисует — тогда города видны по подписям. */
     void drawCities(SpriteBatch batch, float dx, float dy) {
-        if (texture.isEmpty()) {
-            return;
-        }
         for (int city = 0; city < map.cityCount(); city++) {
             int tile = map.cityTile(city);
-            TextureRegion region = new TextureRegion(texture.get(), map.citySizeLevel(city) * CELL_W, 0, CELL_W, CELL_H);
-            batch.draw(region, iso.worldX(grid.x(tile), grid.y(tile)) - CELL_W / 2f + dx,
-                    iso.worldY(grid.x(tile), grid.y(tile)) - CELL_H / 2f + dy);
+            int owner = map.cityOwner(city);
+            Optional<Texture> texture = textures[cultures.culture(owner)].or(() -> textures[1]);
+            if (texture.isEmpty()) {
+                continue;
+            }
+            int era = Math.max(0, Math.min(ERAS - 1, map.playerEra(owner)));
+            batch.draw(texture.get(), iso.worldX(grid.x(tile), grid.y(tile)) - CELL_W / 2f + dx,
+                    iso.worldY(grid.x(tile), grid.y(tile)) - CELL_H / 2f + dy, CELL_W, CELL_H,
+                    map.citySizeLevel(city) * CELL_W, era * CELL_H, CELL_W, CELL_H, false, false);
         }
     }
 
@@ -191,6 +208,8 @@ final class Civ3CityRenderer implements Disposable {
                 tinted.dispose();
             }
         }
-        texture.ifPresent(Texture::dispose);
+        for (Optional<Texture> sheet : textures) {
+            sheet.ifPresent(Texture::dispose);
+        }
     }
 }

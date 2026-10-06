@@ -134,7 +134,7 @@ final class AdvisorScreen implements Disposable {
     private final Optional<Texture> tabs;
     private final Optional<Texture> signs;
     private final Optional<Texture> speech;
-    private final Optional<Texture> heads;
+    private final CitizenHeads heads;
     private final Optional<Texture>[] portraits;
     private final BitmapFont font;
     private final BitmapFont smallFont;
@@ -151,7 +151,7 @@ final class AdvisorScreen implements Disposable {
     private float scale = 1;
 
     @SuppressWarnings("unchecked")
-    AdvisorScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont) {
+    AdvisorScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont, CitizenHeads heads) {
         this.font = font;
         this.smallFont = smallFont;
         String[] files = {"domestic", "trade", "military", "foreign", "culture"};
@@ -171,7 +171,7 @@ final class AdvisorScreen implements Disposable {
         tabs = load(civ3, "Art/SmallHeads/advisor_tab.pcx");
         signs = load(civ3, "Art/Advisors/domestic_plusminus.pcx");
         speech = load(civ3, "Art/Advisors/dialogbox.pcx");
-        heads = load(civ3, "Art/SmallHeads/popHeads.pcx");
+        this.heads = heads;
         portraits = new Optional[PORTRAITS.length];
         for (int i = 0; i < PORTRAITS.length; i++) {
             portraits[i] = load(civ3, "Art/SmallHeads/popup" + PORTRAITS[i] + ".pcx");
@@ -406,6 +406,9 @@ final class AdvisorScreen implements Disposable {
         }
         batch.end();
 
+        // SpriteBatch, закончив, выключает смешивание: без него полупрозрачная подсветка легла бы сплошной.
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         if (kind == DOMESTIC) {
             // Подсветка строки города под курсором.
@@ -476,7 +479,7 @@ final class AdvisorScreen implements Disposable {
             }
         }
         int column = mood;
-        int row = playerEra(map, player);
+        int row = Math.min(ERAS.length - 1, map.playerEra(player));
         portraits[kind].ifPresent(texture -> batch.draw(texture, sx(PORTRAIT_X), sy(PORTRAIT_Y + PORTRAIT_SHOWN),
                 PORTRAIT_CELL * scale, PORTRAIT_SHOWN * scale, column * PORTRAIT_CELL,
                 PORTRAIT_TOP + row * PORTRAIT_CELL + PORTRAIT_SKIP, PORTRAIT_CELL, PORTRAIT_SHOWN,
@@ -563,12 +566,12 @@ final class AdvisorScreen implements Disposable {
             text(smallFont, batch, Integer.toString(map.cityCommerce(city)), 322, y, 40, Align.center, Color.BLACK);
             text(smallFont, batch, Integer.toString(map.cityScience(city)), 478, y, 40, Align.center, PURPLE_INK);
             text(smallFont, batch, Integer.toString(map.cityTaxes(city)), 522, y, 40, Align.center, GOLD_INK);
-            if (heads.isPresent()) {
+            if (heads.available()) {
                 int population = map.cityPopulation(city);
                 float step = Math.min(30, 210f / Math.max(1, population));
                 for (int citizen = 0; citizen < population; citizen++) {
-                    batch.draw(heads.get(), sx(606 + citizen * step), sy(y + 24), 40 * scale, 40 * scale,
-                            citizen % 2 * 50, 50, 50, 50, false, false);
+                    heads.draw(batch, player, map.playerEra(player), citizen, false, sx(606 + citizen * step),
+                            sy(y + 24), 40 * scale);
                 }
             }
             int build = map.cityBuild(city);
@@ -771,7 +774,6 @@ final class AdvisorScreen implements Disposable {
         tabs.ifPresent(Texture::dispose);
         signs.ifPresent(Texture::dispose);
         speech.ifPresent(Texture::dispose);
-        heads.ifPresent(Texture::dispose);
         for (Optional<Texture> texture : portraits) {
             texture.ifPresent(Texture::dispose);
         }

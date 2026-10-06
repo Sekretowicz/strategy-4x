@@ -148,6 +148,29 @@ class CityProductionTest {
     }
 
     @Test
+    void obsoleteUnitGivesWayToItsUpgrade() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
+                Rivers.none(grid));
+        // Воин улучшается в мечника, мечник — в мушкетёра, которого строить пока нельзя (нет метки).
+        List<UnitDef> chain = List.of(
+                new UnitDef("warrior", 10, 1, 1, 1, 3, BUILDABLE, List.of("swordsman"), List.of()),
+                new UnitDef("swordsman", 30, 3, 2, 1, 3, BUILDABLE, List.of("musketman"), List.of()),
+                new UnitDef("musketman", 60, 2, 4, 1, 3, Set.of(), List.of(), List.of()),
+                new UnitDef("worker", 10, 0, 0, 1, 3, BUILDABLE, List.of(), List.of()));
+        World world = new World(map, RULES, chain, 1);
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+
+        assertThat(CityRules.canBuild(world, city, 0)).isEqualTo(Build.OBSOLETE);
+        assertThat(CityRules.canBuild(world, city, 1)).isEqualTo(Build.OK);
+        assertThat(CityRules.canBuild(world, city, 2)).isEqualTo(Build.NOT_BUILDABLE);
+        // Город сам берётся за лучшего защитника из доступных.
+        assertThat(world.cityBuild(city)).isEqualTo(1);
+        assertThat(CityRules.setProduction(world, city, 0)).isFalse();
+    }
+
+    @Test
     void cityWithNothingToBuildStaysIdle() {
         byte[] none = new byte[grid.tileCount()];
         Arrays.fill(none, WorldMap.NONE);
