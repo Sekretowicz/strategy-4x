@@ -1,5 +1,6 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
@@ -59,6 +60,37 @@ class LocalInstallTest {
         assertThat(map.rivers().edges()).hasSizeGreaterThan(100)
                 .allMatch(edge -> !map.terrainAt(edge.a()).isWater() || !map.terrainAt(edge.b()).isWater());
         assertThat(histogram.get("ocean")).isGreaterThan(grid.tileCount() / 3);
+    }
+
+    @Test
+    void readsStandardResources() {
+        BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
+        List<ResourceDef> resources = Civ3Scenario.resourceTypes(rules);
+
+        assertThat(resources).extracting(ResourceDef::id).contains("horses", "iron", "wheat", "fish");
+        ResourceDef horses = resources.stream().filter(r -> r.id().equals("horses")).findFirst().orElseThrow();
+        assertThat(horses.kind()).isEqualTo(ResourceDef.Kind.STRATEGIC);
+        assertThat(horses.terrains()).contains("grassland", "plains").doesNotContain("ocean", "mountains");
+        ResourceDef wheat = resources.stream().filter(r -> r.id().equals("wheat")).findFirst().orElseThrow();
+        assertThat(wheat.kind()).isEqualTo(ResourceDef.Kind.BONUS);
+        assertThat(wheat.food()).isPositive();
+        assertThat(Civ3Scenario.resourceIcons(rules)).containsKeys("horses", "wheat");
+    }
+
+    @Test
+    void importsResourcesAndStartsOfScenario() {
+        Civ3Scenario scenario = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq"));
+        WorldMap map = scenario.map();
+
+        int withResource = 0;
+        for (int tile = 0; tile < map.grid().tileCount(); tile++) {
+            withResource += map.resourceAt(tile) != null ? 1 : 0;
+        }
+        assertThat(withResource).isGreaterThan(20);
+        assertThat(map.startCount()).isPositive();
+        for (int player = 0; player < map.startCount(); player++) {
+            assertThat(map.isWater(map.startTile(player))).isFalse();
+        }
     }
 
     @Test

@@ -23,6 +23,8 @@ final class Layer {
     static final int PINE = 150;
     static final int RIVER = 160;
     static final int POLAR = 170;
+    /** Ресурсы занимают номера от этого и дальше: по два на каждый тип ресурса. */
+    static final int RESOURCE = 1000;
 
     private Layer() {
     }

@@ -1,11 +1,13 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.util.Bits;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -19,7 +21,9 @@ import java.util.List;
  * <p>Кроме рельефа у клетки есть набор признаков ({@link TileFeature}) и реки вдоль сторон
  * ({@link Rivers}).
  *
- * <p>Пока неизменяема: улучшений и ресурсов ещё нет.
+ * <p>Ещё у клетки бывает ресурс, а у карты — стартовые позиции игроков.
+ *
+ * <p>Пока неизменяема: улучшений ещё нет.
  */
 public final class WorldMap {
 
@@ -38,6 +42,11 @@ public final class WorldMap {
     private final Rivers rivers;
     /** Бит на тип рельефа: вода ли это. */
     private final long[] waterTypes;
+    private final List<ResourceDef> resourceTypes;
+    /** Номер ресурса клетки в {@link #resourceTypes} или {@link #NONE}. */
+    private final byte[] resource;
+    /** Клетки стартовых позиций игроков. */
+    private final int[] starts;
 
     /** Карта в два слоя, как в Civ3, без признаков клеток и без рек. */
     public WorldMap(GridTopology grid, List<TerrainDef> terrainTypes, short[] terrain, short[] baseTerrain) {
@@ -93,6 +102,10 @@ public final class WorldMap {
         this.cover = axes[2];
         this.features = features.clone();
         this.rivers = rivers;
+        this.resourceTypes = List.of();
+        this.resource = new byte[tiles];
+        Arrays.fill(resource, NONE);
+        this.starts = new int[0];
         this.waterTypes = Bits.create(this.terrainTypes.size());
         for (int type = 0; type < this.terrainTypes.size(); type++) {
             if (this.terrainTypes.get(type).isWater()) {
@@ -107,6 +120,52 @@ public final class WorldMap {
             checkType(relief[tile], TerrainAxis.RELIEF, tile);
             checkType(cover[tile], TerrainAxis.COVER, tile);
         }
+    }
+
+    /** Та же карта с другими ресурсами или стартами; массивы рельефа общие — они неизменяемы. */
+    private WorldMap(WorldMap base, List<ResourceDef> resourceTypes, byte[] resource, int[] starts) {
+        this.grid = base.grid;
+        this.terrainTypes = base.terrainTypes;
+        this.ground = base.ground;
+        this.relief = base.relief;
+        this.cover = base.cover;
+        this.features = base.features;
+        this.rivers = base.rivers;
+        this.waterTypes = base.waterTypes;
+        this.resourceTypes = resourceTypes;
+        this.resource = resource;
+        this.starts = starts;
+    }
+
+    /**
+     * Та же карта с ресурсами.
+     *
+     * @param resource номер ресурса в {@code resourceTypes} для каждой клетки или {@link #NONE}
+     */
+    public WorldMap withResources(List<ResourceDef> resourceTypes, byte[] resource) {
+        if (resource.length != grid.tileCount()) {
+            throw new IllegalArgumentException("Tile arrays must have " + grid.tileCount() + " entries");
+        }
+        if (resourceTypes.size() > MAX_TYPES) {
+            throw new IllegalArgumentException("At most " + MAX_TYPES + " resource types per map");
+        }
+        for (int tile = 0; tile < resource.length; tile++) {
+            if (resource[tile] != NONE && (resource[tile] & 0xFF) >= resourceTypes.size()) {
+                throw new IllegalArgumentException("Tile " + grid.posAt(tile) + " refers to unknown resource "
+                        + (resource[tile] & 0xFF));
+            }
+        }
+        return new WorldMap(this, List.copyOf(resourceTypes), resource.clone(), starts);
+    }
+
+    /** Та же карта со стартовыми позициями игроков: номера клеток, по одной на игрока. */
+    public WorldMap withStarts(int[] startTiles) {
+        for (int tile : startTiles) {
+            if (tile < 0 || tile >= grid.tileCount()) {
+                throw new IllegalArgumentException("Start position is outside the map: " + tile);
+            }
+        }
+        return new WorldMap(this, resourceTypes, resource, startTiles.clone());
     }
 
     private void checkType(byte stored, TerrainAxis axis, int tile) {
@@ -232,6 +291,29 @@ public final class WorldMap {
     /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */
     public int features(int tile) {
         return features[tile];
+    }
+
+    public List<ResourceDef> resourceTypes() {
+        return resourceTypes;
+    }
+
+    /** Номер ресурса клетки в {@link #resourceTypes()} или {@link #NO_TYPE}. */
+    public int resourceIndex(int tile) {
+        return resource[tile] == NONE ? NO_TYPE : resource[tile] & 0xFF;
+    }
+
+    /** Ресурс клетки или {@code null}. */
+    public ResourceDef resourceAt(int tile) {
+        return resource[tile] == NONE ? null : resourceTypes.get(resource[tile] & 0xFF);
+    }
+
+    public int startCount() {
+        return starts.length;
+    }
+
+    /** Клетка стартовой позиции игрока с данным номером. */
+    public int startTile(int player) {
+        return starts[player];
     }
 
     // ---- По позиции: обёртки для клиента и тестов.

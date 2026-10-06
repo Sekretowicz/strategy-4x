@@ -45,7 +45,7 @@ import java.util.zip.Deflater;
  *   <li>{@code -Ds4x.map=generated} — начать с карты из генератора, а не со сценария; начальные
  *       значения панели: {@code s4x.seed}, {@code s4x.size} (140x100), {@code s4x.wrapX},
  *       {@code s4x.wrapY} (true/false), {@code s4x.continents}, {@code s4x.land}, {@code s4x.islands},
- *       {@code s4x.waters}, {@code s4x.hills}, {@code s4x.mountains},
+ *       {@code s4x.waters}, {@code s4x.resources}, {@code s4x.players}, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>
@@ -57,6 +57,9 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private static final String DEFAULT_SCENARIO = "9 MP WWII in the Pacific.biq";
     private static final Color BACKGROUND = new Color(0.08f, 0.1f, 0.14f, 1);
+    private static final Color[] PLAYER_COLORS = {
+            Color.RED, Color.BLUE, Color.GOLD, Color.PURPLE, Color.ORANGE, Color.CYAN, Color.MAGENTA, Color.BROWN,
+    };
     private static final float CAMERA_SPEED = 600f;
     private static final float MIN_ZOOM = 0.25f;
     private static final float MAX_ZOOM = 32f;
@@ -78,6 +81,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3TerrainRenderer> civ3Terrain = Optional.empty();
     private Optional<Civ3OverlayRenderer> civ3Overlays = Optional.empty();
     private Optional<Civ3RiverRenderer> civ3Rivers = Optional.empty();
+    private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private TilePos pathStart;
     private TilePos hovered;
     private List<TilePos> path = List.of();
@@ -99,7 +103,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
-            showMap(loaded.map());
+            showMap(loaded.map(), loaded.resourceIcons());
             lookAt(centerTile());
         } else {
             regenerate();
@@ -143,7 +147,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             WorldMap generated = generatedMaps.create(panel.width.value, panel.height.value,
                     panel.wrapX.value == 1, panel.wrapY.value == 1, panel.params());
             long millis = (System.nanoTime() - started) / 1_000_000;
-            showMap(generated);
+            showMap(generated, generatedMaps.resourceIcons());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
             panel.showGenerated(generated.grid().tileCount(), millis, composition(generated));
             if (System.getProperty("s4x.screenshot") == null) {
@@ -198,7 +202,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         return text.toString();
     }
 
-    private void showMap(WorldMap worldMap) {
+    private void showMap(WorldMap worldMap, Map<String, Integer> resourceIcons) {
         civ3Terrain.ifPresent(Civ3TerrainRenderer::dispose);
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
@@ -208,6 +212,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Terrain = civ3.flatMap(install -> Civ3TerrainRenderer.create(install, iso, map));
         civ3Overlays = civ3Terrain.map(terrain -> new Civ3OverlayRenderer(civ3.get(), iso, map));
         civ3Rivers = civ3Terrain.map(terrain -> new Civ3RiverRenderer(civ3.get(), iso, map));
+        civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
+        civ3Resources = civ3Terrain.map(terrain -> new Civ3ResourceRenderer(civ3.get(), iso, map, resourceIcons));
 
         TilePos center = grid.posAt(grid.tileCount() / 2 + grid.width() / 4);
         pathStart = grid.area(center, Math.max(grid.width(), grid.height())).stream()
@@ -285,6 +291,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                     civ3Overlays.ifPresent(overlays -> overlays.draw(batch, camera, shiftX, shiftY));
                 }
             }
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    float shiftX = dx;
+                    float shiftY = dy;
+                    civ3Resources.ifPresent(resources -> resources.draw(batch, camera, shiftX, shiftY));
+                }
+            }
             batch.end();
         } else {
             for (float dy : shiftsY) {
@@ -309,6 +322,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (!grid.wrapsX()) {
             shapes.rect(iso.worldX(0, 0) - iso.halfW() - far, -far, far, 2 * far);
             shapes.rect(iso.worldX(grid.width() - 1, 0) + iso.halfW(), -far, far, 2 * far);
+        }
+        // Стартовые позиции игроков: белый ромб с цветной серединой.
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                for (int player = 0; player < map.startCount(); player++) {
+                    TilePos start = grid.posAt(map.startTile(player));
+                    shapes.setColor(Color.WHITE);
+                    fillDiamond(start, 0.62f, dx, dy);
+                    shapes.setColor(PLAYER_COLORS[player % PLAYER_COLORS.length]);
+                    fillDiamond(start, 0.44f, dx, dy);
+                }
+            }
         }
         shapes.setColor(1f, 0.85f, 0.2f, 0.8f);
         for (float dy : shiftsY) {
@@ -498,6 +523,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Terrain.ifPresent(Civ3TerrainRenderer::dispose);
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
+        civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
         panel.dispose();
         batch.dispose();
         shapes.dispose();

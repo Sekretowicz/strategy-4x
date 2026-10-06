@@ -1,5 +1,6 @@
 package dev.game4x.core.view;
 
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
@@ -101,6 +102,30 @@ public final class MapSnapshot {
     /** Маска сторон клетки, вдоль которых течёт река; нумерация сторон — {@code CornerTopology}. */
     public int riverSides(int tile) {
         return map.rivers().sides(tile);
+    }
+
+    /** Ресурсы карты; клетки ссылаются на них номером. */
+    public List<ResourceDef> resourceTypes() {
+        return map.resourceTypes();
+    }
+
+    /** Номер ресурса клетки в {@link #resourceTypes()} или {@link #NO_TYPE}. */
+    public int resourceIndex(int tile) {
+        return map.resourceIndex(tile);
+    }
+
+    /** Ресурс клетки или {@code null}. */
+    public ResourceDef resourceAt(int tile) {
+        return map.resourceAt(tile);
+    }
+
+    public int startCount() {
+        return map.startCount();
+    }
+
+    /** Клетка стартовой позиции игрока с данным номером. */
+    public int startTile(int player) {
+        return map.startTile(player);
     }
 
     // ---- По позиции.

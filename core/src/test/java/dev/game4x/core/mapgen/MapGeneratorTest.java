@@ -1,5 +1,6 @@
 package dev.game4x.core.mapgen;
 
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
@@ -26,6 +27,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MapGeneratorTest {
 
     private static final List<TerrainDef> TERRAINS = terrains();
+    private static final List<ResourceDef> RESOURCES = List.of(
+            new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 2, 0, 0, Set.of("grassland", "plains", "flood_plain")),
+            new ResourceDef("fish", "Fish", ResourceDef.Kind.BONUS, 2, 0, 0, Set.of("coast", "sea")),
+            new ResourceDef("iron", "Iron", ResourceDef.Kind.STRATEGIC, 0, 1, 0, Set.of("hills", "mountains")),
+            new ResourceDef("gems", "Gems", ResourceDef.Kind.LUXURY, 0, 0, 4, Set.of("jungle", "mountains", "forest")),
+            new ResourceDef("wine", "Wine", ResourceDef.Kind.LUXURY, 0, 0, 1, Set.of("grassland", "hills", "plains")));
     private static final GridTopology GRID = new DiamondGrid(120, 90, true);
     /** Умолчание {@link MapGenParams#islandMaxTiles()}: массив суши крупнее — континент. */
     private static final int ISLAND_MAX_TILES = 24;
@@ -600,6 +607,117 @@ class MapGeneratorTest {
         }
         // В восьми строках у полюсов (18% карты) суши в разы меньше, чем вышло бы при равномерном размещении.
         assertThat((double) nearPole / land).isLessThan(0.05);
+    }
+
+    @Test
+    void resourcesLieOnTheirTerrainApartFromEachOther() {
+        MapGenParams params = MapGenParams.builder(4).landPercent(45).waterBodiesPercent(0).build();
+        WorldMap map = MapGenerator.generate(GRID, params, TERRAINS, RESOURCES, true);
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (int tile = 0; tile < GRID.tileCount(); tile++) {
+            ResourceDef resource = map.resourceAt(tile);
+            if (resource == null) {
+                continue;
+            }
+            counts.merge(resource.id(), 1, Integer::sum);
+            assertThat(resource.terrains()).contains(map.terrainAt(tile).id());
+            for (TilePos n : GRID.neighbors(GRID.posAt(tile))) {
+                assertThat(map.resourceAt(GRID.indexOf(n))).as("resources side by side at %s", n).isNull();
+            }
+        }
+        assertThat(counts.keySet()).containsExactlyInAnyOrder("wheat", "fish", "iron", "gems", "wine");
+        // Бонусных ресурсов заметно больше, чем редких.
+        assertThat(counts.get("wheat")).isGreaterThan(counts.get("wine") * 2);
+    }
+
+    @Test
+    void resourceAmountFollowsParameterAndDoesNotDependOnThreads() {
+        MapGenParams.Builder params = MapGenParams.builder(4).landPercent(45);
+        int none = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(0).build(), TERRAINS, RESOURCES, true));
+        int usual = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(100).build(), TERRAINS, RESOURCES, true));
+        int rich = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(200).build(), TERRAINS, RESOURCES, true));
+
+        assertThat(none).isZero();
+        assertThat(usual).isGreaterThan(30);
+        assertThat(rich).isBetween(usual * 3 / 2, usual * 5 / 2);
+        assertThat(resourceCount(generate(GRID, params.build()))).isZero();
+
+        WorldMap parallel = MapGenerator.generate(GRID, params.players(5).build(), TERRAINS, RESOURCES, true);
+        WorldMap sequential = MapGenerator.generate(GRID, params.players(5).build(), TERRAINS, RESOURCES, false);
+        for (int tile = 0; tile < GRID.tileCount(); tile++) {
+            assertThat(parallel.resourceIndex(tile)).isEqualTo(sequential.resourceIndex(tile));
+        }
+        for (int player = 0; player < 5; player++) {
+            assertThat(parallel.startTile(player)).isEqualTo(sequential.startTile(player));
+        }
+    }
+
+    @Test
+    void islandsInInlandSeasUsuallyHoldRareResource() {
+        int islands = 0;
+        int withRare = 0;
+        for (long seed = 1; seed <= 8; seed++) {
+            MapGenParams params = MapGenParams.builder(seed).continents(2).landPercent(45)
+                    .waterBodiesPercent(300).build();
+            WorldMap map = MapGenerator.generate(GRID, params, TERRAINS, RESOURCES, true);
+            Regions land = Regions.label(GRID, tile -> !map.isWater(tile));
+            Regions water = Regions.label(GRID, map::isWater);
+            int ocean = water.largest();
+            boolean[] onOcean = new boolean[land.count()];
+            boolean[] rare = new boolean[land.count()];
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                int mass = land.regionOf(tile);
+                if (mass == Regions.NONE) {
+                    continue;
+                }
+                rare[mass] |= map.resourceAt(tile) != null && map.resourceAt(tile).kind() != ResourceDef.Kind.BONUS;
+                for (TilePos n : GRID.neighbors(GRID.posAt(tile))) {
+                    onOcean[mass] |= water.regionOf(GRID.indexOf(n)) == ocean;
+                }
+            }
+            for (int mass = 0; mass < land.count(); mass++) {
+                islands += onOcean[mass] ? 0 : 1;
+                withRare += !onOcean[mass] && rare[mass] ? 1 : 0;
+            }
+        }
+
+        assertThat(islands).isGreaterThan(3);
+        assertThat((double) withRare / islands).isGreaterThan(0.5);
+    }
+
+    @Test
+    void startPositionsAreOnGoodLandFarApart() {
+        for (long seed = 1; seed <= 5; seed++) {
+            MapGenParams params = MapGenParams.builder(seed).landPercent(40).players(6).build();
+            WorldMap map = MapGenerator.generate(GRID, params, TERRAINS, RESOURCES, true);
+
+            assertThat(map.startCount()).isEqualTo(6);
+            int closest = Integer.MAX_VALUE;
+            for (int a = 0; a < 6; a++) {
+                int tile = map.startTile(a);
+                assertThat(map.groundAt(tile).id()).as("seed %d", seed).isIn("grassland", "plains", "flood_plain");
+                assertThat(map.reliefAt(tile)).isNull();
+                assertThat(map.coverAt(tile)).isNull();
+                for (int b = 0; b < a; b++) {
+                    closest = Math.min(closest, GRID.distance(tile, map.startTile(b)));
+                }
+            }
+            assertThat(closest).as("seed %d", seed).isGreaterThanOrEqualTo(10);
+        }
+        assertThat(generate(GRID, MapGenParams.builder(1).build()).startCount()).isZero();
+        assertThatThrownBy(() -> generate(new DiamondGrid(40, 30, true),
+                MapGenParams.builder(1).continents(1).islandsPercent(0).players(40).build()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("players");
+    }
+
+    private static int resourceCount(WorldMap map) {
+        int count = 0;
+        for (int tile = 0; tile < map.grid().tileCount(); tile++) {
+            count += map.resourceAt(tile) != null ? 1 : 0;
+        }
+        return count;
     }
 
     @Test

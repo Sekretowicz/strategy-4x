@@ -3,6 +3,7 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
@@ -11,9 +12,9 @@ import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,9 +25,22 @@ import java.util.Set;
 final class GeneratedMap {
 
     private final List<TerrainDef> terrainTypes;
+    private final List<ResourceDef> resourceTypes;
+    private final Map<String, Integer> resourceIcons;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
-        this.terrainTypes = terrainTypes(civ3);
+        Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
+                .filter(Files::isRegularFile)
+                .map(BiqFile::read);
+        this.terrainTypes = rules.map(Civ3Scenario::terrainTypes).orElseGet(GeneratedMap::stubTerrain);
+        // Без Civ3 ресурсов нет: брать их описания пока больше неоткуда.
+        this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
+        this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
+    }
+
+    /** Номер значка в листе ресурсов Civ3 по id ресурса. */
+    Map<String, Integer> resourceIcons() {
+        return resourceIcons;
     }
 
     /**
@@ -36,15 +50,10 @@ final class GeneratedMap {
      */
     WorldMap create(int width, int height, boolean wrapX, boolean wrapY, MapGenParams params) {
         DiamondGrid grid = new DiamondGrid(width / 2 * 2, wrapY ? height / 2 * 2 : height, wrapX, wrapY);
-        return MapGenerator.generate(grid, params, terrainTypes);
+        return MapGenerator.generate(grid, params, terrainTypes, resourceTypes, true);
     }
 
-    private static List<TerrainDef> terrainTypes(Optional<Civ3Install> civ3) {
-        Optional<Path> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
-                .filter(Files::isRegularFile);
-        if (rules.isPresent()) {
-            return Civ3Scenario.terrainTypes(BiqFile.read(rules.get()));
-        }
+    private static List<TerrainDef> stubTerrain() {
         // Без Civ3 взять числа негде: рельеф условный, только чтобы карта собралась.
         List<TerrainDef> stub = new ArrayList<>();
         for (String id : List.of("desert", "plains", "grassland", "tundra", "flood_plain", "hills", "mountains",

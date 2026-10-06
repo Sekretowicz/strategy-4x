@@ -1,8 +1,10 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.world.Rivers;
@@ -11,20 +13,27 @@ import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Сценарий Civ3, переведённый в модель {@code core}. Всё, что знает о формате оригинала,
  * остаётся в этом модуле; наружу выходят только типы ядра.
  *
- * <p>Пока импортируются типы рельефа и карта с признаками клеток (снег на горах, хвойный лес)
- * и реками. Ресурсы, улучшения, города, юниты и игроки
+ * <p>Пока импортируются типы рельефа, ресурсы и карта: рельеф, признаки клеток (снег на горах,
+ * хвойный лес), реки, ресурсы и стартовые позиции. Улучшения, города, юниты и игроки
  * в файле есть, но в {@code core} их ещё некуда положить — они пропускаются.
  *
- * @param title название сценария; пустое, если автор его не задал
+ * @param title         название сценария; пустое, если автор его не задал
+ * @param resourceIcons номер картинки в листе {@code resources.pcx} для id каждого ресурса:
+ *                      знание о графике, которому в {@code core} не место
  */
-public record Civ3Scenario(String title, WorldMap map) {
+public record Civ3Scenario(String title, WorldMap map, Map<String, Integer> resourceIcons) {
 
     /**
      * Типы рельефа Civ3 по номерам. Номера зашиты в игру, а имена в сценарии можно менять,
@@ -45,7 +54,62 @@ public record Civ3Scenario(String title, WorldMap map) {
             throw new IllegalArgumentException("BIQ file has rules only, no map");
         }
         List<TerrainDef> terrains = terrainTypes(biq);
-        return new Civ3Scenario(biq.title(), map(biq, terrains));
+        return new Civ3Scenario(biq.title(), map(biq, terrains, resourceTypes(biq)), resourceIcons(biq));
+    }
+
+    /**
+     * Ресурсы из правил файла. Где ресурс встречается, в Civ3 записано у типов рельефа, а не
+     * у самого ресурса: собираем по ним.
+     */
+    public static List<ResourceDef> resourceTypes(BiqFile biq) {
+        List<BiqFile.Record> goods = biq.section("GOOD");
+        List<BiqFile.Record> terrains = biq.section("TERR");
+        String[] ids = resourceIds(goods);
+        List<ResourceDef> result = new ArrayList<>(goods.size());
+        for (int r = 0; r < goods.size(); r++) {
+            BiqFile.Record good = goods.get(r);
+            Set<String> where = new TreeSet<>();
+            for (int t = 0; t < terrains.size() && t < TERRAIN_IDS.length; t++) {
+                // После числа ресурсов — битовая маска «какой ресурс бывает на этом рельефе».
+                if (r < terrains.get(t).int32(0) && (terrains.get(t).u8(4 + r / 8) >> (r % 8) & 1) != 0) {
+                    where.add(TERRAIN_IDS[t]);
+                }
+            }
+            ResourceDef.Kind kind = switch (good.int32(56)) {
+                case 1 -> ResourceDef.Kind.LUXURY;
+                case 2 -> ResourceDef.Kind.STRATEGIC;
+                default -> ResourceDef.Kind.BONUS;
+            };
+            result.add(new ResourceDef(ids[r], good.string(0, 24), kind,
+                    good.int32(76), good.int32(80), good.int32(84), where));
+        }
+        return result;
+    }
+
+    /** Номер картинки ресурса в листе {@code resources.pcx} по id ресурса. */
+    public static Map<String, Integer> resourceIcons(BiqFile biq) {
+        List<BiqFile.Record> goods = biq.section("GOOD");
+        String[] ids = resourceIds(goods);
+        Map<String, Integer> icons = new TreeMap<>();
+        for (int r = 0; r < goods.size(); r++) {
+            icons.put(ids[r], goods.get(r).int32(68));
+        }
+        return icons;
+    }
+
+    /** id ресурсов — из их имён: в файле своих id нет. Одинаковые имена различаются номером. */
+    private static String[] resourceIds(List<BiqFile.Record> goods) {
+        String[] ids = new String[goods.size()];
+        Set<String> used = new TreeSet<>();
+        for (int r = 0; r < ids.length; r++) {
+            String id = goods.get(r).string(0, 24).trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+            if (id.isEmpty() || id.equals("_") || !used.add(id)) {
+                id = "resource_" + r;
+                used.add(id);
+            }
+            ids[r] = id;
+        }
+        return ids;
     }
 
     /** Типы рельефа из правил файла; работает и для файлов без карты. */
@@ -77,7 +141,7 @@ public record Civ3Scenario(String title, WorldMap map) {
         return result;
     }
 
-    private static WorldMap map(BiqFile biq, List<TerrainDef> terrains) {
+    private static WorldMap map(BiqFile biq, List<TerrainDef> terrains, List<ResourceDef> resources) {
         BiqFile.Record wmap = biq.section("WMAP").get(0);
         // Поля после списка ресурсов карты переменной длины.
         int fixed = 4 + 4 * wmap.int32(0);
@@ -99,6 +163,9 @@ public record Civ3Scenario(String title, WorldMap map) {
         short[] baseTerrain = new short[tiles.size()];
         byte[] features = new byte[tiles.size()];
         byte[] riverSides = new byte[tiles.size()];
+        byte[] resource = new byte[tiles.size()];
+        int[] flaggedStarts = new int[tiles.size()];
+        int flaggedStartCount = 0;
         for (int i = 0; i < terrain.length; i++) {
             BiqFile.Record tile = tiles.get(i);
             // Первый байт тайла — реки: биты 1, 3, 5, 7 — на сторонах к северо-востоку, юго-востоку,
@@ -112,7 +179,13 @@ public record Civ3Scenario(String title, WorldMap map) {
             int packed = tile.u8(34);
             terrain[i] = (short) (packed >> 4);
             baseTerrain[i] = (short) (packed & 0x0F);
+            // Номер ресурса; -1 — нет. Номера за пределами списка ресурсов пропускаем.
+            int good = tile.int32(2);
+            resource[i] = good >= 0 && good < resources.size() ? (byte) good : WorldMap.NONE;
             int bonuses = tile.u8(39);
+            if ((bonuses & 0x08) != 0) {
+                flaggedStarts[flaggedStartCount++] = i;
+            }
             if ((bonuses & 0x10) != 0) {
                 features[i] |= TileFeature.maskOf(TileFeature.SNOW_CAPPED);
             }
@@ -129,6 +202,19 @@ public record Civ3Scenario(String title, WorldMap map) {
                 }
             }
         }
-        return new WorldMap(grid, terrains, terrain, baseTerrain, features, Rivers.ofSides(grid, riverSides));
+        // Стартовые позиции записаны отдельной секцией; в старых файлах — только флагом клетки.
+        List<BiqFile.Record> locations = biq.section("SLOC");
+        int[] starts = new int[locations.size()];
+        int startCount = 0;
+        for (BiqFile.Record location : locations) {
+            int tile = grid.indexOf(location.int32(8), location.int32(12));
+            if (tile != GridTopology.NO_TILE) {
+                starts[startCount++] = tile;
+            }
+        }
+        starts = startCount > 0 ? Arrays.copyOf(starts, startCount) : Arrays.copyOf(flaggedStarts, flaggedStartCount);
+        return new WorldMap(grid, terrains, terrain, baseTerrain, features, Rivers.ofSides(grid, riverSides))
+                .withResources(resources, resource)
+                .withStarts(starts);
     }
 }

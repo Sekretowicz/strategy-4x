@@ -109,6 +109,8 @@ final class GeneratorPanel implements Disposable {
     final Setting mountains = number("mountains", "Горы, % суши", "Mountains, % of land", Integer.getInteger("s4x.mountains"), 6, 0, 30, 2);
     final Setting wetness = number("wet", "Влажность", "Wetness", Integer.getInteger("s4x.wet"), 0, -100, 100, 10);
     final Setting temperature = number("temp", "Температура", "Temperature", Integer.getInteger("s4x.temp"), 0, -100, 100, 10);
+    final Setting resources = number("resources", "Ресурсы, % от обычного", "Resources, % of usual", Integer.getInteger("s4x.resources"), 100, 0, 300, 25);
+    final Setting players = number("players", "Игроки", "Players", Integer.getInteger("s4x.players"), 6, 0, 16, 1);
 
     private final BitmapFont font;
     private final boolean russian;
@@ -216,6 +218,8 @@ final class GeneratorPanel implements Disposable {
                 .mountainsPercent(mountains.value)
                 .wetness(wetness.value)
                 .temperature(temperature.value)
+                .resourcesPercent(resources.value)
+                .players(players.value)
                 .build();
     }
 
