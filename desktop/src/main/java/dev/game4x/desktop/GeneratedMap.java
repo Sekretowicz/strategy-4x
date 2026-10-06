@@ -7,9 +7,11 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Files;
@@ -29,6 +31,8 @@ final class GeneratedMap {
     private final List<ResourceDef> resourceTypes;
     private final Map<String, Integer> resourceIcons;
     private final GameRules rules;
+    private final List<UnitDef> unitTypes;
+    private final Map<String, Integer> unitIcons;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -38,8 +42,22 @@ final class GeneratedMap {
         // Без Civ3 ресурсов нет: брать их описания пока больше неоткуда.
         this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
         this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
+        this.unitTypes = rules.map(Civ3Scenario::unitTypes).orElse(List.of(
+                new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY), List.of(), List.of()),
+                new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(), List.of(), List.of())));
+        this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2));
+    }
+
+    /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
+    List<UnitDef> unitTypes() {
+        return unitTypes;
+    }
+
+    /** Номер значка в листе юнитов Civ3 по id типа. */
+    Map<String, Integer> unitIcons() {
+        return unitIcons;
     }
 
     /** Числа правил, по которым на карте основываются города. */

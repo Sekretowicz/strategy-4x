@@ -1,0 +1,126 @@
+package dev.game4x.desktop;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Disposable;
+import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.view.MapSnapshot;
+
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Юниты значками Civ3 из листа {@code Art/Units/units_32.pcx} (значки 32×32 в сетке с шагом 33)
+ * на подставке цвета владельца. Анимированных юнитов оригинала (FLC) здесь нет. На клетке
+ * показывается один юнит — выбранный, если он там, иначе первый в стопке — и число юнитов.
+ */
+final class Civ3UnitRenderer implements Disposable {
+
+    private static final int ICON = 32;
+    private static final int PITCH = 33;
+    private static final int COLUMNS = 14;
+    private static final float DRAWN = 44;
+    private static final float BASE_W = 46;
+    private static final float BASE_H = 24;
+
+    private final Optional<Texture> texture;
+    private final IsoProjection iso;
+    /** Номер значка по id типа юнита; тип без значка рисуется буквой. */
+    private Map<String, Integer> icons = Map.of();
+
+    Civ3UnitRenderer(Optional<Civ3Install> civ3, IsoProjection iso) {
+        this.texture = civ3.flatMap(install -> install.art("Art/Units/units_32.pcx")).map(Civ3TerrainRenderer::toTexture);
+        this.iso = iso;
+    }
+
+    void setIcons(Map<String, Integer> icons) {
+        this.icons = icons;
+    }
+
+    /** Юнит, который показывается на клетке: выбранный, если стоит на ней, иначе первый в стопке. */
+    private static int shownUnit(MapSnapshot map, int tile, int selected) {
+        return map.unitExists(selected) && map.unitTile(selected) == tile ? selected : map.firstUnitAt(tile);
+    }
+
+    private static boolean visible(OrthographicCamera camera, float x, float y) {
+        return Math.abs(x - camera.position.x) < camera.viewportWidth * camera.zoom / 2 + 128
+                && Math.abs(y - camera.position.y) < camera.viewportHeight * camera.zoom / 2 + 128;
+    }
+
+    /**
+     * Подставки под юнитами; вызывать между {@code shapes.begin(Filled)} и {@code end()}.
+     *
+     * @param blink доля от 0 до 1 для мигания выбранного юнита
+     */
+    void drawBases(ShapeRenderer shapes, OrthographicCamera camera, MapSnapshot map, Color[] playerColors,
+                   int selected, float blink, float dx, float dy) {
+        GridTopology grid = map.grid();
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit) {
+                continue;
+            }
+            int tile = map.unitTile(unit);
+            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+            float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
+            if (!visible(camera, cx, cy)) {
+                continue;
+            }
+            if (unit == selected) {
+                shapes.setColor(1, 1, 1, 0.45f + 0.55f * blink);
+                shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
+            }
+            Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
+            shapes.setColor(0, 0, 0, 0.55f);
+            shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
+            // Юнит, который в этом ходу уже сходил, стоит на потускневшей подставке.
+            float light = map.unitMoves(unit) > 0 ? 1f : 0.55f;
+            shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
+            shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
+        }
+    }
+
+    /** Значки юнитов и число юнитов в стопке; вызывать между {@code batch.begin()} и {@code end()}. */
+    void drawIcons(SpriteBatch batch, BitmapFont font, OrthographicCamera camera, MapSnapshot map,
+                   int selected, float dx, float dy) {
+        GridTopology grid = map.grid();
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit) {
+                continue;
+            }
+            int tile = map.unitTile(unit);
+            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+            float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
+            if (!visible(camera, cx, cy)) {
+                continue;
+            }
+            String id = map.unitDef(unit).id();
+            Integer icon = icons.get(id);
+            if (texture.isPresent() && icon != null && icon >= 0
+                    && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
+                batch.draw(texture.get(), cx - DRAWN / 2, cy - 10, DRAWN, DRAWN,
+                        1 + icon % COLUMNS * PITCH, 1 + icon / COLUMNS * PITCH, ICON, ICON, false, false);
+            } else {
+                font.setColor(Color.WHITE);
+                font.draw(batch, id.substring(0, 1).toUpperCase(), cx - 4, cy + 6);
+            }
+            int stack = 0;
+            for (int other = map.firstUnitAt(tile); other != MapSnapshot.NONE; other = map.nextUnit(other)) {
+                stack++;
+            }
+            if (stack > 1) {
+                font.setColor(Color.WHITE);
+                font.draw(batch, Integer.toString(stack), cx + BASE_W / 2 - 6, cy - 2);
+            }
+        }
+    }
+
+    @Override
+    public void dispose() {
+        texture.ifPresent(Texture::dispose);
+    }
+}

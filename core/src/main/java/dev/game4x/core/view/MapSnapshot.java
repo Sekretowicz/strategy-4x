@@ -39,6 +39,12 @@ public final class MapSnapshot {
     private final byte[] citySizeLevel;
     /** Урожай города за ход: по три числа на город — еда, щиты, торговля. */
     private final int[] cityYield;
+    /** По три числа на город: запас еды, сколько нужно для роста, излишек еды за ход. */
+    private final int[] cityGrowth;
+    /** Рабочая округа каждого города: по {@link CityRules#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
+    private final int[] cityArea;
+    /** Урожай каждой клетки: три байта — еда, щиты, торговля. */
+    private final byte[] tileYield;
     private final String[] cityName;
     private final long[] cityCapital;
     private final int playerCount;
@@ -88,6 +94,16 @@ public final class MapSnapshot {
         this.cityPopulation = new short[cities];
         this.citySizeLevel = new byte[cities];
         this.cityYield = new int[cities * 3];
+        this.cityGrowth = new int[cities * 3];
+        this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
+        java.util.Arrays.fill(cityArea, NONE);
+        this.tileYield = new byte[world == null ? 0 : tiles * 3];
+        for (int tile = 0; tile < tiles && world != null; tile++) {
+            tileYield[tile * 3] = (byte) CityRules.food(world, tile);
+            tileYield[tile * 3 + 1] = (byte) CityRules.shields(world, tile);
+            tileYield[tile * 3 + 2] = (byte) CityRules.commerce(world, tile);
+        }
+        int[] area = new int[CityRules.MAX_WORK_AREA];
         this.cityName = new String[cities];
         this.cityCapital = Bits.create(cities);
         for (int tile = 0; tile < tiles; tile++) {
@@ -104,6 +120,11 @@ public final class MapSnapshot {
             cityYield[city * 3] = CityRules.cityFood(world, city);
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
+            cityGrowth[city * 3] = world.cityFoodStock(city);
+            cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
+            cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
+            int areaSize = CityRules.workArea(world, world.cityTile(city), area);
+            System.arraycopy(area, 0, cityArea, city * CityRules.MAX_WORK_AREA, areaSize);
             cityName[city] = world.cityName(city);
             if (world.isCapital(city)) {
                 Bits.set(cityCapital, city);
@@ -228,6 +249,51 @@ public final class MapSnapshot {
 
     public int cityCommerce(int city) {
         return cityYield[city * 3 + 2];
+    }
+
+    /** Еда, накопленная городом на рост. */
+    public int cityFoodStock(int city) {
+        return cityGrowth[city * 3];
+    }
+
+    /** Сколько еды нужно накопить городу, чтобы вырасти на одного жителя. */
+    public int cityGrowthFood(int city) {
+        return cityGrowth[city * 3 + 1];
+    }
+
+    /** Излишек еды города за ход после того, как жители поели; отрицательный — голод. */
+    public int cityFoodSurplus(int city) {
+        return cityGrowth[city * 3 + 2];
+    }
+
+    /**
+     * Клетки рабочей округи города, включая его собственную.
+     *
+     * @param out место под {@link CityRules#MAX_WORK_AREA} номеров клеток
+     * @return сколько клеток записано
+     */
+    public int cityWorkArea(int city, int[] out) {
+        int count = 0;
+        for (int i = 0; i < CityRules.MAX_WORK_AREA; i++) {
+            int tile = cityArea[city * CityRules.MAX_WORK_AREA + i];
+            if (tile != NONE) {
+                out[count++] = tile;
+            }
+        }
+        return count;
+    }
+
+    /** Еда клетки за ход; так же щиты и торговля. У снимка одной карты урожая нет. */
+    public int tileFood(int tile) {
+        return tileYield.length == 0 ? 0 : tileYield[tile * 3];
+    }
+
+    public int tileShields(int tile) {
+        return tileYield.length == 0 ? 0 : tileYield[tile * 3 + 1];
+    }
+
+    public int tileCommerce(int tile) {
+        return tileYield.length == 0 ? 0 : tileYield[tile * 3 + 2];
     }
 
     public String cityName(int city) {

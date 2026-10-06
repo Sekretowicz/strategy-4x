@@ -1,0 +1,149 @@
+package dev.game4x.desktop;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Align;
+
+/**
+ * Надписи и кнопки поверх карты: строка режимов вверху справа, сведения о клетке под курсором
+ * внизу слева, сведения об открытом городе или выбранном юните внизу посередине. Как и панель
+ * генератора — простейший интерфейс без библиотеки виджетов.
+ */
+final class Hud {
+
+    /** Что делает щелчок по карте. */
+    enum Mode {
+        /** Игра: выбирать юнитов, водить их, открывать города. */
+        PLAY,
+        /** Редактор: щелчок основывает город активного игрока. */
+        CITY,
+        /** Редактор: щелчок ставит юнита выбранного типа. */
+        UNIT
+    }
+
+    static final int NO_BUTTON = -1;
+    static final int BUTTON_PLAY = 0;
+    static final int BUTTON_CITY = 1;
+    static final int BUTTON_UNIT = 2;
+    static final int BUTTON_PLAYER = 3;
+    static final int BUTTON_END_TURN = 4;
+    private static final int BUTTONS = 5;
+
+    private static final int MARGIN = 12;
+    private static final int BUTTON_W = 156;
+    private static final int BUTTON_H = 28;
+    private static final int GAP = 6;
+    private static final int LINE = 20;
+    private static final int PAD = 10;
+    private static final Color BACK = new Color(0.06f, 0.08f, 0.11f, 0.88f);
+    private static final Color BUTTON = new Color(0.22f, 0.30f, 0.40f, 1f);
+    private static final Color BUTTON_ON = new Color(0.36f, 0.52f, 0.30f, 1f);
+
+    private final BitmapFont font;
+    private final boolean russian;
+    private final GlyphLayout layout = new GlyphLayout();
+
+    Hud(BitmapFont font, boolean russian) {
+        this.font = font;
+        this.russian = russian;
+    }
+
+    private static int buttonLeft(int button, int screenWidth) {
+        return screenWidth - MARGIN - (BUTTONS - button) * BUTTON_W - (BUTTONS - 1 - button) * GAP;
+    }
+
+    /** Кнопка под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_BUTTON}. */
+    int buttonAt(int x, int yDown, int screenWidth) {
+        if (yDown < MARGIN || yDown >= MARGIN + BUTTON_H) {
+            return NO_BUTTON;
+        }
+        for (int button = 0; button < BUTTONS; button++) {
+            int left = buttonLeft(button, screenWidth);
+            if (x >= left && x < left + BUTTON_W) {
+                return button;
+            }
+        }
+        return NO_BUTTON;
+    }
+
+    /**
+     * @param unitType    тип юнита, который ставит режим редактора
+     * @param playerColor цвет активного игрока — им закрашена его кнопка
+     * @param tileInfo    строка о клетке под курсором или {@code null}
+     * @param details     строки об открытом городе или выбранном юните; пустой массив — ничего
+     */
+    void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, Mode mode,
+              String unitType, int player, Color playerColor, int turn, String tileInfo, String[] details) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        shapes.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        String[] labels = {
+                russian ? "Игра" : "Play",
+                russian ? "Основать город" : "Found city",
+                (russian ? "Юнит: " : "Unit: ") + unitType,
+                (russian ? "Игрок " : "Player ") + (player + 1),
+                (russian ? "Конец хода " : "End turn ") + turn,
+        };
+
+        int detailsWidth = 0;
+        for (String line : details) {
+            layout.setText(font, line);
+            detailsWidth = Math.max(detailsWidth, (int) layout.width);
+        }
+        int detailsHeight = details.length * LINE + 2 * PAD - 4;
+        int detailsLeft = (screenWidth - detailsWidth) / 2 - PAD;
+        int tileWidth = 0;
+        if (tileInfo != null) {
+            layout.setText(font, tileInfo);
+            tileWidth = (int) layout.width + 2 * PAD;
+        }
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (int button = 0; button < BUTTONS; button++) {
+            boolean on = button == BUTTON_PLAY && mode == Mode.PLAY || button == BUTTON_CITY && mode == Mode.CITY
+                    || button == BUTTON_UNIT && mode == Mode.UNIT;
+            shapes.setColor(button == BUTTON_PLAYER ? playerColor : on ? BUTTON_ON : BUTTON);
+            shapes.rect(buttonLeft(button, screenWidth), screenHeight - MARGIN - BUTTON_H, BUTTON_W, BUTTON_H);
+        }
+        shapes.setColor(BACK);
+        if (tileInfo != null) {
+            shapes.rect(MARGIN, MARGIN, tileWidth, LINE + PAD);
+        }
+        // Сведения — над строкой о клетке, чтобы длинные строки их не перекрывали.
+        int detailsBottom = MARGIN + LINE + PAD + GAP;
+        if (details.length > 0) {
+            shapes.rect(detailsLeft, detailsBottom, detailsWidth + 2 * PAD, detailsHeight);
+        }
+        shapes.end();
+
+        batch.begin();
+        for (int button = 0; button < BUTTONS; button++) {
+            // На цветной кнопке игрока белый текст с тенью читается на любом цвете.
+            int left = buttonLeft(button, screenWidth);
+            float y = screenHeight - MARGIN - 7;
+            if (button == BUTTON_PLAYER) {
+                font.setColor(Color.BLACK);
+                font.draw(batch, labels[button], left + 1, y - 1, BUTTON_W, Align.center, false);
+            }
+            font.setColor(Color.WHITE);
+            font.draw(batch, labels[button], left, y, BUTTON_W, Align.center, false);
+        }
+        if (tileInfo != null) {
+            font.setColor(0.85f, 0.9f, 0.85f, 1);
+            font.draw(batch, tileInfo, MARGIN + PAD, MARGIN + LINE + 2);
+        }
+        for (int i = 0; i < details.length; i++) {
+            font.setColor(i == 0 ? Color.WHITE : new Color(0.8f, 0.86f, 0.8f, 1));
+            font.draw(batch, details[i], detailsLeft + PAD, detailsBottom + detailsHeight - PAD - i * LINE + 2);
+        }
+        font.setColor(Color.WHITE);
+        batch.end();
+    }
+}
