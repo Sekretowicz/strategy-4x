@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
@@ -57,7 +58,9 @@ import java.util.zip.Deflater;
  *       города на этих клетках; затем по порядку {@code s4x.turns=N} — закончить N ходов,
  *       {@code s4x.place=игрок:тип:x,y;...} — поставить юнитов, {@code s4x.select=x,y} и
  *       {@code s4x.move=x,y} — щелчки по этим клеткам в режиме игры (щелчок по врагу — нападение;
- *       кубики боя — {@code s4x.combatseed}); со снимком в консоль печатаются стартовые клетки,
+ *       кубики боя — {@code s4x.combatseed}; {@code s4x.anim=секунды} — на каком моменте сцены этого
+ *       действия снять кадр, без него сцена доиграна); со снимком в консоль печатаются стартовые
+ *       клетки и нет звука, {@code s4x.sound=off} выключает звук и без снимка,
  *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита
  *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
  *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства, {@code s4x.hills}, {@code s4x.mountains},
@@ -114,6 +117,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Hud hud;
     private Hud.Mode mode = Hud.Mode.PLAY;
     private Civ3UnitRenderer units;
+    private Civ3UnitSprites unitSprites;
+    private UnitAnimator animator;
+    private SoundPlayer sounds;
     private CityView cityView;
     private CityScreen cityScreen;
     private Civ3Hud civ3Hud;
@@ -159,7 +165,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
                 panel.isRussian() ? "Столица Город" : "Capital City");
         hud = new Hud(panel.font(), panel.isRussian());
-        units = new Civ3UnitRenderer(civ3, iso);
+        unitSprites = new Civ3UnitSprites(civ3);
+        // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
+        String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
+        sounds = new SoundPlayer(civ3, "off".equals(sound));
+        animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
+        units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         cityView = new CityView(civ3, iso);
         cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont());
         civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
@@ -251,6 +262,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 System.out.println("start " + player + ": " + grid.x(start) + "," + grid.y(start));
             }
         }
+        // Щелчки ниже — новые приказы: сцены прежних действий к ним уже доиграны.
+        animator.update(1000f);
         Integer selectAt = tileProperty("s4x.select");
         if (selectAt != null) {
             singleClick(selectAt);
@@ -258,6 +271,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
             singleClick(moveTo);
+        }
+        // Со снимком сцена последнего действия промотана на s4x.anim секунд (по умолчанию — до конца).
+        if (System.getProperty("s4x.screenshot") != null) {
+            animator.update(Float.parseFloat(System.getProperty("s4x.anim", "1000")));
         }
         Integer cityAt = tileProperty("s4x.city");
         if (cityAt != null && world.cityAt(cityAt) != World.NONE) {
@@ -433,6 +450,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         hovered = null;
         path = new int[0];
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
+        animator.reset(grid, mapWidthPixels(), mapHeightPixels());
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -640,7 +658,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     cityView.drawShade(shapes, map, openCity, dx, dy);
                 }
                 if (!fullCity) {
-                    units.drawBases(shapes, camera, map, PLAYER_COLORS, selectedUnit, blink, dx, dy);
+                    units.drawBases(shapes, camera, map, PLAYER_COLORS, selectedUnit, blink, dx, dy, animator);
                 }
             }
         }
@@ -673,7 +691,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
                 if (!fullCity) {
-                    units.drawIcons(batch, panel.font(), camera, map, selectedUnit, dx, dy);
+                    units.drawIcons(batch, panel.font(), camera, map, PLAYER_COLORS, selectedUnit, time, dx, dy,
+                            animator);
+                    animator.draw(batch, dx, dy);
                     cityLabels.drawText(batch, camera, iso, map, dx, dy);
                 }
                 if (openCity != World.NONE) {
@@ -739,6 +759,8 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void handleInput(float dt) {
         time += dt;
+        animator.update(dt);
+        sounds.update(dt);
         boolean leftDown = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         leftJustDown = leftDown && !leftWasDown;
         leftReleased = !leftDown && leftWasDown;
@@ -891,6 +913,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map, openCity);
             if (leftJustDown) {
                 if (chooserHovered != World.NONE) {
+                    sounds.ui(SoundPlayer.CLICK);
                     chooseProduction(chooserHovered);
                 }
                 cityScreen.closeChooser();
@@ -901,6 +924,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         chooserHovered = World.NONE;
         productionHovered = cityScreen.productionHit(mouseX, mouseY, height);
         if (leftJustDown && productionHovered) {
+            sounds.ui(SoundPlayer.CHOOSE);
             cityScreen.openChooser(openCity);
             return;
         }
@@ -912,6 +936,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             boolean close = closePressed && closeHovered;
             closePressed = false;
             if (close) {
+                sounds.ui(SoundPlayer.CANCEL);
                 closeHovered = false;
                 openCity = World.NONE;
                 return;
@@ -931,6 +956,12 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Команда с панели Civ3 или с клавиатуры для выбранного юнита; конец хода — для всех. */
     private void runCommand(int command) {
+        if (animator.busy()) {
+            return;
+        }
+        if (command != Civ3Hud.COMMAND_END_TURN) {
+            sounds.ui(SoundPlayer.CLICK);
+        }
         if (command == Civ3Hud.COMMAND_END_TURN) {
             endTurn();
             return;
@@ -994,6 +1025,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void pressButton(int button) {
+        sounds.ui(SoundPlayer.CLICK);
         switch (button) {
             case Hud.BUTTON_PLAY -> mode = Hud.Mode.PLAY;
             case Hud.BUTTON_CITY -> mode = Hud.Mode.CITY;
@@ -1038,9 +1070,13 @@ public final class PrototypeGame extends ApplicationAdapter {
      * по городу выполняется с задержкой: иначе двойной успел бы отправить выбранного юнита в город.
      */
     private void clickTile(int tile) {
+        if (animator.busy()) {
+            return;
+        }
         if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE) {
             if (pendingCityClick == tile) {
                 pendingCityClick = World.NONE;
+                sounds.ui(SoundPlayer.CITY);
                 openCity = world.cityAt(tile);
                 selectedUnit = World.NONE;
                 path = new int[0];
@@ -1083,12 +1119,15 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        if (found != World.NONE && found != selectedUnit) {
+            sounds.ui(SoundPlayer.SELECT);
+        }
         selectedUnit = found;
         path = new int[0];
     }
 
     private void selectNextUnit() {
-        if (world.playerCount() == 0) {
+        if (world.playerCount() == 0 || animator.busy()) {
             return;
         }
         openCity = World.NONE;
@@ -1110,7 +1149,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             attackWithSelected(tile);
             return;
         }
+        int[] planned = UnitRules.path(world, unit, tile, pathfinder, pathScratch);
+        String type = world.unitDef(unit).id();
         int steps = UnitRules.moveToward(world, unit, tile, pathfinder, pathScratch);
+        if (steps > 0) {
+            animator.move(unit, type, world.unitOwner(unit), java.util.Arrays.copyOf(planned, steps + 1));
+        }
         if (steps == 0) {
             UnitRules.Move verdict = UnitRules.canStand(world, unit, tile);
             panel.showError(world.unitMoves(unit) <= 0
@@ -1146,8 +1190,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         int defender = CombatRules.defender(world, unit, tile);
         String defended = Civ3UnitRenderer.displayName(world.unitDef(defender).id());
         int chance = (int) Math.round(100 * CombatRules.winChance(world, unit, tile));
+        String attackerType = world.unitDef(unit).id();
+        String defenderType = world.unitDef(defender).id();
+        int attackerOwner = world.unitOwner(unit);
+        int defenderOwner = world.unitOwner(defender);
+        int from = world.unitTile(unit);
         CombatRules.attack(world, unit, tile, combatRandom);
         boolean won = world.unitExists(unit);
+        animator.fight(unit, attackerType, attackerOwner, from, defender, defenderType, defenderOwner, tile, won);
         String result = won
                 ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
                         + world.unitDef(unit).hitPoints() + " HP left, odds were " + chance + "%)"
@@ -1163,7 +1213,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void foundCityWithSelected() {
         boolean russian = panel.isRussian();
-        if (!world.unitExists(selectedUnit)) {
+        if (!world.unitExists(selectedUnit) || animator.busy()) {
             return;
         }
         if (!world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
@@ -1176,6 +1226,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         boolean first = world.cityCountOf(activePlayer) == 0;
+        sounds.play(unitSprites.sound(world.unitDef(selectedUnit).id(), Civ3UnitArt.BUILD));
         int city = UnitRules.foundCity(world, selectedUnit, first
                 ? (russian ? "Столица " : "Capital ") + (activePlayer + 1)
                 : (russian ? "Город " : "City ") + (world.cityCount() + 1));
@@ -1192,6 +1243,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int unit = world.addUnit(unitTypeToPlace, activePlayer, tile);
+        animator.forget(unit);
         UnitRules.Move verdict = UnitRules.canStand(world, unit, tile);
         if (verdict != UnitRules.Move.OK) {
             world.removeUnit(unit);
@@ -1241,11 +1293,25 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void endTurn() {
-        if (world.playerCount() == 0) {
+        if (world.playerCount() == 0 || animator.busy()) {
             return;
         }
         int city = openCity;
+        sounds.ui(SoundPlayer.END_TURN);
+        int slotsBefore = world.unitSlots();
+        long[] existed = dev.game4x.core.util.Bits.create(slotsBefore);
+        for (int unit = 0; unit < slotsBefore; unit++) {
+            if (world.unitExists(unit)) {
+                dev.game4x.core.util.Bits.set(existed, unit);
+            }
+        }
         UnitRules.endTurn(world);
+        // Построенный юнит мог занять номер погибшего: его взгляд наследовать незачем.
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && (unit >= slotsBefore || !dev.game4x.core.util.Bits.get(existed, unit))) {
+                animator.forget(unit);
+            }
+        }
         refresh();
         openCity = city;
         selectedUnit = openCity == World.NONE ? UnitRules.nextUnitToMove(world, activePlayer, World.NONE) : World.NONE;
@@ -1464,6 +1530,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
         cities.dispose();
         units.dispose();
+        unitSprites.dispose();
+        sounds.dispose();
         cityView.dispose();
         cityScreen.dispose();
         civ3Hud.dispose();

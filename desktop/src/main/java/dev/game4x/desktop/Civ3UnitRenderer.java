@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.view.MapSnapshot;
 
@@ -15,9 +16,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Юниты значками Civ3 из листа {@code Art/Units/units_32.pcx} (значки 32×32 в сетке с шагом 33)
- * на подставке цвета владельца. Анимированных юнитов оригинала (FLC) здесь нет. На клетке
- * показывается один юнит — выбранный, если он там, иначе первый в стопке — и число юнитов.
+ * Юниты на карте. Тип, у которого в установке Civ3 есть ролики, стоит спрайтом из них
+ * ({@link Civ3UnitSprites}), в одежде цвета владельца; остальные — значком из листа
+ * {@code Art/Units/units_32.pcx} (значки 32×32 в сетке с шагом 33) на подставке цвета владельца.
+ * На клетке показывается один юнит — выбранный, если он там, иначе первый в стопке — и число
+ * юнитов. Юнитов, занятых в сцене {@link UnitAnimator}, рисует он сам.
  */
 final class Civ3UnitRenderer implements Disposable {
 
@@ -32,10 +35,12 @@ final class Civ3UnitRenderer implements Disposable {
 
     private final Optional<Texture> texture;
     private final IsoProjection iso;
+    private final Civ3UnitSprites sprites;
     /** Номер значка по id типа юнита; тип без значка рисуется буквой. */
     private Map<String, Integer> icons = Map.of();
 
-    Civ3UnitRenderer(Optional<Civ3Install> civ3, IsoProjection iso) {
+    Civ3UnitRenderer(Optional<Civ3Install> civ3, IsoProjection iso, Civ3UnitSprites sprites) {
+        this.sprites = sprites;
         this.texture = civ3.flatMap(install -> install.art("Art/Units/units_32.pcx")).map(Civ3TerrainRenderer::toTexture);
         this.iso = iso;
     }
@@ -66,10 +71,11 @@ final class Civ3UnitRenderer implements Disposable {
      * @param blink доля от 0 до 1 для мигания выбранного юнита
      */
     void drawBases(ShapeRenderer shapes, OrthographicCamera camera, MapSnapshot map, Color[] playerColors,
-                   int selected, float blink, float dx, float dy) {
+                   int selected, float blink, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
         for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit
+                    || animator.hides(unit)) {
                 continue;
             }
             int tile = map.unitTile(unit);
@@ -82,13 +88,16 @@ final class Civ3UnitRenderer implements Disposable {
                 shapes.setColor(1, 1, 1, 0.45f + 0.55f * blink);
                 shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
             }
-            Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
-            shapes.setColor(0, 0, 0, 0.55f);
-            shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
-            // Юнит, который в этом ходу уже сходил, стоит на потускневшей подставке.
-            float light = map.unitMoves(unit) > 0 ? 1f : 0.55f;
-            shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
-            shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
+            // Спрайту подставка не нужна: владельца видно по одежде, как в оригинале.
+            if (sprites.clip(map.unitDef(unit).id(), Civ3UnitArt.DEFAULT) == null) {
+                Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
+                shapes.setColor(0, 0, 0, 0.55f);
+                shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
+                // Юнит, который в этом ходу уже сходил, стоит на потускневшей подставке.
+                float light = map.unitMoves(unit) > 0 ? 1f : 0.55f;
+                shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
+                shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
+            }
             // Полоска здоровья слева от юнита, как в Civ3: деление на очко, цвет — по доле уцелевшего.
             int full = map.unitDef(unit).hitPoints();
             int left = map.unitHitPoints(unit);
@@ -109,12 +118,18 @@ final class Civ3UnitRenderer implements Disposable {
         }
     }
 
-    /** Значки юнитов и число юнитов в стопке; вызывать между {@code batch.begin()} и {@code end()}. */
+    /**
+     * Сами юниты и число юнитов в стопке; вызывать между {@code batch.begin()} и {@code end()}.
+     * Выбранный юнит переминается на месте, остальные стоят неподвижно.
+     *
+     * @param seconds время от запуска: по нему идёт ролик выбранного юнита
+     */
     void drawIcons(SpriteBatch batch, BitmapFont font, OrthographicCamera camera, MapSnapshot map,
-                   int selected, float dx, float dy) {
+                   Color[] playerColors, int selected, float seconds, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
         for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit
+                    || animator.hides(unit)) {
                 continue;
             }
             int tile = map.unitTile(unit);
@@ -125,7 +140,11 @@ final class Civ3UnitRenderer implements Disposable {
             }
             String id = map.unitDef(unit).id();
             Integer icon = icons.get(id);
-            if (texture.isPresent() && icon != null && icon >= 0
+            Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
+            if (clip != null) {
+                sprites.draw(batch, clip, animator.facing(unit), unit == selected ? seconds : 0, true, cx, cy,
+                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+            } else if (texture.isPresent() && icon != null && icon >= 0
                     && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
                 batch.draw(texture.get(), cx - DRAWN / 2, cy - 10, DRAWN, DRAWN,
                         1 + icon % COLUMNS * PITCH, 1 + icon / COLUMNS * PITCH, ICON, ICON, false, false);
