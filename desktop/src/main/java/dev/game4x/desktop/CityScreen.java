@@ -21,6 +21,9 @@ import java.util.Optional;
  * и торговли, производство и гарнизон. Значки — из {@code CityIcons.pcx}, головы — из
  * {@code Art/SmallHeads/popHeads.pcx}, крестик — из {@code XandView.pcx}.
  *
+ * <p>Щелчок по блоку производства открывает поверх карты список того, что город может строить;
+ * список живёт здесь же ({@link #openChooser}, {@link #chooserTypeAt}).
+ *
  * <p>Рамка рисуется по центру окна в своём размере (в маленьком окне — ужимается). Все координаты
  * ниже — в пикселях рамки, от её левого верхнего угла.
  */
@@ -43,6 +46,24 @@ final class CityScreen implements Disposable {
     private static final int[] COMMERCE = {66, 4, 25, 24};
     private static final int[] SHIELD = {132, 9, 16, 18};
     private static final int[] FOOD = {192, 8, 20, 19};
+    /** Блок производства в рамке: по щелчку открывается список. */
+    private static final int PRODUCTION_X = 8;
+    private static final int PRODUCTION_Y = 512;
+    private static final int PRODUCTION_W = 142;
+    private static final int PRODUCTION_H = 200;
+    /** Список производства: место в рамке (поверх окна с картой) и высота строки. */
+    private static final int CHOOSER_X = 16;
+    private static final int CHOOSER_Y = WINDOW_TOP + 12;
+    private static final int CHOOSER_W = 330;
+    private static final int CHOOSER_ROW = 36;
+    private static final int CHOOSER_HEADER = 30;
+    /** Больше строк в окно с картой не помещается; прокрутки у списка пока нет. */
+    private static final int CHOOSER_MAX_ROWS = 10;
+    private static final Color PARCHMENT = new Color(0.93f, 0.87f, 0.72f, 0.97f);
+    private static final Color PARCHMENT_EDGE = new Color(0.35f, 0.25f, 0.12f, 1);
+    private static final Color ROW_HOVER = new Color(0.80f, 0.66f, 0.38f, 1);
+    private static final Color ROW_CURRENT = new Color(0.86f, 0.78f, 0.58f, 1);
+    private static final Color HOT_INK = new Color(0.60f, 0.12f, 0.05f, 1);
     private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
 
@@ -53,6 +74,8 @@ final class CityScreen implements Disposable {
     private final BitmapFont font;
     private final boolean russian;
     private final int[] area = new int[CityRules.MAX_WORK_AREA];
+    /** Город, для которого открыт список производства, или {@link MapSnapshot#NONE}. */
+    private int chooserCity = MapSnapshot.NONE;
 
     /** Положение рамки на экране: левый нижний угол и масштаб; считается в {@link #layout}. */
     private float originX;
@@ -114,14 +137,69 @@ final class CityScreen implements Disposable {
         return x >= sx(CLOSE_X) && x < sx(CLOSE_X + CLOSE_W) && y <= sy(CLOSE_Y) && y > sy(CLOSE_Y + CLOSE_H);
     }
 
+    /** Попадает ли точка экрана в блок производства. */
+    boolean productionHit(int x, int yDown, int screenHeight) {
+        float y = screenHeight - yDown;
+        return x >= sx(PRODUCTION_X) && x < sx(PRODUCTION_X + PRODUCTION_W)
+                && y <= sy(PRODUCTION_Y) && y > sy(PRODUCTION_Y + PRODUCTION_H);
+    }
+
+    void openChooser(int city) {
+        chooserCity = city;
+    }
+
+    void closeChooser() {
+        chooserCity = MapSnapshot.NONE;
+    }
+
+    /** Открыт ли список производства этого города. */
+    boolean chooserOpen(int city) {
+        return city != MapSnapshot.NONE && chooserCity == city;
+    }
+
+    /** Сколько строк в списке: типы, которые город может строить, но не больше, чем помещается. */
+    private static int chooserRows(MapSnapshot map, int city) {
+        int rows = 0;
+        for (int type = 0; type < map.unitTypes().size(); type++) {
+            rows += map.cityCanBuild(city, type) ? 1 : 0;
+        }
+        return Math.min(rows, CHOOSER_MAX_ROWS);
+    }
+
+    /** Тип юнита в строке списка под точкой экрана или {@link MapSnapshot#NONE}. */
+    int chooserTypeAt(int x, int yDown, int screenHeight, MapSnapshot map, int city) {
+        if (!chooserOpen(city)) {
+            return MapSnapshot.NONE;
+        }
+        float y = screenHeight - yDown;
+        if (x < sx(CHOOSER_X) || x >= sx(CHOOSER_X + CHOOSER_W)) {
+            return MapSnapshot.NONE;
+        }
+        int row = 0;
+        for (int type = 0; type < map.unitTypes().size() && row < CHOOSER_MAX_ROWS; type++) {
+            if (!map.cityCanBuild(city, type)) {
+                continue;
+            }
+            float top = CHOOSER_Y + CHOOSER_HEADER + row * CHOOSER_ROW;
+            if (y <= sy(top) && y > sy(top + CHOOSER_ROW)) {
+                return type;
+            }
+            row++;
+        }
+        return MapSnapshot.NONE;
+    }
+
     /**
      * Рамка и всё, что на ней; карта округи к этому времени уже нарисована и видна сквозь окно.
      *
      * @param units      рисует значки юнитов гарнизона
-     * @param closeState состояние крестика: 0 — обычный, 1 — под курсором, 2 — нажат
+     * @param closeState      состояние крестика: 0 — обычный, 1 — под курсором, 2 — нажат
+     * @param productionHover курсор над блоком производства
+     * @param chooserHover    тип юнита в строке списка под курсором или {@link MapSnapshot#NONE}
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, MapSnapshot map,
-              int city, Civ3UnitRenderer units, Color ownerColor, int closeState) {
+              int city, Civ3UnitRenderer units, Color ownerColor, int closeState, boolean productionHover,
+              int chooserHover) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -175,9 +253,31 @@ final class CityScreen implements Disposable {
         text(batch, (russian ? "Ход " : "Turn ") + map.turn(), 846, 58, 130, Align.left, FAINT_INK);
 
         // Низ слева: производство и запас еды.
-        text(batch, russian ? "Производство" : "Production", 8, 518, 140, Align.center, INK);
-        text(batch, russian ? "ничего не строится" : "nothing is built", 8, 544, 140, Align.center, FAINT_INK);
-        text(batch, "+" + map.cityShields(city) + (russian ? " щит. за ход" : " shields a turn"), 8, 570, 140,
+        text(batch, russian ? "Производство" : "Production", 8, 518, 140, Align.center,
+                productionHover ? HOT_INK : INK);
+        int build = map.cityBuild(city);
+        if (build == MapSnapshot.NONE) {
+            text(batch, russian ? "ничего не строится" : "nothing is built", 8, 544, 140, Align.center, FAINT_INK);
+        } else {
+            String id = map.unitTypes().get(build).id();
+            int cost = map.unitTypes().get(build).cost();
+            int turns = map.cityBuildTurns(city);
+            units.drawIcon(batch, font, id, sx(8 + 46), sy(540 + 48), 48 * scale);
+            text(batch, Civ3UnitRenderer.displayName(id), 8, 594, 140, Align.center, productionHover ? HOT_INK : INK);
+            // Накопленные щиты — рядами по десять, как в ящике производства оригинала.
+            int shown = Math.min(map.cityShieldStock(city), 40);
+            for (int i = 0; i < shown; i++) {
+                icon(batch, SHIELD, 14 + i % 10 * 13, 616 + i / 10 * 15, 13);
+            }
+            int rows = Math.max(1, (shown + 9) / 10);
+            text(batch, map.cityShieldStock(city) + " / " + cost, 8, 620 + rows * 15, 140, Align.center, INK);
+            int needs = map.unitTypes().get(build).populationCost();
+            String when = turns < 0 ? (russian ? "щитов нет" : "no shields")
+                    : needs >= map.cityPopulation(city) && turns == 1 ? (russian ? "ждёт жителей" : "needs citizens")
+                    : (russian ? "через " : "in ") + turns + (russian ? " ход." : turns == 1 ? " turn" : " turns");
+            text(batch, when, 8, 640 + rows * 15, 140, Align.center, FAINT_INK);
+        }
+        text(batch, "+" + map.cityShields(city) + (russian ? " щит. за ход" : " shields a turn"), 8, 692, 140,
                 Align.center, INK);
 
         text(batch, russian ? "Еда" : "Food", 158, 518, 120, Align.center, INK);
@@ -217,7 +317,8 @@ final class CityScreen implements Disposable {
         if (slot == 0) {
             text(batch, russian ? "пусто" : "empty", 776, 636, 120, Align.left, FAINT_INK);
         }
-        text(batch, russian ? "Щелчок по клетке — поставить или снять жителя" : "Click a tile to place or remove a citizen",
+        text(batch, russian ? "Щелчок по клетке — поставить или снять жителя  ·  по производству — выбрать, что строить"
+                        : "Click a tile to place or remove a citizen  ·  click production to choose what to build",
                 160, 722, 610, Align.center, FAINT_INK);
         text(batch, russian ? "по городу — расставить заново  ·  Enter — конец хода  ·  Esc — закрыть"
                 : "the city: reassign  ·  Enter ends the turn  ·  Esc closes", 160, 742, 610, Align.center, FAINT_INK);
@@ -228,6 +329,57 @@ final class CityScreen implements Disposable {
         shapes.setColor(ownerColor);
         shapes.rect(sx(303 + 150), sy(31), 107 * scale, 2 * scale);
         shapes.end();
+        if (chooserOpen(city)) {
+            drawChooser(shapes, batch, map, city, units, chooserHover);
+        }
+    }
+
+    /** Список производства поверх окна с картой: значок, имя, цена в щитах и через сколько ходов будет готово. */
+    private void drawChooser(ShapeRenderer shapes, SpriteBatch batch, MapSnapshot map, int city,
+                             Civ3UnitRenderer units, int hover) {
+        int rows = chooserRows(map, city);
+        float height = CHOOSER_HEADER + rows * CHOOSER_ROW + 6;
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0, 0, 0, 0.45f);
+        shapes.rect(sx(CHOOSER_X + 4), sy(CHOOSER_Y + height + 4), CHOOSER_W * scale, height * scale);
+        shapes.setColor(PARCHMENT_EDGE);
+        shapes.rect(sx(CHOOSER_X - 2), sy(CHOOSER_Y + height + 2), (CHOOSER_W + 4) * scale, (height + 4) * scale);
+        shapes.setColor(PARCHMENT);
+        shapes.rect(sx(CHOOSER_X), sy(CHOOSER_Y + height), CHOOSER_W * scale, height * scale);
+        int row = 0;
+        for (int type = 0; type < map.unitTypes().size() && row < rows; type++) {
+            if (!map.cityCanBuild(city, type)) {
+                continue;
+            }
+            if (type == hover || type == map.cityBuild(city)) {
+                shapes.setColor(type == hover ? ROW_HOVER : ROW_CURRENT);
+                shapes.rect(sx(CHOOSER_X + 3), sy(CHOOSER_Y + CHOOSER_HEADER + (row + 1) * CHOOSER_ROW),
+                        (CHOOSER_W - 6) * scale, CHOOSER_ROW * scale);
+            }
+            row++;
+        }
+        shapes.end();
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        text(batch, russian ? "Что строить?" : "What shall we build?", CHOOSER_X, CHOOSER_Y + 8, CHOOSER_W,
+                Align.center, INK);
+        row = 0;
+        for (int type = 0; type < map.unitTypes().size() && row < rows; type++) {
+            if (!map.cityCanBuild(city, type)) {
+                continue;
+            }
+            float top = CHOOSER_Y + CHOOSER_HEADER + row * CHOOSER_ROW;
+            String id = map.unitTypes().get(type).id();
+            int turns = map.cityBuildTurns(city, type);
+            units.drawIcon(batch, font, id, sx(CHOOSER_X + 8), sy(top + 2 + 32), 32 * scale);
+            text(batch, Civ3UnitRenderer.displayName(id), CHOOSER_X + 48, top + 11, 150, Align.left, INK);
+            text(batch, map.unitTypes().get(type).cost() + (russian ? " щит.  ·  " : " sh.  ·  ")
+                            + (turns < 0 ? "-" : Integer.toString(turns)) + (russian ? " ход." : " t."),
+                    CHOOSER_X + 190, top + 11, CHOOSER_W - 200, Align.right, FAINT_INK);
+            row++;
+        }
+        batch.end();
     }
 
     private void text(SpriteBatch batch, String value, float x, float yFromTop, float width, int align, Color color) {

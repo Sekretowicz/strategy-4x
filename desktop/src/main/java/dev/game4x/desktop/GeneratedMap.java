@@ -43,8 +43,9 @@ final class GeneratedMap {
         this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
         this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
         this.unitTypes = rules.map(Civ3Scenario::unitTypes).orElse(List.of(
-                new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY), List.of(), List.of()),
-                new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(), List.of(), List.of())));
+                new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_BUILDABLE),
+                        List.of(), List.of(), 2),
+                new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
         this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2));

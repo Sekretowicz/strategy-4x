@@ -3,6 +3,7 @@ package dev.game4x.core.rules;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -12,7 +13,8 @@ import dev.game4x.core.world.WorldMap;
  * обрабатывает и сколько они дают. За основу взяты правила Civ3.
  *
  * <p>Проверки ({@code can...}) и расчёты — чистые функции от состояния мира. Мир меняют только
- * {@link #found}, {@link #place} и {@link #assignWorkers}; вызывать их можно лишь последовательно.
+ * {@link #found}, {@link #place}, {@link #assignWorkers}, {@link #toggleWorker}, {@link #setProduction}
+ * и {@link #endTurn}; вызывать их можно лишь последовательно.
  */
 public final class CityRules {
 
@@ -31,6 +33,19 @@ public final class CityRules {
         TOO_CLOSE,
         /** Клетка в территории другого игрока. */
         FOREIGN_TERRITORY
+    }
+
+    /** Почему город не может строить юнита такого типа; {@link #OK} — может. */
+    public enum Build {
+        OK,
+        /** Такого города нет. */
+        NO_CITY,
+        /** Такого типа юнита нет. */
+        UNKNOWN_TYPE,
+        /** Этот тип в городах не строят: нет метки {@link UnitRules#TAG_BUILDABLE} или цены. */
+        NOT_BUILDABLE,
+        /** Корабль строят только в городе у воды. */
+        NEEDS_COAST
     }
 
     /** Больше клеток в рабочей округе города не бывает: квадрат 5×5. */
@@ -104,6 +119,7 @@ public final class CityRules {
             }
         }
         assignWorkers(world, city);
+        world.setCityBuild(city, defaultProduction(world, city));
         return city;
     }
 
@@ -235,11 +251,138 @@ public final class CityRules {
         };
     }
 
+    // ---- Производство
+
+    /** Может ли город строить юнита такого типа. */
+    public static Build canBuild(World world, int city, int unitType) {
+        if (city < 0 || city >= world.cityCount()) {
+            return Build.NO_CITY;
+        }
+        if (unitType < 0 || unitType >= world.unitTypes().size()) {
+            return Build.UNKNOWN_TYPE;
+        }
+        UnitDef def = world.unitTypes().get(unitType);
+        if (def.cost() <= 0 || !def.tags().contains(UnitRules.TAG_BUILDABLE)) {
+            return Build.NOT_BUILDABLE;
+        }
+        if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cityTile(city))) {
+            return Build.NEEDS_COAST;
+        }
+        return Build.OK;
+    }
+
+    private static boolean atWater(World world, int tile) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && world.map().isWater(next)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
-     * Конец хода для города: излишек еды копится, и при полном запасе город вырастает на жителя;
+     * Город начинает строить юнита другого типа; накопленные щиты остаются.
+     *
+     * @return {@code false}, если строить такого нельзя (почему — {@link #canBuild}); тогда ничего не меняется
+     */
+    public static boolean setProduction(World world, int city, int unitType) {
+        if (canBuild(world, city, unitType) != Build.OK) {
+            return false;
+        }
+        world.setCityBuild(city, unitType);
+        return true;
+    }
+
+    /**
+     * Что город строит, пока игрок не выбрал сам: самого дешёвого из тех, кто умеет защищаться;
+     * если таких нет — просто самого дешёвого.
+     *
+     * @return номер типа юнита или {@link World#NONE}, если строить городу нечего
+     */
+    public static int defaultProduction(World world, int city) {
+        int best = World.NONE;
+        boolean bestDefends = false;
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            if (canBuild(world, city, type) != Build.OK) {
+                continue;
+            }
+            UnitDef def = world.unitTypes().get(type);
+            boolean defends = def.defense() > 0 && !def.tags().contains(UnitRules.TAG_SEA);
+            if (best == World.NONE || defends && !bestDefends
+                    || defends == bestDefends && def.cost() < world.unitTypes().get(best).cost()) {
+                best = type;
+                bestDefends = defends;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Через сколько ходов город достроит то, что строит, если урожай щитов не изменится.
+     * Юнит, забирающий жителей, ждёт ещё и роста города — этого ожидания здесь нет.
+     *
+     * @return число ходов, не меньше одного; -1 — никогда (город ничего не строит или не даёт щитов)
+     */
+    public static int turnsToBuild(World world, int city) {
+        int build = world.cityBuild(city);
+        if (build == World.NONE) {
+            return -1;
+        }
+        return turnsToBuild(world.unitTypes().get(build).cost(), world.cityShieldStock(city),
+                cityShields(world, city));
+    }
+
+    /**
+     * Сколько ходов копить щиты на вещь такой цены при таком запасе и урожае.
+     *
+     * @return число ходов, не меньше одного; -1 — никогда
+     */
+    public static int turnsToBuild(int cost, int stock, int shieldsPerTurn) {
+        if (stock >= cost) {
+            return 1;
+        }
+        return shieldsPerTurn <= 0 ? -1 : (cost - stock + shieldsPerTurn - 1) / shieldsPerTurn;
+    }
+
+    /**
+     * Конец хода для города. Еда: излишек копится, и при полном запасе город вырастает на жителя;
      * при нехватке запас тает, а когда он пуст — город теряет жителя (последнего не теряет).
+     * Потом щиты: копятся на то, что город строит; готовый юнит появляется в городе, и город строит
+     * следующего такого же.
      */
     public static void endTurn(World world, int city) {
+        endTurnFood(world, city);
+        endTurnProduction(world, city);
+    }
+
+    /**
+     * Юнит готов, когда хватает щитов и в городе останется хотя бы один житель: поселенец ждёт роста
+     * города, а щиты в это время не копятся сверх цены. Излишек щитов после постройки, в отличие от
+     * Civ3, не пропадает, а переходит на следующего юнита — но не больше его цены.
+     */
+    private static void endTurnProduction(World world, int city) {
+        int build = world.cityBuild(city);
+        if (build == World.NONE) {
+            return;
+        }
+        UnitDef def = world.unitTypes().get(build);
+        int stock = world.cityShieldStock(city) + cityShields(world, city);
+        if (stock >= def.cost() && world.cityPopulation(city) > def.populationCost()) {
+            world.addUnit(build, world.cityOwner(city), world.cityTile(city));
+            stock -= def.cost();
+            if (def.populationCost() > 0) {
+                world.setCityPopulation(city, world.cityPopulation(city) - def.populationCost());
+                assignWorkers(world, city);
+            }
+        }
+        world.setCityShieldStock(city, Math.min(stock, def.cost()));
+    }
+
+    private static void endTurnFood(World world, int city) {
         int stock = world.cityFoodStock(city) + cityFoodSurplus(world, city);
         if (stock >= growthFood(world, city)) {
             world.setCityPopulation(city, world.cityPopulation(city) + 1);

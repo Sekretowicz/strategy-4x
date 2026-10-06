@@ -98,7 +98,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /**
      * Типы юнитов из правил файла. Берётся то, что уже понимает {@code core}: цена, атака, защита,
-     * ход, род войск (суша, море, воздух) и умение основать город.
+     * ход, род войск (суша, море, воздух), умение основать город, цена в жителях и то,
+     * можно ли строить юнита с самого начала игры.
      */
     public static List<UnitDef> unitTypes(BiqFile biq) {
         List<BiqFile.Record> types = biq.section("PRTO");
@@ -117,11 +118,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(172) & 0x02) != 0) {
                 tags.add(UnitRules.TAG_FOUNDS_CITY);
             }
+            // Технологий и цивилизаций в ядре ещё нет, поэтому строить можно то, чему в оригинале не
+            // нужна технология и что есть не у одной цивилизации (биты 140..143, нулевой — варвары).
+            // Армии, лидеры и короли в городах не строятся; у записи-копии для второй роли ИИ
+            // (поле 156) та же цена, но это не отдельный тип.
+            int nations = Integer.bitCount(type.int32(140) & ~1);
+            boolean special = (type.u8(134) & 0x0C) != 0 || (type.u8(135) & 0x20) != 0;
+            if (type.int32(80) > 0 && type.int32(112) < 0 && nations > 1 && !special && type.int32(156) < 0) {
+                tags.add(UnitRules.TAG_BUILDABLE);
+            }
             int upgrade = type.int32(116);
             result.add(new UnitDef(ids[i], type.int32(80), type.int32(92), type.int32(84),
                     type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
                     upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
-                    List.of()));
+                    List.of(), Math.max(0, type.int32(100))));
         }
         return result;
     }

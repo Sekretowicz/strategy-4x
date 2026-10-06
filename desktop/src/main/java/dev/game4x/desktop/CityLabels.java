@@ -22,7 +22,7 @@ import java.util.Optional;
 
 /**
  * Таблички городов, как в Civ3: слева квадрат цвета владельца с размером города, посередине
- * тёмная плашка в две строки — имя города и его урожай (еда / щиты / торговля), у столицы справа
+ * тёмная плашка в две строки — имя города и что он строит (с числом ходов), у столицы справа
  * квадрат со звездой. В оригинале табличку тоже рисует код, а не картинка; шрифт берётся из
  * установки игры ({@code LSANS.TTF}), если в нём есть нужные буквы.
  *
@@ -101,8 +101,14 @@ final class CityLabels implements Disposable {
         return width;
     }
 
+    /** Вторая строка таблички, как в Civ3: что город строит и через сколько ходов; без стройки — урожай. */
     private static String yields(MapSnapshot map, int city) {
-        return map.cityFood(city) + " / " + map.cityShields(city) + " / " + map.cityCommerce(city);
+        int build = map.cityBuild(city);
+        if (build == MapSnapshot.NONE) {
+            return map.cityFood(city) + " / " + map.cityShields(city) + " / " + map.cityCommerce(city);
+        }
+        int turns = map.cityBuildTurns(city);
+        return Civ3UnitRenderer.displayName(map.unitTypes().get(build).id()) + " : " + (turns < 0 ? "-" : turns);
     }
 
     private static boolean visible(OrthographicCamera camera, float x, float y) {

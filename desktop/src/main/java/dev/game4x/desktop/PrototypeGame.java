@@ -54,8 +54,9 @@ import java.util.zip.Deflater;
  *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}; {@code s4x.found=x,y;x,y} — основать
  *       города на этих клетках; затем по порядку {@code s4x.turns=N} — закончить N ходов,
  *       {@code s4x.select=x,y} и {@code s4x.move=x,y} — щелчки по этим клеткам в режиме игры,
- *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.keys=NBEC} — действия
- *       по буквам: следующий юнит, основать город, конец хода, открыть свой город, {@code s4x.hills}, {@code s4x.mountains},
+ *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита
+ *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
+ *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>
@@ -132,6 +133,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int hoveredButton = Hud.NO_BUTTON;
     private int pressedButton = Hud.NO_BUTTON;
     private boolean closeHovered;
+    /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
+    private boolean productionHovered;
+    private int chooserHovered = World.NONE;
     private boolean closePressed;
     private boolean leftWasDown;
     private boolean leftJustDown;
@@ -176,12 +180,25 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        // s4x.build=id — все города активного игрока строят юнита этого типа.
+        String build = System.getProperty("s4x.build");
+        for (int type = 0; build != null && type < world.unitTypes().size(); type++) {
+            if (world.unitTypes().get(type).id().equals(build)) {
+                for (int city = 0; city < world.cityCount(); city++) {
+                    if (world.cityOwner(city) == activePlayer) {
+                        CityRules.setProduction(world, city, type);
+                    }
+                }
+                refresh();
+                break;
+            }
+        }
         // Остальные проверочные параметры повторяют действия игрока в том же порядке.
         for (int i = Integer.getInteger("s4x.turns", 0); i > 0; i--) {
             endTurn();
         }
         // Действия игрока по буквам: N — следующий юнит, B — основать город, E — конец хода,
-        // C — открыть первый город активного игрока.
+        // C — открыть первый город активного игрока, P — открыть в нём список производства.
         for (char action : System.getProperty("s4x.keys", "").toUpperCase().toCharArray()) {
             switch (action) {
                 case 'N' -> selectNextUnit();
@@ -197,6 +214,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                         }
                     }
                 }
+                case 'P' -> cityScreen.openChooser(openCity);
                 default -> {
                 }
             }
@@ -660,7 +678,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
             cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
                     PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
-                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0);
+                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered);
             saveScreenshotIfRequested();
             return;
         }
@@ -810,7 +828,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         hovered = null;
         path = new int[0];
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            openCity = World.NONE;
+            // Esc сначала закрывает список производства, потом сам экран.
+            if (cityScreen.chooserOpen(openCity)) {
+                cityScreen.closeChooser();
+            } else {
+                openCity = World.NONE;
+            }
             return;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
@@ -821,6 +844,26 @@ public final class PrototypeGame extends ApplicationAdapter {
         int mouseY = Gdx.input.getY();
         int height = Gdx.graphics.getHeight();
         cityScreen.layout(Gdx.graphics.getWidth(), height);
+        if (cityScreen.chooserOpen(openCity)) {
+            // Пока открыт список, щелчок либо выбирает строку, либо закрывает его.
+            closeHovered = false;
+            productionHovered = false;
+            chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map, openCity);
+            if (leftJustDown) {
+                if (chooserHovered != World.NONE) {
+                    chooseProduction(chooserHovered);
+                }
+                cityScreen.closeChooser();
+                chooserHovered = World.NONE;
+            }
+            return;
+        }
+        chooserHovered = World.NONE;
+        productionHovered = cityScreen.productionHit(mouseX, mouseY, height);
+        if (leftJustDown && productionHovered) {
+            cityScreen.openChooser(openCity);
+            return;
+        }
         closeHovered = cityScreen.closeHit(mouseX, mouseY, height);
         if (leftJustDown) {
             closePressed = closeHovered;
@@ -1059,6 +1102,15 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         refresh();
+    }
+
+    /** Открытый город начинает строить юнита другого типа. */
+    private void chooseProduction(int unitType) {
+        int city = openCity;
+        if (CityRules.setProduction(world, city, unitType)) {
+            refresh();
+            openCity = city;
+        }
     }
 
     /** Щелчок при открытом экране города: клетка округи — поставить или снять жителя, сам город — расставить заново. */

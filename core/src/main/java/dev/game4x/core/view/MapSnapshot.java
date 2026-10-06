@@ -41,6 +41,10 @@ public final class MapSnapshot {
     private final int[] cityYield;
     /** По три числа на город: запас еды, сколько нужно для роста, излишек еды за ход. */
     private final int[] cityGrowth;
+    /** По три числа на город: что строит (номер типа юнита или {@link #NONE}), запас щитов, ходов до готовности. */
+    private final int[] cityProduction;
+    /** Какие типы юнитов город может строить: бит на пару (город, тип). */
+    private final long[] cityCanBuild;
     /** Рабочая округа каждого города: по {@link CityRules#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
     private final int[] cityArea;
     /** Урожай каждой клетки: три байта — еда, щиты, торговля. */
@@ -95,6 +99,8 @@ public final class MapSnapshot {
         this.citySizeLevel = new byte[cities];
         this.cityYield = new int[cities * 3];
         this.cityGrowth = new int[cities * 3];
+        this.cityProduction = new int[cities * 3];
+        this.cityCanBuild = Bits.create(cities * unitTypes.size());
         this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
         java.util.Arrays.fill(cityArea, NONE);
         this.tileYield = new byte[world == null ? 0 : tiles * 3];
@@ -123,6 +129,14 @@ public final class MapSnapshot {
             cityGrowth[city * 3] = world.cityFoodStock(city);
             cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
             cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
+            cityProduction[city * 3] = world.cityBuild(city);
+            cityProduction[city * 3 + 1] = world.cityShieldStock(city);
+            cityProduction[city * 3 + 2] = CityRules.turnsToBuild(world, city);
+            for (int type = 0; type < unitTypes.size(); type++) {
+                if (CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    Bits.set(cityCanBuild, city * unitTypes.size() + type);
+                }
+            }
             int areaSize = CityRules.workArea(world, world.cityTile(city), area);
             System.arraycopy(area, 0, cityArea, city * CityRules.MAX_WORK_AREA, areaSize);
             cityName[city] = world.cityName(city);
@@ -264,6 +278,31 @@ public final class MapSnapshot {
     /** Излишек еды города за ход после того, как жители поели; отрицательный — голод. */
     public int cityFoodSurplus(int city) {
         return cityGrowth[city * 3 + 2];
+    }
+
+    /** Что город строит: номер типа в {@link #unitTypes()} или {@link #NONE}. */
+    public int cityBuild(int city) {
+        return cityProduction[city * 3];
+    }
+
+    /** Щиты, накопленные городом на то, что он строит. */
+    public int cityShieldStock(int city) {
+        return cityProduction[city * 3 + 1];
+    }
+
+    /** Через сколько ходов город достроит то, что строит; -1 — никогда. */
+    public int cityBuildTurns(int city) {
+        return cityProduction[city * 3 + 2];
+    }
+
+    /** Через сколько ходов город построил бы юнита такого типа, начни он сейчас; -1 — никогда. */
+    public int cityBuildTurns(int city, int unitType) {
+        return CityRules.turnsToBuild(unitTypes.get(unitType).cost(), cityShieldStock(city), cityShields(city));
+    }
+
+    /** Может ли город строить юнита такого типа. */
+    public boolean cityCanBuild(int city, int unitType) {
+        return Bits.get(cityCanBuild, city * unitTypes.size() + unitType);
     }
 
     /**

@@ -7,8 +7,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Изменяемое состояние партии поверх неизменяемой карты: города, территория, юниты и номер хода.
- * Казны, построек и дипломатии пока нет.
+ * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
+ * территория, юниты и номер хода. Казны, построек и дипломатии пока нет.
  *
  * <p>Всё — параллельные массивы. Города нумеруются с нуля в порядке основания; данные города
  * лежат по его номеру. Данные клетки (чья территория, какой город на ней стоит и какой её
@@ -50,6 +50,10 @@ public final class World {
     private long[] cityCapital = new long[1];
     /** Еда, накопленная городом на рост. */
     private int[] cityFoodStock = new int[16];
+    /** Щиты, накопленные городом на то, что он строит. */
+    private int[] cityShieldStock = new int[16];
+    /** Что город строит: номер типа юнита в {@link #unitTypes} или {@link #NONE}. */
+    private short[] cityBuild = new short[16];
 
     /** Первый юнит на клетке или {@link #NONE}. */
     private final int[] tileFirstUnit;
@@ -177,6 +181,24 @@ public final class World {
 
     public void setCityFoodStock(int city, int food) {
         cityFoodStock[city] = food;
+    }
+
+    /** Щиты, накопленные городом на то, что он строит. */
+    public int cityShieldStock(int city) {
+        return cityShieldStock[city];
+    }
+
+    public void setCityShieldStock(int city, int shields) {
+        cityShieldStock[city] = shields;
+    }
+
+    /** Что город строит: номер типа юнита в {@link #unitTypes()} или {@link #NONE}. */
+    public int cityBuild(int city) {
+        return cityBuild[city];
+    }
+
+    public void setCityBuild(int city, int unitType) {
+        cityBuild[city] = (short) unitType;
     }
 
     // ---- Юниты
@@ -344,12 +366,15 @@ public final class World {
             cityName = Arrays.copyOf(cityName, size);
             cityCapital = Arrays.copyOf(cityCapital, (size + 63) >>> 6);
             cityFoodStock = Arrays.copyOf(cityFoodStock, size);
+            cityShieldStock = Arrays.copyOf(cityShieldStock, size);
+            cityBuild = Arrays.copyOf(cityBuild, size);
         }
         int city = cityCount++;
         cityTile[city] = tile;
         cityOwner[city] = (byte) owner;
         cityPopulation[city] = (short) population;
         cityName[city] = name;
+        cityBuild[city] = (short) NONE;
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
         }
