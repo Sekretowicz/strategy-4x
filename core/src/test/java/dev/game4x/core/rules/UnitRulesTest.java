@@ -172,6 +172,25 @@ class UnitRulesTest {
     }
 
     @Test
+    void unitCanSkipTurnOrBeDisbanded() {
+        World world = world();
+        int first = world.addUnit(WARRIOR, 0, at(20, 20));
+        int second = world.addUnit(WARRIOR, 0, at(20, 20));
+
+        assertThat(UnitRules.skipTurn(world, first)).isTrue();
+        assertThat(world.unitMoves(first)).isZero();
+        assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(second);
+        UnitRules.endTurn(world);
+        assertThat(world.unitMoves(first)).isEqualTo(1);
+
+        assertThat(UnitRules.disband(world, first)).isTrue();
+        assertThat(world.unitExists(first)).isFalse();
+        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(second);
+        assertThat(UnitRules.disband(world, first)).isFalse();
+        assertThat(UnitRules.skipTurn(world, first)).isFalse();
+    }
+
+    @Test
     void nextUnitToMoveSkipsThoseWhoAreDone() {
         World world = world();
         int first = world.addUnit(WARRIOR, 0, at(20, 20));

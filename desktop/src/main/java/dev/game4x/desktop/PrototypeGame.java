@@ -109,6 +109,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3UnitRenderer units;
     private CityView cityView;
     private CityScreen cityScreen;
+    private Civ3Hud civ3Hud;
     /** Город, под экран которого сейчас поставлена камера, и где она стояла до этого. */
     private int framedCity = World.NONE;
     private float savedCameraX;
@@ -121,6 +122,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Город, экран которого открыт, или {@link World#NONE}. */
     private int openCity = World.NONE;
     private float time;
+    /** Команда на панели Civ3 под курсором: для подсветки кнопки и подсказки. */
+    private int hoveredCommand = Civ3Hud.NO_COMMAND;
 
     @Override
     public void create() {
@@ -133,6 +136,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         units = new Civ3UnitRenderer(civ3, iso);
         cityView = new CityView(civ3, iso);
         cityScreen = new CityScreen(civ3, panel.font(), panel.isRussian());
+        civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
         panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
@@ -364,6 +368,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
         hovered = null;
         path = new int[0];
+        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -404,6 +409,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void refresh() {
         map = MapSnapshot.of(world);
         cities.update(map);
+        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
         if (!world.unitExists(selectedUnit)) {
             selectedUnit = World.NONE;
         }
@@ -633,9 +639,19 @@ public final class PrototypeGame extends ApplicationAdapter {
             panel.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         }
         String placing = world.unitTypes().isEmpty() ? "—" : world.unitTypes().get(unitTypeToPlace).id();
+        boolean civ3Panels = civ3Hud.available();
+        String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
         hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), mode, placing, activePlayer,
                 PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
-                hovered == null ? null : tileInfo(grid.indexOf(hovered)), details());
+                civ3Panels ? null : tile, civ3Panels ? new String[0] : details());
+        if (civ3Panels) {
+            boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
+            civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
+                    infoLines(tile), hoveredCommand, unit,
+                    unit && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY),
+                    world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
+                    (float) (Math.sin(time * 6) + 1) / 2);
+        }
 
         saveScreenshotIfRequested();
     }
@@ -667,6 +683,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) endTurn();
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.N)) selectNextUnit();
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) foundCityWithSelected();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.S)) runCommand(Civ3Hud.COMMAND_SKIP);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Civ3Hud.COMMAND_DISBAND);
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT_BRACKET)) cycleUnitType(-1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT_BRACKET)) cycleUnitType(1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -700,8 +718,27 @@ public final class PrototypeGame extends ApplicationAdapter {
             pressButton(button);
         }
 
+        // Панели Civ3 внизу экрана: кнопки команд, конец хода, мини-карта.
+        int width = Gdx.graphics.getWidth();
+        int height = Gdx.graphics.getHeight();
+        boolean civ3Panels = civ3Hud.available() && !overPanel && button == Hud.NO_BUTTON;
+        boolean unitSelected = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
+        hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
+                unitSelected, unitSelected && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY));
+        boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
+                || civ3Hud.contains(mouseX, mouseY, width, height));
+        if (hoveredCommand != Civ3Hud.NO_COMMAND && clicked) {
+            runCommand(hoveredCommand);
+        } else if (overHud && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+            // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
+            float[] target = civ3Hud.minimapTarget(mouseX, mouseY, height);
+            if (target != null) {
+                camera.position.set(target[0], target[1], 0);
+            }
+        }
+
         TilePos next = null;
-        if (!overPanel && button == Hud.NO_BUTTON) {
+        if (!overPanel && button == Hud.NO_BUTTON && !overHud) {
             Vector3 point = camera.unproject(new Vector3(mouseX, mouseY, 0));
             TilePos candidate = iso.tileAt(point.x, point.y);
             next = grid.contains(candidate) ? grid.normalize(candidate) : null;
@@ -748,6 +785,66 @@ public final class PrototypeGame extends ApplicationAdapter {
                 clickInCity(grid.indexOf(tile));
             }
         }
+    }
+
+    /** Команда с панели Civ3 или с клавиатуры для выбранного юнита; конец хода — для всех. */
+    private void runCommand(int command) {
+        if (command == Civ3Hud.COMMAND_END_TURN) {
+            endTurn();
+            return;
+        }
+        if (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit)) {
+            return;
+        }
+        int unit = selectedUnit;
+        switch (command) {
+            case Civ3Hud.COMMAND_FOUND_CITY -> foundCityWithSelected();
+            case Civ3Hud.COMMAND_WAIT -> selectNextUnit();
+            case Civ3Hud.COMMAND_SKIP -> {
+                UnitRules.skipTurn(world, unit);
+                refresh();
+                selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+            }
+            case Civ3Hud.COMMAND_DISBAND -> {
+                UnitRules.disband(world, unit);
+                refresh();
+                selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Строки для панели сведений Civ3: выбранный юнит или режим, клетка под курсором, ход и игрок. */
+    private String[] infoLines(String tile) {
+        boolean russian = panel.isRussian();
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit)) {
+            var def = map.unitDef(selectedUnit);
+            lines.add(def.id() + "  " + def.attack() + "." + def.defense() + "." + def.moves());
+            lines.add((russian ? "Ход: " : "Moves: ") + map.unitMoves(selectedUnit) + " / " + def.moves());
+            lines.add(map.terrainAt(map.unitTile(selectedUnit)).name());
+        } else {
+            lines.add(switch (mode) {
+                case PLAY -> russian ? "Юнит не выбран" : "No unit selected";
+                case CITY -> russian ? "Редактор: города" : "Editor: cities";
+                case UNIT -> russian ? "Редактор: юниты" : "Editor: units";
+            });
+            if (hovered != null) {
+                int tileIndex = grid.indexOf(hovered);
+                lines.add(map.terrainAt(tileIndex).name() + "  " + map.tileFood(tileIndex) + "/"
+                        + map.tileShields(tileIndex) + "/" + map.tileCommerce(tileIndex));
+                if (map.resourceAt(tileIndex) != null) {
+                    lines.add(map.resourceAt(tileIndex).name());
+                }
+            }
+        }
+        while (lines.size() < 4) {
+            lines.add("");
+        }
+        lines.add((russian ? "Игрок " : "Player ") + (activePlayer + 1) + (russian ? "  ·  ход " : "  ·  turn ")
+                + world.turn());
+        return lines.toArray(new String[0]);
     }
 
     private void pressButton(int button) {
@@ -1159,6 +1256,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         units.dispose();
         cityView.dispose();
         cityScreen.dispose();
+        civ3Hud.dispose();
         cityLabels.dispose();
         panel.dispose();
         batch.dispose();

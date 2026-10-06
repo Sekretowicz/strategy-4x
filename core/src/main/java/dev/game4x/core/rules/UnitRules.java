@@ -131,6 +131,32 @@ public final class UnitRules {
         return pathfinder.findPath(world.unitTile(unit), goal, cost, 1, scratch);
     }
 
+    /**
+     * Юнит пропускает ход: остаётся на месте и в этом ходу больше не ходит.
+     *
+     * @return {@code false}, если такого юнита нет
+     */
+    public static boolean skipTurn(World world, int unit) {
+        if (!world.unitExists(unit)) {
+            return false;
+        }
+        world.setUnitMoves(unit, 0);
+        return true;
+    }
+
+    /**
+     * Игрок распускает юнита: тот исчезает насовсем.
+     *
+     * @return {@code false}, если такого юнита нет
+     */
+    public static boolean disband(World world, int unit) {
+        if (!world.unitExists(unit)) {
+            return false;
+        }
+        world.removeUnit(unit);
+        return true;
+    }
+
     /** Может ли юнит основать город там, где стоит. */
     public static CityRules.FoundCity canFoundCity(World world, int unit) {
         if (!world.unitExists(unit) || !world.unitDef(unit).tags().contains(TAG_FOUNDS_CITY)) {

@@ -1,0 +1,306 @@
+package dev.game4x.desktop;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.Disposable;
+import dev.game4x.assets.RgbaImage;
+import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.view.MapSnapshot;
+
+import java.util.Optional;
+
+/**
+ * Нижняя часть главного экрана Civ3 из её же графики ({@code Art/interface}): слева мини-карта
+ * в рамке, справа пергаментная панель со сведениями и кнопкой конца хода, посередине круглые
+ * золотые кнопки команд выбранного юнита.
+ */
+final class Civ3Hud implements Disposable {
+
+    static final int NO_COMMAND = -1;
+    /** Пропустить ход юнита. */
+    static final int COMMAND_SKIP = 0;
+    /** Подождать: перейти к следующему юниту, не тратя ход этого. */
+    static final int COMMAND_WAIT = 1;
+    static final int COMMAND_DISBAND = 2;
+    static final int COMMAND_FOUND_CITY = 3;
+    static final int COMMAND_END_TURN = 4;
+    /** Где кнопка команды лежит в листе кнопок: столбец и строка. */
+    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}};
+
+    private static final int LEFT_W = 280;
+    private static final int LEFT_H = 130;
+    /** Окно мини-карты внутри левой рамки: отступы слева и снизу, размер. */
+    private static final int MINI_X = 24;
+    private static final int MINI_Y = 14;
+    private static final int MINI_W = 232;
+    private static final int MINI_H = 103;
+    private static final int RIGHT_W = 294;
+    private static final int RIGHT_H = 137;
+    private static final int TURN_W = 47;
+    private static final int TURN_H = 28;
+    private static final int BUTTON = 32;
+    private static final int BUTTON_GAP = 6;
+    private static final int BUTTONS_BOTTOM = 12;
+    private static final Color INK = new Color(0.22f, 0.15f, 0.07f, 1);
+
+    private final Optional<Texture> leftBox;
+    private final Optional<Texture> rightBox;
+    private final Optional<Texture> buttons;
+    private final Optional<Texture> buttonsHover;
+    private final Optional<Texture> nextTurn;
+    private final BitmapFont font;
+    private final boolean russian;
+    private Texture minimap;
+    private float mapPixelWidth = 1;
+    private float mapPixelHeight = 1;
+
+    Civ3Hud(Optional<Civ3Install> civ3, BitmapFont font, boolean russian) {
+        this.leftBox = masked(civ3, "Art/interface/box left color.pcx", "Art/interface/box left alpha.pcx");
+        this.rightBox = masked(civ3, "Art/interface/box right color.pcx", "Art/interface/box right alpha.pcx");
+        this.buttons = masked(civ3, "Art/interface/NormButtons.PCX", null);
+        this.buttonsHover = masked(civ3, "Art/interface/rolloverbuttons.PCX", null);
+        this.nextTurn = masked(civ3, "Art/interface/nextturn states color.pcx",
+                "Art/interface/nextturn states alpha.pcx");
+        this.font = font;
+        this.russian = russian;
+    }
+
+    /**
+     * Картинка с прозрачностью из отдельного листа-маски: чем светлее точка маски, тем плотнее точка
+     * картинки. Без маски прозрачны только «прозрачные» цвета палитры.
+     */
+    private static Optional<Texture> masked(Optional<Civ3Install> civ3, String colorPath, String alphaPath) {
+        Optional<RgbaImage> color = civ3.flatMap(install -> install.art(colorPath));
+        if (color.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<RgbaImage> alpha = alphaPath == null ? Optional.empty() : civ3.flatMap(install -> install.art(alphaPath));
+        RgbaImage image = color.get();
+        if (alpha.isEmpty() || alpha.get().width() != image.width() || alpha.get().height() != image.height()) {
+            return Optional.of(Civ3TerrainRenderer.toTexture(image));
+        }
+        int[] pixels = image.argb().clone();
+        int[] mask = alpha.get().argb();
+        for (int i = 0; i < pixels.length; i++) {
+            int opacity = mask[i] >>> 24 == 0 ? 0 : mask[i] >> 8 & 0xFF;
+            pixels[i] = opacity << 24 | pixels[i] & 0xFFFFFF;
+        }
+        return Optional.of(Civ3TerrainRenderer.toTexture(new RgbaImage(image.width(), image.height(), pixels)));
+    }
+
+    /** Есть ли графика панелей; без неё сведения показывает простая панель {@link Hud}. */
+    boolean available() {
+        return leftBox.isPresent() && rightBox.isPresent() && buttons.isPresent();
+    }
+
+    /**
+     * Перерисовывает мини-карту по новому снимку мира: точка на клетку, цвет — по рельефу,
+     * территория подкрашена цветом владельца, города — белые.
+     */
+    void setMap(MapSnapshot map, Color[] playerColors, float mapPixelWidth, float mapPixelHeight) {
+        this.mapPixelWidth = mapPixelWidth;
+        this.mapPixelHeight = mapPixelHeight;
+        GridTopology grid = map.grid();
+        Pixmap pixmap = new Pixmap(grid.width(), grid.height(), Pixmap.Format.RGBA8888);
+        pixmap.setColor(0, 0, 0, 1);
+        pixmap.fill();
+        // На сетке ромбов клетка занимает две точки в строке; на квадратной — одну.
+        int span = Math.max(1, grid.width() * grid.height() / Math.max(1, grid.tileCount()));
+        Color color = new Color();
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            terrainColor(map, tile, color);
+            int owner = map.tileOwner(tile);
+            if (owner != MapSnapshot.NONE) {
+                color.lerp(playerColors[owner % playerColors.length], 0.55f);
+            }
+            if (map.cityAt(tile) != MapSnapshot.NONE) {
+                color.set(Color.WHITE);
+            }
+            pixmap.setColor(color);
+            for (int i = 0; i < span; i++) {
+                pixmap.drawPixel(Math.floorMod(grid.x(tile) + i, grid.width()), grid.y(tile));
+            }
+        }
+        if (minimap != null) {
+            minimap.dispose();
+        }
+        minimap = new Texture(pixmap);
+        minimap.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        pixmap.dispose();
+    }
+
+    private static void terrainColor(MapSnapshot map, int tile, Color out) {
+        String relief = map.reliefAt(tile) == null ? "" : map.reliefAt(tile).id();
+        String cover = map.coverAt(tile) == null ? "" : map.coverAt(tile).id();
+        switch (map.groundAt(tile).id()) {
+            case "ocean" -> out.set(0.05f, 0.25f, 0.42f, 1);
+            case "sea" -> out.set(0.10f, 0.38f, 0.52f, 1);
+            case "coast" -> out.set(0.22f, 0.55f, 0.62f, 1);
+            case "desert", "flood_plain" -> out.set(0.82f, 0.74f, 0.48f, 1);
+            case "plains" -> out.set(0.68f, 0.64f, 0.34f, 1);
+            case "tundra" -> out.set(0.80f, 0.82f, 0.78f, 1);
+            default -> out.set(map.isWater(tile) ? 0.15f : 0.38f, map.isWater(tile) ? 0.45f : 0.56f,
+                    map.isWater(tile) ? 0.58f : 0.24f, 1);
+        }
+        if (relief.equals("mountains") || relief.equals("volcano")) {
+            out.set(0.48f, 0.42f, 0.38f, 1);
+        } else if (relief.equals("hills")) {
+            out.lerp(0.45f, 0.36f, 0.22f, 1, 0.5f);
+        }
+        if (cover.equals("forest") || cover.equals("jungle")) {
+            out.lerp(0.12f, 0.34f, 0.12f, 1, 0.6f);
+        }
+    }
+
+    // ---- Где что лежит на экране (координаты от левого нижнего угла окна)
+
+    private static float commandLeft(int slot, int count, int screenWidth) {
+        float total = count * BUTTON + (count - 1) * BUTTON_GAP;
+        return (screenWidth - total) / 2f + slot * (BUTTON + BUTTON_GAP);
+    }
+
+    /** Команды, доступные сейчас, по порядку слева направо. */
+    private static int[] commands(boolean unitSelected, boolean canFoundCity) {
+        if (!unitSelected) {
+            return new int[0];
+        }
+        return canFoundCity ? new int[] {COMMAND_FOUND_CITY, COMMAND_SKIP, COMMAND_WAIT, COMMAND_DISBAND}
+                : new int[] {COMMAND_SKIP, COMMAND_WAIT, COMMAND_DISBAND};
+    }
+
+    /** Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}. */
+    int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, boolean canFoundCity) {
+        int y = screenHeight - yDown;
+        float turnLeft = screenWidth - RIGHT_W + 4;
+        if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H - 4 && y < RIGHT_H - 4) {
+            return COMMAND_END_TURN;
+        }
+        int[] shown = commands(unitSelected, canFoundCity);
+        for (int slot = 0; slot < shown.length; slot++) {
+            float left = commandLeft(slot, shown.length, screenWidth);
+            if (x >= left && x < left + BUTTON && y >= BUTTONS_BOTTOM && y < BUTTONS_BOTTOM + BUTTON) {
+                return shown[slot];
+            }
+        }
+        return NO_COMMAND;
+    }
+
+    /** Закрывает ли панель точку экрана: щелчок здесь не должен доставаться карте. */
+    boolean contains(int x, int yDown, int screenWidth, int screenHeight) {
+        int y = screenHeight - yDown;
+        return x < LEFT_W && y < LEFT_H || x >= screenWidth - RIGHT_W && y < RIGHT_H;
+    }
+
+    /**
+     * Точка мира, на которую указывает щелчок по мини-карте.
+     *
+     * @return {@code {x, y}} в мировых координатах или {@code null}, если щелчок мимо мини-карты
+     */
+    float[] minimapTarget(int x, int yDown, int screenHeight) {
+        int y = screenHeight - yDown;
+        if (x < MINI_X || x >= MINI_X + MINI_W || y < MINI_Y || y >= MINI_Y + MINI_H) {
+            return null;
+        }
+        float fx = (x - MINI_X) / (float) MINI_W;
+        float fy = 1 - (y - MINI_Y) / (float) MINI_H;
+        return new float[] {fx * mapPixelWidth, -fy * mapPixelHeight};
+    }
+
+    private static String commandName(int command, boolean russian) {
+        return switch (command) {
+            case COMMAND_SKIP -> russian ? "Пропустить ход (S)" : "Skip turn (S)";
+            case COMMAND_WAIT -> russian ? "Подождать: следующий юнит (Пробел)" : "Wait: next unit (Space)";
+            case COMMAND_DISBAND -> russian ? "Распустить (D)" : "Disband (D)";
+            case COMMAND_FOUND_CITY -> russian ? "Основать город (B)" : "Found city (B)";
+            case COMMAND_END_TURN -> russian ? "Конец хода (Enter)" : "End turn (Enter)";
+            default -> "";
+        };
+    }
+
+    /**
+     * @param lines        строки для панели сведений; первая — заголовок
+     * @param hover        команда под курсором или {@link #NO_COMMAND}
+     * @param turnReady    всем юнитам игрока уже нечем ходить: кнопка конца хода мигает
+     * @param blink        доля от 0 до 1 для мигания
+     */
+    void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, OrthographicCamera camera,
+              String[] lines, int hover, boolean unitSelected, boolean canFoundCity, boolean turnReady, float blink) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        shapes.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        float rightX = screenWidth - RIGHT_W;
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        batch.draw(leftBox.get(), 0, 0);
+        if (minimap != null) {
+            batch.draw(minimap, MINI_X, MINI_Y, MINI_W, MINI_H);
+        }
+        batch.draw(rightBox.get(), rightX, 0);
+        nextTurn.ifPresent(texture -> {
+            // Три состояния кнопки в листе: обычное, под курсором и «пора заканчивать ход».
+            int state = hover == COMMAND_END_TURN ? 1 : turnReady && blink > 0.5f ? 2 : 0;
+            batch.draw(texture, rightX + 4, RIGHT_H - TURN_H - 4, TURN_W, TURN_H,
+                    state * TURN_W, 0, TURN_W, TURN_H, false, false);
+        });
+        for (int i = 0; i < lines.length; i++) {
+            font.setColor(INK);
+            font.draw(batch, lines[i], rightX + 54, RIGHT_H - 26 - i * 19, RIGHT_W - 88, Align.left, false);
+        }
+        int[] shown = commands(unitSelected, canFoundCity);
+        for (int slot = 0; slot < shown.length; slot++) {
+            int[] cell = COMMAND_CELL[shown[slot]];
+            Texture sheet = hover == shown[slot] && buttonsHover.isPresent() ? buttonsHover.get() : buttons.get();
+            batch.draw(sheet, commandLeft(slot, shown.length, screenWidth), BUTTONS_BOTTOM, BUTTON, BUTTON,
+                    cell[0] * BUTTON, cell[1] * BUTTON, BUTTON, BUTTON, false, false);
+        }
+        if (hover != NO_COMMAND) {
+            // Подсказка к кнопке под курсором: белым с тенью над рядом кнопок.
+            String name = commandName(hover, russian);
+            float y = BUTTONS_BOTTOM + BUTTON + 24;
+            font.setColor(Color.BLACK);
+            font.draw(batch, name, 1, y - 1, screenWidth, Align.center, false);
+            font.setColor(Color.WHITE);
+            font.draw(batch, name, 0, y, screenWidth, Align.center, false);
+        }
+        font.setColor(Color.WHITE);
+        batch.end();
+
+        // Рамка на мини-карте: какая часть мира сейчас видна.
+        float left = (camera.position.x - camera.viewportWidth * camera.zoom / 2) / mapPixelWidth;
+        float right = (camera.position.x + camera.viewportWidth * camera.zoom / 2) / mapPixelWidth;
+        float top = -(camera.position.y + camera.viewportHeight * camera.zoom / 2) / mapPixelHeight;
+        float bottom = -(camera.position.y - camera.viewportHeight * camera.zoom / 2) / mapPixelHeight;
+        float x0 = MINI_X + MINI_W * Math.max(0, Math.min(1, left));
+        float x1 = MINI_X + MINI_W * Math.max(0, Math.min(1, right));
+        float y0 = MINI_Y + MINI_H * (1 - Math.max(0, Math.min(1, bottom)));
+        float y1 = MINI_Y + MINI_H * (1 - Math.max(0, Math.min(1, top)));
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+        shapes.setColor(Color.WHITE);
+        shapes.rect(x0, y0, x1 - x0, y1 - y0);
+        shapes.end();
+    }
+
+    @Override
+    public void dispose() {
+        leftBox.ifPresent(Texture::dispose);
+        rightBox.ifPresent(Texture::dispose);
+        buttons.ifPresent(Texture::dispose);
+        buttonsHover.ifPresent(Texture::dispose);
+        nextTurn.ifPresent(Texture::dispose);
+        if (minimap != null) {
+            minimap.dispose();
+        }
+    }
+}
