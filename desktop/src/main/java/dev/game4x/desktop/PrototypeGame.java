@@ -120,6 +120,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3UnitSprites unitSprites;
     private UnitAnimator animator;
     private SoundPlayer sounds;
+    /** Строка об исходе боя, которая ждёт конца его сцены, или {@code null}. */
+    private String fightResult;
+    private boolean fightWon;
     private CityView cityView;
     private CityScreen cityScreen;
     private Civ3Hud civ3Hud;
@@ -185,7 +188,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
-            showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons());
+            showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits());
             lookAt(centerTile());
         } else {
             regenerate();
@@ -346,7 +349,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     generatedWorld.addUnit(warrior, player, generated.startTile(player));
                 }
             }
-            showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons());
+            showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
+                    generatedMaps.rangedUnits());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
             panel.showGenerated(generated.grid().tileCount(), millis, composition(generated));
             if (System.getProperty("s4x.screenshot") == null) {
@@ -420,7 +424,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         return text.toString();
     }
 
-    private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons) {
+    private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons,
+                         java.util.Set<String> rangedUnits) {
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
@@ -450,7 +455,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         hovered = null;
         path = new int[0];
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
-        animator.reset(grid, mapWidthPixels(), mapHeightPixels());
+        animator.reset(grid, mapWidthPixels(), mapHeightPixels(), rangedUnits);
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -659,6 +664,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
                 if (!fullCity) {
                     units.drawBases(shapes, camera, map, PLAYER_COLORS, selectedUnit, blink, dx, dy, animator);
+                    animator.drawBars(shapes, dx, dy);
                 }
             }
         }
@@ -761,6 +767,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         time += dt;
         animator.update(dt);
         sounds.update(dt);
+        if (fightResult != null && !animator.busy()) {
+            if (fightWon) {
+                panel.showNote(fightResult);
+            } else {
+                panel.showError(fightResult);
+            }
+            fightResult = null;
+        }
         boolean leftDown = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         leftJustDown = leftDown && !leftWasDown;
         leftReleased = !leftDown && leftWasDown;
@@ -1195,19 +1209,23 @@ public final class PrototypeGame extends ApplicationAdapter {
         int attackerOwner = world.unitOwner(unit);
         int defenderOwner = world.unitOwner(defender);
         int from = world.unitTile(unit);
-        CombatRules.attack(world, unit, tile, combatRandom);
+        int attackerHp = world.unitHitPoints(unit);
+        int defenderHp = world.unitHitPoints(defender);
+        int attackerFullHp = world.unitDef(unit).hitPoints();
+        int defenderFullHp = world.unitDef(defender).hitPoints();
+        CombatRules.Rounds rounds = new CombatRules.Rounds();
+        CombatRules.attack(world, unit, tile, combatRandom, rounds);
         boolean won = world.unitExists(unit);
-        animator.fight(unit, attackerType, attackerOwner, from, defender, defenderType, defenderOwner, tile, won);
+        animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
+                defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile);
         String result = won
                 ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
                         + world.unitDef(unit).hitPoints() + " HP left, odds were " + chance + "%)"
                 : attacker + " was lost attacking " + defended + " (odds were " + chance + "%)";
         refresh();
-        if (won) {
-            panel.showNote(result);
-        } else {
-            panel.showError(result);
-        }
+        // Итог боя объявляется, когда сцена доиграна: иначе строка выдала бы исход заранее.
+        fightResult = result;
+        fightWon = won;
         selectedUnit = won && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 

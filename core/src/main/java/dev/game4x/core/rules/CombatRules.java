@@ -36,6 +36,27 @@ public final class CombatRules {
         TERRAIN
     }
 
+    /**
+     * Ход боя для того, кто хочет его показать: кто выиграл каждый раунд. Заполняется в
+     * {@link #attack(World, int, int, RandomGenerator, Rounds)}; на исход не влияет.
+     */
+    public static final class Rounds {
+        /** Больше раундов не запоминается; столько не наберётся и у армии. */
+        public static final int MAX = 64;
+        private long attackerWon;
+        private int count;
+
+        /** Сколько раундов длился бой. */
+        public int count() {
+            return count;
+        }
+
+        /** Выиграл ли нападающий раунд с этим номером (с нуля). */
+        public boolean attackerWon(int round) {
+            return (attackerWon >>> round & 1) != 0;
+        }
+    }
+
     private CombatRules() {
     }
 
@@ -132,14 +153,29 @@ public final class CombatRules {
 
     /**
      * Нападение. Раунд за раундом один из двоих теряет очко здоровья: нападающий выигрывает раунд
-     * с вероятностью A / (A + D). Проигравший бой исчезает, победитель остаётся там, где стоял, —
-     * с тем здоровьем, что уцелело. Нападение стоит одно очко движения.
+     * с вероятностью A / (A + D). Проигравший бой исчезает, победитель остаётся с тем здоровьем,
+     * что уцелело. Нападение стоит одно очко движения. Если нападающий победил и клетка опустела,
+     * он тут же занимает её (а с нею и город, если тот там стоит); когда в стопке остались другие
+     * защитники или стоять на клетке он не может — остаётся на месте.
      *
      * @param random источник случайности; при одном и том же состоянии генератора исход тот же
      * @return {@link Attack#OK}, если бой состоялся (кто уцелел — видно по {@link World#unitExists});
      *         иначе причина отказа, и ничего не меняется
      */
     public static Attack attack(World world, int unit, int tile, RandomGenerator random) {
+        return attack(world, unit, tile, random, null);
+    }
+
+    /**
+     * То же нападение, но ход боя по раундам записывается в {@code rounds}.
+     *
+     * @param rounds куда записать раунды; {@code null} — не записывать
+     */
+    public static Attack attack(World world, int unit, int tile, RandomGenerator random, Rounds rounds) {
+        if (rounds != null) {
+            rounds.count = 0;
+            rounds.attackerWon = 0;
+        }
         Attack verdict = canAttack(world, unit, tile);
         if (verdict != Attack.OK) {
             return verdict;
@@ -152,16 +188,27 @@ public final class CombatRules {
         int defenderHp = world.unitHitPoints(defender);
         while (attackerHp > 0 && defenderHp > 0) {
             // Беззащитный проигрывает каждый раунд, не тратя случайных чисел.
-            if (defense <= 0 || random.nextDouble() * (attack + defense) < attack) {
+            boolean won = defense <= 0 || random.nextDouble() * (attack + defense) < attack;
+            if (won) {
                 defenderHp--;
             } else {
                 attackerHp--;
+            }
+            if (rounds != null && rounds.count < Rounds.MAX) {
+                rounds.attackerWon |= (won ? 1L : 0L) << rounds.count;
+                rounds.count++;
             }
         }
         if (attackerHp > 0) {
             world.removeUnit(defender);
             world.setUnitHitPoints(unit, attackerHp);
             world.setUnitMoves(unit, world.unitMoves(unit) - 1);
+            if (world.firstUnitAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+                if (UnitRules.canCapture(world, unit, tile)) {
+                    CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
+                }
+                world.setUnitTile(unit, tile);
+            }
         } else {
             world.removeUnit(unit);
             world.setUnitHitPoints(defender, defenderHp);

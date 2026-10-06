@@ -151,6 +151,8 @@ class LocalInstallTest {
         UnitDef galley = units.stream().filter(u -> u.id().equals("galley")).findFirst().orElseThrow();
         assertThat(galley.tags()).contains(UnitRules.TAG_SEA);
         assertThat(Civ3Scenario.unitIcons(rules)).containsKeys("settler", "warrior");
+        // Лучник стреляет с места, воин подбегает.
+        assertThat(Civ3Scenario.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
         // С начала игры строят тех, кому не нужна технология: поселенец стоит двух жителей.
         assertThat(settler.populationCost()).isEqualTo(2);
         assertThat(units.stream().filter(u -> u.tags().contains(UnitRules.TAG_BUILDABLE)).map(UnitDef::id))

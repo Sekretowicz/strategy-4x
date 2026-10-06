@@ -147,10 +147,11 @@ class CombatRulesTest {
             assertThat(world.unitExists(attacker)).isNotEqualTo(world.unitExists(defender));
             if (world.unitExists(attacker)) {
                 attackerWins++;
-                assertThat(world.unitTile(attacker)).isEqualTo(at(20, 20));
+                // Клетка побеждённого опустела — победитель занял её.
+                assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
                 assertThat(world.unitMoves(attacker)).isZero();
                 assertThat(world.unitHitPoints(attacker)).isBetween(1, 3);
-                assertThat(world.firstUnitAt(at(21, 21))).isEqualTo(World.NONE);
+                assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
             } else {
                 assertThat(world.unitHitPoints(defender)).isBetween(1, 3);
                 assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
@@ -161,6 +162,55 @@ class CombatRulesTest {
         int attacker = world.addUnit(SWORDSMAN, 0, at(20, 20));
         world.addUnit(WARRIOR, 1, at(21, 21));
         assertThat(attackerWins / 400.0).isCloseTo(CombatRules.winChance(world, attacker, at(21, 21)), within(0.05));
+    }
+
+    @Test
+    void winnerStaysWhenOthersStillHoldTheTile() {
+        World world = world();
+        int attacker = world.addUnit(SWORDSMAN, 0, at(20, 20));
+        world.addUnit(WORKER, 1, at(21, 21));
+        int second = world.addUnit(WORKER, 1, at(21, 21));
+
+        CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
+
+        assertThat(world.unitTile(attacker)).isEqualTo(at(20, 20));
+        assertThat(world.firstUnitAt(at(21, 21))).isEqualTo(second);
+    }
+
+    @Test
+    void winnerOfTheLastDefenderTakesTheCity() {
+        World world = world();
+        int city = CityRules.found(world, 1, at(21, 21), "Town");
+        world.addUnit(WORKER, 1, at(21, 21));
+        int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
+
+        CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
+
+        assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
+        assertThat(world.cityOwner(city)).isZero();
+    }
+
+    @Test
+    void roundsTellHowTheFightWent() {
+        for (long seed = 0; seed < 50; seed++) {
+            World world = world();
+            int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
+            int defender = world.addUnit(WARRIOR, 1, at(21, 21));
+            CombatRules.Rounds rounds = new CombatRules.Rounds();
+
+            CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(seed), rounds);
+
+            int won = 0;
+            for (int round = 0; round < rounds.count(); round++) {
+                won += rounds.attackerWon(round) ? 1 : 0;
+            }
+            int lost = rounds.count() - won;
+            boolean attackerAlive = world.unitExists(attacker);
+            // Бой идёт до трёх потерь одного из двоих, и последний раунд — за победителем.
+            assertThat(attackerAlive ? won : lost).isEqualTo(3);
+            assertThat(attackerAlive ? lost : won).isEqualTo(3 - world.unitHitPoints(attackerAlive ? attacker : defender));
+            assertThat(rounds.attackerWon(rounds.count() - 1)).isEqualTo(attackerAlive);
+        }
     }
 
     @Test

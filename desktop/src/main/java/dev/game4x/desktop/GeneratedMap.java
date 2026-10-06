@@ -33,6 +33,7 @@ final class GeneratedMap {
     private final GameRules rules;
     private final List<UnitDef> unitTypes;
     private final Map<String, Integer> unitIcons;
+    private final Set<String> rangedUnits;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -47,6 +48,7 @@ final class GeneratedMap {
                         List.of(), List.of(), 2),
                 new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
         this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
+        this.rangedUnits = rules.map(Civ3Scenario::rangedUnits).orElse(Set.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1));
     }
@@ -54,6 +56,11 @@ final class GeneratedMap {
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
     List<UnitDef> unitTypes() {
         return unitTypes;
+    }
+
+    /** Типы юнитов, которые нападают, не сходя с места. */
+    Set<String> rangedUnits() {
+        return rangedUnits;
     }
 
     /** Номер значка в листе юнитов Civ3 по id типа. */

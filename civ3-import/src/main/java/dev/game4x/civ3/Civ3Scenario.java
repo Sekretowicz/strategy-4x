@@ -39,9 +39,11 @@ import java.util.TreeSet;
  * @param resourceIcons номер картинки в листе {@code resources.pcx} для id каждого ресурса:
  *                      знание о графике, которому в {@code core} не место
  * @param unitIcons     номер картинки в листе {@code units_32.pcx} для id каждого типа юнита
+ * @param rangedUnits   id типов, которые нападают, не сходя с места (стрелки, орудия); остальные
+ *                      перед боем подбегают к цели
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
-                           Map<String, Integer> unitIcons) {
+                           Map<String, Integer> unitIcons, Set<String> rangedUnits) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -99,7 +101,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq)),
-                resourceIcons(biq), unitIcons(biq));
+                resourceIcons(biq), unitIcons(biq), rangedUnits(biq));
     }
 
     /**
@@ -140,6 +142,22 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     List.of(), Math.max(0, type.int32(100))));
         }
         return result;
+    }
+
+    /**
+     * Типы юнитов с признаком «анимация дальнего боя» (второй бит байта 135): нападая, они не
+     * сходят с места. Это знание о картинке, поэтому в {@code core} оно не попадает.
+     */
+    public static Set<String> rangedUnits(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        String[] ids = ids(types, 4, 32, "unit_");
+        Set<String> ranged = new TreeSet<>();
+        for (int i = 0; i < types.size(); i++) {
+            if ((types.get(i).u8(135) & 0x02) != 0) {
+                ranged.add(ids[i]);
+            }
+        }
+        return ranged;
     }
 
     /** Номер картинки типа юнита в листе {@code units_32.pcx} по id типа. */

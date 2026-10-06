@@ -98,23 +98,30 @@ final class Civ3UnitRenderer implements Disposable {
                 shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
                 shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
             }
-            // Полоска здоровья слева от юнита, как в Civ3: деление на очко, цвет — по доле уцелевшего.
-            int full = map.unitDef(unit).hitPoints();
-            int left = map.unitHitPoints(unit);
-            float barX = cx - BASE_W / 2 - 7;
-            float barY = cy - 2;
-            shapes.setColor(0, 0, 0, 0.8f);
-            shapes.rect(barX - 1, barY - 1, 6, full * HP_STEP + 1);
-            if (left * 3 > full * 2) {
-                shapes.setColor(0.2f, 0.85f, 0.2f, 1);
-            } else if (left * 3 > full) {
-                shapes.setColor(0.95f, 0.85f, 0.15f, 1);
-            } else {
-                shapes.setColor(0.9f, 0.2f, 0.15f, 1);
-            }
-            for (int point = 0; point < left; point++) {
-                shapes.rect(barX, barY + point * HP_STEP, 4, HP_STEP - 1);
-            }
+            drawHealth(shapes, cx, cy, map.unitHitPoints(unit), map.unitDef(unit).hitPoints());
+        }
+    }
+
+    /**
+     * Полоска здоровья слева от юнита, как в Civ3: деление на очко, цвет — по доле уцелевшего.
+     * Вызывать между {@code shapes.begin(Filled)} и {@code end()}.
+     *
+     * @param cx середина клетки, на которой стоит юнит
+     */
+    static void drawHealth(ShapeRenderer shapes, float cx, float cy, int left, int full) {
+        float barX = cx - BASE_W / 2 - 7;
+        float barY = cy - 2;
+        shapes.setColor(0, 0, 0, 0.8f);
+        shapes.rect(barX - 1, barY - 1, 6, full * HP_STEP + 1);
+        if (left * 3 > full * 2) {
+            shapes.setColor(0.2f, 0.85f, 0.2f, 1);
+        } else if (left * 3 > full) {
+            shapes.setColor(0.95f, 0.85f, 0.15f, 1);
+        } else {
+            shapes.setColor(0.9f, 0.2f, 0.15f, 1);
+        }
+        for (int point = 0; point < left; point++) {
+            shapes.rect(barX, barY + point * HP_STEP, 4, HP_STEP - 1);
         }
     }
 
