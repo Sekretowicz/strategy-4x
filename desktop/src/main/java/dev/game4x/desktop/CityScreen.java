@@ -117,10 +117,11 @@ final class CityScreen implements Disposable {
     /**
      * Рамка и всё, что на ней; карта округи к этому времени уже нарисована и видна сквозь окно.
      *
-     * @param units рисует значки юнитов гарнизона
+     * @param units      рисует значки юнитов гарнизона
+     * @param closeState состояние крестика: 0 — обычный, 1 — под курсором, 2 — нажат
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, MapSnapshot map,
-              int city, Civ3UnitRenderer units, Color ownerColor) {
+              int city, Civ3UnitRenderer units, Color ownerColor, int closeState) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -150,7 +151,7 @@ final class CityScreen implements Disposable {
         batch.setColor(Color.WHITE);
         batch.draw(background.get(), originX, originY, WIDTH * scale, HEIGHT * scale);
         close.ifPresent(texture -> batch.draw(texture, sx(CLOSE_X), sy(CLOSE_Y + CLOSE_H), CLOSE_W * scale,
-                CLOSE_H * scale, 0, 45, CLOSE_W, CLOSE_H, false, false));
+                CLOSE_H * scale, closeState * CLOSE_W, 45, CLOSE_W, CLOSE_H, false, false));
 
         // Верх: имя и головы жителей посередине, владелец слева, размер справа.
         font.getData().setScale(1.35f);

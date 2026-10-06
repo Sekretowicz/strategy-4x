@@ -56,6 +56,7 @@ final class Civ3Hud implements Disposable {
     private final Optional<Texture> rightBox;
     private final Optional<Texture> buttons;
     private final Optional<Texture> buttonsHover;
+    private final Optional<Texture> buttonsPressed;
     private final Optional<Texture> nextTurn;
     private final BitmapFont font;
     private final boolean russian;
@@ -68,6 +69,7 @@ final class Civ3Hud implements Disposable {
         this.rightBox = masked(civ3, "Art/interface/box right color.pcx", "Art/interface/box right alpha.pcx");
         this.buttons = masked(civ3, "Art/interface/NormButtons.PCX", null);
         this.buttonsHover = masked(civ3, "Art/interface/rolloverbuttons.PCX", null);
+        this.buttonsPressed = masked(civ3, "Art/interface/highlightedbuttons.PCX", null);
         this.nextTurn = masked(civ3, "Art/interface/nextturn states color.pcx",
                 "Art/interface/nextturn states alpha.pcx");
         this.font = font;
@@ -229,11 +231,13 @@ final class Civ3Hud implements Disposable {
     /**
      * @param lines        строки для панели сведений; первая — заголовок
      * @param hover        команда под курсором или {@link #NO_COMMAND}
+     * @param pressed      команда, на которой сейчас зажата кнопка мыши, или {@link #NO_COMMAND}
      * @param turnReady    всем юнитам игрока уже нечем ходить: кнопка конца хода мигает
      * @param blink        доля от 0 до 1 для мигания
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, OrthographicCamera camera,
-              String[] lines, int hover, boolean unitSelected, boolean canFoundCity, boolean turnReady, float blink) {
+              String[] lines, int hover, int pressed, boolean unitSelected, boolean canFoundCity, boolean turnReady,
+              float blink) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -249,8 +253,10 @@ final class Civ3Hud implements Disposable {
         }
         batch.draw(rightBox.get(), rightX, 0);
         nextTurn.ifPresent(texture -> {
-            // Три состояния кнопки в листе: обычное, под курсором и «пора заканчивать ход».
-            int state = hover == COMMAND_END_TURN ? 1 : turnReady && blink > 0.5f ? 2 : 0;
+            // Три состояния кнопки в листе: обычное, под курсором и нажатое. Когда всем юнитам
+            // уже нечем ходить, кнопка мигает, зовя закончить ход.
+            int state = pressed == COMMAND_END_TURN && hover == COMMAND_END_TURN ? 2
+                    : hover == COMMAND_END_TURN ? 1 : turnReady && blink > 0.5f ? 1 : 0;
             batch.draw(texture, rightX + 4, RIGHT_H - TURN_H - 4, TURN_W, TURN_H,
                     state * TURN_W, 0, TURN_W, TURN_H, false, false);
         });
@@ -261,7 +267,10 @@ final class Civ3Hud implements Disposable {
         int[] shown = commands(unitSelected, canFoundCity);
         for (int slot = 0; slot < shown.length; slot++) {
             int[] cell = COMMAND_CELL[shown[slot]];
-            Texture sheet = hover == shown[slot] && buttonsHover.isPresent() ? buttonsHover.get() : buttons.get();
+            // Как в оригинале, у кнопки три листа: обычный, под курсором и нажатый.
+            boolean over = hover == shown[slot];
+            Texture sheet = over && pressed == shown[slot] && buttonsPressed.isPresent() ? buttonsPressed.get()
+                    : over && buttonsHover.isPresent() ? buttonsHover.get() : buttons.get();
             batch.draw(sheet, commandLeft(slot, shown.length, screenWidth), BUTTONS_BOTTOM, BUTTON, BUTTON,
                     cell[0] * BUTTON, cell[1] * BUTTON, BUTTON, BUTTON, false, false);
         }
@@ -298,6 +307,7 @@ final class Civ3Hud implements Disposable {
         rightBox.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
         buttonsHover.ifPresent(Texture::dispose);
+        buttonsPressed.ifPresent(Texture::dispose);
         nextTurn.ifPresent(Texture::dispose);
         if (minimap != null) {
             minimap.dispose();

@@ -124,6 +124,18 @@ public final class PrototypeGame extends ApplicationAdapter {
     private float time;
     /** Команда на панели Civ3 под курсором: для подсветки кнопки и подсказки. */
     private int hoveredCommand = Civ3Hud.NO_COMMAND;
+    /**
+     * Кнопки срабатывают, как в оригинале, при отпускании мыши над той же кнопкой, на которой её
+     * нажали; пока мышь зажата, кнопка рисуется нажатой. Здесь — на чём сейчас зажата мышь.
+     */
+    private int pressedCommand = Civ3Hud.NO_COMMAND;
+    private int hoveredButton = Hud.NO_BUTTON;
+    private int pressedButton = Hud.NO_BUTTON;
+    private boolean closeHovered;
+    private boolean closePressed;
+    private boolean leftWasDown;
+    private boolean leftJustDown;
+    private boolean leftReleased;
 
     @Override
     public void create() {
@@ -452,6 +464,22 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void render() {
         handleInput(Gdx.graphics.getDeltaTime());
+        // Для проверки по кадру без мыши: s4x.buttonstate=hover:3 или pressed:3 — команда панели Civ3
+        // под курсором или нажата; hover:close и pressed:close — крестик экрана города.
+        String forced = System.getProperty("s4x.buttonstate");
+        if (forced != null) {
+            boolean pressed = forced.startsWith("pressed:");
+            String what = forced.substring(forced.indexOf(':') + 1);
+            if (what.equals("close")) {
+                closeHovered = true;
+                closePressed = pressed;
+            } else {
+                hoveredCommand = Integer.parseInt(what);
+                pressedCommand = pressed ? hoveredCommand : Civ3Hud.NO_COMMAND;
+                hoveredButton = Hud.BUTTON_CITY;
+                pressedButton = pressed ? Hud.BUTTON_CITY : Hud.NO_BUTTON;
+            }
+        }
         frameCity();
         boolean fullCity = cityScreenOpen();
         wrapCamera();
@@ -631,7 +659,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (fullCity) {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
             cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
-                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length]);
+                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
+                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0);
             saveScreenshotIfRequested();
             return;
         }
@@ -643,11 +672,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
         hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), mode, placing, activePlayer,
                 PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
-                civ3Panels ? null : tile, civ3Panels ? new String[0] : details());
+                civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton);
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
-                    infoLines(tile), hoveredCommand, unit,
+                    infoLines(tile), hoveredCommand, pressedCommand, unit,
                     unit && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY),
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
                     (float) (Math.sin(time * 6) + 1) / 2);
@@ -658,6 +687,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void handleInput(float dt) {
         time += dt;
+        boolean leftDown = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+        leftJustDown = leftDown && !leftWasDown;
+        leftReleased = !leftDown && leftWasDown;
+        leftWasDown = leftDown;
         if (cityScreenOpen()) {
             handleCityScreenInput();
             return;
@@ -714,8 +747,16 @@ public final class PrototypeGame extends ApplicationAdapter {
                 default -> {
                 }
             }
-        } else if (button != Hud.NO_BUTTON && clicked) {
-            pressButton(button);
+        }
+        hoveredButton = button;
+        if (leftJustDown) {
+            pressedButton = button;
+        }
+        if (leftReleased) {
+            if (pressedButton != Hud.NO_BUTTON && pressedButton == button) {
+                pressButton(button);
+            }
+            pressedButton = Hud.NO_BUTTON;
         }
 
         // Панели Civ3 внизу экрана: кнопки команд, конец хода, мини-карта.
@@ -727,9 +768,16 @@ public final class PrototypeGame extends ApplicationAdapter {
                 unitSelected, unitSelected && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY));
         boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
                 || civ3Hud.contains(mouseX, mouseY, width, height));
-        if (hoveredCommand != Civ3Hud.NO_COMMAND && clicked) {
-            runCommand(hoveredCommand);
-        } else if (overHud && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+        if (leftJustDown) {
+            pressedCommand = hoveredCommand;
+        }
+        if (leftReleased) {
+            if (pressedCommand != Civ3Hud.NO_COMMAND && pressedCommand == hoveredCommand) {
+                runCommand(hoveredCommand);
+            }
+            pressedCommand = Civ3Hud.NO_COMMAND;
+        }
+        if (overHud && hoveredCommand == Civ3Hud.NO_COMMAND && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
             // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
             float[] target = civ3Hud.minimapTarget(mouseX, mouseY, height);
             if (target != null) {
@@ -769,16 +817,27 @@ public final class PrototypeGame extends ApplicationAdapter {
             endTurn();
             return;
         }
-        if (!Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-            return;
-        }
         int mouseX = Gdx.input.getX();
         int mouseY = Gdx.input.getY();
         int height = Gdx.graphics.getHeight();
         cityScreen.layout(Gdx.graphics.getWidth(), height);
-        if (cityScreen.closeHit(mouseX, mouseY, height)) {
-            openCity = World.NONE;
-        } else if (cityScreen.insideWindow(mouseX, mouseY, height) && framedCity == openCity) {
+        closeHovered = cityScreen.closeHit(mouseX, mouseY, height);
+        if (leftJustDown) {
+            closePressed = closeHovered;
+        }
+        if (leftReleased) {
+            boolean close = closePressed && closeHovered;
+            closePressed = false;
+            if (close) {
+                closeHovered = false;
+                openCity = World.NONE;
+                return;
+            }
+        }
+        if (!leftJustDown || closeHovered) {
+            return;
+        }
+        if (cityScreen.insideWindow(mouseX, mouseY, height) && framedCity == openCity) {
             Vector3 point = camera.unproject(new Vector3(mouseX, mouseY, 0));
             TilePos tile = iso.tileAt(point.x, point.y);
             if (grid.contains(tile)) {

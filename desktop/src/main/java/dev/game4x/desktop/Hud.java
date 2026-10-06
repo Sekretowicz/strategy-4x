@@ -76,9 +76,12 @@ final class Hud {
      * @param playerColor цвет активного игрока — им закрашена его кнопка
      * @param tileInfo    строка о клетке под курсором или {@code null}
      * @param details     строки об открытом городе или выбранном юните; пустой массив — ничего
+     * @param hover       кнопка под курсором или {@link #NO_BUTTON}: она светлее
+     * @param pressed     кнопка, на которой зажата мышь, или {@link #NO_BUTTON}: она темнее и утоплена
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, Mode mode,
-              String unitType, int player, Color playerColor, int turn, String tileInfo, String[] details) {
+              String unitType, int player, Color playerColor, int turn, String tileInfo, String[] details,
+              int hover, int pressed) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -109,8 +112,15 @@ final class Hud {
         for (int button = 0; button < BUTTONS; button++) {
             boolean on = button == BUTTON_PLAY && mode == Mode.PLAY || button == BUTTON_CITY && mode == Mode.CITY
                     || button == BUTTON_UNIT && mode == Mode.UNIT;
-            shapes.setColor(button == BUTTON_PLAYER ? playerColor : on ? BUTTON_ON : BUTTON);
-            shapes.rect(buttonLeft(button, screenWidth), screenHeight - MARGIN - BUTTON_H, BUTTON_W, BUTTON_H);
+            Color base = button == BUTTON_PLAYER ? playerColor : on ? BUTTON_ON : BUTTON;
+            boolean down = button == pressed && button == hover;
+            float light = down ? 0.7f : button == hover ? 1.3f : 1f;
+            // Тень под кнопкой; нажатая кнопка съезжает на неё.
+            shapes.setColor(0, 0, 0, 0.5f);
+            shapes.rect(buttonLeft(button, screenWidth) + 2, screenHeight - MARGIN - BUTTON_H - 2, BUTTON_W, BUTTON_H);
+            shapes.setColor(Math.min(1, base.r * light), Math.min(1, base.g * light), Math.min(1, base.b * light), 1);
+            shapes.rect(buttonLeft(button, screenWidth) + (down ? 2 : 0),
+                    screenHeight - MARGIN - BUTTON_H - (down ? 2 : 0), BUTTON_W, BUTTON_H);
         }
         shapes.setColor(BACK);
         if (tileInfo != null) {
@@ -126,8 +136,9 @@ final class Hud {
         batch.begin();
         for (int button = 0; button < BUTTONS; button++) {
             // На цветной кнопке игрока белый текст с тенью читается на любом цвете.
-            int left = buttonLeft(button, screenWidth);
-            float y = screenHeight - MARGIN - 7;
+            boolean down = button == pressed && button == hover;
+            int left = buttonLeft(button, screenWidth) + (down ? 2 : 0);
+            float y = screenHeight - MARGIN - 7 - (down ? 2 : 0);
             if (button == BUTTON_PLAYER) {
                 font.setColor(Color.BLACK);
                 font.draw(batch, labels[button], left + 1, y - 1, BUTTON_W, Align.center, false);
