@@ -1,0 +1,7 @@
+# Маппинг логических имён спрайтов на файлы ВНУТРИ вашей установки Civ3.
+# Формат: <category>.<id>[.<variant>] = <путь относительно корня Civ3>
+# Заполняется после разбора листинга папки Art (см. docs/ROADMAP.md, этап 1).
+# Скопируйте в config/local.civ3-mapping.properties (не коммитится).
+
+# terrain.grassland = Art/Terrain/<файл>.pcx
+# unit.spearman     = Art/Units/<папка>/<файл>.flc

@@ -1,0 +1,12 @@
+{
+  "id": "spearman",
+  "cost": 20,
+  "attack": 1,
+  "defense": 2,
+  "moves": 1,
+  "tags": ["infantry", "ancient", "melee"],
+  "modifiers": [
+    { "stat": "defense",  "vs": { "anyTag": ["cavalry"] },   "percent": 100 },
+    { "stat": "strength", "vs": { "anyTag": ["gunpowder"] }, "percent": -50 }
+  ]
+}

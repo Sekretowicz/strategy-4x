@@ -1,0 +1,90 @@
+package dev.game4x.civ3;
+
+import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.world.WorldMap;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/** Проверки на настоящих файлах игры. Без local.properties пропускаются. */
+class LocalInstallTest {
+
+    @Test
+    void everyBundledScenarioSplitsIntoSections() throws IOException {
+        Path conquests = conquests();
+        List<Path> files;
+        try (Stream<Path> scenarios = Files.list(conquests.resolve("Scenarios"))) {
+            files = Stream.concat(Stream.of(conquests.resolve("conquests.biq")),
+                            scenarios.filter(p -> p.toString().toLowerCase().endsWith(".biq")).sorted())
+                    .toList();
+        }
+        assertThat(files).hasSizeGreaterThan(1);
+        for (Path file : files) {
+            BiqFile biq = BiqFile.read(file);
+            assertThat(biq.sectionNames()).as(file.toString()).isNotEmpty();
+        }
+    }
+
+    @Test
+    void importsScenarioMap() {
+        Civ3Scenario scenario = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq"));
+        WorldMap map = scenario.map();
+        GridTopology grid = map.grid();
+
+        assertThat(scenario.title()).isEqualTo("WWII in the Pacific");
+        assertThat(map.terrainTypes()).extracting(TerrainDef::id)
+                .startsWith("desert", "plains", "grassland").endsWith("coast", "sea", "ocean");
+
+        Map<String, Integer> histogram = new TreeMap<>();
+        for (int i = 0; i < grid.tileCount(); i++) {
+            TilePos pos = grid.posAt(i);
+            histogram.merge(map.terrainAt(pos).id(), 1, Integer::sum);
+            // Под водой — вода, под сушей — суша.
+            assertThat(map.baseTerrainAt(pos).isWater()).isEqualTo(map.terrainAt(pos).isWater());
+        }
+        assertThat(histogram).containsKeys("ocean", "coast", "jungle", "grassland");
+        // В сценарии есть реки. У автора карты река может идти и вдоль берега, но не по открытой воде.
+        assertThat(map.rivers().edges()).hasSizeGreaterThan(100)
+                .allMatch(edge -> !map.terrainAt(edge.a()).isWater() || !map.terrainAt(edge.b()).isWater());
+        assertThat(histogram.get("ocean")).isGreaterThan(grid.tileCount() / 3);
+    }
+
+    @Test
+    void readsStandardTerrainRules() {
+        List<TerrainDef> terrains = Civ3Scenario.terrainTypes(BiqFile.read(conquests().resolve("conquests.biq")));
+
+        assertThat(terrains).hasSize(14);
+        TerrainDef hills = terrains.get(5);
+        assertThat(hills.id()).isEqualTo("hills");
+        assertThat(hills.name()).isEqualTo("Hills");
+        assertThat(hills.moveCost()).isEqualTo(2);
+        assertThat(hills.defenseBonusPercent()).isEqualTo(50);
+        assertThat(terrains.get(2).food()).isEqualTo(2);
+        assertThat(terrains.get(13).isWater()).isTrue();
+    }
+
+    @Test
+    void rulesOnlyFileHasNoMap() {
+        assertThatThrownBy(() -> Civ3Scenario.load(conquests().resolve("conquests.biq")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("no map");
+    }
+
+    private static Path conquests() {
+        var root = LocalCiv3.root();
+        assumeTrue(root.isPresent(), "Civ3 is not installed locally");
+        return root.get().resolve("Conquests");
+    }
+}

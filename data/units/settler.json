@@ -1,0 +1,8 @@
+{
+  "id": "settler",
+  "cost": 30,
+  "attack": 0,
+  "defense": 0,
+  "moves": 1,
+  "tags": ["civilian", "founds_city"]
+}

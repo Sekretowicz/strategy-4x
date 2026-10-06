@@ -1,0 +1,694 @@
+package dev.game4x.core.mapgen;
+
+import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.grid.Edge;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.grid.SquareGrid;
+import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.world.TileFeature;
+import dev.game4x.core.world.WorldMap;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class MapGeneratorTest {
+
+    private static final List<TerrainDef> TERRAINS = terrains();
+    private static final GridTopology GRID = new DiamondGrid(120, 90, true);
+    /** Умолчание {@link MapGenParams#islandMaxTiles()}: массив суши крупнее — континент. */
+    private static final int ISLAND_MAX_TILES = 24;
+
+    @Test
+    void sameSeedGivesSameMap() {
+        MapGenParams params = MapGenParams.builder(42).waterBodiesPercent(250).build();
+
+        assertThat(ids(generate(GRID, params))).isEqualTo(ids(generate(GRID, params)));
+        assertThat(ids(generate(GRID, params))).isNotEqualTo(ids(generate(GRID, MapGenParams.builder(43).build())));
+    }
+
+    @Test
+    void resultDoesNotDependOnThreads() {
+        MapGenParams params = MapGenParams.builder(7).continents(4).waterBodiesPercent(250).build();
+
+        WorldMap parallel = MapGenerator.generate(GRID, params, TERRAINS, true);
+        WorldMap sequential = MapGenerator.generate(GRID, params, TERRAINS, false);
+
+        assertThat(ids(parallel)).isEqualTo(ids(sequential));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1", "2", "3", "5", "8"})
+    void makesExactlyRequestedNumberOfContinents(int continents) {
+        for (long seed = 1; seed <= 6; seed++) {
+            MapGenParams params = MapGenParams.builder(seed).continents(continents)
+                    .islandsPercent(400).waterBodiesPercent(200).build();
+            WorldMap map = generate(GRID, params);
+
+            assertThat(continentSizes(map)).as("seed %d", seed).hasSize(continents);
+        }
+    }
+
+    @Test
+    void landShareIsCloseToRequested() {
+        for (int landPercent : new int[] {15, 30, 50}) {
+            WorldMap map = generate(GRID, MapGenParams.builder(5).landPercent(landPercent).build());
+            long land = tiles(map).stream().filter(pos -> !map.terrainAt(pos).isWater()).count();
+            double share = 100.0 * land / GRID.tileCount();
+
+            assertThat(share).as("requested %d%%", landPercent).isBetween(landPercent * 0.8, landPercent + 1.0);
+        }
+    }
+
+    @Test
+    void inlandWaterIsEnclosedAndHasNoOcean() {
+        for (long seed = 1; seed <= 6; seed++) {
+            MapGenParams params = MapGenParams.builder(seed).continents(2).landPercent(40)
+                    .waterBodiesPercent(300).build();
+            WorldMap map = generate(GRID, params);
+            Regions water = Regions.label(GRID, tile -> map.terrainAt(GRID.posAt(tile)).isWater());
+            int worldOcean = water.largest();
+
+            assertThat(inlandSeas(map)).as("seed %d", seed).isNotEmpty();
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (water.regionOf(tile) != Regions.NONE && water.regionOf(tile) != worldOcean) {
+                    assertThat(map.terrainAt(GRID.posAt(tile)).id()).isIn("coast", "sea");
+                }
+            }
+        }
+    }
+
+    @Test
+    void moreWaterBodiesMeansMoreLakesRiversAndInlandSeas() {
+        int[] percent = {0, 50, 100, 250};
+        int[] lakes = new int[percent.length];
+        int[] rivers = new int[percent.length];
+        int[] seas = new int[percent.length];
+        for (int i = 0; i < percent.length; i++) {
+            for (long seed = 1; seed <= 8; seed++) {
+                WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(45)
+                        .waterBodiesPercent(percent[i]).build());
+                lakes[i] += enclosedWaterBodies(map).size() - inlandSeas(map).size();
+                rivers[i] += map.rivers().edgeCount();
+                seas[i] += inlandSeas(map).size();
+            }
+        }
+
+        assertThat(lakes[0]).isZero();
+        assertThat(rivers[0]).isZero();
+        assertThat(seas[0]).isZero();
+        assertThat(lakes).isSorted().doesNotHaveDuplicates();
+        assertThat(rivers).isSorted().doesNotHaveDuplicates();
+        // Море на обычной карте — редкость, на «мокрой» — по нескольку на карту.
+        assertThat(seas[2]).isBetween(1, 8);
+        assertThat(seas[3]).isGreaterThan(seas[2] * 3);
+    }
+
+    @Test
+    void inlandWaterMayHaveIslandsUnlessIslandsAreOff() {
+        int islands = 0;
+        int withoutIslands = 0;
+        for (long seed = 1; seed <= 6; seed++) {
+            MapGenParams.Builder params = MapGenParams.builder(seed).continents(2).landPercent(45)
+                    .waterBodiesPercent(300);
+            islands += inlandIslands(generate(GRID, params.build()));
+            withoutIslands += inlandIslands(generate(GRID, params.islandsPercent(0).build()));
+        }
+
+        assertThat(islands).isGreaterThan(3);
+        assertThat(withoutIslands).isZero();
+    }
+
+    /** Сколько массивов суши лежит внутри замкнутых водоёмов: вся вода вокруг них — не мировой океан. */
+    private static int inlandIslands(WorldMap map) {
+        GridTopology grid = map.grid();
+        Regions land = Regions.label(grid, tile -> !map.isWater(tile));
+        Regions water = Regions.label(grid, map::isWater);
+        int ocean = water.largest();
+        boolean[] touchesOcean = new boolean[land.count()];
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (land.regionOf(tile) == Regions.NONE) {
+                continue;
+            }
+            for (int d = 0; d < grid.directions(); d++) {
+                int neighbor = grid.neighborTable()[tile * grid.directions() + d];
+                if (neighbor != GridTopology.NO_TILE && water.regionOf(neighbor) == ocean) {
+                    touchesOcean[land.regionOf(tile)] = true;
+                }
+            }
+        }
+        int count = 0;
+        for (int region = 0; region < land.count(); region++) {
+            if (!touchesOcean[region]) {
+                assertThat(land.sizeOf(region)).isLessThanOrEqualTo(3);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    void bigInlandSeaHasOpenWaterInTheMiddle() {
+        MapGenParams params = MapGenParams.builder(3).continents(1).landPercent(45)
+                .waterBodiesPercent(300).build();
+        WorldMap map = generate(GRID, params);
+        Regions water = Regions.label(GRID, tile -> map.terrainAt(GRID.posAt(tile)).isWater());
+        int worldOcean = water.largest();
+
+        boolean inlandSeaTile = false;
+        for (int tile = 0; tile < GRID.tileCount(); tile++) {
+            int body = water.regionOf(tile);
+            inlandSeaTile |= body != Regions.NONE && body != worldOcean && water.sizeOf(body) >= 40
+                    && map.terrainAt(GRID.posAt(tile)).id().equals("sea");
+        }
+        assertThat(inlandSeaTile).isTrue();
+    }
+
+    @Test
+    void withoutWaterBodiesThereIsNoEnclosedWater() {
+        for (long seed = 1; seed <= 6; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).waterBodiesPercent(0).build());
+
+            assertThat(enclosedWaterBodies(map)).as("seed %d", seed).isEmpty();
+        }
+    }
+
+    @Test
+    void lakesComeInDifferentSizes() {
+        WorldMap map = generate(GRID, MapGenParams.builder(2).landPercent(45).continents(2)
+                .waterBodiesPercent(300).build());
+        List<Integer> lakes = enclosedWaterBodies(map);
+
+        assertThat(lakes).hasSizeGreaterThan(10);
+        assertThat(lakes).anyMatch(size -> size == 1);
+        assertThat(lakes).anyMatch(size -> size >= 4);
+    }
+
+    @Test
+    void islandDensityAndSizeFollowParameters() {
+        int few = islandSizes(generate(GRID, MapGenParams.builder(6).islandsPercent(50).build())).size();
+        List<Integer> many = islandSizes(generate(GRID, MapGenParams.builder(6).islandsPercent(500).build()));
+        int none = islandSizes(generate(GRID, MapGenParams.builder(6).islandsPercent(0).build())).size();
+
+        assertThat(none).isZero();
+        assertThat(few).isEqualTo(2);
+        assertThat(many).hasSizeBetween(15, 20);
+        assertThat(many).allMatch(size -> size <= ISLAND_MAX_TILES);
+        assertThat(many).anyMatch(size -> size >= 5);
+    }
+
+    @Test
+    void islandsScaleWithMapSizeAndContinents() {
+        MapGenParams three = MapGenParams.builder(4).build();
+        int small = islandSizes(generate(new DiamondGrid(100, 80, true), three)).size();
+        int large = islandSizes(generate(new DiamondGrid(200, 160, true), three)).size();
+        int manyContinents = islandSizes(generate(new DiamondGrid(200, 160, true),
+                MapGenParams.builder(4).continents(7).build())).size();
+
+        // Карта вчетверо больше — островов примерно вчетверо больше; больше континентов — ещё больше.
+        assertThat(large).isBetween(small * 3, small * 5);
+        assertThat(manyContinents).isGreaterThan(large);
+    }
+
+    @Test
+    void marshesGatherAroundLakes() {
+        int nearLake = 0;
+        int nearLakeMarsh = 0;
+        double overall = 0;
+        for (long seed = 1; seed <= 5; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(45).waterBodiesPercent(300).build());
+            Regions water = Regions.label(GRID, tile -> map.terrainAt(GRID.posAt(tile)).isWater());
+            int ocean = water.largest();
+            int[] toLake = Regions.distanceFrom(GRID, tile -> water.regionOf(tile) != Regions.NONE && water.regionOf(tile) != ocean);
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                TilePos pos = GRID.posAt(tile);
+                if (toLake[tile] == 1 && map.baseTerrainAt(pos).id().equals("grassland")) {
+                    nearLake++;
+                    nearLakeMarsh += map.terrainAt(pos).id().equals("marsh") ? 1 : 0;
+                }
+            }
+            overall += shareOfLand(map, "marsh") / 5;
+        }
+
+        assertThat((double) nearLakeMarsh / nearLake).isGreaterThan(overall * 3);
+    }
+
+    @Test
+    void forestsOutnumberJunglesAndGrowOnThreeKindsOfLand() {
+        WorldMap map = generate(GRID, MapGenParams.builder(12).landPercent(45).build());
+        List<String> forestBases = new ArrayList<>();
+        for (TilePos pos : tiles(map)) {
+            if (map.terrainAt(pos).id().equals("forest")) {
+                forestBases.add(map.baseTerrainAt(pos).id());
+            }
+        }
+
+        assertThat(shareOfLand(map, "forest")).isGreaterThan(shareOfLand(map, "jungle") * 3);
+        assertThat(forestBases).contains("grassland", "plains", "tundra").doesNotContain("desert");
+        long onPlains = forestBases.stream().filter("plains"::equals).count();
+        assertThat((double) onPlains / forestBases.size()).isGreaterThan(0.2);
+    }
+
+    @Test
+    void coldForestsMixPineAndBroadleaf() {
+        int pine = 0;
+        int broadleaf = 0;
+        for (long seed = 1; seed <= 5; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(45).temperature(-60).build());
+            for (TilePos pos : tiles(map)) {
+                if (map.terrainAt(pos).id().equals("forest") && map.baseTerrainAt(pos).id().equals("tundra")) {
+                    if (map.hasFeature(pos, TileFeature.PINE_FOREST)) {
+                        pine++;
+                    } else {
+                        broadleaf++;
+                    }
+                }
+            }
+        }
+
+        assertThat(pine).isPositive();
+        assertThat(broadleaf).isPositive();
+        assertThat((double) pine / (pine + broadleaf)).isBetween(0.25, 0.75);
+    }
+
+    @Test
+    void riversRunBetweenLandTilesDownToWater() {
+        DiamondGrid grid = new DiamondGrid(120, 90, true);
+        for (long seed = 1; seed <= 4; seed++) {
+            WorldMap map = generate(grid, MapGenParams.builder(seed).landPercent(45).build());
+            List<Edge> rivers = map.rivers().edges();
+
+            assertThat(rivers).as("seed %d", seed).hasSizeGreaterThan(20);
+            assertThat(rivers).allMatch(edge -> !map.terrainAt(edge.a()).isWater() && !map.terrainAt(edge.b()).isWater());
+
+            // Каждая река дотекает до воды: идём от любой её границы по соседним границам с рекой.
+            Set<TilePos> wet = new HashSet<>();
+            Map<TilePos, List<TilePos>> links = new HashMap<>();
+            for (TilePos corner : riverCorners(grid, map)) {
+                if (grid.tilesAround(corner).stream().anyMatch(tile -> map.terrainAt(tile).isWater())) {
+                    wet.add(corner);
+                }
+                for (TilePos next : grid.cornerNeighbors(corner)) {
+                    grid.edgeBetween(corner, next).filter(edge -> map.rivers().between(edge.a(), edge.b()))
+                            .ifPresent(edge -> links.computeIfAbsent(corner, key -> new ArrayList<>()).add(next));
+                }
+            }
+            Set<TilePos> reached = new HashSet<>(wet);
+            List<TilePos> frontier = new ArrayList<>(wet);
+            while (!frontier.isEmpty()) {
+                TilePos corner = frontier.remove(frontier.size() - 1);
+                for (TilePos next : links.getOrDefault(corner, List.of())) {
+                    if (reached.add(next)) {
+                        frontier.add(next);
+                    }
+                }
+            }
+            assertThat(reached).as("seed %d", seed).containsAll(links.keySet());
+        }
+    }
+
+    @Test
+    void desertAlongRiverBecomesFloodPlain() {
+        int floodPlains = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(45).wetness(-40).build());
+            for (TilePos pos : tiles(map)) {
+                String terrain = map.terrainAt(pos).id();
+                if (terrain.equals("flood_plain")) {
+                    floodPlains++;
+                    assertThat(map.rivers().borders(pos)).isTrue();
+                    assertThat(map.baseTerrainAt(pos).id()).isEqualTo("desert");
+                }
+                // Обратное тоже верно: пустыни у реки не остаётся.
+                if (terrain.equals("desert")) {
+                    assertThat(map.rivers().borders(pos)).isFalse();
+                }
+            }
+        }
+        assertThat(floodPlains).isPositive();
+    }
+
+    @Test
+    void riversStartAtMountainsOrLakes() {
+        DiamondGrid grid = new DiamondGrid(120, 90, true);
+        int sources = 0;
+        int atMountainOrLake = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            WorldMap map = generate(grid, MapGenParams.builder(seed).landPercent(45).mountainsPercent(8).build());
+            // Исток — угол, в котором сходится ровно одна граница с рекой и рядом нет моря.
+            for (TilePos corner : riverCorners(grid, map)) {
+                long riverSides = grid.cornerNeighbors(corner).stream()
+                        .filter(next -> grid.edgeBetween(corner, next)
+                                .filter(edge -> map.rivers().between(edge.a(), edge.b())).isPresent())
+                        .count();
+                List<TilePos> around = grid.tilesAround(corner);
+                boolean atSea = around.stream().anyMatch(tile -> map.terrainAt(tile).id().matches("sea|ocean")
+                        || map.terrainAt(tile).id().equals("coast") && isOpenWater(map, tile));
+                if (riverSides != 1 || atSea) {
+                    continue;
+                }
+                sources++;
+                boolean relief = around.stream().anyMatch(tile -> map.terrainAt(tile).id().matches("mountains|hills"));
+                boolean lake = around.stream().anyMatch(tile -> map.terrainAt(tile).isWater());
+                atMountainOrLake += relief || lake ? 1 : 0;
+            }
+        }
+
+        assertThat(sources).isGreaterThan(20);
+        assertThat((double) atMountainOrLake / sources).isGreaterThan(0.8);
+    }
+
+    /** Принадлежит ли клетка воды мировому океану, а не озеру. */
+    private static boolean isOpenWater(WorldMap map, TilePos pos) {
+        GridTopology grid = map.grid();
+        Regions water = Regions.label(grid, tile -> map.terrainAt(grid.posAt(tile)).isWater());
+        return water.regionOf(grid.indexOf(pos)) == water.largest();
+    }
+
+    @Test
+    void riversAreTheSameOnAnyNumberOfThreads() {
+        MapGenParams params = MapGenParams.builder(9).build();
+
+        assertThat(MapGenerator.generate(GRID, params, TERRAINS, true).rivers().edges())
+                .isEqualTo(MapGenerator.generate(GRID, params, TERRAINS, false).rivers().edges());
+    }
+
+    /** Углы клеток, в которых сходится хотя бы одна граница с рекой. */
+    private static Set<TilePos> riverCorners(DiamondGrid grid, WorldMap map) {
+        Set<TilePos> result = new HashSet<>();
+        for (Edge edge : map.rivers().edges()) {
+            List<TilePos> shared = new ArrayList<>(grid.corners(edge.a()));
+            shared.retainAll(grid.corners(edge.b()));
+            result.addAll(shared);
+        }
+        return result;
+    }
+
+    @Test
+    void straitsAreAtLeastAsWideAsRequested() {
+        for (int strait : new int[] {2, 5}) {
+            WorldMap map = generate(GRID, MapGenParams.builder(8).continents(4).minStraitTiles(strait).build());
+            Regions land = Regions.label(GRID, tile -> !map.terrainAt(GRID.posAt(tile)).isWater());
+
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (land.regionOf(tile) == Regions.NONE) {
+                    continue;
+                }
+                for (TilePos near : GRID.area(GRID.posAt(tile), strait)) {
+                    int other = land.regionOf(GRID.indexOf(near));
+                    assertThat(other == Regions.NONE || other == land.regionOf(tile))
+                            .as("landmasses closer than %d tiles at %s", strait, near).isTrue();
+                }
+            }
+        }
+    }
+
+    @Test
+    void wetnessShiftsSharesOfDesertAndGrassland() {
+        double[] desert = new double[3];
+        double[] green = new double[3];
+        double[] marsh = new double[3];
+        int[] wetness = {-100, 0, 100};
+        for (int i = 0; i < wetness.length; i++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(12).wetness(wetness[i]).build());
+            desert[i] = shareOfLand(map, "desert");
+            green[i] = shareOfLand(map, "grassland") + shareOfLand(map, "forest")
+                    + shareOfLand(map, "jungle") + shareOfLand(map, "marsh");
+            marsh[i] = shareOfLand(map, "marsh");
+        }
+
+        assertThat(desert[0]).isGreaterThan(desert[1] + 0.1);
+        assertThat(desert[1]).isGreaterThan(desert[2] + 0.05);
+        assertThat(green[2]).isGreaterThan(green[1] + 0.05);
+        assertThat(green[1]).isGreaterThan(green[0] + 0.1);
+        assertThat(marsh[2]).isGreaterThan(marsh[0]);
+    }
+
+    @Test
+    void desertsLieInSubtropicsNotOnEquator() {
+        int[] desert = new int[2];
+        int[] land = new int[2];
+        for (long seed = 1; seed <= 8; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(45).build());
+            for (TilePos pos : tiles(map)) {
+                double latitude = Math.abs(2.0 * pos.y() / (GRID.height() - 1) - 1);
+                int band = latitude < 0.15 ? 0 : latitude > 0.22 && latitude < 0.45 ? 1 : -1;
+                if (band < 0 || map.terrainAt(pos).isWater()) {
+                    continue;
+                }
+                land[band]++;
+                if (map.baseTerrainAt(pos).id().equals("desert")) {
+                    desert[band]++;
+                }
+            }
+        }
+        double equator = (double) desert[0] / land[0];
+        double subtropics = (double) desert[1] / land[1];
+
+        assertThat(subtropics).isGreaterThan(equator * 2);
+        assertThat(equator).isLessThan(0.12);
+    }
+
+    @Test
+    void marshesAreComparableToJungles() {
+        WorldMap map = generate(GRID, MapGenParams.builder(12).build());
+
+        assertThat(shareOfLand(map, "marsh")).isGreaterThan(0.02);
+        assertThat(shareOfLand(map, "marsh")).isGreaterThan(shareOfLand(map, "jungle") * 0.5);
+    }
+
+    @Test
+    void temperatureShiftsShareOfTundra() {
+        double cold = shareOfLand(generate(GRID, MapGenParams.builder(12).temperature(-100).build()), "tundra");
+        double normal = shareOfLand(generate(GRID, MapGenParams.builder(12).temperature(0).build()), "tundra");
+        double hot = shareOfLand(generate(GRID, MapGenParams.builder(12).temperature(100).build()), "tundra");
+
+        assertThat(cold).isGreaterThan(normal);
+        assertThat(normal).isGreaterThan(hot);
+        assertThat(hot).isZero();
+    }
+
+    @Test
+    void waterNextToLandIsAlwaysCoast() {
+        WorldMap map = generate(GRID, MapGenParams.builder(11).waterBodiesPercent(250).build());
+
+        for (TilePos pos : tiles(map)) {
+            if (map.terrainAt(pos).isWater()) {
+                continue;
+            }
+            assertThat(map.baseTerrainAt(pos).isWater()).isFalse();
+            for (TilePos n : GRID.neighbors(pos)) {
+                if (map.terrainAt(n).isWater()) {
+                    assertThat(map.terrainAt(n).id()).isEqualTo("coast");
+                }
+            }
+        }
+    }
+
+    @Test
+    void mountainsAndHillsTakeRequestedShareOfLand() {
+        WorldMap map = generate(GRID, MapGenParams.builder(9).hillsPercent(20).mountainsPercent(10).build());
+        long land = tiles(map).stream().filter(pos -> !map.terrainAt(pos).isWater()).count();
+        long mountains = tiles(map).stream().filter(pos -> map.terrainAt(pos).id().equals("mountains")).count();
+        long hills = tiles(map).stream().filter(pos -> map.terrainAt(pos).id().equals("hills")).count();
+
+        assertThat(mountains).isEqualTo(land * 10 / 100);
+        assertThat(hills).isEqualTo(land * 20 / 100);
+    }
+
+    @Test
+    void tundraBordersOnlyGrasslandWhenAsked() {
+        WorldMap map = generate(GRID, MapGenParams.builder(4).temperature(-60).build());
+
+        long tundra = 0;
+        for (TilePos pos : tiles(map)) {
+            if (!map.baseTerrainAt(pos).id().equals("tundra")) {
+                continue;
+            }
+            tundra++;
+            for (TilePos n : GRID.neighbors(pos)) {
+                assertThat(map.baseTerrainAt(n).id()).isNotIn("desert", "plains");
+            }
+        }
+        assertThat(tundra).isPositive();
+    }
+
+    @Test
+    void worksOnWorldClosedInBothDirections() {
+        GridTopology torus = new DiamondGrid(120, 90, true, true);
+        for (long seed = 1; seed <= 4; seed++) {
+            WorldMap map = generate(torus, MapGenParams.builder(seed).continents(3).waterBodiesPercent(250).build());
+
+            assertThat(continentSizes(map)).as("seed %d", seed).hasSize(3);
+            assertThat(shareOfLand(map, "grassland")).isPositive();
+            assertThat(tiles(map)).anyMatch(pos -> map.terrainAt(pos).id().equals("ocean"));
+        }
+    }
+
+    @Test
+    void mountainsFormRangesNotPlateaus() {
+        WorldMap map = generate(GRID, MapGenParams.builder(7).landPercent(50).continents(2).mountainsPercent(12).build());
+        int mountains = 0;
+        int surrounded = 0;
+        for (TilePos pos : tiles(map)) {
+            if (!map.terrainAt(pos).id().equals("mountains")) {
+                continue;
+            }
+            mountains++;
+            if (GRID.neighbors(pos).stream().allMatch(n -> map.terrainAt(n).id().equals("mountains"))) {
+                surrounded++;
+            }
+        }
+
+        assertThat(mountains).isPositive();
+        assertThat((double) surrounded / mountains).isLessThan(0.08);
+    }
+
+    @Test
+    void polesAreCoveredWithSeaIceUnlessWorldWrapsVertically() {
+        WorldMap withPoles = generate(GRID, MapGenParams.builder(3).build());
+        WorldMap torus = generate(new DiamondGrid(120, 90, true, true), MapGenParams.builder(3).build());
+        WorldMap hot = generate(GRID, MapGenParams.builder(3).temperature(80).build());
+
+        assertThat(tiles(withPoles)).filteredOn(pos -> withPoles.hasFeature(pos, TileFeature.SEA_ICE))
+                .isNotEmpty()
+                .allMatch(pos -> withPoles.terrainAt(pos).isWater() && (pos.y() < 2 || pos.y() >= 88));
+        assertThat(tiles(torus)).noneMatch(pos -> torus.hasFeature(pos, TileFeature.SEA_ICE));
+        assertThat(tiles(hot)).noneMatch(pos -> hot.hasFeature(pos, TileFeature.SEA_ICE));
+    }
+
+    @Test
+    void landKeepsAwayFromPoles() {
+        int nearPole = 0;
+        int land = 0;
+        for (long seed = 1; seed <= 8; seed++) {
+            WorldMap map = generate(GRID, MapGenParams.builder(seed).landPercent(50).islandsPercent(300).build());
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                if (map.isWater(tile)) {
+                    continue;
+                }
+                int rows = Math.min(GRID.y(tile), GRID.height() - 1 - GRID.y(tile));
+                assertThat(rows).as("seed %d", seed).isGreaterThanOrEqualTo(6);
+                land++;
+                nearPole += rows < 8 ? 1 : 0;
+            }
+        }
+        // В восьми строках у полюсов (18% карты) суши в разы меньше, чем вышло бы при равномерном размещении.
+        assertThat((double) nearPole / land).isLessThan(0.05);
+    }
+
+    @Test
+    void worksOnAnyTopology() {
+        GridTopology square = new SquareGrid(70, 50, false);
+        WorldMap map = generate(square, MapGenParams.builder(1).continents(2).build());
+
+        assertThat(continentSizes(map)).hasSize(2);
+    }
+
+    @Test
+    void rejectsParametersThatCannotBeSatisfied() {
+        GridTopology tiny = new DiamondGrid(24, 24, false);
+
+        assertThatThrownBy(() -> generate(tiny, MapGenParams.builder(1).continents(12).build()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cannot be satisfied");
+        assertThatThrownBy(() -> MapGenParams.builder(1).continents(0).build())
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MapGenerator.generate(GRID, MapGenParams.builder(1).build(), TERRAINS.subList(0, 5)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("terrain type");
+    }
+
+    private static WorldMap generate(GridTopology grid, MapGenParams params) {
+        return MapGenerator.generate(grid, params, TERRAINS);
+    }
+
+    /** Размеры массивов суши крупнее острова. */
+    private static List<Integer> continentSizes(WorldMap map) {
+        GridTopology grid = map.grid();
+        Regions land = Regions.label(grid, tile -> !map.terrainAt(grid.posAt(tile)).isWater());
+        List<Integer> sizes = new ArrayList<>();
+        for (int region = 0; region < land.count(); region++) {
+            if (land.sizeOf(region) > ISLAND_MAX_TILES) {
+                sizes.add(land.sizeOf(region));
+            }
+        }
+        return sizes;
+    }
+
+    /** Размеры массивов суши не крупнее острова. */
+    private static List<Integer> islandSizes(WorldMap map) {
+        GridTopology grid = map.grid();
+        Regions land = Regions.label(grid, tile -> !map.terrainAt(grid.posAt(tile)).isWater());
+        List<Integer> sizes = new ArrayList<>();
+        for (int region = 0; region < land.count(); region++) {
+            if (land.sizeOf(region) <= ISLAND_MAX_TILES) {
+                sizes.add(land.sizeOf(region));
+            }
+        }
+        return sizes;
+    }
+
+    /** Размеры водоёмов, не соединённых с мировым океаном. */
+    private static List<Integer> enclosedWaterBodies(WorldMap map) {
+        GridTopology grid = map.grid();
+        Regions water = Regions.label(grid, tile -> map.terrainAt(grid.posAt(tile)).isWater());
+        List<Integer> sizes = new ArrayList<>();
+        for (int body = 0; body < water.count(); body++) {
+            if (body != water.largest()) {
+                sizes.add(water.sizeOf(body));
+            }
+        }
+        return sizes;
+    }
+
+    /** Размеры замкнутых водоёмов крупнее любого озера. */
+    private static List<Integer> inlandSeas(WorldMap map) {
+        return enclosedWaterBodies(map).stream().filter(size -> size > MapGenParams.LAKE_MAX_TILES).toList();
+    }
+
+    /** Доля клеток суши с данным рельефом (с точки зрения правил: лес на лугу — это лес). */
+    private static double shareOfLand(WorldMap map, String terrainId) {
+        long land = tiles(map).stream().filter(pos -> !map.terrainAt(pos).isWater()).count();
+        long matching = tiles(map).stream().filter(pos -> map.terrainAt(pos).id().equals(terrainId)).count();
+        return (double) matching / land;
+    }
+
+    private static List<TilePos> tiles(WorldMap map) {
+        List<TilePos> result = new ArrayList<>();
+        for (int i = 0; i < map.grid().tileCount(); i++) {
+            result.add(map.grid().posAt(i));
+        }
+        return result;
+    }
+
+    private static List<String> ids(WorldMap map) {
+        List<String> result = new ArrayList<>();
+        for (TilePos pos : tiles(map)) {
+            result.add(map.terrainAt(pos).id() + "/" + map.baseTerrainAt(pos).id());
+        }
+        return result;
+    }
+
+    private static List<TerrainDef> terrains() {
+        List<TerrainDef> result = new ArrayList<>();
+        for (String id : List.of("desert", "plains", "grassland", "tundra", "flood_plain", "hills", "mountains",
+                "forest", "jungle", "marsh")) {
+            result.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of()));
+        }
+        for (String id : List.of("coast", "sea", "ocean")) {
+            result.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
+        }
+        return result;
+    }
+}

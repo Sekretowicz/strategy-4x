@@ -1,0 +1,19 @@
+# Build
+target/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Локальная конфигурация (путь к Civ3 и т.п.)
+local.properties
+config/local.*
+
+# Ассеты Civ3 НИКОГДА не коммитятся
+/civ3/
+**/*.pcx
+**/*.flc
+**/*.PCX
+**/*.FLC

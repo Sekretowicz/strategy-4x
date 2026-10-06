@@ -1,0 +1,2 @@
+# Скопируйте в local.properties (не коммитится) и укажите путь к своей установке Civ3
+civ3.path=C:/Games/Civilization III Complete

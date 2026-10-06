@@ -1,0 +1,8 @@
+{
+  "id": "horseman",
+  "cost": 20,
+  "attack": 2,
+  "defense": 1,
+  "moves": 2,
+  "tags": ["cavalry", "mounted", "ancient"]
+}

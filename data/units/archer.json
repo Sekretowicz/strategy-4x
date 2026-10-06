@@ -1,0 +1,8 @@
+{
+  "id": "archer",
+  "cost": 30,
+  "attack": 3,
+  "defense": 2,
+  "moves": 1,
+  "tags": ["infantry", "ancient", "ranged"]
+}

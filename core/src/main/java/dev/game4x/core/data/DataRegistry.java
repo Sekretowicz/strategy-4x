@@ -1,0 +1,90 @@
+package dev.game4x.core.data;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Реестр игровых определений. Каталоги загружаются по порядку: базовые данные,
+ * затем моды. Определение с тем же id из более позднего каталога ПЕРЕОПРЕДЕЛЯЕТ раннее.
+ */
+public final class DataRegistry {
+
+    // "defense" в JSON → Stat.DEFENSE; неизвестные поля — ошибка (ловит опечатки в модах)
+    private final ObjectMapper mapper = JsonMapper.builder()
+            .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS)
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
+
+    private final Map<String, UnitDef> units = new LinkedHashMap<>();
+
+    /** @param dataRoots например [data, mods/my-mod] — порядок важен */
+    public static DataRegistry load(List<Path> dataRoots) {
+        DataRegistry registry = new DataRegistry();
+        for (Path root : dataRoots) {
+            registry.loadUnits(root.resolve("units"));
+        }
+        registry.validate();
+        return registry;
+    }
+
+    private void loadUnits(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            files.filter(p -> p.toString().endsWith(".json"))
+                    .sorted() // детерминированный порядок
+                    .forEach(this::loadUnitFile);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + dir, e);
+        }
+    }
+
+    private void loadUnitFile(Path file) {
+        try {
+            UnitDef def = mapper.readValue(file.toFile(), UnitDef.class);
+            units.put(def.id(), def);
+        } catch (IOException e) {
+            throw new DataLoadException("Invalid unit definition in " + file + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Проверки ссылочной целостности после загрузки всех каталогов. */
+    private void validate() {
+        for (UnitDef def : units.values()) {
+            for (String target : def.upgradesTo()) {
+                if (!units.containsKey(target)) {
+                    throw new DataLoadException(
+                            "Unit '" + def.id() + "' upgrades to unknown unit '" + target + "'", null);
+                }
+            }
+        }
+    }
+
+    public Optional<UnitDef> unit(String id) {
+        return Optional.ofNullable(units.get(id));
+    }
+
+    public Map<String, UnitDef> units() {
+        return Collections.unmodifiableMap(units);
+    }
+
+    public static final class DataLoadException extends RuntimeException {
+        public DataLoadException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+}
