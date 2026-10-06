@@ -37,7 +37,7 @@ public final class MapGenerator {
         LandShaper.Result shape = LandShaper.shape(grid, params, noise);
         TerrainPainter painter = new TerrainPainter(grid, params, noise, shape.land(), terrainTypes, parallel);
         painter.paint();
-        return new WorldMap(grid, terrainTypes, painter.terrain, painter.baseTerrain, painter.features,
+        return new WorldMap(grid, terrainTypes, painter.ground, painter.relief, painter.cover, painter.features,
                 Rivers.ofSides(grid, painter.riverSides));
     }
 }

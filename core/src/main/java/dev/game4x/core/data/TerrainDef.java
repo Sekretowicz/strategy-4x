@@ -5,6 +5,7 @@ import java.util.Set;
 /**
  * Неизменяемое описание типа рельефа. Пока приходит из импорта Civ3, позже — из data/terrain/*.json.
  *
+ * @param axis                чем этот тип является для клетки: грунтом, высотой или покровом
  * @param name                отображаемое имя
  * @param moveCost            стоимость входа на клетку
  * @param defenseBonusPercent бонус защиты в процентах (складывается с остальными)
@@ -12,6 +13,7 @@ import java.util.Set;
  */
 public record TerrainDef(
         String id,
+        TerrainAxis axis,
         String name,
         int moveCost,
         boolean impassable,
@@ -26,6 +28,9 @@ public record TerrainDef(
     public TerrainDef {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("TerrainDef.id is required");
+        }
+        if (axis == null) {
+            throw new IllegalArgumentException("TerrainDef.axis is required: " + id);
         }
         name = name == null || name.isBlank() ? id : name;
         tags = tags == null ? Set.of() : Set.copyOf(tags);

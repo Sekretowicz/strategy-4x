@@ -158,16 +158,28 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
-    /** Состав карты для панели: доля суши и из какого рельефа она состоит, в процентах от суши. */
+    /**
+     * Состав карты для панели: доля суши и из какого рельефа она состоит, в процентах от суши.
+     * Высота и покров считаются независимо (лес на холмах — и лес, и холмы), грунт — у открытых
+     * ровных клеток.
+     */
     private String composition(WorldMap worldMap) {
         GridTopology topology = worldMap.grid();
         Map<String, Integer> tiles = new HashMap<>();
         int land = 0;
         for (int i = 0; i < topology.tileCount(); i++) {
-            TerrainDef terrain = worldMap.terrainAt(topology.posAt(i));
-            if (!terrain.isWater()) {
-                land++;
-                tiles.merge(terrain.id(), 1, Integer::sum);
+            if (worldMap.isWater(i)) {
+                continue;
+            }
+            land++;
+            if (worldMap.reliefAt(i) != null) {
+                tiles.merge(worldMap.reliefAt(i).id(), 1, Integer::sum);
+            }
+            if (worldMap.coverAt(i) != null) {
+                tiles.merge(worldMap.coverAt(i).id(), 1, Integer::sum);
+            }
+            if (worldMap.reliefAt(i) == null && worldMap.coverAt(i) == null) {
+                tiles.merge(worldMap.groundAt(i).id(), 1, Integer::sum);
             }
         }
         boolean russian = panel.isRussian();
@@ -372,13 +384,12 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Заглушка правил движения сухопутного юнита: настоящие появятся в core вместе с юнитами. */
     private int moveCost(int from, int to) {
-        TerrainDef terrain = map.terrainAt(to);
-        return terrain.isWater() || terrain.impassable() ? MoveCost.IMPASSABLE : terrain.moveCost();
+        return map.isWater(to) || map.impassable(to) ? MoveCost.IMPASSABLE : map.moveCost(to);
     }
 
     private boolean isPassable(TilePos pos) {
-        TerrainDef terrain = map.terrainAt(pos);
-        return !terrain.isWater() && !terrain.impassable();
+        int tile = grid.indexOf(pos);
+        return !map.isWater(tile) && !map.impassable(tile);
     }
 
     private void drawPlaceholderTerrain(float dx, float dy) {

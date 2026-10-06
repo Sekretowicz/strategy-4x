@@ -92,6 +92,10 @@ final class Civ3TerrainRenderer implements Disposable {
             return null;
         }
         TerrainDef terrain = map.baseTerrainAt(pos);
+        if (terrain.id().equals("flood_plain")) {
+            // Пойма — песок пустыни; зелень вдоль реки дорисовывает слой рек.
+            return Civ3BaseTerrain.DESERT;
+        }
         return Civ3BaseTerrain.fromId(terrain.id())
                 .orElse(terrain.isWater() ? Civ3BaseTerrain.COAST : Civ3BaseTerrain.GRASSLAND);
     }

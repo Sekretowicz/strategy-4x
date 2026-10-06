@@ -17,6 +17,9 @@ import java.util.List;
  */
 public final class MapSnapshot {
 
+    /** Номер типа, которого у клетки нет: ровная клетка без высоты, открытая без покрова. */
+    public static final int NO_TYPE = WorldMap.NO_TYPE;
+
     private final WorldMap map;
 
     private MapSnapshot(WorldMap map) {
@@ -32,12 +35,82 @@ public final class MapSnapshot {
         return map.grid();
     }
 
-    /** Рельеф клетки с точки зрения правил. */
+    /** Типы рельефа карты; клетки ссылаются на них номером. */
+    public List<TerrainDef> terrainTypes() {
+        return map.terrainTypes();
+    }
+
+    // ---- По номеру клетки ({@code grid().indexOf}): без объектов, для обхода всей карты.
+
+    /** Номер типа грунта клетки в {@link #terrainTypes()}. */
+    public int groundIndex(int tile) {
+        return map.groundIndex(tile);
+    }
+
+    /** Номер типа высоты клетки (холмы, горы) или {@link #NO_TYPE}. */
+    public int reliefIndex(int tile) {
+        return map.reliefIndex(tile);
+    }
+
+    /** Номер типа покрова клетки (лес, джунгли, болото) или {@link #NO_TYPE}. */
+    public int coverIndex(int tile) {
+        return map.coverIndex(tile);
+    }
+
+    /** Самое заметное в клетке: покров, иначе высота, иначе грунт. */
+    public int terrainIndex(int tile) {
+        return map.terrainIndex(tile);
+    }
+
+    public TerrainDef groundAt(int tile) {
+        return map.groundAt(tile);
+    }
+
+    /** Тип высоты клетки или {@code null}. */
+    public TerrainDef reliefAt(int tile) {
+        return map.reliefAt(tile);
+    }
+
+    /** Тип покрова клетки или {@code null}. */
+    public TerrainDef coverAt(int tile) {
+        return map.coverAt(tile);
+    }
+
+    public TerrainDef terrainAt(int tile) {
+        return map.terrainAt(tile);
+    }
+
+    public boolean isWater(int tile) {
+        return map.isWater(tile);
+    }
+
+    /** Стоимость входа на клетку с учётом грунта, высоты и покрова. */
+    public int moveCost(int tile) {
+        return map.moveCost(tile);
+    }
+
+    public boolean impassable(int tile) {
+        return map.impassable(tile);
+    }
+
+    /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */
+    public int features(int tile) {
+        return map.features(tile);
+    }
+
+    /** Маска сторон клетки, вдоль которых течёт река; нумерация сторон — {@code CornerTopology}. */
+    public int riverSides(int tile) {
+        return map.rivers().sides(tile);
+    }
+
+    // ---- По позиции.
+
+    /** Самое заметное в клетке: покров, иначе высота, иначе грунт. */
     public TerrainDef terrainAt(TilePos pos) {
         return map.terrainAt(pos);
     }
 
-    /** Нижний слой рельефа: что лежит под лесом, холмами и другими надстройками. */
+    /** Грунт клетки: что лежит под лесом, холмами и горами. */
     public TerrainDef baseTerrainAt(TilePos pos) {
         return map.baseTerrainAt(pos);
     }
@@ -49,40 +122,5 @@ public final class MapSnapshot {
     /** Есть ли река на границе между двумя клетками. */
     public boolean hasRiver(TilePos first, TilePos second) {
         return map.rivers().between(first, second);
-    }
-
-    // ---- То же самое по номеру клетки ({@code grid().indexOf}): без объектов, для обхода всей карты.
-
-    /** Номер типа рельефа клетки в {@link #terrainTypes()}. */
-    public int terrainIndex(int tile) {
-        return map.terrainIndex(tile);
-    }
-
-    /** Номер типа нижнего слоя клетки в {@link #terrainTypes()}. */
-    public int baseTerrainIndex(int tile) {
-        return map.baseTerrainIndex(tile);
-    }
-
-    /** Типы рельефа карты; клетки ссылаются на них номером. */
-    public List<TerrainDef> terrainTypes() {
-        return map.terrainTypes();
-    }
-
-    public TerrainDef terrainAt(int tile) {
-        return map.terrainAt(tile);
-    }
-
-    public boolean isWater(int tile) {
-        return map.isWater(tile);
-    }
-
-    /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */
-    public int features(int tile) {
-        return map.features(tile);
-    }
-
-    /** Маска сторон клетки, вдоль которых течёт река; нумерация сторон — {@code CornerTopology}. */
-    public int riverSides(int tile) {
-        return map.rivers().sides(tile);
     }
 }

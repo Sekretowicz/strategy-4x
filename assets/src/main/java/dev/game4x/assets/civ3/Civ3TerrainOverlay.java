@@ -33,13 +33,28 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
     public static Optional<Civ3TerrainOverlay> select(String terrain, String base, boolean snowCapped, boolean pine,
                                                       String northWest, String northEast,
                                                       String southWest, String southEast, int tileX, int tileY) {
+        return select(terrain, null, base, snowCapped, pine, northWest, northEast, southWest, southEast,
+                tileX, tileY);
+    }
+
+    /**
+     * То же для клетки, у которой высота и покров независимы.
+     *
+     * @param terrain  высота клетки ("hills", "mountains", "volcano"), а у ровной клетки — её покров
+     * @param ownCover покров клетки с высотой ("forest", "jungle") или {@code null}: заросшие холмы
+     *                 и горы рисуются своим листом
+     */
+    public static Optional<Civ3TerrainOverlay> select(String terrain, String ownCover, String base,
+                                                      boolean snowCapped, boolean pine,
+                                                      String northWest, String northEast,
+                                                      String southWest, String southEast, int tileX, int tileY) {
         String[] neighbors = {northWest, northEast, southWest, southEast};
         if (snowCapped && terrain.equals("mountains")) {
-            return Optional.of(hilly(neighbors, tileX, TALL_HEIGHT,
+            return Optional.of(hilly(neighbors, null, tileX, TALL_HEIGHT,
                     "Mountains-snow.pcx", "Mountains-snow.pcx", "Mountains-snow.pcx"));
         }
         if (snowCapped && terrain.equals("volcano")) {
-            return Optional.of(hilly(neighbors, tileX, TALL_HEIGHT,
+            return Optional.of(hilly(neighbors, null, tileX, TALL_HEIGHT,
                     "Volcanos-snow.pcx", "Volcanos-snow.pcx", "Volcanos-snow.pcx"));
         }
         if (pine && terrain.equals("forest")) {
@@ -49,11 +64,11 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
                     WIDTH, TALL_HEIGHT));
         }
         return switch (terrain) {
-            case "hills" -> Optional.of(hilly(neighbors, tileX, HILLS_HEIGHT,
+            case "hills" -> Optional.of(hilly(neighbors, ownCover, tileX, HILLS_HEIGHT,
                     "xhills.pcx", "hill forests.pcx", "hill jungle.pcx"));
-            case "mountains" -> Optional.of(hilly(neighbors, tileX, TALL_HEIGHT,
+            case "mountains" -> Optional.of(hilly(neighbors, ownCover, tileX, TALL_HEIGHT,
                     "Mountains.pcx", "mountain forests.pcx", "mountain jungles.pcx"));
-            case "volcano" -> Optional.of(hilly(neighbors, tileX, TALL_HEIGHT,
+            case "volcano" -> Optional.of(hilly(neighbors, ownCover, tileX, TALL_HEIGHT,
                     "Volcanos.pcx", "Volcanos forests.pcx", "Volcanos jungles.pcx"));
             // В листах лесов блоки идут сверху вниз: большие и малые джунгли, большой и малый лес, хвойный лес.
             case "jungle" -> Optional.of(vegetation("grassland forests.pcx", 0, 4, 6, neighbors, tileX, tileY));
@@ -116,9 +131,10 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
 
     /**
      * Холмы и горы: лист 4×4, номер спрайта — битовая маска «с какой стороны тоже возвышенность»,
-     * чтобы соседние горы сливались в хребет. В окружении леса или джунглей берётся заросший вариант.
+     * чтобы соседние горы сливались в хребет. Заросший вариант берётся, если лес или джунгли растут
+     * на самой клетке, а без этого — в окружении леса или джунглей.
      */
-    private static Civ3TerrainOverlay hilly(String[] neighbors, int tileX, int height,
+    private static Civ3TerrainOverlay hilly(String[] neighbors, String ownCover, int tileX, int height,
                                             String bare, String forested, String jungled) {
         int index = 0;
         int hills = 0;
@@ -135,7 +151,11 @@ public record Civ3TerrainOverlay(String file, int x, int y, int width, int heigh
             }
         }
         String file = bare;
-        if (hills + forests + jungles == neighbors.length && forests + jungles > 0) {
+        if ("forest".equals(ownCover)) {
+            file = forested;
+        } else if ("jungle".equals(ownCover)) {
+            file = jungled;
+        } else if (hills + forests + jungles == neighbors.length && forests + jungles > 0) {
             boolean forest = forests != jungles ? forests > jungles : Math.floorMod(tileX, 2) == 0;
             file = forest ? forested : jungled;
         }

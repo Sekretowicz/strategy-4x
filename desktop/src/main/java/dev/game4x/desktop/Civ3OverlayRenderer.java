@@ -44,7 +44,9 @@ final class Civ3OverlayRenderer implements Disposable {
                             hasIce(map, pos.x() - 1, pos.y() + 1) || hasIce(map, pos.x() + 1, pos.y() + 1),
                             pos.x(), pos.y()))
                     : Civ3TerrainOverlay.select(
-                    map.terrainAt(pos).id(),
+                    // У клетки с высотой рисуются холмы или горы; растёт ли на них лес — отдельно.
+                    map.reliefAt(i) != null ? map.reliefAt(i).id() : map.terrainAt(i).id(),
+                    map.reliefAt(i) != null && map.coverAt(i) != null ? map.coverAt(i).id() : null,
                     map.baseTerrainAt(pos).id(),
                     map.hasFeature(pos, TileFeature.SNOW_CAPPED),
                     map.hasFeature(pos, TileFeature.PINE_FOREST),
@@ -103,9 +105,13 @@ final class Civ3OverlayRenderer implements Disposable {
         return !map.grid().contains(pos) || map.hasFeature(pos, TileFeature.SEA_ICE);
     }
 
+    /** Сосед для стыковки спрайтов: возвышенность важнее того, что на ней растёт. */
     private static String terrainId(MapSnapshot map, int x, int y) {
-        TilePos pos = new TilePos(x, y);
-        return map.grid().contains(pos) ? map.terrainAt(pos).id() : null;
+        int tile = map.grid().indexOf(x, y);
+        if (tile == GridTopology.NO_TILE) {
+            return null;
+        }
+        return map.reliefAt(tile) != null ? map.reliefAt(tile).id() : map.terrainAt(tile).id();
     }
 
     /** @param dx сдвиг всей карты в мировых координатах: так рисуются её повторы на замкнутом мире */

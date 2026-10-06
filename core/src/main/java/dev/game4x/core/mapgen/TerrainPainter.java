@@ -1,10 +1,12 @@
 package dev.game4x.core.mapgen;
 
+import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.util.IndexSort;
 import dev.game4x.core.world.TileFeature;
+import dev.game4x.core.world.WorldMap;
 
 import java.util.Arrays;
 import java.util.List;
@@ -52,22 +54,24 @@ final class TerrainPainter {
     private final int[] neighbors;
     private final int directions;
 
-    private final short desert;
-    private final short plains;
-    private final short grassland;
-    private final short tundra;
-    private final short hills;
-    private final short mountains;
-    private final short forest;
-    private final short jungle;
-    private final short marsh;
-    private final short coast;
-    private final short sea;
-    private final short ocean;
-    private final short floodPlain;
+    private final byte desert;
+    private final byte plains;
+    private final byte grassland;
+    private final byte tundra;
+    private final byte hills;
+    private final byte mountains;
+    private final byte forest;
+    private final byte jungle;
+    private final byte marsh;
+    private final byte coast;
+    private final byte sea;
+    private final byte ocean;
+    private final byte floodPlain;
 
-    final short[] terrain;
-    final short[] baseTerrain;
+    /** Три оси клетки, как их хранит {@code WorldMap}: грунт, высота, покров. */
+    final byte[] ground;
+    final byte[] relief;
+    final byte[] cover;
     final byte[] features;
     /** Реки: у каждой клетки маска сторон, вдоль которых течёт река (см. {@code Rivers}). */
     byte[] riverSides;
@@ -86,8 +90,11 @@ final class TerrainPainter {
         this.tileCount = grid.tileCount();
         this.neighbors = grid.neighborTable();
         this.directions = grid.directions();
-        this.terrain = new short[tileCount];
-        this.baseTerrain = new short[tileCount];
+        this.ground = new byte[tileCount];
+        this.relief = new byte[tileCount];
+        this.cover = new byte[tileCount];
+        Arrays.fill(relief, WorldMap.NONE);
+        Arrays.fill(cover, WorldMap.NONE);
         this.features = new byte[tileCount];
         this.riverSides = new byte[tileCount];
         for (String id : REQUIRED) {
@@ -108,10 +115,14 @@ final class TerrainPainter {
         floodPlain = indexOf(terrainTypes, "flood_plain");
     }
 
-    private static short indexOf(List<TerrainDef> terrainTypes, String id) {
+    private static byte indexOf(List<TerrainDef> terrainTypes, String id) {
         for (int i = 0; i < terrainTypes.size(); i++) {
             if (terrainTypes.get(i).id().equals(id)) {
-                return (short) i;
+                if (terrainTypes.get(i).axis() != TerrainAxis.ofStandardId(id)) {
+                    throw new IllegalArgumentException("Map generator needs terrain type '" + id + "' to be "
+                            + TerrainAxis.ofStandardId(id));
+                }
+                return (byte) i;
             }
         }
         throw new IllegalArgumentException("Map generator needs terrain type '" + id + "'");
@@ -129,8 +140,8 @@ final class TerrainPainter {
     /** Пустыня у реки — пойма: как в Civ3, любая клетка пустыни, вдоль стороны которой течёт река. */
     private void floodDesertRiversides() {
         for (int tile = 0; tile < tileCount; tile++) {
-            if (riverSides[tile] != 0 && terrain[tile] == desert) {
-                terrain[tile] = floodPlain;
+            if (riverSides[tile] != 0 && ground[tile] == desert && relief[tile] == WorldMap.NONE) {
+                ground[tile] = floodPlain;
             }
         }
     }
@@ -167,11 +178,10 @@ final class TerrainPainter {
             // берег. Отмели (шельф) остаются морем и вдали от берега.
             double depth = toLand[tile] + 5 * (noise.fractal(Layer.SEA_WIDTH, x, y, 14) - 0.5);
             boolean shelf = toLand[tile] <= 8 && noise.fractal(Layer.SHELF, x, y, 20) > 0.6;
-            short type = toLand[tile] <= 1 ? coast
+            byte type = toLand[tile] <= 1 ? coast
                     : depth <= 3 || shelf || !open[bodies.regionOf(tile)] ? sea
                     : ocean;
-            terrain[tile] = type;
-            baseTerrain[tile] = type;
+            ground[tile] = type;
             if (polarIce && (y < POLAR_ICE_ROWS || y >= grid.height() - POLAR_ICE_ROWS)) {
                 features[tile] = seaIce;
             }
@@ -246,7 +256,7 @@ final class TerrainPainter {
         int mountainTiles = landTiles.length * params.mountainsPercent() / 100;
         int hillTiles = landTiles.length * params.hillsPercent() / 100;
         for (int rank = 0; rank < mountainTiles + hillTiles; rank++) {
-            terrain[byHeight[rank]] = rank < mountainTiles ? mountains : hills;
+            relief[byHeight[rank]] = rank < mountainTiles ? mountains : hills;
             Bits.set(rank < mountainTiles ? mountainTile : hillTile, byHeight[rank]);
         }
 
@@ -265,59 +275,53 @@ final class TerrainPainter {
         int[] byCold = ranked(landTiles, tile -> -warmth[tile]);
         int tundraTiles = (int) (landTiles.length * tundraShare);
         for (int tile : landTiles) {
-            baseTerrain[tile] = grassland;
+            ground[tile] = grassland;
         }
         for (int rank = 0; rank < tundraTiles && warmth[byCold[rank]] < 0.45; rank++) {
-            baseTerrain[byCold[rank]] = tundra;
+            ground[byCold[rank]] = tundra;
         }
         // Остальное делится по влажности: самое сухое — пустыня, затем равнина, остальное — луг.
         double desertShare = wet >= 0 ? 0.20 - 0.18 * wet : 0.20 + 0.35 * -wet;
         double plainsShare = wet >= 0 ? 0.32 - 0.10 * wet : 0.32 - 0.04 * -wet;
-        int[] temperate = select(landTiles, tile -> baseTerrain[tile] != tundra);
+        int[] temperate = select(landTiles, tile -> ground[tile] != tundra);
         // Пустыню определяет сухость, а не жара: иначе вся пустыня собиралась бы на экваторе.
         // Холод только запрещает её: сухие места у тундры остаются равниной, а не песком.
         int[] byDryness = ranked(temperate, tile -> -moisture[tile] - 0.8 * Math.max(0, 0.45 - warmth[tile]));
         int desertTiles = (int) (temperate.length * desertShare);
         int plainsTiles = (int) (temperate.length * plainsShare);
         for (int rank = 0; rank < desertTiles + plainsTiles; rank++) {
-            baseTerrain[byDryness[rank]] = rank < desertTiles ? desert : plains;
+            ground[byDryness[rank]] = rank < desertTiles ? desert : plains;
         }
 
-        // Растительность — на ровной суше, каждая своей долей от неё; делится по очереди.
-        long[] taken = Bits.create(tileCount);
+        // Растительность — каждая своей долей от ровной суши; делится по очереди. В горах не растёт
+        // ничего, на холмах — лес и джунгли, но не болота.
+        long[] taken = mountainTile.clone();
         int flat = landTiles.length - mountainTiles - hillTiles;
-        for (int tile : landTiles) {
-            if (Bits.get(mountainTile, tile) || Bits.get(hillTile, tile)) {
-                Bits.set(taken, tile);
-            } else {
-                terrain[tile] = baseTerrain[tile];
-            }
-        }
         // Джунгли — тёплый влажный луг.
         plant(jungle, (int) (flat * clamp(0.05 + 0.04 * wet + 0.04 * hot, 0, 0.20)), taken, landTiles,
-                tile -> baseTerrain[tile] == grassland && warmth[tile] > 0.62,
+                tile -> ground[tile] == grassland && warmth[tile] > 0.62,
                 tile -> warmth[tile] + moisture[tile]
                         + 0.8 * noise.fractal(Layer.VEGETATION, grid.x(tile), grid.y(tile), 6));
         // Болота — сырые низины, охотнее у воды, а у озёр особенно.
         plant(marsh, (int) (flat * clamp(0.05 + 0.04 * wet, 0, 0.15)), taken, landTiles,
-                tile -> baseTerrain[tile] == grassland && warmth[tile] > 0.25,
+                tile -> ground[tile] == grassland && relief[tile] == WorldMap.NONE && warmth[tile] > 0.25,
                 tile -> moisture[tile] - elevation[tile] + 0.25 / toWater[tile]
                         + (toInlandWater[tile] <= 2 ? 0.7 / toInlandWater[tile] : 0)
                         + 0.9 * noise.fractal(Layer.MARSH, grid.x(tile), grid.y(tile), 5));
         // Лес растёт на лугу, равнине и тундре. Равнина суше луга по определению, поэтому получает
         // поправку: иначе почти весь лес доставался бы лугу.
         plant(forest, (int) (flat * clamp(0.24 + 0.12 * wet, 0.04, 0.45)), taken, landTiles,
-                tile -> baseTerrain[tile] != desert,
-                tile -> moisture[tile] + (baseTerrain[tile] == grassland ? 0 : 0.10)
+                tile -> ground[tile] != desert,
+                tile -> moisture[tile] + (ground[tile] == grassland ? 0 : 0.10)
                         + noise.fractal(Layer.VEGETATION + 5, grid.x(tile), grid.y(tile), 6));
 
         // В холодных краях горы в снегу, а лес хвойный.
         byte snowCapped = TileFeature.maskOf(TileFeature.SNOW_CAPPED);
         byte pineForest = TileFeature.maskOf(TileFeature.PINE_FOREST);
         for (int tile : landTiles) {
-            if (terrain[tile] == mountains && warmth[tile] < SNOW_LINE) {
+            if (relief[tile] == mountains && warmth[tile] < SNOW_LINE) {
                 features[tile] = snowCapped;
-            } else if (terrain[tile] == forest && warmth[tile] < PINE_LINE
+            } else if (cover[tile] == forest && warmth[tile] < PINE_LINE
                     && noise.fractal(Layer.PINE, grid.x(tile), grid.y(tile), 5) > PINE_PATCHES) {
                 // Не сплошь: хвойный лес идёт пятнами вперемежку с лиственным, в том числе на тундре.
                 features[tile] = pineForest;
@@ -326,12 +330,12 @@ final class TerrainPainter {
     }
 
     /** Отдаёт типу {@code count} самых подходящих из ещё свободных клеток. */
-    private void plant(short type, int count, long[] taken, int[] landTiles,
+    private void plant(byte type, int count, long[] taken, int[] landTiles,
                        IntPredicate eligible, IntToDoubleFunction suitability) {
         int[] candidates = select(landTiles, tile -> !Bits.get(taken, tile) && eligible.test(tile));
         int[] best = ranked(candidates, suitability);
         for (int rank = 0; rank < Math.min(count, best.length); rank++) {
-            terrain[best[rank]] = type;
+            cover[best[rank]] = type;
             Bits.set(taken, best[rank]);
         }
     }
@@ -368,15 +372,12 @@ final class TerrainPainter {
 
     /** Пустыня и равнина рядом с тундрой становятся лугом. */
     private void softenTundraBorders() {
-        short[] before = baseTerrain.clone();
+        byte[] before = ground.clone();
         tiles().filter(tile -> before[tile] == desert || before[tile] == plains).forEach(tile -> {
             for (int d = tile * directions, end = d + directions; d < end; d++) {
                 int n = neighbors[d];
                 if (n != GridTopology.NO_TILE && before[n] == tundra) {
-                    baseTerrain[tile] = grassland;
-                    if (terrain[tile] == before[tile]) {
-                        terrain[tile] = grassland;
-                    }
+                    ground[tile] = grassland;
                     return;
                 }
             }

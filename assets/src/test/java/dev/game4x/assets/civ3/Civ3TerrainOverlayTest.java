@@ -114,4 +114,18 @@ class Civ3TerrainOverlayTest {
 
         assertThat(overlay).contains(new Civ3TerrainOverlay("Art/Terrain/marsh.pcx", 128, 0, 128, 88));
     }
+
+    @Test
+    void hillsWithOwnForestUseOvergrownSheet() {
+        // Вокруг голые луга, но лес растёт на самих холмах.
+        assertThat(Civ3TerrainOverlay.select("hills", "forest", "grassland", false, false,
+                "grassland", "grassland", "grassland", "grassland", 4, 4).orElseThrow().file())
+                .isEqualTo("Art/Terrain/hill forests.pcx");
+        assertThat(Civ3TerrainOverlay.select("hills", "jungle", "grassland", false, false,
+                "grassland", "hills", "grassland", "grassland", 4, 4).orElseThrow())
+                .isEqualTo(new Civ3TerrainOverlay("Art/Terrain/hill jungle.pcx", 256, 0, 128, 72));
+        assertThat(Civ3TerrainOverlay.select("hills", null, "grassland", false, false,
+                "grassland", "grassland", "grassland", "grassland", 4, 4).orElseThrow().file())
+                .isEqualTo("Art/Terrain/xhills.pcx");
+    }
 }

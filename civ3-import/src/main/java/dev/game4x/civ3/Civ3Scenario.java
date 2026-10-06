@@ -1,5 +1,6 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.CornerTopology;
@@ -63,6 +64,7 @@ public record Civ3Scenario(String title, WorldMap map) {
             String id = i < TERRAIN_IDS.length ? TERRAIN_IDS[i] : "terrain_" + i;
             result.add(new TerrainDef(
                     id,
+                    TerrainAxis.ofStandardId(id),
                     r.string(text, 32),
                     r.int32(numbers + 16),
                     r.u8(numbers + 42) != 0,

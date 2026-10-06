@@ -3,6 +3,7 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
@@ -48,10 +49,10 @@ final class GeneratedMap {
         List<TerrainDef> stub = new ArrayList<>();
         for (String id : List.of("desert", "plains", "grassland", "tundra", "flood_plain", "hills", "mountains",
                 "forest", "jungle", "marsh")) {
-            stub.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of()));
+            stub.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of()));
         }
         for (String id : List.of("coast", "sea", "ocean")) {
-            stub.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
+            stub.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
         }
         return stub;
     }

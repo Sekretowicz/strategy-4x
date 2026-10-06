@@ -1,5 +1,6 @@
 package dev.game4x.core.mapgen;
 
+import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
@@ -327,9 +328,10 @@ class MapGeneratorTest {
                 if (terrain.equals("flood_plain")) {
                     floodPlains++;
                     assertThat(map.rivers().borders(pos)).isTrue();
-                    assertThat(map.baseTerrainAt(pos).id()).isEqualTo("desert");
+                    // Пойма — сама грунт: ровная и открытая.
+                    assertThat(map.baseTerrainAt(pos).id()).isEqualTo("flood_plain");
                 }
-                // Обратное тоже верно: пустыни у реки не остаётся.
+                // Обратное тоже верно: ровной пустыни у реки не остаётся.
                 if (terrain.equals("desert")) {
                     assertThat(map.rivers().borders(pos)).isFalse();
                 }
@@ -358,7 +360,7 @@ class MapGeneratorTest {
                     continue;
                 }
                 sources++;
-                boolean relief = around.stream().anyMatch(tile -> map.terrainAt(tile).id().matches("mountains|hills"));
+                boolean relief = around.stream().anyMatch(tile -> map.reliefAt(grid.indexOf(tile)) != null);
                 boolean lake = around.stream().anyMatch(tile -> map.terrainAt(tile).isWater());
                 atMountainOrLake += relief || lake ? 1 : 0;
             }
@@ -499,11 +501,24 @@ class MapGeneratorTest {
     void mountainsAndHillsTakeRequestedShareOfLand() {
         WorldMap map = generate(GRID, MapGenParams.builder(9).hillsPercent(20).mountainsPercent(10).build());
         long land = tiles(map).stream().filter(pos -> !map.terrainAt(pos).isWater()).count();
-        long mountains = tiles(map).stream().filter(pos -> map.terrainAt(pos).id().equals("mountains")).count();
-        long hills = tiles(map).stream().filter(pos -> map.terrainAt(pos).id().equals("hills")).count();
+        int mountains = 0;
+        int hills = 0;
+        int forestedHills = 0;
+        for (int tile = 0; tile < GRID.tileCount(); tile++) {
+            String relief = map.reliefAt(tile) == null ? "" : map.reliefAt(tile).id();
+            mountains += relief.equals("mountains") ? 1 : 0;
+            hills += relief.equals("hills") ? 1 : 0;
+            forestedHills += relief.equals("hills") && map.coverAt(tile) != null ? 1 : 0;
+            // В горах ничего не растёт, болот на холмах нет.
+            assertThat(relief.equals("mountains") && map.coverAt(tile) != null).isFalse();
+            assertThat(!relief.isEmpty() && map.coverAt(tile) != null && map.coverAt(tile).id().equals("marsh"))
+                    .isFalse();
+        }
 
         assertThat(mountains).isEqualTo(land * 10 / 100);
         assertThat(hills).isEqualTo(land * 20 / 100);
+        // Высота и покров независимы: часть холмов под лесом или джунглями.
+        assertThat(forestedHills).isBetween(hills / 20, hills * 3 / 4);
     }
 
     @Test
@@ -684,10 +699,10 @@ class MapGeneratorTest {
         List<TerrainDef> result = new ArrayList<>();
         for (String id : List.of("desert", "plains", "grassland", "tundra", "flood_plain", "hills", "mountains",
                 "forest", "jungle", "marsh")) {
-            result.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of()));
+            result.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of()));
         }
         for (String id : List.of("coast", "sea", "ocean")) {
-            result.add(new TerrainDef(id, id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
+            result.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
         }
         return result;
     }

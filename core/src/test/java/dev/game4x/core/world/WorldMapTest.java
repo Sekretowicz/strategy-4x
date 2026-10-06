@@ -1,5 +1,6 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
@@ -15,10 +16,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorldMapTest {
 
-    private static final TerrainDef GRASS = new TerrainDef("grassland", "Grassland", 1, false, 2, 1, 0, 10, Set.of());
-    private static final TerrainDef FOREST = new TerrainDef("forest", "Forest", 2, false, 1, 2, 0, 25, Set.of());
+    private static final TerrainDef GRASS = new TerrainDef("grassland", TerrainAxis.GROUND, "Grassland", 1, false, 2, 1, 0, 10, Set.of());
+    private static final TerrainDef FOREST = new TerrainDef("forest", TerrainAxis.COVER, "Forest", 2, false, 1, 2, 0, 25, Set.of());
     private static final TerrainDef COAST =
-            new TerrainDef("coast", "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER));
+            new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER));
 
     @Test
     void tileHasRuleTerrainAndBaseLayer() {
@@ -29,6 +30,30 @@ class WorldMapTest {
         assertThat(map.terrainAt(new TilePos(2, 0))).isEqualTo(FOREST);
         assertThat(map.baseTerrainAt(new TilePos(2, 0))).isEqualTo(GRASS);
         assertThat(map.terrainAt(new TilePos(1, 1)).isWater()).isTrue();
+    }
+
+    @Test
+    void tileHasIndependentGroundReliefAndCover() {
+        var grid = new DiamondGrid(4, 2, false);
+        TerrainDef hills = new TerrainDef("hills", TerrainAxis.RELIEF, "Hills", 2, false, 1, 0, 0, 50, Set.of());
+        byte none = WorldMap.NONE;
+        // Клетка (2,0) — лес на холмах на лугу; клетка (1,1) — голые холмы.
+        var map = new WorldMap(grid, List.of(GRASS, FOREST, hills), new byte[] {0, 0, 0, 0},
+                new byte[] {none, 2, 2, none}, new byte[] {none, 1, none, none}, new byte[4], Rivers.none(grid));
+
+        assertThat(map.groundAt(1)).isEqualTo(GRASS);
+        assertThat(map.reliefAt(1)).isEqualTo(hills);
+        assertThat(map.coverAt(1)).isEqualTo(FOREST);
+        assertThat(map.terrainAt(1)).isEqualTo(FOREST);
+        assertThat(map.terrainAt(2)).isEqualTo(hills);
+        assertThat(map.reliefAt(0)).isNull();
+        assertThat(map.coverIndex(0)).isEqualTo(WorldMap.NO_TYPE);
+        assertThat(map.moveCost(0)).isEqualTo(1);
+        assertThat(map.moveCost(1)).isEqualTo(2);
+        // Тип нельзя положить не на свою ось.
+        assertThatThrownBy(() -> new WorldMap(grid, List.of(GRASS, FOREST), new byte[] {0, 1, 0, 0},
+                new byte[] {none, none, none, none}, new byte[] {none, none, none, none}, new byte[4],
+                Rivers.none(grid))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
