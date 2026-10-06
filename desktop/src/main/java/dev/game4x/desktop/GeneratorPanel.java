@@ -113,6 +113,8 @@ final class GeneratorPanel implements Disposable {
     final Setting players = number("players", "Игроки", "Players", Integer.getInteger("s4x.players"), 6, 0, 16, 1);
 
     private final BitmapFont font;
+    /** Тот же шрифт мельче: для подписей в рамках Civ3. */
+    private final BitmapFont smallFont;
     private final boolean russian;
     private final GlyphLayout layout = new GlyphLayout();
     private String status = "";
@@ -120,6 +122,7 @@ final class GeneratorPanel implements Disposable {
 
     GeneratorPanel() {
         BitmapFont loaded = null;
+        BitmapFont small = null;
         for (String file : FONT_FILES) {
             if (Files.isRegularFile(Path.of(file))) {
                 FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.absolute(file));
@@ -127,6 +130,8 @@ final class GeneratorPanel implements Disposable {
                 parameter.size = 15;
                 parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + CYRILLIC;
                 loaded = generator.generateFont(parameter);
+                parameter.size = 12;
+                small = generator.generateFont(parameter);
                 generator.dispose();
                 break;
             }
@@ -134,6 +139,7 @@ final class GeneratorPanel implements Disposable {
         // Игра на английском (решение пользователя); русские подписи остались в коде выключенными.
         russian = false;
         font = loaded != null ? loaded : new BitmapFont();
+        smallFont = small != null ? small : new BitmapFont();
     }
 
     /**
@@ -246,6 +252,10 @@ final class GeneratorPanel implements Disposable {
         return font;
     }
 
+    BitmapFont smallFont() {
+        return smallFont;
+    }
+
     void showError(String reason) {
         status = reason;
         statusIsError = true;
@@ -348,5 +358,6 @@ final class GeneratorPanel implements Disposable {
     @Override
     public void dispose() {
         font.dispose();
+        smallFont.dispose();
     }
 }

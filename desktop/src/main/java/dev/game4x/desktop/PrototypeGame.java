@@ -155,7 +155,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         hud = new Hud(panel.font(), panel.isRussian());
         units = new Civ3UnitRenderer(civ3, iso);
         cityView = new CityView(civ3, iso);
-        cityScreen = new CityScreen(civ3, panel.font(), panel.isRussian());
+        cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont());
         civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
         panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
