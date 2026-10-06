@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3UnitArt;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.view.MapSnapshot;
 
@@ -148,7 +149,17 @@ final class Civ3UnitRenderer implements Disposable {
             String id = map.unitDef(unit).id();
             Integer icon = icons.get(id);
             Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
-            if (clip != null) {
+            // Рабочий за работой машет инструментом; остальные стоят, выбранный — переминается.
+            Job job = map.unitJob(unit);
+            Civ3UnitSprites.Clip working = job == null || clip == null ? null : sprites.clip(id, switch (job) {
+                case ROAD -> Civ3UnitArt.ROAD;
+                case MINE -> Civ3UnitArt.MINE;
+                case IRRIGATION -> Civ3UnitArt.IRRIGATE;
+            });
+            if (working != null) {
+                sprites.draw(batch, working, animator.facing(unit), seconds, true, cx, cy,
+                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+            } else if (clip != null) {
                 sprites.draw(batch, clip, animator.facing(unit), unit == selected ? seconds : 0, true, cx, cy,
                         playerColors[map.unitOwner(unit) % playerColors.length], 1);
             } else if (texture.isPresent() && icon != null && icon >= 0

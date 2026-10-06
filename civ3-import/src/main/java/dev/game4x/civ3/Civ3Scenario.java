@@ -3,6 +3,8 @@ package dev.game4x.civ3;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -14,6 +16,7 @@ import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.TileFeature;
 import dev.game4x.core.world.World;
@@ -60,6 +63,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     /** Шансы повышения после победы в тысячных, от низшего уровня; построенный юнит — «обычный», второй уровень. */
     private static final int[] PROMOTION_PERMILLE = {500, 250, 125};
     private static final int REGULAR_LEVEL = 1;
+    /** Зашито в игре, в файле нет: обычный рабочий вкладывает 2 базовых хода за ход; озеро — водоём до 20 клеток. */
+    private static final int WORKER_RATE = 2;
+    private static final int FRESH_WATER_MAX_TILES = 20;
+    private static final int DEFAULT_ROAD_MOVES = 3;
     /** Тип владельца города или юнита в файле: цивилизация (а не игрок сценария). */
     private static final long OWNER_CIVILIZATION = 2;
     /** Наука стандартной игры: на обычной карте единица цены технологии — 24 колбы, срок — от 4 до 50 ходов. */
@@ -143,6 +150,16 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             // Приказы, доступные юниту, — битовые флаги; «основать город» — второй бит девятого байта.
             if ((type.u8(172) & 0x02) != 0) {
                 tags.add(UnitRules.TAG_FOUNDS_CITY);
+            }
+            // Работы рабочих — биты приказов в том же байте: дорога, шахта, орошение.
+            if ((type.u8(172) & 0x04) != 0) {
+                tags.add(WorkRules.TAG_ROAD);
+            }
+            if ((type.u8(172) & 0x20) != 0) {
+                tags.add(WorkRules.TAG_MINE);
+            }
+            if ((type.u8(172) & 0x40) != 0) {
+                tags.add(WorkRules.TAG_IRRIGATION);
             }
             // Кому юнит доступен — биты 140..143 по номеру цивилизации (нулевая — варвары). Армии,
             // лидеры и короли в городах не строятся; у записи-копии для второй роли ИИ (поле 156)
@@ -347,12 +364,30 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 maxResearch = max;
             }
         }
+        // Работы рабочих: объём в базовых ходах и нужная технология; работу узнаём по её приказу.
+        String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        List<JobDef> jobs = new ArrayList<>();
+        for (BiqFile.Record work : biq.section("TFRM")) {
+            Job job = switch (work.string(80, 32).trim()) {
+                case "Build Road" -> Job.ROAD;
+                case "Build Mine" -> Job.MINE;
+                case "Irrigate" -> Job.IRRIGATION;
+                default -> null;
+            };
+            int tech = work.int32(68);
+            if (job != null) {
+                jobs.add(new JobDef(job, work.int32(64), tech >= 0 && tech < techIds.length ? techIds[tech] : null));
+            }
+        }
+        int roadMoves = rules.isEmpty() ? DEFAULT_ROAD_MOVES
+                : Math.max(1, rules.get(0).int32(100 + 4 * rules.get(0).int32(96) + 116));
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
                 CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
                 GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS,
                 riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN, experience,
                 Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
-                techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT);
+                techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
+                jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES);
     }
 
     /**
@@ -499,7 +534,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     r.int32(numbers + 12),
                     // Флаг «можно ли строить города» у воды не нужен: на воде их нет и так.
                     i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? Set.of(TerrainDef.TAG_WATER)
-                            : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of()));
+                            : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of(),
+                    // Прибавки от орошения, шахты и дороги; ноль — такую работу здесь не сделать.
+                    r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8)));
         }
         return result;
     }

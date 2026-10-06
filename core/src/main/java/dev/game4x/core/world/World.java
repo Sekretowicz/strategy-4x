@@ -4,6 +4,7 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.mapgen.Regions;
 import dev.game4x.core.util.Bits;
 
 import java.util.Arrays;
@@ -61,6 +62,14 @@ public final class World {
     private final short[] tileCity;
     /** Город, жители которого обрабатывают клетку, или {@link #NONE}. */
     private final short[] tileWorker;
+    /** Улучшения клетки: маска из {@code Job.bit()} — дорога, шахта, орошение. */
+    private final byte[] tileImprovements;
+    /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
+    private final byte[] tileJob;
+    /** Сколько работы в «базовых ходах рабочего» уже вложено в работу на клетке. */
+    private final short[] tileJobProgress;
+    /** Пресная вода — озёра: бит на клетку; от неё и от рек можно орошать. */
+    private final long[] freshWater;
 
     private int cityCount;
     private int[] cityTile = new int[16];
@@ -87,7 +96,9 @@ public final class World {
     private short[] unitHitPoints = new short[16];
     /** Уровень боевого опыта: номер в {@code rules.experience()}. */
     private byte[] unitLevel = new byte[16];
-    /** Сколько очков движения осталось у юнита в этом ходу. */
+    /** Работа, которой занят юнит: номер {@code Job} плюс один; ноль — свободен. */
+    private byte[] unitJob = new byte[16];
+    /** Сколько мелких очков движения осталось у юнита в этом ходу, см. {@link #moveScale()}. */
     private short[] unitMoves = new short[16];
     /** Следующий юнит на той же клетке или {@link #NONE}. */
     private int[] unitNext = new int[16];
@@ -157,6 +168,17 @@ public final class World {
         Arrays.fill(tileBorderCity, (short) NONE);
         Arrays.fill(tileCity, (short) NONE);
         Arrays.fill(tileWorker, (short) NONE);
+        this.tileImprovements = new byte[tiles];
+        this.tileJob = new byte[tiles];
+        this.tileJobProgress = new short[tiles];
+        this.freshWater = Bits.create(tiles);
+        Regions water = Regions.label(map.grid(), map::isWater);
+        for (int tile = 0; tile < tiles; tile++) {
+            int region = water.regionOf(tile);
+            if (region != Regions.NONE && water.sizeOf(region) <= rules.freshWaterMaxTiles()) {
+                Bits.set(freshWater, tile);
+            }
+        }
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
     }
@@ -296,6 +318,40 @@ public final class World {
         return tileWorker[tile];
     }
 
+    /** Улучшения клетки: маска из {@code Job.bit()}. */
+    public int tileImprovements(int tile) {
+        return tileImprovements[tile];
+    }
+
+    public void setTileImprovements(int tile, int mask) {
+        tileImprovements[tile] = (byte) mask;
+    }
+
+    /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
+    public int tileJob(int tile) {
+        return tileJob[tile];
+    }
+
+    /** Сколько работы уже вложено в работу на клетке. */
+    public int tileJobProgress(int tile) {
+        return tileJobProgress[tile];
+    }
+
+    public void setTileJob(int tile, int job, int progress) {
+        tileJob[tile] = (byte) job;
+        tileJobProgress[tile] = (short) progress;
+    }
+
+    /** Пресное ли озеро эта клетка. */
+    public boolean freshWater(int tile) {
+        return Bits.get(freshWater, tile);
+    }
+
+    /** Во сколько раз очки движения в мире мельче очков из описания юнита: шаг по дороге стоит одно мелкое. */
+    public int moveScale() {
+        return rules.roadMoveDivisor();
+    }
+
     // ---- Города
 
     public int cityCount() {
@@ -404,7 +460,19 @@ public final class World {
                 - rules.experience().get(rules.startExperience()).hitPoints());
     }
 
-    /** Сколько очков движения осталось у юнита в этом ходу. */
+    /** Работа, которой занят юнит: номер {@code Job} плюс один; ноль — свободен. */
+    public int unitJob(int unit) {
+        return unitJob[unit];
+    }
+
+    public void setUnitJob(int unit, int job) {
+        unitJob[unit] = (byte) job;
+    }
+
+    /**
+     * Сколько очков движения осталось у юнита в этом ходу — в мелких очках: одно очко из описания
+     * юнита равно {@link #moveScale()} мелким.
+     */
     public int unitMoves(int unit) {
         return unitMoves[unit];
     }
@@ -442,6 +510,7 @@ public final class World {
                 unitTile = Arrays.copyOf(unitTile, size);
                 unitHitPoints = Arrays.copyOf(unitHitPoints, size);
                 unitLevel = Arrays.copyOf(unitLevel, size);
+                unitJob = Arrays.copyOf(unitJob, size);
                 unitMoves = Arrays.copyOf(unitMoves, size);
                 unitNext = Arrays.copyOf(unitNext, size);
             }
@@ -452,7 +521,8 @@ public final class World {
         unitOwner[unit] = (byte) owner;
         unitLevel[unit] = (byte) rules.startExperience();
         unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
-        unitMoves[unit] = (short) def.moves();
+        unitMoves[unit] = (short) (def.moves() * moveScale());
+        unitJob[unit] = 0;
         link(unit, tile);
         return unit;
     }

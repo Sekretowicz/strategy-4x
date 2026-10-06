@@ -287,7 +287,7 @@ public final class CombatRules {
         if (retreated == Rounds.ATTACKER) {
             world.setUnitHitPoints(unit, attackerHp);
             world.setUnitHitPoints(defender, defenderHp);
-            world.setUnitMoves(unit, world.unitMoves(unit) - 1);
+            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
             return Attack.OK;
         }
         if (attackerHp > 0) {
@@ -301,7 +301,7 @@ public final class CombatRules {
             if (retreated == Rounds.NOBODY && promote(world, unit, random) && rounds != null) {
                 rounds.promoted = true;
             }
-            world.setUnitMoves(unit, world.unitMoves(unit) - 1);
+            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
             if (world.firstUnitAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
                 if (UnitRules.canCapture(world, unit, tile)) {
                     CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));

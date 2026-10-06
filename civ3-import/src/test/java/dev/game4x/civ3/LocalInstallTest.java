@@ -199,6 +199,18 @@ class LocalInstallTest {
         assertThat(gameRules.techRate()).isEqualTo(240);
         assertThat(gameRules.minResearchTurns()).isEqualTo(4);
         assertThat(gameRules.maxResearchTurns()).isEqualTo(50);
+        // Работы рабочих: дорога 6, орошение 8, шахта 12 базовых ходов; по дороге втрое быстрее.
+        assertThat(gameRules.job(dev.game4x.core.data.Job.ROAD).turns()).isEqualTo(6);
+        assertThat(gameRules.job(dev.game4x.core.data.Job.IRRIGATION).turns()).isEqualTo(8);
+        assertThat(gameRules.job(dev.game4x.core.data.Job.MINE).turns()).isEqualTo(12);
+        assertThat(gameRules.roadMoveDivisor()).isEqualTo(3);
+        var worker = Civ3Scenario.unitTypes(rules).stream().filter(u -> u.id().equals("worker")).findFirst().orElseThrow();
+        assertThat(worker.tags()).contains("work_road", "work_mine", "work_irrigation");
+        var terrain = Civ3Scenario.terrainTypes(rules);
+        var hills = terrain.stream().filter(t -> t.id().equals("hills")).findFirst().orElseThrow();
+        assertThat(hills.mineShields()).isEqualTo(2);
+        assertThat(hills.irrigationFood()).isZero();
+        assertThat(terrain.stream().filter(t -> t.id().equals("forest")).findFirst().orElseThrow().mineShields()).isZero();
     }
 
     @Test

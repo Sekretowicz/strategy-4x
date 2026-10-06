@@ -33,8 +33,16 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_DISBAND = 2;
     static final int COMMAND_FOUND_CITY = 3;
     static final int COMMAND_END_TURN = 4;
-    /** Где кнопка команды лежит в листе кнопок: столбец и строка. */
-    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}};
+    static final int COMMAND_ROAD = 5;
+    static final int COMMAND_MINE = 6;
+    static final int COMMAND_IRRIGATE = 7;
+    /** Что умеет выбранный юнит сверх обычного: биты для {@code abilities}. */
+    static final int CAN_FOUND_CITY = 1;
+    static final int CAN_ROAD = 2;
+    static final int CAN_MINE = 4;
+    static final int CAN_IRRIGATE = 8;
+    /** Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка. */
+    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {7, 1}, {0, 0}, {0, 2}, {3, 2}, {4, 2}};
 
     private static final int LEFT_W = 280;
     private static final int LEFT_H = 130;
@@ -171,22 +179,38 @@ final class Civ3Hud implements Disposable {
     }
 
     /** Команды, доступные сейчас, по порядку слева направо. */
-    private static int[] commands(boolean unitSelected, boolean canFoundCity) {
+    private static int[] commands(boolean unitSelected, int abilities) {
         if (!unitSelected) {
             return new int[0];
         }
-        return canFoundCity ? new int[] {COMMAND_FOUND_CITY, COMMAND_SKIP, COMMAND_WAIT, COMMAND_DISBAND}
-                : new int[] {COMMAND_SKIP, COMMAND_WAIT, COMMAND_DISBAND};
+        int[] shown = new int[7];
+        int count = 0;
+        if ((abilities & CAN_FOUND_CITY) != 0) {
+            shown[count++] = COMMAND_FOUND_CITY;
+        }
+        if ((abilities & CAN_ROAD) != 0) {
+            shown[count++] = COMMAND_ROAD;
+        }
+        if ((abilities & CAN_MINE) != 0) {
+            shown[count++] = COMMAND_MINE;
+        }
+        if ((abilities & CAN_IRRIGATE) != 0) {
+            shown[count++] = COMMAND_IRRIGATE;
+        }
+        shown[count++] = COMMAND_SKIP;
+        shown[count++] = COMMAND_WAIT;
+        shown[count++] = COMMAND_DISBAND;
+        return java.util.Arrays.copyOf(shown, count);
     }
 
     /** Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}. */
-    int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, boolean canFoundCity) {
+    int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, int abilities) {
         int y = screenHeight - yDown;
         float turnLeft = screenWidth - RIGHT_W + 4;
         if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H - 4 && y < RIGHT_H - 4) {
             return COMMAND_END_TURN;
         }
-        int[] shown = commands(unitSelected, canFoundCity);
+        int[] shown = commands(unitSelected, abilities);
         for (int slot = 0; slot < shown.length; slot++) {
             float left = commandLeft(slot, shown.length, screenWidth);
             if (x >= left && x < left + BUTTON && y >= BUTTONS_BOTTOM && y < BUTTONS_BOTTOM + BUTTON) {
@@ -224,6 +248,9 @@ final class Civ3Hud implements Disposable {
             case COMMAND_DISBAND -> russian ? "Распустить (D)" : "Disband (D)";
             case COMMAND_FOUND_CITY -> russian ? "Основать город (B)" : "Found city (B)";
             case COMMAND_END_TURN -> russian ? "Конец хода (Enter)" : "End turn (Enter)";
+            case COMMAND_ROAD -> "Build road (R)";
+            case COMMAND_MINE -> "Build mine (M)";
+            case COMMAND_IRRIGATE -> "Irrigate (I)";
             default -> "";
         };
     }
@@ -236,7 +263,7 @@ final class Civ3Hud implements Disposable {
      * @param blink        доля от 0 до 1 для мигания
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, OrthographicCamera camera,
-              String[] lines, int hover, int pressed, boolean unitSelected, boolean canFoundCity, boolean turnReady,
+              String[] lines, int hover, int pressed, boolean unitSelected, int abilities, boolean turnReady,
               float blink) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
@@ -264,7 +291,7 @@ final class Civ3Hud implements Disposable {
             font.setColor(INK);
             font.draw(batch, lines[i], rightX + 54, RIGHT_H - 26 - i * 19, RIGHT_W - 88, Align.left, false);
         }
-        int[] shown = commands(unitSelected, canFoundCity);
+        int[] shown = commands(unitSelected, abilities);
         for (int slot = 0; slot < shown.length; slot++) {
             int[] cell = COMMAND_CELL[shown[slot]];
             // Как в оригинале, у кнопки три листа: обычный, под курсором и нажатый.

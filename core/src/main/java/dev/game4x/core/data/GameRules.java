@@ -33,6 +33,10 @@ import java.util.List;
  * @param minResearchTurns    быстрее технологию не изучить, сколько бы науки ни было
  * @param maxResearchTurns    дольше технология не изучается, даже без науки вовсе
  * @param scienceRatePercent  какую долю торговли игрок по умолчанию отдаёт науке; остальное — казне
+ * @param jobs                работы рабочих; работы, которой здесь нет, в игре нет
+ * @param workerRate          сколько «базовых ходов» работы обычный рабочий вкладывает за ход
+ * @param roadMoveDivisor     во сколько раз шаг по дороге дешевле шага по ровной клетке; 1 — дороги не ускоряют
+ * @param freshWaterMaxTiles  водоём не больше стольких клеток — пресное озеро, от него можно орошать
  */
 public record GameRules(
         int foodPerCitizen,
@@ -59,8 +63,27 @@ public record GameRules(
         int techRate,
         int minResearchTurns,
         int maxResearchTurns,
-        int scienceRatePercent
+        int scienceRatePercent,
+        List<JobDef> jobs,
+        int workerRate,
+        int roadMoveDivisor,
+        int freshWaterMaxTiles
 ) {
+    /** Правила без работ рабочих и без дорог. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience, int techRate, int minResearchTurns, int maxResearchTurns,
+                     int scienceRatePercent) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
+                maxResearchTurns, scienceRatePercent, List.of(), 2, 1, 20);
+    }
+
     /** Правила с наукой по умолчанию: числа стандартной игры Civ3. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -96,8 +119,22 @@ public record GameRules(
                 growthFoodMetropolis, workRadius, 0, 0, 0, 0, 0);
     }
 
+    /** Числа работы или {@code null}, если такой работы в правилах нет. */
+    public JobDef job(Job job) {
+        for (JobDef def : jobs) {
+            if (def.job() == job) {
+                return def;
+            }
+        }
+        return null;
+    }
+
     public GameRules {
         experience = List.copyOf(experience);
+        jobs = List.copyOf(jobs);
+        if (roadMoveDivisor < 1 || workerRate < 1) {
+            throw new IllegalArgumentException("Worker rate and road divisor must be positive");
+        }
         if (!experience.isEmpty() && (startExperience < 0 || startExperience >= experience.size())) {
             throw new IllegalArgumentException("Unknown start experience level " + startExperience);
         }

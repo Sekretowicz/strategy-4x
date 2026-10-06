@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
@@ -114,19 +115,40 @@ public final class UnitRules {
             if (canCapture(world, unit, tile)) {
                 CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
             }
+            int cost = stepCost(world, unit, world.unitTile(unit), tile);
             world.setUnitTile(unit, tile);
-            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - stepCost(world, unit, tile)));
+            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
+            // Ушёл с клетки — работу на ней бросил.
+            world.setUnitJob(unit, 0);
         }
         return verdict;
     }
 
-    /** Сколько очков движения стоит юниту вход на клетку. Летающим и кораблям рельеф не важен. */
+    /** Сколько мелких очков движения стоит юниту шаг с клетки, где он стоит, на соседнюю. */
     public static int stepCost(World world, int unit, int tile) {
+        return stepCost(world, unit, world.unitTile(unit), tile);
+    }
+
+    /**
+     * Сколько мелких очков движения ({@link World#moveScale()} в одном обычном) стоит юниту шаг
+     * с клетки на соседнюю. Летающим и кораблям рельеф не важен. Сухопутному шаг по дороге — когда
+     * дорога или город есть на обеих клетках — стоит одно мелкое очко, каким бы ни был рельеф.
+     */
+    public static int stepCost(World world, int unit, int from, int tile) {
         UnitDef def = world.unitDef(unit);
+        int scale = world.moveScale();
         if (def.tags().contains(TAG_AIR) || def.tags().contains(TAG_SEA)) {
+            return scale;
+        }
+        if (scale > 1 && hasRoad(world, from) && hasRoad(world, tile)) {
             return 1;
         }
-        return world.map().moveCost(tile);
+        return world.map().moveCost(tile) * scale;
+    }
+
+    /** Клетка с дорогой; город — тоже дорога. */
+    private static boolean hasRoad(World world, int tile) {
+        return WorkRules.has(world, tile, Job.ROAD) || world.cityAt(tile) != World.NONE;
     }
 
     /**
@@ -150,7 +172,7 @@ public final class UnitRules {
 
     /** Кратчайший путь юнита до цели, включая клетку, где он стоит; пустой — пути нет. */
     public static int[] path(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK ? stepCost(world, unit, to)
+        MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK ? stepCost(world, unit, from, to)
                 : MoveCost.IMPASSABLE;
         return pathfinder.findPath(world.unitTile(unit), goal, cost, 1, scratch);
     }
@@ -214,23 +236,25 @@ public final class UnitRules {
         for (int player = 0; player < world.playerCount(); player++) {
             ResearchRules.endTurn(world, player);
         }
+        WorkRules.endTurn(world);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {
                 UnitDef def = world.unitDef(unit);
                 // Юнит, простоявший весь ход на месте, лечится.
                 int full = world.unitMaxHitPoints(unit);
-                if (world.unitMoves(unit) == def.moves() && world.unitHitPoints(unit) < full) {
+                if (world.unitMoves(unit) == def.moves() * world.moveScale() && world.unitHitPoints(unit) < full) {
                     world.setUnitHitPoints(unit,
                             Math.min(full, world.unitHitPoints(unit) + world.rules().healPerTurn()));
                 }
-                world.setUnitMoves(unit, def.moves());
+                world.setUnitMoves(unit, def.moves() * world.moveScale());
             }
         }
         world.advanceTurn();
     }
 
     /**
-     * Следующий после данного юнит игрока, которому в этом ходу ещё есть чем ходить.
+     * Следующий после данного юнит игрока, которому в этом ходу ещё есть чем ходить и который
+     * не занят работой.
      *
      * @param after юнит, с которого начинать перебор, или {@link World#NONE}
      * @return номер юнита или {@link World#NONE}, если все уже сходили
@@ -239,7 +263,8 @@ public final class UnitRules {
         int slots = world.unitSlots();
         for (int i = 1; i <= slots; i++) {
             int unit = Math.floorMod(after + i, Math.max(1, slots));
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitMoves(unit) > 0) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitMoves(unit) > 0
+                    && world.unitJob(unit) == 0) {
                 return unit;
             }
         }

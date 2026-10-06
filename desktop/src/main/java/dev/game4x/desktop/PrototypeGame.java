@@ -16,6 +16,7 @@ import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
@@ -23,6 +24,7 @@ import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -119,6 +121,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3OverlayRenderer> civ3Overlays = Optional.empty();
     private Optional<Civ3RiverRenderer> civ3Rivers = Optional.empty();
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
+    private Civ3ImprovementRenderer improvements;
     private Pathfinder.Scratch pathScratch;
     /** Кубики боя: на каждой карте начинают с одного и того же зерна ({@code s4x.combatseed}). */
     private SplittableRandom combatRandom = new SplittableRandom(1);
@@ -192,6 +195,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.isRussian() ? "Столица Город" : "Capital City");
         hud = new Hud(panel.font(), panel.isRussian());
         unitSprites = new Civ3UnitSprites(civ3);
+        improvements = new Civ3ImprovementRenderer(civ3, iso);
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
@@ -266,7 +270,22 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'U' -> openUnitMenu();
                 case 'L' -> openPlayerMenu();
                 case 'R' -> openResearchMenu();
+                case 'W' -> startJob(Job.ROAD);
+                case 'M' -> startJob(Job.MINE);
+                case 'I' -> startJob(Job.IRRIGATION);
                 default -> {
+                }
+            }
+        }
+        // s4x.improve=x,y:маска;... — улучшения клетки напрямую, для проверки отрисовки: 1 дорога, 2 шахта, 4 орошение.
+        for (String improve : System.getProperty("s4x.improve", "").split(";")) {
+            String[] parts = improve.trim().split(":");
+            if (parts.length == 2) {
+                String[] xy = parts[0].split(",");
+                int tile = grid.indexOf(Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
+                if (tile != GridTopology.NO_TILE) {
+                    world.setTileImprovements(tile, Integer.parseInt(parts[1].trim()));
+                    refresh();
                 }
             }
         }
@@ -297,6 +316,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         Integer selectAt = tileProperty("s4x.select");
         if (selectAt != null) {
             singleClick(selectAt);
+        }
+        // s4x.job=road|mine|irrigation — выбранный юнит берётся за работу.
+        String jobName = System.getProperty("s4x.job");
+        if (jobName != null) {
+            startJob(Job.valueOf(jobName.toUpperCase()));
         }
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
@@ -506,6 +530,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
         hovered = null;
         path = new int[0];
+        improvements.update(map);
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
         animator.reset(grid, mapWidthPixels(), mapHeightPixels(), rangedUnits);
     }
@@ -547,6 +572,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Берёт новый снимок мира после того, как правила его изменили. */
     private void refresh() {
         map = MapSnapshot.of(world);
+        improvements.update(map);
         cities.update(map);
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
         if (!world.unitExists(selectedUnit)) {
@@ -639,6 +665,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                     float shiftX = dx;
                     float shiftY = dy;
                     civ3Overlays.ifPresent(overlays -> overlays.draw(batch, camera, shiftX, shiftY));
+                }
+            }
+            // Улучшения клеток: орошение, дороги, шахты.
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    improvements.draw(batch, camera, dx, dy);
                 }
             }
             for (float dy : shiftsY) {
@@ -807,8 +839,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
-                    infoLines(tile), hoveredCommand, pressedCommand, unit,
-                    unit && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY),
+                    infoLines(tile), hoveredCommand, pressedCommand, unit, abilities(),
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
                     (float) (Math.sin(time * 6) + 1) / 2);
         }
@@ -869,6 +900,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) endTurn();
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.N)) selectNextUnit();
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) foundCityWithSelected();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) runCommand(Civ3Hud.COMMAND_ROAD);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) runCommand(Civ3Hud.COMMAND_MINE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.I)) runCommand(Civ3Hud.COMMAND_IRRIGATE);
         if (Gdx.input.isKeyJustPressed(Input.Keys.COMMA)) changeScienceRate(-10);
         if (Gdx.input.isKeyJustPressed(Input.Keys.PERIOD)) changeScienceRate(10);
         if (Gdx.input.isKeyJustPressed(Input.Keys.S)) runCommand(Civ3Hud.COMMAND_SKIP);
@@ -936,7 +970,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean civ3Panels = civ3Hud.available() && !overPanel && button == Hud.NO_BUTTON;
         boolean unitSelected = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
         hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
-                unitSelected, unitSelected && world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY));
+                unitSelected, abilities());
         boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
                 || civ3Hud.contains(mouseX, mouseY, width, height));
         if (leftJustDown) {
@@ -1064,6 +1098,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         switch (command) {
             case Civ3Hud.COMMAND_FOUND_CITY -> foundCityWithSelected();
             case Civ3Hud.COMMAND_WAIT -> selectNextUnit();
+            case Civ3Hud.COMMAND_ROAD -> startJob(Job.ROAD);
+            case Civ3Hud.COMMAND_MINE -> startJob(Job.MINE);
+            case Civ3Hud.COMMAND_IRRIGATE -> startJob(Job.IRRIGATION);
             case Civ3Hud.COMMAND_SKIP -> {
                 UnitRules.skipTurn(world, unit);
                 refresh();
@@ -1079,6 +1116,61 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
+    /** Что выбранный юнит умеет сверх обычного: биты {@code Civ3Hud.CAN_*} для кнопок команд. */
+    private int abilities() {
+        if (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit)) {
+            return 0;
+        }
+        var tags = world.unitDef(selectedUnit).tags();
+        return (tags.contains(UnitRules.TAG_FOUNDS_CITY) ? Civ3Hud.CAN_FOUND_CITY : 0)
+                | (tags.contains(WorkRules.TAG_ROAD) && world.rules().job(Job.ROAD) != null ? Civ3Hud.CAN_ROAD : 0)
+                | (tags.contains(WorkRules.TAG_MINE) && world.rules().job(Job.MINE) != null ? Civ3Hud.CAN_MINE : 0)
+                | (tags.contains(WorkRules.TAG_IRRIGATION) && world.rules().job(Job.IRRIGATION) != null
+                        ? Civ3Hud.CAN_IRRIGATE : 0);
+    }
+
+    /** Выбранный юнит берётся за работу на своей клетке; при отказе — объяснение. */
+    private void startJob(Job job) {
+        int unit = selectedUnit;
+        WorkRules.Work verdict = WorkRules.start(world, unit, job);
+        if (verdict != WorkRules.Work.OK) {
+            panel.showError(switch (verdict) {
+                case CANNOT -> "This unit cannot do that";
+                case NO_TECH -> "We do not know how to do that yet";
+                case NO_MOVES -> "The unit has no movement left";
+                case TERRAIN -> "That cannot be built on this terrain";
+                case DONE -> "It is already here";
+                case NO_WATER -> "No water nearby: irrigation needs a river, a lake or an irrigated tile next to it";
+                default -> "Nothing to do";
+            });
+            return;
+        }
+        sounds.play(unitSprites.sound(world.unitDef(unit).id(), switch (job) {
+            case ROAD -> Civ3UnitArt.ROAD;
+            case MINE -> Civ3UnitArt.MINE;
+            case IRRIGATION -> Civ3UnitArt.IRRIGATE;
+        }));
+        refresh();
+        panel.showNote(jobName(job) + ": " + WorkRules.turnsLeft(world, world.unitTile(unit)) + " turns");
+        selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+    }
+
+    private static String jobName(Job job) {
+        return switch (job) {
+            case ROAD -> "Building a road";
+            case MINE -> "Building a mine";
+            case IRRIGATION -> "Irrigating";
+        };
+    }
+
+    /** Очки движения для показа: в мире они мелкие, игроку — целые с дробью («1», «2/3», «1 1/3»). */
+    private String moves(int small) {
+        int scale = map.moveScale();
+        int whole = small / scale;
+        int rest = small % scale;
+        return rest == 0 ? Integer.toString(whole) : (whole > 0 ? whole + " " : "") + rest + "/" + scale;
+    }
+
     /** Строки для панели сведений Civ3: выбранный юнит или режим, клетка под курсором, ход и игрок. */
     private String[] infoLines(String tile) {
         boolean russian = panel.isRussian();
@@ -1088,11 +1180,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             String level = map.unitLevelName(selectedUnit);
             lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id()) + "  "
                     + def.attack() + "." + def.defense() + "." + def.moves());
-            lines.add("Moves " + map.unitMoves(selectedUnit) + "/" + def.moves() + "   HP "
+            lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + "   HP "
                     + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit));
             // Над соседним врагом — шансы нападения, иначе рельеф под юнитом.
             double chance = hovered == null ? -1 : CombatRules.winChance(world, selectedUnit, grid.indexOf(hovered));
+            Job job = map.unitJob(selectedUnit);
             lines.add(chance >= 0 ? "Attack: " + Math.round(100 * chance) + "% to win"
+                    : job != null ? jobName(job) + " (" + WorkRules.turnsLeft(world, map.unitTile(selectedUnit)) + ")"
                     : map.terrainAt(map.unitTile(selectedUnit)).name());
         } else {
             lines.add(switch (mode) {
@@ -1747,6 +1841,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         cities.dispose();
         units.dispose();
         unitSprites.dispose();
+        improvements.dispose();
         sounds.dispose();
         cityView.dispose();
         cityScreen.dispose();

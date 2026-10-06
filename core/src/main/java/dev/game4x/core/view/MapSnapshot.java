@@ -1,5 +1,6 @@
 package dev.game4x.core.view;
 
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainDef;
@@ -35,6 +36,10 @@ public final class MapSnapshot {
     private final byte[] tileOwner;
     private final short[] tileCity;
     private final short[] tileWorker;
+    /** По два байта на клетку: маска улучшений и идущая работа (номер {@code Job} плюс один). */
+    private final byte[] tileWorks;
+    private final byte[] unitJob;
+    private final int moveScale;
     private final int[] cityTile;
     private final byte[] cityOwner;
     private final short[] cityPopulation;
@@ -138,6 +143,16 @@ public final class MapSnapshot {
         this.tileOwner = new byte[tiles];
         this.tileCity = new short[tiles];
         this.tileWorker = new short[tiles];
+        this.tileWorks = new byte[world == null ? 0 : tiles * 2];
+        this.unitJob = new byte[units];
+        this.moveScale = world == null ? 1 : world.moveScale();
+        for (int tile = 0; tile < tiles && world != null; tile++) {
+            tileWorks[tile * 2] = (byte) world.tileImprovements(tile);
+            tileWorks[tile * 2 + 1] = (byte) world.tileJob(tile);
+        }
+        for (int unit = 0; unit < units; unit++) {
+            unitJob[unit] = (byte) (world.unitExists(unit) ? world.unitJob(unit) : 0);
+        }
         this.cityTile = new int[cities];
         this.cityOwner = new byte[cities];
         this.cityPopulation = new short[cities];
@@ -238,6 +253,26 @@ public final class MapSnapshot {
 
     public int unitTile(int unit) {
         return unitTile[unit];
+    }
+
+    /** Работа, которой занят юнит, или {@code null}, если он свободен. */
+    public Job unitJob(int unit) {
+        return unitJob[unit] == 0 ? null : Job.values()[unitJob[unit] - 1];
+    }
+
+    /** Есть ли на клетке улучшение. */
+    public boolean hasImprovement(int tile, Job job) {
+        return tileWorks.length > 0 && (tileWorks[tile * 2] & job.bit()) != 0;
+    }
+
+    /** Работа, которая идёт на клетке, или {@code null}. */
+    public Job tileJob(int tile) {
+        return tileWorks.length == 0 || tileWorks[tile * 2 + 1] == 0 ? null : Job.values()[tileWorks[tile * 2 + 1] - 1];
+    }
+
+    /** Во сколько раз очки из {@link #unitMoves} мельче очков движения из описания юнита. */
+    public int moveScale() {
+        return moveScale;
     }
 
     public int unitMaxHitPoints(int unit) {

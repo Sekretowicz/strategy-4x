@@ -2,6 +2,7 @@ package dev.game4x.core.rules;
 
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
@@ -511,7 +512,8 @@ public final class CityRules {
         }
         WorldMap map = world.map();
         ResourceDef resource = map.resourceAt(tile);
-        return yieldTerrain(map, tile).food() + (resource == null ? 0 : resource.food());
+        return yieldTerrain(map, tile).food() + (resource == null ? 0 : resource.food())
+                + (WorkRules.has(world, tile, Job.IRRIGATION) ? WorkRules.bonus(world, tile, Job.IRRIGATION) : 0);
     }
 
     /** Щиты клетки за ход. Под городом рельеф не важен, но ресурс и размер города прибавляют. */
@@ -523,7 +525,8 @@ public final class CityRules {
         if (city != World.NONE) {
             return world.rules().cityCenterShields() + sizeLevel(world, city) + bonus;
         }
-        return yieldTerrain(map, tile).shields() + bonus;
+        return yieldTerrain(map, tile).shields() + bonus
+                + (WorkRules.has(world, tile, Job.MINE) ? WorkRules.bonus(world, tile, Job.MINE) : 0);
     }
 
     /** Торговля клетки за ход. Река прибавляет; под столицей — не меньше столичной. */
@@ -538,7 +541,8 @@ public final class CityRules {
             int regular = rules.cityCenterCommerce() + sizeLevel(world, city) + bonus;
             return world.isCapital(city) ? Math.max(regular, rules.capitalCommerce()) : regular;
         }
-        return yieldTerrain(map, tile).commerce() + bonus;
+        return yieldTerrain(map, tile).commerce() + bonus
+                + (WorkRules.has(world, tile, Job.ROAD) ? WorkRules.bonus(world, tile, Job.ROAD) : 0);
     }
 
     // ---- Урожай города

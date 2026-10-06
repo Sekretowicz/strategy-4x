@@ -10,6 +10,9 @@ import java.util.Set;
  * @param moveCost            стоимость входа на клетку
  * @param defenseBonusPercent бонус защиты в процентах (складывается с остальными)
  * @param tags                например {@link #TAG_WATER}; по тегам работают условия эффектов
+ * @param irrigationFood      сколько еды прибавляет орошение; 0 — орошать нельзя
+ * @param mineShields         сколько щитов прибавляет шахта; 0 — шахту не построить
+ * @param roadCommerce        сколько торговли прибавляет дорога; 0 — дорогу не проложить
  */
 public record TerrainDef(
         String id,
@@ -21,8 +24,17 @@ public record TerrainDef(
         int shields,
         int commerce,
         int defenseBonusPercent,
-        Set<String> tags
+        Set<String> tags,
+        int irrigationFood,
+        int mineShields,
+        int roadCommerce
 ) {
+    /** Рельеф, на котором рабочим делать нечего. */
+    public TerrainDef(String id, TerrainAxis axis, String name, int moveCost, boolean impassable, int food,
+                      int shields, int commerce, int defenseBonusPercent, Set<String> tags) {
+        this(id, axis, name, moveCost, impassable, food, shields, commerce, defenseBonusPercent, tags, 0, 0, 0);
+    }
+
     public static final String TAG_WATER = "water";
     /** На таком рельефе нельзя основать город (в Civ3 — горы и вулканы). */
     public static final String TAG_NO_CITIES = "no_cities";

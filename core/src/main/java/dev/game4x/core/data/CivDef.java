@@ -18,6 +18,8 @@ public record CivDef(String id, String name, String adjective, String leader, Se
 
     /** Воинственные: юниты вдвое чаще поднимаются в опыте. */
     public static final String MILITARISTIC = "militaristic";
+    /** Трудолюбивые: рабочие работают в полтора раза быстрее. */
+    public static final String INDUSTRIOUS = "industrious";
 
     public CivDef {
         if (id == null || id.isBlank()) {
