@@ -39,7 +39,7 @@ final class GeneratedMap {
         this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
         this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
-        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 2));
+        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2));
     }
 
     /** Числа правил, по которым на карте основываются города. */

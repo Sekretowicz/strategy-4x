@@ -37,7 +37,7 @@ class CityRulesTest {
             new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 2, 0, 0, 0, Set.of("grassland")),
             new ResourceDef("gold", "Gold", ResourceDef.Kind.BONUS, 0, 1, 4, 0, Set.of("hills")));
     /** Правила Civ3: посёлок до 6, город до 12, города не вплотную, территория на шаг, работа на два. */
-    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 2);
+    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2);
 
     private final DiamondGrid grid = new DiamondGrid(40, 40, false);
     private final byte[] ground = new byte[grid.tileCount()];
@@ -90,7 +90,7 @@ class CityRulesTest {
     @Test
     void foreignTerritoryIsClosedForSettling() {
         // Территория шире запрета на соседство: клетка в двух шагах уже чужая.
-        World world = world(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 2, 2));
+        World world = world(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 2, 20, 40, 60, 2));
         CityRules.found(world, 0, at(20, 20), "First");
 
         assertThat(CityRules.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.FOREIGN_TERRITORY);

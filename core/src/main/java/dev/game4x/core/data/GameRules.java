@@ -14,6 +14,9 @@ package dev.game4x.core.data;
  * @param capitalCommerce     торговля клетки под столицей, если она больше обычной
  * @param riverCommerce       прибавка торговли клетке, вдоль которой течёт река
  * @param borderRadius        на сколько шагов от нового города простирается его территория
+ * @param growthFoodTown      сколько еды нужно накопить посёлку, чтобы вырасти на одного жителя
+ * @param growthFoodCity      то же для города
+ * @param growthFoodMetropolis то же для мегаполиса
  * @param workRadius          на сколько шагов от города лежат клетки, которые он может обрабатывать
  *                            (без дальних угловых — «толстый крест»)
  */
@@ -28,6 +31,9 @@ public record GameRules(
         int capitalCommerce,
         int riverCommerce,
         int borderRadius,
+        int growthFoodTown,
+        int growthFoodCity,
+        int growthFoodMetropolis,
         int workRadius
 ) {
     public GameRules {

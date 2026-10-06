@@ -188,6 +188,101 @@ public final class CityRules {
         }
     }
 
+    /** Сколько жителей города сейчас обрабатывают клетки. */
+    public static int workingCitizens(World world, int city) {
+        int[] area = new int[MAX_WORK_AREA];
+        int count = workArea(world, world.cityTile(city), area);
+        int working = 0;
+        for (int i = 0; i < count; i++) {
+            working += world.tileWorker(area[i]) == city ? 1 : 0;
+        }
+        return working;
+    }
+
+    /**
+     * Игрок сам ставит жителя на клетку или снимает его: клетка, которую город обрабатывал,
+     * освобождается; свободную клетку занимает незанятый житель, если такой есть.
+     *
+     * @return изменилось ли что-нибудь: {@code false}, если клетку обрабатывать нельзя или свободных
+     *         жителей нет
+     */
+    public static boolean toggleWorker(World world, int city, int tile) {
+        if (world.tileWorker(tile) == city) {
+            world.setTileWorker(tile, World.NONE);
+            return true;
+        }
+        int[] area = new int[MAX_WORK_AREA];
+        int count = workArea(world, world.cityTile(city), area);
+        boolean inArea = false;
+        for (int i = 0; i < count; i++) {
+            inArea |= area[i] == tile;
+        }
+        if (!inArea || !canWork(world, city, tile)
+                || workingCitizens(world, city) >= world.cityPopulation(city)) {
+            return false;
+        }
+        world.setTileWorker(tile, city);
+        return true;
+    }
+
+    /** Сколько еды нужно накопить городу такого размера, чтобы вырасти на одного жителя. */
+    public static int growthFood(World world, int city) {
+        GameRules rules = world.rules();
+        return switch (sizeLevel(world, city)) {
+            case 0 -> rules.growthFoodTown();
+            case 1 -> rules.growthFoodCity();
+            default -> rules.growthFoodMetropolis();
+        };
+    }
+
+    /**
+     * Конец хода для города: излишек еды копится, и при полном запасе город вырастает на жителя;
+     * при нехватке запас тает, а когда он пуст — город теряет жителя (последнего не теряет).
+     */
+    public static void endTurn(World world, int city) {
+        int stock = world.cityFoodStock(city) + cityFoodSurplus(world, city);
+        if (stock >= growthFood(world, city)) {
+            world.setCityPopulation(city, world.cityPopulation(city) + 1);
+            world.setCityFoodStock(city, 0);
+            // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем.
+            placeIdleCitizen(world, city);
+        } else if (stock < 0) {
+            world.setCityFoodStock(city, 0);
+            if (world.cityPopulation(city) > 1) {
+                world.setCityPopulation(city, world.cityPopulation(city) - 1);
+                assignWorkers(world, city);
+            }
+        } else {
+            world.setCityFoodStock(city, stock);
+        }
+    }
+
+    /** Ставит одного незанятого жителя на лучшую свободную клетку, если такие есть. */
+    private static void placeIdleCitizen(World world, int city) {
+        if (workingCitizens(world, city) >= world.cityPopulation(city)) {
+            return;
+        }
+        int[] area = new int[MAX_WORK_AREA];
+        int count = workArea(world, world.cityTile(city), area);
+        int best = GridTopology.NO_TILE;
+        int bestScore = -1;
+        for (int i = 0; i < count; i++) {
+            int tile = area[i];
+            if (!canWork(world, city, tile) || world.tileWorker(tile) == city) {
+                continue;
+            }
+            int score = FOOD_WEIGHT * food(world, tile) + SHIELDS_WEIGHT * shields(world, tile)
+                    + COMMERCE_WEIGHT * commerce(world, tile);
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        if (best != GridTopology.NO_TILE) {
+            world.setTileWorker(best, city);
+        }
+    }
+
     // ---- Урожай клетки
 
     /**

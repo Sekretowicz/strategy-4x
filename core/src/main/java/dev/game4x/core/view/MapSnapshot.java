@@ -2,6 +2,7 @@ package dev.game4x.core.view;
 
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
@@ -41,12 +42,44 @@ public final class MapSnapshot {
     private final String[] cityName;
     private final long[] cityCapital;
     private final int playerCount;
+    private final int turn;
+    private final List<UnitDef> unitTypes;
+    /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
+    private final short[] unitType;
+    private final byte[] unitOwner;
+    private final int[] unitTile;
+    private final short[] unitHitPoints;
+    private final short[] unitMoves;
+    private final int[] unitNext;
+    private final int[] tileFirstUnit;
 
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
         int tiles = map.grid().tileCount();
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
+        this.turn = world == null ? 0 : world.turn();
+        this.unitTypes = world == null ? List.of() : world.unitTypes();
+        int units = world == null ? 0 : world.unitSlots();
+        this.unitType = new short[units];
+        this.unitOwner = new byte[units];
+        this.unitTile = new int[units];
+        this.unitHitPoints = new short[units];
+        this.unitMoves = new short[units];
+        this.unitNext = new int[units];
+        this.tileFirstUnit = new int[map.grid().tileCount()];
+        for (int unit = 0; unit < units; unit++) {
+            boolean exists = world.unitExists(unit);
+            unitType[unit] = (short) (exists ? world.unitTypeIndex(unit) : NONE);
+            unitOwner[unit] = (byte) (exists ? world.unitOwner(unit) : NONE);
+            unitTile[unit] = exists ? world.unitTile(unit) : NONE;
+            unitHitPoints[unit] = (short) (exists ? world.unitHitPoints(unit) : 0);
+            unitMoves[unit] = (short) (exists ? world.unitMoves(unit) : 0);
+            unitNext[unit] = exists ? world.nextUnit(unit) : NONE;
+        }
+        for (int tile = 0; tile < tileFirstUnit.length; tile++) {
+            tileFirstUnit[tile] = world == null ? NONE : world.firstUnitAt(tile);
+        }
         this.tileOwner = new byte[tiles];
         this.tileCity = new short[tiles];
         this.tileWorker = new short[tiles];
@@ -89,6 +122,57 @@ public final class MapSnapshot {
      */
     public static MapSnapshot of(World world) {
         return new MapSnapshot(world.map(), world);
+    }
+
+    // ---- Ход и юниты
+
+    /** Номер хода, с единицы; 0 у снимка одной карты. */
+    public int turn() {
+        return turn;
+    }
+
+    /** Типы юнитов партии; юниты ссылаются на них номером. */
+    public List<UnitDef> unitTypes() {
+        return unitTypes;
+    }
+
+    /** Верхняя граница номеров юнитов; среди них бывают свободные, см. {@link #unitExists}. */
+    public int unitSlots() {
+        return unitType.length;
+    }
+
+    public boolean unitExists(int unit) {
+        return unit >= 0 && unit < unitType.length && unitType[unit] != NONE;
+    }
+
+    public UnitDef unitDef(int unit) {
+        return unitTypes.get(unitType[unit]);
+    }
+
+    public int unitOwner(int unit) {
+        return unitOwner[unit];
+    }
+
+    public int unitTile(int unit) {
+        return unitTile[unit];
+    }
+
+    public int unitHitPoints(int unit) {
+        return unitHitPoints[unit];
+    }
+
+    /** Сколько очков движения осталось у юнита в этом ходу. */
+    public int unitMoves(int unit) {
+        return unitMoves[unit];
+    }
+
+    /** Первый юнит на клетке или {@link #NONE}; остальные — по {@link #nextUnit}. */
+    public int firstUnitAt(int tile) {
+        return tileFirstUnit[tile];
+    }
+
+    public int nextUnit(int unit) {
+        return unitNext[unit];
     }
 
     // ---- Города и территория

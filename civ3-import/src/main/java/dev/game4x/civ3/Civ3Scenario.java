@@ -4,11 +4,13 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.TileFeature;
 import dev.game4x.core.world.World;
@@ -29,15 +31,20 @@ import java.util.TreeSet;
  * остаётся в этом модуле; наружу выходят только типы ядра.
  *
  * <p>Пока импортируются типы рельефа, ресурсы, числа правил, карта (рельеф, признаки клеток,
- * реки, ресурсы, стартовые позиции) и города с их владельцами. Улучшения, постройки и юниты
- * в файле есть, но в {@code core} их ещё некуда положить — они пропускаются.
+ * реки, ресурсы, стартовые позиции), типы юнитов, города и юниты с их владельцами. Улучшения
+ * и постройки в файле есть, но в {@code core} их ещё некуда положить — они пропускаются.
  *
  * @param title         название сценария; пустое, если автор его не задал
  * @param world         карта и расставленные автором города
  * @param resourceIcons номер картинки в листе {@code resources.pcx} для id каждого ресурса:
  *                      знание о графике, которому в {@code core} не место
+ * @param unitIcons     номер картинки в листе {@code units_32.pcx} для id каждого типа юнита
  */
-public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons) {
+public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
+                           Map<String, Integer> unitIcons) {
+
+    /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
+    private static final int REGULAR_HIT_POINTS = 3;
 
     /**
      * Числа правил, которые в Civ3 зашиты в саму игру, а не записаны в файл: города не вплотную,
@@ -52,6 +59,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int RIVER_COMMERCE = 1;
     private static final int BORDER_RADIUS = 1;
     private static final int WORK_RADIUS = 2;
+    /** Ёмкость «амбара» по размеру города: столько еды нужно накопить, чтобы вырасти. */
+    private static final int GROWTH_FOOD_TOWN = 20;
+    private static final int GROWTH_FOOD_CITY = 40;
+    private static final int GROWTH_FOOD_METROPOLIS = 60;
     /** Значения стандартных правил на случай файла без секции RULE. */
     private static final int DEFAULT_FOOD_PER_CITIZEN = 2;
     private static final int DEFAULT_TOWN_MAX_SIZE = 6;
@@ -81,7 +92,49 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
-        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq)), resourceIcons(biq));
+        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq)),
+                resourceIcons(biq), unitIcons(biq));
+    }
+
+    /**
+     * Типы юнитов из правил файла. Берётся то, что уже понимает {@code core}: цена, атака, защита,
+     * ход, род войск (суша, море, воздух) и умение основать город.
+     */
+    public static List<UnitDef> unitTypes(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        String[] ids = ids(types, 4, 32, "unit_");
+        List<UnitDef> result = new ArrayList<>(types.size());
+        for (int i = 0; i < types.size(); i++) {
+            BiqFile.Record type = types.get(i);
+            Set<String> tags = new TreeSet<>();
+            switch (type.int32(152)) {
+                case 1 -> tags.add(UnitRules.TAG_SEA);
+                case 2 -> tags.add(UnitRules.TAG_AIR);
+                default -> {
+                }
+            }
+            // Приказы, доступные юниту, — битовые флаги; «основать город» — второй бит девятого байта.
+            if ((type.u8(172) & 0x02) != 0) {
+                tags.add(UnitRules.TAG_FOUNDS_CITY);
+            }
+            int upgrade = type.int32(116);
+            result.add(new UnitDef(ids[i], type.int32(80), type.int32(92), type.int32(84),
+                    type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
+                    upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
+                    List.of()));
+        }
+        return result;
+    }
+
+    /** Номер картинки типа юнита в листе {@code units_32.pcx} по id типа. */
+    public static Map<String, Integer> unitIcons(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        String[] ids = ids(types, 4, 32, "unit_");
+        Map<String, Integer> icons = new TreeMap<>();
+        for (int i = 0; i < types.size(); i++) {
+            icons.put(ids[i], types.get(i).int32(88));
+        }
+        return icons;
     }
 
     /** Числа правил: что записано в файле — оттуда, остальное — как зашито в Civ3. */
@@ -100,42 +153,58 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
                 CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
-                WORK_RADIUS);
+                GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS);
     }
 
     /**
-     * Мир сценария: города стоят там, где их поставил автор, без проверки правил основания.
-     * Игроков в {@code core} ещё нет, поэтому владельцы городов просто нумеруются в порядке
-     * первого упоминания; игроков не меньше, чем стартовых позиций.
+     * Мир сценария: города и юниты стоят там, где их поставил автор, без проверки правил.
+     * Игроков в {@code core} ещё нет, поэтому владельцы просто нумеруются в порядке первого
+     * упоминания; игроков не меньше, чем стартовых позиций.
      */
-    private static World world(BiqFile biq, WorldMap map, GameRules rules) {
+    private static World world(BiqFile biq, WorldMap map, GameRules rules, List<UnitDef> unitTypes) {
         List<BiqFile.Record> cities = biq.section("CITY");
-        int[] tile = new int[cities.size()];
-        int[] owner = new int[cities.size()];
+        List<BiqFile.Record> units = biq.section("UNIT");
         List<Long> owners = new ArrayList<>();
+        int[] cityOwner = new int[cities.size()];
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
             // После списка построек переменной длины: культура, владелец, размер, координаты.
             int tail = 34 + 4 * city.int32(30);
-            tile[i] = map.grid().indexOf(city.int32(tail + 12), city.int32(tail + 16));
-            // Владелец — номер цивилизации или игрока, смотря по типу владельца.
-            long key = (long) city.int32(26) << 32 | city.int32(tail + 4) & 0xFFFFFFFFL;
-            if (!owners.contains(key)) {
-                owners.add(key);
-            }
-            owner[i] = owners.indexOf(key);
+            cityOwner[i] = ownerIndex(owners, city.int32(26), city.int32(tail + 4));
         }
-        World world = new World(map, rules, Math.max(owners.size(), map.startCount()));
+        int[] unitOwner = new int[units.size()];
+        for (int i = 0; i < units.size(); i++) {
+            unitOwner[i] = ownerIndex(owners, units.get(i).int32(32), units.get(i).int32(40));
+        }
+        World world = new World(map, rules, unitTypes, Math.max(owners.size(), map.startCount()));
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
-            if (tile[i] == GridTopology.NO_TILE || world.cityAt(tile[i]) != World.NONE) {
+            int tail = 34 + 4 * city.int32(30);
+            int tile = map.grid().indexOf(city.int32(tail + 12), city.int32(tail + 16));
+            if (tile == GridTopology.NO_TILE || world.cityAt(tile) != World.NONE) {
                 continue;
             }
-            int tail = 34 + 4 * city.int32(30);
-            CityRules.place(world, owner[i], tile[i], Math.max(1, city.int32(tail + 8)),
+            CityRules.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
                     city.string(2, 24), city.u8(1) != 0);
         }
+        for (int i = 0; i < units.size(); i++) {
+            BiqFile.Record unit = units.get(i);
+            int type = unit.int32(44);
+            int tile = map.grid().indexOf(unit.int32(52), unit.int32(56));
+            if (tile != GridTopology.NO_TILE && type >= 0 && type < unitTypes.size()) {
+                world.addUnit(type, unitOwner[i], tile);
+            }
+        }
         return world;
+    }
+
+    /** Номер игрока для владельца из файла: тип владельца (цивилизация или игрок) и его номер там. */
+    private static int ownerIndex(List<Long> owners, int ownerType, int owner) {
+        long key = (long) ownerType << 32 | owner & 0xFFFFFFFFL;
+        if (!owners.contains(key)) {
+            owners.add(key);
+        }
+        return owners.indexOf(key);
     }
 
     /**
@@ -145,7 +214,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     public static List<ResourceDef> resourceTypes(BiqFile biq) {
         List<BiqFile.Record> goods = biq.section("GOOD");
         List<BiqFile.Record> terrains = biq.section("TERR");
-        String[] ids = resourceIds(goods);
+        String[] ids = ids(goods, 0, 24, "resource_");
         List<ResourceDef> result = new ArrayList<>(goods.size());
         for (int r = 0; r < goods.size(); r++) {
             BiqFile.Record good = goods.get(r);
@@ -170,7 +239,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     /** Номер картинки ресурса в листе {@code resources.pcx} по id ресурса. */
     public static Map<String, Integer> resourceIcons(BiqFile biq) {
         List<BiqFile.Record> goods = biq.section("GOOD");
-        String[] ids = resourceIds(goods);
+        String[] ids = ids(goods, 0, 24, "resource_");
         Map<String, Integer> icons = new TreeMap<>();
         for (int r = 0; r < goods.size(); r++) {
             icons.put(ids[r], goods.get(r).int32(68));
@@ -178,14 +247,18 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return icons;
     }
 
-    /** id ресурсов — из их имён: в файле своих id нет. Одинаковые имена различаются номером. */
-    private static String[] resourceIds(List<BiqFile.Record> goods) {
-        String[] ids = new String[goods.size()];
+    /**
+     * id записей — из их имён: в файле своих id нет. Одинаковые или пустые имена получают id
+     * из приставки и номера.
+     */
+    private static String[] ids(List<BiqFile.Record> records, int nameOffset, int nameLength, String prefix) {
+        String[] ids = new String[records.size()];
         Set<String> used = new TreeSet<>();
         for (int r = 0; r < ids.length; r++) {
-            String id = goods.get(r).string(0, 24).trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+            String id = records.get(r).string(nameOffset, nameLength).trim().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^a-z0-9]+", "_");
             if (id.isEmpty() || id.equals("_") || !used.add(id)) {
-                id = "resource_" + r;
+                id = prefix + r;
                 used.add(id);
             }
             ids[r] = id;

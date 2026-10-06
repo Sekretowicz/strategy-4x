@@ -1,16 +1,20 @@
 package dev.game4x.core.world;
 
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.UnitDef;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
- * Изменяемое состояние партии поверх неизменяемой карты: города и территория. Юнитов, ходов
- * и казны пока нет.
+ * Изменяемое состояние партии поверх неизменяемой карты: города, территория, юниты и номер хода.
+ * Казны, построек и дипломатии пока нет.
  *
  * <p>Всё — параллельные массивы. Города нумеруются с нуля в порядке основания; данные города
  * лежат по его номеру. Данные клетки (чья территория, какой город на ней стоит и какой её
- * обрабатывает) — по номеру клетки.
+ * обрабатывает) — по номеру клетки. Юниты тоже лежат по номеру; номер погибшего юнита
+ * освобождается и позже достаётся новому. Юниты одной клетки связаны в список: у клетки —
+ * первый юнит, у юнита — следующий.
  *
  * <p>Менять состояние можно только через правила ({@code core.rules}) и только последовательно;
  * клиент читает его через {@code core.view.MapSnapshot}.
@@ -24,7 +28,9 @@ public final class World {
 
     private final WorldMap map;
     private final GameRules rules;
+    private final List<UnitDef> unitTypes;
     private final int playerCount;
+    private int turn = 1;
 
     /** Игрок, которому принадлежит клетка, или {@link #NONE}. */
     private final byte[] tileOwner;
@@ -42,13 +48,41 @@ public final class World {
     private String[] cityName = new String[16];
     /** Столица ли город: бит на город. */
     private long[] cityCapital = new long[1];
+    /** Еда, накопленная городом на рост. */
+    private int[] cityFoodStock = new int[16];
+
+    /** Первый юнит на клетке или {@link #NONE}. */
+    private final int[] tileFirstUnit;
+    /** Сколько номеров юнитов занято или было занято: данные юнитов лежат в {@code [0, unitSlots)}. */
+    private int unitSlots;
+    /** Тип юнита — номер в {@link #unitTypes}; {@link #NONE} — номер свободен. */
+    private short[] unitType = new short[16];
+    private byte[] unitOwner = new byte[16];
+    private int[] unitTile = new int[16];
+    private short[] unitHitPoints = new short[16];
+    /** Сколько очков движения осталось у юнита в этом ходу. */
+    private short[] unitMoves = new short[16];
+    /** Следующий юнит на той же клетке или {@link #NONE}. */
+    private int[] unitNext = new int[16];
+    /** Свободные номера юнитов: стек. */
+    private int[] freeUnits = new int[16];
+    private int freeUnitCount;
 
     public World(WorldMap map, GameRules rules, int playerCount) {
+        this(map, rules, List.of(), playerCount);
+    }
+
+    /** @param unitTypes типы юнитов партии; юниты ссылаются на них номером в этом списке */
+    public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, int playerCount) {
         if (playerCount < 0 || playerCount > MAX_PLAYERS) {
             throw new IllegalArgumentException("Player count must be in 0.." + MAX_PLAYERS + ", got " + playerCount);
         }
+        if (unitTypes.size() > Short.MAX_VALUE) {
+            throw new IllegalArgumentException("Too many unit types");
+        }
         this.map = map;
         this.rules = rules;
+        this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
         int tiles = map.grid().tileCount();
         this.tileOwner = new byte[tiles];
@@ -59,6 +93,21 @@ public final class World {
         Arrays.fill(tileBorderCity, (short) NONE);
         Arrays.fill(tileCity, (short) NONE);
         Arrays.fill(tileWorker, (short) NONE);
+        this.tileFirstUnit = new int[tiles];
+        Arrays.fill(tileFirstUnit, NONE);
+    }
+
+    public List<UnitDef> unitTypes() {
+        return unitTypes;
+    }
+
+    /** Номер текущего хода, с единицы. */
+    public int turn() {
+        return turn;
+    }
+
+    public void advanceTurn() {
+        turn++;
     }
 
     public WorldMap map() {
@@ -121,6 +170,146 @@ public final class World {
         return (cityCapital[city >>> 6] & 1L << city) != 0;
     }
 
+    /** Еда, накопленная городом на рост. */
+    public int cityFoodStock(int city) {
+        return cityFoodStock[city];
+    }
+
+    public void setCityFoodStock(int city, int food) {
+        cityFoodStock[city] = food;
+    }
+
+    // ---- Юниты
+
+    /** Верхняя граница номеров юнитов; среди номеров меньше неё бывают свободные, см. {@link #unitExists}. */
+    public int unitSlots() {
+        return unitSlots;
+    }
+
+    public boolean unitExists(int unit) {
+        return unit >= 0 && unit < unitSlots && unitType[unit] != NONE;
+    }
+
+    /** Номер типа юнита в {@link #unitTypes()}. */
+    public int unitTypeIndex(int unit) {
+        return unitType[unit];
+    }
+
+    public UnitDef unitDef(int unit) {
+        return unitTypes.get(unitType[unit]);
+    }
+
+    public int unitOwner(int unit) {
+        return unitOwner[unit];
+    }
+
+    public int unitTile(int unit) {
+        return unitTile[unit];
+    }
+
+    public int unitHitPoints(int unit) {
+        return unitHitPoints[unit];
+    }
+
+    /** Сколько очков движения осталось у юнита в этом ходу. */
+    public int unitMoves(int unit) {
+        return unitMoves[unit];
+    }
+
+    /** Первый юнит на клетке или {@link #NONE}; остальные — по {@link #nextUnit}. */
+    public int firstUnitAt(int tile) {
+        return tileFirstUnit[tile];
+    }
+
+    /** Следующий юнит на той же клетке или {@link #NONE}. */
+    public int nextUnit(int unit) {
+        return unitNext[unit];
+    }
+
+    /**
+     * Заводит юнита без проверки правил: полное здоровье и полный запас движения.
+     *
+     * @return номер нового юнита
+     */
+    public int addUnit(int type, int owner, int tile) {
+        if (type < 0 || type >= unitTypes.size()) {
+            throw new IllegalArgumentException("Unknown unit type " + type);
+        }
+        if (owner < 0 || owner >= playerCount) {
+            throw new IllegalArgumentException("Unknown player " + owner);
+        }
+        int unit;
+        if (freeUnitCount > 0) {
+            unit = freeUnits[--freeUnitCount];
+        } else {
+            if (unitSlots == unitType.length) {
+                int size = unitSlots * 2;
+                unitType = Arrays.copyOf(unitType, size);
+                unitOwner = Arrays.copyOf(unitOwner, size);
+                unitTile = Arrays.copyOf(unitTile, size);
+                unitHitPoints = Arrays.copyOf(unitHitPoints, size);
+                unitMoves = Arrays.copyOf(unitMoves, size);
+                unitNext = Arrays.copyOf(unitNext, size);
+            }
+            unit = unitSlots++;
+        }
+        UnitDef def = unitTypes.get(type);
+        unitType[unit] = (short) type;
+        unitOwner[unit] = (byte) owner;
+        unitHitPoints[unit] = (short) def.hitPoints();
+        unitMoves[unit] = (short) def.moves();
+        link(unit, tile);
+        return unit;
+    }
+
+    /** Убирает юнита из мира; его номер освобождается. */
+    public void removeUnit(int unit) {
+        unlink(unit);
+        unitType[unit] = (short) NONE;
+        if (freeUnitCount == freeUnits.length) {
+            freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
+        }
+        freeUnits[freeUnitCount++] = unit;
+    }
+
+    /** Переставляет юнита на клетку, не трогая его очков движения. */
+    public void setUnitTile(int unit, int tile) {
+        unlink(unit);
+        link(unit, tile);
+    }
+
+    public void setUnitMoves(int unit, int moves) {
+        unitMoves[unit] = (short) moves;
+    }
+
+    /** Ставит юнита в конец списка клетки: первым остаётся тот, кто пришёл раньше. */
+    private void link(int unit, int tile) {
+        unitTile[unit] = tile;
+        unitNext[unit] = NONE;
+        int last = tileFirstUnit[tile];
+        if (last == NONE) {
+            tileFirstUnit[tile] = unit;
+            return;
+        }
+        while (unitNext[last] != NONE) {
+            last = unitNext[last];
+        }
+        unitNext[last] = unit;
+    }
+
+    private void unlink(int unit) {
+        int tile = unitTile[unit];
+        if (tileFirstUnit[tile] == unit) {
+            tileFirstUnit[tile] = unitNext[unit];
+            return;
+        }
+        int previous = tileFirstUnit[tile];
+        while (unitNext[previous] != unit) {
+            previous = unitNext[previous];
+        }
+        unitNext[previous] = unitNext[unit];
+    }
+
     /** Сколько городов у игрока. */
     public int cityCountOf(int player) {
         int count = 0;
@@ -154,6 +343,7 @@ public final class World {
             cityPopulation = Arrays.copyOf(cityPopulation, size);
             cityName = Arrays.copyOf(cityName, size);
             cityCapital = Arrays.copyOf(cityCapital, (size + 63) >>> 6);
+            cityFoodStock = Arrays.copyOf(cityFoodStock, size);
         }
         int city = cityCount++;
         cityTile[city] = tile;

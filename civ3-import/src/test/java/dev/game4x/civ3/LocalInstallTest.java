@@ -3,9 +3,11 @@ package dev.game4x.civ3;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import org.junit.jupiter.api.Test;
@@ -128,6 +130,45 @@ class LocalInstallTest {
             assertThat(CityRules.cityFood(world, city)).isGreaterThanOrEqualTo(2);
         }
         assertThat(names).contains("Tokyo", "Manila");
+    }
+
+    @Test
+    void readsStandardUnitTypes() {
+        BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
+        List<UnitDef> units = Civ3Scenario.unitTypes(rules);
+
+        UnitDef settler = units.stream().filter(u -> u.id().equals("settler")).findFirst().orElseThrow();
+        assertThat(settler.tags()).contains(UnitRules.TAG_FOUNDS_CITY);
+        assertThat(settler.cost()).isEqualTo(30);
+        assertThat(settler.moves()).isEqualTo(1);
+        UnitDef warrior = units.stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
+        assertThat(warrior.attack()).isEqualTo(1);
+        assertThat(warrior.defense()).isEqualTo(1);
+        assertThat(warrior.cost()).isEqualTo(10);
+        assertThat(warrior.tags()).doesNotContain(UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_SEA);
+        UnitDef horseman = units.stream().filter(u -> u.id().equals("horseman")).findFirst().orElseThrow();
+        assertThat(horseman.moves()).isEqualTo(2);
+        UnitDef galley = units.stream().filter(u -> u.id().equals("galley")).findFirst().orElseThrow();
+        assertThat(galley.tags()).contains(UnitRules.TAG_SEA);
+        assertThat(Civ3Scenario.unitIcons(rules)).containsKeys("settler", "warrior");
+    }
+
+    @Test
+    void importsUnitsOfScenario() {
+        World world = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq")).world();
+
+        int units = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit)) {
+                continue;
+            }
+            units++;
+            // Корабли стоят на воде или в портах, остальные — на суше; так же считают наши правила.
+            assertThat(UnitRules.canStand(world, unit, world.unitTile(unit)))
+                    .as("%s at %s", world.unitDef(unit).id(), world.map().grid().posAt(world.unitTile(unit)))
+                    .isEqualTo(UnitRules.Move.OK);
+        }
+        assertThat(units).isGreaterThan(50);
     }
 
     @Test
