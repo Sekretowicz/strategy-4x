@@ -45,7 +45,7 @@ import java.util.zip.Deflater;
  *   <li>{@code -Ds4x.map=generated} — начать с карты из генератора, а не со сценария; начальные
  *       значения панели: {@code s4x.seed}, {@code s4x.size} (140x100), {@code s4x.wrapX},
  *       {@code s4x.wrapY} (true/false), {@code s4x.continents}, {@code s4x.land}, {@code s4x.islands},
- *       {@code s4x.waters}, {@code s4x.resources}, {@code s4x.players}, {@code s4x.hills}, {@code s4x.mountains},
+ *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>

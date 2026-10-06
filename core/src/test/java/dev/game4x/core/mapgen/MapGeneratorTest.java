@@ -622,25 +622,57 @@ class MapGeneratorTest {
             }
             counts.merge(resource.id(), 1, Integer::sum);
             assertThat(resource.terrains()).contains(map.terrainAt(tile).id());
+            // Вплотную стоят только месторождения одного гнезда роскоши.
             for (TilePos n : GRID.neighbors(GRID.posAt(tile))) {
-                assertThat(map.resourceAt(GRID.indexOf(n))).as("resources side by side at %s", n).isNull();
+                ResourceDef near = map.resourceAt(GRID.indexOf(n));
+                assertThat(near == null || near == resource && resource.kind() == ResourceDef.Kind.LUXURY)
+                        .as("different resources side by side at %s", n).isTrue();
             }
         }
         assertThat(counts.keySet()).containsExactlyInAnyOrder("wheat", "fish", "iron", "gems", "wine");
-        // Бонусных ресурсов заметно больше, чем редких.
-        assertThat(counts.get("wheat")).isGreaterThan(counts.get("wine") * 2);
+        assertThat(counts.get("wheat")).isGreaterThan(8);
     }
 
     @Test
-    void resourceAmountFollowsParameterAndDoesNotDependOnThreads() {
+    void luxuriesLieInNestsOfSeveralDeposits() {
+        int deposits = 0;
+        int withCompany = 0;
+        for (long seed = 1; seed <= 5; seed++) {
+            WorldMap map = MapGenerator.generate(GRID, MapGenParams.builder(seed).landPercent(45).players(6).build(),
+                    TERRAINS, RESOURCES, true);
+            int[] around = new int[81];
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                ResourceDef resource = map.resourceAt(tile);
+                if (resource == null || resource.kind() != ResourceDef.Kind.LUXURY) {
+                    continue;
+                }
+                deposits++;
+                int same = 0;
+                for (int i = 0, n = GRID.area(tile, 4, around); i < n; i++) {
+                    same += map.resourceAt(around[i]) == resource ? 1 : 0;
+                }
+                // В счёт входит и сама клетка: в гнезде не меньше трёх месторождений.
+                withCompany += same >= 3 ? 1 : 0;
+            }
+        }
+
+        assertThat(deposits).isGreaterThan(40);
+        assertThat((double) withCompany / deposits).isGreaterThan(0.85);
+    }
+
+    @Test
+    void bonusResourceAmountFollowsParameterAndDoesNotDependOnThreads() {
         MapGenParams.Builder params = MapGenParams.builder(4).landPercent(45);
-        int none = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(0).build(), TERRAINS, RESOURCES, true));
-        int usual = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(100).build(), TERRAINS, RESOURCES, true));
-        int rich = resourceCount(MapGenerator.generate(GRID, params.resourcesPercent(200).build(), TERRAINS, RESOURCES, true));
+        int none = bonusCount(MapGenerator.generate(GRID, params.bonusResourcesPercent(0).build(), TERRAINS, RESOURCES, true));
+        int usual = bonusCount(MapGenerator.generate(GRID, params.bonusResourcesPercent(100).build(), TERRAINS, RESOURCES, true));
+        int rich = bonusCount(MapGenerator.generate(GRID, params.bonusResourcesPercent(200).build(), TERRAINS, RESOURCES, true));
 
         assertThat(none).isZero();
         assertThat(usual).isGreaterThan(30);
         assertThat(rich).isBetween(usual * 3 / 2, usual * 5 / 2);
+        // Редкие ресурсы от этой настройки не зависят; без списка ресурсов их нет вовсе.
+        assertThat(resourceCount(MapGenerator.generate(GRID, params.bonusResourcesPercent(0).build(), TERRAINS,
+                RESOURCES, true))).isPositive();
         assertThat(resourceCount(generate(GRID, params.build()))).isZero();
 
         WorldMap parallel = MapGenerator.generate(GRID, params.players(5).build(), TERRAINS, RESOURCES, true);
@@ -683,7 +715,8 @@ class MapGeneratorTest {
         }
 
         assertThat(islands).isGreaterThan(3);
-        assertThat((double) withRare / islands).isGreaterThan(0.5);
+        // Редких ресурсов в тесте всего три, и не всякий остров им подходит по рельефу.
+        assertThat((double) withRare / islands).isGreaterThan(0.3);
     }
 
     @Test
@@ -725,6 +758,14 @@ class MapGeneratorTest {
             }
             assertThat(iron).as("%d players", players).isEqualTo(players * 3 / 2);
         }
+    }
+
+    private static int bonusCount(WorldMap map) {
+        int count = 0;
+        for (int tile = 0; tile < map.grid().tileCount(); tile++) {
+            count += map.resourceAt(tile) != null && map.resourceAt(tile).kind() == ResourceDef.Kind.BONUS ? 1 : 0;
+        }
+        return count;
     }
 
     private static int resourceCount(WorldMap map) {

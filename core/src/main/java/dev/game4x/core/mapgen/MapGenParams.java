@@ -21,8 +21,11 @@ package dev.game4x.core.mapgen;
  * @param wetness           от -100 (сухо) до 100 (влажно): сдвигает доли пустыни, равнины и луга,
  *                          а также леса, джунглей и болот. На число водоёмов не влияет
  * @param temperature       от -100 (холодно) до 100 (жарко): сдвигает доли тундры и джунглей
- * @param resourcesPercent  сколько ресурсов относительно обычного: 100 — обычно, 0 — нет
- * @param players           сколько стартовых позиций выбрать; 0 — не выбирать
+ * @param bonusResourcesPercent сколько бонусных ресурсов относительно обычного: 100 — обычно,
+ *                          0 — нет. Число стратегических и роскоши от этого не зависит: оно
+ *                          считается от числа игроков
+ * @param players           сколько стартовых позиций выбрать; 0 — не выбирать (редкие ресурсы
+ *                          тогда рассчитываются на число игроков по площади суши)
  * @param tundraOnlyBordersGrassland ограничение набора спрайтов Civ3: у тундры нет переходов
  *                          к пустыне и равнине. Пока рисуем его графикой — включено
  */
@@ -38,7 +41,7 @@ public record MapGenParams(
         int mountainsPercent,
         int wetness,
         int temperature,
-        int resourcesPercent,
+        int bonusResourcesPercent,
         int players,
         boolean tundraOnlyBordersGrassland
 ) {
@@ -55,7 +58,7 @@ public record MapGenParams(
         requireRange("mountainsPercent", mountainsPercent, 0, 40);
         requireRange("wetness", wetness, -100, 100);
         requireRange("temperature", temperature, -100, 100);
-        requireRange("resourcesPercent", resourcesPercent, 0, 500);
+        requireRange("bonusResourcesPercent", bonusResourcesPercent, 0, 500);
         requireRange("players", players, 0, 64);
     }
 
@@ -82,7 +85,7 @@ public record MapGenParams(
         private int mountainsPercent = 6;
         private int wetness = 0;
         private int temperature = 0;
-        private int resourcesPercent = 100;
+        private int bonusResourcesPercent = 100;
         private int players = 0;
         private boolean tundraOnlyBordersGrassland = true;
 
@@ -140,8 +143,8 @@ public record MapGenParams(
             return this;
         }
 
-        public Builder resourcesPercent(int value) {
-            resourcesPercent = value;
+        public Builder bonusResourcesPercent(int value) {
+            bonusResourcesPercent = value;
             return this;
         }
 
@@ -158,7 +161,7 @@ public record MapGenParams(
         public MapGenParams build() {
             return new MapGenParams(seed, landPercent, continents, minStraitTiles, islandsPercent, islandMaxTiles,
                     waterBodiesPercent, hillsPercent, mountainsPercent, wetness, temperature,
-                    resourcesPercent, players, tundraOnlyBordersGrassland);
+                    bonusResourcesPercent, players, tundraOnlyBordersGrassland);
         }
     }
 }
