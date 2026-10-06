@@ -108,6 +108,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Hud.Mode mode = Hud.Mode.PLAY;
     private Civ3UnitRenderer units;
     private CityView cityView;
+    private CityScreen cityScreen;
+    /** Город, под экран которого сейчас поставлена камера, и где она стояла до этого. */
+    private int framedCity = World.NONE;
+    private float savedCameraX;
+    private float savedCameraY;
+    private float savedZoom;
     /** Тип юнита, который ставит режим редактора: номер в списке типов мира. */
     private int unitTypeToPlace;
     /** Выбранный юнит или {@link World#NONE}. */
@@ -126,6 +132,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         hud = new Hud(panel.font(), panel.isRussian());
         units = new Civ3UnitRenderer(civ3, iso);
         cityView = new CityView(civ3, iso);
+        cityScreen = new CityScreen(civ3, panel.font(), panel.isRussian());
         panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
@@ -201,6 +208,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
+                if (cityScreenOpen()) {
+                    return true; // на экране города масштаб карты закреплён
+                }
                 zoomBy((float) Math.pow(1.15, amountY));
                 return true;
             }
@@ -356,6 +366,40 @@ public final class PrototypeGame extends ApplicationAdapter {
         path = new int[0];
     }
 
+    /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
+    private boolean cityScreenOpen() {
+        return openCity != World.NONE && cityScreen.available();
+    }
+
+    /**
+     * Ставит камеру под экран города, когда он открывается, и возвращает на место, когда закрывается:
+     * город должен оказаться посередине окна в рамке, в натуральном масштабе.
+     */
+    private void frameCity() {
+        int wanted = cityScreenOpen() ? openCity : World.NONE;
+        cityScreen.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (wanted == framedCity) {
+            return;
+        }
+        if (framedCity == World.NONE) {
+            savedCameraX = camera.position.x;
+            savedCameraY = camera.position.y;
+            savedZoom = camera.zoom;
+        }
+        if (wanted == World.NONE) {
+            camera.position.set(savedCameraX, savedCameraY, 0);
+            camera.zoom = savedZoom;
+        } else {
+            int tile = world.cityTile(wanted);
+            camera.zoom = 1;
+            camera.position.set(
+                    iso.worldX(grid.x(tile), grid.y(tile)) - (cityScreen.windowCenterX() - Gdx.graphics.getWidth() / 2f),
+                    iso.worldY(grid.x(tile), grid.y(tile)) - (cityScreen.windowCenterY() - Gdx.graphics.getHeight() / 2f),
+                    0);
+        }
+        framedCity = wanted;
+    }
+
     /** Берёт новый снимок мира после того, как правила его изменили. */
     private void refresh() {
         map = MapSnapshot.of(world);
@@ -402,6 +446,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void render() {
         handleInput(Gdx.graphics.getDeltaTime());
+        frameCity();
+        boolean fullCity = cityScreenOpen();
         wrapCamera();
         camera.update();
         float[] shiftsX = mapShifts(grid.wrapsX(), mapWidthPixels(), camera.position.x, camera.viewportWidth);
@@ -507,7 +553,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (openCity != World.NONE) {
                     cityView.drawShade(shapes, map, openCity, dx, dy);
                 }
-                units.drawBases(shapes, camera, map, PLAYER_COLORS, selectedUnit, blink, dx, dy);
+                if (!fullCity) {
+                    units.drawBases(shapes, camera, map, PLAYER_COLORS, selectedUnit, blink, dx, dy);
+                }
             }
         }
         shapes.end();
@@ -528,7 +576,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
-                cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, dx, dy);
+                if (!fullCity) {
+                    cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, dx, dy);
+                }
             }
         }
         shapes.end();
@@ -536,8 +586,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         batch.begin();
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
-                units.drawIcons(batch, panel.font(), camera, map, selectedUnit, dx, dy);
-                cityLabels.drawText(batch, camera, iso, map, dx, dy);
+                if (!fullCity) {
+                    units.drawIcons(batch, panel.font(), camera, map, selectedUnit, dx, dy);
+                    cityLabels.drawText(batch, camera, iso, map, dx, dy);
+                }
                 if (openCity != World.NONE) {
                     cityView.drawYields(batch, panel.font(), map, openCity, dx, dy);
                 }
@@ -570,6 +622,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.end();
         }
 
+        if (fullCity) {
+            // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
+            cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
+                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length]);
+            saveScreenshotIfRequested();
+            return;
+        }
         if (panelVisible) {
             panel.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         }
@@ -583,6 +642,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void handleInput(float dt) {
         time += dt;
+        if (cityScreenOpen()) {
+            handleCityScreenInput();
+            return;
+        }
         float speed = CAMERA_SPEED * dt * camera.zoom;
         if (Gdx.input.isKeyPressed(Input.Keys.LEFT)) camera.position.x -= speed;
         if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) camera.position.x += speed;
@@ -652,6 +715,39 @@ public final class PrototypeGame extends ApplicationAdapter {
                     ? UnitRules.path(world, selectedUnit, grid.indexOf(next), pathfinder, pathScratch) : new int[0];
         }
         hovered = next;
+    }
+
+    /**
+     * Ввод при открытом экране города: карта закреплена, щелчок по клетке в окне ставит или снимает
+     * жителя, крестик и Esc закрывают экран, Enter заканчивает ход, не закрывая его.
+     */
+    private void handleCityScreenInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            openCity = World.NONE;
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            endTurn();
+            return;
+        }
+        if (!Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            return;
+        }
+        int mouseX = Gdx.input.getX();
+        int mouseY = Gdx.input.getY();
+        int height = Gdx.graphics.getHeight();
+        cityScreen.layout(Gdx.graphics.getWidth(), height);
+        if (cityScreen.closeHit(mouseX, mouseY, height)) {
+            openCity = World.NONE;
+        } else if (cityScreen.insideWindow(mouseX, mouseY, height) && framedCity == openCity) {
+            Vector3 point = camera.unproject(new Vector3(mouseX, mouseY, 0));
+            TilePos tile = iso.tileAt(point.x, point.y);
+            if (grid.contains(tile)) {
+                clickInCity(grid.indexOf(tile));
+            }
+        }
     }
 
     private void pressButton(int button) {
@@ -818,7 +914,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             inside |= area[i] == tile;
         }
         if (!inside) {
-            openCity = World.NONE;
+            // На полноэкранном экране города щелчок мимо округи ничего не значит: закрывает его крестик.
+            if (!cityScreen.available()) {
+                openCity = World.NONE;
+            }
             return;
         }
         int city = openCity;
@@ -1059,6 +1158,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         cities.dispose();
         units.dispose();
         cityView.dispose();
+        cityScreen.dispose();
         cityLabels.dispose();
         panel.dispose();
         batch.dispose();

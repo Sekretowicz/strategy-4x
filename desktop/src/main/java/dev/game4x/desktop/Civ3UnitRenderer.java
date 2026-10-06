@@ -119,6 +119,23 @@ final class Civ3UnitRenderer implements Disposable {
         }
     }
 
+    /**
+     * Значок типа юнита в произвольном месте (в координатах текущей проекции): левый нижний угол
+     * и размер стороны. Тип без значка рисуется первой буквой.
+     */
+    void drawIcon(SpriteBatch batch, BitmapFont font, String id, float x, float y, float size) {
+        Integer icon = icons.get(id);
+        if (texture.isPresent() && icon != null && icon >= 0
+                && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
+            batch.draw(texture.get(), x, y, size, size,
+                    1 + icon % COLUMNS * PITCH, 1 + icon / COLUMNS * PITCH, ICON, ICON, false, false);
+        } else {
+            font.setColor(Color.DARK_GRAY);
+            font.draw(batch, id.substring(0, 1).toUpperCase(), x + size / 3, y + size * 0.7f);
+            font.setColor(Color.WHITE);
+        }
+    }
+
     @Override
     public void dispose() {
         texture.ifPresent(Texture::dispose);
