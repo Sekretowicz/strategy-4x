@@ -34,8 +34,9 @@ final class Hud {
     static final int BUTTON_CITY = 1;
     static final int BUTTON_UNIT = 2;
     static final int BUTTON_PLAYER = 3;
-    static final int BUTTON_END_TURN = 4;
-    private static final int BUTTONS = 5;
+    static final int BUTTON_RESEARCH = 4;
+    static final int BUTTON_END_TURN = 5;
+    private static final int BUTTONS = 6;
 
     private static final int MARGIN = 12;
     private static final int BUTTON_W = 156;
@@ -138,6 +139,8 @@ final class Hud {
 
     /**
      * @param unitType    тип юнита, который ставит режим редактора
+     * @param playerName  название цивилизации активного игрока
+     * @param research    что он изучает и сколько ходов осталось
      * @param playerColor цвет активного игрока — им закрашена его кнопка
      * @param tileInfo    строка о клетке под курсором или {@code null}
      * @param details     строки об открытом городе или выбранном юните; пустой массив — ничего
@@ -146,7 +149,8 @@ final class Hud {
      * @param menuHover   строка открытого списка под курсором или -1
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, Mode mode,
-              String unitType, int player, Color playerColor, int turn, String tileInfo, String[] details,
+              String unitType, String playerName, String research, Color playerColor, int turn, String tileInfo,
+              String[] details,
               int hover, int pressed, int menuHover) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
@@ -155,7 +159,8 @@ final class Hud {
                 russian ? "Игра" : "Play",
                 russian ? "Основать город" : "Found city",
                 (russian ? "Юнит: " : "Unit: ") + unitType,
-                (russian ? "Игрок " : "Player ") + (player + 1),
+                playerName,
+                research,
                 (russian ? "Конец хода " : "End turn ") + turn,
         };
 

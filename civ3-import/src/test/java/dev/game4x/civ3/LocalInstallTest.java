@@ -161,7 +161,44 @@ class LocalInstallTest {
         assertThat(gameRules.experience().get(gameRules.startExperience()).name()).isEqualTo("Regular");
         assertThat(gameRules.experience().get(1).retreatPercent()).isBetween(1, 99);
         assertThat(units.stream().filter(u -> u.tags().contains(UnitRules.TAG_BUILDABLE)).map(UnitDef::id))
-                .contains("settler", "worker", "warrior").doesNotContain("horseman", "galley", "tank");
+                .contains("settler", "worker", "warrior", "horseman", "tank").doesNotContain("leader", "army");
+        assertThat(warrior.requiresTech()).isNull();
+        assertThat(horseman.requiresTech()).isEqualTo("horseback_riding");
+        // Легионер — только римский; мечник, которого он заменяет, римлянам не положен.
+        UnitDef legionary = units.stream().filter(u -> u.id().equals("legionary")).findFirst().orElseThrow();
+        assertThat(legionary.civs()).containsExactly("rome");
+        UnitDef swordsman = units.stream().filter(u -> u.id().equals("swordsman")).findFirst().orElseThrow();
+        assertThat(swordsman.civs()).contains("egypt").doesNotContain("rome");
+        assertThat(warrior.civs()).contains("rome");
+        assertThat(settler.civs()).isEmpty();
+    }
+
+    @Test
+    void readsCivilizationsAndTechs() {
+        BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
+        var techs = Civ3Scenario.techs(rules);
+        var civs = Civ3Scenario.civs(rules);
+
+        var bronze = techs.stream().filter(t -> t.id().equals("bronze_working")).findFirst().orElseThrow();
+        assertThat(bronze.era()).isZero();
+        assertThat(bronze.requires()).isEmpty();
+        var iron = techs.stream().filter(t -> t.id().equals("iron_working")).findFirst().orElseThrow();
+        assertThat(iron.requires()).containsExactly("bronze_working");
+        assertThat(techs.stream().filter(t -> t.id().equals("feudalism")).findFirst().orElseThrow().era()).isEqualTo(1);
+
+        var rome = civs.stream().filter(c -> c.id().equals("rome")).findFirst().orElseThrow();
+        assertThat(rome.name()).isEqualTo("Rome");
+        assertThat(rome.adjective()).isEqualTo("Roman");
+        assertThat(rome.leader()).isEqualTo("Caesar");
+        assertThat(rome.cityNames().get(0)).isEqualTo("Rome");
+        assertThat(rome.traits()).containsExactlyInAnyOrder("militaristic", "commercial");
+        assertThat(rome.startTechs()).containsExactlyInAnyOrder("warrior_code", "alphabet");
+        assertThat(Civ3Scenario.civColors(rules)).containsKey("rome");
+
+        var gameRules = Civ3Scenario.gameRules(rules);
+        assertThat(gameRules.techRate()).isEqualTo(240);
+        assertThat(gameRules.minResearchTurns()).isEqualTo(4);
+        assertThat(gameRules.maxResearchTurns()).isEqualTo(50);
     }
 
     @Test

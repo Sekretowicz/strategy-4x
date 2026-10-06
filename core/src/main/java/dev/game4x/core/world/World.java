@@ -1,7 +1,10 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.util.Bits;
 
 import java.util.Arrays;
 import java.util.List;
@@ -31,6 +34,24 @@ public final class World {
     private final List<UnitDef> unitTypes;
     private final int playerCount;
     private int turn = 1;
+
+    private final List<TechDef> techs;
+    /** Цивилизация игрока; {@code null} — безымянный игрок, которому доступно всё. */
+    private final CivDef[] playerCiv;
+    private final int[] playerGold;
+    /** Доля торговли игрока, идущая в науку, в процентах. */
+    private final byte[] playerScienceRate;
+    /** Технология, которую игрок изучает: номер в {@link #techs} или {@link #NONE}. */
+    private final short[] playerResearch;
+    /** Колбы, накопленные на изучаемую технологию, и сколько ходов она уже изучается. */
+    private final int[] playerBeakers;
+    private final short[] playerResearchTurns;
+    /** Известные технологии: бит на пару (игрок, технология). */
+    private final long[] playerTechs;
+    /** Сколько городов игрок уже основал: по этому счёту берётся имя следующего. */
+    private final short[] playerCitiesFounded;
+    /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
+    private final short[] unitTypeTech;
 
     /** Игрок, которому принадлежит клетка, или {@link #NONE}. */
     private final byte[] tileOwner;
@@ -80,6 +101,20 @@ public final class World {
 
     /** @param unitTypes типы юнитов партии; юниты ссылаются на них номером в этом списке */
     public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, int playerCount) {
+        this(map, rules, unitTypes, List.of(), Arrays.asList(new CivDef[playerCount < 0 ? 0 : playerCount]),
+                playerCount);
+    }
+
+    /**
+     * @param techs   технологии партии; игроки и типы юнитов ссылаются на них номером в этом списке
+     * @param players цивилизация каждого игрока; {@code null} в списке — безымянный игрок
+     */
+    public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, List<TechDef> techs, List<CivDef> players) {
+        this(map, rules, unitTypes, techs, players, players.size());
+    }
+
+    private World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, List<TechDef> techs, List<CivDef> players,
+                  int playerCount) {
         if (playerCount < 0 || playerCount > MAX_PLAYERS) {
             throw new IllegalArgumentException("Player count must be in 0.." + MAX_PLAYERS + ", got " + playerCount);
         }
@@ -90,6 +125,29 @@ public final class World {
         this.rules = rules;
         this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
+        this.techs = List.copyOf(techs);
+        this.playerCiv = players.toArray(new CivDef[0]);
+        this.playerGold = new int[playerCount];
+        this.playerScienceRate = new byte[playerCount];
+        Arrays.fill(playerScienceRate, (byte) rules.scienceRatePercent());
+        this.playerResearch = new short[playerCount];
+        Arrays.fill(playerResearch, (short) NONE);
+        this.playerBeakers = new int[playerCount];
+        this.playerResearchTurns = new short[playerCount];
+        this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size()));
+        this.playerCitiesFounded = new short[playerCount];
+        this.unitTypeTech = new short[unitTypes.size()];
+        for (int type = 0; type < unitTypes.size(); type++) {
+            unitTypeTech[type] = (short) techIndex(unitTypes.get(type).requiresTech());
+        }
+        for (int player = 0; player < playerCount; player++) {
+            for (String id : playerCiv[player] == null ? List.<String>of() : playerCiv[player].startTechs()) {
+                int tech = techIndex(id);
+                if (tech != NONE) {
+                    learn(player, tech);
+                }
+            }
+        }
         int tiles = map.grid().tileCount();
         this.tileOwner = new byte[tiles];
         this.tileBorderCity = new short[tiles];
@@ -126,6 +184,94 @@ public final class World {
 
     public int playerCount() {
         return playerCount;
+    }
+
+    // ---- Игроки и технологии
+
+    public List<TechDef> techs() {
+        return techs;
+    }
+
+    /** Номер технологии по id или {@link #NONE}, если такой нет (или id — {@code null}). */
+    public int techIndex(String id) {
+        for (int tech = 0; id != null && tech < techs.size(); tech++) {
+            if (techs.get(tech).id().equals(id)) {
+                return tech;
+            }
+        }
+        return NONE;
+    }
+
+    /** Цивилизация игрока или {@code null} у безымянного игрока. */
+    public CivDef playerCiv(int player) {
+        return playerCiv[player];
+    }
+
+    public int playerGold(int player) {
+        return playerGold[player];
+    }
+
+    public void setPlayerGold(int player, int gold) {
+        playerGold[player] = gold;
+    }
+
+    /** Доля торговли игрока, идущая в науку, в процентах. */
+    public int playerScienceRate(int player) {
+        return playerScienceRate[player];
+    }
+
+    public void setPlayerScienceRate(int player, int percent) {
+        playerScienceRate[player] = (byte) percent;
+    }
+
+    /** Технология, которую игрок изучает: номер в {@link #techs()} или {@link #NONE}. */
+    public int playerResearch(int player) {
+        return playerResearch[player];
+    }
+
+    public void setPlayerResearch(int player, int tech) {
+        playerResearch[player] = (short) tech;
+    }
+
+    /** Колбы, накопленные на изучаемую технологию. */
+    public int playerBeakers(int player) {
+        return playerBeakers[player];
+    }
+
+    public void setPlayerBeakers(int player, int beakers) {
+        playerBeakers[player] = beakers;
+    }
+
+    /** Сколько ходов игрок уже изучает нынешнюю технологию. */
+    public int playerResearchTurns(int player) {
+        return playerResearchTurns[player];
+    }
+
+    public void setPlayerResearchTurns(int player, int turns) {
+        playerResearchTurns[player] = (short) turns;
+    }
+
+    public boolean knows(int player, int tech) {
+        return Bits.get(playerTechs, player * techs.size() + tech);
+    }
+
+    /** Игрок узнаёт технологию. */
+    public void learn(int player, int tech) {
+        Bits.set(playerTechs, player * techs.size() + tech);
+    }
+
+    /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
+    public int unitTypeTech(int unitType) {
+        return unitTypeTech[unitType];
+    }
+
+    /** Сколько городов игрок основал за партию. */
+    public int playerCitiesFounded(int player) {
+        return playerCitiesFounded[player];
+    }
+
+    public void countCityFounded(int player) {
+        playerCitiesFounded[player]++;
     }
 
     // ---- Клетки

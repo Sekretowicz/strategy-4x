@@ -3,9 +3,11 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
@@ -13,6 +15,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Files;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SplittableRandom;
 
 /**
  * Карты из генератора ядра для прототипа. Типы рельефа берутся из стандартных правил Civ3,
@@ -35,6 +39,10 @@ final class GeneratedMap {
     private final List<UnitDef> unitTypes;
     private final Map<String, Integer> unitIcons;
     private final Set<String> rangedUnits;
+    private final List<TechDef> techs;
+    /** Цивилизации правил; нулевая — варвары, игрокам она не достаётся. */
+    private final List<CivDef> civs;
+    private final Map<String, Integer> civColors;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -50,6 +58,9 @@ final class GeneratedMap {
                 new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
         this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
         this.rangedUnits = rules.map(Civ3Scenario::rangedUnits).orElse(Set.of());
+        this.techs = rules.map(Civ3Scenario::techs).orElse(List.of());
+        this.civs = rules.map(Civ3Scenario::civs).orElse(List.of());
+        this.civColors = rules.map(Civ3Scenario::civColors).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
@@ -59,6 +70,35 @@ final class GeneratedMap {
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
     List<UnitDef> unitTypes() {
         return unitTypes;
+    }
+
+    /** Номер цвета цивилизации по её id. */
+    Map<String, Integer> civColors() {
+        return civColors;
+    }
+
+    /**
+     * Партия на карте: игроков столько, сколько стартовых позиций, каждому — своя цивилизация.
+     * Какая кому достанется, решает seed; без Civ3 игроки безымянные.
+     */
+    World createWorld(WorldMap map, long seed) {
+        int players = map.startCount();
+        if (civs.size() < 2) {
+            return new World(map, rules, unitTypes, players);
+        }
+        List<CivDef> pool = new ArrayList<>(civs.subList(1, civs.size()));
+        SplittableRandom random = new SplittableRandom(seed);
+        for (int i = pool.size() - 1; i > 0; i--) {
+            int j = random.nextInt(i + 1);
+            CivDef swap = pool.get(i);
+            pool.set(i, pool.get(j));
+            pool.set(j, swap);
+        }
+        List<CivDef> chosen = new ArrayList<>();
+        for (int player = 0; player < players; player++) {
+            chosen.add(pool.get(player % pool.size()));
+        }
+        return new World(map, rules, unitTypes, techs, chosen);
     }
 
     /** Типы юнитов, которые нападают, не сходя с места. */

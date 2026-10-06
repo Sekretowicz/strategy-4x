@@ -28,6 +28,11 @@ import java.util.List;
  * @param healPerTurn         сколько очков здоровья возвращает юниту ход, проведённый на месте
  * @param experience          уровни боевого опыта от низшего к высшему; пустой список — опыта в игре нет
  * @param startExperience     уровень, с которым юнит появляется на свет: номер в {@code experience}
+ * @param techRate            во сколько десятых колб обходится единица цены технологии (240 на
+ *                            обычной карте Civ3: технология ценой 3 стоит 72 колбы)
+ * @param minResearchTurns    быстрее технологию не изучить, сколько бы науки ни было
+ * @param maxResearchTurns    дольше технология не изучается, даже без науки вовсе
+ * @param scienceRatePercent  какую долю торговли игрок по умолчанию отдаёт науке; остальное — казне
  */
 public record GameRules(
         int foodPerCitizen,
@@ -50,8 +55,25 @@ public record GameRules(
         int metropolisDefensePercent,
         int healPerTurn,
         List<ExperienceLevel> experience,
-        int startExperience
+        int startExperience,
+        int techRate,
+        int minResearchTurns,
+        int maxResearchTurns,
+        int scienceRatePercent
 ) {
+    /** Правила с наукой по умолчанию: числа стандартной игры Civ3. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, 240, 4, 50, 50);
+    }
+
     /** Правила без боевого опыта. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,

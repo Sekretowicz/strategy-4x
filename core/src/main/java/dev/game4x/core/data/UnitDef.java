@@ -11,6 +11,8 @@ import java.util.Set;
  *
  * @param cost           цена постройки в щитах; 0 и меньше — построить нельзя
  * @param populationCost сколько жителей уходит из города вместе с построенным юнитом (поселенец)
+ * @param requiresTech   id технологии, без которой юнита не построить; {@code null} — не нужна
+ * @param civs           id цивилизаций, которым юнит доступен; пусто — всем
  */
 public record UnitDef(
         String id,
@@ -22,12 +24,20 @@ public record UnitDef(
         Set<String> tags,
         List<String> upgradesTo,
         List<Modifier> modifiers,
-        int populationCost
+        int populationCost,
+        String requiresTech,
+        Set<String> civs
 ) {
+    /** Юнит, доступный всем и без технологий. */
+    public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
+                   List<String> upgradesTo, List<Modifier> modifiers, int populationCost) {
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, populationCost, null, null);
+    }
+
     /** Юнит, который не забирает жителей из города. */
     public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
                    List<String> upgradesTo, List<Modifier> modifiers) {
-        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, 0);
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, 0, null, null);
     }
 
     public UnitDef {
@@ -35,6 +45,7 @@ public record UnitDef(
             throw new IllegalArgumentException("UnitDef.id is required");
         }
         tags = tags == null ? Set.of() : Set.copyOf(tags);
+        civs = civs == null ? Set.of() : Set.copyOf(civs);
         upgradesTo = upgradesTo == null ? List.of() : List.copyOf(upgradesTo);
         modifiers = modifiers == null ? List.of() : List.copyOf(modifiers);
         if (hitPoints <= 0) {

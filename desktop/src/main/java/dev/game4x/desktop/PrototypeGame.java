@@ -21,6 +21,7 @@ import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
@@ -75,9 +76,21 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private static final String DEFAULT_SCENARIO = "9 MP WWII in the Pacific.biq";
     private static final Color BACKGROUND = new Color(0.08f, 0.1f, 0.14f, 1);
-    private static final Color[] PLAYER_COLORS = {
+    /** Цвета игроков без цивилизаций; у игрока с цивилизацией цвет её палитры, см. {@link #applyCivColors}. */
+    private static final Color[] DEFAULT_COLORS = {
             Color.RED, Color.BLUE, Color.GOLD, Color.PURPLE, Color.ORANGE, Color.CYAN, Color.MAGENTA, Color.BROWN,
     };
+    /** Цвет каждого игрока по его номеру; содержимое меняется при смене карты, сам массив — нет. */
+    private static final Color[] PLAYER_COLORS = new Color[32];
+
+    static {
+        for (int player = 0; player < PLAYER_COLORS.length; player++) {
+            PLAYER_COLORS[player] = new Color(DEFAULT_COLORS[player % DEFAULT_COLORS.length]);
+        }
+    }
+
+    /** Какой цвет палитры цивилизации считать её цветом: седьмой из оттенков одежды — насыщенный, не блик. */
+    private static final int CIV_COLOR_SHADE = 6;
     private static final float CAMERA_SPEED = 600f;
     private static final float MIN_ZOOM = 0.25f;
     private static final float MAX_ZOOM = 32f;
@@ -151,6 +164,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int menuHovered = -1;
     /** Тип юнита для каждой строки списка под кнопкой «Unit». */
     private int[] unitMenuTypes = new int[0];
+    /** Технология для каждой строки списка под кнопкой науки. */
+    private int[] researchMenuTechs = new int[0];
     private boolean closeHovered;
     /** Клетка с городом, по которой щёлкнули один раз и ждут второго щелчка, или {@link World#NONE}. */
     private int pendingCityClick = World.NONE;
@@ -196,7 +211,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
-            showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits());
+            showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
+                    loaded.civColors());
             lookAt(centerTile());
         } else {
             regenerate();
@@ -249,6 +265,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'P' -> cityScreen.openChooser(openCity);
                 case 'U' -> openUnitMenu();
                 case 'L' -> openPlayerMenu();
+                case 'R' -> openResearchMenu();
                 default -> {
                 }
             }
@@ -346,21 +363,25 @@ public final class PrototypeGame extends ApplicationAdapter {
             WorldMap generated = generatedMaps.create(panel.width.value, panel.height.value,
                     panel.wrapX.value == 1, panel.wrapY.value == 1, panel.params());
             long millis = (System.nanoTime() - started) / 1_000_000;
-            World generatedWorld = new World(generated, generatedMaps.rules(), generatedMaps.unitTypes(),
-                    generated.startCount());
-            // Как в начале партии Civ3: у каждого игрока на старте поселенец и воин.
+            World generatedWorld = generatedMaps.createWorld(generated, panel.seed.value);
+            // Как в начале партии Civ3: у каждого игрока поселенец и рабочий, у экспансионистов ещё разведчик.
             int settler = unitType(generatedWorld, "settler", true);
-            int warrior = unitType(generatedWorld, "warrior", false);
+            int worker = unitType(generatedWorld, "worker", false);
+            int scout = unitType(generatedWorld, "scout", false);
             for (int player = 0; player < generated.startCount(); player++) {
                 if (settler != World.NONE) {
                     generatedWorld.addUnit(settler, player, generated.startTile(player));
                 }
-                if (warrior != World.NONE) {
-                    generatedWorld.addUnit(warrior, player, generated.startTile(player));
+                if (worker != World.NONE) {
+                    generatedWorld.addUnit(worker, player, generated.startTile(player));
+                }
+                var civ = generatedWorld.playerCiv(player);
+                if (scout != World.NONE && civ != null && civ.traits().contains("expansionist")) {
+                    generatedWorld.addUnit(scout, player, generated.startTile(player));
                 }
             }
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
-                    generatedMaps.rangedUnits());
+                    generatedMaps.rangedUnits(), generatedMaps.civColors());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
             panel.showGenerated(generated.grid().tileCount(), millis, composition(generated));
             if (System.getProperty("s4x.screenshot") == null) {
@@ -379,6 +400,26 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Номер типа юнита с таким id; если его нет — первый сухопутный тип, умеющий (или не умеющий)
      * основывать города; {@link World#NONE}, если не нашлось и такого.
      */
+    /**
+     * Красит игроков в цвета их цивилизаций: цвет берётся из палитры одежды юнитов
+     * {@code Art/Units/Palettes/ntpNN.pcx}. Игроки без цивилизации остаются при цветах по умолчанию.
+     */
+    private void applyCivColors(World shown, Map<String, Integer> civColors) {
+        for (int player = 0; player < PLAYER_COLORS.length; player++) {
+            PLAYER_COLORS[player].set(DEFAULT_COLORS[player % DEFAULT_COLORS.length]);
+            var civ = player < shown.playerCount() ? shown.playerCiv(player) : null;
+            Integer index = civ == null ? null : civColors.get(civ.id());
+            if (index == null || civ3.isEmpty()) {
+                continue;
+            }
+            Path palette = civ3.get().root().resolve(String.format("Art/Units/Palettes/ntp%02d.pcx", index));
+            if (java.nio.file.Files.isRegularFile(palette)) {
+                int rgb = dev.game4x.assets.civ3.PcxReader.read(palette).paletteRgb()[CIV_COLOR_SHADE];
+                PLAYER_COLORS[player].set((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1);
+            }
+        }
+    }
+
     private static int unitType(World in, String id, boolean foundsCity) {
         int fallback = World.NONE;
         for (int type = 0; type < in.unitTypes().size(); type++) {
@@ -435,7 +476,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons,
-                         java.util.Set<String> rangedUnits) {
+                         java.util.Set<String> rangedUnits, Map<String, Integer> civColors) {
+        applyCivColors(shown, civColors);
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
@@ -758,7 +800,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         String placing = world.unitTypes().isEmpty() ? "—" : world.unitTypes().get(unitTypeToPlace).id();
         boolean civ3Panels = civ3Hud.available();
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
-        hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), mode, placing, activePlayer,
+        hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), mode, placing,
+                world.playerCount() == 0 ? "-" : map.playerName(activePlayer), researchLabel(),
                 PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
                 civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton, menuHovered);
         if (civ3Panels) {
@@ -826,6 +869,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) endTurn();
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.N)) selectNextUnit();
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) foundCityWithSelected();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.COMMA)) changeScienceRate(-10);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.PERIOD)) changeScienceRate(10);
         if (Gdx.input.isKeyJustPressed(Input.Keys.S)) runCommand(Civ3Hud.COMMAND_SKIP);
         if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Civ3Hud.COMMAND_DISBAND);
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT_BRACKET)) cycleUnitType(-1);
@@ -1067,8 +1112,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         while (lines.size() < 4) {
             lines.add("");
         }
-        lines.add((russian ? "Игрок " : "Player ") + (activePlayer + 1) + (russian ? "  ·  ход " : "  ·  turn ")
-                + world.turn());
+        lines.add(world.playerCount() == 0 ? "turn " + world.turn()
+                : map.playerName(activePlayer) + "  ·  turn " + world.turn() + "  ·  " + map.playerGold(activePlayer)
+                        + " gold (+" + map.playerIncome(activePlayer) + ")");
         return lines.toArray(new String[0]);
     }
 
@@ -1082,6 +1128,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 openUnitMenu();
             }
             case Hud.BUTTON_PLAYER -> openPlayerMenu();
+            case Hud.BUTTON_RESEARCH -> openResearchMenu();
             case Hud.BUTTON_END_TURN -> endTurn();
             default -> {
             }
@@ -1118,7 +1165,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String[] items = new String[world.playerCount()];
         Color[] colors = new Color[items.length];
         for (int player = 0; player < items.length; player++) {
-            items[player] = "Player " + (player + 1);
+            items[player] = map.playerName(player);
             colors[player] = PLAYER_COLORS[player % PLAYER_COLORS.length];
         }
         if (items.length > 0) {
@@ -1126,9 +1173,61 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
+    /** Подпись кнопки науки: что изучает активный игрок и через сколько ходов изучит. */
+    private String researchLabel() {
+        if (world.playerCount() == 0 || map.techs().isEmpty()) {
+            return "No science";
+        }
+        int tech = map.playerResearch(activePlayer);
+        return tech == MapSnapshot.NONE ? "Research..." : map.techs().get(tech).name() + " ("
+                + map.playerResearchTurns(activePlayer) + ")";
+    }
+
+    /** Список технологий, открытых активному игроку для изучения, с числом ходов на каждую. */
+    private void openResearchMenu() {
+        if (world.playerCount() == 0) {
+            return;
+        }
+        java.util.List<String> items = new java.util.ArrayList<>();
+        int[] techs = new int[map.techs().size()];
+        int current = -1;
+        for (int tech = 0; tech < techs.length; tech++) {
+            if (!map.playerCanResearch(activePlayer, tech)) {
+                continue;
+            }
+            current = tech == map.playerResearch(activePlayer) ? items.size() : current;
+            techs[items.size()] = tech;
+            items.add(map.techs().get(tech).name() + " (" + map.techTurns(activePlayer, tech) + ")");
+        }
+        researchMenuTechs = techs;
+        if (items.isEmpty()) {
+            panel.showNote("Nothing left to research");
+        } else {
+            hud.openMenu(Hud.BUTTON_RESEARCH, items.toArray(new String[0]), null, current);
+        }
+    }
+
+    /** Активный игрок отдаёт науке на {@code step} процентов торговли больше или меньше. */
+    private void changeScienceRate(int step) {
+        if (world.playerCount() == 0) {
+            return;
+        }
+        int city = openCity;
+        ResearchRules.setScienceRate(world, activePlayer, world.playerScienceRate(activePlayer) + step);
+        refresh();
+        openCity = city;
+        panel.showNote("Science " + world.playerScienceRate(activePlayer) + "%, taxes "
+                + (100 - world.playerScienceRate(activePlayer)) + "%");
+    }
+
     private void chooseMenuItem(int button, int item) {
         sounds.ui(SoundPlayer.CLICK);
-        if (button == Hud.BUTTON_UNIT) {
+        if (button == Hud.BUTTON_RESEARCH) {
+            int unit = selectedUnit;
+            ResearchRules.setResearch(world, activePlayer, researchMenuTechs[item]);
+            refresh();
+            selectedUnit = unit;
+        } else if (button == Hud.BUTTON_UNIT) {
             unitTypeToPlace = unitMenuTypes[item];
         } else if (button == Hud.BUTTON_PLAYER) {
             setActivePlayer(item);
@@ -1340,9 +1439,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         boolean first = world.cityCountOf(activePlayer) == 0;
         sounds.play(unitSprites.sound(world.unitDef(selectedUnit).id(), Civ3UnitArt.BUILD));
-        int city = UnitRules.foundCity(world, selectedUnit, first
-                ? (russian ? "Столица " : "Capital ") + (activePlayer + 1)
-                : (russian ? "Город " : "City ") + (world.cityCount() + 1));
+        int city = UnitRules.foundCity(world, selectedUnit, null);
         refresh();
         panel.showNote((russian ? "Основан город " : "Founded ") + world.cityName(city));
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
@@ -1418,7 +1515,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 dev.game4x.core.util.Bits.set(existed, unit);
             }
         }
+        int researched = world.playerResearch(activePlayer);
         UnitRules.endTurn(world);
+        boolean learned = researched != World.NONE && world.knows(activePlayer, researched);
         // Построенный юнит мог занять номер погибшего: его взгляд наследовать незачем.
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit) && (unit >= slotsBefore || !dev.game4x.core.util.Bits.get(existed, unit))) {
@@ -1428,7 +1527,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         openCity = city;
         selectedUnit = openCity == World.NONE ? UnitRules.nextUnitToMove(world, activePlayer, World.NONE) : World.NONE;
-        panel.showNote((panel.isRussian() ? "Ход " : "Turn ") + world.turn());
+        panel.showNote(learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
+                : "Turn " + world.turn());
+        if (learned && openCity == World.NONE) {
+            // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
+            openResearchMenu();
+        }
     }
 
     /** Строка о клетке под курсором: координаты, слои рельефа, урожай, ресурс, защита. */
@@ -1526,8 +1630,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             return;
         }
-        int city = CityRules.found(world, activePlayer, tile,
-                (russian ? "Город " : "City ") + (world.cityCount() + 1));
+        int city = CityRules.found(world, activePlayer, tile, null);
         refresh();
         panel.showNote(world.cityName(city) + (russian ? ": еда " : ": food ") + CityRules.cityFood(world, city)
                 + (russian ? ", щиты " : ", shields ") + CityRules.cityShields(world, city)

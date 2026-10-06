@@ -2,6 +2,7 @@ package dev.game4x.core.rules;
 
 import dev.game4x.core.combat.CombatCalculator;
 import dev.game4x.core.combat.CombatContext;
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
@@ -181,8 +182,13 @@ public final class CombatRules {
     private static boolean promote(World world, int unit, RandomGenerator random) {
         GameRules rules = world.rules();
         int level = world.unitLevel(unit);
-        if (level + 1 >= rules.experience().size()
-                || random.nextInt(1000) >= rules.experience().get(level).promotionPermille()) {
+        if (level + 1 >= rules.experience().size()) {
+            return false;
+        }
+        CivDef civ = world.playerCiv(world.unitOwner(unit));
+        int chance = rules.experience().get(level).promotionPermille()
+                * (civ != null && civ.traits().contains(CivDef.MILITARISTIC) ? 2 : 1);
+        if (random.nextInt(1000) >= chance) {
             return false;
         }
         world.setUnitLevel(unit, level + 1);

@@ -1,11 +1,13 @@
 package dev.game4x.core.view;
 
 import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
 import dev.game4x.core.world.World;
@@ -53,6 +55,16 @@ public final class MapSnapshot {
     private final long[] cityCapital;
     private final int playerCount;
     private final int turn;
+    private final List<TechDef> techs;
+    private final String[] playerName;
+    /** По шесть чисел на игрока: казна, доход, наука за ход, доля науки, изучаемая технология, ходов до неё. */
+    private final int[] playerState;
+    /** По два бита на пару (игрок, технология): известна; можно изучать. */
+    private final long[] playerTechs;
+    /** Ходов до технологии, начни игрок изучать её сейчас: по числу на пару (игрок, технология). */
+    private final short[] techTurns;
+    /** По два числа на город: колбы и золото за ход. */
+    private final int[] cityMoney;
     private final List<UnitDef> unitTypes;
     /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
     private final short[] unitType;
@@ -72,6 +84,31 @@ public final class MapSnapshot {
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
         this.turn = world == null ? 0 : world.turn();
+        this.techs = world == null ? List.of() : world.techs();
+        this.playerName = new String[playerCount];
+        this.playerState = new int[playerCount * 6];
+        this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size() * 2));
+        this.techTurns = new short[playerCount * techs.size()];
+        for (int player = 0; player < playerCount; player++) {
+            playerName[player] = world.playerCiv(player) == null ? "Player " + (player + 1)
+                    : world.playerCiv(player).name();
+            int research = world.playerResearch(player);
+            playerState[player * 6] = world.playerGold(player);
+            playerState[player * 6 + 1] = ResearchRules.income(world, player);
+            playerState[player * 6 + 2] = ResearchRules.science(world, player);
+            playerState[player * 6 + 3] = world.playerScienceRate(player);
+            playerState[player * 6 + 4] = research;
+            playerState[player * 6 + 5] = research == NONE ? 0 : ResearchRules.turnsLeft(world, player, research);
+            for (int tech = 0; tech < techs.size(); tech++) {
+                int at = (player * techs.size() + tech) * 2;
+                if (world.knows(player, tech)) {
+                    Bits.set(playerTechs, at);
+                } else if (ResearchRules.canResearch(world, player, tech)) {
+                    Bits.set(playerTechs, at + 1);
+                    techTurns[player * techs.size() + tech] = (short) ResearchRules.turnsLeft(world, player, tech);
+                }
+            }
+        }
         this.unitTypes = world == null ? List.of() : world.unitTypes();
         int units = world == null ? 0 : world.unitSlots();
         this.unitType = new short[units];
@@ -107,6 +144,7 @@ public final class MapSnapshot {
         this.citySizeLevel = new byte[cities];
         this.cityYield = new int[cities * 3];
         this.cityGrowth = new int[cities * 3];
+        this.cityMoney = new int[cities * 2];
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
         this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
@@ -134,6 +172,8 @@ public final class MapSnapshot {
             cityYield[city * 3] = CityRules.cityFood(world, city);
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
+            cityMoney[city * 2] = CityRules.cityScience(world, city);
+            cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
             cityGrowth[city * 3] = world.cityFoodStock(city);
             cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
             cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
@@ -281,6 +321,68 @@ public final class MapSnapshot {
 
     public int cityCommerce(int city) {
         return cityYield[city * 3 + 2];
+    }
+
+    /** Колбы города за ход. */
+    public int cityScience(int city) {
+        return cityMoney[city * 2];
+    }
+
+    /** Золото города в казну за ход. */
+    public int cityTaxes(int city) {
+        return cityMoney[city * 2 + 1];
+    }
+
+    public List<TechDef> techs() {
+        return techs;
+    }
+
+    /** Название цивилизации игрока; у безымянного — «Player N». */
+    public String playerName(int player) {
+        return playerName[player];
+    }
+
+    public int playerGold(int player) {
+        return playerState[player * 6];
+    }
+
+    /** Золото в казну за ход со всех городов игрока. */
+    public int playerIncome(int player) {
+        return playerState[player * 6 + 1];
+    }
+
+    /** Колбы за ход со всех городов игрока. */
+    public int playerScience(int player) {
+        return playerState[player * 6 + 2];
+    }
+
+    /** Доля торговли игрока, идущая в науку, в процентах. */
+    public int playerScienceRate(int player) {
+        return playerState[player * 6 + 3];
+    }
+
+    /** Технология, которую игрок изучает: номер в {@link #techs()} или {@link #NONE}. */
+    public int playerResearch(int player) {
+        return playerState[player * 6 + 4];
+    }
+
+    /** Через сколько ходов игрок доучит то, что изучает; 0 — ничего не изучает. */
+    public int playerResearchTurns(int player) {
+        return playerState[player * 6 + 5];
+    }
+
+    public boolean playerKnows(int player, int tech) {
+        return Bits.get(playerTechs, (player * techs.size() + tech) * 2);
+    }
+
+    /** Может ли игрок сейчас изучать технологию. */
+    public boolean playerCanResearch(int player, int tech) {
+        return Bits.get(playerTechs, (player * techs.size() + tech) * 2 + 1);
+    }
+
+    /** Через сколько ходов игрок изучил бы технологию, которую может изучать. */
+    public int techTurns(int player, int tech) {
+        return techTurns[player * techs.size() + tech];
     }
 
     /** Еда, накопленная городом на рост. */

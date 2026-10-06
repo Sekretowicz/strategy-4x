@@ -204,12 +204,15 @@ public final class UnitRules {
     }
 
     /**
-     * Конец хода для всего мира: города растут или голодают и строят, юниты лечатся и получают
+     * Конец хода для всего мира: города растут или голодают и строят, игроки получают налоги и колбы, юниты лечатся и получают
      * очки движения на следующий ход. Пока все игроки ходят одновременно, отдельных очередей нет.
      */
     public static void endTurn(World world) {
         for (int city = 0; city < world.cityCount(); city++) {
             CityRules.endTurn(world, city);
+        }
+        for (int player = 0; player < world.playerCount(); player++) {
+            ResearchRules.endTurn(world, player);
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {

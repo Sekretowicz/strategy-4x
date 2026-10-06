@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
@@ -45,7 +46,11 @@ public final class CityRules {
         /** Этот тип в городах не строят: нет метки {@link UnitRules#TAG_BUILDABLE} или цены. */
         NOT_BUILDABLE,
         /** Корабль строят только в городе у воды. */
-        NEEDS_COAST
+        NEEDS_COAST,
+        /** Владелец города не знает нужной технологии. */
+        NO_TECH,
+        /** Юнит другой цивилизации. */
+        OTHER_CIV
     }
 
     /** Больше клеток в рабочей округе города не бывает: квадрат 5×5. */
@@ -94,13 +99,31 @@ public final class CityRules {
      * Основывает город, если это разрешено правилами: первый город игрока становится столицей,
      * город получает территорию вокруг и сразу ставит жителя на лучшую клетку.
      *
+     * @param name имя города; {@code null} — следующее из списка цивилизации игрока, см. {@link #nextCityName}
      * @return номер нового города или {@link World#NONE}, если основать нельзя (почему — {@link #canFound})
      */
     public static int found(World world, int player, int tile, String name) {
         if (canFound(world, player, tile) != FoundCity.OK) {
             return World.NONE;
         }
-        return place(world, player, tile, 1, name, world.cityCountOf(player) == 0);
+        String given = name == null ? nextCityName(world, player) : name;
+        world.countCityFounded(player);
+        return place(world, player, tile, 1, given, world.cityCountOf(player) == 0);
+    }
+
+    /**
+     * Имя для следующего города игрока: по порядку из списка его цивилизации; когда список
+     * кончился, имена идут по второму кругу с номером. У игрока без цивилизации — «City N».
+     */
+    public static String nextCityName(World world, int player) {
+        CivDef civ = world.playerCiv(player);
+        int founded = world.playerCitiesFounded(player);
+        if (civ == null || civ.cityNames().isEmpty()) {
+            return "City " + (founded + 1);
+        }
+        int count = civ.cityNames().size();
+        String name = civ.cityNames().get(founded % count);
+        return founded < count ? name : name + " " + (founded / count + 1);
     }
 
     /**
@@ -293,6 +316,15 @@ public final class CityRules {
         UnitDef def = world.unitTypes().get(unitType);
         if (def.cost() <= 0 || !def.tags().contains(UnitRules.TAG_BUILDABLE)) {
             return Build.NOT_BUILDABLE;
+        }
+        int owner = world.cityOwner(city);
+        CivDef civ = world.playerCiv(owner);
+        if (civ != null && !def.civs().isEmpty() && !def.civs().contains(civ.id())) {
+            return Build.OTHER_CIV;
+        }
+        int tech = world.unitTypeTech(unitType);
+        if (tech != World.NONE && !world.knows(owner, tech)) {
+            return Build.NO_TECH;
         }
         if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cityTile(city))) {
             return Build.NEEDS_COAST;
@@ -522,6 +554,16 @@ public final class CityRules {
 
     public static int cityCommerce(World world, int city) {
         return cityYield(world, city, 2);
+    }
+
+    /** Колбы города за ход: доля его торговли, которую владелец отдаёт науке. */
+    public static int cityScience(World world, int city) {
+        return cityCommerce(world, city) * world.playerScienceRate(world.cityOwner(city)) / 100;
+    }
+
+    /** Золото города в казну за ход: торговля, не ушедшая в науку. */
+    public static int cityTaxes(World world, int city) {
+        return cityCommerce(world, city) - cityScience(world, city);
     }
 
     /** Сколько еды за ход остаётся городу после того, как жители поели; отрицательное — голод. */

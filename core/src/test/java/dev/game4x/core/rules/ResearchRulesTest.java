@@ -1,0 +1,209 @@
+package dev.game4x.core.rules;
+
+import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.TechDef;
+import dev.game4x.core.data.TerrainAxis;
+import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.rules.CityRules.Build;
+import dev.game4x.core.view.MapSnapshot;
+import dev.game4x.core.world.Rivers;
+import dev.game4x.core.world.World;
+import dev.game4x.core.world.WorldMap;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ResearchRulesTest {
+
+    /** Луг с торговлей: город из одного жителя даёт 4 торговли столицы + 2 с клетки = 6. */
+    private static final List<TerrainDef> TERRAINS = List.of(
+            new TerrainDef("grassland", TerrainAxis.GROUND, "Grassland", 1, false, 2, 1, 2, 10, Set.of()));
+    private static final int POTTERY = 0;
+    private static final int BRONZE = 1;
+    private static final int IRON = 2;
+    private static final int FEUDALISM = 4;
+    private static final List<TechDef> TECHS = List.of(
+            new TechDef("pottery", "Pottery", 2, 0, List.of(), false),
+            new TechDef("bronze_working", "Bronze Working", 3, 0, List.of(), false),
+            new TechDef("iron_working", "Iron Working", 6, 0, List.of("bronze_working"), false),
+            new TechDef("literature", "Literature", 9, 0, List.of(), true),
+            new TechDef("feudalism", "Feudalism", 30, 1, List.of(), false));
+    private static final Set<String> BUILDABLE = Set.of(UnitRules.TAG_BUILDABLE);
+    private static final int WARRIOR = 0;
+    private static final int SPEARMAN = 1;
+    private static final int LEGIONARY = 2;
+    private static final List<UnitDef> UNITS = List.of(
+            new UnitDef("warrior", 10, 1, 1, 1, 3, BUILDABLE, List.of(), List.of()),
+            new UnitDef("spearman", 20, 1, 2, 1, 3, BUILDABLE, List.of(), List.of(), 0, "bronze_working", Set.of()),
+            new UnitDef("legionary", 30, 3, 3, 1, 3, BUILDABLE, List.of(), List.of(), 0, "iron_working",
+                    Set.of("rome")));
+    private static final CivDef ROME = new CivDef("rome", "Rome", "Roman", "Caesar", Set.of(CivDef.MILITARISTIC),
+            List.of("Rome", "Veii"), List.of("bronze_working"));
+    private static final CivDef EGYPT = new CivDef("egypt", "Egypt", "Egyptian", "Cleopatra", Set.of(),
+            List.of("Thebes"), List.of("pottery"));
+    /** Наука: единица цены — 2 колбы; не быстрее 2 ходов и не дольше 6; половина торговли — науке. */
+    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
+            25, 0, 50, 100, 1, List.of(), 0, 20, 2, 6, 50);
+
+    private final DiamondGrid grid = new DiamondGrid(40, 40, false);
+
+    private int at(int x, int y) {
+        return grid.indexOf(x, y);
+    }
+
+    private World world() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, new byte[grid.tileCount()], none, none,
+                new byte[grid.tileCount()], Rivers.none(grid));
+        return new World(map, RULES, UNITS, TECHS, List.of(ROME, EGYPT));
+    }
+
+    @Test
+    void civilizationStartsWithItsTechsAndNamesItsCities() {
+        World world = world();
+
+        assertThat(world.knows(0, BRONZE)).isTrue();
+        assertThat(world.knows(0, POTTERY)).isFalse();
+        assertThat(world.knows(1, POTTERY)).isTrue();
+
+        int rome = CityRules.found(world, 0, at(10, 10), null);
+        int veii = CityRules.found(world, 0, at(16, 10), null);
+        int third = CityRules.found(world, 0, at(22, 10), null);
+        int thebes = CityRules.found(world, 1, at(30, 30), null);
+        assertThat(world.cityName(rome)).isEqualTo("Rome");
+        assertThat(world.cityName(veii)).isEqualTo("Veii");
+        assertThat(world.cityName(third)).isEqualTo("Rome 2");
+        assertThat(world.cityName(thebes)).isEqualTo("Thebes");
+        assertThat(MapSnapshot.of(world).playerName(1)).isEqualTo("Egypt");
+    }
+
+    @Test
+    void techNeedsItsPrerequisitesAndThePreviousEra() {
+        World world = world();
+
+        assertThat(ResearchRules.canResearch(world, 0, BRONZE)).isFalse();
+        assertThat(ResearchRules.canResearch(world, 0, IRON)).isTrue();
+        assertThat(ResearchRules.canResearch(world, 1, IRON)).isFalse();
+        assertThat(ResearchRules.canResearch(world, 0, FEUDALISM)).isFalse();
+
+        // Новая эпоха открывается, когда изучено всё обязательное в прежней; литература не обязательна.
+        world.learn(0, POTTERY);
+        world.learn(0, IRON);
+        assertThat(ResearchRules.canResearch(world, 0, FEUDALISM)).isTrue();
+        assertThat(ResearchRules.defaultResearch(world, 0)).isEqualTo(3);
+    }
+
+    @Test
+    void commerceSplitsIntoBeakersAndGoldAndBuysATech() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), null);
+        assertThat(CityRules.cityCommerce(world, city)).isEqualTo(6);
+        assertThat(CityRules.cityScience(world, city)).isEqualTo(3);
+        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(3);
+        assertThat(ResearchRules.cost(world, IRON)).isEqualTo(12);
+
+        assertThat(ResearchRules.setResearch(world, 0, IRON)).isTrue();
+        assertThat(ResearchRules.turnsLeft(world, 0, IRON)).isEqualTo(4);
+        for (int turn = 0; turn < 3; turn++) {
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.knows(0, IRON)).isFalse();
+        assertThat(world.playerBeakers(0)).isEqualTo(9);
+        assertThat(world.playerGold(0)).isEqualTo(9);
+        assertThat(ResearchRules.turnsLeft(world, 0, IRON)).isEqualTo(1);
+
+        UnitRules.endTurn(world);
+        assertThat(world.knows(0, IRON)).isTrue();
+        assertThat(world.playerResearch(0)).isEqualTo(World.NONE);
+        assertThat(world.playerBeakers(0)).isZero();
+
+        // Никто ничего не выбрал — со следующего хода изучается самое дешёвое из открытого.
+        UnitRules.endTurn(world);
+        assertThat(world.playerResearch(0)).isEqualTo(POTTERY);
+    }
+
+    @Test
+    void researchIsNeitherFasterThanMinimumNorSlowerThanMaximum() {
+        World world = world();
+        CityRules.found(world, 0, at(10, 10), null);
+
+        // Гончарное дело стоит 4 колбы, при 3 за ход хватило бы на втором ходу — так и есть: минимум два.
+        world.setPlayerScienceRate(0, 100);
+        ResearchRules.setResearch(world, 0, POTTERY);
+        assertThat(ResearchRules.turnsLeft(world, 0, POTTERY)).isEqualTo(2);
+        UnitRules.endTurn(world);
+        assertThat(world.knows(0, POTTERY)).isFalse();
+        UnitRules.endTurn(world);
+        assertThat(world.knows(0, POTTERY)).isTrue();
+
+        // Без науки технология всё равно придёт за шесть ходов.
+        world.setPlayerScienceRate(0, 0);
+        ResearchRules.setResearch(world, 0, IRON);
+        assertThat(ResearchRules.turnsLeft(world, 0, IRON)).isEqualTo(6);
+        for (int turn = 0; turn < 6; turn++) {
+            assertThat(world.knows(0, IRON)).isFalse();
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.knows(0, IRON)).isTrue();
+    }
+
+    @Test
+    void switchingResearchLosesBeakers() {
+        World world = world();
+        CityRules.found(world, 0, at(10, 10), null);
+        ResearchRules.setResearch(world, 0, IRON);
+        UnitRules.endTurn(world);
+        assertThat(world.playerBeakers(0)).isEqualTo(3);
+
+        assertThat(ResearchRules.setResearch(world, 0, IRON)).isTrue();
+        assertThat(world.playerBeakers(0)).isEqualTo(3);
+        assertThat(ResearchRules.setResearch(world, 0, BRONZE)).isFalse();
+        assertThat(ResearchRules.setResearch(world, 0, POTTERY)).isTrue();
+        assertThat(world.playerBeakers(0)).isZero();
+    }
+
+    @Test
+    void unitsNeedTheirTechAndTheirCivilization() {
+        World world = world();
+        int rome = CityRules.found(world, 0, at(10, 10), null);
+        int thebes = CityRules.found(world, 1, at(30, 30), null);
+
+        assertThat(CityRules.canBuild(world, rome, SPEARMAN)).isEqualTo(Build.OK);
+        assertThat(CityRules.canBuild(world, thebes, SPEARMAN)).isEqualTo(Build.NO_TECH);
+        assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.NO_TECH);
+        assertThat(CityRules.canBuild(world, thebes, LEGIONARY)).isEqualTo(Build.OTHER_CIV);
+
+        world.learn(0, IRON);
+        assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
+        // Новый город Рима сразу берётся за лучшего из дешёвых защитников — воина.
+        assertThat(world.cityBuild(rome)).isEqualTo(WARRIOR);
+    }
+
+    @Test
+    void snapshotShowsResearch() {
+        World world = world();
+        CityRules.found(world, 0, at(10, 10), null);
+        ResearchRules.setResearch(world, 0, IRON);
+
+        MapSnapshot snapshot = MapSnapshot.of(world);
+
+        assertThat(snapshot.playerResearch(0)).isEqualTo(IRON);
+        assertThat(snapshot.playerResearchTurns(0)).isEqualTo(4);
+        assertThat(snapshot.playerScience(0)).isEqualTo(3);
+        assertThat(snapshot.playerIncome(0)).isEqualTo(3);
+        assertThat(snapshot.playerKnows(0, BRONZE)).isTrue();
+        assertThat(snapshot.playerCanResearch(0, POTTERY)).isTrue();
+        assertThat(snapshot.playerCanResearch(0, FEUDALISM)).isFalse();
+        assertThat(snapshot.techTurns(0, POTTERY)).isEqualTo(2);
+        assertThat(snapshot.cityScience(0)).isEqualTo(3);
+        assertThat(snapshot.cityTaxes(0)).isEqualTo(3);
+    }
+}

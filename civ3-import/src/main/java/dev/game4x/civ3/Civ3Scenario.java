@@ -1,8 +1,10 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
@@ -42,9 +44,10 @@ import java.util.TreeSet;
  * @param unitIcons     номер картинки в листе {@code units_32.pcx} для id каждого типа юнита
  * @param rangedUnits   id типов, которые нападают, не сходя с места (стрелки, орудия); остальные
  *                      перед боем подбегают к цели
+ * @param civColors     номер цвета цивилизации (палитры {@code ntpNN.pcx}) по её id
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
-                           Map<String, Integer> unitIcons, Set<String> rangedUnits) {
+                           Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -57,6 +60,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     /** Шансы повышения после победы в тысячных, от низшего уровня; построенный юнит — «обычный», второй уровень. */
     private static final int[] PROMOTION_PERMILLE = {500, 250, 125};
     private static final int REGULAR_LEVEL = 1;
+    /** Тип владельца города или юнита в файле: цивилизация (а не игрок сценария). */
+    private static final long OWNER_CIVILIZATION = 2;
+    /** Наука стандартной игры: на обычной карте единица цены технологии — 24 колбы, срок — от 4 до 50 ходов. */
+    private static final int STANDARD_WORLD_SIZE = 2;
+    private static final int DEFAULT_TECH_RATE = 240;
+    private static final int DEFAULT_MIN_RESEARCH_TURNS = 4;
+    private static final int DEFAULT_MAX_RESEARCH_TURNS = 50;
+    /** В начале игры Civ3 половина торговли идёт в науку; в файле этого числа нет. */
+    private static final int SCIENCE_RATE_PERCENT = 50;
 
     /**
      * Числа правил, которые в Civ3 зашиты в саму игру, а не записаны в файл: города не вплотную,
@@ -104,18 +116,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
-        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq)),
-                resourceIcons(biq), unitIcons(biq), rangedUnits(biq));
+        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
+                resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq));
     }
 
     /**
      * Типы юнитов из правил файла. Берётся то, что уже понимает {@code core}: цена, атака, защита,
-     * ход, род войск (суша, море, воздух), умение основать город, цена в жителях и то,
-     * можно ли строить юнита с самого начала игры.
+     * ход, род войск (суша, море, воздух), умение основать город, цена в жителях, нужная
+     * технология и цивилизации, которым юнит доступен.
      */
     public static List<UnitDef> unitTypes(BiqFile biq) {
         List<BiqFile.Record> types = biq.section("PRTO");
         String[] ids = ids(types, 4, 32, "unit_");
+        String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        String[] civIds = ids(biq.section("RACE"), RACE_NAME, 40, "civ_", biq);
         List<UnitDef> result = new ArrayList<>(types.size());
         for (int i = 0; i < types.size(); i++) {
             BiqFile.Record type = types.get(i);
@@ -130,22 +144,131 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(172) & 0x02) != 0) {
                 tags.add(UnitRules.TAG_FOUNDS_CITY);
             }
-            // Технологий и цивилизаций в ядре ещё нет, поэтому строить можно то, чему в оригинале не
-            // нужна технология и что есть не у одной цивилизации (биты 140..143, нулевой — варвары).
-            // Армии, лидеры и короли в городах не строятся; у записи-копии для второй роли ИИ
-            // (поле 156) та же цена, но это не отдельный тип.
-            int nations = Integer.bitCount(type.int32(140) & ~1);
+            // Кому юнит доступен — биты 140..143 по номеру цивилизации (нулевая — варвары). Армии,
+            // лидеры и короли в городах не строятся; у записи-копии для второй роли ИИ (поле 156)
+            // та же цена, но это не отдельный тип.
+            int available = type.int32(140);
+            Set<String> civs = new TreeSet<>();
+            boolean everyone = true;
+            for (int civ = 1; civ < civIds.length && civ < 32; civ++) {
+                if ((available >>> civ & 1) != 0) {
+                    civs.add(civIds[civ]);
+                } else {
+                    everyone = false;
+                }
+            }
             boolean special = (type.u8(134) & 0x0C) != 0 || (type.u8(135) & 0x20) != 0;
-            if (type.int32(80) > 0 && type.int32(112) < 0 && nations > 1 && !special && type.int32(156) < 0) {
+            if (type.int32(80) > 0 && !civs.isEmpty() && !special && type.int32(156) < 0) {
                 tags.add(UnitRules.TAG_BUILDABLE);
             }
+            int tech = type.int32(112);
             int upgrade = type.int32(116);
             result.add(new UnitDef(ids[i], type.int32(80), type.int32(92), type.int32(84),
                     type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
                     upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
-                    List.of(), Math.max(0, type.int32(100))));
+                    List.of(), Math.max(0, type.int32(100)), tech >= 0 && tech < techIds.length ? techIds[tech] : null,
+                    everyone ? Set.of() : civs));
         }
         return result;
+    }
+
+    /** Технологии из правил файла: цена, эпоха, что требуют, обязательны ли для смены эпохи. */
+    public static List<TechDef> techs(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("TECH");
+        String[] ids = ids(records, 0, 32, "tech_");
+        List<TechDef> result = new ArrayList<>(records.size());
+        for (int i = 0; i < records.size(); i++) {
+            BiqFile.Record tech = records.get(i);
+            List<String> requires = new ArrayList<>();
+            for (int offset = 84; offset <= 96; offset += 4) {
+                int required = tech.int32(offset);
+                if (required >= 0 && required < ids.length && required != i) {
+                    requires.add(ids[required]);
+                }
+            }
+            result.add(new TechDef(ids[i], tech.string(0, 32).trim(), tech.int32(64), tech.int32(68), requires,
+                    (tech.u8(102) & 0x02) != 0));
+        }
+        return result;
+    }
+
+    /** Смещение имени цивилизации в записи RACE зависит от числа её городов и лидеров, см. {@link #raceText}. */
+    private static final int RACE_NAME = 128;
+    private static final String[] TRAITS = {CivDef.MILITARISTIC, "commercial", "expansionist", "scientific",
+            "religious", "industrious", "agricultural", "seafaring"};
+
+    /** Где в записи RACE начинается блок строк: после списков названий городов и имён лидеров. */
+    private static int raceText(BiqFile.Record race) {
+        int leaders = 4 + 24 * race.int32(0);
+        return leaders + 4 + 32 * race.int32(leaders);
+    }
+
+    /** Где в записи RACE начинаются числа: после блока строк и файлов по эпохам. */
+    private static int raceNumbers(BiqFile biq, BiqFile.Record race) {
+        return raceText(race) + 208 + 520 * biq.section("ERAS").size();
+    }
+
+    /**
+     * Цивилизации из правил файла: названия, правитель, черты, города, начальные технологии.
+     * Нулевая запись — варвары; она в списке есть, чтобы номера совпадали с номерами в файле.
+     */
+    public static List<CivDef> civs(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        List<CivDef> result = new ArrayList<>(records.size());
+        for (int i = 0; i < records.size(); i++) {
+            BiqFile.Record race = records.get(i);
+            int text = raceText(race);
+            int numbers = raceNumbers(biq, race);
+            List<String> cities = new ArrayList<>();
+            for (int city = 0; city < race.int32(0); city++) {
+                cities.add(race.string(4 + 24 * city, 24).trim());
+            }
+            Set<String> traits = new TreeSet<>();
+            for (int bit = 0; bit < TRAITS.length; bit++) {
+                if ((race.u8(numbers + 52) >>> bit & 1) != 0) {
+                    traits.add(TRAITS[bit]);
+                }
+            }
+            List<String> startTechs = new ArrayList<>();
+            for (int offset = 36; offset <= 48; offset += 4) {
+                int tech = race.int32(numbers + offset);
+                if (tech >= 0 && tech < techIds.length) {
+                    startTechs.add(techIds[tech]);
+                }
+            }
+            result.add(new CivDef(ids[i], race.string(text + 128, 40).trim(), race.string(text + 88, 40).trim(),
+                    race.string(text, 32).trim(), traits, cities, startTechs));
+        }
+        return result;
+    }
+
+    /** Номер цвета каждой цивилизации: по нему клиент берёт палитру {@code Art/Units/Palettes/ntpNN.pcx}. */
+    public static Map<String, Integer> civColors(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        Map<String, Integer> colors = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            colors.put(ids[i], records.get(i).int32(raceNumbers(biq, records.get(i)) + 28));
+        }
+        return colors;
+    }
+
+    /** id цивилизаций: как {@link #ids(List, int, int, String)}, но имя лежит по смещению от блока строк записи. */
+    private static String[] ids(List<BiqFile.Record> races, int nameOffset, int nameLength, String prefix, BiqFile biq) {
+        String[] ids = new String[races.size()];
+        Set<String> used = new TreeSet<>();
+        for (int r = 0; r < ids.length; r++) {
+            String id = races.get(r).string(raceText(races.get(r)) + nameOffset, nameLength).trim()
+                    .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+            if (id.isEmpty() || id.equals("_") || !used.add(id)) {
+                id = prefix + r;
+                used.add(id);
+            }
+            ids[r] = id;
+        }
+        return ids;
     }
 
     /**
@@ -206,11 +329,30 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             experience.add(new ExperienceLevel(level.string(0, 32), level.int32(32), level.int32(36),
                     i + 1 < levels.size() && i < PROMOTION_PERMILLE.length ? PROMOTION_PERMILLE[i] : 0));
         }
+        // Цена технологий зависит от размера карты; берётся «обычная» (третья запись размеров мира).
+        List<BiqFile.Record> sizes = biq.section("WSIZ");
+        int techRate = sizes.size() > STANDARD_WORLD_SIZE ? sizes.get(STANDARD_WORLD_SIZE).int32(4) : DEFAULT_TECH_RATE;
+        int minResearch = DEFAULT_MIN_RESEARCH_TURNS;
+        int maxResearch = DEFAULT_MAX_RESEARCH_TURNS;
+        if (!rules.isEmpty()) {
+            BiqFile.Record rule = rules.get(0);
+            int numbers = 100 + 4 * rule.int32(96);
+            // После названий уровней культуры (по 64 байта): множители границ, будущие технологии,
+            // золотой век, наибольший и наименьший срок изучения технологии.
+            int tail = numbers + 164 + 64 * rule.int32(numbers + 160);
+            int max = rule.int32(tail + 16);
+            int min = rule.int32(tail + 20);
+            if (min >= 1 && max >= min && max <= 1000) {
+                minResearch = min;
+                maxResearch = max;
+            }
+        }
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
                 CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
                 GROWTH_FOOD_TOWN, GROWTH_FOOD_CITY, GROWTH_FOOD_METROPOLIS, WORK_RADIUS,
                 riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN, experience,
-                Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)));
+                Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
+                techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT);
     }
 
     /**
@@ -218,7 +360,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * Игроков в {@code core} ещё нет, поэтому владельцы просто нумеруются в порядке первого
      * упоминания; игроков не меньше, чем стартовых позиций.
      */
-    private static World world(BiqFile biq, WorldMap map, GameRules rules, List<UnitDef> unitTypes) {
+    private static World world(BiqFile biq, WorldMap map, GameRules rules, List<UnitDef> unitTypes,
+                               List<TechDef> techs, List<CivDef> civs) {
         List<BiqFile.Record> cities = biq.section("CITY");
         List<BiqFile.Record> units = biq.section("UNIT");
         List<Long> owners = new ArrayList<>();
@@ -233,7 +376,14 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         for (int i = 0; i < units.size(); i++) {
             unitOwner[i] = ownerIndex(owners, units.get(i).int32(32), units.get(i).int32(40));
         }
-        World world = new World(map, rules, unitTypes, Math.max(owners.size(), map.startCount()));
+        // Владелец «цивилизация» (тип 2) называет её номером; у прочих цивилизация неизвестна.
+        List<CivDef> players = new ArrayList<>();
+        for (int player = 0; player < Math.max(owners.size(), map.startCount()); player++) {
+            long key = player < owners.size() ? owners.get(player) : 0;
+            int civ = (int) key;
+            players.add(key >>> 32 == OWNER_CIVILIZATION && civ >= 0 && civ < civs.size() ? civs.get(civ) : null);
+        }
+        World world = new World(map, rules, unitTypes, techs, players);
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
             int tail = 34 + 4 * city.int32(30);

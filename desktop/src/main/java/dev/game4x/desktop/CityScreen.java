@@ -258,7 +258,7 @@ final class CityScreen implements Disposable {
         font.getData().setScale(1.35f);
         text(batch, map.cityName(city), 303, 8, 407, Align.center, INK);
         font.getData().setScale(1);
-        small(batch, "PLAYER " + (map.cityOwner(city) + 1), 425, 48, 90, Align.left, INK);
+        small(batch, map.playerName(map.cityOwner(city)).toUpperCase(), 425, 48, 95, Align.left, INK);
         small(batch, "SIZE " + population, 425, 64, 90, Align.left, INK);
         small(batch, "TURN " + map.turn(), 524, 48, 90, Align.left, INK);
         if (map.isCapital(city)) {
@@ -297,11 +297,15 @@ final class CityScreen implements Disposable {
         small(batch, growth, 776, 560, 124, Align.center, surplus < 0 ? Color.FIREBRICK : INK);
         fill(batch, FOOD, EMPTY_FOOD, foodStock, FOOD_BOX_X, FOOD_BOX_Y, FOOD_BOX_W, foodColumns, foodBox);
 
-        // Торговля: казна, наука, роскошь. Науки и роскоши пока нет — вся торговля идёт в казну.
+        // Торговля: казна, наука, роскошь. Роскоши пока нет: торговля делится между казной и наукой.
         small(batch, "COMMERCE   " + commerce + " per turn", 294, 615, 300, Align.left, INK);
-        rowFromRight(batch, COMMERCE, commerce, 292, 680, 626, 20, 14);
-        small(batch, commerce + " (100%)", 722, 630, 80, Align.left, INK);
-        small(batch, "0 (0%)", 722, 661, 80, Align.left, FAINT_INK);
+        int science = map.cityScience(city);
+        int taxes = map.cityTaxes(city);
+        int rate = map.playerScienceRate(map.cityOwner(city));
+        rowFromRight(batch, COMMERCE, taxes, 292, 680, 626, 20, 14);
+        rowFromRight(batch, COMMERCE, science, 292, 680, 657, 20, 14);
+        small(batch, taxes + " (" + (100 - rate) + "%)", 722, 630, 80, Align.left, INK);
+        small(batch, science + " (" + rate + "%)", 722, 661, 80, Align.left, INK);
         small(batch, "0 (0%)", 722, 693, 80, Align.left, FAINT_INK);
         icon(batch, SCIENCE, 694, 655, 24);
         icon(batch, LUXURY, 694, 687, 24);
