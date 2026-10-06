@@ -1,5 +1,6 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
@@ -7,8 +8,10 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.TileFeature;
+import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Path;
@@ -25,15 +28,38 @@ import java.util.TreeSet;
  * Сценарий Civ3, переведённый в модель {@code core}. Всё, что знает о формате оригинала,
  * остаётся в этом модуле; наружу выходят только типы ядра.
  *
- * <p>Пока импортируются типы рельефа, ресурсы и карта: рельеф, признаки клеток (снег на горах,
- * хвойный лес), реки, ресурсы и стартовые позиции. Улучшения, города, юниты и игроки
+ * <p>Пока импортируются типы рельефа, ресурсы, числа правил, карта (рельеф, признаки клеток,
+ * реки, ресурсы, стартовые позиции) и города с их владельцами. Улучшения, постройки и юниты
  * в файле есть, но в {@code core} их ещё некуда положить — они пропускаются.
  *
  * @param title         название сценария; пустое, если автор его не задал
+ * @param world         карта и расставленные автором города
  * @param resourceIcons номер картинки в листе {@code resources.pcx} для id каждого ресурса:
  *                      знание о графике, которому в {@code core} не место
  */
-public record Civ3Scenario(String title, WorldMap map, Map<String, Integer> resourceIcons) {
+public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons) {
+
+    /**
+     * Числа правил, которые в Civ3 зашиты в саму игру, а не записаны в файл: города не вплотную,
+     * клетка под городом даёт 2 еды, 1 щит и 1 торговлю (под столицей — 4), река прибавляет
+     * торговлю, новый город владеет клетками на шаг вокруг и обрабатывает «толстый крест».
+     */
+    private static final int MIN_CITY_DISTANCE = 2;
+    private static final int CITY_CENTER_FOOD = 2;
+    private static final int CITY_CENTER_SHIELDS = 1;
+    private static final int CITY_CENTER_COMMERCE = 1;
+    private static final int CAPITAL_COMMERCE = 4;
+    private static final int RIVER_COMMERCE = 1;
+    private static final int BORDER_RADIUS = 1;
+    private static final int WORK_RADIUS = 2;
+    /** Значения стандартных правил на случай файла без секции RULE. */
+    private static final int DEFAULT_FOOD_PER_CITIZEN = 2;
+    private static final int DEFAULT_TOWN_MAX_SIZE = 6;
+    private static final int DEFAULT_CITY_MAX_SIZE = 12;
+
+    public WorldMap map() {
+        return world.map();
+    }
 
     /**
      * Типы рельефа Civ3 по номерам. Номера зашиты в игру, а имена в сценарии можно менять,
@@ -54,7 +80,62 @@ public record Civ3Scenario(String title, WorldMap map, Map<String, Integer> reso
             throw new IllegalArgumentException("BIQ file has rules only, no map");
         }
         List<TerrainDef> terrains = terrainTypes(biq);
-        return new Civ3Scenario(biq.title(), map(biq, terrains, resourceTypes(biq)), resourceIcons(biq));
+        WorldMap map = map(biq, terrains, resourceTypes(biq));
+        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq)), resourceIcons(biq));
+    }
+
+    /** Числа правил: что записано в файле — оттуда, остальное — как зашито в Civ3. */
+    public static GameRules gameRules(BiqFile biq) {
+        int foodPerCitizen = DEFAULT_FOOD_PER_CITIZEN;
+        int townMaxSize = DEFAULT_TOWN_MAX_SIZE;
+        int cityMaxSize = DEFAULT_CITY_MAX_SIZE;
+        List<BiqFile.Record> rules = biq.section("RULE");
+        if (!rules.isEmpty()) {
+            BiqFile.Record rule = rules.get(0);
+            // После трёх названий размеров города — число частей космического корабля и по числу на каждую.
+            int numbers = 100 + 4 * rule.int32(96);
+            foodPerCitizen = rule.int32(numbers + 96);
+            townMaxSize = rule.int32(numbers + 144);
+            cityMaxSize = rule.int32(numbers + 148);
+        }
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
+                CITY_CENTER_SHIELDS, CITY_CENTER_COMMERCE, CAPITAL_COMMERCE, RIVER_COMMERCE, BORDER_RADIUS,
+                WORK_RADIUS);
+    }
+
+    /**
+     * Мир сценария: города стоят там, где их поставил автор, без проверки правил основания.
+     * Игроков в {@code core} ещё нет, поэтому владельцы городов просто нумеруются в порядке
+     * первого упоминания; игроков не меньше, чем стартовых позиций.
+     */
+    private static World world(BiqFile biq, WorldMap map, GameRules rules) {
+        List<BiqFile.Record> cities = biq.section("CITY");
+        int[] tile = new int[cities.size()];
+        int[] owner = new int[cities.size()];
+        List<Long> owners = new ArrayList<>();
+        for (int i = 0; i < cities.size(); i++) {
+            BiqFile.Record city = cities.get(i);
+            // После списка построек переменной длины: культура, владелец, размер, координаты.
+            int tail = 34 + 4 * city.int32(30);
+            tile[i] = map.grid().indexOf(city.int32(tail + 12), city.int32(tail + 16));
+            // Владелец — номер цивилизации или игрока, смотря по типу владельца.
+            long key = (long) city.int32(26) << 32 | city.int32(tail + 4) & 0xFFFFFFFFL;
+            if (!owners.contains(key)) {
+                owners.add(key);
+            }
+            owner[i] = owners.indexOf(key);
+        }
+        World world = new World(map, rules, Math.max(owners.size(), map.startCount()));
+        for (int i = 0; i < cities.size(); i++) {
+            BiqFile.Record city = cities.get(i);
+            if (tile[i] == GridTopology.NO_TILE || world.cityAt(tile[i]) != World.NONE) {
+                continue;
+            }
+            int tail = 34 + 4 * city.int32(30);
+            CityRules.place(world, owner[i], tile[i], Math.max(1, city.int32(tail + 8)),
+                    city.string(2, 24), city.u8(1) != 0);
+        }
+        return world;
     }
 
     /**

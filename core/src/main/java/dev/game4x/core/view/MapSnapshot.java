@@ -4,7 +4,9 @@ import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
+import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 import java.util.List;
@@ -21,15 +23,115 @@ public final class MapSnapshot {
     /** Номер типа, которого у клетки нет: ровная клетка без высоты, открытая без покрова. */
     public static final int NO_TYPE = WorldMap.NO_TYPE;
 
-    private final WorldMap map;
+    /** «Никто»: ничья клетка, нет города. */
+    public static final int NONE = World.NONE;
 
-    private MapSnapshot(WorldMap map) {
+    private final WorldMap map;
+    /** Копии состояния мира на момент снимка; у снимка одной карты — пустые. */
+    private final byte[] tileOwner;
+    private final short[] tileCity;
+    private final short[] tileWorker;
+    private final int[] cityTile;
+    private final byte[] cityOwner;
+    private final short[] cityPopulation;
+    private final byte[] citySizeLevel;
+    private final String[] cityName;
+    private final long[] cityCapital;
+    private final int playerCount;
+
+    private MapSnapshot(WorldMap map, World world) {
         this.map = map;
+        int tiles = map.grid().tileCount();
+        int cities = world == null ? 0 : world.cityCount();
+        this.playerCount = world == null ? 0 : world.playerCount();
+        this.tileOwner = new byte[tiles];
+        this.tileCity = new short[tiles];
+        this.tileWorker = new short[tiles];
+        this.cityTile = new int[cities];
+        this.cityOwner = new byte[cities];
+        this.cityPopulation = new short[cities];
+        this.citySizeLevel = new byte[cities];
+        this.cityName = new String[cities];
+        this.cityCapital = Bits.create(cities);
+        for (int tile = 0; tile < tiles; tile++) {
+            tileOwner[tile] = (byte) (world == null ? NONE : world.tileOwner(tile));
+            tileCity[tile] = (short) (world == null ? NONE : world.cityAt(tile));
+            tileWorker[tile] = (short) (world == null ? NONE : world.tileWorker(tile));
+        }
+        for (int city = 0; city < cities; city++) {
+            cityTile[city] = world.cityTile(city);
+            cityOwner[city] = (byte) world.cityOwner(city);
+            cityPopulation[city] = (short) world.cityPopulation(city);
+            citySizeLevel[city] = (byte) (world.cityPopulation(city) <= world.rules().townMaxSize() ? 0
+                    : world.cityPopulation(city) <= world.rules().cityMaxSize() ? 1 : 2);
+            cityName[city] = world.cityName(city);
+            if (world.isCapital(city)) {
+                Bits.set(cityCapital, city);
+            }
+        }
     }
 
+    /** Снимок одной карты, без городов и территории. */
     public static MapSnapshot of(WorldMap map) {
-        // WorldMap неизменяема, копировать нечего.
-        return new MapSnapshot(map);
+        return new MapSnapshot(map, null);
+    }
+
+    /**
+     * Снимок мира на этот момент: карта общая (она неизменяема), города и территория копируются,
+     * поэтому дальнейшие изменения мира в снимке не видны.
+     */
+    public static MapSnapshot of(World world) {
+        return new MapSnapshot(world.map(), world);
+    }
+
+    // ---- Города и территория
+
+    public int playerCount() {
+        return playerCount;
+    }
+
+    /** Игрок, которому принадлежит клетка, или {@link #NONE}. */
+    public int tileOwner(int tile) {
+        return tileOwner[tile];
+    }
+
+    /** Город, стоящий на клетке, или {@link #NONE}. */
+    public int cityAt(int tile) {
+        return tileCity[tile];
+    }
+
+    /** Город, жители которого обрабатывают клетку, или {@link #NONE}. */
+    public int tileWorker(int tile) {
+        return tileWorker[tile];
+    }
+
+    public int cityCount() {
+        return cityTile.length;
+    }
+
+    public int cityTile(int city) {
+        return cityTile[city];
+    }
+
+    public int cityOwner(int city) {
+        return cityOwner[city];
+    }
+
+    public int cityPopulation(int city) {
+        return cityPopulation[city];
+    }
+
+    /** Насколько город велик: 0 — посёлок, 1 — город, 2 — мегаполис. */
+    public int citySizeLevel(int city) {
+        return citySizeLevel[city];
+    }
+
+    public String cityName(int city) {
+        return cityName[city];
+    }
+
+    public boolean isCapital(int city) {
+        return Bits.get(cityCapital, city);
     }
 
     public GridTopology grid() {

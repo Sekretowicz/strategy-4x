@@ -3,6 +3,7 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
@@ -27,6 +28,7 @@ final class GeneratedMap {
     private final List<TerrainDef> terrainTypes;
     private final List<ResourceDef> resourceTypes;
     private final Map<String, Integer> resourceIcons;
+    private final GameRules rules;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -36,6 +38,13 @@ final class GeneratedMap {
         // Без Civ3 ресурсов нет: брать их описания пока больше неоткуда.
         this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
         this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
+        // Без Civ3 — те же числа, что в её стандартных правилах.
+        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 2));
+    }
+
+    /** Числа правил, по которым на карте основываются города. */
+    GameRules rules() {
+        return rules;
     }
 
     /** Номер значка в листе ресурсов Civ3 по id ресурса. */

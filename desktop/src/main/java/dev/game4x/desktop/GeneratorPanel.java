@@ -235,6 +235,17 @@ final class GeneratorPanel implements Disposable {
     }
 
     /** Причина, по которой карту с такими параметрами построить нельзя. */
+    /** Короткое сообщение в строке состояния вместо состава карты. */
+    void showNote(String text) {
+        status = text;
+        statusIsError = false;
+    }
+
+    /** Шрифт панели: им же подписываются города на карте. */
+    BitmapFont font() {
+        return font;
+    }
+
     void showError(String reason) {
         status = reason;
         statusIsError = true;

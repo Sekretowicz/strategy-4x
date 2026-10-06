@@ -19,7 +19,9 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.view.MapSnapshot;
+import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Files;
@@ -35,6 +37,8 @@ import java.util.zip.Deflater;
  * камера, выбор клетки мышью, путь A* до клетки под курсором, панель параметров генератора.
  * Без установленной Civ3 (local.properties) — карта из генератора цветными ромбами.
  *
+ * <p>Щелчок левой кнопкой по карте основывает город активного игрока (клавиши 1–9 выбирают игрока).
+ *
  * <p>Управление: стрелки или правая кнопка мыши — двигать карту, колесо или {@code +}/{@code -} —
  * масштаб, {@code Tab} — показать или скрыть панель генератора. Любое изменение на панели сразу
  * строит новую карту.
@@ -45,7 +49,8 @@ import java.util.zip.Deflater;
  *   <li>{@code -Ds4x.map=generated} — начать с карты из генератора, а не со сценария; начальные
  *       значения панели: {@code s4x.seed}, {@code s4x.size} (140x100), {@code s4x.wrapX},
  *       {@code s4x.wrapY} (true/false), {@code s4x.continents}, {@code s4x.land}, {@code s4x.islands},
- *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}, {@code s4x.hills}, {@code s4x.mountains},
+ *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}; {@code s4x.found=x,y;x,y} — основать
+ *       города на этих клетках, как щелчком, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>
@@ -72,6 +77,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     private GeneratorPanel panel;
     private boolean panelVisible;
 
+    /** Изменяемое состояние партии; рендер читает его только через снимок {@link #map}. */
+    private World world;
+    /** От чьего имени щелчок по карте основывает город. */
+    private int activePlayer;
+    private Civ3CityRenderer cities;
     private MapSnapshot map;
     private GridTopology grid;
     private Pathfinder pathfinder;
@@ -103,11 +113,21 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
-            showMap(loaded.map(), loaded.resourceIcons());
+            showMap(loaded.world(), loaded.resourceIcons());
             lookAt(centerTile());
         } else {
             regenerate();
             fitCamera();
+        }
+        // Для проверки без мыши: основать города активного игрока на перечисленных клетках.
+        for (String place : System.getProperty("s4x.found", "").split(";")) {
+            if (!place.isBlank()) {
+                String[] xy = place.split(",");
+                int tile = grid.indexOf(Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
+                if (tile != GridTopology.NO_TILE) {
+                    foundCity(tile);
+                }
+            }
         }
         if (System.getProperty("s4x.center") != null) {
             lookAt(centerTile());
@@ -147,7 +167,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             WorldMap generated = generatedMaps.create(panel.width.value, panel.height.value,
                     panel.wrapX.value == 1, panel.wrapY.value == 1, panel.params());
             long millis = (System.nanoTime() - started) / 1_000_000;
-            showMap(generated, generatedMaps.resourceIcons());
+            World generatedWorld = new World(generated, generatedMaps.rules(), generated.startCount());
+            // Вместо поселенцев, которых пока нет: каждый игрок сразу основывает столицу на своём старте.
+            for (int player = 0; player < generated.startCount(); player++) {
+                CityRules.found(generatedWorld, player, generated.startTile(player),
+                        (panel.isRussian() ? "Столица " : "Capital ") + (player + 1));
+            }
+            showMap(generatedWorld, generatedMaps.resourceIcons());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
             panel.showGenerated(generated.grid().tileCount(), millis, composition(generated));
             if (System.getProperty("s4x.screenshot") == null) {
@@ -202,12 +228,19 @@ public final class PrototypeGame extends ApplicationAdapter {
         return text.toString();
     }
 
-    private void showMap(WorldMap worldMap, Map<String, Integer> resourceIcons) {
+    private void showMap(World shown, Map<String, Integer> resourceIcons) {
+        world = shown;
+        activePlayer = 0;
+        WorldMap worldMap = shown.map();
         civ3Terrain.ifPresent(Civ3TerrainRenderer::dispose);
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
-        map = MapSnapshot.of(worldMap);
+        map = MapSnapshot.of(shown);
         grid = map.grid();
+        if (cities != null) {
+            cities.dispose();
+        }
+        cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS);
         pathfinder = new Pathfinder(grid);
         civ3Terrain = civ3.flatMap(install -> Civ3TerrainRenderer.create(install, iso, map));
         civ3Overlays = civ3Terrain.map(terrain -> new Civ3OverlayRenderer(civ3.get(), iso, map));
@@ -298,6 +331,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                     civ3Resources.ifPresent(resources -> resources.draw(batch, camera, shiftX, shiftY));
                 }
             }
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    cities.drawCities(batch, dx, dy);
+                }
+            }
             batch.end();
         } else {
             for (float dy : shiftsY) {
@@ -327,6 +365,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
                 for (int player = 0; player < map.startCount(); player++) {
+                    if (map.cityAt(map.startTile(player)) != MapSnapshot.NONE) {
+                        continue; // на старте уже стоит город
+                    }
                     TilePos start = grid.posAt(map.startTile(player));
                     shapes.setColor(Color.WHITE);
                     fillDiamond(start, 0.62f, dx, dy);
@@ -345,9 +386,32 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         shapes.end();
 
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+        Gdx.gl.glLineWidth(2);
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                cities.drawBorders(shapes, dx, dy);
+            }
+        }
+        shapes.end();
+        Gdx.gl.glLineWidth(1);
+
+        batch.setProjectionMatrix(camera.combined);
+        batch.begin();
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                cities.drawLabels(batch, panel.font(), camera, dx, dy);
+            }
+        }
+        batch.end();
+
         if (hovered != null) {
             shapes.begin(ShapeRenderer.ShapeType.Line);
-            shapes.setColor(Color.WHITE);
+            // Зелёная рамка — активный игрок может основать здесь город, красная — суша, где нельзя.
+            int hoveredTile = grid.indexOf(hovered);
+            shapes.setColor(map.isWater(hoveredTile) || world.playerCount() == 0 ? Color.WHITE
+                    : CityRules.canFound(world, activePlayer, hoveredTile) == CityRules.FoundCity.OK
+                    ? Color.GREEN : Color.RED);
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
                     outlineDiamond(hovered, dx, dy);
@@ -395,16 +459,58 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
 
+        for (int key = Input.Keys.NUM_1; key <= Input.Keys.NUM_9; key++) {
+            if (Gdx.input.isKeyJustPressed(key) && key - Input.Keys.NUM_1 < world.playerCount()) {
+                activePlayer = key - Input.Keys.NUM_1;
+                panel.showNote((panel.isRussian() ? "Города основывает игрок " : "Cities are founded by player ")
+                        + (activePlayer + 1));
+            }
+        }
+
         TilePos next = null;
         if (!overPanel) {
-            Vector3 world = camera.unproject(new Vector3(mouseX, mouseY, 0));
-            TilePos candidate = iso.tileAt(world.x, world.y);
+            Vector3 point = camera.unproject(new Vector3(mouseX, mouseY, 0));
+            TilePos candidate = iso.tileAt(point.x, point.y);
             next = grid.contains(candidate) ? grid.normalize(candidate) : null;
+        }
+        if (next != null && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            foundCity(grid.indexOf(next));
         }
         if (next != null && !next.equals(hovered)) {
             path = pathfinder.findPath(pathStart, next, this::moveCost, 1).orElse(List.of());
         }
         hovered = next;
+    }
+
+    /**
+     * Щелчок по карте: активный игрок основывает город. Решает ядро; при отказе в строке состояния
+     * панели появляется причина.
+     */
+    private void foundCity(int tile) {
+        boolean russian = panel.isRussian();
+        if (world.playerCount() == 0) {
+            panel.showError(russian ? "На этой карте нет игроков" : "This map has no players");
+            return;
+        }
+        CityRules.FoundCity verdict = CityRules.canFound(world, activePlayer, tile);
+        if (verdict != CityRules.FoundCity.OK) {
+            panel.showError((russian ? "Здесь город не основать: " : "Cannot found a city here: ") + switch (verdict) {
+                case WATER -> russian ? "вода" : "water";
+                case TERRAIN -> russian ? "рельеф не позволяет" : "terrain does not allow it";
+                case OCCUPIED -> russian ? "здесь уже город" : "there is a city already";
+                case TOO_CLOSE -> russian ? "слишком близко к другому городу" : "too close to another city";
+                case FOREIGN_TERRITORY -> russian ? "чужая территория" : "foreign territory";
+                default -> verdict.toString();
+            });
+            return;
+        }
+        int city = CityRules.found(world, activePlayer, tile,
+                (russian ? "Город " : "City ") + (world.cityCount() + 1));
+        map = MapSnapshot.of(world);
+        cities.update(map);
+        panel.showNote(world.cityName(city) + (russian ? ": еда " : ": food ") + CityRules.cityFood(world, city)
+                + (russian ? ", щиты " : ", shields ") + CityRules.cityShields(world, city)
+                + (russian ? ", торговля " : ", commerce ") + CityRules.cityCommerce(world, city));
     }
 
     /** Заглушка правил движения сухопутного юнита: настоящие появятся в core вместе с юнитами. */
@@ -524,6 +630,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
         civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
+        cities.dispose();
         panel.dispose();
         batch.dispose();
         shapes.dispose();

@@ -1,15 +1,19 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -94,6 +98,36 @@ class LocalInstallTest {
         for (int player = 0; player < map.startCount(); player++) {
             assertThat(map.isWater(map.startTile(player))).isFalse();
         }
+    }
+
+    @Test
+    void readsStandardGameRules() {
+        GameRules rules = Civ3Scenario.gameRules(BiqFile.read(conquests().resolve("conquests.biq")));
+
+        assertThat(rules.foodPerCitizen()).isEqualTo(2);
+        assertThat(rules.townMaxSize()).isEqualTo(6);
+        assertThat(rules.cityMaxSize()).isEqualTo(12);
+        assertThat(rules.minCityDistance()).isEqualTo(2);
+    }
+
+    @Test
+    void importsCitiesOfScenario() {
+        Civ3Scenario scenario = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq"));
+        World world = scenario.world();
+
+        assertThat(world.cityCount()).isGreaterThan(20);
+        assertThat(world.playerCount()).isGreaterThan(1);
+        List<String> names = new ArrayList<>();
+        for (int city = 0; city < world.cityCount(); city++) {
+            names.add(world.cityName(city));
+            int tile = world.cityTile(city);
+            assertThat(world.map().isWater(tile)).as(world.cityName(city)).isFalse();
+            assertThat(world.cityAt(tile)).isEqualTo(city);
+            assertThat(world.tileOwner(tile)).isEqualTo(world.cityOwner(city));
+            assertThat(world.cityPopulation(city)).isPositive();
+            assertThat(CityRules.cityFood(world, city)).isGreaterThanOrEqualTo(2);
+        }
+        assertThat(names).contains("Tokyo", "Manila");
     }
 
     @Test
