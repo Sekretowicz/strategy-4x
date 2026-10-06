@@ -17,14 +17,20 @@ import java.util.List;
  * <p>Редкие ресурсы (роскошь и стратегические) лежат пятнами: один край богат одним, другой —
  * другим. Бонусные рассыпаны равномерно. Два ресурса рядом не кладутся.
  *
- * <p>Доли пока заданы константами здесь; когда таблица устоится, переедут в data/.
+ * <p>Если у ресурса в данных задана частота (сколько месторождений на игрока), берётся она;
+ * доли для остальных пока заданы константами здесь и позже переедут в data/.
  */
 final class ResourcePlacer {
 
-    /** Какая доля подходящих клеток получает ресурс при обычной настройке, по ролям ресурса. */
+    /**
+     * Какая доля подходящих клеток получает ресурс при обычной настройке, по ролям ресурса.
+     * Только для ресурсов, у которых частота не задана в данных ({@code appearancePercent} 0).
+     */
     private static final double BONUS_SHARE = 1 / 60.0;
     private static final double LUXURY_SHARE = 1 / 220.0;
     private static final double STRATEGIC_SHARE = 1 / 180.0;
+    /** Если число игроков не задано, считаем по одному на столько клеток суши. */
+    private static final double LAND_TILES_PER_PLAYER = 200.0;
     /** Ресурсы на воде — только у берега: дальше до них никто не дотянется. */
     private static final int WATER_RESOURCE_REACH = 2;
     /** Размер пятен, которыми лежат редкие ресурсы. */
@@ -44,6 +50,8 @@ final class ResourcePlacer {
     private final int[] neighbors;
     private final int directions;
     private final double amount;
+    /** На сколько игроков рассчитаны ресурсы, частота которых задана «на игрока». */
+    private final double players;
     /** Самый заметный тип рельефа клетки: по нему ресурс решает, подходит ли ему клетка. */
     private final int[] topType;
     /** Для ресурса {@code r} и типа рельефа {@code t} бит {@code r * типов + t}: подходит ли. */
@@ -63,6 +71,7 @@ final class ResourcePlacer {
         this.neighbors = grid.neighborTable();
         this.directions = grid.directions();
         this.amount = params.resourcesPercent() / 100.0;
+        this.players = params.players() > 0 ? params.players() : Bits.count(land) / LAND_TILES_PER_PLAYER;
         this.typeCount = terrainTypes.size();
         this.topType = new int[tileCount];
         for (int tile = 0; tile < tileCount; tile++) {
@@ -173,7 +182,10 @@ final class ResourcePlacer {
             case LUXURY -> LUXURY_SHARE;
             case STRATEGIC -> STRATEGIC_SHARE;
         };
-        int wanted = (int) Math.round(count * share * amount);
+        // Частота из данных — «столько-то на игрока»; иначе своя доля подходящих клеток.
+        int wanted = (int) Math.round(def.appearancePercent() > 0
+                ? def.appearancePercent() / 100.0 * players * amount
+                : count * share * amount);
         if (wanted == 0) {
             return;
         }

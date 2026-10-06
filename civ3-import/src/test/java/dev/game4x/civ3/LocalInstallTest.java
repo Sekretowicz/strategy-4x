@@ -70,9 +70,12 @@ class LocalInstallTest {
         assertThat(resources).extracting(ResourceDef::id).contains("horses", "iron", "wheat", "fish");
         ResourceDef horses = resources.stream().filter(r -> r.id().equals("horses")).findFirst().orElseThrow();
         assertThat(horses.kind()).isEqualTo(ResourceDef.Kind.STRATEGIC);
+        // В стандартных правилах частота задана только стратегическим ресурсам.
+        assertThat(horses.appearancePercent()).isEqualTo(160);
         assertThat(horses.terrains()).contains("grassland", "plains").doesNotContain("ocean", "mountains");
         ResourceDef wheat = resources.stream().filter(r -> r.id().equals("wheat")).findFirst().orElseThrow();
         assertThat(wheat.kind()).isEqualTo(ResourceDef.Kind.BONUS);
+        assertThat(wheat.appearancePercent()).isZero();
         assertThat(wheat.food()).isPositive();
         assertThat(Civ3Scenario.resourceIcons(rules)).containsKeys("horses", "wheat");
     }

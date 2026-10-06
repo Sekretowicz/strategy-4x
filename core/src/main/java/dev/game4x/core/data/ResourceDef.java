@@ -8,6 +8,8 @@ import java.util.Set;
  *
  * @param name     отображаемое имя
  * @param food     прибавка еды клетке; так же щиты и торговля
+ * @param appearancePercent сколько месторождений приходится на игрока, в процентах: 160 — в среднем
+ *                 1,6 на каждого. 0 — частота не задана, её выбирает генератор по роли ресурса
  * @param terrains id типов рельефа, на которых ресурс встречается. Сверяется с самым заметным
  *                 в клетке: с покровом, если он есть; иначе с высотой; иначе с грунтом
  */
@@ -18,6 +20,7 @@ public record ResourceDef(
         int food,
         int shields,
         int commerce,
+        int appearancePercent,
         Set<String> terrains
 ) {
     /** Роль ресурса в игре. Бонусные встречаются часто, остальные — редкие. */
@@ -29,6 +32,9 @@ public record ResourceDef(
         }
         if (kind == null) {
             throw new IllegalArgumentException("ResourceDef.kind is required: " + id);
+        }
+        if (appearancePercent < 0) {
+            throw new IllegalArgumentException("ResourceDef.appearancePercent must not be negative: " + id);
         }
         name = name == null || name.isBlank() ? id : name;
         terrains = terrains == null ? Set.of() : Set.copyOf(terrains);

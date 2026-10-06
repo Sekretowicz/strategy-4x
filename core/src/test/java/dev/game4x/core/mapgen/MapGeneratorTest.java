@@ -28,11 +28,11 @@ class MapGeneratorTest {
 
     private static final List<TerrainDef> TERRAINS = terrains();
     private static final List<ResourceDef> RESOURCES = List.of(
-            new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 2, 0, 0, Set.of("grassland", "plains", "flood_plain")),
-            new ResourceDef("fish", "Fish", ResourceDef.Kind.BONUS, 2, 0, 0, Set.of("coast", "sea")),
-            new ResourceDef("iron", "Iron", ResourceDef.Kind.STRATEGIC, 0, 1, 0, Set.of("hills", "mountains")),
-            new ResourceDef("gems", "Gems", ResourceDef.Kind.LUXURY, 0, 0, 4, Set.of("jungle", "mountains", "forest")),
-            new ResourceDef("wine", "Wine", ResourceDef.Kind.LUXURY, 0, 0, 1, Set.of("grassland", "hills", "plains")));
+            new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 2, 0, 0, 0, Set.of("grassland", "plains", "flood_plain")),
+            new ResourceDef("fish", "Fish", ResourceDef.Kind.BONUS, 2, 0, 0, 0, Set.of("coast", "sea")),
+            new ResourceDef("iron", "Iron", ResourceDef.Kind.STRATEGIC, 0, 1, 0, 150, Set.of("hills", "mountains")),
+            new ResourceDef("gems", "Gems", ResourceDef.Kind.LUXURY, 0, 0, 4, 0, Set.of("jungle", "mountains", "forest")),
+            new ResourceDef("wine", "Wine", ResourceDef.Kind.LUXURY, 0, 0, 1, 0, Set.of("grassland", "hills", "plains")));
     private static final GridTopology GRID = new DiamondGrid(120, 90, true);
     /** Умолчание {@link MapGenParams#islandMaxTiles()}: массив суши крупнее — континент. */
     private static final int ISLAND_MAX_TILES = 24;
@@ -710,6 +710,21 @@ class MapGeneratorTest {
                 MapGenParams.builder(1).continents(1).islandsPercent(0).players(40).build()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("players");
+    }
+
+    @Test
+    void resourceWithFrequencyInDataAppearsThatManyTimesPerPlayer() {
+        // У железа в данных 150%: полтора месторождения на игрока.
+        for (int players : new int[] {4, 8}) {
+            WorldMap map = MapGenerator.generate(GRID,
+                    MapGenParams.builder(4).landPercent(45).waterBodiesPercent(0).players(players).build(),
+                    TERRAINS, RESOURCES, true);
+            int iron = 0;
+            for (int tile = 0; tile < GRID.tileCount(); tile++) {
+                iron += map.resourceAt(tile) != null && map.resourceAt(tile).id().equals("iron") ? 1 : 0;
+            }
+            assertThat(iron).as("%d players", players).isEqualTo(players * 3 / 2);
+        }
     }
 
     private static int resourceCount(WorldMap map) {

@@ -81,7 +81,7 @@ public record Civ3Scenario(String title, WorldMap map, Map<String, Integer> reso
                 default -> ResourceDef.Kind.BONUS;
             };
             result.add(new ResourceDef(ids[r], good.string(0, 24), kind,
-                    good.int32(76), good.int32(80), good.int32(84), where));
+                    good.int32(76), good.int32(80), good.int32(84), Math.max(0, good.int32(60)), where));
         }
         return result;
     }
