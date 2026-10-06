@@ -147,6 +147,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int pressedCommand = Civ3Hud.NO_COMMAND;
     private int hoveredButton = Hud.NO_BUTTON;
     private int pressedButton = Hud.NO_BUTTON;
+    /** Строка открытого выпадающего списка под курсором или -1. */
+    private int menuHovered = -1;
+    /** Тип юнита для каждой строки списка под кнопкой «Unit». */
+    private int[] unitMenuTypes = new int[0];
     private boolean closeHovered;
     /** Клетка с городом, по которой щёлкнули один раз и ждут второго щелчка, или {@link World#NONE}. */
     private int pendingCityClick = World.NONE;
@@ -243,6 +247,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     }
                 }
                 case 'P' -> cityScreen.openChooser(openCity);
+                case 'U' -> openUnitMenu();
+                case 'L' -> openPlayerMenu();
                 default -> {
                 }
             }
@@ -754,7 +760,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
         hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), mode, placing, activePlayer,
                 PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
-                civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton);
+                civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton, menuHovered);
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
@@ -851,6 +857,22 @@ public final class PrototypeGame extends ApplicationAdapter {
                 default -> {
                 }
             }
+        }
+        if (hud.menuButton() != Hud.NO_BUTTON) {
+            // Пока открыт выпадающий список, щелчок либо выбирает строку, либо закрывает его.
+            menuHovered = hud.menuItemAt(mouseX, mouseY, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+            hoveredButton = Hud.NO_BUTTON;
+            hovered = null;
+            path = new int[0];
+            if (leftJustDown || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                if (leftJustDown && menuHovered >= 0) {
+                    chooseMenuItem(hud.menuButton(), menuHovered);
+                }
+                hud.closeMenu();
+                menuHovered = -1;
+                pressedButton = Hud.NO_BUTTON;
+            }
+            return;
         }
         hoveredButton = button;
         if (leftJustDown) {
@@ -1054,17 +1076,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Hud.BUTTON_PLAY -> mode = Hud.Mode.PLAY;
             case Hud.BUTTON_CITY -> mode = Hud.Mode.CITY;
             case Hud.BUTTON_UNIT -> {
-                // Повторное нажатие перебирает типы юнитов.
-                if (mode == Hud.Mode.UNIT) {
-                    cycleUnitType(1);
-                }
                 mode = Hud.Mode.UNIT;
+                openUnitMenu();
             }
-            case Hud.BUTTON_PLAYER -> {
-                if (world.playerCount() > 0) {
-                    setActivePlayer((activePlayer + 1) % world.playerCount());
-                }
-            }
+            case Hud.BUTTON_PLAYER -> openPlayerMenu();
             case Hud.BUTTON_END_TURN -> endTurn();
             default -> {
             }
@@ -1072,6 +1087,49 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (mode != Hud.Mode.PLAY) {
             openCity = World.NONE;
             path = new int[0];
+        }
+    }
+
+    /** Список типов юнитов под кнопкой «Unit»: какого ставит редактор. */
+    private void openUnitMenu() {
+        // Безымянные записи правил Civ3 (копии типов для второй роли ИИ) в список не идут.
+        java.util.List<String> items = new java.util.ArrayList<>();
+        int[] types = new int[world.unitTypes().size()];
+        int current = -1;
+        for (int type = 0; type < types.length; type++) {
+            String id = world.unitTypes().get(type).id();
+            if (id.matches("unit_[0-9]+")) {
+                continue;
+            }
+            current = type == unitTypeToPlace ? items.size() : current;
+            types[items.size()] = type;
+            items.add(Civ3UnitRenderer.displayName(id));
+        }
+        unitMenuTypes = types;
+        if (!items.isEmpty()) {
+            hud.openMenu(Hud.BUTTON_UNIT, items.toArray(new String[0]), null, current);
+        }
+    }
+
+    /** Список игроков под кнопкой «Player»: за кого сейчас играем. */
+    private void openPlayerMenu() {
+        String[] items = new String[world.playerCount()];
+        Color[] colors = new Color[items.length];
+        for (int player = 0; player < items.length; player++) {
+            items[player] = "Player " + (player + 1);
+            colors[player] = PLAYER_COLORS[player % PLAYER_COLORS.length];
+        }
+        if (items.length > 0) {
+            hud.openMenu(Hud.BUTTON_PLAYER, items, colors, activePlayer);
+        }
+    }
+
+    private void chooseMenuItem(int button, int item) {
+        sounds.ui(SoundPlayer.CLICK);
+        if (button == Hud.BUTTON_UNIT) {
+            unitTypeToPlace = unitMenuTypes[item];
+        } else if (button == Hud.BUTTON_PLAYER) {
+            setActivePlayer(item);
         }
     }
 
