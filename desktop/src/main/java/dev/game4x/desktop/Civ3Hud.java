@@ -41,8 +41,23 @@ final class Civ3Hud implements Disposable {
     static final int CAN_ROAD = 2;
     static final int CAN_MINE = 4;
     static final int CAN_IRRIGATE = 8;
-    /** Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка. */
-    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {7, 1}, {0, 0}, {0, 2}, {3, 2}, {4, 2}};
+    /**
+     * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
+     * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
+     */
+    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3}};
+
+    /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
+    static final int MENU_NONE = -1;
+    static final int MENU_MENU = 0;
+    static final int MENU_PEDIA = 1;
+    static final int MENU_ADVISORS = 2;
+    /** Вырезки кнопок в листе {@code menuButtons.pcx}: столбцы и строки состояний (обычная, под курсором, нажатая). */
+    private static final int[] MENU_CELL_X = {1, 37, 74};
+    private static final int[] MENU_CELL_Y = {1, 61, 120};
+    private static final int MENU_SIZE = 35;
+    private static final int MENU_STEP = 37;
+    private static final int MENU_TOP = 12;
 
     private static final int LEFT_W = 280;
     private static final int LEFT_H = 130;
@@ -64,6 +79,7 @@ final class Civ3Hud implements Disposable {
     private final Optional<Texture> rightBox;
     private final Optional<Texture> buttons;
     private final Optional<Texture> buttonsHover;
+    private final Optional<Texture> menuButtons;
     private final Optional<Texture> buttonsPressed;
     private final Optional<Texture> nextTurn;
     private final BitmapFont font;
@@ -75,6 +91,7 @@ final class Civ3Hud implements Disposable {
     Civ3Hud(Optional<Civ3Install> civ3, BitmapFont font, boolean russian) {
         this.leftBox = masked(civ3, "Art/interface/box left color.pcx", "Art/interface/box left alpha.pcx");
         this.rightBox = masked(civ3, "Art/interface/box right color.pcx", "Art/interface/box right alpha.pcx");
+        this.menuButtons = masked(civ3, "Art/interface/menuButtons.pcx", "Art/interface/menuButtonsAlpha.pcx");
         this.buttons = masked(civ3, "Art/interface/NormButtons.PCX", null);
         this.buttonsHover = masked(civ3, "Art/interface/rolloverbuttons.PCX", null);
         this.buttonsPressed = masked(civ3, "Art/interface/highlightedbuttons.PCX", null);
@@ -201,6 +218,32 @@ final class Civ3Hud implements Disposable {
         shown[count++] = COMMAND_WAIT;
         shown[count++] = COMMAND_DISBAND;
         return java.util.Arrays.copyOf(shown, count);
+    }
+
+    /** Кнопка меню под точкой экрана или {@link #MENU_NONE}; {@code left} — левый край первой кнопки. */
+    int menuButtonAt(int x, int yDown, int left) {
+        if (menuButtons.isEmpty() || yDown < MENU_TOP || yDown >= MENU_TOP + MENU_SIZE) {
+            return MENU_NONE;
+        }
+        int button = Math.floorDiv(x - left, MENU_STEP);
+        return button >= 0 && button < MENU_CELL_X.length && x - left - button * MENU_STEP < MENU_SIZE ? button
+                : MENU_NONE;
+    }
+
+    /** Рисует кнопки меню; {@code hover} — кнопка под курсором, {@code pressed} — зажата ли на ней мышь. */
+    void drawMenuButtons(SpriteBatch batch, int screenWidth, int screenHeight, int left, int hover, boolean pressed) {
+        if (menuButtons.isEmpty()) {
+            return;
+        }
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        for (int button = 0; button < MENU_CELL_X.length; button++) {
+            int state = button != hover ? 0 : pressed ? 2 : 1;
+            batch.draw(menuButtons.get(), left + button * MENU_STEP, screenHeight - MENU_TOP - MENU_SIZE, MENU_SIZE,
+                    MENU_SIZE, MENU_CELL_X[button], MENU_CELL_Y[state], MENU_SIZE, MENU_SIZE, false, false);
+        }
+        batch.end();
     }
 
     /** Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}. */
@@ -334,6 +377,7 @@ final class Civ3Hud implements Disposable {
         rightBox.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
         buttonsHover.ifPresent(Texture::dispose);
+        menuButtons.ifPresent(Texture::dispose);
         buttonsPressed.ifPresent(Texture::dispose);
         nextTurn.ifPresent(Texture::dispose);
         if (minimap != null) {

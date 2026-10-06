@@ -122,6 +122,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3RiverRenderer> civ3Rivers = Optional.empty();
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private Civ3ImprovementRenderer improvements;
+    private AdvisorScreen advisors;
+    /** Кнопка меню вверху слева под курсором, см. {@code Civ3Hud.MENU_*}. */
+    private int menuButtonHovered = Civ3Hud.MENU_NONE;
     private Pathfinder.Scratch pathScratch;
     /** Кубики боя: на каждой карте начинают с одного и того же зерна ({@code s4x.combatseed}). */
     private SplittableRandom combatRandom = new SplittableRandom(1);
@@ -196,6 +199,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         hud = new Hud(panel.font(), panel.isRussian());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
+        advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont());
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
@@ -215,6 +219,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
+            advisors.setTechPositions(loaded.techPositions());
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors());
             lookAt(centerTile());
@@ -330,6 +335,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (System.getProperty("s4x.screenshot") != null) {
             animator.update(Float.parseFloat(System.getProperty("s4x.anim", "1000")));
         }
+        // s4x.advisor=domestic|trade|military|foreign|culture|science — открыть экран советника; s4x.era=N — эпоха на научном.
+        String advisor = System.getProperty("s4x.advisor");
+        if (advisor != null) {
+            openAdvisor(java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
+                    .indexOf(advisor));
+            advisors.shiftEra(Integer.getInteger("s4x.era", 0));
+        }
         Integer cityAt = tileProperty("s4x.city");
         if (cityAt != null && world.cityAt(cityAt) != World.NONE) {
             openCity = world.cityAt(cityAt);
@@ -404,6 +416,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     generatedWorld.addUnit(scout, player, generated.startTile(player));
                 }
             }
+            advisors.setTechPositions(generatedMaps.techPositions());
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                     generatedMaps.rangedUnits(), generatedMaps.civColors());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
@@ -502,6 +515,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons,
                          java.util.Set<String> rangedUnits, Map<String, Integer> civColors) {
         applyCivColors(shown, civColors);
+        advisors.close();
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
@@ -533,6 +547,71 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.update(map);
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
         animator.reset(grid, mapWidthPixels(), mapHeightPixels(), rangedUnits);
+    }
+
+    /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
+    private void openAdvisor(int advisor) {
+        if (!advisors.available() || world.playerCount() == 0) {
+            panel.showError("Advisor screens need the Civilization III art and at least one player");
+            return;
+        }
+        sounds.ui(SoundPlayer.CLICK);
+        openCity = World.NONE;
+        hud.closeMenu();
+        advisors.open(advisor, map, activePlayer);
+    }
+
+    /** Ввод при открытом экране советника: F1–F6 меняют советника, Esc закрывает, щелчки — по самому экрану. */
+    private void handleAdvisorInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            sounds.ui(SoundPlayer.CANCEL);
+            advisors.close();
+            return;
+        }
+        for (int advisor = 0; advisor < 6; advisor++) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.F1 + advisor)) {
+                advisors.open(advisor, map, activePlayer);
+            }
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) advisors.shiftEra(-1);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) advisors.shiftEra(1);
+        if (!leftJustDown) {
+            return;
+        }
+        advisors.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        int action = advisors.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight(), map, activePlayer);
+        int value = advisors.actionValue();
+        switch (action) {
+            case AdvisorScreen.ACT_CLOSE -> {
+                sounds.ui(SoundPlayer.CANCEL);
+                advisors.close();
+            }
+            case AdvisorScreen.ACT_CITY -> {
+                sounds.ui(SoundPlayer.CITY);
+                advisors.close();
+                selectedUnit = World.NONE;
+                openCity = value;
+                lookAt(grid.posAt(world.cityTile(value)));
+            }
+            case AdvisorScreen.ACT_RESEARCH -> {
+                sounds.ui(SoundPlayer.CLICK);
+                ResearchRules.setResearch(world, activePlayer, value);
+                refresh();
+            }
+            case AdvisorScreen.ACT_RATE -> {
+                ResearchRules.setScienceRate(world, activePlayer, value);
+                refresh();
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Левый край кнопок меню: вверху слева, а при открытой панели генератора — сразу за ней. */
+    private int menuLeft() {
+        return panelVisible ? 412 : 21;
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -818,6 +897,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.end();
         }
 
+        if (advisors.kind() != AdvisorScreen.NONE) {
+            // Экран советника закрывает всё.
+            advisors.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer,
+                    PLAYER_COLORS, units, Gdx.input.getX(), Gdx.input.getY());
+            saveScreenshotIfRequested();
+            return;
+        }
         if (fullCity) {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
             cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
@@ -836,6 +922,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 world.playerCount() == 0 ? "-" : map.playerName(activePlayer), researchLabel(),
                 PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
                 civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton, menuHovered);
+        civ3Hud.drawMenuButtons(batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), menuLeft(),
+                menuButtonHovered, Gdx.input.isButtonPressed(Input.Buttons.LEFT));
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
@@ -868,6 +956,16 @@ public final class PrototypeGame extends ApplicationAdapter {
             int tile = pendingCityClick;
             pendingCityClick = World.NONE;
             singleClick(tile);
+        }
+        if (advisors.kind() != AdvisorScreen.NONE) {
+            handleAdvisorInput();
+            return;
+        }
+        for (int advisor = 0; advisor < 6; advisor++) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.F1 + advisor)) {
+                openAdvisor(advisor);
+                return;
+            }
         }
         if (cityScreenOpen()) {
             handleCityScreenInput();
@@ -936,6 +1034,22 @@ public final class PrototypeGame extends ApplicationAdapter {
                 default -> {
                 }
             }
+        }
+        menuButtonHovered = overPanel ? Civ3Hud.MENU_NONE : civ3Hud.menuButtonAt(mouseX, mouseY, menuLeft());
+        if (menuButtonHovered != Civ3Hud.MENU_NONE && hud.menuButton() == Hud.NO_BUTTON) {
+            hovered = null;
+            path = new int[0];
+            if (leftJustDown) {
+                switch (menuButtonHovered) {
+                    case Civ3Hud.MENU_MENU -> {
+                        sounds.ui(SoundPlayer.CLICK);
+                        panelVisible = !panelVisible;
+                    }
+                    case Civ3Hud.MENU_PEDIA -> panel.showNote("The Civilopedia is not in the game yet");
+                    default -> openAdvisor(AdvisorScreen.DOMESTIC);
+                }
+            }
+            return;
         }
         if (hud.menuButton() != Hud.NO_BUTTON) {
             // Пока открыт выпадающий список, щелчок либо выбирает строку, либо закрывает его.
@@ -1842,6 +1956,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         units.dispose();
         unitSprites.dispose();
         improvements.dispose();
+        advisors.dispose();
         sounds.dispose();
         cityView.dispose();
         cityScreen.dispose();

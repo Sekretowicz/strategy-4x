@@ -48,9 +48,11 @@ import java.util.TreeSet;
  * @param rangedUnits   id типов, которые нападают, не сходя с места (стрелки, орудия); остальные
  *                      перед боем подбегают к цели
  * @param civColors     номер цвета цивилизации (палитры {@code ntpNN.pcx}) по её id
+ * @param techPositions место рамки технологии на экране научного советника по её id: {@code {x, y}}
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
-                           Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors) {
+                           Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
+                           Map<String, int[]> techPositions) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -124,7 +126,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
-                resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq));
+                resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), techPositions(biq));
     }
 
     /**
@@ -207,6 +209,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     (tech.u8(102) & 0x02) != 0));
         }
         return result;
+    }
+
+    /**
+     * Где рамка каждой технологии стоит на экране научного советника (1024×768): левый верхний
+     * угол. Это знание о картинке, поэтому в {@code core} оно не попадает.
+     */
+    public static Map<String, int[]> techPositions(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("TECH");
+        String[] ids = ids(records, 0, 32, "tech_");
+        Map<String, int[]> positions = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            positions.put(ids[i], new int[] {records.get(i).int32(76), records.get(i).int32(80)});
+        }
+        return positions;
     }
 
     /** Смещение имени цивилизации в записи RACE зависит от числа её городов и лидеров, см. {@link #raceText}. */

@@ -43,6 +43,7 @@ final class GeneratedMap {
     /** Цивилизации правил; нулевая — варвары, игрокам она не достаётся. */
     private final List<CivDef> civs;
     private final Map<String, Integer> civColors;
+    private final Map<String, int[]> techPositions;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -61,6 +62,7 @@ final class GeneratedMap {
         this.techs = rules.map(Civ3Scenario::techs).orElse(List.of());
         this.civs = rules.map(Civ3Scenario::civs).orElse(List.of());
         this.civColors = rules.map(Civ3Scenario::civColors).orElse(Map.of());
+        this.techPositions = rules.map(Civ3Scenario::techPositions).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
@@ -71,6 +73,11 @@ final class GeneratedMap {
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
     List<UnitDef> unitTypes() {
         return unitTypes;
+    }
+
+    /** Место рамки технологии на экране научного советника по её id. */
+    Map<String, int[]> techPositions() {
+        return techPositions;
     }
 
     /** Номер цвета цивилизации по её id. */

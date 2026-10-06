@@ -62,12 +62,15 @@ public final class MapSnapshot {
     private final int turn;
     private final List<TechDef> techs;
     private final String[] playerName;
+    private final String[] playerLeader;
     /** По шесть чисел на игрока: казна, доход, наука за ход, доля науки, изучаемая технология, ходов до неё. */
     private final int[] playerState;
     /** По два бита на пару (игрок, технология): известна; можно изучать. */
     private final long[] playerTechs;
     /** Ходов до технологии, начни игрок изучать её сейчас: по числу на пару (игрок, технология). */
     private final short[] techTurns;
+    private final int[] techCosts;
+    private final int[] playerBeakers;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     private final List<UnitDef> unitTypes;
@@ -91,13 +94,21 @@ public final class MapSnapshot {
         this.turn = world == null ? 0 : world.turn();
         this.techs = world == null ? List.of() : world.techs();
         this.playerName = new String[playerCount];
+        this.playerLeader = new String[playerCount];
         this.playerState = new int[playerCount * 6];
         this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size() * 2));
         this.techTurns = new short[playerCount * techs.size()];
+        this.techCosts = new int[techs.size()];
+        this.playerBeakers = new int[playerCount];
+        for (int tech = 0; tech < techs.size(); tech++) {
+            techCosts[tech] = ResearchRules.cost(world, tech);
+        }
         for (int player = 0; player < playerCount; player++) {
             playerName[player] = world.playerCiv(player) == null ? "Player " + (player + 1)
                     : world.playerCiv(player).name();
+            playerLeader[player] = world.playerCiv(player) == null ? "" : world.playerCiv(player).leader();
             int research = world.playerResearch(player);
+            playerBeakers[player] = world.playerBeakers(player);
             playerState[player * 6] = world.playerGold(player);
             playerState[player * 6 + 1] = ResearchRules.income(world, player);
             playerState[player * 6 + 2] = ResearchRules.science(world, player);
@@ -375,6 +386,21 @@ public final class MapSnapshot {
     /** Название цивилизации игрока; у безымянного — «Player N». */
     public String playerName(int player) {
         return playerName[player];
+    }
+
+    /** Имя правителя цивилизации игрока; пустая строка у безымянного игрока. */
+    public String playerLeader(int player) {
+        return playerLeader[player];
+    }
+
+    /** Сколько колб стоит технология. */
+    public int techCost(int tech) {
+        return techCosts[tech];
+    }
+
+    /** Колбы, накопленные игроком на изучаемую технологию. */
+    public int playerBeakers(int player) {
+        return playerBeakers[player];
     }
 
     public int playerGold(int player) {
