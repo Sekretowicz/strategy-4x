@@ -152,6 +152,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int pendingCityClick = World.NONE;
     private float pendingCityClickAt;
     private static final float DOUBLE_CLICK_SECONDS = 0.3f;
+    /** Правая кнопка: была ли нажата в прошлом кадре и сколько точек мышь прошла с нажатия. */
+    private boolean rightWasDown;
+    private float rightDragged;
+    private static final float RIGHT_CLICK_SLACK = 6;
     /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
     private boolean productionHovered;
     private int chooserHovered = World.NONE;
@@ -797,10 +801,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.EQUALS)) zoomBy(0.8f);
         if (Gdx.input.isKeyJustPressed(Input.Keys.MINUS)) zoomBy(1.25f);
         if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) panelVisible = !panelVisible;
-        if (Gdx.input.isButtonPressed(Input.Buttons.RIGHT)) {
+        boolean rightDown = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+        if (rightDown) {
+            // Правая кнопка с движением таскает карту; без движения — приказ выбранному юниту.
+            rightDragged = rightWasDown ? rightDragged + Math.abs(Gdx.input.getDeltaX()) + Math.abs(Gdx.input.getDeltaY()) : 0;
             camera.position.x -= Gdx.input.getDeltaX() * camera.zoom;
             camera.position.y += Gdx.input.getDeltaY() * camera.zoom;
+        } else if (rightWasDown && rightDragged < RIGHT_CLICK_SLACK && hovered != null) {
+            orderSelected(grid.indexOf(hovered));
         }
+        rightWasDown = rightDown;
 
         for (int key = Input.Keys.NUM_1; key <= Input.Keys.NUM_9; key++) {
             if (Gdx.input.isKeyJustPressed(key) && key - Input.Keys.NUM_1 < world.playerCount()) {
@@ -1111,12 +1121,29 @@ public final class PrototypeGame extends ApplicationAdapter {
             case PLAY -> {
                 if (openCity != World.NONE) {
                     clickInCity(tile);
-                } else if (world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile) {
+                } else if (world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile
+                        && !hasOwnUnits(tile)) {
                     moveSelected(tile);
                 } else {
+                    // Клетка со своими юнитами — всегда выбор: иначе, пока кто-то выбран, до других
+                    // было не добраться. Привести юнита к своим можно правым щелчком.
                     selectUnitAt(tile);
                 }
             }
+        }
+    }
+
+    private boolean hasOwnUnits(int tile) {
+        int first = world.firstUnitAt(tile);
+        return first != World.NONE && world.unitOwner(first) == activePlayer;
+    }
+
+    /** Правый щелчок в игре: выбранный юнит идёт на клетку или нападает на неё, кто бы на ней ни стоял. */
+    private void orderSelected(int tile) {
+        if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()
+                && world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile) {
+            pendingCityClick = World.NONE;
+            moveSelected(tile);
         }
     }
 
