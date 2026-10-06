@@ -82,6 +82,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** От чьего имени щелчок по карте основывает город. */
     private int activePlayer;
     private Civ3CityRenderer cities;
+    private CityLabels cityLabels;
     private MapSnapshot map;
     private GridTopology grid;
     private Pathfinder pathfinder;
@@ -102,6 +103,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3 = findCiv3();
         generatedMaps = new GeneratedMap(civ3);
         panel = new GeneratorPanel();
+        cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
+                panel.isRussian() ? "Столица Город" : "Capital City");
         panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
@@ -403,11 +406,19 @@ public final class PrototypeGame extends ApplicationAdapter {
             Gdx.gl.glLineWidth(1);
         }
 
+        // Таблички городов: сначала плашки, поверх них текст.
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, dx, dy);
+            }
+        }
+        shapes.end();
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
-                cities.drawLabels(batch, panel.font(), camera, dx, dy);
+                cityLabels.drawText(batch, camera, iso, map, dx, dy);
             }
         }
         batch.end();
@@ -638,6 +649,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
         civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
         cities.dispose();
+        cityLabels.dispose();
         panel.dispose();
         batch.dispose();
         shapes.dispose();

@@ -1,10 +1,7 @@
 package dev.game4x.desktop;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -19,7 +16,7 @@ import java.util.Optional;
 
 /**
  * Города и границы территорий. Город — спрайт Civ3 из листа {@code Art/Cities/rEURO.pcx}
- * (три столбца — посёлок, город, мегаполис; берётся первая эпоха) и подпись с именем и размером.
+ * (три столбца — посёлок, город, мегаполис; берётся первая эпоха); таблички рисует {@link CityLabels}.
  * Граница — пунктир Civ3 из листа {@code Art/Terrain/Territory.pcx}, перекрашенный в цвет игрока,
  * по сторонам клеток, за которыми территория уже не его; без Civ3 — простая линия.
  *
@@ -29,8 +26,6 @@ final class Civ3CityRenderer implements Disposable {
 
     private static final int CELL_W = 167;
     private static final int CELL_H = 95;
-    /** Дальше этого масштаба подписи не читаются и только мешают. */
-    private static final float MAX_LABEL_ZOOM = 5f;
 
     /** Лист границ: два столбца (ровная местность, возвышенности), четыре строки — стороны клетки. */
     private static final int BORDER_W = 128;
@@ -48,7 +43,6 @@ final class Civ3CityRenderer implements Disposable {
     private final IsoProjection iso;
     private final GridTopology grid;
     private final Color[] playerColors;
-    private final GlyphLayout layout = new GlyphLayout();
 
     private MapSnapshot map;
     /** Отрезки границ: по четыре числа на отрезок (x1, y1, x2, y2) и владелец отрезка. */
@@ -188,29 +182,6 @@ final class Civ3CityRenderer implements Disposable {
             batch.draw(region, iso.worldX(grid.x(tile), grid.y(tile)) - CELL_W / 2f + dx,
                     iso.worldY(grid.x(tile), grid.y(tile)) - CELL_H / 2f + dy);
         }
-    }
-
-    /** Подписи: имя и размер города цветом владельца, под городом; размер текста на экране постоянный. */
-    void drawLabels(SpriteBatch batch, BitmapFont font, OrthographicCamera camera, float dx, float dy) {
-        if (camera.zoom > MAX_LABEL_ZOOM) {
-            return;
-        }
-        float oldScaleX = font.getData().scaleX;
-        float oldScaleY = font.getData().scaleY;
-        font.getData().setScale(oldScaleX * camera.zoom, oldScaleY * camera.zoom);
-        for (int city = 0; city < map.cityCount(); city++) {
-            int tile = map.cityTile(city);
-            String text = (map.isCapital(city) ? "* " : "") + map.cityName(city) + "  " + map.cityPopulation(city);
-            layout.setText(font, text);
-            float x = iso.worldX(grid.x(tile), grid.y(tile)) - layout.width / 2 + dx;
-            float y = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.9f + dy;
-            font.setColor(Color.BLACK);
-            font.draw(batch, text, x + camera.zoom, y - camera.zoom);
-            font.setColor(playerColors[map.cityOwner(city) % playerColors.length]);
-            font.draw(batch, text, x, y);
-        }
-        font.getData().setScale(oldScaleX, oldScaleY);
-        font.setColor(Color.WHITE);
     }
 
     @Override

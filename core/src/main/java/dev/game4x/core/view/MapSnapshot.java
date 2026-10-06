@@ -4,6 +4,7 @@ import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
 import dev.game4x.core.world.World;
@@ -35,6 +36,8 @@ public final class MapSnapshot {
     private final byte[] cityOwner;
     private final short[] cityPopulation;
     private final byte[] citySizeLevel;
+    /** Урожай города за ход: по три числа на город — еда, щиты, торговля. */
+    private final int[] cityYield;
     private final String[] cityName;
     private final long[] cityCapital;
     private final int playerCount;
@@ -51,6 +54,7 @@ public final class MapSnapshot {
         this.cityOwner = new byte[cities];
         this.cityPopulation = new short[cities];
         this.citySizeLevel = new byte[cities];
+        this.cityYield = new int[cities * 3];
         this.cityName = new String[cities];
         this.cityCapital = Bits.create(cities);
         for (int tile = 0; tile < tiles; tile++) {
@@ -64,6 +68,9 @@ public final class MapSnapshot {
             cityPopulation[city] = (short) world.cityPopulation(city);
             citySizeLevel[city] = (byte) (world.cityPopulation(city) <= world.rules().townMaxSize() ? 0
                     : world.cityPopulation(city) <= world.rules().cityMaxSize() ? 1 : 2);
+            cityYield[city * 3] = CityRules.cityFood(world, city);
+            cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
+            cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
             cityName[city] = world.cityName(city);
             if (world.isCapital(city)) {
                 Bits.set(cityCapital, city);
@@ -124,6 +131,19 @@ public final class MapSnapshot {
     /** Насколько город велик: 0 — посёлок, 1 — город, 2 — мегаполис. */
     public int citySizeLevel(int city) {
         return citySizeLevel[city];
+    }
+
+    /** Еда города за ход: клетка под ним и клетки, которые обрабатывают жители. */
+    public int cityFood(int city) {
+        return cityYield[city * 3];
+    }
+
+    public int cityShields(int city) {
+        return cityYield[city * 3 + 1];
+    }
+
+    public int cityCommerce(int city) {
+        return cityYield[city * 3 + 2];
     }
 
     public String cityName(int city) {

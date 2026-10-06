@@ -65,9 +65,9 @@ final class GeneratorPanel implements Disposable {
         }
     }
 
-    private static final String CYRILLIC =
+    static final String CYRILLIC =
             "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя—·«»№";
-    private static final String[] FONT_FILES = {
+    static final String[] FONT_FILES = {
             "C:/Windows/Fonts/segoeui.ttf",
             "C:/Windows/Fonts/arial.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
