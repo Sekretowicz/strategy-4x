@@ -651,9 +651,14 @@ class MapGeneratorTest {
                 barren += value ? 0 : 1;
             }
             // Горам в тесте разрешено железо, но со скалы без места под город его не забрать.
+            // Ресурс на воде — только там, куда дотянется город: в двух клетках от места под него.
+            int[] toCitySite = Regions.distanceFrom(GRID, map::allowsCity);
             for (int tile = 0; tile < GRID.tileCount(); tile++) {
                 if (land.regionOf(tile) != Regions.NONE && !habitable[land.regionOf(tile)]) {
                     assertThat(map.resourceAt(tile)).as("seed %d, %s", seed, GRID.posAt(tile)).isNull();
+                }
+                if (map.isWater(tile) && map.resourceAt(tile) != null) {
+                    assertThat(toCitySite[tile]).as("seed %d, %s", seed, GRID.posAt(tile)).isLessThanOrEqualTo(2);
                 }
             }
         }

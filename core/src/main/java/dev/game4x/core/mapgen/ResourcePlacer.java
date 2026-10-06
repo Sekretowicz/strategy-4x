@@ -29,7 +29,7 @@ final class ResourcePlacer {
     private static final double STRATEGIC_SHARE = 1 / 180.0;
     /** Если число игроков не задано, считаем по одному на столько клеток суши. */
     private static final double LAND_TILES_PER_PLAYER = 200.0;
-    /** Ресурсы на воде — только у берега: дальше до них никто не дотянется. */
+    /** Ресурсы на воде — не дальше стольких клеток от места под город: иначе до них не дотянуться. */
     private static final int WATER_RESOURCE_REACH = 2;
     /** Размер пятен, которыми лежат стратегические ресурсы и по которым выбираются места гнёзд. */
     private static final int RARE_PATCH = 9;
@@ -60,7 +60,8 @@ final class ResourcePlacer {
     /** Для ресурса {@code r} и типа рельефа {@code t} бит {@code r * типов + t}: подходит ли. */
     private final long[] fits;
     private final int typeCount;
-    private final int[] toLand;
+    /** Расстояние от клетки до ближайшей клетки, где можно основать город. */
+    private final int[] toCitySite;
     private final Regions landmasses;
     /** Есть ли на массиве суши хоть одна клетка под город. Без неё ресурс оттуда не забрать. */
     private final boolean[] habitable;
@@ -99,16 +100,18 @@ final class ResourcePlacer {
                 }
             }
         }
-        this.toLand = Regions.distanceFrom(grid, tile -> Bits.get(land, tile));
         this.landmasses = Regions.label(grid, tile -> Bits.get(land, tile));
         this.habitable = new boolean[landmasses.count()];
+        long[] citySite = Bits.create(tileCount);
         for (int tile = 0; tile < tileCount; tile++) {
             if (Bits.get(land, tile) && terrainTypes.get(ground[tile] & 0xFF).allowsCities()
                     && (relief[tile] == WorldMap.NONE || terrainTypes.get(relief[tile] & 0xFF).allowsCities())
                     && (cover[tile] == WorldMap.NONE || terrainTypes.get(cover[tile] & 0xFF).allowsCities())) {
                 habitable[landmasses.regionOf(tile)] = true;
+                Bits.set(citySite, tile);
             }
         }
+        this.toCitySite = Regions.distanceFrom(grid, tile -> Bits.get(citySite, tile));
         this.resource = new byte[tileCount];
         this.score = new double[tileCount];
         Arrays.fill(resource, WorldMap.NONE);
@@ -145,12 +148,12 @@ final class ResourcePlacer {
 
     /**
      * Подходит ли клетка ресурсу: разрешённый рельеф; на суше — массив, где есть место под город
-     * (со скалы посреди моря ресурс не забрать); на воде — близко к берегу.
+     * (со скалы посреди моря ресурс не забрать); на воде — рядом с местом под город.
      */
     private boolean suits(int r, int tile) {
         return Bits.get(fits, r * typeCount + topType[tile])
                 && (Bits.get(land, tile) ? habitable[landmasses.regionOf(tile)]
-                : toLand[tile] <= WATER_RESOURCE_REACH);
+                : toCitySite[tile] <= WATER_RESOURCE_REACH);
     }
 
     /**
