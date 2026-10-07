@@ -1,9 +1,12 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
 import dev.game4x.core.mapgen.Regions;
 import dev.game4x.core.util.Bits;
 
@@ -12,7 +15,7 @@ import java.util.List;
 
 /**
  * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
- * территория, юниты и номер хода. Казны, построек и дипломатии пока нет.
+ * территория, постройки, юниты, игроки с казной и технологиями, номер хода. Дипломатии пока нет.
  *
  * <p>Всё — параллельные массивы. Города нумеруются с нуля в порядке основания; данные города
  * лежат по его номеру. Данные клетки (чья территория, какой город на ней стоит и какой её
@@ -88,6 +91,25 @@ public final class World {
     private int[] cityShieldStock = new int[16];
     /** Что город строит: номер типа юнита в {@link #unitTypes} или {@link #NONE}. */
     private short[] cityBuild = new short[16];
+    /** Культура, накопленная городом: по ней раздвигаются его границы. */
+    private int[] cityCulture = new int[16];
+    /** Постройка, которую город строит вместо юнита: номер в {@link #buildings} или {@link #NONE}. */
+    private short[] cityConstruction = new short[16];
+    /** Постройки городов: бит на пару (город, постройка). */
+    private long[] cityBuildings;
+
+    private final List<BuildingDef> buildings;
+    /** По номеру постройки: нужная технология, устаревание, нужная постройка — номера или {@link #NONE}. */
+    private final short[] buildingTech;
+    private final short[] buildingObsolete;
+    private final short[] buildingRequires;
+    /** Нужные постройке ресурсы: номера в списке ресурсов карты. */
+    private final int[][] buildingResources;
+    /** Сумма процентов постройки по параметру: {@code [stat.ordinal() * buildings + building]}. */
+    private final short[] buildingPercent;
+    /** Постройки, прибавляющие урожай клеткам, и сами прибавки: {@code [(n * terrains + terrain) * 3 + kind]}. */
+    private final int[] tileBonusBuildings;
+    private final byte[] tileBonus;
 
     /** Первый юнит на клетке или {@link #NONE}. */
     private final int[] tileFirstUnit;
@@ -117,7 +139,7 @@ public final class World {
     /** @param unitTypes типы юнитов партии; юниты ссылаются на них номером в этом списке */
     public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, int playerCount) {
         this(map, rules, unitTypes, List.of(), Arrays.asList(new CivDef[playerCount < 0 ? 0 : playerCount]),
-                playerCount);
+                List.of(), playerCount);
     }
 
     /**
@@ -125,11 +147,17 @@ public final class World {
      * @param players цивилизация каждого игрока; {@code null} в списке — безымянный игрок
      */
     public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, List<TechDef> techs, List<CivDef> players) {
-        this(map, rules, unitTypes, techs, players, players.size());
+        this(map, rules, unitTypes, techs, players, List.of(), players.size());
+    }
+
+    /** @param buildings постройки партии; города ссылаются на них номером в этом списке */
+    public World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, List<TechDef> techs, List<CivDef> players,
+                 List<BuildingDef> buildings) {
+        this(map, rules, unitTypes, techs, players, buildings, players.size());
     }
 
     private World(WorldMap map, GameRules rules, List<UnitDef> unitTypes, List<TechDef> techs, List<CivDef> players,
-                  int playerCount) {
+                  List<BuildingDef> buildings, int playerCount) {
         if (playerCount < 0 || playerCount > MAX_PLAYERS) {
             throw new IllegalArgumentException("Player count must be in 0.." + MAX_PLAYERS + ", got " + playerCount);
         }
@@ -195,6 +223,152 @@ public final class World {
         }
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
+
+        if (buildings.size() > Short.MAX_VALUE) {
+            throw new IllegalArgumentException("Too many buildings");
+        }
+        this.buildings = List.copyOf(buildings);
+        int count = buildings.size();
+        int terrains = map.terrainTypes().size();
+        this.buildingTech = new short[count];
+        this.buildingObsolete = new short[count];
+        this.buildingRequires = new short[count];
+        this.buildingResources = new int[count][];
+        this.buildingPercent = new short[Stat.values().length * count];
+        int[] withTileBonus = new int[count];
+        int withTileBonusCount = 0;
+        for (int building = 0; building < count; building++) {
+            BuildingDef def = buildings.get(building);
+            buildingTech[building] = (short) techIndex(def.requiresTech());
+            buildingObsolete[building] = (short) techIndex(def.obsoleteTech());
+            buildingRequires[building] = (short) buildingIndex(def.requiresBuilding());
+            int[] resources = new int[def.requiresResources().size()];
+            int found = 0;
+            for (String id : def.requiresResources()) {
+                for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+                    if (map.resourceTypes().get(resource).id().equals(id)) {
+                        resources[found++] = resource;
+                        break;
+                    }
+                }
+            }
+            buildingResources[building] = Arrays.copyOf(resources, found);
+            boolean tileBonuses = false;
+            for (Modifier modifier : def.modifiers()) {
+                buildingPercent[modifier.stat().ordinal() * count + building] += (short) modifier.percent();
+                tileBonuses |= tileKind(modifier.stat()) >= 0 && modifier.flat() != 0;
+            }
+            if (tileBonuses) {
+                withTileBonus[withTileBonusCount++] = building;
+            }
+        }
+        this.tileBonusBuildings = Arrays.copyOf(withTileBonus, withTileBonusCount);
+        this.tileBonus = new byte[withTileBonusCount * terrains * 3];
+        for (int n = 0; n < withTileBonusCount; n++) {
+            for (Modifier modifier : buildings.get(tileBonusBuildings[n]).modifiers()) {
+                int kind = tileKind(modifier.stat());
+                for (int terrain = 0; kind >= 0 && terrain < terrains; terrain++) {
+                    if (modifier.vs().matches(map.terrainTypes().get(terrain).tags())) {
+                        tileBonus[(n * terrains + terrain) * 3 + kind] += (byte) modifier.flat();
+                    }
+                }
+            }
+        }
+        this.cityBuildings = Bits.create(Math.max(1, cityTile.length * count));
+        Arrays.fill(cityConstruction, (short) NONE);
+    }
+
+    /** Какой урожай клетки меняет параметр: 0 — еду, 1 — щиты, 2 — торговлю; -1 — не урожай клетки. */
+    private static int tileKind(Stat stat) {
+        return switch (stat) {
+            case TILE_FOOD -> 0;
+            case TILE_SHIELDS -> 1;
+            case TILE_COMMERCE -> 2;
+            default -> -1;
+        };
+    }
+
+    // ---- Постройки
+
+    public List<BuildingDef> buildings() {
+        return buildings;
+    }
+
+    /** Номер постройки по id или {@link #NONE}, если такой нет (или id — {@code null}). */
+    public int buildingIndex(String id) {
+        for (int building = 0; id != null && building < buildings.size(); building++) {
+            if (buildings.get(building).id().equals(id)) {
+                return building;
+            }
+        }
+        return NONE;
+    }
+
+    /** Технология, нужная постройке: номер в {@link #techs()} или {@link #NONE}. */
+    public int buildingTech(int building) {
+        return buildingTech[building];
+    }
+
+    /** Технология, после которой постройку уже не начать, или {@link #NONE}. */
+    public int buildingObsoleteTech(int building) {
+        return buildingObsolete[building];
+    }
+
+    /** Постройка, которая нужна раньше этой: номер в {@link #buildings()} или {@link #NONE}. */
+    public int buildingRequired(int building) {
+        return buildingRequires[building];
+    }
+
+    /** Ресурсы, нужные постройке: номера в списке ресурсов карты; массив не менять. */
+    public int[] buildingResources(int building) {
+        return buildingResources[building];
+    }
+
+    /** Сумма процентов, которые постройка даёт параметру. */
+    public int buildingPercent(int building, Stat stat) {
+        return buildingPercent[stat.ordinal() * buildings.size() + building];
+    }
+
+    public boolean hasBuilding(int city, int building) {
+        return Bits.get(cityBuildings, city * buildings.size() + building);
+    }
+
+    public void addBuilding(int city, int building) {
+        Bits.set(cityBuildings, city * buildings.size() + building);
+    }
+
+    public void removeBuilding(int city, int building) {
+        Bits.clear(cityBuildings, city * buildings.size() + building);
+    }
+
+    /**
+     * Сколько постройки города прибавляют урожаю клетки с таким рельефом.
+     *
+     * @param terrain номер типа рельефа, дающего клетке урожай
+     * @param kind    0 — еда, 1 — щиты, 2 — торговля
+     */
+    public int cityTileBonus(int city, int terrain, int kind) {
+        int sum = 0;
+        int terrains = map.terrainTypes().size();
+        for (int n = 0; n < tileBonusBuildings.length; n++) {
+            if (hasBuilding(city, tileBonusBuildings[n])) {
+                sum += tileBonus[(n * terrains + terrain) * 3 + kind];
+            }
+        }
+        return sum;
+    }
+
+    /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE} (тогда он строит юнита). */
+    public int cityConstruction(int city) {
+        return cityConstruction[city];
+    }
+
+    /** Город берётся за постройку; юнита он при этом строить перестаёт. */
+    public void setCityConstruction(int city, int building) {
+        cityConstruction[city] = (short) building;
+        if (building != NONE) {
+            cityBuild[city] = (short) NONE;
+        }
     }
 
     public List<UnitDef> unitTypes() {
@@ -429,8 +603,20 @@ public final class World {
         return cityBuild[city];
     }
 
+    /** Город берётся за юнита; постройку, если строил её, бросает. */
     public void setCityBuild(int city, int unitType) {
         cityBuild[city] = (short) unitType;
+        cityConstruction[city] = (short) NONE;
+    }
+
+    /** Культура, накопленная городом. */
+    public int cityCulture(int city) {
+        return cityCulture[city];
+    }
+
+    /** Меняет только число; границы по культуре раздвигает {@code CityRules.setCulture}. */
+    public void setCityCulture(int city, int culture) {
+        cityCulture[city] = culture;
     }
 
     // ---- Юниты
@@ -643,8 +829,12 @@ public final class World {
             cityFoodStock = Arrays.copyOf(cityFoodStock, size);
             cityShieldStock = Arrays.copyOf(cityShieldStock, size);
             cityBuild = Arrays.copyOf(cityBuild, size);
+            cityCulture = Arrays.copyOf(cityCulture, size);
+            cityConstruction = Arrays.copyOf(cityConstruction, size);
+            cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
         }
         int city = cityCount++;
+        cityConstruction[city] = (short) NONE;
         cityTile[city] = tile;
         cityOwner[city] = (byte) owner;
         cityPopulation[city] = (short) population;

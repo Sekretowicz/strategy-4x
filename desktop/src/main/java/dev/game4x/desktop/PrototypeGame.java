@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3Script;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
@@ -20,6 +21,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.ResearchRules;
@@ -49,7 +51,7 @@ import java.util.zip.Deflater;
  *
  * <p>Управление: стрелки или правая кнопка мыши — двигать карту, колесо или {@code +}/{@code -} —
  * масштаб, {@code Tab} — показать или скрыть панель генератора. Любое изменение на панели сразу
- * строит новую карту.
+ * строит новую карту. Панель есть только на карте из генератора: в сценарии её не открыть.
  *
  * <p>Параметры запуска:
  * <ul>
@@ -64,14 +66,20 @@ import java.util.zip.Deflater;
  *       кубики боя — {@code s4x.combatseed}; {@code s4x.anim=секунды} — на каком моменте сцены этого
  *       действия снять кадр, без него сцена доиграна); со снимком в консоль печатаются стартовые
  *       клетки и нет звука, {@code s4x.sound=off} выключает звук и без снимка,
- *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита
+ *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита или постройку
  *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
- *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства, {@code s4x.hills}, {@code s4x.mountains},
+ *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства,
+ *       K — окно борьбы с коррупцией в открытом городе, F — окно финансирования города, T — следующая
+ *       закладка открытого окна, X — набор в его первое поле, цифра — выбрать этот по счёту пункт открытого окна, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
+ *   <li>{@code -Ds4x.popup=ИМЯ} — показать всплывающее окно: запись {@code Text/script.txt} оригинала
+ *       (например {@code hurry_cannot}, {@code changemobilization}; подстановки —
+ *       {@code s4x.popupargs=первая|вторая}) или {@code governor} — образец формы с закладками;
+ *       {@code s4x.popupchoice=N} раскрывает её N-й выпадающий список;</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>
  *   <li>{@code -Ds4x.center=20,30} — клетка, на которую смотрит камера при запуске;</li>
- *   <li>{@code -Ds4x.panel=off} — запустить со скрытой панелью.</li>
+ *   <li>{@code -Ds4x.panel=off} — запустить со скрытой панелью (на карте из генератора).</li>
  * </ul>
  */
 public final class PrototypeGame extends ApplicationAdapter {
@@ -104,6 +112,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private GeneratedMap generatedMaps;
     private GeneratorPanel panel;
     private boolean panelVisible;
+    /** Карта пришла из генератора: только тогда панель генератора вообще можно открыть. */
+    private boolean generatorAvailable;
 
     /** Изменяемое состояние партии; рендер читает его только через снимок {@link #map}. */
     private World world;
@@ -123,6 +133,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private Civ3ImprovementRenderer improvements;
     private AdvisorScreen advisors;
+    /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
+    private PopupWindow popups;
+    private Civ3Script script;
     /** Лица жителей; заодно помнит культурную группу каждого игрока — по ней же выглядят города. */
     private CitizenHeads citizenHeads;
     /** Кнопка меню вверху слева под курсором, см. {@code Civ3Hud.MENU_*}. */
@@ -146,6 +159,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private boolean fightWon;
     private CityView cityView;
     private CityScreen cityScreen;
+    private BuildingIcons buildingIcons;
     private Civ3Hud civ3Hud;
     /** Город, под экран которого сейчас поставлена камера, и где она стояла до этого. */
     private int framedCity = World.NONE;
@@ -185,6 +199,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final float RIGHT_CLICK_SLACK = 6;
     /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
     private boolean productionHovered;
+    /** Кнопка-заглушка экрана города под курсором, см. {@code CityScreen.DEMO_*}. */
+    private int demoHovered = CityScreen.NO_DEMO;
     private int chooserHovered = World.NONE;
     private boolean closePressed;
     private boolean leftWasDown;
@@ -212,11 +228,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
         animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
+        popups = new PopupWindow(civ3, panel.font(), sounds);
+        script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         cityView = new CityView(civ3, iso);
         cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
+        buildingIcons = new BuildingIcons(civ3);
+        cityScreen.setBuildingIcons(buildingIcons);
         civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
-        panelVisible = !"off".equals(System.getProperty("s4x.panel"));
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
@@ -224,10 +243,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         Optional<Path> scenario = "generated".equals(System.getProperty("s4x.map"))
                 ? Optional.empty()
                 : scenarioFile(System.getProperty("s4x.biq", DEFAULT_SCENARIO));
+        // В сценарии новый мир не строят: панели генератора там нет вовсе.
+        generatorAvailable = scenario.isEmpty();
+        panelVisible = generatorAvailable && !"off".equals(System.getProperty("s4x.panel"));
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
+            advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
+            buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors(), loaded.civCultures());
             lookAt(centerTile());
@@ -245,8 +269,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
-        // s4x.build=id — все города активного игрока строят юнита этого типа.
+        // s4x.build=id — все города активного игрока строят юнита этого типа или постройку с таким id.
         String build = System.getProperty("s4x.build");
+        for (int city = 0; build != null && world.buildingIndex(build) != World.NONE && city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == activePlayer) {
+                BuildingRules.setConstruction(world, city, world.buildingIndex(build));
+            }
+        }
         for (int type = 0; build != null && type < world.unitTypes().size(); type++) {
             if (world.unitTypes().get(type).id().equals(build)) {
                 for (int city = 0; city < world.cityCount(); city++) {
@@ -280,6 +309,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                     }
                 }
                 case 'P' -> cityScreen.openChooser(openCity);
+                case 'K' -> fightCorruption(openCity);
+                case 'F' -> fundCity(openCity);
+                case 'T' -> popups.nextTab();
+                case 'X' -> popups.focus(0);
+                case '1', '2', '3', '4' -> popups.choose(action - '1');
                 case 'U' -> openUnitMenu();
                 case 'L' -> openPlayerMenu();
                 case 'R' -> openResearchMenu();
@@ -349,6 +383,19 @@ public final class PrototypeGame extends ApplicationAdapter {
             openAdvisor(java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
                     .indexOf(advisor));
             advisors.shiftEra(Integer.getInteger("s4x.era", 0));
+            // s4x.army=city|unit — как военный советник разбивает армии; s4x.rival=N — с каким игроком
+            // сравнивает, s4x.rival=menu — раскрыть список игроков.
+            advisors.setArmyView("unit".equals(System.getProperty("s4x.army")));
+            if ("menu".equals(System.getProperty("s4x.rival"))) {
+                advisors.openRivalMenu();
+            } else if (Integer.getInteger("s4x.rival") != null) {
+                advisors.setRival(Integer.getInteger("s4x.rival"));
+            }
+        }
+        String popup = System.getProperty("s4x.popup");
+        if (popup != null) {
+            showSamplePopup(popup, System.getProperty("s4x.popupargs", "").split("\\|"));
+            popups.openChoice(Integer.getInteger("s4x.popupchoice", -1));
         }
         Integer cityAt = tileProperty("s4x.city");
         if (cityAt != null && world.cityAt(cityAt) != World.NONE) {
@@ -364,10 +411,20 @@ public final class PrototypeGame extends ApplicationAdapter {
 
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
+            public boolean keyTyped(char character) {
+                // Набор с клавиатуры нужен только полям ввода всплывающего окна.
+                popups.typed(character);
+                return popups.isOpen();
+            }
+
+            @Override
             public boolean scrolled(float amountX, float amountY) {
+                if (popups.isOpen()) {
+                    return true;
+                }
                 if (advisors.kind() != AdvisorScreen.NONE) {
                     // У советника колесо листает список городов.
-                    advisors.scroll((int) Math.signum(amountY), map, activePlayer);
+                    advisors.scroll((int) Math.signum(amountY), map, activePlayer, Gdx.input.getX());
                     return true;
                 }
                 if (cityScreenOpen()) {
@@ -379,6 +436,111 @@ public final class PrototypeGame extends ApplicationAdapter {
                 return true;
             }
         });
+    }
+
+    /**
+     * Борьба с коррупцией в городе — пока только окна: выбор меры и реплика внутреннего советника
+     * о том, чем она кончилась. В мире ничего не меняется: коррупции в правилах ещё нет.
+     */
+    private void fightCorruption(int city) {
+        if (city == World.NONE) {
+            return;
+        }
+        String name = map.cityName(city);
+        Popup measures = Popup.text("Corruption is eating away at " + name + ". What shall we do?").width(480)
+                .cancellable().items("Execute the corrupt official.", "Launch an investigation.");
+        popups.show(measures, (closed, ok) -> {
+            if (!ok) {
+                return;
+            }
+            popups.show(closed.item() == 0
+                    ? Popup.text("A corrupt official has been executed in " + name
+                            + ". They say people in other cities have even started stealing less!")
+                            .advisor(Popup.DOMESTIC, Popup.SURPRISED)
+                    : Popup.text("The investigation has shown that the mayor of " + name + " is stealing...")
+                            .advisor(Popup.DOMESTIC, Popup.SAD));
+        });
+    }
+
+    /**
+     * Финансирование города — заглушка ради проверки элементов окна: закладки, поля ввода, выпадающие
+     * списки, ползунки, пункты выбора, флажки. В мире ничего не меняется; внутренний советник лишь
+     * пересказывает, что было выбрано.
+     */
+    private void fundCity(int city) {
+        if (city == World.NONE) {
+            return;
+        }
+        String name = map.cityName(city);
+        String[] sources = {"National treasury", "City taxes", "Mayor's pocket"};
+        String[] terms = {"5 turns", "10 turns", "20 turns"};
+        String[] plans = {"in full", "by half", "on paper only"};
+        Popup funding = Popup.text("How shall we support " + name + "?").title("City Funding").width(680)
+                .cancellable()
+                .items("Fund in full.", "Fund by half.", "Promise and forget.")
+                .tab("Budget")
+                .row("Project name").field("New aqueduct", 22)
+                .row("Paid from").choice(0, sources)
+                .row("Gold per turn").slider(10, 50)
+                .row("Duration").choice(1, terms).label("starting").choice(0, "Now", "Next turn")
+                .tab("Oversight")
+                .row("Auditor").field("", 22)
+                .row("Audit every").slider(5, 20).label("turns")
+                .row("If gold goes missing").choice(0, "Look away", "Investigate", "Execute")
+                .checkbox("Report spending to the people", true)
+                .checkbox("Let the mayor handle it", false);
+        popups.show(funding, (closed, ok) -> {
+            if (!ok) {
+                return;
+            }
+            String auditor = closed.field(1).isBlank() ? "nobody" : closed.field(1).strip();
+            popups.show(Popup.text("\"" + closed.field(0).strip() + "\" in " + name + " is funded "
+                            + plans[closed.item()] + ": " + closed.slider(0) + " gold per turn for "
+                            + terms[closed.choice(1)] + " from the " + sources[closed.choice(0)].toLowerCase() + ".",
+                    "Audited by " + auditor + " every " + closed.slider(1) + " turns. "
+                            + (closed.checked(0) ? "The people will be told." : "The people need not know.")
+                            + (closed.checked(1) ? " The mayor is delighted." : ""))
+                    .advisor(Popup.DOMESTIC, closed.checked(1) ? Popup.SURPRISED : Popup.HAPPY));
+        });
+    }
+
+    /**
+     * Показывает окно из {@code Text/script.txt} оригинала.
+     *
+     * @param args подстановки по номерам: {@code $CITY1} — {@code args[1]}
+     * @return {@code false}, если такой записи нет (нет и окна)
+     */
+    private boolean showScriptPopup(String name, PopupWindow.Answer answer, String... args) {
+        Optional<Civ3Script.Popup> found = script.popup(name);
+        found.ifPresent(popup -> popups.show(Popup.of(popup, args), answer));
+        return found.isPresent();
+    }
+
+    /**
+     * Окно для проверки ({@code s4x.popup}): запись {@code script.txt} или {@code governor} — окно
+     * губернатора города из оригинала, собранное как образец формы. Что в окне выбрали, пишется
+     * строкой сообщений.
+     */
+    private void showSamplePopup(String name, String[] args) {
+        PopupWindow.Answer report = (closed, ok) -> panel.showNote("Popup " + name + ": " + (ok ? "ok" : "cancelled")
+                + (closed.items.isEmpty() ? "" : ", item " + closed.item()));
+        if (name.equals("governor")) {
+            String[] yesNo = {"No", "Yes"};
+            String[] where = {"This City", "All Cities", "Continental Cities"};
+            Popup governor = Popup.titled("City Governor").width(675).height(619).cancellable().tab("General");
+            for (String label : new String[] {"Manage citizen moods", "Emphasize Food", "Emphasize Production",
+                    "Emphasize Commerce", "Manage Production", "Never build Wonders", "Never build Small Wonders"}) {
+                governor.row(label).choice(0, yesNo).label("in").choice(0, where);
+            }
+            governor.tab("Production");
+            for (String label : new String[] {"Build offensive ground units", "Build defensive ground units",
+                    "Build workers", "Build settlers", "Build growth", "Build wealth"}) {
+                governor.row(label).choice(1, "Never", "Sometimes", "Often");
+            }
+            popups.show(governor.checkbox("Default Setting for New Cities", false), report);
+        } else if (!showScriptPopup(name, report, args)) {
+            panel.showError("No popup " + name + " in Text/script.txt");
+        }
     }
 
     /** Клетка из параметра запуска вида {@code x,y} или {@code null}, если параметр не задан или мимо карты. */
@@ -432,6 +594,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             advisors.setTechPositions(generatedMaps.techPositions());
+            buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
+            advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
+                    generatedMaps.techBuildings());
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                     generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
@@ -539,6 +704,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         citizenHeads.setPlayerCultures(cultures);
         advisors.close();
+        advisors.setResourceIcons(resourceIcons);
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
@@ -638,6 +804,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                 selectedUnit = World.NONE;
                 openCity = value;
                 lookAt(grid.posAt(world.cityTile(value)));
+            }
+            case AdvisorScreen.ACT_UNIT -> {
+                // Свой юнит становится выбранным, на чужого камера только смотрит.
+                sounds.ui(SoundPlayer.CLICK);
+                advisors.close();
+                selectedUnit = world.unitOwner(value) == activePlayer ? value : World.NONE;
+                lookAt(grid.posAt(world.unitTile(value)));
             }
             case AdvisorScreen.ACT_RESEARCH -> {
                 sounds.ui(SoundPlayer.CLICK);
@@ -940,20 +1113,24 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (advisors.kind() != AdvisorScreen.NONE) {
             // Экран советника закрывает всё.
             advisors.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer,
-                    PLAYER_COLORS, units, Gdx.input.getX(), Gdx.input.getY());
-            saveScreenshotIfRequested();
+                    PLAYER_COLORS, units, civ3Hud.minimap(), Gdx.input.getX(), Gdx.input.getY());
+            finishFrame();
             return;
         }
         if (fullCity) {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
             cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
                     PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
-                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered);
-            saveScreenshotIfRequested();
+                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered,
+                    demoHovered);
+            finishFrame();
             return;
         }
         if (panelVisible) {
             panel.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        } else {
+            // Сообщения игры живут в панели; без неё — строкой под кнопками меню.
+            panel.drawStatus(batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), menuLeft(), 58);
         }
         String placing = world.unitTypes().isEmpty() ? "—" : world.unitTypes().get(unitTypeToPlace).id();
         boolean civ3Panels = civ3Hud.available();
@@ -972,7 +1149,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     (float) (Math.sin(time * 6) + 1) / 2);
         }
 
-        saveScreenshotIfRequested();
+        finishFrame();
     }
 
     private void handleInput(float dt) {
@@ -997,6 +1174,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             pendingCityClick = World.NONE;
             singleClick(tile);
         }
+        if (popups.isOpen()) {
+            // Всплывающее окно забирает весь ввод, какой бы экран под ним ни был.
+            popups.update(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(), Gdx.graphics.getHeight(),
+                    leftJustDown, leftReleased);
+            return;
+        }
         if (advisors.kind() != AdvisorScreen.NONE) {
             handleAdvisorInput();
             return;
@@ -1018,7 +1201,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyPressed(Input.Keys.DOWN)) camera.position.y -= speed;
         if (Gdx.input.isKeyJustPressed(Input.Keys.EQUALS)) zoomBy(0.8f);
         if (Gdx.input.isKeyJustPressed(Input.Keys.MINUS)) zoomBy(1.25f);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) panelVisible = !panelVisible;
+        if (generatorAvailable && Gdx.input.isKeyJustPressed(Input.Keys.TAB)) panelVisible = !panelVisible;
         boolean rightDown = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
         if (rightDown) {
             // Правая кнопка с движением таскает карту; без движения — приказ выбранному юниту.
@@ -1083,7 +1266,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 switch (menuButtonHovered) {
                     case Civ3Hud.MENU_MENU -> {
                         sounds.ui(SoundPlayer.CLICK);
-                        panelVisible = !panelVisible;
+                        if (generatorAvailable) {
+                            panelVisible = !panelVisible;
+                        } else {
+                            panel.showNote("The game menu is not in the game yet");
+                        }
                     }
                     case Civ3Hud.MENU_PEDIA -> panel.showNote("The Civilopedia is not in the game yet");
                     default -> openAdvisor(AdvisorScreen.DOMESTIC);
@@ -1189,6 +1376,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Пока открыт список, щелчок либо выбирает строку, либо закрывает его.
             closeHovered = false;
             productionHovered = false;
+            demoHovered = CityScreen.NO_DEMO;
             chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map, openCity);
             if (leftJustDown) {
                 if (chooserHovered != World.NONE) {
@@ -1205,6 +1393,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (leftJustDown && productionHovered) {
             sounds.ui(SoundPlayer.CHOOSE);
             cityScreen.openChooser(openCity);
+            return;
+        }
+        demoHovered = cityScreen.demoButtonAt(mouseX, mouseY, height);
+        if (leftJustDown && demoHovered != CityScreen.NO_DEMO) {
+            sounds.ui(SoundPlayer.CLICK);
+            if (demoHovered == CityScreen.DEMO_FUNDING) {
+                fundCity(openCity);
+            } else {
+                fightCorruption(openCity);
+            }
             return;
         }
         closeHovered = cityScreen.closeHit(mouseX, mouseY, height);
@@ -1714,9 +1912,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Открытый город начинает строить юнита другого типа. */
-    private void chooseProduction(int unitType) {
+    private void chooseProduction(int item) {
         int city = openCity;
-        if (CityRules.setProduction(world, city, unitType)) {
+        // Строки списка: типы юнитов, за ними постройки — номер постройки плюс число типов.
+        int units = world.unitTypes().size();
+        if (item < units ? CityRules.setProduction(world, city, item)
+                : BuildingRules.setConstruction(world, city, item - units)) {
             refresh();
             openCity = city;
         }
@@ -1973,6 +2174,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         shapes.line(cx, cy - hh, cx - hw, cy);
     }
 
+    /** Конец кадра: всплывающее окно поверх того, что нарисовано, и снимок, если его просили. */
+    private void finishFrame() {
+        popups.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(),
+                world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
+        saveScreenshotIfRequested();
+    }
+
     private void saveScreenshotIfRequested() {
         String target = System.getProperty("s4x.screenshot");
         if (target == null || ++frame != SCREENSHOT_FRAME) {
@@ -1997,10 +2205,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         unitSprites.dispose();
         improvements.dispose();
         advisors.dispose();
+        popups.dispose();
         citizenHeads.dispose();
         sounds.dispose();
         cityView.dispose();
         cityScreen.dispose();
+        buildingIcons.dispose();
         civ3Hud.dispose();
         cityLabels.dispose();
         panel.dispose();

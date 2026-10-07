@@ -124,6 +124,92 @@ class CityRulesTest {
         assertThat(world.tileOwner(at(23, 23))).isEqualTo(1);
     }
 
+    /** Правила Civ3 с культурой: границы растут на 10, 100, 1000, не больше трёх раз. */
+    private static final GameRules CULTURE_RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
+            25, 0, 50, 100, 1, List.of(), 0, 240, 4, 50, 50, List.of(), 2, 3, 20, 10, 3);
+
+    private int owned(World world, int city) {
+        int count = 0;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            count += world.tileBorderCity(tile) == city ? 1 : 0;
+        }
+        return count;
+    }
+
+    @Test
+    void borderLevelIsDecimalLogarithmOfCulture() {
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 0)).isZero();
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 9)).isZero();
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 10)).isEqualTo(1);
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 99)).isEqualTo(1);
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 100)).isEqualTo(2);
+        assertThat(CityRules.borderLevel(CULTURE_RULES, 1000)).isEqualTo(3);
+        // Выше наибольшего уровня границы не растут; без основания порогов культура их не двигает.
+        assertThat(CityRules.borderLevel(CULTURE_RULES, Integer.MAX_VALUE)).isEqualTo(3);
+        assertThat(CityRules.borderLevel(RULES, 1000)).isZero();
+    }
+
+    @Test
+    void bordersHaveTheShapesOfCiv3() {
+        World world = world(CULTURE_RULES);
+        int[] area = new int[81];
+
+        assertThat(CityRules.borderArea(world, at(20, 20), 0, area)).isEqualTo(1);
+        assertThat(CityRules.borderArea(world, at(20, 20), 1, area)).isEqualTo(9);
+        assertThat(CityRules.borderArea(world, at(20, 20), 3, area)).isEqualTo(37);
+        assertThat(CityRules.borderArea(world, at(20, 20), 4, area)).isEqualTo(61);
+        // Радиус 2 — та же 21 клетка, что и рабочая округа.
+        int count = CityRules.borderArea(world, at(20, 20), 2, area);
+        int[] work = new int[CityRules.MAX_WORK_AREA];
+        int workCount = CityRules.workArea(world, at(20, 20), work);
+        assertThat(Arrays.stream(area, 0, count).sorted().toArray())
+                .isEqualTo(Arrays.stream(work, 0, workCount).sorted().toArray());
+        // У края карты округа обрезается.
+        assertThat(CityRules.borderArea(world, at(0, 0), 1, area)).isEqualTo(4);
+    }
+
+    @Test
+    void cultureWidensBordersAtPowersOfTen() {
+        World world = world(CULTURE_RULES);
+        int city = CityRules.found(world, 0, at(20, 20), "First");
+        assertThat(owned(world, city)).isEqualTo(9);
+        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(10);
+
+        CityRules.setCulture(world, city, 9);
+        assertThat(owned(world, city)).isEqualTo(9);
+        CityRules.setCulture(world, city, 10);
+        assertThat(owned(world, city)).isEqualTo(21);
+        // Два шага через стороны — в границах, два шага через углы — нет.
+        assertThat(world.tileOwner(at(22, 22))).isZero();
+        assertThat(world.tileOwner(at(24, 20))).isEqualTo(World.NONE);
+        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(100);
+
+        // Сразу через два порога; с потерей культуры границы остаются.
+        CityRules.setCulture(world, city, 1000);
+        assertThat(owned(world, city)).isEqualTo(61);
+        assertThat(CityRules.nextBorderCulture(world, city)).isZero();
+        CityRules.setCulture(world, city, 0);
+        assertThat(owned(world, city)).isEqualTo(61);
+    }
+
+    @Test
+    void wideningBordersTakeOnlyUnclaimedLandAndPutIdleCitizensToWork() {
+        World world = world(CULTURE_RULES);
+        int first = CityRules.place(world, 0, at(20, 20), 12, "First", true);
+        int rival = CityRules.found(world, 1, at(26, 20), "Rival");
+        // Восемь клеток вокруг города — восемь работников из двенадцати жителей.
+        assertThat(CityRules.workingCitizens(world, first)).isEqualTo(8);
+
+        CityRules.setCulture(world, first, 100);
+
+        // Клетки соперника остались за ним, его город — тоже.
+        assertThat(world.tileBorderCity(at(24, 20))).isEqualTo(rival);
+        assertThat(world.tileBorderCity(at(26, 20))).isEqualTo(rival);
+        assertThat(owned(world, rival)).isEqualTo(9);
+        assertThat(world.tileBorderCity(at(16, 20))).isEqualTo(first);
+        assertThat(CityRules.workingCitizens(world, first)).isEqualTo(12);
+    }
+
     @Test
     void workAreaIsFatCrossOfTwentyOneTiles() {
         World world = world(RULES);

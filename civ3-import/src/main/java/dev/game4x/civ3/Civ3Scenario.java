@@ -37,8 +37,8 @@ import java.util.TreeSet;
  * остаётся в этом модуле; наружу выходят только типы ядра.
  *
  * <p>Пока импортируются типы рельефа, ресурсы, числа правил, карта (рельеф, признаки клеток,
- * реки, ресурсы, стартовые позиции), типы юнитов, города и юниты с их владельцами. Улучшения
- * и постройки в файле есть, но в {@code core} их ещё некуда положить — они пропускаются.
+ * реки, ресурсы, стартовые позиции), типы юнитов, города (с накопленной культурой) и юниты с их владельцами. Улучшения
+ * клеток в файле есть, но в {@code core} их из сценария ещё не берут; постройки читает {@link Civ3Buildings}.
  *
  * @param title         название сценария; пустое, если автор его не задал
  * @param world         карта и расставленные автором города
@@ -52,10 +52,18 @@ import java.util.TreeSet;
  *                      2 — средиземноморская, 3 — ближневосточная, 4 — азиатская): по ней выбираются
  *                      вид городов и лица жителей
  * @param techPositions место рамки технологии на экране научного советника по её id: {@code {x, y}}
+ * @param techPediaKeys ключ записи цивилопедии по id технологии (например {@code TECH_Alphabet}):
+ *                      по нему в {@code PediaIcons.txt} находится значок
+ * @param unitPediaKeys ключ записи цивилопедии по id типа юнита (например {@code PRTO_Warrior})
+ * @param techBuildings ключи цивилопедии построек и чудес, которые открывает технология, по её id:
+ *                      экран науки рисует их значки в рамке технологии
+ * @param buildingPediaKeys ключ записи цивилопедии по id постройки (например {@code BLDG_Granary})
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
-                           Map<String, Integer> civCultures, Map<String, int[]> techPositions) {
+                           Map<String, Integer> civCultures, Map<String, int[]> techPositions,
+                           Map<String, String> techPediaKeys, Map<String, String> unitPediaKeys,
+                           Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -104,6 +112,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_FOOD_PER_CITIZEN = 2;
     private static final int DEFAULT_TOWN_MAX_SIZE = 6;
     private static final int DEFAULT_CITY_MAX_SIZE = 12;
+    private static final int DEFAULT_BORDER_FACTOR = 10;
+    private static final int DEFAULT_BORDER_LEVELS = 6;
 
     public WorldMap map() {
         return world.map();
@@ -131,7 +141,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         WorldMap map = map(biq, terrains, resourceTypes(biq));
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
-                techPositions(biq));
+                techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
+                Civ3Buildings.pediaKeys(biq));
     }
 
     /**
@@ -228,6 +239,48 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             positions.put(ids[i], new int[] {records.get(i).int32(76), records.get(i).int32(80)});
         }
         return positions;
+    }
+
+    /**
+     * Ключ записи цивилопедии каждой технологии: по нему клиент находит её значок в
+     * {@code PediaIcons.txt}. Знание о картинке, в {@code core} не попадает.
+     */
+    public static Map<String, String> techPediaKeys(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("TECH");
+        String[] ids = ids(records, 0, 32, "tech_");
+        Map<String, String> keys = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            keys.put(ids[i], records.get(i).string(32, 32).trim());
+        }
+        return keys;
+    }
+
+    /** Ключ записи цивилопедии каждого типа юнита: по нему клиент находит его картинку в {@code PediaIcons.txt}. */
+    public static Map<String, String> unitPediaKeys(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        String[] ids = ids(types, 4, 32, "unit_");
+        Map<String, String> keys = new TreeMap<>();
+        for (int i = 0; i < types.size(); i++) {
+            keys.put(ids[i], types.get(i).string(36, 32).trim());
+        }
+        return keys;
+    }
+
+    /**
+     * Какие постройки и чудеса открывает каждая технология: ключи их записей цивилопедии
+     * (например {@code BLDG_Granary}) в порядке файла. Самих построек в {@code core} ещё нет —
+     * это нужно только экрану науки, чтобы нарисовать их значки.
+     */
+    public static Map<String, List<String>> techBuildings(BiqFile biq) {
+        String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        Map<String, List<String>> result = new TreeMap<>();
+        for (BiqFile.Record building : biq.section("BLDG")) {
+            int tech = building.int32(216);
+            if (tech >= 0 && tech < techIds.length) {
+                result.computeIfAbsent(techIds[tech], id -> new ArrayList<>()).add(building.string(96, 32).trim());
+            }
+        }
+        return result;
     }
 
     /** Смещение имени цивилизации в записи RACE зависит от числа её городов и лидеров, см. {@link #raceText}. */
@@ -383,12 +436,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         int techRate = sizes.size() > STANDARD_WORLD_SIZE ? sizes.get(STANDARD_WORLD_SIZE).int32(4) : DEFAULT_TECH_RATE;
         int minResearch = DEFAULT_MIN_RESEARCH_TURNS;
         int maxResearch = DEFAULT_MAX_RESEARCH_TURNS;
+        int borderFactor = DEFAULT_BORDER_FACTOR;
+        int borderLevels = DEFAULT_BORDER_LEVELS;
         if (!rules.isEmpty()) {
             BiqFile.Record rule = rules.get(0);
             int numbers = 100 + 4 * rule.int32(96);
             // После названий уровней культуры (по 64 байта): множители границ, будущие технологии,
             // золотой век, наибольший и наименьший срок изучения технологии.
             int tail = numbers + 164 + 64 * rule.int32(numbers + 160);
+            // Второй множитель — основание порогов культуры (10: границы растут на 10, 100, 1000);
+            // расширений не больше, чем названий уровней культуры.
+            if (rule.int32(tail + 4) >= 2 && rule.int32(numbers + 160) > 0) {
+                borderFactor = rule.int32(tail + 4);
+                borderLevels = rule.int32(numbers + 160);
+            }
             int max = rule.int32(tail + 16);
             int min = rule.int32(tail + 20);
             if (min >= 1 && max >= min && max <= 1000) {
@@ -419,7 +480,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN, experience,
                 Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
-                jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES);
+                jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels);
     }
 
     /**
@@ -463,7 +524,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 }
             }
         }
-        World world = new World(map, rules, unitTypes, techs, players);
+        World world = new World(map, rules, unitTypes, techs, players, Civ3Buildings.defs(biq));
         for (int player = 0; player < count; player++) {
             if (lead[player] < 0) {
                 continue;
@@ -492,8 +553,21 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if (tile == GridTopology.NO_TILE || world.cityAt(tile) != World.NONE) {
                 continue;
             }
-            CityRules.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
+            int placed = CityRules.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
                     city.string(2, 24), city.u8(1) != 0);
+            world.setCityCulture(placed, Math.max(0, city.int32(tail)));
+            Civ3Buildings.place(world, placed, city, 30);
+        }
+        // Границы по культуре раздвигаются у всех городов разом, кольцо за кольцом: иначе город,
+        // записанный в файле раньше, забрал бы клетки под боком у соседа.
+        for (int radius = rules.borderRadius() + 1, widest = radius; radius <= widest; radius++) {
+            for (int city = 0; city < world.cityCount(); city++) {
+                int reach = CityRules.borderRadius(world, city);
+                widest = Math.max(widest, reach);
+                if (reach >= radius) {
+                    CityRules.claimBorders(world, city, radius);
+                }
+            }
         }
         for (int i = 0; i < units.size(); i++) {
             BiqFile.Record unit = units.get(i);
@@ -568,7 +642,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * id записей — из их имён: в файле своих id нет. Одинаковые или пустые имена получают id
      * из приставки и номера.
      */
-    private static String[] ids(List<BiqFile.Record> records, int nameOffset, int nameLength, String prefix) {
+    static String[] ids(List<BiqFile.Record> records, int nameOffset, int nameLength, String prefix) {
         String[] ids = new String[records.size()];
         Set<String> used = new TreeSet<>();
         for (int r = 0; r < ids.length; r++) {

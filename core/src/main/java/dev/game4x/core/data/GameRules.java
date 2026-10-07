@@ -37,6 +37,10 @@ import java.util.List;
  * @param workerRate          сколько «базовых ходов» работы обычный рабочий вкладывает за ход
  * @param roadMoveDivisor     во сколько раз шаг по дороге дешевле шага по ровной клетке; 1 — дороги не ускоряют
  * @param freshWaterMaxTiles  водоём не больше стольких клеток — пресное озеро, от него можно орошать
+ * @param borderFactor        основание порогов культуры: границы города раздвигаются на шаг, когда его
+ *                            культура достигает первой, второй, третьей степени этого числа (10, 100,
+ *                            1000 при десяти); меньше двух — культура границ не двигает
+ * @param maxBorderLevel      больше стольких раз культура границы города не раздвигает
  */
 public record GameRules(
         int foodPerCitizen,
@@ -67,8 +71,26 @@ public record GameRules(
         List<JobDef> jobs,
         int workerRate,
         int roadMoveDivisor,
-        int freshWaterMaxTiles
+        int freshWaterMaxTiles,
+        int borderFactor,
+        int maxBorderLevel
 ) {
+    /** Правила, в которых культура границ не двигает. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience, int techRate, int minResearchTurns, int maxResearchTurns,
+                     int scienceRatePercent, List<JobDef> jobs, int workerRate, int roadMoveDivisor,
+                     int freshWaterMaxTiles) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
+                maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles, 0, 0);
+    }
+
     /** Правила без работ рабочих и без дорог. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -144,6 +166,9 @@ public record GameRules(
         if (minCityDistance < 1 || borderRadius < 0 || workRadius < 1 || workRadius > 2) {
             throw new IllegalArgumentException("Unsupported city geometry: distance " + minCityDistance
                     + ", border " + borderRadius + ", work " + workRadius);
+        }
+        if (borderFactor < 0 || maxBorderLevel < 0) {
+            throw new IllegalArgumentException("Culture borders: factor " + borderFactor + ", levels " + maxBorderLevel);
         }
     }
 }

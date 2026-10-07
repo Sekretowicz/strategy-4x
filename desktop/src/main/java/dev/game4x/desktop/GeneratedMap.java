@@ -2,7 +2,9 @@ package dev.game4x.desktop;
 
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
+import dev.game4x.civ3.Civ3Buildings;
 import dev.game4x.civ3.Civ3Scenario;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
@@ -44,7 +46,12 @@ final class GeneratedMap {
     private final List<CivDef> civs;
     private final Map<String, Integer> civColors;
     private final Map<String, int[]> techPositions;
+    private final Map<String, String> techPediaKeys;
+    private final Map<String, String> unitPediaKeys;
+    private final Map<String, List<String>> techBuildings;
     private final Map<String, Integer> civCultures;
+    private final List<BuildingDef> buildings;
+    private final Map<String, String> buildingPediaKeys;
 
     GeneratedMap(Optional<Civ3Install> civ3) {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
@@ -64,12 +71,18 @@ final class GeneratedMap {
         this.civs = rules.map(Civ3Scenario::civs).orElse(List.of());
         this.civColors = rules.map(Civ3Scenario::civColors).orElse(Map.of());
         this.techPositions = rules.map(Civ3Scenario::techPositions).orElse(Map.of());
+        this.techPediaKeys = rules.map(Civ3Scenario::techPediaKeys).orElse(Map.of());
+        this.unitPediaKeys = rules.map(Civ3Scenario::unitPediaKeys).orElse(Map.of());
+        this.techBuildings = rules.map(Civ3Scenario::techBuildings).orElse(Map.of());
         this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
+        // Без Civ3 построек нет: брать их описания пока больше неоткуда.
+        this.buildings = rules.map(Civ3Buildings::defs).orElse(List.of());
+        this.buildingPediaKeys = rules.map(Civ3Buildings::pediaKeys).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
                         new ExperienceLevel("Veteran", 4, 58, 125), new ExperienceLevel("Elite", 5, 66, 0)), 1,
-                240, 4, 50, 50, List.of(), 2, 3, 20));
+                240, 4, 50, 50, List.of(), 2, 3, 20, 10, 6));
     }
 
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
@@ -82,9 +95,29 @@ final class GeneratedMap {
         return techPositions;
     }
 
+    /** Ключ записи цивилопедии по id технологии: по нему находится её значок. */
+    Map<String, String> techPediaKeys() {
+        return techPediaKeys;
+    }
+
+    /** Ключ записи цивилопедии по id типа юнита. */
+    Map<String, String> unitPediaKeys() {
+        return unitPediaKeys;
+    }
+
+    /** Ключи цивилопедии построек, которые открывает технология, по её id. */
+    Map<String, List<String>> techBuildings() {
+        return techBuildings;
+    }
+
     /** Культурная группа цивилизации по её id. */
     Map<String, Integer> civCultures() {
         return civCultures;
+    }
+
+    /** Ключ записи цивилопедии по id постройки: по нему находится её значок. */
+    Map<String, String> buildingPediaKeys() {
+        return buildingPediaKeys;
     }
 
     /** Номер цвета цивилизации по её id. */
@@ -113,7 +146,7 @@ final class GeneratedMap {
         for (int player = 0; player < players; player++) {
             chosen.add(pool.get(player % pool.size()));
         }
-        return new World(map, rules, unitTypes, techs, chosen);
+        return new World(map, rules, unitTypes, techs, chosen, buildings);
     }
 
     /** Типы юнитов, которые нападают, не сходя с места. */

@@ -6,6 +6,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -134,16 +135,11 @@ public final class CityRules {
      * расставлены автором. Территорию и рабочие клетки город получает как обычно.
      */
     public static int place(World world, int player, int tile, int population, String name, boolean capital) {
-        GridTopology grid = world.map().grid();
         int city = world.addCity(tile, player, population, name, capital);
-        int[] around = new int[side(world.rules().borderRadius())];
-        int count = grid.area(tile, world.rules().borderRadius(), around);
-        for (int i = 0; i < count; i++) {
-            // Чужую территорию новый город не отбирает; свою клетку получает всегда.
-            if (world.tileBorderCity(around[i]) == World.NONE || around[i] == tile) {
-                world.claimTile(around[i], city);
-            }
+        if (capital) {
+            BuildingRules.makeCapital(world, city);
         }
+        claimBorders(world, city, world.rules().borderRadius());
         assignWorkers(world, city);
         world.setCityBuild(city, defaultProduction(world, city));
         return city;
@@ -151,6 +147,131 @@ public final class CityRules {
 
     private static int side(int radius) {
         return (2 * radius + 1) * (2 * radius + 1);
+    }
+
+    // ---- Культура и границы
+
+    /**
+     * Сколько раз такая культура раздвинула границы города: по разу на каждую степень
+     * {@code borderFactor}, которой она достигла (10, 100, 1000 — уровни 1, 2, 3), но не больше
+     * {@code maxBorderLevel}.
+     */
+    public static int borderLevel(GameRules rules, int culture) {
+        int level = 0;
+        if (rules.borderFactor() < 2) {
+            return level;
+        }
+        for (long threshold = rules.borderFactor(); level < rules.maxBorderLevel() && culture >= threshold;
+                threshold *= rules.borderFactor()) {
+            level++;
+        }
+        return level;
+    }
+
+    /** На сколько шагов от города сейчас простираются его границы: начальный радиус плюс уровень культуры. */
+    public static int borderRadius(World world, int city) {
+        return world.rules().borderRadius() + borderLevel(world.rules(), world.cityCulture(city));
+    }
+
+    /**
+     * Сколько культуры нужно городу до следующего расширения границ.
+     *
+     * @return порог или 0, если границы больше не растут
+     */
+    public static int nextBorderCulture(World world, int city) {
+        GameRules rules = world.rules();
+        int level = borderLevel(rules, world.cityCulture(city));
+        if (rules.borderFactor() < 2 || level >= rules.maxBorderLevel()) {
+            return 0;
+        }
+        long threshold = rules.borderFactor();
+        for (int i = 0; i < level; i++) {
+            threshold *= rules.borderFactor();
+        }
+        return (int) Math.min(threshold, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Клетки в границах радиуса вокруг клетки, включая её саму. Как в Civ3, шаг через угол клетки
+     * считается за полтора: радиус 1 — квадрат 3×3, радиус 2 — «толстый крест» из 21 клетки,
+     * радиус 3 — 37 клеток. На сетке без угловых соседей это обычный радиус.
+     *
+     * @param out место под {@code (2 * radius + 1)²} номеров клеток
+     * @return сколько клеток записано; порядок стабильный
+     */
+    public static int borderArea(World world, int center, int radius, int[] out) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        // Расстояния в полушагах: через сторону — 2, через угол — 3; половина в конце отбрасывается.
+        int limit = 2 * radius + 1;
+        int[] reach = new int[side(radius)];
+        int count = 1;
+        out[0] = center;
+        for (boolean changed = true; changed; ) {
+            changed = false;
+            for (int i = 0; i < count; i++) {
+                for (int d = 0; d < directions; d++) {
+                    int next = neighbors[out[i] * directions + d];
+                    int cost = reach[i] + (grid.touchesAtCorner(d) ? 3 : 2);
+                    if (next == GridTopology.NO_TILE || cost > limit) {
+                        continue;
+                    }
+                    int known = 0;
+                    while (known < count && out[known] != next) {
+                        known++;
+                    }
+                    if (known == count) {
+                        out[count] = next;
+                        reach[count++] = cost;
+                        changed = true;
+                    } else if (cost < reach[known]) {
+                        reach[known] = cost;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Город забирает ничьи клетки в границах радиуса; занятую территорию — ни чужую, ни другого
+     * своего города — не отбирает, клетку под собой получает всегда. Жители без дела встают на
+     * новые клетки.
+     *
+     * @return сколько клеток город получил
+     */
+    public static int claimBorders(World world, int city, int radius) {
+        int center = world.cityTile(city);
+        int[] around = new int[side(radius)];
+        int count = borderArea(world, center, radius, around);
+        int claimed = 0;
+        for (int i = 0; i < count; i++) {
+            int holder = world.tileBorderCity(around[i]);
+            if (holder == World.NONE || around[i] == center && holder != city) {
+                world.claimTile(around[i], city);
+                claimed++;
+            }
+        }
+        for (int idle = world.cityPopulation(city) - workingCitizens(world, city); claimed > 0 && idle > 0; idle--) {
+            placeIdleCitizen(world, city);
+        }
+        return claimed;
+    }
+
+    /**
+     * Меняет культуру города; если она перешла порог, границы раздвигаются. С потерей культуры
+     * границы не сжимаются.
+     */
+    public static void setCulture(World world, int city, int culture) {
+        int before = borderRadius(world, city);
+        world.setCityCulture(city, Math.max(0, culture));
+        int after = borderRadius(world, city);
+        // По шагу за раз: ближние клетки достаются раньше дальних.
+        for (int radius = before + 1; radius <= after; radius++) {
+            claimBorders(world, city, radius);
+        }
     }
 
     // ---- Рабочая округа
@@ -216,8 +337,7 @@ public final class CityRules {
                 if (!canWork(world, city, tile) || world.tileWorker(tile) == city) {
                     continue;
                 }
-                int score = FOOD_WEIGHT * food(world, tile) + SHIELDS_WEIGHT * shields(world, tile)
-                        + COMMERCE_WEIGHT * commerce(world, tile);
+                int score = score(world, city, tile);
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;
@@ -228,6 +348,13 @@ public final class CityRules {
             }
             world.setTileWorker(best, city);
         }
+    }
+
+    /** Насколько клетка хороша для жителя этого города: урожай с прибавками построек, взвешенный. */
+    private static int score(World world, int city, int tile) {
+        return FOOD_WEIGHT * (food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0))
+                + SHIELDS_WEIGHT * (shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1))
+                + COMMERCE_WEIGHT * (commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
     }
 
     /** Сколько жителей города сейчас обрабатывают клетки. */
@@ -279,13 +406,15 @@ public final class CityRules {
 
     /**
      * Город переходит к другому игроку: с территорией, жителями и запасом еды. Накопленные щиты
-     * пропадают, строить он начинает заново. Если это была столица, столицей прежнего владельца
-     * становится самый старый из оставшихся у него городов.
+     * пропадают, строить он начинает заново; часть построек гибнет ({@link BuildingRules#captured}).
+     * Если это была столица, столицей прежнего владельца становится самый старый из оставшихся у него
+     * городов.
      */
     public static void capture(World world, int city, int newOwner) {
         int oldOwner = world.cityOwner(city);
         boolean wasCapital = world.isCapital(city);
         world.setCityOwner(city, newOwner);
+        BuildingRules.captured(world, city);
         world.setCityShieldStock(city, 0);
         world.setCityBuild(city, defaultProduction(world, city));
         // Соседние города прежнего владельца теряют клетки, ушедшие вместе с городом.
@@ -300,7 +429,7 @@ public final class CityRules {
         assignWorkers(world, city);
         for (int other = 0; wasCapital && other < world.cityCount(); other++) {
             if (world.cityOwner(other) == oldOwner) {
-                world.setCapital(other, true);
+                BuildingRules.makeCapital(world, other);
                 break;
             }
         }
@@ -326,6 +455,17 @@ public final class CityRules {
             next = world.unitTypeUpgrade(next);
         }
         return Build.OK;
+    }
+
+    /**
+     * Положен ли тип юнита игроку вообще: строится в городах и доступен его цивилизации.
+     * Технологию, город и устаревание не проверяет — это делает {@link #canBuild}.
+     */
+    public static boolean availableTo(World world, int player, int unitType) {
+        UnitDef def = world.unitTypes().get(unitType);
+        CivDef civ = world.playerCiv(player);
+        return def.cost() > 0 && def.tags().contains(UnitRules.TAG_BUILDABLE)
+                && (civ == null || def.civs().isEmpty() || def.civs().contains(civ.id()));
     }
 
     private static Build canBuildIgnoringUpgrades(World world, int city, int unitType) {
@@ -416,12 +556,18 @@ public final class CityRules {
      * @return число ходов, не меньше одного; -1 — никогда (город ничего не строит или не даёт щитов)
      */
     public static int turnsToBuild(World world, int city) {
-        int build = world.cityBuild(city);
-        if (build == World.NONE) {
-            return -1;
+        int cost = buildCost(world, city);
+        return cost < 0 ? -1 : turnsToBuild(cost, world.cityShieldStock(city), cityShields(world, city));
+    }
+
+    /** Цена того, что город строит, — постройки или юнита; -1 — он ничего не строит. */
+    public static int buildCost(World world, int city) {
+        int construction = world.cityConstruction(city);
+        if (construction != World.NONE) {
+            return world.buildings().get(construction).cost();
         }
-        return turnsToBuild(world.unitTypes().get(build).cost(), world.cityShieldStock(city),
-                cityShields(world, city));
+        int build = world.cityBuild(city);
+        return build == World.NONE ? -1 : world.unitTypes().get(build).cost();
     }
 
     /**
@@ -440,11 +586,38 @@ public final class CityRules {
      * Конец хода для города. Еда: излишек копится, и при полном запасе город вырастает на жителя;
      * при нехватке запас тает, а когда он пуст — город теряет жителя (последнего не теряет).
      * Потом щиты: копятся на то, что город строит; готовый юнит появляется в городе, и город строит
-     * следующего такого же.
+     * следующего такого же; после готовой постройки город берётся за {@link #defaultProduction}.
+     * Потом культура: постройки прибавляют её городу, и по ней раздвигаются границы.
      */
     public static void endTurn(World world, int city) {
         endTurnFood(world, city);
         endTurnProduction(world, city);
+        int culture = BuildingRules.cultureGain(world, city);
+        if (culture > 0) {
+            setCulture(world, city, world.cityCulture(city) + culture);
+        }
+    }
+
+    /**
+     * Постройка готова, когда хватает щитов; излишек переходит на то, за что город берётся следом.
+     * Постройку, которую строить больше нельзя (чудо достроил другой), город бросает, щиты остаются.
+     */
+    private static void endTurnConstruction(World world, int city) {
+        int construction = world.cityConstruction(city);
+        int stock = world.cityShieldStock(city) + cityShields(world, city);
+        boolean allowed = BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK;
+        int cost = world.buildings().get(construction).cost();
+        if (allowed && stock < cost) {
+            world.setCityShieldStock(city, stock);
+            return;
+        }
+        if (allowed) {
+            BuildingRules.complete(world, city, construction);
+            stock -= cost;
+        }
+        world.setCityBuild(city, defaultProduction(world, city));
+        int next = buildCost(world, city);
+        world.setCityShieldStock(city, next < 0 ? stock : Math.min(stock, next));
     }
 
     /**
@@ -453,6 +626,10 @@ public final class CityRules {
      * Civ3, не пропадает, а переходит на следующего юнита — но не больше его цены.
      */
     private static void endTurnProduction(World world, int city) {
+        if (world.cityConstruction(city) != World.NONE) {
+            endTurnConstruction(world, city);
+            return;
+        }
         int build = world.cityBuild(city);
         if (build == World.NONE) {
             return;
@@ -460,7 +637,13 @@ public final class CityRules {
         UnitDef def = world.unitTypes().get(build);
         int stock = world.cityShieldStock(city) + cityShields(world, city);
         if (stock >= def.cost() && world.cityPopulation(city) > def.populationCost()) {
-            world.addUnit(build, world.cityOwner(city), world.cityTile(city));
+            int unit = world.addUnit(build, world.cityOwner(city), world.cityTile(city));
+            // Казармы и им подобные выпускают юнита опытнее обычного.
+            int level = BuildingRules.unitLevel(world, city, build);
+            if (level != world.unitLevel(unit)) {
+                world.setUnitLevel(unit, level);
+                world.setUnitHitPoints(unit, world.unitMaxHitPoints(unit));
+            }
             stock -= def.cost();
             if (def.populationCost() > 0) {
                 world.setCityPopulation(city, world.cityPopulation(city) - def.populationCost());
@@ -472,9 +655,14 @@ public final class CityRules {
 
     private static void endTurnFood(World world, int city) {
         int stock = world.cityFoodStock(city) + cityFoodSurplus(world, city);
-        if (stock >= growthFood(world, city)) {
+        if (stock >= growthFood(world, city) && world.cityPopulation(city) >= BuildingRules.maxPopulation(world, city)) {
+            // Расти некуда (нет акведука или больницы): запас остаётся полным.
+            world.setCityFoodStock(city, growthFood(world, city));
+        } else if (stock >= growthFood(world, city)) {
             world.setCityPopulation(city, world.cityPopulation(city) + 1);
-            world.setCityFoodStock(city, 0);
+            // Амбар оставляет городу часть запаса — долю нового порога роста.
+            int kept = Math.min(100, BuildingRules.percent(world, city, Stat.FOOD_KEPT));
+            world.setCityFoodStock(city, growthFood(world, city) * kept / 100);
             // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем.
             placeIdleCitizen(world, city);
         } else if (stock < 0) {
@@ -502,8 +690,7 @@ public final class CityRules {
             if (!canWork(world, city, tile) || world.tileWorker(tile) == city) {
                 continue;
             }
-            int score = FOOD_WEIGHT * food(world, tile) + SHIELDS_WEIGHT * shields(world, tile)
-                    + COMMERCE_WEIGHT * commerce(world, tile);
+            int score = score(world, city, tile);
             if (score > bestScore) {
                 bestScore = score;
                 best = tile;
@@ -578,8 +765,9 @@ public final class CityRules {
         return cityYield(world, city, 0);
     }
 
+    /** Щиты города за ход вместе с процентами построек (фабрика). */
     public static int cityShields(World world, int city) {
-        return cityYield(world, city, 1);
+        return BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
     }
 
     public static int cityCommerce(World world, int city) {
@@ -588,17 +776,27 @@ public final class CityRules {
 
     /** Колбы города за ход: доля его торговли, которую владелец отдаёт науке. */
     public static int cityScience(World world, int city) {
+        return BuildingRules.boosted(world, city, Stat.SCIENCE, scienceShare(world, city));
+    }
+
+    /** Торговля города, отданная науке, до прибавок построек. */
+    private static int scienceShare(World world, int city) {
         return cityCommerce(world, city) * world.playerScienceRate(world.cityOwner(city)) / 100;
+    }
+
+    private static int luxuryShare(World world, int city) {
+        return cityCommerce(world, city) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
     }
 
     /** Торговля города, уходящая на развлечения. */
     public static int cityLuxury(World world, int city) {
-        return cityCommerce(world, city) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
+        return BuildingRules.boosted(world, city, Stat.LUXURY, luxuryShare(world, city));
     }
 
     /** Золото города в казну за ход: торговля, не ушедшая ни в науку, ни на развлечения. */
     public static int cityTaxes(World world, int city) {
-        return cityCommerce(world, city) - cityScience(world, city) - cityLuxury(world, city);
+        return BuildingRules.boosted(world, city, Stat.TAXES,
+                cityCommerce(world, city) - scienceShare(world, city) - luxuryShare(world, city));
     }
 
     /** Сколько еды за ход остаётся городу после того, как жители поели; отрицательное — голод. */
@@ -614,6 +812,9 @@ public final class CityRules {
             int tile = area[i];
             if (tile == world.cityTile(city) || world.tileWorker(tile) == city) {
                 sum += kind == 0 ? food(world, tile) : kind == 1 ? shields(world, tile) : commerce(world, tile);
+            }
+            if (world.tileWorker(tile) == city) {
+                sum += BuildingRules.tileBonus(world, city, tile, kind);
             }
         }
         return sum;

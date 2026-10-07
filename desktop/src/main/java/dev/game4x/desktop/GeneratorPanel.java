@@ -346,6 +346,19 @@ final class GeneratorPanel implements Disposable {
         batch.end();
     }
 
+    /** Одна только строка сообщений — когда самой панели на экране нет; {@code top} — от верхнего края окна. */
+    void drawStatus(SpriteBatch batch, int screenWidth, int screenHeight, int x, int top) {
+        if (status.isEmpty()) {
+            return;
+        }
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        batch.begin();
+        font.setColor(statusIsError ? new Color(1f, 0.45f, 0.4f, 1f) : new Color(0.7f, 0.85f, 0.7f, 1f));
+        layout.setText(font, status, font.getColor(), WIDTH - 2 * PAD, Align.left, true);
+        font.draw(batch, layout, x, screenHeight - top);
+        batch.end();
+    }
+
     /** Прямоугольник в координатах «от верхнего края окна». */
     private static void rect(ShapeRenderer shapes, int screenHeight, int x, int top, int width, int height) {
         shapes.rect(x, screenHeight - top - height, width, height);

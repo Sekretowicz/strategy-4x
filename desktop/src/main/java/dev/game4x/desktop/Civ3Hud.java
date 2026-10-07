@@ -165,6 +165,11 @@ final class Civ3Hud implements Disposable {
         pixmap.dispose();
     }
 
+    /** Мини-карта последнего снимка мира или {@code null}: её же показывает военный советник. */
+    Texture minimap() {
+        return minimap;
+    }
+
     private static void terrainColor(MapSnapshot map, int tile, Color out) {
         String relief = map.reliefAt(tile) == null ? "" : map.reliefAt(tile).id();
         String cover = map.coverAt(tile) == null ? "" : map.coverAt(tile).id();

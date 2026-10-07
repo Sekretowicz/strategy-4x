@@ -87,10 +87,15 @@ public final class Civ3Install {
      * ищет сначала в каталоге сценария, затем в Conquests, в Play the World и в базовой игре.
      */
     public Optional<RgbaImage> art(String relativePath) {
+        return pcx(relativePath).map(Civ3Palette::toRgba);
+    }
+
+    /** То же, что {@link #art}, но номерами палитры: для картинок, где номер цвета что-то значит. */
+    public Optional<PcxImage> pcx(String relativePath) {
         for (Path from : searchRoots()) {
             Path file = from.resolve(relativePath);
             if (Files.isRegularFile(file)) {
-                return Optional.of(Civ3Palette.toRgba(PcxReader.read(file)));
+                return Optional.of(PcxReader.read(file));
             }
         }
         return Optional.empty();

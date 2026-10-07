@@ -93,7 +93,7 @@ final class CityLabels implements Disposable {
         // Мерить в исходном размере шрифта: при рисовании текста он уже растянут под масштаб карты.
         float scale = nameFont.getData().scaleX;
         nameFont.getData().setScale(1);
-        layout.setText(nameFont, map.cityName(city));
+        layout.setText(nameFont, title(map, city));
         float name = layout.width;
         layout.setText(nameFont, yields(map, city));
         float width = Math.max(MIN_NAME_WIDTH, Math.max(name, layout.width) + 2 * NAME_PADDING);
@@ -101,14 +101,25 @@ final class CityLabels implements Disposable {
         return width;
     }
 
+    /** Первая строка таблички, как в Civ3: имя города и через сколько ходов он вырастет; без роста — прочерк. */
+    private static String title(MapSnapshot map, int city) {
+        int surplus = map.cityFoodSurplus(city);
+        String turns = surplus > 0
+                ? Integer.toString((map.cityGrowthFood(city) - map.cityFoodStock(city) + surplus - 1) / surplus) : "-";
+        return map.cityName(city) + " : " + turns;
+    }
+
     /** Вторая строка таблички, как в Civ3: что город строит и через сколько ходов; без стройки — урожай. */
     private static String yields(MapSnapshot map, int city) {
         int build = map.cityBuild(city);
-        if (build == MapSnapshot.NONE) {
+        int construction = map.cityConstruction(city);
+        if (build == MapSnapshot.NONE && construction == MapSnapshot.NONE) {
             return map.cityFood(city) + " / " + map.cityShields(city) + " / " + map.cityCommerce(city);
         }
         int turns = map.cityBuildTurns(city);
-        return Civ3UnitRenderer.displayName(map.unitTypes().get(build).id()) + " : " + (turns < 0 ? "-" : turns);
+        String name = construction != MapSnapshot.NONE ? map.buildings().get(construction).name()
+                : Civ3UnitRenderer.displayName(map.unitTypes().get(build).id());
+        return name + " : " + (turns < 0 ? "-" : turns);
     }
 
     private static boolean visible(OrthographicCamera camera, float x, float y) {
@@ -208,7 +219,7 @@ final class CityLabels implements Disposable {
                     snap(bottom + (HEIGHT * z + layout.height) / 2, z));
 
             float nameLeft = left + SIDE_BOX * z;
-            String name = map.cityName(city);
+            String name = title(map, city);
             layout.setText(nameFont, name);
             nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, z),
                     snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, z));

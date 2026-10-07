@@ -1,0 +1,125 @@
+package dev.game4x.civ3;
+
+import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.effect.Stat;
+import dev.game4x.core.rules.BuildingRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.world.World;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/** Постройки из настоящих файлов игры. Без local.properties пропускаются. */
+class LocalBuildingsTest {
+
+    @Test
+    void importsBuildingsOfStandardRules() {
+        BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
+        List<BuildingDef> buildings = Civ3Buildings.defs(rules);
+
+        BuildingDef palace = find(buildings, "palace");
+        assertThat(palace.cost()).isEqualTo(100);
+        assertThat(palace.culture()).isEqualTo(1);
+        assertThat(palace.requiresTech()).isEqualTo("masonry");
+        assertThat(palace.requiresBuilding()).isNull();
+        assertThat(palace.tags()).contains(BuildingDef.TAG_CAPITAL, BuildingDef.TAG_BUILDABLE);
+
+        BuildingDef temple = find(buildings, "temple");
+        assertThat(temple.kind()).isEqualTo(BuildingDef.Kind.IMPROVEMENT);
+        assertThat(temple.cost()).isEqualTo(60);
+        assertThat(temple.maintenance()).isEqualTo(1);
+        assertThat(temple.culture()).isEqualTo(2);
+        assertThat(temple.happy()).isEqualTo(1);
+        assertThat(temple.requiresTech()).isEqualTo("ceremonial_burial");
+        assertThat(temple.requiresBuilding()).isNull();
+
+        BuildingDef barracks = find(buildings, "barracks");
+        assertThat(barracks.requiresTech()).isNull();
+        assertThat(barracks.tags()).contains(BuildingDef.TAG_VETERAN_LAND);
+
+        BuildingDef university = find(buildings, "university");
+        assertThat(university.requiresBuilding()).isEqualTo("library");
+        assertThat(university.requiredCount()).isEqualTo(1);
+        assertThat(percent(university, Stat.SCIENCE)).isEqualTo(50);
+
+        assertThat(percent(find(buildings, "factory"), Stat.SHIELDS)).isEqualTo(50);
+        assertThat(percent(find(buildings, "nuclear_plant"), Stat.SHIELDS)).isEqualTo(100);
+        assertThat(find(buildings, "nuclear_plant").tags()).contains(BuildingDef.TAG_EXCLUSIVE,
+                BuildingDef.TAG_NEAR_WATER);
+        assertThat(percent(find(buildings, "marketplace"), Stat.TAXES)).isEqualTo(50);
+        assertThat(percent(find(buildings, "granary"), Stat.FOOD_KEPT)).isEqualTo(50);
+        assertThat(percent(find(buildings, "walls"), Stat.DEFENSE)).isEqualTo(50);
+        assertThat(find(buildings, "aqueduct").tags()).contains(BuildingDef.TAG_SIZE_CITY);
+        assertThat(find(buildings, "hospital").tags()).contains(BuildingDef.TAG_SIZE_METROPOLIS);
+        assertThat(find(buildings, "hydro_plant").tags()).contains(BuildingDef.TAG_RIVER);
+
+        BuildingDef harbor = find(buildings, "harbor");
+        assertThat(harbor.tags()).contains(BuildingDef.TAG_COASTAL, BuildingDef.TAG_VETERAN_SEA);
+        assertThat(harbor.modifiers()).anyMatch(m -> m.stat() == Stat.TILE_FOOD && m.flat() == 1);
+
+        BuildingDef pyramids = find(buildings, "the_pyramids");
+        assertThat(pyramids.kind()).isEqualTo(BuildingDef.Kind.WONDER);
+        assertThat(pyramids.cost()).isEqualTo(400);
+        assertThat(find(buildings, "the_great_library").obsoleteTech()).isEqualTo("education");
+
+        BuildingDef wallStreet = find(buildings, "wall_street");
+        assertThat(wallStreet.kind()).isEqualTo(BuildingDef.Kind.SMALL_WONDER);
+        assertThat(wallStreet.requiresBuilding()).isEqualTo("stock_exchange");
+        assertThat(wallStreet.requiredCount()).isEqualTo(5);
+
+        BuildingDef ironWorks = find(buildings, "iron_works");
+        assertThat(ironWorks.requiresResources()).containsExactly("iron", "coal");
+        assertThat(ironWorks.tags()).contains(BuildingDef.TAG_LOCAL_RESOURCES);
+
+        // Чего в ядре нет, то в городах не строится: корабль, «богатство», строй, армии.
+        assertThat(buildings).filteredOn(b -> !b.tags().contains(BuildingDef.TAG_BUILDABLE))
+                .extracting(BuildingDef::id)
+                .contains("wealth", "ss_engine", "ss_thrusters", "secret_police_hq", "heroic_epic", "the_pentagon")
+                .hasSize(15);
+        assertThat(Civ3Buildings.pediaKeys(rules)).containsEntry("granary", "BLDG_Granary");
+    }
+
+    @Test
+    void scenarioCitiesComeWithTheirBuildingsAndKeepRunning() {
+        World world = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq")).world();
+
+        assertThat(world.buildings()).isNotEmpty();
+        int withBuildings = 0;
+        int cultured = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int count = 0;
+            for (int building = 0; building < world.buildings().size(); building++) {
+                count += world.hasBuilding(city, building) ? 1 : 0;
+            }
+            withBuildings += count > 0 ? 1 : 0;
+            cultured += BuildingRules.cultureGain(world, city) > 0 ? 1 : 0;
+            // Столица и дворец — одно и то же.
+            assertThat(BuildingRules.hasTag(world, city, BuildingDef.TAG_CAPITAL))
+                    .as(world.cityName(city)).isEqualTo(world.isCapital(city));
+        }
+        assertThat(withBuildings).isGreaterThan(10);
+        assertThat(cultured).isGreaterThan(0);
+
+        for (int turn = 0; turn < 5; turn++) {
+            UnitRules.endTurn(world);
+        }
+    }
+
+    private static BuildingDef find(List<BuildingDef> buildings, String id) {
+        return buildings.stream().filter(b -> b.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    private static int percent(BuildingDef def, Stat stat) {
+        return def.modifiers().stream().filter(m -> m.stat() == stat).mapToInt(m -> m.percent()).sum();
+    }
+
+    private static Path conquests() {
+        Path root = LocalCiv3.root().orElse(null);
+        assumeTrue(root != null, "Civ3 is not installed locally");
+        return root.resolve("Conquests");
+    }
+}

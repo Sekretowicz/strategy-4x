@@ -133,6 +133,43 @@ class LocalInstallTest {
     }
 
     @Test
+    void scenarioCitiesKeepTheirCultureAndBorders() {
+        Civ3Scenario scenario = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq"));
+        World world = scenario.world();
+
+        assertThat(world.rules().borderFactor()).isEqualTo(10);
+        int[] owned = new int[world.cityCount()];
+        for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
+            if (world.tileBorderCity(tile) != World.NONE) {
+                owned[world.tileBorderCity(tile)]++;
+            }
+        }
+        int widened = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int level = CityRules.borderLevel(world.rules(), world.cityCulture(city));
+            // В сценарии у городов от десятков до сотни с лишним культуры: одно-два расширения.
+            assertThat(level).as(world.cityName(city)).isBetween(0, 2);
+            widened += level > 0 ? 1 : 0;
+            // Больше клеток, чем в его границах, городу не достаётся.
+            int[] area = new int[49];
+            assertThat(owned[city]).as(world.cityName(city))
+                    .isBetween(1, CityRules.borderArea(world, world.cityTile(city), level + 1, area));
+        }
+        assertThat(widened).isGreaterThan(world.cityCount() / 2);
+        // Чунцин — сотня культуры, но соседи тесно: границы шире начальных, хотя и не все 37 клеток.
+        int widest = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            widest = Math.max(widest, owned[city]);
+            if (world.cityName(city).equals("Chunking")) {
+                assertThat(world.cityCulture(city)).isEqualTo(100);
+                assertThat(owned[city]).isGreaterThan(9);
+            }
+        }
+        // У кого соседей нет, тот получил больше рабочей округи.
+        assertThat(widest).isGreaterThan(21);
+    }
+
+    @Test
     void readsStandardUnitTypes() {
         BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
         List<UnitDef> units = Civ3Scenario.unitTypes(rules);
@@ -200,6 +237,10 @@ class LocalInstallTest {
         int[] bronzeBox = Civ3Scenario.techPositions(rules).get("bronze_working");
         assertThat(bronzeBox[0]).isBetween(1, 1023);
         assertThat(bronzeBox[1]).isBetween(1, 767);
+        assertThat(Civ3Scenario.techPediaKeys(rules)).containsEntry("bronze_working", "TECH_Bronze_Working");
+        assertThat(Civ3Scenario.techBuildings(rules).get("industrialization")).contains("BLDG_Factory", "BLDG_Coal_Plant");
+        assertThat(Civ3Scenario.unitPediaKeys(rules)).containsEntry("warrior", "PRTO_Warrior");
+        assertThat(Civ3Scenario.techBuildings(rules).get("pottery")).containsExactly("BLDG_Granary");
 
         var gameRules = Civ3Scenario.gameRules(rules);
         assertThat(gameRules.techRate()).isEqualTo(240);

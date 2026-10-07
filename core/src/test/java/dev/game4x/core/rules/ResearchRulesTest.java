@@ -203,6 +203,11 @@ class ResearchRulesTest {
         assertThat(CityRules.canBuild(world, thebes, SPEARMAN)).isEqualTo(Build.NO_TECH);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.NO_TECH);
         assertThat(CityRules.canBuild(world, thebes, LEGIONARY)).isEqualTo(Build.OTHER_CIV);
+        // Доступность типа игроку от технологии не зависит: по ней экран науки показывает, что она откроет.
+        assertThat(CityRules.availableTo(world, 0, LEGIONARY)).isTrue();
+        assertThat(CityRules.availableTo(world, 1, LEGIONARY)).isFalse();
+        assertThat(MapSnapshot.of(world).playerUnitAvailable(0, LEGIONARY)).isTrue();
+        assertThat(MapSnapshot.of(world).playerUnitAvailable(1, LEGIONARY)).isFalse();
 
         world.learn(0, IRON);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);

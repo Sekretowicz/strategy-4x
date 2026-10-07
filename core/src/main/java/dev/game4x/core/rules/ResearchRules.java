@@ -70,11 +70,20 @@ public final class ResearchRules {
         return sum;
     }
 
-    /** Сколько золота за ход приносят города игрока в казну. */
+    /** Сколько золота за ход казна игрока получает: налоги его городов за вычетом содержания построек. */
     public static int income(World world, int player) {
         int sum = 0;
         for (int city = 0; city < world.cityCount(); city++) {
             sum += world.cityOwner(city) == player ? CityRules.cityTaxes(world, city) : 0;
+        }
+        return sum - maintenance(world, player);
+    }
+
+    /** Сколько золота за ход игрок платит за содержание построек во всех своих городах. */
+    public static int maintenance(World world, int player) {
+        int sum = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            sum += world.cityOwner(city) == player ? BuildingRules.maintenance(world, city) : 0;
         }
         return sum;
     }
@@ -144,13 +153,14 @@ public final class ResearchRules {
     }
 
     /**
-     * Конец хода игрока: налоги идут в казну, колбы — на технологию; готовая технология становится
+     * Конец хода игрока: налоги за вычетом содержания построек идут в казну, колбы — на технологию; готовая технология становится
      * известной. Кто ничего не выбрал, начинает изучать {@link #defaultResearch}.
      *
      * @return номер технологии, изученной в этот ход, или {@link World#NONE}
      */
     public static int endTurn(World world, int player) {
-        world.setPlayerGold(player, world.playerGold(player) + income(world, player));
+        // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
+        world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
         if (world.playerResearch(player) == World.NONE) {
             world.setPlayerResearch(player, defaultResearch(world, player));
             world.setPlayerBeakers(player, 0);

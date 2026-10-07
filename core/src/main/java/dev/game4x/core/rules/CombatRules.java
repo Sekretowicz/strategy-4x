@@ -5,6 +5,7 @@ import dev.game4x.core.combat.CombatContext;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -130,7 +131,8 @@ public final class CombatRules {
 
     /**
      * Прибавка к защите в процентах от того, где стоит защитник и откуда на него нападают: рельеф
-     * клетки, размер города на ней, река между клетками. Кораблю и самолёту суша не помогает.
+     * клетки, размер города на ней и его постройки (стены), река между клетками. Кораблю и самолёту
+     * суша не помогает.
      */
     public static int defenseBonusPercent(World world, int from, int tile, int defender) {
         UnitDef def = world.unitDef(defender);
@@ -145,6 +147,7 @@ public final class CombatRules {
             int population = world.cityPopulation(city);
             percent += population <= rules.townMaxSize() ? rules.townDefensePercent()
                     : population <= rules.cityMaxSize() ? rules.cityDefensePercent() : rules.metropolisDefensePercent();
+            percent += BuildingRules.percent(world, city, Stat.DEFENSE);
         }
         if (map.rivers().between(from, tile)) {
             percent += rules.riverDefensePercent();

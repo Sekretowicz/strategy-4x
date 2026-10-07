@@ -38,19 +38,25 @@ public final class Civ3UnitArt {
     public record Cue(Path file, float delaySeconds) {
     }
 
-    private final Path directory;
+    /**
+     * Каталоги {@code Art/Units} всех частей установки, по порядку поиска. Дополнения часто кладут
+     * один исправленный INI, а ролики и звуки остаются в каталоге базовой игры.
+     */
+    private final List<Path> unitRoots;
+    private final String name;
     private final Map<String, String> animations = new TreeMap<>();
     private final Map<String, String> sounds = new TreeMap<>();
 
-    private Civ3UnitArt(Path directory, Path ini) {
-        this.directory = directory;
+    private Civ3UnitArt(List<Path> unitRoots, String name, Path ini) {
+        this.unitRoots = List.copyOf(unitRoots);
+        this.name = name;
         Map<String, String> section = null;
         try {
             for (String line : Files.readAllLines(ini, StandardCharsets.ISO_8859_1)) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("[")) {
-                    String name = trimmed.toLowerCase(Locale.ROOT);
-                    section = name.equals("[animations]") ? animations : name.equals("[sound effects]") ? sounds : null;
+                    String header = trimmed.toLowerCase(Locale.ROOT);
+                    section = header.equals("[animations]") ? animations : header.equals("[sound effects]") ? sounds : null;
                     continue;
                 }
                 int equals = trimmed.indexOf('=');
@@ -77,12 +83,44 @@ public final class Civ3UnitArt {
 
     /** То же по готовому списку каталогов поиска, см. {@code Civ3Install.searchRoots()}: так находятся юниты сценария. */
     public static Optional<Civ3UnitArt> find(java.util.List<Path> roots, String name) {
+        List<Path> unitRoots = new ArrayList<>();
         for (Path from : roots) {
-            Path units = from.resolve("Art").resolve("Units");
-            Optional<Path> directory = child(units, name, true);
-            Optional<Path> ini = directory.flatMap(found -> child(found, name + ".ini", false));
+            unitRoots.add(from.resolve("Art").resolve("Units"));
+        }
+        for (Path units : unitRoots) {
+            Optional<Path> ini = child(units, name, true).flatMap(found -> child(found, name + ".ini", false));
             if (ini.isPresent()) {
-                return Optional.of(new Civ3UnitArt(directory.get(), ini.get()));
+                return Optional.of(new Civ3UnitArt(unitRoots, name, ini.get()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Файл из INI: имя или путь от каталога юнита ({@code ../Leader Ancient Times/X.flc}, в INI —
+     * с обратной чертой). Ищется во всех частях установки по порядку — так файл, которого нет
+     * в дополнении, находится в базовой игре.
+     */
+    private Optional<Path> file(String reference) {
+        List<String> parts = new ArrayList<>();
+        parts.add(name);
+        for (String part : reference.split("[\\\\/]+")) {
+            if (part.equals("..")) {
+                if (parts.isEmpty()) {
+                    return Optional.empty();
+                }
+                parts.remove(parts.size() - 1);
+            } else if (!part.isEmpty() && !part.equals(".")) {
+                parts.add(part);
+            }
+        }
+        for (Path units : unitRoots) {
+            Optional<Path> found = Optional.of(units);
+            for (int i = 0; i < parts.size() && found.isPresent(); i++) {
+                found = child(found.get(), parts.get(i), i < parts.size() - 1);
+            }
+            if (found.isPresent() && !parts.isEmpty()) {
+                return found;
             }
         }
         return Optional.empty();
@@ -106,7 +144,7 @@ public final class Civ3UnitArt {
     /** Файл анимации действия; пусто, если у юнита такого действия нет. */
     public Optional<Path> animation(String action) {
         String file = animations.get(action);
-        return file == null ? Optional.empty() : child(directory, file, false);
+        return file == null ? Optional.empty() : file(file);
     }
 
     /**
@@ -115,7 +153,7 @@ public final class Civ3UnitArt {
      */
     public List<Cue> sound(String action) {
         String file = sounds.get(action);
-        Optional<Path> path = file == null ? Optional.empty() : child(directory, file, false);
+        Optional<Path> path = file == null ? Optional.empty() : file(file);
         if (path.isEmpty()) {
             return List.of();
         }
@@ -125,7 +163,8 @@ public final class Civ3UnitArt {
         List<Cue> cues = new ArrayList<>();
         try {
             for (Civ3Amb.Entry entry : Civ3Amb.decode(Files.readAllBytes(path.get()))) {
-                child(directory, entry.wavName(), false)
+                // WAV лежит рядом со сценарием, а если сценарий переложен в дополнение — у юнита в базовой игре.
+                child(path.get().getParent(), entry.wavName(), false).or(() -> file(entry.wavName()))
                         .ifPresent(wav -> cues.add(new Cue(wav, entry.delaySeconds())));
             }
         } catch (IOException | RuntimeException e) {

@@ -241,7 +241,7 @@ public final class Civ3Flic {
     }
 
     private static boolean tinted(int index) {
-        return index < 16 || index < 64 && index % 2 == 0;
+        return Civ3Palette.playerColored(index);
     }
 
     /**

@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3Palette;
+import dev.game4x.assets.civ3.PcxImage;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.grid.GridTopology;
@@ -19,7 +21,8 @@ import java.util.Optional;
 /**
  * Юниты на карте. Тип, у которого в установке Civ3 есть ролики, стоит спрайтом из них
  * ({@link Civ3UnitSprites}), в одежде цвета владельца; остальные — значком из листа
- * {@code Art/Units/units_32.pcx} (значки 32×32 в сетке с шагом 33) на подставке цвета владельца.
+ * {@code Art/Units/units_32.pcx} (значки 32×32 в сетке с шагом 33) на подставке цвета владельца;
+ * одежда на значке, как и в роликах, красится в цвет владельца отдельным слоем.
  * На клетке показывается один юнит — выбранный, если он там, иначе первый в стопке — и число
  * юнитов. Юнитов, занятых в сцене {@link UnitAnimator}, рисует он сам.
  */
@@ -35,6 +38,8 @@ final class Civ3UnitRenderer implements Disposable {
     private static final float HP_STEP = 7;
 
     private final Optional<Texture> texture;
+    /** Слой значков, нарисованный цветом цивилизации: рисуется поверх, умноженный на цвет игрока. */
+    private final Optional<Texture> tint;
     private final IsoProjection iso;
     private final Civ3UnitSprites sprites;
     /** Номер значка по id типа юнита; тип без значка рисуется буквой. */
@@ -42,7 +47,10 @@ final class Civ3UnitRenderer implements Disposable {
 
     Civ3UnitRenderer(Optional<Civ3Install> civ3, IsoProjection iso, Civ3UnitSprites sprites) {
         this.sprites = sprites;
-        this.texture = civ3.flatMap(install -> install.art("Art/Units/units_32.pcx")).map(Civ3TerrainRenderer::toTexture);
+        Optional<PcxImage> sheet = civ3.flatMap(install -> install.pcx("Art/Units/units_32.pcx"));
+        this.texture = sheet.map(Civ3Palette::withoutPlayerColor).map(Civ3TerrainRenderer::toTexture);
+        this.tint = sheet.map(pcx -> Civ3Palette.playerColorLayer(pcx, sprites.whitePalette()))
+                .map(Civ3TerrainRenderer::toTexture);
         this.iso = iso;
     }
 
@@ -164,8 +172,8 @@ final class Civ3UnitRenderer implements Disposable {
                         playerColors[map.unitOwner(unit) % playerColors.length], 1);
             } else if (texture.isPresent() && icon != null && icon >= 0
                     && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
-                batch.draw(texture.get(), cx - DRAWN / 2, cy - 10, DRAWN, DRAWN,
-                        1 + icon % COLUMNS * PITCH, 1 + icon / COLUMNS * PITCH, ICON, ICON, false, false);
+                drawSheetIcon(batch, icon, cx - DRAWN / 2, cy - 10, DRAWN,
+                        playerColors[map.unitOwner(unit) % playerColors.length]);
             } else {
                 font.setColor(Color.WHITE);
                 font.draw(batch, id.substring(0, 1).toUpperCase(), cx - 4, cy + 6);
@@ -184,13 +192,14 @@ final class Civ3UnitRenderer implements Disposable {
     /**
      * Значок типа юнита в произвольном месте (в координатах текущей проекции): левый нижний угол
      * и размер стороны. Тип без значка рисуется первой буквой.
+     *
+     * @param owner цвет игрока, в который красится одежда на значке
      */
-    void drawIcon(SpriteBatch batch, BitmapFont font, String id, float x, float y, float size) {
+    void drawIcon(SpriteBatch batch, BitmapFont font, String id, float x, float y, float size, Color owner) {
         Integer icon = icons.get(id);
         if (texture.isPresent() && icon != null && icon >= 0
                 && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
-            batch.draw(texture.get(), x, y, size, size,
-                    1 + icon % COLUMNS * PITCH, 1 + icon / COLUMNS * PITCH, ICON, ICON, false, false);
+            drawSheetIcon(batch, icon, x, y, size, owner);
         } else {
             font.setColor(Color.DARK_GRAY);
             font.draw(batch, id.substring(0, 1).toUpperCase(), x + size / 3, y + size * 0.7f);
@@ -198,8 +207,18 @@ final class Civ3UnitRenderer implements Disposable {
         }
     }
 
+    private void drawSheetIcon(SpriteBatch batch, int icon, float x, float y, float size, Color owner) {
+        int sourceX = 1 + icon % COLUMNS * PITCH;
+        int sourceY = 1 + icon / COLUMNS * PITCH;
+        batch.draw(texture.get(), x, y, size, size, sourceX, sourceY, ICON, ICON, false, false);
+        batch.setColor(owner);
+        batch.draw(tint.get(), x, y, size, size, sourceX, sourceY, ICON, ICON, false, false);
+        batch.setColor(Color.WHITE);
+    }
+
     @Override
     public void dispose() {
+        tint.ifPresent(Texture::dispose);
         texture.ifPresent(Texture::dispose);
     }
 }

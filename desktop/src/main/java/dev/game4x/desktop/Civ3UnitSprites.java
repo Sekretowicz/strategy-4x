@@ -78,6 +78,11 @@ final class Civ3UnitSprites implements Disposable {
         this.whitePalette = white;
     }
 
+    /** Палитра «белой» цивилизации: оттенки, которыми рисуется всё, что красится в цвет игрока. */
+    int[] whitePalette() {
+        return whitePalette;
+    }
+
     private Civ3UnitArt art(String unitId) {
         if (!art.containsKey(unitId)) {
             StringBuilder name = new StringBuilder();

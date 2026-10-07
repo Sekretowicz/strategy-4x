@@ -1,0 +1,307 @@
+package dev.game4x.core.rules;
+
+import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.BuildingDef.Kind;
+import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.ExperienceLevel;
+import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.TechDef;
+import dev.game4x.core.data.TerrainAxis;
+import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
+import dev.game4x.core.effect.TagQuery;
+import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.rules.BuildingRules.Construct;
+import dev.game4x.core.view.MapSnapshot;
+import dev.game4x.core.world.Rivers;
+import dev.game4x.core.world.World;
+import dev.game4x.core.world.WorldMap;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BuildingRulesTest {
+
+    private static final byte COAST = 1;
+    /** Равнина даёт 2 еды и щит: город из одного жителя собирает два щита за ход — центр и клетка. */
+    private static final List<TerrainDef> TERRAINS = List.of(
+            new TerrainDef("plains", TerrainAxis.GROUND, "Plains", 1, false, 2, 1, 0, 10, Set.of()),
+            new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER)));
+    private static final List<UnitDef> UNITS = List.of(
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+    private static final List<TechDef> TECHS = List.of(new TechDef("writing", "Writing", 1, 0, List.of(), false),
+            new TechDef("education", "Education", 1, 0, List.of(), false));
+    private static final List<ExperienceLevel> LEVELS = List.of(new ExperienceLevel("Regular", 3, 0, 0),
+            new ExperienceLevel("Veteran", 4, 0, 0));
+    /** Границы растут на 10 и 100 культуры; юнит строится «обычным». */
+    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
+            25, 0, 50, 100, 1, LEVELS, 0, 240, 4, 50, 50, List.of(), 2, 1, 20, 10, 6);
+
+    private static final Set<String> PLAIN = Set.of(BuildingDef.TAG_BUILDABLE);
+    private static final int PALACE = 0;
+    private static final int TEMPLE = 1;
+    private static final int LIBRARY = 2;
+    private static final int UNIVERSITY = 3;
+    private static final int HARBOR = 4;
+    private static final int FACTORY = 5;
+    private static final int MARKET = 6;
+    private static final int GRANARY = 7;
+    private static final int AQUEDUCT = 8;
+    private static final int BARRACKS = 9;
+    private static final int WALLS = 10;
+    private static final int PYRAMIDS = 11;
+    private static final int EPIC = 12;
+    private static final int SHIP_PART = 13;
+    private static final List<BuildingDef> BUILDINGS = List.of(
+            new BuildingDef("palace", 4, 0, 1, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_CAPITAL), List.of()),
+            new BuildingDef("temple", 6, 1, 2, PLAIN, List.of()),
+            new BuildingDef("library", "Library", Kind.IMPROVEMENT, 8, 1, 3, "writing", null, null, 0, null, PLAIN,
+                    List.of(new Modifier(Stat.SCIENCE, null, 50))),
+            new BuildingDef("university", "University", Kind.IMPROVEMENT, 20, 2, 4, null, null, "library", 1, null,
+                    PLAIN, List.of(new Modifier(Stat.SCIENCE, null, 50))),
+            new BuildingDef("harbor", 6, 1, 0, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_COASTAL,
+                    BuildingDef.TAG_VETERAN_SEA),
+                    List.of(new Modifier(Stat.TILE_FOOD, TagQuery.any(TerrainDef.TAG_WATER), 0, 1))),
+            new BuildingDef("factory", 24, 3, 0, PLAIN, List.of(new Modifier(Stat.SHIELDS, null, 50))),
+            new BuildingDef("marketplace", 10, 1, 0, PLAIN, List.of(new Modifier(Stat.TAXES, null, 50))),
+            new BuildingDef("granary", 6, 1, 0, PLAIN, List.of(new Modifier(Stat.FOOD_KEPT, null, 50))),
+            new BuildingDef("aqueduct", 10, 1, 0, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_SIZE_CITY),
+                    List.of()),
+            new BuildingDef("barracks", 4, 1, 0, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_VETERAN_LAND),
+                    List.of()),
+            new BuildingDef("walls", 2, 0, 0, PLAIN, List.of(new Modifier(Stat.DEFENSE, null, 50))),
+            new BuildingDef("pyramids", "The Pyramids", Kind.WONDER, 40, 0, 4, null, "education", null, 0, null,
+                    PLAIN, List.of()),
+            new BuildingDef("epic", "Heroic Epic", Kind.SMALL_WONDER, 20, 0, 4, null, null, null, 0, null, PLAIN,
+                    List.of()),
+            new BuildingDef("ship_part", 16, 0, 0, Set.of(), List.of()));
+
+    private final DiamondGrid grid = new DiamondGrid(40, 40, false);
+    private final byte[] ground = new byte[grid.tileCount()];
+
+    private int at(int x, int y) {
+        return grid.indexOf(x, y);
+    }
+
+    private World world() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
+                Rivers.none(grid));
+        return new World(map, RULES, UNITS, TECHS, Arrays.asList(new CivDef[2]), BUILDINGS);
+    }
+
+    @Test
+    void cityCanConstructOnlyWhatItsTechsBuildingsAndPlaceAllow() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+
+        assertThat(BuildingRules.canConstruct(world, city, TEMPLE)).isEqualTo(Construct.OK);
+        assertThat(BuildingRules.canConstruct(world, city, PALACE)).isEqualTo(Construct.ALREADY_BUILT);
+        assertThat(BuildingRules.canConstruct(world, city, SHIP_PART)).isEqualTo(Construct.NOT_BUILDABLE);
+        assertThat(BuildingRules.canConstruct(world, city, HARBOR)).isEqualTo(Construct.NEEDS_COAST);
+        assertThat(BuildingRules.canConstruct(world, city, LIBRARY)).isEqualTo(Construct.NO_TECH);
+        assertThat(BuildingRules.canConstruct(world, city, UNIVERSITY)).isEqualTo(Construct.NEEDS_BUILDING);
+        assertThat(BuildingRules.canConstruct(world, city, BUILDINGS.size())).isEqualTo(Construct.UNKNOWN_BUILDING);
+        assertThat(BuildingRules.setConstruction(world, city, LIBRARY)).isFalse();
+        assertThat(world.cityConstruction(city)).isEqualTo(World.NONE);
+
+        world.learn(0, 0);
+        world.addBuilding(city, LIBRARY);
+        assertThat(BuildingRules.canConstruct(world, city, LIBRARY)).isEqualTo(Construct.ALREADY_BUILT);
+        assertThat(BuildingRules.canConstruct(world, city, UNIVERSITY)).isEqualTo(Construct.OK);
+
+        world.learn(0, 1);
+        assertThat(BuildingRules.canConstruct(world, city, PYRAMIDS)).isEqualTo(Construct.OBSOLETE);
+    }
+
+    @Test
+    void greatWonderIsOnePerWorldAndSmallWonderOnePerPlayer() {
+        World world = world();
+        int first = CityRules.found(world, 0, at(10, 10), "First");
+        int second = CityRules.found(world, 0, at(20, 20), "Second");
+        int foreign = CityRules.found(world, 1, at(30, 30), "Foreign");
+        world.addBuilding(first, PYRAMIDS);
+        world.addBuilding(first, EPIC);
+
+        assertThat(BuildingRules.canConstruct(world, second, PYRAMIDS)).isEqualTo(Construct.WONDER_BUILT);
+        assertThat(BuildingRules.canConstruct(world, foreign, PYRAMIDS)).isEqualTo(Construct.WONDER_BUILT);
+        assertThat(BuildingRules.canConstruct(world, second, EPIC)).isEqualTo(Construct.WONDER_BUILT);
+        assertThat(BuildingRules.canConstruct(world, foreign, EPIC)).isEqualTo(Construct.OK);
+    }
+
+    @Test
+    void cityBuildsABuildingThenReturnsToUnitsAndGainsCulture() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        assertThat(BuildingRules.setConstruction(world, city, TEMPLE)).isTrue();
+
+        assertThat(world.cityBuild(city)).isEqualTo(World.NONE);
+        assertThat(CityRules.buildCost(world, city)).isEqualTo(6);
+        assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(3);
+        assertThat(MapSnapshot.of(world).cityConstruction(city)).isEqualTo(TEMPLE);
+
+        UnitRules.endTurn(world);
+        UnitRules.endTurn(world);
+        assertThat(world.hasBuilding(city, TEMPLE)).isFalse();
+        UnitRules.endTurn(world);
+
+        assertThat(world.hasBuilding(city, TEMPLE)).isTrue();
+        assertThat(world.cityConstruction(city)).isEqualTo(World.NONE);
+        assertThat(world.cityBuild(city)).isEqualTo(0);
+        assertThat(world.cityShieldStock(city)).isZero();
+        // Дворец даёт культуру с первого хода, храм — с хода, когда достроен: 3 × 1 + 2.
+        assertThat(world.cityCulture(city)).isEqualTo(5);
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.cityHasBuilding(city, TEMPLE)).isTrue();
+        assertThat(snapshot.cityCanConstruct(city, TEMPLE)).isFalse();
+        assertThat(snapshot.cityCultureGain(city)).isEqualTo(3);
+
+        // Ещё два хода — культура 11, границы раздвигаются на шаг.
+        assertThat(world.tileOwner(at(22, 22))).isEqualTo(World.NONE);
+        UnitRules.endTurn(world);
+        UnitRules.endTurn(world);
+        assertThat(world.cityCulture(city)).isEqualTo(11);
+        assertThat(world.tileOwner(at(22, 22))).isEqualTo(0);
+    }
+
+    @Test
+    void buildingsCostUpkeepAndBoostWhatTheCityMakes() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        // Столица: 4 торговли, пополам в науку и в казну; щитов 2.
+        assertThat(CityRules.cityScience(world, city)).isEqualTo(2);
+        assertThat(ResearchRules.income(world, 0)).isEqualTo(2);
+        assertThat(CityRules.cityShields(world, city)).isEqualTo(2);
+
+        world.addBuilding(city, LIBRARY);
+        world.addBuilding(city, MARKET);
+        world.addBuilding(city, FACTORY);
+
+        assertThat(CityRules.cityScience(world, city)).isEqualTo(3);
+        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(3);
+        assertThat(CityRules.cityShields(world, city)).isEqualTo(3);
+        assertThat(ResearchRules.maintenance(world, 0)).isEqualTo(5);
+        assertThat(ResearchRules.income(world, 0)).isEqualTo(-2);
+        assertThat(MapSnapshot.of(world).playerMaintenance(0)).isEqualTo(5);
+
+        // Два процента по 50 складываются: 2 колбы × 200%.
+        world.addBuilding(city, UNIVERSITY);
+        assertThat(CityRules.cityScience(world, city)).isEqualTo(4);
+
+        // Казна в долг не уходит.
+        world.setPlayerGold(0, 1);
+        ResearchRules.endTurn(world, 0);
+        assertThat(world.playerGold(0)).isZero();
+    }
+
+    @Test
+    void townNeedsAnAqueductToGrowAndGranaryKeepsHalfTheFood() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        world.addBuilding(city, GRANARY);
+        world.setCityFoodStock(city, 19);
+        CityRules.endTurn(world, city);
+        assertThat(world.cityPopulation(city)).isEqualTo(2);
+        assertThat(world.cityFoodStock(city)).isEqualTo(10);
+
+        world.removeBuilding(city, GRANARY);
+        world.setCityPopulation(city, 6);
+        CityRules.assignWorkers(world, city);
+        world.setCityFoodStock(city, 19);
+        assertThat(BuildingRules.maxPopulation(world, city)).isEqualTo(6);
+        CityRules.endTurn(world, city);
+        assertThat(world.cityPopulation(city)).isEqualTo(6);
+        assertThat(world.cityFoodStock(city)).isEqualTo(20);
+
+        world.addBuilding(city, AQUEDUCT);
+        assertThat(BuildingRules.maxPopulation(world, city)).isEqualTo(12);
+        CityRules.endTurn(world, city);
+        assertThat(world.cityPopulation(city)).isEqualTo(7);
+        assertThat(world.cityFoodStock(city)).isZero();
+    }
+
+    @Test
+    void harborFeedsFromWaterTilesTheCityWorks() {
+        ground[at(21, 21)] = COAST;
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Port");
+        assertThat(BuildingRules.canConstruct(world, city, HARBOR)).isEqualTo(Construct.OK);
+        // Жителя — с равнины на воду.
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (world.tileWorker(tile) == city) {
+                CityRules.toggleWorker(world, city, tile);
+            }
+        }
+        assertThat(CityRules.toggleWorker(world, city, at(21, 21))).isTrue();
+        assertThat(CityRules.cityFood(world, city)).isEqualTo(3);
+
+        world.addBuilding(city, HARBOR);
+
+        assertThat(CityRules.cityFood(world, city)).isEqualTo(4);
+        assertThat(CityRules.cityShields(world, city)).isEqualTo(1);
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.tileFood(at(21, 21))).isEqualTo(2);
+        assertThat(snapshot.tileFood(at(19, 19))).isEqualTo(2);
+    }
+
+    @Test
+    void barracksTurnOutVeteransAndWallsHelpDefenders() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Fort");
+        world.setCityShieldStock(city, 10);
+        CityRules.endTurn(world, city);
+        int regular = world.firstUnitAt(at(20, 20));
+        assertThat(world.unitLevel(regular)).isZero();
+        assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(20, 20), regular)).isEqualTo(10);
+
+        world.addBuilding(city, BARRACKS);
+        world.addBuilding(city, WALLS);
+        world.setCityShieldStock(city, 10);
+        CityRules.endTurn(world, city);
+
+        int veteran = world.nextUnit(regular);
+        assertThat(world.unitLevel(veteran)).isEqualTo(1);
+        assertThat(world.unitHitPoints(veteran)).isEqualTo(4);
+        assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(20, 20), regular)).isEqualTo(60);
+    }
+
+    @Test
+    void palaceMovesTheCapitalAndCaptureDestroysCultureBuildings() {
+        World world = world();
+        int old = CityRules.found(world, 0, at(10, 10), "Old");
+        int fresh = CityRules.found(world, 0, at(20, 20), "Fresh");
+        assertThat(world.hasBuilding(old, PALACE)).isTrue();
+        assertThat(world.hasBuilding(fresh, PALACE)).isFalse();
+
+        assertThat(BuildingRules.setConstruction(world, fresh, PALACE)).isTrue();
+        world.setCityShieldStock(fresh, 4);
+        CityRules.endTurn(world, fresh);
+
+        assertThat(world.isCapital(fresh)).isTrue();
+        assertThat(world.isCapital(old)).isFalse();
+        assertThat(world.hasBuilding(fresh, PALACE)).isTrue();
+        assertThat(world.hasBuilding(old, PALACE)).isFalse();
+
+        world.addBuilding(fresh, TEMPLE);
+        world.addBuilding(fresh, WALLS);
+        world.addBuilding(fresh, PYRAMIDS);
+        world.addBuilding(fresh, EPIC);
+        CityRules.capture(world, fresh, 1);
+
+        assertThat(world.hasBuilding(fresh, PALACE)).isFalse();
+        assertThat(world.hasBuilding(fresh, TEMPLE)).isFalse();
+        assertThat(world.hasBuilding(fresh, EPIC)).isFalse();
+        assertThat(world.hasBuilding(fresh, WALLS)).isTrue();
+        assertThat(world.hasBuilding(fresh, PYRAMIDS)).isTrue();
+        // Столица прежнего владельца возвращается в оставшийся город вместе с дворцом.
+        assertThat(world.isCapital(old)).isTrue();
+        assertThat(world.hasBuilding(old, PALACE)).isTrue();
+    }
+}

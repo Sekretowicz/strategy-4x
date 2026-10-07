@@ -1,5 +1,6 @@
 package dev.game4x.core.view;
 
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
@@ -7,6 +8,7 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
+import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.util.Bits;
@@ -52,6 +54,7 @@ public final class MapSnapshot {
     private final int[] cityProduction;
     /** Какие типы юнитов город может строить: бит на пару (город, тип). */
     private final long[] cityCanBuild;
+    private final long[] playerUnitTypes;
     /** Рабочая округа каждого города: по {@link CityRules#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
     private final int[] cityArea;
     /** Урожай каждой клетки: три байта — еда, щиты, торговля. */
@@ -77,6 +80,18 @@ public final class MapSnapshot {
     private final int[] cityLuxury;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
+    /** По три числа на город: культура, сколько раз она раздвинула границы, порог следующего расширения. */
+    private final int[] cityCulture;
+    private final List<BuildingDef> buildings;
+    /** Постройки городов и то, что город может строить: по биту на пару (город, постройка). */
+    private final long[] cityBuildings;
+    private final long[] cityCanConstruct;
+    /**
+     * По четыре числа на город: постройка, которую он строит (или {@link #NONE}), цена того, что он
+     * строит, культура за ход и содержание построек за ход.
+     */
+    private final int[] cityWorks;
+    private final int[] playerMaintenance;
     private final List<UnitDef> unitTypes;
     /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
     private final short[] unitType;
@@ -134,6 +149,14 @@ public final class MapSnapshot {
             }
         }
         this.unitTypes = world == null ? List.of() : world.unitTypes();
+        this.playerUnitTypes = Bits.create(Math.max(1, playerCount * unitTypes.size()));
+        for (int player = 0; player < playerCount; player++) {
+            for (int type = 0; type < unitTypes.size(); type++) {
+                if (CityRules.availableTo(world, player, type)) {
+                    Bits.set(playerUnitTypes, player * unitTypes.size() + type);
+                }
+            }
+        }
         int units = world == null ? 0 : world.unitSlots();
         this.unitType = new short[units];
         this.unitOwner = new byte[units];
@@ -180,15 +203,27 @@ public final class MapSnapshot {
         this.cityGrowth = new int[cities * 3];
         this.cityMoney = new int[cities * 2];
         this.cityLuxury = new int[cities];
+        this.cityCulture = new int[cities * 3];
+        this.buildings = world == null ? List.of() : world.buildings();
+        this.cityBuildings = Bits.create(Math.max(1, cities * buildings.size()));
+        this.cityCanConstruct = Bits.create(Math.max(1, cities * buildings.size()));
+        this.cityWorks = new int[cities * 4];
+        this.playerMaintenance = new int[playerCount];
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
         this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
         java.util.Arrays.fill(cityArea, NONE);
         this.tileYield = new byte[world == null ? 0 : tiles * 3];
         for (int tile = 0; tile < tiles && world != null; tile++) {
-            tileYield[tile * 3] = (byte) CityRules.food(world, tile);
-            tileYield[tile * 3 + 1] = (byte) CityRules.shields(world, tile);
-            tileYield[tile * 3 + 2] = (byte) CityRules.commerce(world, tile);
+            // Прибавки построек (гавань) — того города, что клетку обрабатывает, иначе того, чья она.
+            int home = world.tileWorker(tile) != NONE ? world.tileWorker(tile) : world.tileBorderCity(tile);
+            boolean bonus = home != NONE && world.cityAt(tile) == NONE;
+            tileYield[tile * 3] = (byte) (CityRules.food(world, tile)
+                    + (bonus ? BuildingRules.tileBonus(world, home, tile, 0) : 0));
+            tileYield[tile * 3 + 1] = (byte) (CityRules.shields(world, tile)
+                    + (bonus ? BuildingRules.tileBonus(world, home, tile, 1) : 0));
+            tileYield[tile * 3 + 2] = (byte) (CityRules.commerce(world, tile)
+                    + (bonus ? BuildingRules.tileBonus(world, home, tile, 2) : 0));
         }
         int[] area = new int[CityRules.MAX_WORK_AREA];
         this.cityName = new String[cities];
@@ -211,12 +246,28 @@ public final class MapSnapshot {
             playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
+            cityCulture[city * 3] = world.cityCulture(city);
+            cityCulture[city * 3 + 1] = CityRules.borderLevel(world.rules(), world.cityCulture(city));
+            cityCulture[city * 3 + 2] = CityRules.nextBorderCulture(world, city);
             cityGrowth[city * 3] = world.cityFoodStock(city);
             cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
             cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
             cityProduction[city * 3] = world.cityBuild(city);
             cityProduction[city * 3 + 1] = world.cityShieldStock(city);
             cityProduction[city * 3 + 2] = CityRules.turnsToBuild(world, city);
+            cityWorks[city * 4] = world.cityConstruction(city);
+            cityWorks[city * 4 + 1] = CityRules.buildCost(world, city);
+            cityWorks[city * 4 + 2] = BuildingRules.cultureGain(world, city);
+            cityWorks[city * 4 + 3] = BuildingRules.maintenance(world, city);
+            playerMaintenance[world.cityOwner(city)] += cityWorks[city * 4 + 3];
+            for (int building = 0; building < buildings.size(); building++) {
+                if (world.hasBuilding(city, building)) {
+                    Bits.set(cityBuildings, city * buildings.size() + building);
+                }
+                if (BuildingRules.canConstruct(world, city, building) == BuildingRules.Construct.OK) {
+                    Bits.set(cityCanConstruct, city * buildings.size() + building);
+                }
+            }
             for (int type = 0; type < unitTypes.size(); type++) {
                 if (CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                     Bits.set(cityCanBuild, city * unitTypes.size() + type);
@@ -267,6 +318,11 @@ public final class MapSnapshot {
 
     public UnitDef unitDef(int unit) {
         return unitTypes.get(unitType[unit]);
+    }
+
+    /** Номер типа юнита в {@link #unitTypes()}. */
+    public int unitTypeIndex(int unit) {
+        return unitType[unit];
     }
 
     public int unitOwner(int unit) {
@@ -405,6 +461,21 @@ public final class MapSnapshot {
         return cityMoney[city * 2 + 1];
     }
 
+    /** Культура, накопленная городом. */
+    public int cityCulture(int city) {
+        return cityCulture[city * 3];
+    }
+
+    /** Сколько раз культура раздвинула границы города. */
+    public int cityBorderLevel(int city) {
+        return cityCulture[city * 3 + 1];
+    }
+
+    /** Сколько культуры нужно городу до следующего расширения границ; 0 — границы больше не растут. */
+    public int cityNextBorderCulture(int city) {
+        return cityCulture[city * 3 + 2];
+    }
+
     public List<TechDef> techs() {
         return techs;
     }
@@ -438,7 +509,7 @@ public final class MapSnapshot {
         return playerState[player * 6];
     }
 
-    /** Золото в казну за ход со всех городов игрока. */
+    /** Золото в казну за ход: налоги всех городов игрока за вычетом содержания построек. */
     public int playerIncome(int player) {
         return playerState[player * 6 + 1];
     }
@@ -492,9 +563,58 @@ public final class MapSnapshot {
         return cityGrowth[city * 3 + 2];
     }
 
-    /** Что город строит: номер типа в {@link #unitTypes()} или {@link #NONE}. */
+    /**
+     * Юнит, которого город строит: номер типа в {@link #unitTypes()} или {@link #NONE} — тогда он
+     * строит постройку ({@link #cityConstruction}) или ничего.
+     */
     public int cityBuild(int city) {
         return cityProduction[city * 3];
+    }
+
+    // ---- Постройки
+
+    /** Постройки партии; города ссылаются на них номером. */
+    public List<BuildingDef> buildings() {
+        return buildings;
+    }
+
+    public boolean cityHasBuilding(int city, int building) {
+        return Bits.get(cityBuildings, city * buildings.size() + building);
+    }
+
+    /** Может ли город сейчас строить постройку. */
+    public boolean cityCanConstruct(int city, int building) {
+        return Bits.get(cityCanConstruct, city * buildings.size() + building);
+    }
+
+    /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE}. */
+    public int cityConstruction(int city) {
+        return cityWorks[city * 4];
+    }
+
+    /** Цена в щитах того, что город строит, — постройки или юнита; -1 — он ничего не строит. */
+    public int cityBuildCost(int city) {
+        return cityWorks[city * 4 + 1];
+    }
+
+    /** Через сколько ходов город достроил бы постройку, начни он сейчас; -1 — никогда. */
+    public int cityConstructionTurns(int city, int building) {
+        return CityRules.turnsToBuild(buildings.get(building).cost(), cityShieldStock(city), cityShields(city));
+    }
+
+    /** Сколько культуры за ход дают городу его постройки. */
+    public int cityCultureGain(int city) {
+        return cityWorks[city * 4 + 2];
+    }
+
+    /** Сколько золота за ход стоит содержание построек города. */
+    public int cityMaintenance(int city) {
+        return cityWorks[city * 4 + 3];
+    }
+
+    /** Сколько золота за ход игрок платит за содержание построек; из {@link #playerIncome} оно уже вычтено. */
+    public int playerMaintenance(int player) {
+        return playerMaintenance[player];
     }
 
     /** Щиты, накопленные городом на то, что он строит. */
@@ -510,6 +630,11 @@ public final class MapSnapshot {
     /** Через сколько ходов город построил бы юнита такого типа, начни он сейчас; -1 — никогда. */
     public int cityBuildTurns(int city, int unitType) {
         return CityRules.turnsToBuild(unitTypes.get(unitType).cost(), cityShieldStock(city), cityShields(city));
+    }
+
+    /** Положен ли тип юнита игроку: строится в городах и доступен его цивилизации; технология не учтена. */
+    public boolean playerUnitAvailable(int player, int unitType) {
+        return Bits.get(playerUnitTypes, player * unitTypes.size() + unitType);
     }
 
     /** Может ли город строить юнита такого типа. */

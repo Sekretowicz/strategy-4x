@@ -1,0 +1,105 @@
+package dev.game4x.core.data;
+
+import dev.game4x.core.effect.Modifier;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Неизменяемое описание постройки города: обычной, малого или великого чуда. Пока приходит из
+ * импорта Civ3, позже — из data/buildings/*.json.
+ *
+ * <p>Числа, которые есть у всякой постройки, — поля; то, что постройка меняет в городе, —
+ * {@code modifiers} (проценты и прибавки, см. {@code Stat}) и {@code tags} (умения без числа).
+ *
+ * @param name              отображаемое имя
+ * @param cost              цена в щитах; 0 и меньше — построить нельзя
+ * @param maintenance       сколько золота за ход стоит владельцу содержание
+ * @param culture           сколько культуры за ход даёт городу
+ * @param requiresTech      id технологии, без которой не построить; {@code null} — не нужна
+ * @param obsoleteTech      id технологии, после которой постройку уже не начать; {@code null} — не устаревает
+ * @param requiresBuilding  id постройки, которая нужна раньше этой; {@code null} — не нужна
+ * @param requiredCount     сколько таких построек нужно: одна — в этом же городе, больше — столько
+ *                          городов владельца должны её иметь (биржи для Уолл-стрит)
+ * @param requiresResources id ресурсов, без которых не построить
+ * @param happy             скольких жителей города постройка делает довольными; довольства в правилах
+ *                          ещё нет, число пока только показывается
+ */
+public record BuildingDef(
+        String id,
+        String name,
+        Kind kind,
+        int cost,
+        int maintenance,
+        int culture,
+        String requiresTech,
+        String obsoleteTech,
+        String requiresBuilding,
+        int requiredCount,
+        List<String> requiresResources,
+        Set<String> tags,
+        List<Modifier> modifiers,
+        int happy
+) {
+    public enum Kind {
+        /** Обычная постройка: по одной на город. */
+        IMPROVEMENT,
+        /** Малое чудо: одно у игрока. */
+        SMALL_WONDER,
+        /** Великое чудо: одно на весь мир. */
+        WONDER
+    }
+
+    /** Без этой метки постройку в городах не строят (части корабля, чудеса с условиями, которых в игре нет). */
+    public static final String TAG_BUILDABLE = "buildable";
+    /** Дворец: город с ним — столица; у игрока он один и переезжает, когда его строят в другом городе. */
+    public static final String TAG_CAPITAL = "capital";
+    /** Строится только в городе у воды. */
+    public static final String TAG_COASTAL = "coastal";
+    /** Строится только в городе у реки. */
+    public static final String TAG_RIVER = "river";
+    /** Строится только в городе у реки или у воды. */
+    public static final String TAG_NEAR_WATER = "near_water";
+    /** Нужные ресурсы должны лежать в рабочей округе города, на территории его владельца. */
+    public static final String TAG_LOCAL_RESOURCES = "local_resources";
+    /** Из построек с этой меткой в городе остаётся одна: новая сносит прежнюю (электростанции). */
+    public static final String TAG_EXCLUSIVE = "exclusive";
+    /** Позволяет посёлку вырасти в город (акведук). */
+    public static final String TAG_SIZE_CITY = "size_city";
+    /** Позволяет городу вырасти в мегаполис (больница). */
+    public static final String TAG_SIZE_METROPOLIS = "size_metropolis";
+    /** Сухопутные, морские, воздушные юниты, построенные в городе, появляются на уровень опытнее. */
+    public static final String TAG_VETERAN_LAND = "veteran_land";
+    public static final String TAG_VETERAN_SEA = "veteran_sea";
+    public static final String TAG_VETERAN_AIR = "veteran_air";
+
+    /** Постройка, никого не радующая. */
+    public BuildingDef(String id, String name, Kind kind, int cost, int maintenance, int culture, String requiresTech,
+                       String obsoleteTech, String requiresBuilding, int requiredCount,
+                       List<String> requiresResources, Set<String> tags, List<Modifier> modifiers) {
+        this(id, name, kind, cost, maintenance, culture, requiresTech, obsoleteTech, requiresBuilding, requiredCount,
+                requiresResources, tags, modifiers, 0);
+    }
+
+    /** Обычная постройка без требований: цена, содержание, культура и то, что она меняет. */
+    public BuildingDef(String id, int cost, int maintenance, int culture, Set<String> tags, List<Modifier> modifiers) {
+        this(id, null, Kind.IMPROVEMENT, cost, maintenance, culture, null, null, null, 0, null, tags, modifiers);
+    }
+
+    public BuildingDef {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("BuildingDef.id is required");
+        }
+        name = name == null || name.isBlank() ? id : name;
+        kind = kind == null ? Kind.IMPROVEMENT : kind;
+        requiresResources = requiresResources == null ? List.of() : List.copyOf(requiresResources);
+        tags = tags == null ? Set.of() : Set.copyOf(tags);
+        modifiers = modifiers == null ? List.of() : List.copyOf(modifiers);
+        if (requiresBuilding != null && requiredCount < 1) {
+            requiredCount = 1;
+        }
+        if (maintenance < 0 || culture < 0) {
+            throw new IllegalArgumentException("BuildingDef maintenance and culture must not be negative: " + id);
+        }
+    }
+}
