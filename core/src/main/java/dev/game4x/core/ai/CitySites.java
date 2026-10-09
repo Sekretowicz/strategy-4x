@@ -1,0 +1,298 @@
+package dev.game4x.core.ai;
+
+import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.util.Bits;
+import dev.game4x.core.world.World;
+import dev.game4x.core.world.WorldMap;
+
+import java.util.Arrays;
+
+/**
+ * Где ИИ ставит города: оценка клетки как места под город и выбор лучшего места для поселенца.
+ * Вся логика выбора места — в этом классе и его {@link Weights}: чтобы переписать её, остальной ИИ
+ * трогать не нужно, он знает только {@link #score} и {@link #best}.
+ *
+ * <p>Место ценится по округе, которую город будет обрабатывать: урожай клеток (по правилам,
+ * {@link CityRules#food(World, int, int)} и соседние) плюс то, что из них выйдет после рабочих,
+ * плюс ресурсы — чем реже ресурс на карте, тем дороже; клетки чужие и уже поделённые между городами
+ * не стоят ничего, а поделённые ещё и штрафуются: округи городов стараются не пересекаться. Вода у самой клетки города
+ * умножает оценку: река — сильнее всего, озеро — слабее, морской берег — немного, а мореходам
+ * заметно. Проценты воды складываются и прикладываются один раз. Далеко от своих городов — хуже.
+ *
+ * <p>Один экземпляр — на один ход одного игрока: он помнит, какие клетки уже заняты городами и
+ * какие места обещаны другим поселенцам ({@link #reserve}).
+ */
+public final class CitySites {
+
+    /** Оценка клетки, где город основать нельзя. */
+    public static final int NO_SITE = Integer.MIN_VALUE;
+
+    /**
+     * Числа оценки места. Оценка — сумма цен клеток округи в весах урожая, поэтому остальные числа
+     * соизмеримы с ценой клетки: луг без улучшений стоит {@code 2 * food}.
+     *
+     * @param food             цена единицы еды клетки округи; так же щиты и торговля
+     * @param potentialPercent какая доля будущей прибавки от шахты или орошения идёт в цену клетки
+     * @param sharedPenalty    штраф за клетку округи, которую уже может обрабатывать другой город:
+     *                         такая клетка месту ничего не даёт и ещё отнимает столько — округи
+     *                         городов не должны пересекаться
+     * @param riverPercent     на сколько процентов оценка места больше, если вдоль клетки города течёт
+     *                         река: пресная вода, торговля, орошение
+     * @param lakePercent      то же для озера по соседству, когда реки нет: пресная вода без остального
+     * @param coastPercent     то же для морского берега: гавань и корабли
+     * @param seafaringCoastPercent берег для цивилизации мореходов ({@link CivDef#SEAFARING}) — вместо
+     *                         {@code coastPercent}
+     * @param resource         прибавка за ресурс в округе сверх его урожая, когда он встречается на карте
+     *                         так же часто, как ресурсы в среднем; ресурс вдвое реже стоит вдвое дороже
+     * @param resourceMaxPercent предел этой прибавки для самых редких, в процентах от {@code resource}
+     * @param spacing          на таком расстоянии от ближайшего своего города место ещё не «далеко»
+     * @param sprawl           штраф за каждый шаг дальше этого
+     * @param turn             штраф за каждый ход пути поселенца
+     * @param firstCityTurn    тот же штраф для первого города игрока: в начале партии ход дороже
+     * @param minScore         место с оценкой ниже этой города не стоит
+     * @param searchTurns      дальше стольких ходов пути поселенец место не ищет
+     */
+    public record Weights(int food, int shields, int commerce, int potentialPercent, int sharedPenalty,
+                          int riverPercent, int lakePercent, int coastPercent, int seafaringCoastPercent,
+                          int resource, int resourceMaxPercent, int spacing, int sprawl, int turn,
+                          int firstCityTurn, int minScore, int searchTurns) {
+
+        public static final Weights DEFAULT = new Weights(4, 3, 2, 50, 8, 60, 25, 25, 50, 10, 400, 5, 6, 6, 30,
+                90, 12);
+    }
+
+    private final World world;
+    private final int player;
+    private final Weights weights;
+    private final WorldMap map;
+    private final GridTopology grid;
+    /** Клетки, которые уже может обрабатывать какой-нибудь город — стоящий или обещанный поселенцу. */
+    private final long[] shared;
+    /** Клетки своих городов и мест, обещанных своим поселенцам. */
+    private int[] anchors = new int[8];
+    private int anchorCount;
+    /** Сколько из них — обещанные места: они в конце списка. */
+    private int reserved;
+    private final int[] area = new int[CityRules.MAX_WORK_AREA];
+    private final boolean canMine;
+    private final boolean canIrrigate;
+    /** Прибавка месту за ресурс каждого типа: по редкости на карте. */
+    private final int[] resourceValue;
+    /** На сколько процентов морской берег увеличивает оценку для этого игрока. */
+    private final int coastPercent;
+
+    public CitySites(World world, int player) {
+        this(world, player, Weights.DEFAULT);
+    }
+
+    public CitySites(World world, int player, Weights weights) {
+        this.world = world;
+        this.player = player;
+        this.weights = weights;
+        this.map = world.map();
+        this.grid = map.grid();
+        this.shared = Bits.create(grid.tileCount());
+        this.canMine = world.rules().job(Job.MINE) != null;
+        this.canIrrigate = world.rules().job(Job.IRRIGATION) != null;
+        CivDef civ = world.playerCiv(player);
+        this.coastPercent = civ != null && civ.traits().contains(CivDef.SEAFARING)
+                ? weights.seafaringCoastPercent() : weights.coastPercent();
+        this.resourceValue = resourceValues();
+        for (int city = 0; city < world.cityCount(); city++) {
+            share(world.cityTile(city));
+            if (world.cityOwner(city) == player) {
+                anchor(world.cityTile(city));
+            }
+        }
+        // Поселенцы, которые уже идут основывать город, своё место держат.
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player
+                    && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
+                    && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && CityRules.canFound(world, player, world.unitGoal(unit)) == CityRules.FoundCity.OK) {
+                reserve(world.unitGoal(unit));
+            }
+        }
+    }
+
+    /**
+     * Цена ресурса каждого типа: обратно пропорциональна числу его месторождений на карте. Ресурс,
+     * которого столько же, сколько в среднем приходится на тип, стоит {@code weights.resource}.
+     */
+    private int[] resourceValues() {
+        int types = map.resourceTypes().size();
+        int[] count = new int[types];
+        int total = 0;
+        int present = 0;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            int resource = map.resourceIndex(tile);
+            if (resource >= 0 && resource < types) {
+                present += count[resource]++ == 0 ? 1 : 0;
+                total++;
+            }
+        }
+        int[] value = new int[types];
+        int limit = weights.resource() * weights.resourceMaxPercent() / 100;
+        for (int type = 0; type < types; type++) {
+            if (count[type] > 0) {
+                // resource * (total / present) / count — средняя частота, делённая на свою.
+                value[type] = (int) Math.min(limit, (long) weights.resource() * total / ((long) present * count[type]));
+            }
+        }
+        return value;
+    }
+
+    /** Место обещано поселенцу: другим оно и клетки рядом уже не подходят, а его округа поделена. */
+    public void reserve(int tile) {
+        share(tile);
+        anchor(tile);
+        reserved++;
+    }
+
+    private void share(int center) {
+        int count = CityRules.workArea(world, center, area);
+        for (int i = 0; i < count; i++) {
+            Bits.set(shared, area[i]);
+        }
+    }
+
+    private void anchor(int tile) {
+        if (anchorCount == anchors.length) {
+            anchors = Arrays.copyOf(anchors, anchorCount * 2);
+        }
+        anchors[anchorCount++] = tile;
+    }
+
+    /**
+     * Оценка клетки как места под город игрока, без оглядки на то, кто и сколько будет туда идти.
+     *
+     * @return оценка — чем больше, тем лучше — или {@link #NO_SITE}, если город здесь основать нельзя
+     */
+    public int score(int tile) {
+        if (CityRules.canFound(world, player, tile) != CityRules.FoundCity.OK) {
+            return NO_SITE;
+        }
+        int minDistance = world.rules().minCityDistance();
+        int nearest = Integer.MAX_VALUE;
+        for (int i = 0; i < anchorCount; i++) {
+            int distance = grid.distance(tile, anchors[i]);
+            // Обещанное место — уже почти город: вплотную к нему не селимся.
+            if (i >= anchorCount - reserved && distance < minDistance) {
+                return NO_SITE;
+            }
+            nearest = Math.min(nearest, distance);
+        }
+        int score = resourceValue(tile);
+        int count = CityRules.workArea(world, tile, area);
+        for (int i = 0; i < count; i++) {
+            if (area[i] != tile) {
+                score += tileValue(area[i]);
+            }
+        }
+        score = score * (100 + waterPercent(tile)) / 100;
+        if (anchorCount > 0 && nearest > weights.spacing()) {
+            score -= weights.sprawl() * (nearest - weights.spacing());
+        }
+        return score;
+    }
+
+    /** Сколько клетка округи прибавляет месту. */
+    private int tileValue(int tile) {
+        int owner = world.tileOwner(tile);
+        if (owner != World.NONE && owner != player || world.cityAt(tile) != World.NONE) {
+            return 0;
+        }
+        if (Bits.get(shared, tile)) {
+            return -weights.sharedPenalty();
+        }
+        int improvements = world.tileImprovements(tile);
+        int value = weights.food() * CityRules.food(world, tile, improvements)
+                + weights.shields() * CityRules.shields(world, tile, improvements)
+                + weights.commerce() * CityRules.commerce(world, tile, improvements);
+        // Что с клетки получится, когда до неё дойдут рабочие: лучшее из шахты и орошения.
+        int mine = canMine && !Job.MINE.in(improvements) ? weights.shields() * WorkRules.bonus(world, tile, Job.MINE) : 0;
+        int irrigation = canIrrigate && !Job.IRRIGATION.in(improvements)
+                ? weights.food() * WorkRules.bonus(world, tile, Job.IRRIGATION) : 0;
+        value += Math.max(mine, irrigation) * weights.potentialPercent() / 100;
+        value += resourceValue(tile);
+        return value;
+    }
+
+    private int resourceValue(int tile) {
+        int resource = map.resourceIndex(tile);
+        return resource >= 0 && resource < resourceValue.length ? resourceValue[resource] : 0;
+    }
+
+    /**
+     * На сколько процентов вода у клетки города увеличивает оценку места: река или, без неё, озеро,
+     * плюс морской берег. Урожай клетки под городом от рельефа не зависит и в оценку не идёт.
+     */
+    private int waterPercent(int tile) {
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        boolean lake = false;
+        boolean sea = false;
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && map.isWater(next)) {
+                lake |= world.freshWater(next);
+                sea |= !world.freshWater(next);
+            }
+        }
+        return (map.rivers().borders(tile) ? weights.riverPercent() : lake ? weights.lakePercent() : 0)
+                + (sea ? coastPercent : 0);
+    }
+
+    /**
+     * Лучшее место под город для юнита-поселенца: оценка места минус цена пути до него.
+     *
+     * @param reach рабочая память разлива этого потока
+     * @return номер клетки (может быть та, где юнит стоит) или {@link GridTopology#NO_TILE}, если
+     *         в пределах поиска нет места, которое стоит города
+     */
+    public int best(int unit, Reach reach) {
+        int full = world.unitDef(unit).moves() * world.moveScale();
+        reach.flood(world, unit, weights.searchTurns() * full);
+        int turnCost = world.cityCountOf(player) == 0 ? weights.firstCityTurn() : weights.turn();
+        int best = GridTopology.NO_TILE;
+        int bestScore = NO_SITE;
+        for (int i = 0; i < reach.count(); i++) {
+            int tile = reach.tile(i);
+            int score = score(tile);
+            if (score == NO_SITE || score < weights.minScore()) {
+                continue;
+            }
+            score -= turnCost * Reach.turns(world, unit, reach.cost(tile));
+            // Клетки идут от ближних к дальним: при равной оценке остаётся ближняя.
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Есть ли рядом с клеткой место, которое стоит города, — чтобы решить, нужен ли городу поселенец.
+     * Дойдёт ли туда поселенец, здесь не проверяется.
+     *
+     * @param radius на сколько шагов от клетки смотреть
+     */
+    public boolean anyNear(int center, int radius) {
+        int[] around = new int[(2 * radius + 1) * (2 * radius + 1)];
+        int count = grid.area(center, radius, around);
+        for (int i = 0; i < count; i++) {
+            int score = score(around[i]);
+            if (score != NO_SITE && score >= weights.minScore()) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

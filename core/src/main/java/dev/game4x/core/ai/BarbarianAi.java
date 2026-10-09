@@ -1,0 +1,228 @@
+package dev.game4x.core.ai;
+
+import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.BarbarianRules;
+import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.world.World;
+
+import java.util.random.RandomGenerator;
+
+/**
+ * Ход варваров: лагерь, накопивший отряд, отправляет его в набег, а вышедшие в набег идут к цели,
+ * нападают, грабят города и разоряют улучшения. Сторож — тот, кто встал в лагерь первым, — из
+ * лагеря не уходит.
+ *
+ * <p>Цель набега — слабейший город в досягаемости лагеря; случайность сдвигает оценки, чтобы города
+ * были разные. Размер отряда под защиту цели не подстраивается: если город отряду не по силам,
+ * отряд идёт разорять округу. Восставший лагерь сил не считает.
+ *
+ * <p>Своего состояния нет: намерение юнита — его приказ {@link UnitOrder#RAID} (клетка-цель — город;
+ * без цели — разорять). Случайность — только из переданного генератора: выбор цели и бои. Мир
+ * меняется, поэтому вызывать последовательно: после ходов игроков, перед концом хода.
+ */
+public final class BarbarianAi {
+
+    /** Варвар нападает, если шанс победить не меньше этого; восставшие шансов не считают. */
+    private static final double ATTACK_CHANCE = 0.4;
+    /** На сколько процентов, самое большее, случайность завышает оценку защиты города при выборе цели. */
+    private static final int TARGET_JITTER = 50;
+    /** Метка приказа «набег»: юнит из восставшего лагеря нападает, не считая шансов. */
+    private static final int RECKLESS = 1;
+    /** Больше стольких действий за ход юнит не делает: защита от зацикливания. */
+    private static final int MAX_ACTIONS = 32;
+
+    private BarbarianAi() {
+    }
+
+    /**
+     * Варвары делают всё, что собирались в этом ходу.
+     *
+     * @param scratch рабочая память поиска пути этого потока
+     */
+    public static void playTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                RandomGenerator random) {
+        if (!world.rules().barbarians().active()) {
+            return;
+        }
+        for (int camp = 0; camp < world.campCount(); camp++) {
+            launch(world, camp, pathfinder, scratch, random);
+        }
+        int barbarians = world.barbarianPlayer();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == barbarians
+                    && world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
+                raid(world, unit, pathfinder, scratch, random);
+            }
+        }
+    }
+
+    /**
+     * Лагерь с полным отрядом (или восставший) выбирает цель и отправляет в набег всех, кроме сторожа.
+     * Пока цели нет, отряд ждёт в лагере.
+     */
+    private static void launch(World world, int camp, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                               RandomGenerator random) {
+        BarbarianParams params = world.rules().barbarians();
+        int tile = world.campTile(camp);
+        boolean risen = world.campUprising(camp) == World.CAMP_RISEN;
+        int guard = world.firstUnitAt(tile);
+        if (guard == World.NONE || world.nextUnit(guard) == World.NONE
+                || !risen && BarbarianRules.squad(world, tile) <= params.raidSize()) {
+            return;
+        }
+        int power = 0;
+        for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
+            power += CombatRules.attackPower(world, unit);
+        }
+        // Слабейший город, до которого отряд может дойти; оценка каждого завышена на случайную долю.
+        int target = World.NONE;
+        long best = Long.MAX_VALUE;
+        GridTopology grid = world.map().grid();
+        for (int city = 0; city < world.cityCount(); city++) {
+            int at = world.cityTile(city);
+            if (world.cityOwner(city) == world.barbarianPlayer() || grid.distance(tile, at) > params.raidRange()) {
+                continue;
+            }
+            long score = (CombatRules.defensePower(world, at) + 1L) * (100 + random.nextInt(TARGET_JITTER + 1));
+            if (score < best && approach(world, world.nextUnit(guard), at, pathfinder, scratch).length > 0) {
+                best = score;
+                target = at;
+            }
+        }
+        if (target == World.NONE) {
+            return;
+        }
+        int goal = risen || power >= CombatRules.defensePower(world, target) ? target : World.NONE;
+        for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
+            world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, risen ? RECKLESS : 0);
+        }
+        world.setCampUprising(camp, risen ? 0 : world.campUprising(camp));
+    }
+
+    /** Юнит в набеге действует, пока есть чем ходить: грабит, нападает, идёт к цели, разоряет. */
+    private static void raid(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                             RandomGenerator random) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int goal = world.unitGoal(unit);
+        int flags = world.unitOrderJob(unit);
+        for (int action = 0; action < MAX_ACTIONS && world.unitExists(unit) && world.unitMoves(unit) > 0; action++) {
+            int tile = world.unitTile(unit);
+            // Беззащитный город рядом — грабим и уходим; иначе ищем, на кого рядом выгоднее напасть.
+            int prey = GridTopology.NO_TILE;
+            double chance = -1;
+            for (int d = 0; d < directions; d++) {
+                int next = neighbors[tile * directions + d];
+                if (next == GridTopology.NO_TILE) {
+                    continue;
+                }
+                if (BarbarianRules.canSack(world, unit, next)) {
+                    BarbarianRules.sack(world, unit, next);
+                    return;
+                }
+                double odds = CombatRules.winChance(world, unit, next);
+                if (odds > chance) {
+                    chance = odds;
+                    prey = next;
+                }
+            }
+            if (prey != GridTopology.NO_TILE && ((flags & RECKLESS) != 0 || chance >= ATTACK_CHANCE)) {
+                CombatRules.attack(world, unit, prey, random);
+                // Нападение снимает приказ: набег продолжается.
+                if (world.unitExists(unit)) {
+                    world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                }
+                continue;
+            }
+            if (goal != World.NONE && (world.cityAt(goal) == World.NONE || grid.distance(tile, goal) == 1)) {
+                // Города больше нет, или дошли, а нападать не стали: не по силам. Дальше — разорять.
+                goal = World.NONE;
+                world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+            }
+            if (goal != World.NONE) {
+                int[] path = approach(world, unit, goal, pathfinder, scratch);
+                if (path.length < 2 || UnitRules.move(world, unit, path[1]) != UnitRules.Move.OK) {
+                    goal = World.NONE;
+                    world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                }
+                continue;
+            }
+            if (UnitRules.pillage(world, unit) == UnitRules.Pillage.OK) {
+                world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                continue;
+            }
+            int[] path = pathToSpoils(world, unit, pathfinder, scratch);
+            if (path.length < 2 || UnitRules.move(world, unit, path[1]) != UnitRules.Move.OK) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Путь юнита к городу: до ближайшей соседней с городом клетки, где он может встать (в сам чужой
+     * город не войти). Пустой — подойти нельзя; из одной клетки — юнит уже рядом.
+     */
+    private static int[] approach(World world, int unit, int cityTile, Pathfinder pathfinder,
+                                  Pathfinder.Scratch scratch) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int from = world.unitTile(unit);
+        long tried = 0;
+        for (int n = 0; n < directions; n++) {
+            // Соседние клетки — от ближней к юниту; при равенстве — по порядку направлений.
+            int nearest = -1;
+            for (int d = 0; d < directions; d++) {
+                int next = neighbors[cityTile * directions + d];
+                if ((tried >>> d & 1) == 0 && next != GridTopology.NO_TILE && (nearest < 0 || grid.distance(from, next)
+                        < grid.distance(from, neighbors[cityTile * directions + nearest]))) {
+                    nearest = d;
+                }
+            }
+            if (nearest < 0) {
+                break;
+            }
+            tried |= 1L << nearest;
+            int next = neighbors[cityTile * directions + nearest];
+            if (next == from) {
+                return new int[] {from};
+            }
+            if (UnitRules.canStand(world, unit, next) == UnitRules.Move.OK) {
+                int[] path = UnitRules.path(world, unit, next, pathfinder, scratch);
+                if (path.length > 0) {
+                    return path;
+                }
+            }
+        }
+        return new int[0];
+    }
+
+    /**
+     * Путь юнита к ближайшей клетке, которую можно разорить: с улучшениями, не под городом, в
+     * досягаемости набега. Пустой — разорять нечего или юнит этого не умеет.
+     */
+    private static int[] pathToSpoils(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (!world.unitDef(unit).tags().contains(UnitRules.TAG_PILLAGE)) {
+            return new int[0];
+        }
+        GridTopology grid = world.map().grid();
+        int from = world.unitTile(unit);
+        int range = world.rules().barbarians().raidRange();
+        int nearest = World.NONE;
+        int distance = range + 1;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (world.tileImprovements(tile) != 0 && world.cityAt(tile) == World.NONE && tile != from
+                    && grid.distance(from, tile) < distance
+                    && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+                nearest = tile;
+                distance = grid.distance(from, tile);
+            }
+        }
+        return nearest == World.NONE ? new int[0] : UnitRules.path(world, unit, nearest, pathfinder, scratch);
+    }
+}

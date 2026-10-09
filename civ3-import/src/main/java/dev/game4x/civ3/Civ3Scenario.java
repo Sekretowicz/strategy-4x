@@ -1,5 +1,8 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.ai.UnitRole;
+import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
@@ -25,6 +28,7 @@ import dev.game4x.core.world.WorldMap;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,6 +75,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_RIVER_DEFENSE = 25;
     private static final int DEFAULT_CITY_DEFENSE = 50;
     private static final int DEFAULT_METROPOLIS_DEFENSE = 100;
+    private static final int DEFAULT_FORTIFY_DEFENSE = 25;
+    private static final int DEFAULT_FORTRESS_DEFENSE = 50;
     /** В Civ3 юнит, простоявший ход на месте, возвращает одно очко здоровья; в файле этого числа нет. */
     private static final int HEAL_PER_TURN = 1;
     /** Шансы повышения после победы в тысячных, от низшего уровня; построенный юнит — «обычный», второй уровень. */
@@ -155,10 +161,24 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] ids = ids(types, 4, 32, "unit_");
         String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
         String[] civIds = ids(biq.section("RACE"), RACE_NAME, 40, "civ_", biq);
+        // Роли ИИ («AI strategy») — биты поля 136. У типа с несколькими ролями в файле по записи-копии
+        // на каждую роль сверх первой: у нас тип один и ролей у него несколько, копии в список не идут.
+        int[] strategies = new int[types.size()];
+        for (int i = 0; i < types.size(); i++) {
+            strategies[original(types, i)] |= types.get(i).int32(136);
+        }
         List<UnitDef> result = new ArrayList<>(types.size());
         for (int i = 0; i < types.size(); i++) {
+            if (original(types, i) != i) {
+                continue;
+            }
             BiqFile.Record type = types.get(i);
             Set<String> tags = new TreeSet<>();
+            for (int n = 0; n < AI_ROLES.length; n++) {
+                if (AI_ROLES[n] != null && (strategies[i] >>> n & 1) != 0) {
+                    tags.add(AI_ROLES[n].tag());
+                }
+            }
             switch (type.int32(152)) {
                 case 1 -> tags.add(UnitRules.TAG_SEA);
                 case 2 -> tags.add(UnitRules.TAG_AIR);
@@ -179,9 +199,19 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(172) & 0x40) != 0) {
                 tags.add(WorkRules.TAG_IRRIGATION);
             }
+            if ((type.u8(172) & 0x10) != 0) {
+                tags.add(WorkRules.TAG_FORTRESS);
+            }
+            // «Влиться в город» — пятый бит следующего байта тех же приказов рабочих.
+            if ((type.u8(173) & 0x10) != 0) {
+                tags.add(UnitRules.TAG_JOINS_CITY);
+            }
+            // Особые действия — поле перед приказами рабочих; «разорить» — четвёртый бит.
+            if ((type.u8(168) & 0x08) != 0) {
+                tags.add(UnitRules.TAG_PILLAGE);
+            }
             // Кому юнит доступен — биты 140..143 по номеру цивилизации (нулевая — варвары). Армии,
-            // лидеры и короли в городах не строятся; у записи-копии для второй роли ИИ (поле 156)
-            // та же цена, но это не отдельный тип.
+            // лидеры и короли в городах не строятся.
             int available = type.int32(140);
             Set<String> civs = new TreeSet<>();
             boolean everyone = true;
@@ -193,11 +223,12 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 }
             }
             boolean special = (type.u8(134) & 0x0C) != 0 || (type.u8(135) & 0x20) != 0;
-            if (type.int32(80) > 0 && !civs.isEmpty() && !special && type.int32(156) < 0) {
+            if (type.int32(80) > 0 && !civs.isEmpty() && !special) {
                 tags.add(UnitRules.TAG_BUILDABLE);
             }
             int tech = type.int32(112);
             int upgrade = type.int32(116);
+            upgrade = upgrade >= 0 && upgrade < ids.length ? original(types, upgrade) : -1;
             result.add(new UnitDef(ids[i], type.int32(80), type.int32(92), type.int32(84),
                     type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
                     upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
@@ -206,6 +237,38 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         return result;
     }
+
+    /**
+     * Номер исходной записи типа юнита: у записи-копии, заведённой в файле ради ещё одной роли ИИ
+     * (поле 156), — номер записи, которую она повторяет; у остальных — свой.
+     */
+    private static int original(List<BiqFile.Record> types, int index) {
+        int source = types.get(index).int32(156);
+        return source >= 0 && source < types.size() && source != index ? source : index;
+    }
+
+    /**
+     * Номер типа юнита в списке {@link #unitTypes} по номеру его записи в файле: копии указывают на
+     * тот же тип, что и исходная запись.
+     */
+    private static int[] unitTypeIndex(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        int[] index = new int[types.size()];
+        int next = 0;
+        for (int i = 0; i < index.length; i++) {
+            index[i] = original(types, i) == i ? next++ : -1;
+        }
+        for (int i = 0; i < index.length; i++) {
+            if (index[i] < 0) {
+                index[i] = index[original(types, i)];
+            }
+        }
+        return index;
+    }
+
+    /** Роли ИИ по номеру бита «AI strategy»; {@code null} — роль, которой в {@code core} пока нет. */
+    private static final UnitRole[] AI_ROLES = {UnitRole.OFFENSE, UnitRole.DEFENSE, UnitRole.ARTILLERY,
+            UnitRole.EXPLORE, null, null, null, null, null, null, null, null, UnitRole.TERRAFORM, UnitRole.SETTLE};
 
     /** Технологии из правил файла: цена, эпоха, что требуют, обязательны ли для смены эпохи. */
     public static List<TechDef> techs(BiqFile biq) {
@@ -261,7 +324,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] ids = ids(types, 4, 32, "unit_");
         Map<String, String> keys = new TreeMap<>();
         for (int i = 0; i < types.size(); i++) {
-            keys.put(ids[i], types.get(i).string(36, 32).trim());
+            if (original(types, i) == i) {
+                keys.put(ids[i], types.get(i).string(36, 32).trim());
+            }
         }
         return keys;
     }
@@ -329,8 +394,20 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     startTechs.add(techIds[tech]);
                 }
             }
+            // «Build never» и «build often» — два набора флагов подряд, биты в порядке BuildFocus.
             result.add(new CivDef(ids[i], race.string(text + 128, 40).trim(), race.string(text + 88, 40).trim(),
-                    race.string(text, 32).trim(), traits, cities, startTechs));
+                    race.string(text, 32).trim(), traits, cities, startTechs, buildFocus(race.int32(numbers + 64)),
+                    buildFocus(race.int32(numbers + 60))));
+        }
+        return result;
+    }
+
+    private static Set<BuildFocus> buildFocus(int flags) {
+        Set<BuildFocus> result = EnumSet.noneOf(BuildFocus.class);
+        for (BuildFocus focus : BuildFocus.values()) {
+            if ((flags >>> focus.ordinal() & 1) != 0) {
+                result.add(focus);
+            }
         }
         return result;
     }
@@ -382,7 +459,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] ids = ids(types, 4, 32, "unit_");
         Set<String> ranged = new TreeSet<>();
         for (int i = 0; i < types.size(); i++) {
-            if ((types.get(i).u8(135) & 0x02) != 0) {
+            if ((types.get(i).u8(135) & 0x02) != 0 && original(types, i) == i) {
                 ranged.add(ids[i]);
             }
         }
@@ -395,7 +472,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] ids = ids(types, 4, 32, "unit_");
         Map<String, Integer> icons = new TreeMap<>();
         for (int i = 0; i < types.size(); i++) {
-            icons.put(ids[i], types.get(i).int32(88));
+            if (original(types, i) == i) {
+                icons.put(ids[i], types.get(i).int32(88));
+            }
         }
         return icons;
     }
@@ -409,6 +488,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         int townDefense = 0;
         int cityDefense = DEFAULT_CITY_DEFENSE;
         int metropolisDefense = DEFAULT_METROPOLIS_DEFENSE;
+        int fortifyDefense = DEFAULT_FORTIFY_DEFENSE;
+        int fortressDefense = DEFAULT_FORTRESS_DEFENSE;
         List<BiqFile.Record> rules = biq.section("RULE");
         if (!rules.isEmpty()) {
             BiqFile.Record rule = rules.get(0);
@@ -421,6 +502,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             townDefense = rule.int32(numbers + 132);
             cityDefense = rule.int32(numbers + 136);
             metropolisDefense = rule.int32(numbers + 140);
+            fortifyDefense = rule.int32(numbers + 156);
+            fortressDefense = rule.int32(numbers + 28);
         }
         // Уровни опыта: имя, здоровье и шанс отступления — из файла; шансы повышения в файле не
         // записаны, в игре они зашиты: 1/2, 1/4, 1/8 от низшего уровня к высшему.
@@ -465,6 +548,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 case "Build Road" -> Job.ROAD;
                 case "Build Mine" -> Job.MINE;
                 case "Irrigate" -> Job.IRRIGATION;
+                case "Build Fortress" -> Job.FORTRESS;
                 default -> null;
             };
             int tech = work.int32(68);
@@ -480,7 +564,56 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 riverDefense, townDefense, cityDefense, metropolisDefense, HEAL_PER_TURN, experience,
                 Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
-                jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels);
+                jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
+                fortifyDefense, fortressDefense).withBarbarians(barbarians(biq));
+    }
+
+    /** Золото за разорённый лагерь: в оригинале зашито в игру (и в текст сообщения). */
+    private static final int CAMP_GOLD = 25;
+    // Остальные числа варваров — наши: в оригинале их механика другая, см. DESIGN.md.
+    private static final int CAMPS_PERCENT = 150;
+    private static final int CAMP_SPACING = 6;
+    private static final int FIRST_CAMP_TURN = 10;
+    private static final int CAMP_TURNS = 8;
+    private static final int CAMP_UNIT_TURNS = 5;
+    private static final int RAID_SIZE = 3;
+    private static final int RAID_RANGE = 12;
+    private static final int ADVANCED_PERCENT = 35;
+    private static final int UPRISING_PERCENT = 35;
+    private static final int UPRISING_SIZE = 6;
+    private static final int UPRISING_DELAY = 8;
+    private static final int SACK_GOLD_PERCENT = 10;
+
+    /**
+     * Числа о варварах. Из файла берутся только начальные типы двух линий: сухопутные типы, которые
+     * правила отдают варварам (нулевой бит доступности), — самый дешёвый и следующий по цене; в
+     * стандартных правилах это воин и всадник. Морской тип не берётся: морских варваров нет.
+     */
+    static BarbarianParams barbarians(BiqFile biq) {
+        List<BiqFile.Record> types = biq.section("PRTO");
+        String[] ids = ids(types, 4, 32, "unit_");
+        int basic = -1;
+        int advanced = -1;
+        for (int i = 0; i < types.size(); i++) {
+            BiqFile.Record type = types.get(i);
+            // Только свои записи (не копии ради роли ИИ), сухопутные, умеющие нападать.
+            if (original(types, i) != i || (type.int32(140) & 1) == 0 || type.int32(152) != 0
+                    || type.int32(92) <= 0) {
+                continue;
+            }
+            if (basic < 0 || type.int32(80) < types.get(basic).int32(80)) {
+                advanced = basic;
+                basic = i;
+            } else if (advanced < 0 || type.int32(80) < types.get(advanced).int32(80)) {
+                advanced = i;
+            }
+        }
+        if (basic < 0) {
+            return BarbarianParams.NONE;
+        }
+        return new BarbarianParams(ids[basic], advanced < 0 ? null : ids[advanced], CAMPS_PERCENT, CAMP_GOLD,
+                CAMP_SPACING, FIRST_CAMP_TURN, CAMP_TURNS, CAMP_UNIT_TURNS, RAID_SIZE, RAID_RANGE, ADVANCED_PERCENT,
+                UPRISING_PERCENT, UPRISING_SIZE, UPRISING_DELAY, SACK_GOLD_PERCENT);
     }
 
     /**
@@ -569,12 +702,13 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 }
             }
         }
+        int[] typeIndex = unitTypeIndex(biq);
         for (int i = 0; i < units.size(); i++) {
             BiqFile.Record unit = units.get(i);
             int type = unit.int32(44);
             int tile = map.grid().indexOf(unit.int32(52), unit.int32(56));
-            if (tile != GridTopology.NO_TILE && type >= 0 && type < unitTypes.size()) {
-                world.addUnit(type, unitOwner[i], tile);
+            if (tile != GridTopology.NO_TILE && type >= 0 && type < typeIndex.length) {
+                world.addUnit(typeIndex[type], unitOwner[i], tile);
             }
         }
         return world;

@@ -1,0 +1,54 @@
+package dev.game4x.core.data;
+
+/**
+ * Числа правил о варварах. Пока приходят из импорта Civ3 и прототипа, позже — из data/rules/*.json.
+ *
+ * @param basicUnit       id типа, с которого начинается пешая линия варваров; {@code null} — варваров в игре нет
+ * @param advancedUnit    id типа, с которого начинается их вторая линия (конная); {@code null} — второй линии нет
+ * @param campsPercent    предел числа лагерей в процентах от числа игроков партии (150 — три лагеря на
+ *                        двух игроков); ноль — лагерей нет
+ * @param campGold        сколько золота получает игрок, разоривший лагерь
+ * @param campSpacing     лагеря не ближе стольких шагов друг к другу
+ * @param firstCampTurn   раньше этого хода лагеря сами не появляются
+ * @param campTurns       пока лагерей меньше предела, новый появляется в среднем раз во столько ходов;
+ *                        ноль — сами не появляются
+ * @param unitTurns       раз во столько ходов лагерь получает юнита; ноль — не получает
+ * @param raidSize        сколько юнитов сверх сторожа лагерь копит перед набегом; больше в нём не появляется
+ * @param raidRange       на сколько шагов от лагеря варвары ищут цель
+ * @param advancedPercent какая доля новых юнитов — второй линии, когда она варварам уже доступна
+ * @param uprisingPercent какая доля лагерей восстаёт, когда варвары получают новый тип юнита; ноль —
+ *                        восстаний нет
+ * @param uprisingSize    сколько юнитов разом получает восставший лагерь
+ * @param uprisingDelay   через сколько ходов, самое большее, лагерь восстаёт после повода
+ * @param sackGoldPercent какую долю казны уносит варвар, ограбивший город
+ */
+public record BarbarianParams(String basicUnit, String advancedUnit, int campsPercent, int campGold, int campSpacing,
+                              int firstCampTurn, int campTurns, int unitTurns, int raidSize, int raidRange,
+                              int advancedPercent, int uprisingPercent, int uprisingSize, int uprisingDelay,
+                              int sackGoldPercent) {
+
+    /** Правила без варваров. */
+    public static final BarbarianParams NONE = new BarbarianParams(null, null, 0, 0, 0);
+
+    /** Варвары, у которых лагеря сами не появляются, отрядов не копят и не восстают. */
+    public BarbarianParams(String basicUnit, String advancedUnit, int campsPercent, int campGold, int campSpacing) {
+        this(basicUnit, advancedUnit, campsPercent, campGold, campSpacing, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    }
+
+    public BarbarianParams {
+        if (campsPercent < 0 || campGold < 0 || campSpacing < 0 || firstCampTurn < 0 || campTurns < 0 || unitTurns < 0
+                || raidSize < 0 || raidRange < 0 || uprisingSize < 0 || uprisingDelay < 0) {
+            throw new IllegalArgumentException("Barbarian numbers must not be negative");
+        }
+        if (advancedPercent < 0 || advancedPercent > 100 || uprisingPercent < 0 || uprisingPercent > 100
+                || sackGoldPercent < 0 || sackGoldPercent > 100) {
+            throw new IllegalArgumentException("Barbarian shares must be percents: advanced " + advancedPercent
+                    + ", uprising " + uprisingPercent + ", sack " + sackGoldPercent);
+        }
+    }
+
+    /** Есть ли в игре варвары: задан их тип юнита и разрешён хотя бы один лагерь. */
+    public boolean active() {
+        return basicUnit != null && campsPercent > 0;
+    }
+}

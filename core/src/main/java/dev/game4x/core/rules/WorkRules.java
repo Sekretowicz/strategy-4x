@@ -4,26 +4,30 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 /**
- * Работы рабочих по правилам Civ3: дорога, шахта, орошение. У работы есть объём в «базовых ходах
+ * Работы рабочих по правилам Civ3: дорога, шахта, орошение, крепость. У работы есть объём в «базовых ходах
  * рабочего», умноженный на цену входа на клетку; рабочий, занятый работой, в конце каждого хода
  * вкладывает в неё свою норму, несколько рабочих на клетке складываются. Когда объём набран, на
  * клетке остаётся улучшение, а рабочие свободны; лишний вклад пропадает.
  *
  * <p>Улучшение прибавляет клетке урожай: орошение — еду, шахта — щиты, дорога — торговлю; сколько
  * именно, записано у верхнего слоя рельефа, и ноль значит «здесь так нельзя». Шахта и орошение
- * на одной клетке не уживаются: новое заменяет старое.
+ * на одной клетке не уживаются: новое заменяет старое. Крепость урожая не даёт — она прибавляет
+ * защиту ({@link CombatRules}) и ставится на любой суше. Что у работы своего (метка, урожай, поле
+ * записи улучшений клетки — улучшения одного поля вытесняют друг друга), записано в {@link Job}.
  */
 public final class WorkRules {
 
-    /** Метки типа юнита: какие работы он умеет. */
+    /** Метки типа юнита: какие работы он умеет; те же, что {@link Job#tag()}. */
     public static final String TAG_ROAD = "work_road";
     public static final String TAG_MINE = "work_mine";
     public static final String TAG_IRRIGATION = "work_irrigation";
+    public static final String TAG_FORTRESS = "work_fortress";
 
     /** Почему юнит не может взяться за работу; {@link #OK} — может. */
     public enum Work {
@@ -47,45 +51,58 @@ public final class WorkRules {
     private WorkRules() {
     }
 
-    private static String tag(Job job) {
-        return switch (job) {
-            case ROAD -> TAG_ROAD;
-            case MINE -> TAG_MINE;
-            case IRRIGATION -> TAG_IRRIGATION;
+    /** Сколько урожая улучшение прибавило бы клетке; ноль — урожая оно здесь не даёт. */
+    public static int bonus(World world, int tile, Job job) {
+        TerrainDef terrain = world.map().terrainAt(tile);
+        return switch (job.yield()) {
+            case COMMERCE -> terrain.roadCommerce();
+            case SHIELDS -> terrain.mineShields();
+            case FOOD -> terrain.irrigationFood();
+            case NONE -> 0;
         };
     }
 
-    /** Сколько урожая улучшение прибавило бы клетке; ноль — на этом рельефе его не сделать. */
-    public static int bonus(World world, int tile, Job job) {
-        TerrainDef terrain = world.map().terrainAt(tile);
-        return switch (job) {
-            case ROAD -> terrain.roadCommerce();
-            case MINE -> terrain.mineShields();
-            case IRRIGATION -> terrain.irrigationFood();
-        };
+    /**
+     * Годится ли клетка для улучшения: суша без города; улучшение ради урожая — только там, где
+     * рельеф этот урожай даёт.
+     */
+    public static boolean suits(World world, int tile, Job job) {
+        return !world.map().isWater(tile) && world.cityAt(tile) == World.NONE
+                && (job.yield() == Job.Yield.NONE || bonus(world, tile, job) > 0);
     }
 
     /** Есть ли на клетке улучшение. */
     public static boolean has(World world, int tile, Job job) {
-        return (world.tileImprovements(tile) & job.bit()) != 0;
+        return job.in(world.tileImprovements(tile));
     }
 
-    /** Может ли юнит прямо сейчас взяться за работу на клетке, где стоит. */
-    public static Work canWork(World world, int unit, Job job) {
+    /**
+     * Умеет ли юнит эту работу вообще, где бы он ни стоял: тип юнита её умеет, она есть в правилах,
+     * владелец знает нужную технологию.
+     */
+    public static Work able(World world, int unit, Job job) {
         if (!world.unitExists(unit)) {
             return Work.NO_UNIT;
         }
         JobDef def = world.rules().job(job);
-        if (def == null || !world.unitDef(unit).tags().contains(tag(job))) {
+        if (def == null || !world.unitDef(unit).tags().contains(job.tag())) {
             return Work.CANNOT;
         }
         int tech = world.techIndex(def.requiresTech());
         if (tech != World.NONE && !world.knows(world.unitOwner(unit), tech)) {
             return Work.NO_TECH;
         }
+        return Work.OK;
+    }
+
+    /** Может ли юнит прямо сейчас взяться за работу на клетке, где стоит. */
+    public static Work canWork(World world, int unit, Job job) {
+        Work able = able(world, unit, job);
+        if (able != Work.OK) {
+            return able;
+        }
         int tile = world.unitTile(unit);
-        WorldMap map = world.map();
-        if (map.isWater(tile) || world.cityAt(tile) != World.NONE || bonus(world, tile, job) <= 0) {
+        if (!suits(world, tile, job)) {
             return Work.TERRAIN;
         }
         if (has(world, tile, job)) {
@@ -170,7 +187,7 @@ public final class WorkRules {
         if (rate == 0) {
             return 0;
         }
-        int left = bucket(world, tile, Job.values()[job - 1]) - world.tileJobProgress(tile);
+        int left = bucket(world, tile, Job.of(job)) - world.tileJobProgress(tile);
         return Math.max(1, (left + rate - 1) / rate);
     }
 
@@ -186,11 +203,15 @@ public final class WorkRules {
             return verdict;
         }
         int tile = world.unitTile(unit);
-        if (world.tileJob(tile) != job.ordinal() + 1) {
-            world.setTileJob(tile, job.ordinal() + 1, 0);
+        if (world.tileJob(tile) != job.stored()) {
+            world.setTileJob(tile, job.stored(), 0);
         }
-        world.setUnitJob(unit, job.ordinal() + 1);
+        world.setUnitJob(unit, job.stored());
         world.setUnitMoves(unit, 0);
+        // Взялся за работу сам — прежний приказ отменён; тянущий дорогу до цели продолжает его.
+        if (world.unitOrder(unit) != UnitOrder.ROUTE.ordinal()) {
+            world.setUnitOrder(unit, 0, World.NONE, 0);
+        }
         return Work.OK;
     }
 
@@ -212,8 +233,8 @@ public final class WorkRules {
             int tile = world.unitTile(unit);
             int job = world.tileJob(tile);
             if (job == world.unitJob(unit)
-                    && world.tileJobProgress(tile) >= bucket(world, tile, Job.values()[job - 1])) {
-                complete(world, tile, Job.values()[job - 1]);
+                    && world.tileJobProgress(tile) >= bucket(world, tile, Job.of(job))) {
+                complete(world, tile, Job.of(job));
             }
             // Работа на клетке кончилась или её сменили на другую — рабочий свободен.
             if (world.tileJob(tile) != world.unitJob(unit)) {
@@ -223,13 +244,7 @@ public final class WorkRules {
     }
 
     private static void complete(World world, int tile, Job job) {
-        int mask = world.tileImprovements(tile) | job.bit();
-        if (job == Job.MINE) {
-            mask &= ~Job.IRRIGATION.bit();
-        } else if (job == Job.IRRIGATION) {
-            mask &= ~Job.MINE.bit();
-        }
-        world.setTileImprovements(tile, mask);
+        world.setTileImprovements(tile, job.addTo(world.tileImprovements(tile)));
         world.setTileJob(tile, 0, 0);
     }
 }

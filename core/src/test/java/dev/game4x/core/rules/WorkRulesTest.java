@@ -139,8 +139,8 @@ class WorkRulesTest {
         assertThat(CityRules.food(world, at(20, 20))).isEqualTo(2);
         assertThat(CityRules.shields(world, at(24, 20))).isZero();
 
-        world.setTileImprovements(at(20, 20), Job.IRRIGATION.bit() | Job.ROAD.bit());
-        world.setTileImprovements(at(24, 20), Job.MINE.bit());
+        world.setTileImprovements(at(20, 20), Job.IRRIGATION.code() | Job.ROAD.code());
+        world.setTileImprovements(at(24, 20), Job.MINE.code());
 
         assertThat(CityRules.food(world, at(20, 20))).isEqualTo(3);
         assertThat(CityRules.commerce(world, at(20, 20))).isEqualTo(1);
@@ -179,13 +179,13 @@ class WorkRulesTest {
         assertThat(WorkRules.canWork(world, inCity, Job.ROAD)).isEqualTo(Work.TERRAIN);
 
         // Орошение тянется от орошённой клетки через сторону, но не через угол.
-        world.setTileImprovements(at(31, 31), Job.IRRIGATION.bit());
+        world.setTileImprovements(at(31, 31), Job.IRRIGATION.code());
         assertThat(WorkRules.canWork(world, dry, Job.IRRIGATION)).isEqualTo(Work.OK);
         world.setTileImprovements(at(31, 31), 0);
-        world.setTileImprovements(at(32, 30), Job.IRRIGATION.bit());
+        world.setTileImprovements(at(32, 30), Job.IRRIGATION.code());
         assertThat(WorkRules.canWork(world, dry, Job.IRRIGATION)).isEqualTo(Work.NO_WATER);
 
-        world.setTileImprovements(at(30, 30), Job.ROAD.bit());
+        world.setTileImprovements(at(30, 30), Job.ROAD.code());
         assertThat(WorkRules.canWork(world, dry, Job.ROAD)).isEqualTo(Work.DONE);
         world.setUnitMoves(onHills, 0);
         assertThat(WorkRules.canWork(world, onHills, Job.MINE)).isEqualTo(Work.NO_MOVES);
@@ -196,7 +196,7 @@ class WorkRulesTest {
     void mineReplacesIrrigationAndWalkingAwayDropsTheJob() {
         World world = world(JOBS);
         int worker = world.addUnit(WORKER, 0, at(20, 20));
-        world.setTileImprovements(at(20, 20), Job.IRRIGATION.bit() | Job.ROAD.bit());
+        world.setTileImprovements(at(20, 20), Job.IRRIGATION.code() | Job.ROAD.code());
 
         WorkRules.start(world, worker, Job.MINE);
         UnitRules.endTurn(world);
@@ -224,7 +224,7 @@ class WorkRulesTest {
         relief[at(22, 22)] = HILLS;
         World world = world(JOBS);
         for (int i = 20; i <= 24; i++) {
-            world.setTileImprovements(at(i, i), Job.ROAD.bit());
+            world.setTileImprovements(at(i, i), Job.ROAD.code());
         }
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
         int offRoad = world.addUnit(WARRIOR, 0, at(20, 20));

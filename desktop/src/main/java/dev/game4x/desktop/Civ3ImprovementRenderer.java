@@ -14,7 +14,8 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * Улучшения клеток спрайтами Civ3: орошение, дороги, шахты.
+ * Улучшения клеток спрайтами Civ3: орошение, дороги, шахты, крепости — и лагеря варваров, которые
+ * в оригинале нарисованы в том же листе построек.
  *
  * <p>Дорога — лист {@code roads.pcx} 16×16 клеток: номер спрайта — маска восьми соседей, к которым
  * дорога тянется (с севера-востока по часовой стрелке). Город для дороги — тоже дорога. Орошение —
@@ -28,6 +29,12 @@ final class Civ3ImprovementRenderer implements Disposable {
     /** Шахта в листе построек: третий столбец, вторая строка. */
     private static final int MINE_X = 2 * W;
     private static final int MINE_Y = H;
+    /** Крепость там же: первый столбец, первая строка. */
+    private static final int FORTRESS_X = 0;
+    private static final int FORTRESS_Y = 0;
+    /** Лагерь варваров там же: третий столбец, первая строка (лист Conquests — четыре столбца). */
+    private static final int CAMP_X = 2 * W;
+    private static final int CAMP_Y = 0;
     /** Биты маски дороги по сдвигу к соседу в координатах сетки: СВ, В, ЮВ, Ю, ЮЗ, З, СЗ, С. */
     private static final int[][] ROAD_STEPS = {{1, -1}, {2, 0}, {1, 1}, {0, 2}, {-1, 1}, {-2, 0}, {-1, -1}, {0, -2}};
     /** Биты маски орошения: СЗ, СВ, ЮЗ, ЮВ. */
@@ -101,10 +108,19 @@ final class Civ3ImprovementRenderer implements Disposable {
                 } else if (pass == 1 && map.hasImprovement(tile, Job.ROAD)) {
                     int mask = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true);
                     roads.ifPresent(t -> add(left, bottom, t, (mask & 0xF) * W, (mask >> 4) * H));
+                } else if (pass == 2 && map.hasImprovement(tile, Job.FORTRESS)) {
+                    // Крепость заслоняет шахту: на одной клетке рисуется что-то одно.
+                    buildings.ifPresent(t -> add(left, bottom, t, FORTRESS_X, FORTRESS_Y));
                 } else if (pass == 2 && map.hasImprovement(tile, Job.MINE)) {
                     buildings.ifPresent(t -> add(left, bottom, t, MINE_X, MINE_Y));
                 }
             }
+        }
+        for (int camp = 0; camp < map.campCount(); camp++) {
+            int tile = map.campTile(camp);
+            float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
+            float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
+            buildings.filter(t -> t.getWidth() >= CAMP_X + W).ifPresent(t -> add(left, bottom, t, CAMP_X, CAMP_Y));
         }
     }
 

@@ -4,7 +4,9 @@ import dev.game4x.core.combat.CombatCalculator;
 import dev.game4x.core.combat.CombatContext;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
@@ -131,8 +133,8 @@ public final class CombatRules {
 
     /**
      * Прибавка к защите в процентах от того, где стоит защитник и откуда на него нападают: рельеф
-     * клетки, размер города на ней и его постройки (стены), река между клетками. Кораблю и самолёту
-     * суша не помогает.
+     * клетки, размер города на ней и его постройки (стены), крепость на клетке без города, река
+     * между клетками и то, что защитник укрепился. Кораблю и самолёту суша не помогает.
      */
     public static int defenseBonusPercent(World world, int from, int tile, int defender) {
         UnitDef def = world.unitDef(defender);
@@ -148,11 +150,35 @@ public final class CombatRules {
             percent += population <= rules.townMaxSize() ? rules.townDefensePercent()
                     : population <= rules.cityMaxSize() ? rules.cityDefensePercent() : rules.metropolisDefensePercent();
             percent += BuildingRules.percent(world, city, Stat.DEFENSE);
+        } else if (WorkRules.has(world, tile, Job.FORTRESS)) {
+            percent += rules.fortressDefensePercent();
+        }
+        if (world.unitOrder(defender) == UnitOrder.FORTIFY.ordinal()) {
+            percent += rules.fortifyDefensePercent();
         }
         if (map.rivers().between(from, tile)) {
             percent += rules.riverDefensePercent();
         }
         return percent;
+    }
+
+    /** Грубая сила юнита в нападении: здоровье на атаку. Для оценок, не для боя. */
+    public static int attackPower(World world, int unit) {
+        return world.unitHitPoints(unit) * world.unitDef(unit).attack();
+    }
+
+    /**
+     * Грубая сила обороны клетки: по всем юнитам на ней здоровье на защиту с прибавками клетки
+     * (рельеф, город, стены, крепость, укрепление; без реки — она зависит от того, откуда нападают).
+     * Для оценок, не для боя: сравнивать с суммой {@link #attackPower} нападающих.
+     */
+    public static int defensePower(World world, int tile) {
+        int power = 0;
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            power += world.unitHitPoints(unit) * world.unitDef(unit).defense()
+                    * (100 + defenseBonusPercent(world, tile, tile, unit)) / 100;
+        }
+        return power;
     }
 
     /** Шанс юнита отступить из боя с этим противником: он есть только у быстрого против медленного. */
@@ -257,6 +283,8 @@ public final class CombatRules {
         int attackerHp = world.unitHitPoints(unit);
         int defenderHp = world.unitHitPoints(defender);
         int from = world.unitTile(unit);
+        // Нападающий выходит из укрытия: его приказ отменён.
+        UnitRules.wake(world, unit);
         // Быстрый юнит в бою с медленным может отступить вместо того, чтобы потерять последнее очко.
         // Защитник отступает на клетку позади себя, если начал бой не с одним очком и стоит не в городе.
         int attackerRetreat = retreatPercent(world, unit, defender);
@@ -297,6 +325,7 @@ public final class CombatRules {
             if (retreated == Rounds.DEFENDER) {
                 world.setUnitHitPoints(defender, defenderHp);
                 world.setUnitTile(defender, behind);
+                UnitRules.wake(world, defender);
             } else {
                 world.removeUnit(defender);
             }
@@ -310,6 +339,7 @@ public final class CombatRules {
                     CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
                 }
                 world.setUnitTile(unit, tile);
+                BarbarianRules.disperse(world, unit);
             }
         } else {
             world.removeUnit(unit);

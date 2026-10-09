@@ -41,6 +41,9 @@ import java.util.List;
  *                            культура достигает первой, второй, третьей степени этого числа (10, 100,
  *                            1000 при десяти); меньше двух — культура границ не двигает
  * @param maxBorderLevel      больше стольких раз культура границы города не раздвигает
+ * @param fortifyDefensePercent  прибавка к защите укрепившегося юнита
+ * @param fortressDefensePercent прибавка к защите юнита, стоящего в крепости
+ * @param barbarians          числа о варварах; {@link BarbarianParams#NONE} — варваров в игре нет
  */
 public record GameRules(
         int foodPerCitizen,
@@ -73,8 +76,67 @@ public record GameRules(
         int roadMoveDivisor,
         int freshWaterMaxTiles,
         int borderFactor,
-        int maxBorderLevel
+        int maxBorderLevel,
+        int fortifyDefensePercent,
+        int fortressDefensePercent,
+        BarbarianParams barbarians
 ) {
+    /** Правила без варваров. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience, int techRate, int minResearchTurns, int maxResearchTurns,
+                     int scienceRatePercent, List<JobDef> jobs, int workerRate, int roadMoveDivisor,
+                     int freshWaterMaxTiles, int borderFactor, int maxBorderLevel, int fortifyDefensePercent,
+                     int fortressDefensePercent) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
+                maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
+                borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, BarbarianParams.NONE);
+    }
+
+    /** Те же правила с другими числами о варварах. */
+    public GameRules withBarbarians(BarbarianParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                params);
+    }
+
+    /** Правила, в которых укрепление и крепость защиты не прибавляют. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience, int techRate, int minResearchTurns, int maxResearchTurns,
+                     int scienceRatePercent, List<JobDef> jobs, int workerRate, int roadMoveDivisor,
+                     int freshWaterMaxTiles, int borderFactor, int maxBorderLevel) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
+                maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
+                borderFactor, maxBorderLevel, 0, 0);
+    }
+
+    /** Те же правила с другими прибавками укрепления и крепости. */
+    public GameRules withFortification(int fortifyPercent, int fortressPercent) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians);
+    }
+
     /** Правила, в которых культура границ не двигает. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -154,6 +216,7 @@ public record GameRules(
     public GameRules {
         experience = List.copyOf(experience);
         jobs = List.copyOf(jobs);
+        barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;
         if (roadMoveDivisor < 1 || workerRate < 1) {
             throw new IllegalArgumentException("Worker rate and road divisor must be positive");
         }

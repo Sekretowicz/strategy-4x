@@ -1,5 +1,6 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
@@ -110,6 +111,9 @@ class LocalInstallTest {
         assertThat(rules.townMaxSize()).isEqualTo(6);
         assertThat(rules.cityMaxSize()).isEqualTo(12);
         assertThat(rules.minCityDistance()).isEqualTo(2);
+        assertThat(rules.fortifyDefensePercent()).isEqualTo(25);
+        assertThat(rules.fortressDefensePercent()).isEqualTo(50);
+        assertThat(rules.job(dev.game4x.core.data.Job.FORTRESS).turns()).isEqualTo(16);
     }
 
     @Test
@@ -208,6 +212,12 @@ class LocalInstallTest {
         assertThat(swordsman.civs()).contains("egypt").doesNotContain("rome");
         assertThat(warrior.civs()).contains("rome");
         assertThat(settler.civs()).isEmpty();
+        // Копий типа ради второй роли ИИ в списке нет: у пехотинца обе роли на одном типе.
+        assertThat(units.stream().map(UnitDef::id)).doesNotHaveDuplicates().noneMatch(id -> id.startsWith("unit_"));
+        var rifleman = units.stream().filter(t -> t.id().equals("rifleman")).findFirst().orElseThrow();
+        assertThat(rifleman.tags()).contains("ai_offense", "ai_defense", "buildable");
+        assertThat(warrior.tags()).contains("ai_offense").doesNotContain("ai_defense");
+        assertThat(settler.tags()).contains("ai_settle");
     }
 
     @Test
@@ -231,6 +241,12 @@ class LocalInstallTest {
         assertThat(rome.traits()).containsExactlyInAnyOrder("militaristic", "commercial");
         assertThat(rome.startTechs()).containsExactlyInAnyOrder("warrior_code", "alphabet");
         assertThat(Civ3Scenario.civColors(rules)).containsKey("rome");
+        // Пристрастия ИИ в производстве: «build often»; «build never» в стандартных правилах пуст.
+        assertThat(rome.buildOften()).containsExactlyInAnyOrder(BuildFocus.OFFENSE, BuildFocus.DEFENSE,
+                BuildFocus.GROWTH, BuildFocus.PRODUCTION);
+        assertThat(rome.buildNever()).isEmpty();
+        assertThat(civs.stream().filter(c -> c.id().equals("england")).findFirst().orElseThrow().buildOften())
+                .containsExactlyInAnyOrder(BuildFocus.NAVAL, BuildFocus.WEALTH, BuildFocus.TRADE, BuildFocus.CULTURE);
         // Рим — средиземноморская группа, Китай — азиатская, Англия — европейская.
         assertThat(Civ3Scenario.civCultures(rules)).containsEntry("rome", 2).containsEntry("china", 4)
                 .containsEntry("england", 1);
@@ -252,7 +268,10 @@ class LocalInstallTest {
         assertThat(gameRules.job(dev.game4x.core.data.Job.MINE).turns()).isEqualTo(12);
         assertThat(gameRules.roadMoveDivisor()).isEqualTo(3);
         var worker = Civ3Scenario.unitTypes(rules).stream().filter(u -> u.id().equals("worker")).findFirst().orElseThrow();
-        assertThat(worker.tags()).contains("work_road", "work_mine", "work_irrigation");
+        assertThat(worker.tags()).contains("work_road", "work_mine", "work_irrigation", "work_fortress",
+                UnitRules.TAG_JOINS_CITY).doesNotContain(UnitRules.TAG_PILLAGE);
+        var warrior = Civ3Scenario.unitTypes(rules).stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
+        assertThat(warrior.tags()).contains(UnitRules.TAG_PILLAGE).doesNotContain(UnitRules.TAG_JOINS_CITY);
         var terrain = Civ3Scenario.terrainTypes(rules);
         var hills = terrain.stream().filter(t -> t.id().equals("hills")).findFirst().orElseThrow();
         assertThat(hills.mineShields()).isEqualTo(2);

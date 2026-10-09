@@ -12,14 +12,25 @@ import java.util.Set;
  * @param traits     черты: {@link #MILITARISTIC} и прочие, строчными буквами
  * @param cityNames  названия городов в порядке основания
  * @param startTechs id технологий, известных с начала игры
+ * @param buildOften на что цивилизация под управлением ИИ налегает в производстве
+ * @param buildNever чего ИИ этой цивилизации не строит, пока есть что строить ещё
  */
 public record CivDef(String id, String name, String adjective, String leader, Set<String> traits,
-                     List<String> cityNames, List<String> startTechs) {
+                     List<String> cityNames, List<String> startTechs, Set<BuildFocus> buildOften,
+                     Set<BuildFocus> buildNever) {
+
+    /** Цивилизация без пристрастий в производстве. */
+    public CivDef(String id, String name, String adjective, String leader, Set<String> traits,
+                  List<String> cityNames, List<String> startTechs) {
+        this(id, name, adjective, leader, traits, cityNames, startTechs, null, null);
+    }
 
     /** Воинственные: юниты вдвое чаще поднимаются в опыте. */
     public static final String MILITARISTIC = "militaristic";
     /** Трудолюбивые: рабочие работают в полтора раза быстрее. */
     public static final String INDUSTRIOUS = "industrious";
+    /** Мореходы: ИИ этой цивилизации охотнее ставит города на морском берегу. */
+    public static final String SEAFARING = "seafaring";
 
     public CivDef {
         if (id == null || id.isBlank()) {
@@ -28,5 +39,7 @@ public record CivDef(String id, String name, String adjective, String leader, Se
         traits = traits == null ? Set.of() : Set.copyOf(traits);
         cityNames = cityNames == null ? List.of() : List.copyOf(cityNames);
         startTechs = startTechs == null ? List.of() : List.copyOf(startTechs);
+        buildOften = buildOften == null ? Set.of() : Set.copyOf(buildOften);
+        buildNever = buildNever == null ? Set.of() : Set.copyOf(buildNever);
     }
 }

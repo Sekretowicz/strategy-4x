@@ -12,6 +12,7 @@ import dev.game4x.assets.civ3.Civ3Palette;
 import dev.game4x.assets.civ3.PcxImage;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.core.data.Job;
+import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.view.MapSnapshot;
 
@@ -44,6 +45,12 @@ final class Civ3UnitRenderer implements Disposable {
     private final Civ3UnitSprites sprites;
     /** Номер значка по id типа юнита; тип без значка рисуется буквой. */
     private Map<String, Integer> icons = Map.of();
+    /** Выбранного юнита отмечает курсор оригинала ({@link PathOverlay}), а не овал, который рисует код. */
+    private boolean cursorSprite;
+
+    void setCursorSprite(boolean cursorSprite) {
+        this.cursorSprite = cursorSprite;
+    }
 
     Civ3UnitRenderer(Optional<Civ3Install> civ3, IsoProjection iso, Civ3UnitSprites sprites) {
         this.sprites = sprites;
@@ -93,7 +100,7 @@ final class Civ3UnitRenderer implements Disposable {
             if (!visible(camera, cx, cy)) {
                 continue;
             }
-            if (unit == selected) {
+            if (unit == selected && !cursorSprite) {
                 shapes.setColor(1, 1, 1, 0.45f + 0.55f * blink);
                 shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
             }
@@ -163,9 +170,16 @@ final class Civ3UnitRenderer implements Disposable {
                 case ROAD -> Civ3UnitArt.ROAD;
                 case MINE -> Civ3UnitArt.MINE;
                 case IRRIGATION -> Civ3UnitArt.IRRIGATE;
+                case FORTRESS -> Civ3UnitArt.FORTRESS;
             });
+            // Укрепившийся замер в последнем кадре своего ролика «укрепиться».
+            Civ3UnitSprites.Clip fortified = clip == null || map.unitOrder(unit) != UnitOrder.FORTIFY ? null
+                    : sprites.clip(id, Civ3UnitArt.FORTIFY);
             if (working != null) {
                 sprites.draw(batch, working, animator.facing(unit), seconds, true, cx, cy,
+                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+            } else if (fortified != null) {
+                sprites.draw(batch, fortified, animator.facing(unit), 1000, false, cx, cy,
                         playerColors[map.unitOwner(unit) % playerColors.length], 1);
             } else if (clip != null) {
                 sprites.draw(batch, clip, animator.facing(unit), unit == selected ? seconds : 0, true, cx, cy,

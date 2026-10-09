@@ -16,7 +16,7 @@ import dev.game4x.core.world.WorldMap;
  * обрабатывает и сколько они дают. За основу взяты правила Civ3.
  *
  * <p>Проверки ({@code can...}) и расчёты — чистые функции от состояния мира. Мир меняют только
- * {@link #found}, {@link #place}, {@link #assignWorkers}, {@link #toggleWorker}, {@link #setProduction}
+ * {@link #found}, {@link #place}, {@link #assignWorkers(World, int)}, {@link #toggleWorker}, {@link #setProduction}
  * и {@link #endTurn}; вызывать их можно лишь последовательно.
  */
 public final class CityRules {
@@ -132,10 +132,14 @@ public final class CityRules {
 
     /**
      * Ставит город без проверки правил основания — для готовых сценариев, где города уже
-     * расставлены автором. Территорию и рабочие клетки город получает как обычно.
+     * расставлены автором. Территорию и рабочие клетки город получает как обычно. Под городом
+     * сразу лежит дорога: она остаётся на клетке, даже если города не станет.
      */
     public static int place(World world, int player, int tile, int population, String name, boolean capital) {
         int city = world.addCity(tile, player, population, name, capital);
+        if (!WorkRules.has(world, tile, Job.ROAD)) {
+            world.setTileImprovements(tile, Job.ROAD.addTo(world.tileImprovements(tile)));
+        }
         if (capital) {
             BuildingRules.makeCapital(world, city);
         }
@@ -322,6 +326,14 @@ public final class CityRules {
      * щиты важнее торговли. Кому клетки не хватило, тот ничего не обрабатывает.
      */
     public static void assignWorkers(World world, int city) {
+        assignWorkers(world, city, FOOD_WEIGHT, SHIELDS_WEIGHT, COMMERCE_WEIGHT);
+    }
+
+    /**
+     * Та же расстановка с другими весами еды, щитов и торговли: так городом распоряжается тот, кому
+     * виднее, что городу сейчас нужно (ИИ, наместник). Веса не отрицательные.
+     */
+    public static void assignWorkers(World world, int city, int foodWeight, int shieldsWeight, int commerceWeight) {
         int[] area = new int[MAX_WORK_AREA];
         int count = workArea(world, world.cityTile(city), area);
         for (int i = 0; i < count; i++) {
@@ -337,7 +349,7 @@ public final class CityRules {
                 if (!canWork(world, city, tile) || world.tileWorker(tile) == city) {
                     continue;
                 }
-                int score = score(world, city, tile);
+                int score = score(world, city, tile, foodWeight, shieldsWeight, commerceWeight);
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;
@@ -352,9 +364,13 @@ public final class CityRules {
 
     /** Насколько клетка хороша для жителя этого города: урожай с прибавками построек, взвешенный. */
     private static int score(World world, int city, int tile) {
-        return FOOD_WEIGHT * (food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0))
-                + SHIELDS_WEIGHT * (shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1))
-                + COMMERCE_WEIGHT * (commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
+        return score(world, city, tile, FOOD_WEIGHT, SHIELDS_WEIGHT, COMMERCE_WEIGHT);
+    }
+
+    private static int score(World world, int city, int tile, int foodWeight, int shieldsWeight, int commerceWeight) {
+        return foodWeight * (food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0))
+                + shieldsWeight * (shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1))
+                + commerceWeight * (commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
     }
 
     /** Сколько жителей города сейчас обрабатывают клетки. */
@@ -720,17 +736,31 @@ public final class CityRules {
 
     /** Еда клетки за ход. Под городом — постоянная, рельеф и ресурс не важны. */
     public static int food(World world, int tile) {
+        return food(world, tile, world.tileImprovements(tile));
+    }
+
+    /**
+     * Еда клетки за ход, будь на ней такие улучшения (запись, как в {@link World#tileImprovements}).
+     * Этим, а не своей арифметикой, считает выгоду улучшения тот, кто решает, что строить рабочим:
+     * всё, что правила делают с урожаем клетки, попадает в расчёт само.
+     */
+    public static int food(World world, int tile, int improvements) {
         if (world.cityAt(tile) != World.NONE) {
             return world.rules().cityCenterFood();
         }
         WorldMap map = world.map();
         ResourceDef resource = map.resourceAt(tile);
         return yieldTerrain(map, tile).food() + (resource == null ? 0 : resource.food())
-                + (WorkRules.has(world, tile, Job.IRRIGATION) ? WorkRules.bonus(world, tile, Job.IRRIGATION) : 0);
+                + (Job.IRRIGATION.in(improvements) ? WorkRules.bonus(world, tile, Job.IRRIGATION) : 0);
     }
 
     /** Щиты клетки за ход. Под городом рельеф не важен, но ресурс и размер города прибавляют. */
     public static int shields(World world, int tile) {
+        return shields(world, tile, world.tileImprovements(tile));
+    }
+
+    /** Щиты клетки за ход, будь на ней такие улучшения; см. {@link #food(World, int, int)}. */
+    public static int shields(World world, int tile, int improvements) {
         WorldMap map = world.map();
         ResourceDef resource = map.resourceAt(tile);
         int bonus = resource == null ? 0 : resource.shields();
@@ -739,11 +769,16 @@ public final class CityRules {
             return world.rules().cityCenterShields() + sizeLevel(world, city) + bonus;
         }
         return yieldTerrain(map, tile).shields() + bonus
-                + (WorkRules.has(world, tile, Job.MINE) ? WorkRules.bonus(world, tile, Job.MINE) : 0);
+                + (Job.MINE.in(improvements) ? WorkRules.bonus(world, tile, Job.MINE) : 0);
     }
 
     /** Торговля клетки за ход. Река прибавляет; под столицей — не меньше столичной. */
     public static int commerce(World world, int tile) {
+        return commerce(world, tile, world.tileImprovements(tile));
+    }
+
+    /** Торговля клетки за ход, будь на ней такие улучшения; см. {@link #food(World, int, int)}. */
+    public static int commerce(World world, int tile, int improvements) {
         WorldMap map = world.map();
         GameRules rules = world.rules();
         ResourceDef resource = map.resourceAt(tile);
@@ -755,7 +790,7 @@ public final class CityRules {
             return world.isCapital(city) ? Math.max(regular, rules.capitalCommerce()) : regular;
         }
         return yieldTerrain(map, tile).commerce() + bonus
-                + (WorkRules.has(world, tile, Job.ROAD) ? WorkRules.bonus(world, tile, Job.ROAD) : 0);
+                + (Job.ROAD.in(improvements) ? WorkRules.bonus(world, tile, Job.ROAD) : 0);
     }
 
     // ---- Урожай города

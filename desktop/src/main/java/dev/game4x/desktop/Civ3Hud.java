@@ -36,16 +36,46 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_ROAD = 5;
     static final int COMMAND_MINE = 6;
     static final int COMMAND_IRRIGATE = 7;
-    /** Что умеет выбранный юнит сверх обычного: биты для {@code abilities}. */
+    static final int COMMAND_FORTIFY = 8;
+    static final int COMMAND_SENTRY = 9;
+    /** Идти к клетке: после команды игрок указывает цель на карте. */
+    static final int COMMAND_GOTO = 10;
+    static final int COMMAND_PILLAGE = 11;
+    static final int COMMAND_JOIN_CITY = 12;
+    static final int COMMAND_FORTRESS = 13;
+    /** Тянуть дорогу до клетки, которую игрок укажет на карте. */
+    static final int COMMAND_ROAD_TO = 14;
+    /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
     static final int CAN_MINE = 4;
     static final int CAN_IRRIGATE = 8;
+    static final int CAN_FORTRESS = 16;
+    static final int CAN_PILLAGE = 32;
+    static final int CAN_JOIN_CITY = 64;
+    static final int CAN_ROAD_TO = 128;
+    static final int CAN_SKIP = 256;
+    static final int CAN_WAIT = 512;
+    static final int CAN_FORTIFY = 1024;
+    static final int CAN_SENTRY = 2048;
+    static final int CAN_GOTO = 4096;
+    static final int CAN_DISBAND = 8192;
     /**
      * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
      * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
      */
-    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3}};
+    private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3},
+            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}};
+    /**
+     * Ряды кнопок: бит возможности и её команда, слева направо. Внизу обычные приказы, над ними
+     * умения юнита.
+     */
+    private static final int[][][] ROWS = {
+            {{CAN_SKIP, COMMAND_SKIP}, {CAN_WAIT, COMMAND_WAIT}, {CAN_FORTIFY, COMMAND_FORTIFY},
+                    {CAN_SENTRY, COMMAND_SENTRY}, {CAN_GOTO, COMMAND_GOTO}, {CAN_DISBAND, COMMAND_DISBAND}},
+            {{CAN_FOUND_CITY, COMMAND_FOUND_CITY}, {CAN_JOIN_CITY, COMMAND_JOIN_CITY}, {CAN_ROAD, COMMAND_ROAD},
+                    {CAN_ROAD_TO, COMMAND_ROAD_TO}, {CAN_MINE, COMMAND_MINE}, {CAN_IRRIGATE, COMMAND_IRRIGATE},
+                    {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_PILLAGE, COMMAND_PILLAGE}}};
 
     /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
     static final int MENU_NONE = -1;
@@ -200,29 +230,28 @@ final class Civ3Hud implements Disposable {
         return (screenWidth - total) / 2f + slot * (BUTTON + BUTTON_GAP);
     }
 
-    /** Команды, доступные сейчас, по порядку слева направо. */
-    private static int[] commands(boolean unitSelected, int abilities) {
+    /**
+     * Команды, доступные сейчас: два ряда, как в оригинале, — внизу обычные приказы, над ними умения
+     * юнита. Того, что юнит сейчас сделать не может, в ряду нет.
+     *
+     * @param row 0 — нижний ряд, 1 — верхний
+     */
+    private static int[] commands(boolean unitSelected, int abilities, int row) {
         if (!unitSelected) {
             return new int[0];
         }
-        int[] shown = new int[7];
+        int[] shown = new int[ROWS[row].length];
         int count = 0;
-        if ((abilities & CAN_FOUND_CITY) != 0) {
-            shown[count++] = COMMAND_FOUND_CITY;
+        for (int[] command : ROWS[row]) {
+            if ((abilities & command[0]) != 0) {
+                shown[count++] = command[1];
+            }
         }
-        if ((abilities & CAN_ROAD) != 0) {
-            shown[count++] = COMMAND_ROAD;
-        }
-        if ((abilities & CAN_MINE) != 0) {
-            shown[count++] = COMMAND_MINE;
-        }
-        if ((abilities & CAN_IRRIGATE) != 0) {
-            shown[count++] = COMMAND_IRRIGATE;
-        }
-        shown[count++] = COMMAND_SKIP;
-        shown[count++] = COMMAND_WAIT;
-        shown[count++] = COMMAND_DISBAND;
         return java.util.Arrays.copyOf(shown, count);
+    }
+
+    private static float rowBottom(int row) {
+        return BUTTONS_BOTTOM + row * (BUTTON + BUTTON_GAP);
     }
 
     /** Кнопка меню под точкой экрана или {@link #MENU_NONE}; {@code left} — левый край первой кнопки. */
@@ -258,11 +287,13 @@ final class Civ3Hud implements Disposable {
         if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H - 4 && y < RIGHT_H - 4) {
             return COMMAND_END_TURN;
         }
-        int[] shown = commands(unitSelected, abilities);
-        for (int slot = 0; slot < shown.length; slot++) {
-            float left = commandLeft(slot, shown.length, screenWidth);
-            if (x >= left && x < left + BUTTON && y >= BUTTONS_BOTTOM && y < BUTTONS_BOTTOM + BUTTON) {
-                return shown[slot];
+        for (int row = 0; row < 2; row++) {
+            int[] shown = commands(unitSelected, abilities, row);
+            for (int slot = 0; slot < shown.length; slot++) {
+                float left = commandLeft(slot, shown.length, screenWidth);
+                if (x >= left && x < left + BUTTON && y >= rowBottom(row) && y < rowBottom(row) + BUTTON) {
+                    return shown[slot];
+                }
             }
         }
         return NO_COMMAND;
@@ -291,8 +322,15 @@ final class Civ3Hud implements Disposable {
 
     private static String commandName(int command, boolean russian) {
         return switch (command) {
-            case COMMAND_SKIP -> russian ? "Пропустить ход (S)" : "Skip turn (S)";
-            case COMMAND_WAIT -> russian ? "Подождать: следующий юнит (Пробел)" : "Wait: next unit (Space)";
+            case COMMAND_SKIP -> "Hold: skip the turn (Space)";
+            case COMMAND_WAIT -> "Wait: next unit (W)";
+            case COMMAND_FORTIFY -> "Fortify (F)";
+            case COMMAND_SENTRY -> "Sentry (Y)";
+            case COMMAND_GOTO -> "Go to (G)";
+            case COMMAND_PILLAGE -> "Pillage (P)";
+            case COMMAND_JOIN_CITY -> "Join city (J)";
+            case COMMAND_FORTRESS -> "Build fortress (Ctrl+F)";
+            case COMMAND_ROAD_TO -> "Build road to (Ctrl+R)";
             case COMMAND_DISBAND -> russian ? "Распустить (D)" : "Disband (D)";
             case COMMAND_FOUND_CITY -> russian ? "Основать город (B)" : "Found city (B)";
             case COMMAND_END_TURN -> russian ? "Конец хода (Enter)" : "End turn (Enter)";
@@ -339,20 +377,22 @@ final class Civ3Hud implements Disposable {
             font.setColor(INK);
             font.draw(batch, lines[i], rightX + 54, RIGHT_H - 26 - i * 19, RIGHT_W - 88, Align.left, false);
         }
-        int[] shown = commands(unitSelected, abilities);
-        for (int slot = 0; slot < shown.length; slot++) {
-            int[] cell = COMMAND_CELL[shown[slot]];
-            // Как в оригинале, у кнопки три листа: обычный, под курсором и нажатый.
-            boolean over = hover == shown[slot];
-            Texture sheet = over && pressed == shown[slot] && buttonsPressed.isPresent() ? buttonsPressed.get()
-                    : over && buttonsHover.isPresent() ? buttonsHover.get() : buttons.get();
-            batch.draw(sheet, commandLeft(slot, shown.length, screenWidth), BUTTONS_BOTTOM, BUTTON, BUTTON,
-                    cell[0] * BUTTON, cell[1] * BUTTON, BUTTON, BUTTON, false, false);
+        for (int row = 0; row < 2; row++) {
+            int[] shown = commands(unitSelected, abilities, row);
+            for (int slot = 0; slot < shown.length; slot++) {
+                int[] cell = COMMAND_CELL[shown[slot]];
+                // Как в оригинале, у кнопки три листа: обычный, под курсором и нажатый.
+                boolean over = hover == shown[slot];
+                Texture sheet = over && pressed == shown[slot] && buttonsPressed.isPresent() ? buttonsPressed.get()
+                        : over && buttonsHover.isPresent() ? buttonsHover.get() : buttons.get();
+                batch.draw(sheet, commandLeft(slot, shown.length, screenWidth), rowBottom(row), BUTTON, BUTTON,
+                        cell[0] * BUTTON, cell[1] * BUTTON, BUTTON, BUTTON, false, false);
+            }
         }
         if (hover != NO_COMMAND) {
-            // Подсказка к кнопке под курсором: белым с тенью над рядом кнопок.
+            // Подсказка к кнопке под курсором: белым с тенью над рядами кнопок.
             String name = commandName(hover, russian);
-            float y = BUTTONS_BOTTOM + BUTTON + 24;
+            float y = rowBottom(1) + BUTTON + 24;
             font.setColor(Color.BLACK);
             font.draw(batch, name, 1, y - 1, screenWidth, Align.center, false);
             font.setColor(Color.WHITE);

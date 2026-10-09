@@ -15,7 +15,9 @@ import java.util.List;
 
 /**
  * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
- * территория, постройки, юниты, игроки с казной и технологиями, номер хода. Дипломатии пока нет.
+ * территория, постройки, юниты, игроки с казной и технологиями, лагеря варваров, номер хода.
+ * Дипломатии пока нет. Варвары владеют юнитами под номером {@link #barbarianPlayer()} — следующим
+ * за последним игроком.
  *
  * <p>Всё — параллельные массивы. Города нумеруются с нуля в порядке основания; данные города
  * лежат по его номеру. Данные клетки (чья территория, какой город на ней стоит и какой её
@@ -30,7 +32,12 @@ public final class World {
 
     /** «Никто» в массивах клеток: ничья территория, нет города. */
     public static final int NONE = -1;
-    private static final int MAX_PLAYERS = 127;
+    /** Лагерь восстал: орда уже в нём и выступит в ближайший ход варваров. */
+    public static final int CAMP_RISEN = -1;
+    /** Тип линии варваров ещё ни разу не сверялся: отличается и от типа, и от {@link #NONE}. */
+    public static final int NOT_SEEN = -2;
+    /** Игроков не больше стольких: владелец хранится байтом, и ещё один номер занят варварами. */
+    private static final int MAX_PLAYERS = 126;
     private static final int MAX_CITIES = Short.MAX_VALUE;
 
     private final WorldMap map;
@@ -69,8 +76,8 @@ public final class World {
     private final short[] tileCity;
     /** Город, жители которого обрабатывают клетку, или {@link #NONE}. */
     private final short[] tileWorker;
-    /** Улучшения клетки: маска из {@code Job.bit()} — дорога, шахта, орошение. */
-    private final byte[] tileImprovements;
+    /** Улучшения клетки: 16 бит, разбитых на поля, см. {@code Job}; ноль — улучшений нет. */
+    private final short[] tileImprovements;
     /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
     private final byte[] tileJob;
     /** Сколько работы в «базовых ходах рабочего» уже вложено в работу на клетке. */
@@ -126,11 +133,32 @@ public final class World {
     private byte[] unitJob = new byte[16];
     /** Сколько мелких очков движения осталось у юнита в этом ходу, см. {@link #moveScale()}. */
     private short[] unitMoves = new short[16];
+    /** Постоянный приказ юнита: номер {@code UnitOrder}; ноль — приказа нет. */
+    private byte[] unitOrder = new byte[16];
+    /** Работа приказа «тянуть до клетки»: номер {@code Job} плюс один; у прочих приказов ноль. */
+    private byte[] unitOrderJob = new byte[16];
+    /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
+    private int[] unitGoal = new int[16];
     /** Следующий юнит на той же клетке или {@link #NONE}. */
     private int[] unitNext = new int[16];
     /** Свободные номера юнитов: стек. */
     private int[] freeUnits = new int[16];
     private int freeUnitCount;
+
+    /** Типы, с которых начинаются линии юнитов варваров: номера в {@link #unitTypes} или {@link #NONE}. */
+    private final short barbarianBasicType;
+    private final short barbarianAdvancedType;
+    /** Лагеря варваров: клетка по номеру лагеря. Номера идут подряд; место убранного занимает последний. */
+    private int campCount;
+    private int[] campTile = new int[8];
+    /** Сколько ходов лагерь уже копит на следующего юнита. */
+    private short[] campStock = new short[8];
+    /** Восстание лагеря: ходов до него, ноль — не ждёт, {@link #CAMP_RISEN} — поднялся и ещё не выступил. */
+    private byte[] campUprising = new byte[8];
+    /** Какими типами варвары воевали на прошлом ходу, по линиям; {@link #NOT_SEEN} — ещё не смотрели. */
+    private final short[] barbarianSeenType = {NOT_SEEN, NOT_SEEN};
+    /** Стоит ли на клетке лагерь: бит на клетку. */
+    private final long[] campTiles;
 
     public World(WorldMap map, GameRules rules, int playerCount) {
         this(map, rules, List.of(), playerCount);
@@ -169,17 +197,21 @@ public final class World {
         this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
         this.techs = List.copyOf(techs);
-        this.playerCiv = players.toArray(new CivDef[0]);
-        this.playerGold = new int[playerCount];
-        this.playerScienceRate = new byte[playerCount];
+        // Данные игроков — с запасом на варваров: их номер идёт сразу за последним игроком.
+        int owners = playerCount + 1;
+        this.playerCiv = Arrays.copyOf(players.toArray(new CivDef[0]), owners);
+        this.playerGold = new int[owners];
+        this.playerScienceRate = new byte[owners];
         Arrays.fill(playerScienceRate, (byte) rules.scienceRatePercent());
-        this.playerLuxuryRate = new byte[playerCount];
-        this.playerResearch = new short[playerCount];
+        this.playerLuxuryRate = new byte[owners];
+        this.playerResearch = new short[owners];
         Arrays.fill(playerResearch, (short) NONE);
-        this.playerBeakers = new int[playerCount];
-        this.playerResearchTurns = new short[playerCount];
-        this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size()));
-        this.playerCitiesFounded = new short[playerCount];
+        this.playerBeakers = new int[owners];
+        this.playerResearchTurns = new short[owners];
+        this.playerTechs = Bits.create(Math.max(1, owners * techs.size()));
+        this.playerCitiesFounded = new short[owners];
+        this.barbarianBasicType = (short) unitTypeIndex(unitTypes, rules.barbarians().basicUnit());
+        this.barbarianAdvancedType = (short) unitTypeIndex(unitTypes, rules.barbarians().advancedUnit());
         this.unitTypeTech = new short[unitTypes.size()];
         this.unitTypeUpgrade = new short[unitTypes.size()];
         for (int type = 0; type < unitTypes.size(); type++) {
@@ -210,7 +242,7 @@ public final class World {
         Arrays.fill(tileBorderCity, (short) NONE);
         Arrays.fill(tileCity, (short) NONE);
         Arrays.fill(tileWorker, (short) NONE);
-        this.tileImprovements = new byte[tiles];
+        this.tileImprovements = new short[tiles];
         this.tileJob = new byte[tiles];
         this.tileJobProgress = new short[tiles];
         this.freshWater = Bits.create(tiles);
@@ -223,6 +255,7 @@ public final class World {
         }
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
+        this.campTiles = Bits.create(tiles);
 
         if (buildings.size() > Short.MAX_VALUE) {
             throw new IllegalArgumentException("Too many buildings");
@@ -276,6 +309,15 @@ public final class World {
         }
         this.cityBuildings = Bits.create(Math.max(1, cityTile.length * count));
         Arrays.fill(cityConstruction, (short) NONE);
+    }
+
+    private static int unitTypeIndex(List<UnitDef> unitTypes, String id) {
+        for (int type = 0; id != null && type < unitTypes.size(); type++) {
+            if (unitTypes.get(type).id().equals(id)) {
+                return type;
+            }
+        }
+        return NONE;
     }
 
     /** Какой урожай клетки меняет параметр: 0 — еду, 1 — щиты, 2 — торговлю; -1 — не урожай клетки. */
@@ -392,8 +434,127 @@ public final class World {
         return rules;
     }
 
+    /** Число игроков партии; варвары в него не входят. */
     public int playerCount() {
         return playerCount;
+    }
+
+    // ---- Варвары
+
+    /**
+     * Номер, под которым юнитами владеют варвары: следующий за последним игроком. Он есть всегда,
+     * даже если варваров в правилах нет; перебор {@code player < playerCount()} его не задевает.
+     */
+    public int barbarianPlayer() {
+        return playerCount;
+    }
+
+    /** Тип, с которого начинается пешая линия варваров: номер в {@link #unitTypes()} или {@link #NONE}. */
+    public int barbarianBasicType() {
+        return barbarianBasicType;
+    }
+
+    /** Тип, с которого начинается вторая линия варваров, или {@link #NONE}. */
+    public int barbarianAdvancedType() {
+        return barbarianAdvancedType;
+    }
+
+    public int campCount() {
+        return campCount;
+    }
+
+    /** Клетка лагеря. Номер лагеря непостоянен: после {@link #removeCamp} его может занять другой. */
+    public int campTile(int camp) {
+        return campTile[camp];
+    }
+
+    /** Номер лагеря на клетке или {@link #NONE}. */
+    public int campAt(int tile) {
+        if (!Bits.get(campTiles, tile)) {
+            return NONE;
+        }
+        int camp = 0;
+        while (campTile[camp] != tile) {
+            camp++;
+        }
+        return camp;
+    }
+
+    /**
+     * Заводит лагерь без проверки правил и без юнитов.
+     *
+     * @return номер нового лагеря
+     */
+    public int addCamp(int tile) {
+        if (Bits.get(campTiles, tile)) {
+            throw new IllegalStateException("Tile " + map.grid().posAt(tile) + " already has a camp");
+        }
+        if (campCount == campTile.length) {
+            campTile = Arrays.copyOf(campTile, campCount * 2);
+            campStock = Arrays.copyOf(campStock, campCount * 2);
+            campUprising = Arrays.copyOf(campUprising, campCount * 2);
+        }
+        Bits.set(campTiles, tile);
+        campTile[campCount] = tile;
+        campStock[campCount] = 0;
+        campUprising[campCount] = 0;
+        return campCount++;
+    }
+
+    /** Убирает лагерь; его номер достаётся последнему из оставшихся. */
+    public void removeCamp(int camp) {
+        Bits.clear(campTiles, campTile[camp]);
+        campCount--;
+        campTile[camp] = campTile[campCount];
+        campStock[camp] = campStock[campCount];
+        campUprising[camp] = campUprising[campCount];
+    }
+
+    /** Сколько ходов лагерь уже копит на следующего юнита. */
+    public int campStock(int camp) {
+        return campStock[camp];
+    }
+
+    public void setCampStock(int camp, int turns) {
+        campStock[camp] = (short) turns;
+    }
+
+    /** Восстание лагеря: ходов до него; ноль — не ждёт; {@link #CAMP_RISEN} — поднялся и ещё не выступил. */
+    public int campUprising(int camp) {
+        return campUprising[camp];
+    }
+
+    public void setCampUprising(int camp, int turns) {
+        campUprising[camp] = (byte) turns;
+    }
+
+    /**
+     * Каким типом варвары воевали на прошлом ходу: по смене типа видно, что они получили новый.
+     *
+     * @param line 0 — пешая линия, 1 — вторая
+     * @return номер типа, {@link #NONE} — линии пока нет, {@link #NOT_SEEN} — ещё не сверялись
+     */
+    public int barbarianSeenType(int line) {
+        return barbarianSeenType[line];
+    }
+
+    public void setBarbarianSeenType(int line, int type) {
+        barbarianSeenType[line] = (short) type;
+    }
+
+    /** Жив ли игрок: есть ли у него хотя бы город или юнит. Обходит все юниты — не для частых вызовов. */
+    public boolean playerAlive(int player) {
+        for (int city = 0; city < cityCount; city++) {
+            if (cityOwner[city] == player) {
+                return true;
+            }
+        }
+        for (int unit = 0; unit < unitSlots; unit++) {
+            if (unitType[unit] != NONE && unitOwner[unit] == player) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- Игроки и технологии
@@ -520,13 +681,17 @@ public final class World {
         return tileWorker[tile];
     }
 
-    /** Улучшения клетки: маска из {@code Job.bit()}. */
+    /**
+     * Улучшения клетки: запись в 16 бит, разбитая на поля, см. {@code Job}. Есть ли на клетке
+     * улучшение — {@code job.in(запись)}.
+     */
     public int tileImprovements(int tile) {
-        return tileImprovements[tile];
+        return tileImprovements[tile] & 0xFFFF;
     }
 
-    public void setTileImprovements(int tile, int mask) {
-        tileImprovements[tile] = (byte) mask;
+    /** @param improvements запись улучшений, собранная из {@code Job.code()} и {@code Job.addTo} */
+    public void setTileImprovements(int tile, int improvements) {
+        tileImprovements[tile] = (short) improvements;
     }
 
     /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
@@ -683,6 +848,34 @@ public final class World {
         unitJob[unit] = (byte) job;
     }
 
+    /** Постоянный приказ юнита: номер {@code UnitOrder}; ноль — приказа нет. */
+    public int unitOrder(int unit) {
+        return unitOrder[unit];
+    }
+
+    /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
+    public int unitGoal(int unit) {
+        return unitGoal[unit];
+    }
+
+    /** Работа приказа «тянуть до клетки»: номер {@code Job} плюс один; у прочих приказов ноль. */
+    public int unitOrderJob(int unit) {
+        return unitOrderJob[unit];
+    }
+
+    /**
+     * Записывает приказ юнита без проверки правил.
+     *
+     * @param order номер {@code UnitOrder}
+     * @param goal  клетка-цель или {@link #NONE}
+     * @param job   работа, которую юнит тянет до цели: номер {@code Job} плюс один, или ноль
+     */
+    public void setUnitOrder(int unit, int order, int goal, int job) {
+        unitOrder[unit] = (byte) order;
+        unitGoal[unit] = goal;
+        unitOrderJob[unit] = (byte) job;
+    }
+
     /**
      * Сколько очков движения осталось у юнита в этом ходу — в мелких очках: одно очко из описания
      * юнита равно {@link #moveScale()} мелким.
@@ -710,7 +903,7 @@ public final class World {
         if (type < 0 || type >= unitTypes.size()) {
             throw new IllegalArgumentException("Unknown unit type " + type);
         }
-        if (owner < 0 || owner >= playerCount) {
+        if (owner < 0 || owner > playerCount) {
             throw new IllegalArgumentException("Unknown player " + owner);
         }
         int unit;
@@ -726,6 +919,9 @@ public final class World {
                 unitLevel = Arrays.copyOf(unitLevel, size);
                 unitJob = Arrays.copyOf(unitJob, size);
                 unitMoves = Arrays.copyOf(unitMoves, size);
+                unitOrder = Arrays.copyOf(unitOrder, size);
+                unitOrderJob = Arrays.copyOf(unitOrderJob, size);
+                unitGoal = Arrays.copyOf(unitGoal, size);
                 unitNext = Arrays.copyOf(unitNext, size);
             }
             unit = unitSlots++;
@@ -737,6 +933,9 @@ public final class World {
         unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
         unitMoves[unit] = (short) (def.moves() * moveScale());
         unitJob[unit] = 0;
+        unitOrder[unit] = 0;
+        unitOrderJob[unit] = 0;
+        unitGoal[unit] = NONE;
         link(unit, tile);
         return unit;
     }
@@ -810,7 +1009,7 @@ public final class World {
      * @return номер нового города
      */
     public int addCity(int tile, int owner, int population, String name, boolean capital) {
-        if (owner < 0 || owner >= playerCount) {
+        if (owner < 0 || owner > playerCount) {
             throw new IllegalArgumentException("Unknown player " + owner);
         }
         if (tileCity[tile] != NONE) {

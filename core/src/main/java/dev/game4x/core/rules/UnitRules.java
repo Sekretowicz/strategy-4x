@@ -2,6 +2,8 @@ package dev.game4x.core.rules;
 
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.world.World;
@@ -12,8 +14,12 @@ import dev.game4x.core.world.WorldMap;
  * происходит в конце хода. На клетку с чужими юнитами зайти нельзя — на неё нападают
  * ({@link CombatRules}); чужой город без защитников сухопутный боевой юнит занимает, просто войдя.
  *
+ * <p>Постоянные приказы ({@link UnitOrder}) юнит выполняет сам: укрепившийся и часовой стоят,
+ * идущий к цели ({@link #goTo}) и тянущий дорогу ({@link #route}) продолжают путь в начале каждого
+ * хода. Шаг, нападение и новая команда прежний приказ отменяют.
+ *
  * <p>Проверки — чистые функции от состояния мира; мир меняют {@link #move}, {@link #moveToward},
- * {@link #foundCity} и {@link #endTurn}, вызывать их можно только последовательно.
+ * команды юнита и {@link #endTurn}, вызывать их можно только последовательно.
  */
 public final class UnitRules {
 
@@ -30,6 +36,33 @@ public final class UnitRules {
      * требование.
      */
     public static final String TAG_BUILDABLE = "buildable";
+    /** Юнит умеет разорять улучшения клетки, на которой стоит. */
+    public static final String TAG_PILLAGE = "pillage";
+    /** Юнит умеет влиться в свой город жителями (сколько — его цена в жителях). */
+    public static final String TAG_JOINS_CITY = "joins_city";
+
+    /** Почему юнит не может разорить клетку; {@link #OK} — может. */
+    public enum Pillage {
+        OK,
+        NO_UNIT,
+        /** Юнит этого не умеет. */
+        CANNOT,
+        /** На клетке нечего разорять: улучшений нет или здесь город. */
+        NOTHING,
+        NO_MOVES
+    }
+
+    /** Почему юнит не может влиться в город; {@link #OK} — может. */
+    public enum Join {
+        OK,
+        NO_UNIT,
+        /** Юнит этого не умеет. */
+        CANNOT,
+        /** Юнит стоит не в своём городе. */
+        NO_CITY,
+        /** Город больше не вместит: нужен акведук или больница. */
+        FULL
+    }
 
     /** Почему юнит не может сделать шаг; {@link #OK} — может. */
     public enum Move {
@@ -78,12 +111,13 @@ public final class UnitRules {
 
     /**
      * Может ли юнит занять город на клетке: город чужой, юнитов в нём нет, а сам юнит —
-     * сухопутный и умеет нападать.
+     * сухопутный и умеет нападать. Варвары городов не занимают.
      */
     public static boolean canCapture(World world, int unit, int tile) {
         int city = world.cityAt(tile);
         UnitDef def = world.unitDef(unit);
         return city != World.NONE && world.cityOwner(city) != world.unitOwner(unit)
+                && world.unitOwner(unit) != world.barbarianPlayer()
                 && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
                 && !def.tags().contains(TAG_SEA) && !def.tags().contains(TAG_AIR);
     }
@@ -105,7 +139,7 @@ public final class UnitRules {
     /**
      * Шаг на соседнюю клетку. Стоит столько очков движения, сколько стоит вход на клетку; если
      * очков осталось меньше, шаг всё равно делается и забирает остаток — как в Civ3. Шаг в чужой
-     * город без защитников занимает его.
+     * город без защитников занимает его, шаг в лагерь варваров без защитников — разоряет лагерь.
      *
      * @return {@link Move#OK}, если юнит шагнул; иначе причина отказа, и ничего не меняется
      */
@@ -118,10 +152,236 @@ public final class UnitRules {
             int cost = stepCost(world, unit, world.unitTile(unit), tile);
             world.setUnitTile(unit, tile);
             world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
-            // Ушёл с клетки — работу на ней бросил.
+            BarbarianRules.disperse(world, unit);
+            // Ушёл с клетки — работу на ней бросил; укрепившийся и часовой, сойдя с места, уже не они.
             world.setUnitJob(unit, 0);
+            int order = world.unitOrder(unit);
+            if (order == UnitOrder.FORTIFY.ordinal() || order == UnitOrder.SENTRY.ordinal()) {
+                wake(world, unit);
+            }
         }
         return verdict;
+    }
+
+    // ---- Постоянные приказы
+
+    /** Отменяет приказ юнита: игрок снова распоряжается им сам. Работу на клетке юнит не бросает. */
+    public static void wake(World world, int unit) {
+        if (world.unitExists(unit)) {
+            world.setUnitOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);
+        }
+    }
+
+    /**
+     * Юнит укрепляется на своей клетке: стоит, пока его не разбудят, и получает прибавку к защите
+     * ({@code GameRules.fortifyDefensePercent}). Работу, если был ею занят, бросает.
+     *
+     * @return {@code false}, если такого юнита нет
+     */
+    public static boolean fortify(World world, int unit) {
+        return stand(world, unit, UnitOrder.FORTIFY);
+    }
+
+    /**
+     * Юнит становится часовым: стоит без прибавки к защите, пока рядом не окажется чужой юнит —
+     * тогда приказ снимается сам, и юнит снова ждёт игрока.
+     *
+     * @return {@code false}, если такого юнита нет
+     */
+    public static boolean sentry(World world, int unit) {
+        return stand(world, unit, UnitOrder.SENTRY);
+    }
+
+    private static boolean stand(World world, int unit, UnitOrder order) {
+        if (!world.unitExists(unit)) {
+            return false;
+        }
+        world.setUnitJob(unit, 0);
+        world.setUnitOrder(unit, order.ordinal(), World.NONE, 0);
+        return true;
+    }
+
+    /**
+     * Приказ идти к клетке: юнит идёт кратчайшим путём, сколько хватает хода, и продолжает в начале
+     * следующих ходов, пока не дойдёт. На врага по этому приказу не нападает.
+     *
+     * @return сколько шагов сделано сразу; приказ остаётся, пока юнит не дошёл и путь есть
+     */
+    public static int goTo(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (!world.unitExists(unit)) {
+            return 0;
+        }
+        world.setUnitOrder(unit, UnitOrder.GO_TO.ordinal(), goal, 0);
+        return advance(world, unit, pathfinder, scratch);
+    }
+
+    /**
+     * Приказ тянуть улучшение до клетки (дорогу — «Road to»): юнит идёт к цели кратчайшим путём и
+     * на каждой клетке пути, начиная со своей, делает работу, если её там ещё нет и сделать её можно.
+     * Клетки, где работа не нужна или невозможна (город, вода), он просто проходит.
+     *
+     * @return может ли юнит эту работу вообще ({@link WorkRules.Work#OK}); иначе причина отказа, и приказ не отдан
+     */
+    public static WorkRules.Work route(World world, int unit, int goal, Job job, Pathfinder pathfinder,
+                                       Pathfinder.Scratch scratch) {
+        if (!world.unitExists(unit)) {
+            return WorkRules.Work.NO_UNIT;
+        }
+        WorkRules.Work able = WorkRules.able(world, unit, job);
+        if (able != WorkRules.Work.OK) {
+            return able;
+        }
+        world.setUnitOrder(unit, UnitOrder.ROUTE.ordinal(), goal, job.stored());
+        advance(world, unit, pathfinder, scratch);
+        return WorkRules.Work.OK;
+    }
+
+    /**
+     * Юнит делает то, что в этом ходу велит его приказ идти или тянуть улучшение. Приказ снимается,
+     * когда выполнен или стал невыполним (пути нет, работу делать нельзя).
+     *
+     * @return сколько шагов сделано
+     */
+    public static int advance(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (!world.unitExists(unit)) {
+            return 0;
+        }
+        int order = world.unitOrder(unit);
+        int goal = world.unitGoal(unit);
+        if (order == UnitOrder.GO_TO.ordinal()) {
+            int steps = moveToward(world, unit, goal, pathfinder, scratch);
+            // Дошёл — приказ выполнен; не сделал ни шага, хотя ход есть, — пути нет.
+            if (world.unitTile(unit) == goal || steps == 0 && world.unitMoves(unit) > 0) {
+                wake(world, unit);
+            }
+            return steps;
+        }
+        if (order != UnitOrder.ROUTE.ordinal()) {
+            return 0;
+        }
+        Job job = Job.of(world.unitOrderJob(unit));
+        int steps = 0;
+        while (world.unitJob(unit) == 0) {
+            WorkRules.Work verdict = job == null ? WorkRules.Work.CANNOT : WorkRules.canWork(world, unit, job);
+            if (verdict == WorkRules.Work.OK) {
+                WorkRules.start(world, unit, job);
+                break;
+            }
+            if (verdict == WorkRules.Work.NO_MOVES) {
+                break;
+            }
+            if (verdict == WorkRules.Work.CANNOT || verdict == WorkRules.Work.NO_TECH) {
+                wake(world, unit);
+                break;
+            }
+            // Здесь работа уже сделана или невозможна: идём дальше.
+            if (world.unitTile(unit) == goal) {
+                wake(world, unit);
+                break;
+            }
+            int[] path = path(world, unit, goal, pathfinder, scratch);
+            if (path.length < 2 || move(world, unit, path[1]) != Move.OK) {
+                if (world.unitMoves(unit) > 0) {
+                    wake(world, unit);
+                }
+                break;
+            }
+            steps++;
+        }
+        return steps;
+    }
+
+    /**
+     * На каком ходу, считая нынешний первым, юнит дойдёт до конца пути.
+     *
+     * @param path путь от клетки юнита, как его выдаёт {@link #path}
+     * @return 1 — дойдёт в этом ходу; 0 — путь пуст
+     */
+    public static int turnsToReach(World world, int unit, int[] path) {
+        if (path.length == 0) {
+            return 0;
+        }
+        int full = world.unitDef(unit).moves() * world.moveScale();
+        int moves = world.unitMoves(unit);
+        int turns = 1;
+        for (int i = 1; i < path.length; i++) {
+            if (moves <= 0) {
+                turns++;
+                moves = full;
+            }
+            moves -= stepCost(world, unit, path[i - 1], path[i]);
+        }
+        return turns;
+    }
+
+    // ---- Разовые команды
+
+    /** Может ли юнит разорить клетку, на которой стоит. */
+    public static Pillage canPillage(World world, int unit) {
+        if (!world.unitExists(unit)) {
+            return Pillage.NO_UNIT;
+        }
+        if (!world.unitDef(unit).tags().contains(TAG_PILLAGE)) {
+            return Pillage.CANNOT;
+        }
+        int tile = world.unitTile(unit);
+        if (world.tileImprovements(tile) == 0 || world.cityAt(tile) != World.NONE) {
+            return Pillage.NOTHING;
+        }
+        return world.unitMoves(unit) <= 0 ? Pillage.NO_MOVES : Pillage.OK;
+    }
+
+    /**
+     * Юнит разоряет клетку, на которой стоит: за раз пропадает одно улучшение — сначала сооружение
+     * (крепость), потом возделанное поле (шахта, орошение), последней дорога. Стоит одно очко движения.
+     *
+     * @return {@link Pillage#OK} или причина отказа; при отказе ничего не меняется
+     */
+    public static Pillage pillage(World world, int unit) {
+        Pillage verdict = canPillage(world, unit);
+        if (verdict != Pillage.OK) {
+            return verdict;
+        }
+        int tile = world.unitTile(unit);
+        world.setTileImprovements(tile, Job.pillaged(world.tileImprovements(tile)));
+        world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+        wake(world, unit);
+        return Pillage.OK;
+    }
+
+    /** Может ли юнит влиться в город, в котором стоит. */
+    public static Join canJoinCity(World world, int unit) {
+        if (!world.unitExists(unit)) {
+            return Join.NO_UNIT;
+        }
+        UnitDef def = world.unitDef(unit);
+        if (!def.tags().contains(TAG_JOINS_CITY) || def.populationCost() <= 0) {
+            return Join.CANNOT;
+        }
+        int city = world.cityAt(world.unitTile(unit));
+        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+            return Join.NO_CITY;
+        }
+        return world.cityPopulation(city) + def.populationCost() > BuildingRules.maxPopulation(world, city)
+                ? Join.FULL : Join.OK;
+    }
+
+    /**
+     * Юнит вливается в свой город: город прибавляет столько жителей, сколько юнит стоил, новые
+     * жители расставляются по клеткам, юнит исчезает.
+     *
+     * @return {@link Join#OK} или причина отказа; при отказе ничего не меняется
+     */
+    public static Join joinCity(World world, int unit) {
+        Join verdict = canJoinCity(world, unit);
+        if (verdict != Join.OK) {
+            return verdict;
+        }
+        int city = world.cityAt(world.unitTile(unit));
+        world.setCityPopulation(city, world.cityPopulation(city) + world.unitDef(unit).populationCost());
+        world.removeUnit(unit);
+        CityRules.assignWorkers(world, city);
+        return Join.OK;
     }
 
     /** Сколько мелких очков движения стоит юниту шаг с клетки, где он стоит, на соседнюю. */
@@ -132,7 +392,8 @@ public final class UnitRules {
     /**
      * Сколько мелких очков движения ({@link World#moveScale()} в одном обычном) стоит юниту шаг
      * с клетки на соседнюю. Летающим и кораблям рельеф не важен. Сухопутному шаг по дороге — когда
-     * дорога или город есть на обеих клетках — стоит одно мелкое очко, каким бы ни был рельеф.
+     * дорога есть на обеих клетках (под городом она есть всегда) — стоит одно мелкое очко, каким бы
+     * ни был рельеф.
      */
     public static int stepCost(World world, int unit, int from, int tile) {
         UnitDef def = world.unitDef(unit);
@@ -140,15 +401,10 @@ public final class UnitRules {
         if (def.tags().contains(TAG_AIR) || def.tags().contains(TAG_SEA)) {
             return scale;
         }
-        if (scale > 1 && hasRoad(world, from) && hasRoad(world, tile)) {
+        if (scale > 1 && WorkRules.has(world, from, Job.ROAD) && WorkRules.has(world, tile, Job.ROAD)) {
             return 1;
         }
         return world.map().moveCost(tile) * scale;
-    }
-
-    /** Клетка с дорогой; город — тоже дорога. */
-    private static boolean hasRoad(World world, int tile) {
-        return WorkRules.has(world, tile, Job.ROAD) || world.cityAt(tile) != World.NONE;
     }
 
     /**
@@ -230,6 +486,16 @@ public final class UnitRules {
      * очки движения на следующий ход. Пока все игроки ходят одновременно, отдельных очередей нет.
      */
     public static void endTurn(World world) {
+        Pathfinder pathfinder = new Pathfinder(world.map().grid());
+        endTurn(world, pathfinder, pathfinder.newScratch());
+    }
+
+    /**
+     * Тот же конец хода с готовым поиском пути. После того как юниты получили очки движения, те,
+     * у кого есть приказ идти или тянуть улучшение, продолжают его — по порядку номеров; часовые,
+     * рядом с которыми оказался чужой юнит, просыпаются.
+     */
+    public static void endTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         for (int city = 0; city < world.cityCount(); city++) {
             CityRules.endTurn(world, city);
         }
@@ -250,11 +516,37 @@ public final class UnitRules {
             }
         }
         world.advanceTurn();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit)) {
+                advance(world, unit, pathfinder, scratch);
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.SENTRY.ordinal()
+                    && enemyNear(world, unit)) {
+                wake(world, unit);
+            }
+        }
+    }
+
+    /** Стоит ли на соседней клетке чужой юнит. */
+    private static boolean enemyNear(World world, int unit) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int tile = world.unitTile(unit);
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && CombatRules.hasEnemy(world, world.unitOwner(unit), next)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * Следующий после данного юнит игрока, которому в этом ходу ещё есть чем ходить и который
-     * не занят работой.
+     * не занят ни работой, ни постоянным приказом.
      *
      * @param after юнит, с которого начинать перебор, или {@link World#NONE}
      * @return номер юнита или {@link World#NONE}, если все уже сходили
@@ -264,7 +556,7 @@ public final class UnitRules {
         for (int i = 1; i <= slots; i++) {
             int unit = Math.floorMod(after + i, Math.max(1, slots));
             if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitMoves(unit) > 0
-                    && world.unitJob(unit) == 0) {
+                    && world.unitJob(unit) == 0 && world.unitOrder(unit) == 0) {
                 return unit;
             }
         }

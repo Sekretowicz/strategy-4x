@@ -33,6 +33,7 @@ public final class Civ3UnitArt {
     public static final String ROAD = "ROAD";
     public static final String MINE = "MINE";
     public static final String IRRIGATE = "IRRIGATE";
+    public static final String FORTRESS = "FORTRESS";
 
     /** Один звук действия: файл и через сколько секунд после начала действия он звучит. */
     public record Cue(Path file, float delaySeconds) {

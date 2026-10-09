@@ -6,6 +6,7 @@ import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
@@ -38,9 +39,13 @@ public final class MapSnapshot {
     private final byte[] tileOwner;
     private final short[] tileCity;
     private final short[] tileWorker;
-    /** По два байта на клетку: маска улучшений и идущая работа (номер {@code Job} плюс один). */
-    private final byte[] tileWorks;
+    /** Улучшения клетки (запись в 16 бит, см. {@code Job}) и идущая на ней работа ({@code Job.stored()}). */
+    private final short[] tileImprovements;
+    private final byte[] tileJob;
     private final byte[] unitJob;
+    /** Постоянный приказ юнита (номер {@code UnitOrder}) и клетка-цель приказа или {@link #NONE}. */
+    private final byte[] unitOrder;
+    private final int[] unitGoal;
     private final int moveScale;
     private final int[] cityTile;
     private final byte[] cityOwner;
@@ -104,9 +109,15 @@ public final class MapSnapshot {
     private final short[] unitMoves;
     private final int[] unitNext;
     private final int[] tileFirstUnit;
+    /** Клетки лагерей варваров. */
+    private final int[] campTile;
 
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
+        this.campTile = new int[world == null ? 0 : world.campCount()];
+        for (int camp = 0; camp < campTile.length; camp++) {
+            campTile[camp] = world.campTile(camp);
+        }
         int tiles = map.grid().tileCount();
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
@@ -185,15 +196,20 @@ public final class MapSnapshot {
         this.tileOwner = new byte[tiles];
         this.tileCity = new short[tiles];
         this.tileWorker = new short[tiles];
-        this.tileWorks = new byte[world == null ? 0 : tiles * 2];
+        this.tileImprovements = new short[world == null ? 0 : tiles];
+        this.tileJob = new byte[world == null ? 0 : tiles];
         this.unitJob = new byte[units];
+        this.unitOrder = new byte[units];
+        this.unitGoal = new int[units];
         this.moveScale = world == null ? 1 : world.moveScale();
         for (int tile = 0; tile < tiles && world != null; tile++) {
-            tileWorks[tile * 2] = (byte) world.tileImprovements(tile);
-            tileWorks[tile * 2 + 1] = (byte) world.tileJob(tile);
+            tileImprovements[tile] = (short) world.tileImprovements(tile);
+            tileJob[tile] = (byte) world.tileJob(tile);
         }
         for (int unit = 0; unit < units; unit++) {
             unitJob[unit] = (byte) (world.unitExists(unit) ? world.unitJob(unit) : 0);
+            unitOrder[unit] = (byte) (world.unitExists(unit) ? world.unitOrder(unit) : 0);
+            unitGoal[unit] = world.unitExists(unit) ? world.unitGoal(unit) : NONE;
         }
         this.cityTile = new int[cities];
         this.cityOwner = new byte[cities];
@@ -329,23 +345,51 @@ public final class MapSnapshot {
         return unitOwner[unit];
     }
 
+    /**
+     * Номер, под которым юнитами владеют варвары: следующий за последним игроком. Данных игрока
+     * (имя, казна, наука) под этим номером в снимке нет.
+     */
+    public int barbarianPlayer() {
+        return playerCount;
+    }
+
+    /** Сколько в мире лагерей варваров. */
+    public int campCount() {
+        return campTile.length;
+    }
+
+    /** Клетка лагеря по его номеру в этом снимке. */
+    public int campTile(int camp) {
+        return campTile[camp];
+    }
+
     public int unitTile(int unit) {
         return unitTile[unit];
     }
 
     /** Работа, которой занят юнит, или {@code null}, если он свободен. */
     public Job unitJob(int unit) {
-        return unitJob[unit] == 0 ? null : Job.values()[unitJob[unit] - 1];
+        return Job.of(unitJob[unit]);
+    }
+
+    /** Постоянный приказ юнита; {@link UnitOrder#NONE} — приказа нет. */
+    public UnitOrder unitOrder(int unit) {
+        return UnitOrder.values()[unitOrder[unit]];
+    }
+
+    /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
+    public int unitGoal(int unit) {
+        return unitGoal[unit];
     }
 
     /** Есть ли на клетке улучшение. */
     public boolean hasImprovement(int tile, Job job) {
-        return tileWorks.length > 0 && (tileWorks[tile * 2] & job.bit()) != 0;
+        return tileImprovements.length > 0 && job.in(tileImprovements[tile] & 0xFFFF);
     }
 
     /** Работа, которая идёт на клетке, или {@code null}. */
     public Job tileJob(int tile) {
-        return tileWorks.length == 0 || tileWorks[tile * 2 + 1] == 0 ? null : Job.values()[tileWorks[tile * 2 + 1] - 1];
+        return tileJob.length == 0 ? null : Job.of(tileJob[tile]);
     }
 
     /** Во сколько раз очки из {@link #unitMoves} мельче очков движения из описания юнита. */
