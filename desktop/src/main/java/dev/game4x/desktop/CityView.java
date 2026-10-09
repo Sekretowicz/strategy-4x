@@ -21,8 +21,8 @@ import java.util.Optional;
  */
 final class CityView implements Disposable {
 
-    /** На столько шагов вокруг города затемняется карта: хватает на весь экран при обычном масштабе. */
-    private static final int SHADE_RADIUS = 14;
+    /** На столько шагов вокруг города затемняется карта: с запасом на широкое окно экрана города. */
+    private static final int SHADE_RADIUS = 36;
     /** Вырезки значков в листе: x, y, ширина, высота. */
     private static final int[] FOOD_ICON = {192, 8, 20, 19};
     private static final int[] SHIELD_ICON = {132, 9, 16, 18};

@@ -23,8 +23,17 @@ import java.util.Optional;
  * ({@code ProdButton.pcx}) и ящик щитов. Щелчок по кнопке открывает справа поверх карты список
  * того, что город может строить ({@code ProductionQueueBox.pcx}).
  *
- * <p>Рамка рисуется по центру окна в своём размере (в маленьком окне — ужимается). Все координаты
- * ниже — в пикселях рамки, от её левого верхнего угла.
+ * <p>Рамка рисуется в своей ширине и не растягивается: лист цельный, пергамент и полосы в нём
+ * запечены. По высоте она занимает всё окно — верхняя полоса у верха, нижняя панель у низа, окну
+ * с картой достаётся вся высота между ними. Рамка стоит посередине окна; поле слева от неё
+ * занимает плашка — список городов владельца, три столбца из списка внутреннего советника: имя,
+ * число жителей и что город строит (значок, название, срок). Щелчок по производству открывает
+ * список производства этого города, по остальной строке — сам город. Города
+ * листают и стрелки по бокам от имени ({@code cityMgmtButtons.pcx}). В узком окне плашки нет,
+ * в маленьком — всё ужимается.
+ *
+ * <p>Все координаты ниже — в пикселях рамки, от её левого верхнего угла; всё, что ниже
+ * {@link #ANCHOR_Y}, прибито к низу окна (см. {@link #sy}).
  */
 final class CityScreen implements Disposable {
 
@@ -33,6 +42,36 @@ final class CityScreen implements Disposable {
     /** Окно в рамке, сквозь которое видна карта. */
     private static final int WINDOW_TOP = 92;
     private static final int WINDOW_BOTTOM = 508;
+    /** Всё, что в рамке ниже этой строки, прибито к низу окна: карта, головы, список, нижняя панель. */
+    private static final int ANCHOR_Y = 120;
+    /** С такой высоты окна в пикселях рамка рисуется вдвое крупнее. */
+    private static final int DOUBLE_HEIGHT = 2 * 1080;
+    /**
+     * Стрелки «предыдущий город» и «следующий» по бокам от имени: места в рамке и клетки листа
+     * {@code cityMgmtButtons.pcx} — столбцы «влево», «вправо», строки — обычная, под курсором, нажатая.
+     */
+    private static final int[] ARROW_X = {368, 608};
+    private static final int ARROW_Y = 21;
+    private static final int ARROW_W = 42;
+    private static final int ARROW_H = 47;
+    private static final int ARROW_STEP_X = 43;
+    private static final int ARROW_STEP_Y = 48;
+    /**
+     * Плашка городов слева от рамки занимает всё левое поле; уже {@link #LIST_MIN} её нет. Столбцы
+     * как у внутреннего советника: имя города (ему достаётся вся ширина, что осталась от соседей),
+     * жители — числом, головам здесь тесно — и производство: значок, справа название и срок.
+     */
+    private static final int LIST_MIN = 220;
+    private static final int LIST_POPULATION_W = 62;
+    private static final int LIST_BUILD_W = 116;
+    private static final int LIST_PAD = 8;
+    /** Строки списка: первая — под шапкой, вровень с окном карты; шаг; значок производства в строке. */
+    private static final int LIST_FIRST_ROW = 100;
+    private static final int LIST_ROW = 45;
+    private static final int LIST_ICON = 32;
+    /** Список производства, открытый из строки плашки: отступ от её края и на сколько он выше строки. */
+    private static final int LIST_CHOOSER_X = 4;
+    private static final int LIST_CHOOSER_ABOVE = 60;
     /** Крестик закрытия: место в рамке и вырезка в листе. */
     private static final int CLOSE_X = 955;
     private static final int CLOSE_Y = 16;
@@ -107,6 +146,11 @@ final class CityScreen implements Disposable {
     private static final Color CELL = new Color(0.62f, 0.52f, 0.36f, 0.55f);
     private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
+    /** Производство в списке городов — синим, как у внутреннего советника. */
+    private static final Color BUILD_INK = new Color(0.10f, 0.20f, 0.60f, 1);
+    private static final Color PAPER = new Color(0.93f, 0.87f, 0.72f, 1);
+    private static final Color SEAM_DARK = new Color(0.42f, 0.33f, 0.20f, 1);
+    private static final Color SEAM_LIGHT = new Color(0.98f, 0.94f, 0.82f, 1);
 
     private final Optional<Texture> background;
     private final Optional<Texture> icons;
@@ -114,6 +158,9 @@ final class CityScreen implements Disposable {
     private final Optional<Texture> close;
     private final Optional<Texture> button;
     private final Optional<Texture> queueBox;
+    private final Optional<Texture> arrows;
+    /** Пергамент плашки городов — лист всплывающих окон, кладётся повторами. */
+    private final Optional<Texture> paper;
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private final int[] area = new int[CityRules.MAX_WORK_AREA];
@@ -121,6 +168,8 @@ final class CityScreen implements Disposable {
     private int chooserCity = MapSnapshot.NONE;
     /** Сколько первых строк списка производства прокручено вверх. */
     private int chooserScroll;
+    /** Строка плашки городов, из которой открыт список производства; -1 — он открыт кнопкой в рамке. */
+    private int chooserRow = -1;
 
     /** Сколько первых построек города прокручено вверх и для какого города это число. */
     private int improvementScroll;
@@ -128,10 +177,19 @@ final class CityScreen implements Disposable {
     /** Значки построек; без них постройки идут одними подписями. */
     private BuildingIcons buildingIcons;
 
-    /** Положение рамки на экране: левый нижний угол и масштаб; считается в {@link #layout}. */
-    private float originX;
-    private float originY;
+    /**
+     * Раскладка под окно, считается в {@link #layout}: масштаб, высота окна в пикселях, левый край
+     * рамки и плашки городов и её ширина (ноль — плашки нет), на сколько окно выше рамки — всё,
+     * кроме высоты окна, в пикселях рамки.
+     */
     private float scale = 1;
+    private float screenH = HEIGHT;
+    private float frameX;
+    private float listX;
+    private float listW;
+    private float drop;
+    /** Сколько первых городов владельца прокручено в плашке вверх. */
+    private int listScroll;
 
     CityScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont, CitizenHeads heads) {
         this.smallFont = smallFont;
@@ -141,6 +199,8 @@ final class CityScreen implements Disposable {
         this.close = load(civ3, "Art/city screen/XandView.pcx");
         this.button = load(civ3, "Art/city screen/ProdButton.pcx");
         this.queueBox = load(civ3, "Art/city screen/ProductionQueueBox.pcx");
+        this.arrows = load(civ3, "Art/city screen/cityMgmtButtons.pcx");
+        this.paper = load(civ3, "Art/PopUpandMenuBackground.pcx");
         this.font = font;
     }
 
@@ -187,21 +247,28 @@ final class CityScreen implements Disposable {
         return background.isPresent() && icons.isPresent();
     }
 
-    /** Пересчитывает положение рамки под размер окна; вызывать перед остальными методами кадра. */
+    /** Пересчитывает раскладку под размер окна; вызывать перед остальными методами кадра. */
     void layout(int screenWidth, int screenHeight) {
-        scale = Math.min(1f, Math.min(screenWidth / (float) WIDTH, screenHeight / (float) HEIGHT));
-        originX = (screenWidth - WIDTH * scale) / 2;
-        originY = (screenHeight - HEIGHT * scale) / 2;
+        scale = screenHeight >= DOUBLE_HEIGHT ? 2
+                : Math.min(1f, Math.min(screenWidth / (float) WIDTH, screenHeight / (float) HEIGHT));
+        screenH = screenHeight;
+        frameX = Math.max(0, screenWidth / scale - WIDTH) / 2;
+        listW = frameX < LIST_MIN ? 0 : frameX;
+        listX = 0;
+        drop = Math.max(0, screenHeight / scale - HEIGHT);
     }
 
     /** Экранная координата X точки рамки. */
     private float sx(float x) {
-        return originX + x * scale;
+        return (frameX + x) * scale;
     }
 
-    /** Экранная координата Y (от нижнего края окна) точки рамки, заданной от её верха. */
+    /**
+     * Экранная координата Y (от нижнего края окна) точки рамки, заданной от её верха: верхняя полоса
+     * прибита к верху окна, всё, что ниже {@link #ANCHOR_Y}, — к низу.
+     */
     private float sy(float yFromTop) {
-        return originY + (HEIGHT - yFromTop) * scale;
+        return screenH - (yFromTop >= ANCHOR_Y ? yFromTop + drop : yFromTop) * scale;
     }
 
     /** Середина окна с картой на экране: сюда камера ставит город. */
@@ -210,13 +277,86 @@ final class CityScreen implements Disposable {
     }
 
     float windowCenterY() {
-        return sy((WINDOW_TOP + WINDOW_BOTTOM) / 2f);
+        return screenH - (WINDOW_TOP + WINDOW_BOTTOM + drop) / 2f * scale;
     }
 
     /** Попадает ли точка экрана ({@code yDown} — от верхнего края) в окно с картой. */
     boolean insideWindow(int x, int yDown, int screenHeight) {
         float y = screenHeight - yDown;
-        return x >= sx(0) && x < sx(WIDTH) && y <= sy(WINDOW_TOP) && y > sy(WINDOW_BOTTOM);
+        return x >= sx(0) && x < sx(WIDTH) && y <= screenH - WINDOW_TOP * scale && y > sy(WINDOW_BOTTOM);
+    }
+
+    /** Стрелка под точкой экрана: -1 — «предыдущий город», 1 — «следующий», 0 — мимо. */
+    int arrowAt(int x, int yDown, int screenHeight) {
+        float y = screenHeight - yDown;
+        for (int arrow = 0; arrow < ARROW_X.length; arrow++) {
+            if (x >= sx(ARROW_X[arrow]) && x < sx(ARROW_X[arrow] + ARROW_W) && y <= sy(ARROW_Y)
+                    && y > sy(ARROW_Y + ARROW_H)) {
+                return arrow == 0 ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+
+    /** Сколько городов у владельца этого города. */
+    private static int siblings(MapSnapshot map, int city) {
+        int count = 0;
+        for (int other = 0; other < map.cityCount(); other++) {
+            count += map.cityOwner(other) == map.cityOwner(city) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /** Соседний по номеру город того же владельца, по кругу: {@code step} — 1 вперёд, -1 назад. */
+    static int neighborCity(MapSnapshot map, int city, int step) {
+        int count = map.cityCount();
+        for (int other = Math.floorMod(city + step, count); other != city; other = Math.floorMod(other + step, count)) {
+            if (map.cityOwner(other) == map.cityOwner(city)) {
+                return other;
+            }
+        }
+        return city;
+    }
+
+    /** Сколько строк помещается в плашку городов. */
+    private int listRows() {
+        return Math.max(1, (int) (HEIGHT + drop - LIST_FIRST_ROW - 8) / LIST_ROW);
+    }
+
+    /** Сдвигает список городов ровно настолько, чтобы открытый город был виден. */
+    private void keepListed(MapSnapshot map, int city) {
+        int index = 0;
+        for (int other = 0; other < city; other++) {
+            index += map.cityOwner(other) == map.cityOwner(city) ? 1 : 0;
+        }
+        int rows = listRows();
+        listScroll = Math.max(index - rows + 1, Math.min(listScroll, index));
+    }
+
+    /** Город в строке плашки под точкой экрана или {@link MapSnapshot#NONE}; {@code city} — открытый город. */
+    int listCityAt(int x, int yDown, int screenHeight, MapSnapshot map, int city) {
+        float ux = x / scale;
+        float uy = yDown / scale;
+        if (listW == 0 || ux < listX || ux >= listX + listW || uy < LIST_FIRST_ROW) {
+            return MapSnapshot.NONE;
+        }
+        keepListed(map, city);
+        int row = (int) (uy - LIST_FIRST_ROW) / LIST_ROW + listScroll;
+        if (row >= listScroll + listRows()) {
+            return MapSnapshot.NONE;
+        }
+        for (int other = 0; other < map.cityCount(); other++) {
+            if (map.cityOwner(other) == map.cityOwner(city) && row-- == 0) {
+                return other;
+            }
+        }
+        return MapSnapshot.NONE;
+    }
+
+    /** Попадает ли точка экрана в столбец производства плашки городов. */
+    boolean listProductionAt(int x) {
+        float ux = x / scale;
+        return listW > 0 && ux >= listX + listW - LIST_PAD - LIST_BUILD_W && ux < listX + listW;
     }
 
     boolean closeHit(int x, int yDown, int screenHeight) {
@@ -242,14 +382,31 @@ final class CityScreen implements Disposable {
         return NO_DEMO;
     }
 
+    /** Открывает список производства города кнопкой в рамке: он встаёт на своё место справа над кнопкой. */
     void openChooser(int city) {
         chooserScroll = 0;
         chooserCity = city;
+        chooserRow = -1;
+    }
+
+    /**
+     * Открывает список производства города из его строки в плашке городов: список встаёт у края
+     * плашки рядом со строкой. {@code shown} — город, открытый на экране.
+     */
+    void openListChooser(MapSnapshot map, int city, int shown) {
+        keepListed(map, shown);
+        int index = 0;
+        for (int other = 0; other < city; other++) {
+            index += map.cityOwner(other) == map.cityOwner(city) ? 1 : 0;
+        }
+        chooserScroll = 0;
+        chooserCity = city;
+        chooserRow = Math.max(0, index - listScroll);
     }
 
     /** Прокручивает список производства на {@code rows} строк: он длиннее, чем помещается в рамку. */
     void scrollChooser(int rows, MapSnapshot map, int city) {
-        if (!chooserOpen(city)) {
+        if (!chooserOpen()) {
             // Список закрыт — колесо листает постройки города.
             int owned = 0;
             for (int building = 0; building < map.buildings().size(); building++) {
@@ -260,40 +417,61 @@ final class CityScreen implements Disposable {
         }
         int count = 0;
         for (int item = 0; item < items(map); item++) {
-            count += offered(map, city, item) ? 1 : 0;
+            count += offered(map, chooserCity, item) ? 1 : 0;
         }
         chooserScroll = Math.max(0, Math.min(Math.max(0, count - CHOOSER_MAX_ROWS), chooserScroll + rows));
     }
 
     void closeChooser() {
         chooserCity = MapSnapshot.NONE;
+        chooserRow = -1;
     }
 
-    /** Открыт ли список производства этого города. */
-    boolean chooserOpen(int city) {
-        return city != MapSnapshot.NONE && chooserCity == city;
+    /** Открыт ли список производства. */
+    boolean chooserOpen() {
+        return chooserCity != MapSnapshot.NONE;
+    }
+
+    /** Город, чьё производство выбирают в открытом списке, или {@link MapSnapshot#NONE}. */
+    int chooserCity() {
+        return chooserCity;
+    }
+
+    /** Левый край списка производства в пикселях рамки. */
+    private float chooserX() {
+        return chooserRow < 0 ? CHOOSER_X : LIST_CHOOSER_X;
+    }
+
+    /** Верх списка производства от верха окна: у кнопки он прибит к низу, у строки плашки — рядом с ней. */
+    private float chooserTop() {
+        if (chooserRow < 0) {
+            return CHOOSER_Y + drop;
+        }
+        float top = LIST_FIRST_ROW + chooserRow * LIST_ROW - LIST_CHOOSER_ABOVE;
+        return Math.max(WINDOW_TOP + 4, Math.min(top, HEIGHT + drop - CHOOSER_H - 4));
     }
 
     /**
      * Что стоит в строке списка под точкой экрана: номер типа юнита, а у постройки — её номер плюс
      * число типов юнитов; {@link MapSnapshot#NONE} — ничего.
      */
-    int chooserTypeAt(int x, int yDown, int screenHeight, MapSnapshot map, int city) {
-        if (!chooserOpen(city)) {
+    int chooserTypeAt(int x, int yDown, int screenHeight, MapSnapshot map) {
+        if (!chooserOpen()) {
             return MapSnapshot.NONE;
         }
-        float y = screenHeight - yDown;
-        if (x < sx(CHOOSER_X) || x >= sx(CHOOSER_X + CHOOSER_W)) {
+        float ux = x / scale - frameX;
+        float uy = yDown / scale;
+        if (ux < chooserX() || ux >= chooserX() + CHOOSER_W) {
             return MapSnapshot.NONE;
         }
         int row = 0;
         int skipped = 0;
         for (int type = 0; type < items(map) && row < CHOOSER_MAX_ROWS; type++) {
-            if (!offered(map, city, type) || skipped++ < chooserScroll) {
+            if (!offered(map, chooserCity, type) || skipped++ < chooserScroll) {
                 continue;
             }
-            float top = CHOOSER_Y + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
-            if (y <= sy(top) && y > sy(top + CHOOSER_ROW)) {
+            float top = chooserTop() + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
+            if (uy >= top && uy < top + CHOOSER_ROW) {
                 return type;
             }
             row++;
@@ -317,14 +495,13 @@ final class CityScreen implements Disposable {
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
 
-        // В большом окне вокруг рамки — чёрные поля, как в оригинале.
+        // В очень широком окне по бокам от плашки городов и рамки — чёрные поля, как в оригинале.
         Gdx.gl.glDisable(GL20.GL_BLEND);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(Color.BLACK);
-        shapes.rect(0, 0, originX, screenHeight);
+        shapes.rect(0, 0, listW > 0 ? 0 : sx(0), screenHeight);
         shapes.rect(sx(WIDTH), 0, screenWidth - sx(WIDTH), screenHeight);
-        shapes.rect(0, 0, screenWidth, originY);
-        shapes.rect(0, sy(0), screenWidth, screenHeight - sy(0));
+        shapes.rect(0, 0, screenWidth, sy(HEIGHT));
         shapes.end();
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -347,8 +524,18 @@ final class CityScreen implements Disposable {
 
         batch.begin();
         batch.setColor(Color.WHITE);
-        batch.draw(background.get(), originX, originY, WIDTH * scale, HEIGHT * scale);
+        // Лист рамки тремя полосами: верх у верха окна, низ у низа, между ними прозрачное окно на карту.
+        Texture frame = background.get();
+        float windowTop = screenH - ANCHOR_Y * scale;
+        batch.draw(frame, sx(0), windowTop, WIDTH * scale, ANCHOR_Y * scale, 0, 0, WIDTH, ANCHOR_Y, false, false);
+        batch.draw(frame, sx(0), sy(WINDOW_BOTTOM), WIDTH * scale, windowTop - sy(WINDOW_BOTTOM), 0, ANCHOR_Y, WIDTH,
+                WINDOW_BOTTOM - ANCHOR_Y, false, false);
+        batch.draw(frame, sx(0), sy(HEIGHT), WIDTH * scale, (HEIGHT - WINDOW_BOTTOM) * scale, 0, WINDOW_BOTTOM, WIDTH,
+                HEIGHT - WINDOW_BOTTOM, false, false);
         batch.end();
+        if (listW > 0) {
+            drawCityList(shapes, batch, map, city, units, ownerColor);
+        }
 
         // Полоска цвета владельца под именем города.
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -369,6 +556,16 @@ final class CityScreen implements Disposable {
         batch.setColor(Color.WHITE);
         close.ifPresent(texture -> batch.draw(texture, sx(CLOSE_X), sy(CLOSE_Y + CLOSE_H), CLOSE_W * scale,
                 CLOSE_H * scale, closeState * CLOSE_W, 45, CLOSE_W, CLOSE_H, false, false));
+        // Стрелки листают города владельца; у единственного города их нет.
+        if (arrows.isPresent() && siblings(map, city) > 1) {
+            int hovered = chooserOpen() ? 0 : arrowAt(Gdx.input.getX(), Gdx.input.getY(), screenHeight);
+            boolean down = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+            for (int arrow = 0; arrow < ARROW_X.length; arrow++) {
+                int state = hovered != (arrow == 0 ? -1 : 1) ? 0 : down ? 2 : 1;
+                batch.draw(arrows.get(), sx(ARROW_X[arrow]), sy(ARROW_Y + ARROW_H), ARROW_W * scale, ARROW_H * scale,
+                        1 + arrow * ARROW_STEP_X, 1 + state * ARROW_STEP_Y, ARROW_W, ARROW_H, false, false);
+            }
+        }
 
         // Верх: слева и справа — то, чего в игре ещё нет; посередине имя города и главное о нём.
         small(batch, "STRATEGIC RESOURCES", 17, 9, 270, Align.left, INK);
@@ -489,7 +686,7 @@ final class CityScreen implements Disposable {
         }
 
         // Справа: кнопка производства и ящик щитов под ней.
-        boolean chooser = chooserOpen(city);
+        boolean chooser = chooserCity == city && chooserRow < 0;
         int state = chooser ? 2 : productionHover ? 1 : 0;
         button.ifPresent(texture -> batch.draw(texture, sx(BUTTON_X), sy(BUTTON_Y + BUTTON_H), BUTTON_W * scale,
                 BUTTON_H * scale, state * BUTTON_W, 0, BUTTON_W, BUTTON_H, false, false));
@@ -516,9 +713,135 @@ final class CityScreen implements Disposable {
         }
         batch.end();
 
-        if (chooser) {
-            drawChooser(shapes, batch, map, city, units, chooserHover, ownerColor);
+        if (chooserOpen()) {
+            drawChooser(shapes, batch, map, chooserCity, units, chooserHover, ownerColor);
         }
+    }
+
+    /**
+     * Плашка городов слева от рамки — три столбца списка внутреннего советника: пергамент, сверху
+     * чья это держава и сколько у неё городов, шапка и по строке на город: имя, число жителей
+     * и производство — значок, название и срок. Открытый город подсвечен, строка под курсором — ярче.
+     */
+    private void drawCityList(ShapeRenderer shapes, SpriteBatch batch, MapSnapshot map, int city,
+                              Civ3UnitRenderer units, Color ownerColor) {
+        float left = listX - frameX;
+        float height = HEIGHT + drop;
+        int owner = map.cityOwner(city);
+        keepListed(map, city);
+        int rows = listRows();
+        int hover = chooserOpen() ? MapSnapshot.NONE
+                : listCityAt(Gdx.input.getX(), Gdx.input.getY(), (int) screenH, map, city);
+        boolean buildHover = listProductionAt(Gdx.input.getX());
+        // Плашка целиком прибита к верху окна: на время её отрисовки привязка строк к низу выключена.
+        float bottomDrop = drop;
+        drop = 0;
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        if (paper.isPresent()) {
+            Texture texture = paper.get();
+            for (float y = 0; y < height; y += texture.getHeight()) {
+                int partH = (int) Math.min(texture.getHeight(), height - y);
+                for (float x = 0; x < listW; x += texture.getWidth()) {
+                    int partW = (int) Math.min(texture.getWidth(), listW - x);
+                    batch.draw(texture, sx(left + x), sy(y + partH), partW * scale, partH * scale, 0, 0, partW, partH,
+                            false, false);
+                }
+            }
+        }
+        batch.end();
+
+        float nameX = left + LIST_PAD;
+        float buildX = left + listW - LIST_PAD - LIST_BUILD_W;
+        float populationX = buildX - LIST_POPULATION_W;
+        float nameW = populationX - nameX;
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        if (paper.isEmpty()) {
+            shapes.setColor(PAPER);
+            shapes.rect(sx(left), 0, listW * scale, screenH);
+        }
+        // Линия под шапкой — вровень с низом верхней полосы рамки; вторая — по краю у рамки.
+        shapes.setColor(SEAM_DARK);
+        shapes.rect(sx(left), sy(WINDOW_TOP - 2), listW * scale, scale);
+        shapes.rect(sx(-2), 0, scale, screenH);
+        shapes.setColor(SEAM_LIGHT);
+        shapes.rect(sx(left), sy(WINDOW_TOP - 1), listW * scale, scale);
+        shapes.rect(sx(-1), 0, scale, screenH);
+        int row = 0;
+        int skipped = 0;
+        for (int other = 0; other < map.cityCount() && row < rows; other++) {
+            if (map.cityOwner(other) != owner || skipped++ < listScroll) {
+                continue;
+            }
+            float top = LIST_FIRST_ROW + row * LIST_ROW;
+            if (other == hover && buildHover) {
+                // Курсор над производством: подсвечено оно одно — щелчок откроет список, а не город.
+                shapes.setColor(ROW_HOVER);
+                shapes.rect(sx(buildX - 2), sy(top + LIST_ROW - 2), (LIST_BUILD_W + 4) * scale, (LIST_ROW - 4) * scale);
+            } else if (other == hover || other == city) {
+                shapes.setColor(other == hover ? ROW_HOVER : ROW_CURRENT);
+                shapes.rect(sx(left + 3), sy(top + LIST_ROW), (listW - 8) * scale, LIST_ROW * scale);
+            }
+            // Тонкая линия под строкой, как в списке советника.
+            shapes.setColor(CELL);
+            shapes.rect(sx(nameX), sy(top + LIST_ROW), (listW - 2 * LIST_PAD) * scale, scale);
+            row++;
+        }
+        shapes.end();
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        int count = siblings(map, city);
+        small(batch, map.playerName(owner).toUpperCase() + ":  " + count + (count == 1 ? " city" : " cities"), nameX, 9,
+                listW - 2 * LIST_PAD, Align.left, INK);
+        small(batch, "Cities", nameX, 68, nameW, Align.left, INK);
+        small(batch, "Population", populationX, 68, LIST_POPULATION_W, Align.center, INK);
+        small(batch, "Producing", buildX, 68, LIST_BUILD_W, Align.center, INK);
+        row = 0;
+        skipped = 0;
+        for (int other = 0; other < map.cityCount() && row < rows; other++) {
+            if (map.cityOwner(other) != owner || skipped++ < listScroll) {
+                continue;
+            }
+            float top = LIST_FIRST_ROW + row++ * LIST_ROW;
+            small(batch, clip(map.cityName(other), nameW), nameX, top + 16, nameW, Align.left, Color.BLACK);
+            small(batch, Integer.toString(map.cityPopulation(other)), populationX, top + 16, LIST_POPULATION_W,
+                    Align.center, INK);
+            // Производство как у советника: значок, справа название и под ним срок в скобках.
+            float iconTop = top + (LIST_ROW - LIST_ICON) / 2f;
+            float textX = buildX + LIST_ICON + 4;
+            float textW = LIST_BUILD_W - LIST_ICON - 4;
+            int construction = map.cityConstruction(other);
+            int build = map.cityBuild(other);
+            if (construction == MapSnapshot.NONE && build == MapSnapshot.NONE) {
+                small(batch, "nothing", textX, top + 16, textW, Align.left, FAINT_INK);
+                continue;
+            }
+            int turns = map.cityBuildTurns(other);
+            String name;
+            if (construction != MapSnapshot.NONE) {
+                name = map.buildings().get(construction).name();
+                buildingIcon(batch, map, other, construction, buildX, iconTop, LIST_ICON);
+            } else {
+                String id = map.unitTypes().get(build).id();
+                name = Civ3UnitRenderer.displayName(id);
+                units.drawIcon(batch, font, id, sx(buildX), sy(iconTop + LIST_ICON), LIST_ICON * scale, ownerColor);
+            }
+            small(batch, clip(name, textW), textX, top + 9, textW, Align.left, BUILD_INK);
+            small(batch, turns < 0 ? "(never)" : "(" + turns(turns) + ")", textX, top + 23, textW, Align.left, BUILD_INK);
+        }
+        batch.end();
+        drop = bottomDrop;
+    }
+
+    /** Подпись, обрезанная под ширину столбца: мелкий шрифт — примерно шесть с половиной пикселей на букву. */
+    private static String clip(String value, float width) {
+        int fit = Math.max(3, (int) (width / 6.5f));
+        return value.length() <= fit ? value : value.substring(0, fit - 1) + ".";
     }
 
     private static String turns(int count) {
@@ -528,9 +851,14 @@ final class CityScreen implements Disposable {
     /** Список производства: значок, имя с силой атаки, защиты и ходом, через сколько ходов будет готово. */
     private void drawChooser(ShapeRenderer shapes, SpriteBatch batch, MapSnapshot map, int city,
                              Civ3UnitRenderer units, int hover, Color ownerColor) {
+        // Место списка отсчитывается от верха окна: на время отрисовки привязка к низу выключена.
+        float cx = chooserX();
+        float cy = chooserTop();
+        float bottomDrop = drop;
+        drop = 0;
         batch.begin();
         batch.setColor(Color.WHITE);
-        queueBox.ifPresent(texture -> batch.draw(texture, sx(CHOOSER_X), sy(CHOOSER_Y + CHOOSER_H),
+        queueBox.ifPresent(texture -> batch.draw(texture, sx(cx), sy(cy + CHOOSER_H),
                 CHOOSER_W * scale, CHOOSER_H * scale));
         batch.end();
 
@@ -539,10 +867,10 @@ final class CityScreen implements Disposable {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         if (queueBox.isEmpty()) {
             shapes.setColor(0.93f, 0.87f, 0.72f, 1);
-            shapes.rect(sx(CHOOSER_X), sy(CHOOSER_Y + CHOOSER_H), CHOOSER_W * scale, CHOOSER_H * scale);
+            shapes.rect(sx(cx), sy(cy + CHOOSER_H), CHOOSER_W * scale, CHOOSER_H * scale);
         }
         shapes.setColor(CELL);
-        shapes.rect(sx(CHOOSER_X + 4), sy(CHOOSER_Y + CHOOSER_FIRST_ROW - 5), (CHOOSER_W - 8) * scale, scale);
+        shapes.rect(sx(cx + 4), sy(cy + CHOOSER_FIRST_ROW - 5), (CHOOSER_W - 8) * scale, scale);
         int row = 0;
         int skipped = 0;
         for (int type = 0; type < items(map) && row < CHOOSER_MAX_ROWS; type++) {
@@ -551,7 +879,7 @@ final class CityScreen implements Disposable {
             }
             if (type == hover || type == current(map, city)) {
                 shapes.setColor(type == hover ? ROW_HOVER : ROW_CURRENT);
-                shapes.rect(sx(CHOOSER_X + 4), sy(CHOOSER_Y + CHOOSER_FIRST_ROW + (row + 1) * CHOOSER_ROW),
+                shapes.rect(sx(cx + 4), sy(cy + CHOOSER_FIRST_ROW + (row + 1) * CHOOSER_ROW),
                         (CHOOSER_W - 8) * scale, CHOOSER_ROW * scale);
             }
             row++;
@@ -560,8 +888,8 @@ final class CityScreen implements Disposable {
 
         batch.begin();
         batch.setColor(Color.WHITE);
-        small(batch, "PRODUCTION", CHOOSER_X, CHOOSER_Y + 10, CHOOSER_W, Align.center, INK);
-        small(batch, "choose what to build (wheel scrolls)", CHOOSER_X, CHOOSER_Y + 32, CHOOSER_W, Align.center,
+        small(batch, "PRODUCTION", cx, cy + 10, CHOOSER_W, Align.center, INK);
+        small(batch, "choose what to build (wheel scrolls)", cx, cy + 32, CHOOSER_W, Align.center,
                 FAINT_INK);
         row = 0;
         skipped = 0;
@@ -569,28 +897,29 @@ final class CityScreen implements Disposable {
             if (!offered(map, city, type) || skipped++ < chooserScroll) {
                 continue;
             }
-            float top = CHOOSER_Y + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
+            float top = cy + CHOOSER_FIRST_ROW + row * CHOOSER_ROW;
             if (type >= map.unitTypes().size()) {
                 // Постройка: значок, имя и под ним срок — имена чудес длинные.
                 int building = type - map.unitTypes().size();
                 int turns = map.cityConstructionTurns(city, building);
-                buildingIcon(batch, map, city, building, CHOOSER_X + 8, top + 4, 32);
-                small(batch, map.buildings().get(building).name(), CHOOSER_X + 44, top + 7, CHOOSER_W - 50,
+                buildingIcon(batch, map, city, building, cx + 8, top + 4, 32);
+                small(batch, map.buildings().get(building).name(), cx + 44, top + 7, CHOOSER_W - 50,
                         Align.left, INK);
-                small(batch, turns < 0 ? "-" : turns(turns), CHOOSER_X + 44, top + 23, CHOOSER_W - 50, Align.left,
+                small(batch, turns < 0 ? "-" : turns(turns), cx + 44, top + 23, CHOOSER_W - 50, Align.left,
                         FAINT_INK);
                 row++;
                 continue;
             }
             var def = map.unitTypes().get(type);
             int left = map.cityBuildTurns(city, type);
-            units.drawIcon(batch, font, def.id(), sx(CHOOSER_X + 8), sy(top + 4 + 32), 32 * scale, ownerColor);
+            units.drawIcon(batch, font, def.id(), sx(cx + 8), sy(top + 4 + 32), 32 * scale, ownerColor);
             small(batch, Civ3UnitRenderer.displayName(def.id()) + "  " + def.attack() + "." + def.defense() + "."
-                    + def.moves(), CHOOSER_X + 44, top + 14, 100, Align.left, INK);
-            small(batch, left < 0 ? "-" : turns(left), CHOOSER_X + 130, top + 14, CHOOSER_W - 140, Align.right, INK);
+                    + def.moves(), cx + 44, top + 14, 100, Align.left, INK);
+            small(batch, left < 0 ? "-" : turns(left), cx + 130, top + 14, CHOOSER_W - 140, Align.right, INK);
             row++;
         }
         batch.end();
+        drop = bottomDrop;
     }
 
     /**
@@ -666,5 +995,7 @@ final class CityScreen implements Disposable {
         close.ifPresent(Texture::dispose);
         button.ifPresent(Texture::dispose);
         queueBox.ifPresent(Texture::dispose);
+        arrows.ifPresent(Texture::dispose);
+        paper.ifPresent(Texture::dispose);
     }
 }

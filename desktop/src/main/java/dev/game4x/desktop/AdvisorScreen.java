@@ -158,6 +158,18 @@ final class AdvisorScreen implements Disposable {
     private static final int[] COMMERCE = {66, 4, 25, 24};
     private static final int[] SHIELD = {132, 9, 16, 18};
     private static final int[] FOOD = {192, 8, 20, 19};
+    /** Значки шапки списка городов: потери щитов, коррупция, съеденная еда, содержание, сундук казны. */
+    private static final int[] WASTE = {163, 9, 16, 18};
+    private static final int[] CORRUPTION = {97, 4, 25, 24};
+    private static final int[] EATEN = {221, 10, 22, 16};
+    private static final int[] UPKEEP = {536, 10, 15, 15};
+    private static final int[] CHEST = {746, 3, 29, 27};
+    /**
+     * Середины столбцов чисел в списке городов, слева направо как в оригинале: еда
+     * (съедено.излишек), щиты (потери.произведено), торговля (коррупция.остаток), содержание
+     * построек, жители (счастливые.довольные), наука, казна.
+     */
+    private static final int[] CITY_COLUMN_X = {252, 300, 347, 405, 455, 498, 541};
     private static final Color RED_INK = new Color(0.85f, 0.10f, 0.10f, 1);
     /** Значки ресурсов в листе {@code resources.pcx}: ячейка и сколько их в строке. */
     private static final int RESOURCE_ICON = 50;
@@ -993,11 +1005,18 @@ final class AdvisorScreen implements Disposable {
         text(smallFont, batch, "not in the game yet", 658, 192, 140, Align.left, FAINT_INK);
 
         text(smallFont, batch, "Cities", 116, 256, 100, Align.left, INK);
-        icon(batch, FOOD, 240, 250, 22);
-        icon(batch, SHIELD, 286, 250, 22);
-        icon(batch, COMMERCE, 330, 250, 22);
-        icon(batch, FLASK, 490, 247, 26);
-        icon(batch, COMMERCE, 530, 250, 22);
+        // Значки шапки: у парных чисел два значка внахлёст — что теряется и что остаётся.
+        icon(batch, EATEN, CITY_COLUMN_X[0] - 18, 254, 17);
+        icon(batch, FOOD, CITY_COLUMN_X[0] - 7, 250, 22);
+        icon(batch, WASTE, CITY_COLUMN_X[1] - 15, 249, 22);
+        icon(batch, SHIELD, CITY_COLUMN_X[1] - 3, 252, 22);
+        icon(batch, CORRUPTION, CITY_COLUMN_X[2] - 18, 248, 22);
+        icon(batch, COMMERCE, CITY_COLUMN_X[2] - 6, 252, 22);
+        icon(batch, UPKEEP, CITY_COLUMN_X[3] - 10, 252, 20);
+        icon(batch, FACE, CITY_COLUMN_X[4] - 14, 253, 17);
+        icon(batch, FACE, CITY_COLUMN_X[4] - 1, 253, 17);
+        icon(batch, FLASK, CITY_COLUMN_X[5] - 8, 247, 26);
+        icon(batch, CHEST, CITY_COLUMN_X[6] - 13, 249, 24);
         text(smallFont, batch, "Population", 640, 256, 180, Align.center, INK);
         text(smallFont, batch, "Producing", 870, 256, 100, Align.center, INK);
         int row = 0;
@@ -1018,13 +1037,17 @@ final class AdvisorScreen implements Disposable {
             float y = ROW_Y + row * ROW_H + 26;
             int surplus = map.cityFoodSurplus(city);
             text(smallFont, batch, map.cityName(city), 111, y, 120, Align.left, Color.BLACK);
-            // Еда: всего и излишек через точку, как в оригинале; голод — красным.
-            text(smallFont, batch, map.cityFood(city) + "." + Math.max(0, surplus), 232, y, 40, Align.center,
-                    surplus < 0 ? Color.RED : HOT_INK);
-            text(smallFont, batch, Integer.toString(map.cityShields(city)), 278, y, 40, Align.center, BLUE_INK);
-            text(smallFont, batch, Integer.toString(map.cityCommerce(city)), 322, y, 40, Align.center, Color.BLACK);
-            text(smallFont, batch, Integer.toString(map.cityScience(city)), 478, y, 40, Align.center, PURPLE_INK);
-            text(smallFont, batch, Integer.toString(map.cityTaxes(city)), 522, y, 40, Align.center, GOLD_INK);
+            // Еда: съедено жителями и излишек через точку, как в оригинале; голод — красным.
+            // Потерь щитов, коррупции и счастливых жителей в игре нет: первые числа этих пар — нули.
+            String[] values = {(map.cityFood(city) - surplus) + "." + Math.max(0, surplus), "0." + map.cityShields(city),
+                    "0." + map.cityCommerce(city), Integer.toString(map.cityMaintenance(city)),
+                    "0." + map.cityPopulation(city), Integer.toString(map.cityScience(city)),
+                    Integer.toString(map.cityTaxes(city))};
+            Color[] inks = {surplus < 0 ? Color.RED : HOT_INK, BLUE_INK, Color.BLACK, HOT_INK, BLUE_INK, PURPLE_INK,
+                    GOLD_INK};
+            for (int column = 0; column < values.length; column++) {
+                text(smallFont, batch, values[column], CITY_COLUMN_X[column] - 22, y, 44, Align.center, inks[column]);
+            }
             if (heads.available()) {
                 int population = map.cityPopulation(city);
                 float step = Math.min(30, 210f / Math.max(1, population));

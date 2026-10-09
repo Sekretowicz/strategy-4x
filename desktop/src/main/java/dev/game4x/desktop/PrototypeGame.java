@@ -69,6 +69,7 @@ import java.util.zip.Deflater;
  *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита или постройку
  *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
  *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства,
+ *       G — следующий город на экране города, O — список производства следующего города из плашки городов,
  *       K — окно борьбы с коррупцией в открытом городе, F — окно финансирования города, T — следующая
  *       закладка открытого окна, X — набор в его первое поле, цифра — выбрать этот по счёту пункт открытого окна, {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
@@ -77,7 +78,7 @@ import java.util.zip.Deflater;
  *       {@code s4x.popupargs=первая|вторая}) или {@code governor} — образец формы с закладками;
  *       {@code s4x.popupchoice=N} раскрывает её N-й выпадающий список;</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
- *   <li>{@code -Ds4x.zoom=4} — начальный масштаб;</li>
+ *   <li>{@code -Ds4x.zoom=4} — начальный масштаб; {@code -Ds4x.window=1920x1080} — размер окна;</li>
  *   <li>{@code -Ds4x.center=20,30} — клетка, на которую смотрит камера при запуске;</li>
  *   <li>{@code -Ds4x.panel=off} — запустить со скрытой панелью (на карте из генератора).</li>
  * </ul>
@@ -309,6 +310,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                     }
                 }
                 case 'P' -> cityScreen.openChooser(openCity);
+                case 'G' -> openCity = openCity == World.NONE ? openCity : CityScreen.neighborCity(map, openCity, 1);
+                case 'O' -> {
+                    if (openCity != World.NONE) {
+                        cityScreen.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+                        cityScreen.openListChooser(map, CityScreen.neighborCity(map, openCity, 1), openCity);
+                    }
+                }
                 case 'K' -> fightCorruption(openCity);
                 case 'F' -> fundCity(openCity);
                 case 'T' -> popups.nextTab();
@@ -839,6 +847,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void frameCity() {
         int wanted = cityScreenOpen() ? openCity : World.NONE;
         cityScreen.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (wanted == World.NONE) {
+            cityScreen.closeChooser();
+        }
         if (wanted == framedCity) {
             return;
         }
@@ -1357,7 +1368,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         path = new int[0];
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             // Esc сначала закрывает список производства, потом сам экран.
-            if (cityScreen.chooserOpen(openCity)) {
+            if (cityScreen.chooserOpen()) {
                 cityScreen.closeChooser();
             } else {
                 openCity = World.NONE;
@@ -1372,16 +1383,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         int mouseY = Gdx.input.getY();
         int height = Gdx.graphics.getHeight();
         cityScreen.layout(Gdx.graphics.getWidth(), height);
-        if (cityScreen.chooserOpen(openCity)) {
+        if (cityScreen.chooserOpen()) {
             // Пока открыт список, щелчок либо выбирает строку, либо закрывает его.
             closeHovered = false;
             productionHovered = false;
             demoHovered = CityScreen.NO_DEMO;
-            chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map, openCity);
+            chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map);
             if (leftJustDown) {
                 if (chooserHovered != World.NONE) {
                     sounds.ui(SoundPlayer.CLICK);
-                    chooseProduction(chooserHovered);
+                    chooseProduction(cityScreen.chooserCity(), chooserHovered);
                 }
                 cityScreen.closeChooser();
                 chooserHovered = World.NONE;
@@ -1403,6 +1414,21 @@ public final class PrototypeGame extends ApplicationAdapter {
             } else {
                 fightCorruption(openCity);
             }
+            return;
+        }
+        // Стрелки у имени и строки плашки слева переходят к другому городу того же владельца.
+        int arrow = cityScreen.arrowAt(mouseX, mouseY, height);
+        int otherCity = arrow != 0 ? CityScreen.neighborCity(map, openCity, arrow)
+                : cityScreen.listCityAt(mouseX, mouseY, height, map, openCity);
+        if (leftJustDown && arrow == 0 && otherCity != World.NONE && cityScreen.listProductionAt(mouseX)) {
+            // Значок производства в строке плашки: список производства этого города, сам экран остаётся на месте.
+            sounds.ui(SoundPlayer.CHOOSE);
+            cityScreen.openListChooser(map, otherCity, openCity);
+            return;
+        }
+        if (leftJustDown && otherCity != World.NONE && otherCity != openCity) {
+            sounds.ui(SoundPlayer.CLICK);
+            openCity = otherCity;
             return;
         }
         closeHovered = cityScreen.closeHit(mouseX, mouseY, height);
@@ -1912,14 +1938,14 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Открытый город начинает строить юнита другого типа. */
-    private void chooseProduction(int item) {
-        int city = openCity;
+    private void chooseProduction(int city, int item) {
+        int shown = openCity;
         // Строки списка: типы юнитов, за ними постройки — номер постройки плюс число типов.
         int units = world.unitTypes().size();
         if (item < units ? CityRules.setProduction(world, city, item)
                 : BuildingRules.setConstruction(world, city, item - units)) {
             refresh();
-            openCity = city;
+            openCity = shown;
         }
     }
 
