@@ -26,8 +26,8 @@ import java.util.Optional;
  * <p>Рамка рисуется в своей ширине и не растягивается: лист цельный, пергамент и полосы в нём
  * запечены. По высоте она занимает всё окно — верхняя полоса у верха, нижняя панель у низа, окну
  * с картой достаётся вся высота между ними. Рамка стоит посередине окна; поле слева от неё
- * занимает плашка — список городов владельца, три столбца из списка внутреннего советника: имя,
- * число жителей и что город строит (значок, название, срок). Щелчок по производству открывает
+ * занимает плашка — список городов владельца карточками: имя и размер, сетка чисел города
+ * со значками и что город строит (значок, название, срок). Щелчок по производству открывает
  * список производства этого города, по остальной строке — сам город. Города
  * листают и стрелки по бокам от имени ({@code cityMgmtButtons.pcx}). В узком окне плашки нет,
  * в маленьком — всё ужимается.
@@ -57,18 +57,30 @@ final class CityScreen implements Disposable {
     private static final int ARROW_STEP_X = 43;
     private static final int ARROW_STEP_Y = 48;
     /**
-     * Плашка городов слева от рамки занимает всё левое поле; уже {@link #LIST_MIN} её нет. Столбцы
-     * как у внутреннего советника: имя города (ему достаётся вся ширина, что осталась от соседей),
-     * жители — числом, головам здесь тесно — и производство: значок, справа название и срок.
+     * Плашка городов слева от рамки занимает всё левое поле; уже {@link #LIST_MIN} её нет. Город в
+     * ней — карточка: сверху имя и размер, слева сетка «значок и число» в два столбца
+     * ({@link #LIST_CELLS} ячейки), справа производство — значок, название и срок.
      */
     private static final int LIST_MIN = 220;
-    private static final int LIST_POPULATION_W = 62;
-    private static final int LIST_BUILD_W = 116;
+    private static final int LIST_BUILD_W = 132;
     private static final int LIST_PAD = 8;
-    /** Строки списка: первая — под шапкой, вровень с окном карты; шаг; значок производства в строке. */
-    private static final int LIST_FIRST_ROW = 100;
-    private static final int LIST_ROW = 45;
+    /** Карточки: верх первой — под шапкой, вровень с окном карты; шаг и высота; отступ карточки от краёв плашки. */
+    private static final int LIST_FIRST_ROW = 98;
+    private static final int LIST_ROW = 64;
+    private static final int LIST_CARD_H = 60;
+    private static final int LIST_CARD_INSET = 4;
     private static final int LIST_ICON = 32;
+    /** Сетка чисел в карточке: верх от верха карточки, шаг строк, столбцов, высота значка. */
+    private static final int LIST_GRID_Y = 23;
+    private static final int LIST_GRID_ROW = 17;
+    private static final int LIST_GRID_COLUMNS = 2;
+    private static final int LIST_GRID_ICON = 14;
+    /**
+     * Ячейки сетки по порядку: еда (съедено.излишек), щиты (произведено.потери); наука, торговля
+     * (остаток.коррупция) — одиночные значки в левом столбце, парные в правом. У парных чисел два значка внахлёст, на них отведено это место.
+     */
+    private static final int LIST_CELLS = 4;
+    private static final int LIST_GRID_ICONS_W = 26;
     /** Список производства, открытый из строки плашки: отступ от её края и на сколько он выше строки. */
     private static final int LIST_CHOOSER_X = 4;
     private static final int LIST_CHOOSER_ABOVE = 60;
@@ -87,6 +99,11 @@ final class CityScreen implements Disposable {
     /** Пустые места в ящиках щитов и еды: бледные щит и хлеб. */
     private static final int[] EMPTY_SHIELD = {256, 10, 15, 16};
     private static final int[] EMPTY_FOOD = {285, 9, 19, 17};
+    /** Сундук — казна державы в шапке списка городов. */
+    private static final int[] CHEST = {746, 3, 29, 27};
+    /** Красные щит и монеты — потери щитов и коррупция; в списке городов. */
+    private static final int[] WASTE = {163, 9, 16, 18};
+    private static final int[] CORRUPTION = {97, 4, 25, 24};
     /** Кнопка производства: место в рамке; в листе три состояния по {@link #BUTTON_W} в ряд. */
     private static final int BUTTON_X = 904;
     private static final int BUTTON_Y = 512;
@@ -148,6 +165,9 @@ final class CityScreen implements Disposable {
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
     /** Производство в списке городов — синим, как у внутреннего советника. */
     private static final Color BUILD_INK = new Color(0.10f, 0.20f, 0.60f, 1);
+    /** Карточка города в списке: светлая подложка и кайма. */
+    private static final Color CARD = new Color(1f, 0.98f, 0.90f, 0.45f);
+    private static final Color CARD_EDGE = new Color(0.55f, 0.45f, 0.30f, 0.8f);
     private static final Color PAPER = new Color(0.93f, 0.87f, 0.72f, 1);
     private static final Color SEAM_DARK = new Color(0.42f, 0.33f, 0.20f, 1);
     private static final Color SEAM_LIGHT = new Color(0.98f, 0.94f, 0.82f, 1);
@@ -356,7 +376,7 @@ final class CityScreen implements Disposable {
     /** Попадает ли точка экрана в столбец производства плашки городов. */
     boolean listProductionAt(int x) {
         float ux = x / scale;
-        return listW > 0 && ux >= listX + listW - LIST_PAD - LIST_BUILD_W && ux < listX + listW;
+        return listW > 0 && ux >= listX + listW - LIST_CARD_INSET - LIST_PAD - LIST_BUILD_W && ux < listX + listW;
     }
 
     boolean closeHit(int x, int yDown, int screenHeight) {
@@ -719,9 +739,9 @@ final class CityScreen implements Disposable {
     }
 
     /**
-     * Плашка городов слева от рамки — три столбца списка внутреннего советника: пергамент, сверху
-     * чья это держава и сколько у неё городов, шапка и по строке на город: имя, число жителей
-     * и производство — значок, название и срок. Открытый город подсвечен, строка под курсором — ярче.
+     * Плашка городов слева от рамки: пергамент, сверху чья это держава и сколько у неё городов,
+     * ниже по карточке на город — имя и размер, сетка чисел со значками и производство (значок,
+     * название, срок). Карточка открытого города подсвечена, карточка под курсором — ярче.
      */
     private void drawCityList(ShapeRenderer shapes, SpriteBatch batch, MapSnapshot map, int city,
                               Civ3UnitRenderer units, Color ownerColor) {
@@ -752,10 +772,11 @@ final class CityScreen implements Disposable {
         }
         batch.end();
 
-        float nameX = left + LIST_PAD;
-        float buildX = left + listW - LIST_PAD - LIST_BUILD_W;
-        float populationX = buildX - LIST_POPULATION_W;
-        float nameW = populationX - nameX;
+        float cardX = left + LIST_CARD_INSET;
+        float cardW = listW - 2 * LIST_CARD_INSET;
+        float textX = cardX + LIST_PAD;
+        float buildX = cardX + cardW - LIST_PAD - LIST_BUILD_W;
+        float cellW = (buildX - 6 - textX) / LIST_GRID_COLUMNS;
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -777,30 +798,56 @@ final class CityScreen implements Disposable {
             if (map.cityOwner(other) != owner || skipped++ < listScroll) {
                 continue;
             }
-            float top = LIST_FIRST_ROW + row * LIST_ROW;
+            float top = LIST_FIRST_ROW + row++ * LIST_ROW;
+            // Карточка: кайма и подложка; у открытого города и под курсором подложка темнее.
+            boolean whole = other == hover && !buildHover;
+            shapes.setColor(CARD_EDGE);
+            shapes.rect(sx(cardX), sy(top + LIST_CARD_H), cardW * scale, LIST_CARD_H * scale);
+            shapes.setColor(PAPER);
+            shapes.rect(sx(cardX + 1), sy(top + LIST_CARD_H - 1), (cardW - 2) * scale, (LIST_CARD_H - 2) * scale);
+            shapes.setColor(whole ? ROW_HOVER : other == city ? ROW_CURRENT : CARD);
+            shapes.rect(sx(cardX + 1), sy(top + LIST_CARD_H - 1), (cardW - 2) * scale, (LIST_CARD_H - 2) * scale);
             if (other == hover && buildHover) {
                 // Курсор над производством: подсвечено оно одно — щелчок откроет список, а не город.
                 shapes.setColor(ROW_HOVER);
-                shapes.rect(sx(buildX - 2), sy(top + LIST_ROW - 2), (LIST_BUILD_W + 4) * scale, (LIST_ROW - 4) * scale);
-            } else if (other == hover || other == city) {
-                shapes.setColor(other == hover ? ROW_HOVER : ROW_CURRENT);
-                shapes.rect(sx(left + 3), sy(top + LIST_ROW), (listW - 8) * scale, LIST_ROW * scale);
+                shapes.rect(sx(buildX - 4), sy(top + LIST_CARD_H - 1), (LIST_BUILD_W + LIST_PAD + 3) * scale,
+                        (LIST_CARD_H - LIST_GRID_Y + 2) * scale);
             }
-            // Тонкая линия под строкой, как в списке советника.
+            // Черта между сеткой чисел и производством.
             shapes.setColor(CELL);
-            shapes.rect(sx(nameX), sy(top + LIST_ROW), (listW - 2 * LIST_PAD) * scale, scale);
-            row++;
+            shapes.rect(sx(buildX - 5), sy(top + LIST_CARD_H - 5), scale, (LIST_CARD_H - LIST_GRID_Y - 2) * scale);
         }
         shapes.end();
 
         batch.begin();
         batch.setColor(Color.WHITE);
         int count = siblings(map, city);
-        small(batch, map.playerName(owner).toUpperCase() + ":  " + count + (count == 1 ? " city" : " cities"), nameX, 9,
+        small(batch, map.playerName(owner).toUpperCase() + ":  " + count + (count == 1 ? " city" : " cities"), textX, 9,
                 listW - 2 * LIST_PAD, Align.left, INK);
-        small(batch, "Cities", nameX, 68, nameW, Align.left, INK);
-        small(batch, "Population", populationX, 68, LIST_POPULATION_W, Align.center, INK);
-        small(batch, "Producing", buildX, 68, LIST_BUILD_W, Align.center, INK);
+        // Шапка — главное о державе: казна с приростом за ход, культура всех городов, что изучается и когда будет.
+        int culture = 0;
+        int cultureGain = 0;
+        for (int other = 0; other < map.cityCount(); other++) {
+            if (map.cityOwner(other) == owner) {
+                culture += map.cityCulture(other);
+                cultureGain += map.cityCultureGain(other);
+            }
+        }
+        int income = map.playerIncome(owner);
+        int research = map.playerResearch(owner);
+        int researchTurns = map.playerResearchTurns(owner);
+        float lineX = textX + 24;
+        float lineW = listW - 2 * LIST_PAD - 24;
+        icon(batch, CHEST, textX, 26, 16);
+        small(batch, map.playerGold(owner) + " gold  (" + (income < 0 ? "" : "+") + income + " per turn)", lineX, 29, lineW,
+                Align.left, INK);
+        icon(batch, NOTE, textX + 2, 45, 16);
+        small(batch, "Culture " + culture + "  (+" + cultureGain + " per turn)", lineX, 48, lineW, Align.left, INK);
+        icon(batch, SCIENCE, textX + 4, 62, 20);
+        small(batch, research == MapSnapshot.NONE ? "No research" : map.techs().get(research).name()
+                + (researchTurns < 0 ? "  (never)" : "  (" + turns(researchTurns) + ")"), lineX, 67, lineW, Align.left, INK);
+        int[][] cellIcons = {FOOD, SHIELD, SCIENCE, COMMERCE};
+        int[][] lossIcons = {null, WASTE, null, CORRUPTION};
         row = 0;
         skipped = 0;
         for (int other = 0; other < map.cityCount() && row < rows; other++) {
@@ -808,17 +855,41 @@ final class CityScreen implements Disposable {
                 continue;
             }
             float top = LIST_FIRST_ROW + row++ * LIST_ROW;
-            small(batch, clip(map.cityName(other), nameW), nameX, top + 16, nameW, Align.left, Color.BLACK);
-            small(batch, Integer.toString(map.cityPopulation(other)), populationX, top + 16, LIST_POPULATION_W,
-                    Align.center, INK);
-            // Производство как у советника: значок, справа название и под ним срок в скобках.
-            float iconTop = top + (LIST_ROW - LIST_ICON) / 2f;
-            float textX = buildX + LIST_ICON + 4;
-            float textW = LIST_BUILD_W - LIST_ICON - 4;
+            float nameW = cardW - 2 * LIST_PAD - 60;
+            small(batch, clip(map.cityName(other), nameW), textX, top + 6, nameW, Align.left, Color.BLACK);
+            small(batch, "size " + map.cityPopulation(other), cardX + cardW - LIST_PAD - 60, top + 6, 60, Align.right,
+                    FAINT_INK);
+            int surplus = map.cityFoodSurplus(other);
+            for (int cell = 0; cell < LIST_CELLS; cell++) {
+                // Потерь щитов и коррупции в игре нет: вторые числа этих пар — нули.
+                String value = switch (cell) {
+                    case 0 -> (map.cityFood(other) - surplus) + "." + Math.max(0, surplus);
+                    case 1 -> map.cityShields(other) + ".0";
+                    case 2 -> Integer.toString(map.cityScience(other));
+                    default -> map.cityCommerce(other) + ".0";
+                };
+                float x = textX + cell % LIST_GRID_COLUMNS * cellW;
+                float y = top + LIST_GRID_Y + cell / LIST_GRID_COLUMNS * LIST_GRID_ROW;
+                // Одиночный значок стоит посередине места под значки, пара — что остаётся и поверх что теряется.
+                int[] source = cellIcons[cell];
+                float iconW = LIST_GRID_ICON * source[2] / (float) source[3];
+                if (lossIcons[cell] == null) {
+                    icon(batch, source, x + (LIST_GRID_ICONS_W - iconW) / 2, y, LIST_GRID_ICON);
+                } else {
+                    icon(batch, source, x, y, LIST_GRID_ICON);
+                    icon(batch, lossIcons[cell], x + LIST_GRID_ICONS_W - iconW, y, LIST_GRID_ICON);
+                }
+                small(batch, value, x + LIST_GRID_ICONS_W + 4, y + 2, cellW - LIST_GRID_ICONS_W - 4, Align.left,
+                        cell == 0 && surplus < 0 ? Color.RED : INK);
+            }
+            // Производство как у советника: значок, справа название и под ним срок.
+            float iconTop = top + LIST_GRID_Y + 1;
+            float labelX = buildX + LIST_ICON + 4;
+            float labelW = LIST_BUILD_W - LIST_ICON - 4;
             int construction = map.cityConstruction(other);
             int build = map.cityBuild(other);
             if (construction == MapSnapshot.NONE && build == MapSnapshot.NONE) {
-                small(batch, "nothing", textX, top + 16, textW, Align.left, FAINT_INK);
+                small(batch, "nothing", labelX, iconTop + 10, labelW, Align.left, FAINT_INK);
                 continue;
             }
             int turns = map.cityBuildTurns(other);
@@ -831,8 +902,8 @@ final class CityScreen implements Disposable {
                 name = Civ3UnitRenderer.displayName(id);
                 units.drawIcon(batch, font, id, sx(buildX), sy(iconTop + LIST_ICON), LIST_ICON * scale, ownerColor);
             }
-            small(batch, clip(name, textW), textX, top + 9, textW, Align.left, BUILD_INK);
-            small(batch, turns < 0 ? "(never)" : "(" + turns(turns) + ")", textX, top + 23, textW, Align.left, BUILD_INK);
+            small(batch, clip(name, labelW), labelX, iconTop + 3, labelW, Align.left, BUILD_INK);
+            small(batch, turns < 0 ? "never" : turns(turns), labelX, iconTop + 17, labelW, Align.left, BUILD_INK);
         }
         batch.end();
         drop = bottomDrop;
