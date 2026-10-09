@@ -30,6 +30,8 @@ import java.util.Optional;
  */
 final class CityLabels implements Disposable {
 
+    private static final Color DISORDER = new Color(1f, 0.35f, 0.3f, 1);
+
     private static final int HEIGHT = 24;
     private static final int SIDE_BOX = 24;
     private static final int MIN_NAME_WIDTH = 60;
@@ -220,9 +222,12 @@ final class CityLabels implements Disposable {
 
             float nameLeft = left + SIDE_BOX * z;
             String name = title(map, city);
+            // Имя города в беспорядках — красным: иначе на карте их не видно.
+            nameFont.setColor(map.cityDisorder(city) ? DISORDER : Color.WHITE);
             layout.setText(nameFont, name);
             nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, z),
                     snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, z));
+            nameFont.setColor(Color.WHITE);
             String yields = yields(map, city);
             layout.setText(nameFont, yields);
             nameFont.draw(batch, yields, snap(nameLeft + (nameW * z - layout.width) / 2, z),

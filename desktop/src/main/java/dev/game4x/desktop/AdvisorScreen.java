@@ -1036,12 +1036,13 @@ final class AdvisorScreen implements Disposable {
             }
             float y = ROW_Y + row * ROW_H + 26;
             int surplus = map.cityFoodSurplus(city);
-            text(smallFont, batch, map.cityName(city), 111, y, 120, Align.left, Color.BLACK);
+            text(smallFont, batch, map.cityName(city), 111, y, 120, Align.left,
+                    map.cityDisorder(city) ? Color.RED : Color.BLACK);
             // Еда: съедено жителями и излишек через точку, как в оригинале; голод — красным.
-            // Потерь щитов, коррупции и счастливых жителей в игре нет: первые числа этих пар — нули.
+            // Потерь щитов и коррупции в игре нет: первые числа этих пар — нули.
             String[] values = {(map.cityFood(city) - surplus) + "." + Math.max(0, surplus), "0." + map.cityShields(city),
                     "0." + map.cityCommerce(city), Integer.toString(map.cityMaintenance(city)),
-                    "0." + map.cityPopulation(city), Integer.toString(map.cityScience(city)),
+                    map.cityHappy(city) + "." + map.cityContent(city), Integer.toString(map.cityScience(city)),
                     Integer.toString(map.cityTaxes(city))};
             Color[] inks = {surplus < 0 ? Color.RED : HOT_INK, BLUE_INK, Color.BLACK, HOT_INK, BLUE_INK, PURPLE_INK,
                     GOLD_INK};
@@ -1052,7 +1053,8 @@ final class AdvisorScreen implements Disposable {
                 int population = map.cityPopulation(city);
                 float step = Math.min(30, 210f / Math.max(1, population));
                 for (int citizen = 0; citizen < population; citizen++) {
-                    heads.draw(batch, player, map.playerEra(player), citizen, false, sx(606 + citizen * step),
+                    heads.draw(batch, player, map.playerEra(player), citizen, CitizenHeads.mood(map, city, citizen),
+                            sx(606 + citizen * step),
                             sy(y + 24), 40 * scale);
                 }
             }

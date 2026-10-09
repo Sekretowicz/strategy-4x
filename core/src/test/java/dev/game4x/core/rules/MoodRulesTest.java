@@ -1,0 +1,315 @@
+package dev.game4x.core.rules;
+
+import dev.game4x.core.ai.CitizenPlanner;
+import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.BuildingDef.Kind;
+import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.MoodParams;
+import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.data.TerrainAxis;
+import dev.game4x.core.data.TerrainDef;
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
+import dev.game4x.core.effect.TagQuery;
+import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.view.MapSnapshot;
+import dev.game4x.core.world.Rivers;
+import dev.game4x.core.world.World;
+import dev.game4x.core.world.WorldMap;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class MoodRulesTest {
+
+    private static final byte COAST = 1;
+    /** Равнина даёт 2 еды и щит, торговли не даёт: торговля города — только его центр. */
+    private static final List<TerrainDef> TERRAINS = List.of(
+            new TerrainDef("plains", TerrainAxis.GROUND, "Plains", 1, false, 2, 1, 0, 10, Set.of()),
+            new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER)));
+    private static final List<ResourceDef> RESOURCES = List.of(
+            new ResourceDef("wine", "Wine", ResourceDef.Kind.LUXURY, 0, 0, 0, 0, Set.of()),
+            new ResourceDef("furs", "Furs", ResourceDef.Kind.LUXURY, 0, 0, 0, 0, Set.of()),
+            new ResourceDef("dyes", "Dyes", ResourceDef.Kind.LUXURY, 0, 0, 0, 0, Set.of()),
+            new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 0, 0, 0, 0, Set.of()));
+    private static final int WARRIOR = 0;
+    private static final int WORKER = 1;
+    private static final List<UnitDef> UNITS = List.of(
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+    /** Двое рождаются довольными, полиция успокаивает не больше двоих, развлекатель даёт одно лицо. */
+    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2)
+            .withMood(new MoodParams(2, 2, 1, 6));
+
+    private static final Set<String> PLAIN = Set.of(BuildingDef.TAG_BUILDABLE);
+    private static final int TEMPLE = 0;
+    private static final int ORACLE = 1;
+    private static final int MARKET = 2;
+    private static final int GARDENS = 3;
+    private static final int BACH = 4;
+    private static final int CIRCUS = 5;
+    private static final List<BuildingDef> BUILDINGS = List.of(
+            building("temple", Kind.IMPROVEMENT, PLAIN, List.of(), 1),
+            building("oracle", Kind.WONDER, PLAIN,
+                    List.of(new Modifier(Stat.CONTENT_OF, TagQuery.any("temple"), 100)), 0),
+            building("marketplace", Kind.IMPROVEMENT, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_LUXURY_TRADE),
+                    List.of(), 0),
+            building("gardens", Kind.WONDER, PLAIN, List.of(new Modifier(Stat.CONTENT_EMPIRE, null, 0, 1)), 3),
+            building("bach", Kind.WONDER, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_CONTINENTAL),
+                    List.of(new Modifier(Stat.CONTENT_EMPIRE, null, 0, 2)), 2),
+            building("circus", Kind.IMPROVEMENT, PLAIN, List.of(), 4));
+
+    private static BuildingDef building(String id, Kind kind, Set<String> tags, List<Modifier> modifiers, int happy) {
+        return new BuildingDef(id, id, kind, 10, 0, 0, null, null, null, 0, null, tags, modifiers, happy);
+    }
+
+    private final DiamondGrid grid = new DiamondGrid(40, 40, false);
+    private final byte[] ground = new byte[grid.tileCount()];
+    private final byte[] resources = new byte[grid.tileCount()];
+
+    private int at(int x, int y) {
+        return grid.indexOf(x, y);
+    }
+
+    private World world() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
+                Rivers.none(grid)).withResources(RESOURCES, resources);
+        World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), BUILDINGS);
+        // Вся торговля — в казну: развлечения появляются только там, где тест их заводит сам.
+        ResearchRules.setScienceRate(world, 0, 0);
+        return world;
+    }
+
+    /** Город из стольких жителей, все на клетках. */
+    private int city(World world, int x, int y, int population) {
+        int city = CityRules.found(world, 0, at(x, y), "Town");
+        world.setCityPopulation(city, population);
+        CityRules.assignWorkers(world, city);
+        assertThat(CityRules.workingCitizens(world, city)).isEqualTo(population);
+        return city;
+    }
+
+    private static void assertMood(World world, int city, int happy, int content, int unhappy, int entertainers) {
+        long mood = MoodRules.mood(world, city);
+        assertThat(new int[] {MoodRules.happy(mood), MoodRules.content(mood), MoodRules.unhappy(mood),
+                MoodRules.entertainers(mood)}).containsExactly(happy, content, unhappy, entertainers);
+    }
+
+    public MoodRulesTest() {
+        Arrays.fill(resources, WorldMap.NONE);
+    }
+
+    @Test
+    void firstCitizensAreBornContentTheRestUnhappy() {
+        World world = world();
+        int city = city(world, 20, 20, 2);
+        assertMood(world, city, 0, 2, 0, 0);
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+
+        world.setCityPopulation(city, 5);
+        CityRules.assignWorkers(world, city);
+        assertMood(world, city, 0, 2, 3, 0);
+        assertThat(MoodRules.disorder(world, city)).isTrue();
+    }
+
+    @Test
+    void rulesWithoutMoodKeepEveryoneContent() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
+                Rivers.none(grid));
+        World world = new World(map, RULES.withMood(MoodParams.NONE), UNITS, 2);
+        int city = city(world, 20, 20, 8);
+
+        assertMood(world, city, 0, 8, 0, 0);
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+        assertThat(CityRules.cityShields(world, city)).isPositive();
+    }
+
+    @Test
+    void buildingsAndGarrisonMakeUnhappyContent() {
+        World world = world();
+        int city = city(world, 20, 20, 6);
+        assertMood(world, city, 0, 2, 4, 0);
+
+        world.addBuilding(city, TEMPLE);
+        assertMood(world, city, 0, 3, 3, 0);
+        // Оракул удваивает храмы владельца.
+        world.addBuilding(city, ORACLE);
+        assertThat(MoodRules.buildingFaces(world, city, TEMPLE)).isEqualTo(2);
+        assertMood(world, city, 0, 4, 2, 0);
+
+        // Рабочий не полиция; из трёх воинов считаются двое — предел правил.
+        world.addUnit(WORKER, 0, world.cityTile(city));
+        assertThat(MoodRules.policeFaces(world, city)).isZero();
+        for (int i = 0; i < 3; i++) {
+            world.addUnit(WARRIOR, 0, world.cityTile(city));
+        }
+        assertThat(MoodRules.policeFaces(world, city)).isEqualTo(2);
+        assertMood(world, city, 0, 6, 0, 0);
+        // Лишние довольные лица пропадают: счастливым от них никто не становится.
+        world.addBuilding(city, CIRCUS);
+        assertMood(world, city, 0, 6, 0, 0);
+    }
+
+    @Test
+    void luxuriesInBordersMakeContentHappyAndMarketMultipliesThem() {
+        resources[at(21, 21)] = 0;
+        resources[at(19, 19)] = 1;
+        // Тот же вид второй раз и бонусный ресурс лиц не дают; роскошь вне границ — тоже.
+        resources[at(21, 19)] = 1;
+        resources[at(19, 21)] = 3;
+        resources[at(30, 30)] = 2;
+        World world = world();
+        int city = city(world, 20, 20, 5);
+
+        assertThat(world.playerLuxuryCount(0)).isEqualTo(2);
+        assertThat(world.playerHasLuxury(0, 1)).isTrue();
+        assertThat(world.playerHasLuxury(0, 2)).isFalse();
+        assertMood(world, city, 2, 0, 3, 0);
+        assertThat(MoodRules.disorder(world, city)).isTrue();
+
+        // Новый город игрока приносит третий вид: счёт пересчитан.
+        CityRules.found(world, 0, at(30, 28), "Second");
+        assertThat(world.playerLuxuryCount(0)).isEqualTo(3);
+        assertThat(MoodRules.luxuryFaces(world, city)).isEqualTo(3);
+        // С рынком три вида дают четыре лица: двое довольных счастливы, оставшиеся два лица
+        // вполсилы делают довольным одного недовольного.
+        world.addBuilding(city, MARKET);
+        assertThat(MoodRules.luxuryFaces(world, city)).isEqualTo(4);
+        assertMood(world, city, 2, 1, 2, 0);
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+    }
+
+    @Test
+    void citizenTakenOffTileEntertains() {
+        World world = world();
+        int city = city(world, 20, 20, 5);
+        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int count = CityRules.workArea(world, world.cityTile(city), area);
+        for (int i = 0, taken = 0; i < count && taken < 2; i++) {
+            if (world.tileWorker(area[i]) == city) {
+                CityRules.toggleWorker(world, city, area[i]);
+                taken++;
+            }
+        }
+
+        assertThat(CityRules.cityLuxury(world, city)).isEqualTo(2);
+        assertMood(world, city, 2, 0, 1, 2);
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+    }
+
+    @Test
+    void entertainmentShareOfCommerceGivesHappyFaces() {
+        World world = world();
+        int city = city(world, 20, 20, 4);
+        assertMood(world, city, 0, 2, 2, 0);
+
+        // Столица даёт четыре торговли; половина на развлечения — два счастливых лица.
+        ResearchRules.setLuxuryRate(world, 0, 50);
+        assertThat(CityRules.cityLuxury(world, city)).isEqualTo(2);
+        assertMood(world, city, 2, 0, 2, 0);
+        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(2);
+    }
+
+    @Test
+    void cityInDisorderYieldsNothingAndStoresNoFood() {
+        World world = world();
+        int city = city(world, 20, 20, 5);
+        assertThat(MoodRules.disorder(world, city)).isTrue();
+        assertThat(CityRules.cityFoodSurplus(world, city)).isPositive();
+
+        assertThat(CityRules.cityShields(world, city)).isZero();
+        assertThat(CityRules.cityCommerce(world, city)).isZero();
+        assertThat(CityRules.cityTaxes(world, city)).isZero();
+        assertThat(CityRules.cityScience(world, city)).isZero();
+        CityRules.endTurn(world, city);
+        assertThat(world.cityFoodStock(city)).isZero();
+        assertThat(world.cityShieldStock(city)).isZero();
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.cityDisorder(city)).isTrue();
+        assertThat(snapshot.cityUnhappy(city)).isEqualTo(3);
+
+        // Порядок вернулся — город снова работает.
+        world.addBuilding(city, CIRCUS);
+        assertThat(CityRules.cityShields(world, city)).isPositive();
+        CityRules.endTurn(world, city);
+        assertThat(world.cityFoodStock(city)).isPositive();
+        assertThat(world.cityShieldStock(city)).isPositive();
+    }
+
+    @Test
+    void wonderCalmsOtherCitiesOfOwnerAndContinentalOneOnlyItsContinent() {
+        // Полоса воды делит карту на два материка.
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (grid.x(tile) >= 24 && grid.x(tile) <= 27) {
+                ground[tile] = COAST;
+            }
+        }
+        World world = world();
+        int home = city(world, 10, 10, 6);
+        int near = city(world, 16, 16, 6);
+        int overseas = city(world, 34, 16, 6);
+        assertThat(world.continentOf(world.cityTile(home))).isEqualTo(world.continentOf(world.cityTile(near)))
+                .isNotEqualTo(world.continentOf(world.cityTile(overseas)));
+
+        world.addBuilding(home, GARDENS);
+        assertThat(MoodRules.buildingFaces(world, home)).isEqualTo(3);
+        assertThat(MoodRules.buildingFaces(world, near)).isEqualTo(1);
+        assertThat(MoodRules.buildingFaces(world, overseas)).isEqualTo(1);
+
+        world.addBuilding(home, BACH);
+        assertThat(MoodRules.buildingFaces(world, home)).isEqualTo(5);
+        assertThat(MoodRules.buildingFaces(world, near)).isEqualTo(3);
+        assertThat(MoodRules.buildingFaces(world, overseas)).isEqualTo(1);
+
+        // Чужому городу чудо не помогает.
+        int foreign = CityRules.found(world, 1, at(10, 30), "Foreign");
+        assertThat(MoodRules.buildingFaces(world, foreign)).isZero();
+    }
+
+    @Test
+    void cityCelebratesWhenHappyOutnumberContentAndNobodyIsUnhappy() {
+        resources[at(21, 21)] = 0;
+        resources[at(19, 19)] = 1;
+        resources[at(21, 19)] = 2;
+        World world = world();
+        int city = city(world, 20, 20, 6);
+        world.addBuilding(city, CIRCUS);
+        assertMood(world, city, 3, 3, 0, 0);
+        assertThat(MoodRules.celebrating(world, city)).isFalse();
+
+        world.addBuilding(city, MARKET);
+        assertMood(world, city, 4, 2, 0, 0);
+        assertThat(MoodRules.celebrating(world, city)).isTrue();
+        // Маленький город не празднует.
+        world.setCityPopulation(city, 5);
+        CityRules.assignWorkers(world, city);
+        assertThat(MoodRules.celebrating(world, city)).isFalse();
+    }
+
+    @Test
+    void aiTakesCitizensOffTilesUntilCityIsCalm() {
+        World world = world();
+        int city = city(world, 20, 20, 6);
+        assertThat(MoodRules.disorder(world, city)).isTrue();
+
+        CitizenPlanner.assign(world, city);
+
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+        // Двое снятых: четверо на клетках — двое довольны, двое недовольны, и два счастливых лица.
+        assertMood(world, city, 2, 0, 2, 2);
+        // Храм и гарнизон возвращают жителей на клетки.
+        world.addBuilding(city, CIRCUS);
+        CitizenPlanner.assign(world, city);
+        assertMood(world, city, 0, 6, 0, 0);
+    }
+}

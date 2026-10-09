@@ -601,16 +601,21 @@ final class CityScreen implements Disposable {
             small(batch, "CAPITAL", 524, 64, 90, Align.left, INK);
         }
 
-        // Головы жителей — внизу окна с картой. Жители на клетках — довольные труженики, остальные —
-        // артисты; лица — культурной группы и эпохи владельца, мужчины и женщины через одного.
+        // Головы жителей — внизу окна с картой: счастливые, довольные, недовольные, за ними
+        // развлекатели; лица — культурной группы и эпохи владельца, мужчины и женщины через одного.
         if (heads.available()) {
             int owner = map.cityOwner(city);
             float step = Math.min(HEAD - 5, (WIDTH - 2f * HEAD) / Math.max(1, population));
             float left = (WIDTH - (HEAD + step * (population - 1))) / 2;
             for (int citizen = 0; citizen < population; citizen++) {
-                heads.draw(batch, owner, map.playerEra(owner), citizen, citizen >= working,
+                heads.draw(batch, owner, map.playerEra(owner), citizen, CitizenHeads.mood(map, city, citizen),
                         sx(left + citizen * step), sy(432 + HEAD), HEAD * scale);
             }
+        }
+        if (map.cityDisorder(city)) {
+            small(batch, "CIVIL DISORDER", 0, 420, WIDTH, Align.center, Color.FIREBRICK);
+        } else if (map.cityCelebrating(city)) {
+            small(batch, "WE LOVE THE KING DAY", 0, 420, WIDTH, Align.center, INK);
         }
 
         // Низ слева: постройки и роскошь — заголовки на своих местах, наполнять пока нечем.
@@ -661,7 +666,21 @@ final class CityScreen implements Disposable {
         for (int button = 0; button < DEMO_LABELS.length; button++) {
             small(batch, DEMO_LABELS[button], DEMO_X + button * DEMO_STEP, DEMO_Y + 6, DEMO_W, Align.center, INK);
         }
+        // Роскошь: виды в границах владельца и сколько счастливых лиц они дают этому городу.
+        int luxuryFaces = map.cityLuxuryFaces(city);
         small(batch, "LUXURIES", 162, 515, 115, Align.left, INK);
+        float luxuryY = 533;
+        for (int resource = 0; resource < map.resourceTypes().size() && luxuryY < 700; resource++) {
+            if (map.playerHasLuxury(map.cityOwner(city), resource)) {
+                small(batch, map.resourceTypes().get(resource).name(), 166, luxuryY, 110, Align.left, INK);
+                luxuryY += 14;
+            }
+        }
+        if (luxuryFaces > 0) {
+            row(batch, HAPPY, luxuryFaces, 166, luxuryY + 2, 110, 15);
+        } else {
+            small(batch, "none", 166, luxuryY, 110, Align.left, FAINT_INK);
+        }
         small(batch, "POLLUTION", 162, 719, 115, Align.left, INK);
 
         // Производство: щиты за ход на синей полосе, справа налево.

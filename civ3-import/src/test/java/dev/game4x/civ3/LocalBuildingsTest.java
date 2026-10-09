@@ -1,7 +1,10 @@
 package dev.game4x.civ3;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.MoodParams;
+import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
+import dev.game4x.core.effect.TagQuery;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
@@ -81,6 +84,32 @@ class LocalBuildingsTest {
                 .contains("wealth", "ss_engine", "ss_thrusters", "secret_police_hq", "heroic_epic", "the_pentagon")
                 .hasSize(15);
         assertThat(Civ3Buildings.pediaKeys(rules)).containsEntry("granary", "BLDG_Granary");
+    }
+
+    @Test
+    void importsMoodNumbersAndWhatBuildingsDoForMood() {
+        BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
+        List<BuildingDef> buildings = Civ3Buildings.defs(rules);
+
+        // Двое довольных на среднем уровне сложности, двое полицейских при деспотии, лицо с развлекателя.
+        assertThat(Civ3Scenario.gameRules(rules).mood()).isEqualTo(new MoodParams(2, 2, 1, 6));
+
+        assertThat(find(buildings, "colosseum").happy()).isEqualTo(2);
+        assertThat(find(buildings, "cathedral").happy()).isEqualTo(3);
+        assertThat(find(buildings, "marketplace").tags()).contains(BuildingDef.TAG_LUXURY_TRADE);
+        // Оракул удваивает храмы, Сикстинская капелла — соборы.
+        assertThat(find(buildings, "the_oracle").modifiers())
+                .contains(new Modifier(Stat.CONTENT_OF, TagQuery.any("temple"), 100));
+        assertThat(find(buildings, "sistine_chapel").modifiers())
+                .contains(new Modifier(Stat.CONTENT_OF, TagQuery.any("cathedral"), 100));
+        // Висячие сады: три лица своему городу, по одному остальным; Бах — по два, но на своём материке.
+        BuildingDef gardens = find(buildings, "the_hanging_gardens");
+        assertThat(gardens.happy()).isEqualTo(3);
+        assertThat(gardens.modifiers()).contains(new Modifier(Stat.CONTENT_EMPIRE, null, 0, 1));
+        assertThat(gardens.tags()).doesNotContain(BuildingDef.TAG_CONTINENTAL);
+        BuildingDef bach = find(buildings, "js_bach_s_cathedral");
+        assertThat(bach.modifiers()).contains(new Modifier(Stat.CONTENT_EMPIRE, null, 0, 2));
+        assertThat(bach.tags()).contains(BuildingDef.TAG_CONTINENTAL);
     }
 
     @Test

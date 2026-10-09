@@ -8,6 +8,7 @@ import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
@@ -23,7 +24,8 @@ import java.util.Set;
  * в провожатые и за ним поселенец. Кто из юнитов страж, поселенец, рабочий — говорит {@link UnitRole}.
  *
  * <p>Нужда в постройке считается по тому, что постройка городу даёт: проценты — от нынешнего урожая
- * города, прибавки клеткам — по числу подходящих клеток округи. Кораблей, авиации, разведчиков и
+ * города, прибавки клеткам — по числу подходящих клеток округи, довольные лица — по числу жителей,
+ * которых они успокоят (недовольных и снятых с клеток в развлекатели). Кораблей, авиации, разведчиков и
  * орудий ИИ пока не строит: пользоваться ими он не умеет.
  */
 public final class ProductionPlanner {
@@ -45,6 +47,11 @@ public final class ProductionPlanner {
     private static final int NEED_ATTACKER = 20;
     /** На столько процентов «build often» поднимает нужду. */
     private static final int OFTEN_PERCENT = 150;
+    /** Нужда в постройке ради настроения: в спокойном городе, за первого и каждого следующего успокоенного. */
+    private static final int NEED_CALM_SPARE = 5;
+    private static final int NEED_CALM = 25;
+    private static final int NEED_CALM_EACH = 20;
+    private static final int NEED_CALM_MOST = 90;
     /** Срок, за который цена ожидания удваивается: нужда делится на {@code 1 + ходы / это}. */
     private static final int PATIENCE_TURNS = 20;
     /** На сколько шагов от города искать место под новый город, решая, нужен ли поселенец. */
@@ -191,7 +198,7 @@ public final class ProductionPlanner {
                 continue;
             }
             BuildingDef def = world.buildings().get(building);
-            int packed = buildingNeed(world, city, def);
+            int packed = buildingNeed(world, city, building);
             long score = score(packed >>> 4, BuildFocus.values()[packed & 0xF], often, never,
                     CityRules.turnsToBuild(def.cost(), stock, shields));
             if (score > bestScore) {
@@ -243,7 +250,8 @@ public final class ProductionPlanner {
      * Нужда города в постройке и её род, одним числом: нужда в старших битах, номер {@link BuildFocus}
      * в младших четырёх. У постройки с несколькими действиями берётся то, в котором нужда больше.
      */
-    static int buildingNeed(World world, int city, BuildingDef def) {
+    static int buildingNeed(World world, int city, int building) {
+        BuildingDef def = world.buildings().get(building);
         if (def.tags().contains(BuildingDef.TAG_CAPITAL)) {
             return 0;
         }
@@ -256,8 +264,13 @@ public final class ProductionPlanner {
                     && BuildingRules.cultureGain(world, city) == 0;
             packed = more(packed, 20 + 6 * def.culture() + (cramped ? 25 : 0), BuildFocus.CULTURE);
         }
+        // Кого довольные лица успокоят: недовольных и тех, кого ради порядка сняли с клеток.
+        long mood = MoodRules.mood(world, city);
+        int troubled = world.rules().mood().active() ? MoodRules.unhappy(mood) + MoodRules.entertainers(mood) : 0;
         if (def.happy() > 0) {
-            packed = more(packed, 10 + 5 * def.happy(), BuildFocus.HAPPINESS);
+            int calmed = Math.min(troubled, MoodRules.buildingFaces(world, city, building));
+            packed = more(packed, calmed == 0 ? NEED_CALM_SPARE
+                    : Math.min(NEED_CALM_MOST, NEED_CALM + NEED_CALM_EACH * (calmed - 1)), BuildFocus.HAPPINESS);
         }
         if (def.tags().contains(BuildingDef.TAG_SIZE_CITY) && capped
                 && population <= world.rules().townMaxSize()
@@ -277,7 +290,7 @@ public final class ProductionPlanner {
                         15 + CityRules.cityScience(world, city) * modifier.percent() / 10, BuildFocus.SCIENCE);
                 case TAXES -> packed = more(packed,
                         15 + CityRules.cityTaxes(world, city) * modifier.percent() / 10, BuildFocus.WEALTH);
-                case LUXURY -> packed = more(packed, 15, BuildFocus.HAPPINESS);
+                case LUXURY -> packed = more(packed, troubled > 0 ? 15 : 0, BuildFocus.HAPPINESS);
                 case FOOD_KEPT -> packed = more(packed, capped ? 10 : 40, BuildFocus.GROWTH);
                 case DEFENSE -> packed = more(packed, 10, BuildFocus.DEFENSE);
                 case TILE_FOOD, TILE_SHIELDS, TILE_COMMERCE -> {

@@ -2520,8 +2520,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         openCity = city;
         selectedUnit = openCity == World.NONE ? UnitRules.nextUnitToMove(world, activePlayer, World.NONE) : World.NONE;
-        panel.showNote(learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
-                : "Turn " + world.turn());
+        // Города активного игрока, охваченные беспорядками: как в оригинале, о них сообщается в начале хода.
+        StringBuilder riots = new StringBuilder();
+        for (int other = 0; other < world.cityCount(); other++) {
+            if (world.cityOwner(other) == activePlayer && dev.game4x.core.rules.MoodRules.disorder(world, other)) {
+                riots.append(riots.length() == 0 ? "; civil disorder in " : ", ").append(world.cityName(other));
+            }
+        }
+        panel.showNote((learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
+                : "Turn " + world.turn()) + riots);
         if (learned && openCity == World.NONE) {
             // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
             openResearchMenu();

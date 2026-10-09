@@ -8,6 +8,7 @@ import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
+import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -565,7 +566,43 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
-                fortifyDefense, fortressDefense).withBarbarians(barbarians(biq));
+                fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq));
+    }
+
+    /** Уровень сложности, с которого берётся число довольных жителей: «Regent», средний. */
+    private static final int DIFFICULTY = 2;
+    /** Довольных на среднем уровне, когда в файле уровней нет. */
+    private static final int DEFAULT_CONTENT_CITIZENS = 2;
+    /** Предел военной полиции при деспотии, когда в файле нет форм правления. */
+    private static final int DEFAULT_MILITARY_POLICE = 2;
+    /** С какого размера город празднует: в оригинале зашито в игру. */
+    private static final int CELEBRATION_SIZE = 6;
+
+    /**
+     * Числа о настроении жителей. Уровней сложности и форм правления в игре пока нет, поэтому
+     * довольных рождается как на среднем уровне, а предел военной полиции — как при начальной форме
+     * правления (деспотии). Сколько развлечений даёт развлекатель — из записи жителя-развлекателя.
+     */
+    static MoodParams mood(BiqFile biq) {
+        List<BiqFile.Record> levels = biq.section("DIFF");
+        int content = levels.size() > DIFFICULTY ? levels.get(DIFFICULTY).int32(64) : DEFAULT_CONTENT_CITIZENS;
+        int police = DEFAULT_MILITARY_POLICE;
+        for (BiqFile.Record government : biq.section("GOVT")) {
+            // Первое число записи — «с этой формы правления игрок начинает»; после списка отношений
+            // к другим формам (по 12 байт) идут способ ускорения, ассимиляция, призыв и полиция.
+            if (government.int32(0) == 1) {
+                police = Math.max(0, government.int32(396 + 12 * government.int32(392) + 12));
+                break;
+            }
+        }
+        int entertainer = 1;
+        for (BiqFile.Record citizen : biq.section("CTZN")) {
+            if (citizen.int32(104) > 0) {
+                entertainer = citizen.int32(104);
+                break;
+            }
+        }
+        return new MoodParams(Math.max(0, content), police, entertainer, CELEBRATION_SIZE);
     }
 
     /** Золото за разорённый лагерь: в оригинале зашито в игру (и в текст сообщения). */

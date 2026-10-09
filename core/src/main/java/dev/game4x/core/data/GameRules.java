@@ -44,6 +44,7 @@ import java.util.List;
  * @param fortifyDefensePercent  прибавка к защите укрепившегося юнита
  * @param fortressDefensePercent прибавка к защите юнита, стоящего в крепости
  * @param barbarians          числа о варварах; {@link BarbarianParams#NONE} — варваров в игре нет
+ * @param mood                числа о настроении жителей; {@link MoodParams#NONE} — настроения в игре нет
  */
 public record GameRules(
         int foodPerCitizen,
@@ -79,7 +80,8 @@ public record GameRules(
         int maxBorderLevel,
         int fortifyDefensePercent,
         int fortressDefensePercent,
-        BarbarianParams barbarians
+        BarbarianParams barbarians,
+        MoodParams mood
 ) {
     /** Правила без варваров. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
@@ -96,7 +98,8 @@ public record GameRules(
                 growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
                 metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
                 maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
-                borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, BarbarianParams.NONE);
+                borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, BarbarianParams.NONE,
+                MoodParams.NONE);
     }
 
     /** Те же правила с другими числами о варварах. */
@@ -107,7 +110,18 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params);
+                params, mood);
+    }
+
+    /** Те же правила с другими числами о настроении жителей. */
+    public GameRules withMood(MoodParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, params);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -134,7 +148,8 @@ public record GameRules(
                 growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
-                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians);
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
+                mood);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -217,6 +232,7 @@ public record GameRules(
         experience = List.copyOf(experience);
         jobs = List.copyOf(jobs);
         barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;
+        mood = mood == null ? MoodParams.NONE : mood;
         if (roadMoveDivisor < 1 || workerRate < 1) {
             throw new IllegalArgumentException("Worker rate and road divisor must be positive");
         }

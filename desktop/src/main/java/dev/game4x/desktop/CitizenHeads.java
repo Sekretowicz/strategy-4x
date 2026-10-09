@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.core.view.MapSnapshot;
 
 import java.util.Optional;
 
@@ -21,7 +22,11 @@ final class CitizenHeads implements Disposable {
     static final int CELL = 50;
     private static final int GROUPS = 5;
     private static final int MOODS = 4;
-    private static final int CONTENT = 1;
+    /** Настроение жителя — строка в четвёрке эпохи; развлекатель рисуется из строк специалистов. */
+    static final int HAPPY = 0;
+    static final int CONTENT = 1;
+    static final int UNHAPPY = 2;
+    static final int ENTERTAINER = -1;
     private static final int ENTERTAINER_ROW = 16;
     private static final int ERAS = 4;
 
@@ -47,20 +52,32 @@ final class CitizenHeads implements Disposable {
     }
 
     /**
+     * Настроение жителя города по счёту: как в оригинале, слева счастливые, за ними довольные,
+     * недовольные и развлекатели.
+     */
+    static int mood(MapSnapshot map, int city, int citizen) {
+        int happy = map.cityHappy(city);
+        int content = happy + map.cityContent(city);
+        return citizen < happy ? HAPPY : citizen < content ? CONTENT
+                : citizen < content + map.cityUnhappy(city) ? UNHAPPY : ENTERTAINER;
+    }
+
+    /**
      * Рисует лицо жителя: мужчины и женщины идут через одного.
      *
      * @param citizen номер жителя в городе: чётные — мужчины, нечётные — женщины
-     * @param idle    житель не обрабатывает клетку: он артист
+     * @param mood    {@link #HAPPY}, {@link #CONTENT}, {@link #UNHAPPY} или {@link #ENTERTAINER}
      * @param size    сторона картинки на экране
      */
-    void draw(SpriteBatch batch, int player, int era, int citizen, boolean idle, float x, float y, float size) {
+    void draw(SpriteBatch batch, int player, int era, int citizen, int mood, float x, float y, float size) {
         if (texture.isEmpty()) {
             return;
         }
+        boolean idle = mood == ENTERTAINER;
         int age = Math.max(0, Math.min(ERAS - 1, era));
         int female = citizen % 2 * GROUPS;
         int column = idle ? age + female : culture(player) + female;
-        int row = idle ? ENTERTAINER_ROW : age * MOODS + CONTENT;
+        int row = idle ? ENTERTAINER_ROW : age * MOODS + mood;
         batch.draw(texture.get(), x, y, size, size, column * CELL, row * CELL, CELL, CELL, false, false);
     }
 

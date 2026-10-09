@@ -3,6 +3,7 @@ package dev.game4x.core.world;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
@@ -11,7 +12,9 @@ import dev.game4x.core.mapgen.Regions;
 import dev.game4x.core.util.Bits;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
@@ -115,6 +118,17 @@ public final class World {
     /** Сумма процентов постройки по параметру: {@code [stat.ordinal() * buildings + building]}. */
     private final short[] buildingPercent;
     /** Постройки, прибавляющие урожай клеткам, и сами прибавки: {@code [(n * terrains + terrain) * 3 + kind]}. */
+    /** Постройки, дающие довольные лица другим городам владельца, и по числу лиц на каждую. */
+    private final int[] contentEmpireBuildings;
+    private final short[] contentEmpire;
+    /** По постройке: кто прибавляет её довольным лицам, парами «постройка, процент». */
+    private final int[][] contentBoosters;
+    /** Материк клетки: номер области суши. */
+    private final Regions land;
+    /** Виды роскоши в границах игрока, бит на пару (игрок, ресурс); пересчитываются, когда границы менялись. */
+    private final long[] playerLuxuries;
+    private final short[] playerLuxuryCount;
+    private boolean luxuriesStale = true;
     private final int[] tileBonusBuildings;
     private final byte[] tileBonus;
 
@@ -253,6 +267,9 @@ public final class World {
                 Bits.set(freshWater, tile);
             }
         }
+        this.land = Regions.label(map.grid(), tile -> !map.isWater(tile));
+        this.playerLuxuries = Bits.create(Math.max(1, owners * map.resourceTypes().size()));
+        this.playerLuxuryCount = new short[owners];
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
         this.campTiles = Bits.create(tiles);
@@ -270,6 +287,10 @@ public final class World {
         this.buildingPercent = new short[Stat.values().length * count];
         int[] withTileBonus = new int[count];
         int withTileBonusCount = 0;
+        this.contentEmpire = new short[count];
+        this.contentBoosters = new int[count][];
+        int[] withContentEmpire = new int[count];
+        int withContentEmpireCount = 0;
         for (int building = 0; building < count; building++) {
             BuildingDef def = buildings.get(building);
             buildingTech[building] = (short) techIndex(def.requiresTech());
@@ -290,11 +311,30 @@ public final class World {
             for (Modifier modifier : def.modifiers()) {
                 buildingPercent[modifier.stat().ordinal() * count + building] += (short) modifier.percent();
                 tileBonuses |= tileKind(modifier.stat()) >= 0 && modifier.flat() != 0;
+                contentEmpire[building] += (short) (modifier.stat() == Stat.CONTENT_EMPIRE ? modifier.flat() : 0);
             }
+            if (contentEmpire[building] != 0) {
+                withContentEmpire[withContentEmpireCount++] = building;
+            }
+            // Кто прибавляет лицам этой постройки: условие сверяется с её метками и id.
+            Set<String> names = new HashSet<>(def.tags());
+            names.add(def.id());
+            int[] boosters = new int[0];
+            for (int other = 0; def.happy() > 0 && other < count; other++) {
+                for (Modifier modifier : buildings.get(other).modifiers()) {
+                    if (modifier.stat() == Stat.CONTENT_OF && modifier.percent() != 0 && modifier.vs().matches(names)) {
+                        boosters = Arrays.copyOf(boosters, boosters.length + 2);
+                        boosters[boosters.length - 2] = other;
+                        boosters[boosters.length - 1] = modifier.percent();
+                    }
+                }
+            }
+            contentBoosters[building] = boosters;
             if (tileBonuses) {
                 withTileBonus[withTileBonusCount++] = building;
             }
         }
+        this.contentEmpireBuildings = Arrays.copyOf(withContentEmpire, withContentEmpireCount);
         this.tileBonusBuildings = Arrays.copyOf(withTileBonus, withTileBonusCount);
         this.tileBonus = new byte[withTileBonusCount * terrains * 3];
         for (int n = 0; n < withTileBonusCount; n++) {
@@ -369,6 +409,21 @@ public final class World {
     /** Сумма процентов, которые постройка даёт параметру. */
     public int buildingPercent(int building, Stat stat) {
         return buildingPercent[stat.ordinal() * buildings.size() + building];
+    }
+
+    /** Постройки, дающие довольные лица другим городам владельца; массив не менять. */
+    public int[] contentEmpireBuildings() {
+        return contentEmpireBuildings;
+    }
+
+    /** Сколько довольных лиц постройка даёт каждому другому городу владельца. */
+    public int buildingContentEmpire(int building) {
+        return contentEmpire[building];
+    }
+
+    /** Кто прибавляет довольным лицам постройки: пары «номер постройки, процент»; массив не менять. */
+    public int[] buildingContentBoosters(int building) {
+        return contentBoosters[building];
     }
 
     public boolean hasBuilding(int city, int building) {
@@ -707,6 +762,45 @@ public final class World {
     public void setTileJob(int tile, int job, int progress) {
         tileJob[tile] = (byte) job;
         tileJobProgress[tile] = (short) progress;
+    }
+
+    /** Материк клетки: номер, общий у клеток суши, между которыми можно пройти посуху; у воды — -1. */
+    public int continentOf(int tile) {
+        return land.regionOf(tile);
+    }
+
+    /** Сколько видов роскоши лежит в границах игрока. */
+    public int playerLuxuryCount(int player) {
+        countLuxuries();
+        return playerLuxuryCount[player];
+    }
+
+    /** Лежит ли такой вид роскоши (номер в списке ресурсов карты) в границах игрока. */
+    public boolean playerHasLuxury(int player, int resource) {
+        countLuxuries();
+        return Bits.get(playerLuxuries, player * map.resourceTypes().size() + resource);
+    }
+
+    private void countLuxuries() {
+        if (!luxuriesStale) {
+            return;
+        }
+        luxuriesStale = false;
+        Arrays.fill(playerLuxuries, 0L);
+        Arrays.fill(playerLuxuryCount, (short) 0);
+        int types = map.resourceTypes().size();
+        for (int tile = 0; tile < tileOwner.length; tile++) {
+            int resource = map.resourceIndex(tile);
+            if (tileOwner[tile] == (byte) NONE || resource == WorldMap.NO_TYPE
+                    || map.resourceTypes().get(resource).kind() != ResourceDef.Kind.LUXURY) {
+                continue;
+            }
+            int bit = tileOwner[tile] * types + resource;
+            if (!Bits.get(playerLuxuries, bit)) {
+                Bits.set(playerLuxuries, bit);
+                playerLuxuryCount[tileOwner[tile]]++;
+            }
+        }
     }
 
     /** Пресное ли озеро эта клетка. */
@@ -1050,6 +1144,7 @@ public final class World {
     public void claimTile(int tile, int city) {
         tileOwner[tile] = cityOwner[city];
         tileBorderCity[tile] = (short) city;
+        luxuriesStale = true;
     }
 
     /** Отмечает, какой город обрабатывает клетку; {@link #NONE} — никакой. */
@@ -1061,6 +1156,7 @@ public final class World {
     public void setCityOwner(int city, int owner) {
         cityOwner[city] = (byte) owner;
         cityCapital[city >>> 6] &= ~(1L << city);
+        luxuriesStale = true;
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
                 tileOwner[tile] = (byte) owner;

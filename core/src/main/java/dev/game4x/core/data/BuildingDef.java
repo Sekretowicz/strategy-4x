@@ -22,8 +22,8 @@ import java.util.Set;
  * @param requiredCount     сколько таких построек нужно: одна — в этом же городе, больше — столько
  *                          городов владельца должны её иметь (биржи для Уолл-стрит)
  * @param requiresResources id ресурсов, без которых не построить
- * @param happy             скольких жителей города постройка делает довольными; довольства в правилах
- *                          ещё нет, число пока только показывается
+ * @param happy             сколько довольных лиц постройка даёт своему городу: каждое делает одного
+ *                          недовольного жителя довольным
  */
 public record BuildingDef(
         String id,
@@ -72,6 +72,10 @@ public record BuildingDef(
     public static final String TAG_VETERAN_LAND = "veteran_land";
     public static final String TAG_VETERAN_SEA = "veteran_sea";
     public static final String TAG_VETERAN_AIR = "veteran_air";
+    /** Роскошь радует город сильнее: каждый следующий её вид даёт больше счастливых лиц (рынок). */
+    public static final String TAG_LUXURY_TRADE = "luxury_trade";
+    /** Довольные лица другим городам владельца постройка даёт только на своём материке. */
+    public static final String TAG_CONTINENTAL = "continental";
 
     /** Постройка, никого не радующая. */
     public BuildingDef(String id, String name, Kind kind, int cost, int maintenance, int culture, String requiresTech,

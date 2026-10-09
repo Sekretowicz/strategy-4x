@@ -604,10 +604,14 @@ public final class CityRules {
      * Потом щиты: копятся на то, что город строит; готовый юнит появляется в городе, и город строит
      * следующего такого же; после готовой постройки город берётся за {@link #defaultProduction}.
      * Потом культура: постройки прибавляют её городу, и по ней раздвигаются границы.
+     * Город в беспорядках ({@link MoodRules#disorder}) еду не копит, а щитов не даёт вовсе.
      */
     public static void endTurn(World world, int city) {
-        endTurnFood(world, city);
-        endTurnProduction(world, city);
+        // Настроение и щиты — какими были к концу хода: рост города в этот ход их уже не меняет.
+        boolean disorder = MoodRules.disorder(world, city);
+        int shields = cityShields(world, city);
+        endTurnFood(world, city, disorder);
+        endTurnProduction(world, city, shields);
         int culture = BuildingRules.cultureGain(world, city);
         if (culture > 0) {
             setCulture(world, city, world.cityCulture(city) + culture);
@@ -618,9 +622,9 @@ public final class CityRules {
      * Постройка готова, когда хватает щитов; излишек переходит на то, за что город берётся следом.
      * Постройку, которую строить больше нельзя (чудо достроил другой), город бросает, щиты остаются.
      */
-    private static void endTurnConstruction(World world, int city) {
+    private static void endTurnConstruction(World world, int city, int shields) {
         int construction = world.cityConstruction(city);
-        int stock = world.cityShieldStock(city) + cityShields(world, city);
+        int stock = world.cityShieldStock(city) + shields;
         boolean allowed = BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK;
         int cost = world.buildings().get(construction).cost();
         if (allowed && stock < cost) {
@@ -641,9 +645,9 @@ public final class CityRules {
      * города, а щиты в это время не копятся сверх цены. Излишек щитов после постройки, в отличие от
      * Civ3, не пропадает, а переходит на следующего юнита — но не больше его цены.
      */
-    private static void endTurnProduction(World world, int city) {
+    private static void endTurnProduction(World world, int city, int shields) {
         if (world.cityConstruction(city) != World.NONE) {
-            endTurnConstruction(world, city);
+            endTurnConstruction(world, city, shields);
             return;
         }
         int build = world.cityBuild(city);
@@ -651,7 +655,7 @@ public final class CityRules {
             return;
         }
         UnitDef def = world.unitTypes().get(build);
-        int stock = world.cityShieldStock(city) + cityShields(world, city);
+        int stock = world.cityShieldStock(city) + shields;
         if (stock >= def.cost() && world.cityPopulation(city) > def.populationCost()) {
             int unit = world.addUnit(build, world.cityOwner(city), world.cityTile(city));
             // Казармы и им подобные выпускают юнита опытнее обычного.
@@ -669,8 +673,9 @@ public final class CityRules {
         world.setCityShieldStock(city, Math.min(stock, def.cost()));
     }
 
-    private static void endTurnFood(World world, int city) {
-        int stock = world.cityFoodStock(city) + cityFoodSurplus(world, city);
+    private static void endTurnFood(World world, int city, boolean disorder) {
+        int surplus = cityFoodSurplus(world, city);
+        int stock = world.cityFoodStock(city) + (disorder ? Math.min(0, surplus) : surplus);
         if (stock >= growthFood(world, city) && world.cityPopulation(city) >= BuildingRules.maxPopulation(world, city)) {
             // Расти некуда (нет акведука или больницы): запас остаётся полным.
             world.setCityFoodStock(city, growthFood(world, city));
@@ -800,13 +805,15 @@ public final class CityRules {
         return cityYield(world, city, 0);
     }
 
-    /** Щиты города за ход вместе с процентами построек (фабрика). */
+    /** Щиты города за ход вместе с процентами построек (фабрика); в беспорядках — ноль. */
     public static int cityShields(World world, int city) {
-        return BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
+        return MoodRules.disorder(world, city) ? 0
+                : BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
     }
 
+    /** Торговля города за ход; в беспорядках — ноль, а с ней нет ни науки, ни налогов. */
     public static int cityCommerce(World world, int city) {
-        return cityYield(world, city, 2);
+        return MoodRules.disorder(world, city) ? 0 : cityYield(world, city, 2);
     }
 
     /** Колбы города за ход: доля его торговли, которую владелец отдаёт науке. */
@@ -819,19 +826,27 @@ public final class CityRules {
         return cityCommerce(world, city) * world.playerScienceRate(world.cityOwner(city)) / 100;
     }
 
+    /** Доля торговли на развлечения — от торговли, какой она была бы без беспорядков: по ней и судят о настроении. */
     private static int luxuryShare(World world, int city) {
-        return cityCommerce(world, city) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
+        return cityYield(world, city, 2) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
     }
 
-    /** Торговля города, уходящая на развлечения. */
+    /**
+     * Развлечения города: доля его торговли и то, что дают жители, не занятые на клетках. Каждая
+     * единица — счастливое лицо ({@link MoodRules}). Беспорядки этого числа не обнуляют: по нему
+     * считается само настроение.
+     */
     public static int cityLuxury(World world, int city) {
-        return BuildingRules.boosted(world, city, Stat.LUXURY, luxuryShare(world, city));
+        int entertainers = Math.max(0, world.cityPopulation(city) - workingCitizens(world, city));
+        return BuildingRules.boosted(world, city, Stat.LUXURY,
+                luxuryShare(world, city) + entertainers * world.rules().mood().entertainerLuxury());
     }
 
     /** Золото города в казну за ход: торговля, не ушедшая ни в науку, ни на развлечения. */
     public static int cityTaxes(World world, int city) {
-        return BuildingRules.boosted(world, city, Stat.TAXES,
-                cityCommerce(world, city) - scienceShare(world, city) - luxuryShare(world, city));
+        int commerce = cityCommerce(world, city);
+        return commerce == 0 ? 0 : BuildingRules.boosted(world, city, Stat.TAXES,
+                commerce - scienceShare(world, city) - luxuryShare(world, city));
     }
 
     /** Сколько еды за ход остаётся городу после того, как жители поели; отрицательное — голод. */

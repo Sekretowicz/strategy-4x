@@ -11,6 +11,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
@@ -83,6 +84,13 @@ public final class MapSnapshot {
     /** По два числа на игрока: доля развлечений и сколько торговли на них уходит за ход. */
     private final int[] playerLuxury;
     private final int[] cityLuxury;
+    /**
+     * По восемь чисел на город: счастливые, довольные, недовольные, развлекатели; довольные лица от
+     * построек и от войск, счастливые лица от роскоши; признаки (бит 0 — беспорядки, бит 1 — праздник).
+     */
+    private final short[] cityMood;
+    /** Виды роскоши в границах игрока: бит на пару (игрок, ресурс). */
+    private final long[] playerLuxuries;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     /** По три числа на город: культура, сколько раз она раздвинула границы, порог следующего расширения. */
@@ -219,6 +227,15 @@ public final class MapSnapshot {
         this.cityGrowth = new int[cities * 3];
         this.cityMoney = new int[cities * 2];
         this.cityLuxury = new int[cities];
+        this.cityMood = new short[cities * 8];
+        this.playerLuxuries = Bits.create(Math.max(1, playerCount * map.resourceTypes().size()));
+        for (int player = 0; player < playerCount; player++) {
+            for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+                if (world.playerHasLuxury(player, resource)) {
+                    Bits.set(playerLuxuries, player * map.resourceTypes().size() + resource);
+                }
+            }
+        }
         this.cityCulture = new int[cities * 3];
         this.buildings = world == null ? List.of() : world.buildings();
         this.cityBuildings = Bits.create(Math.max(1, cities * buildings.size()));
@@ -259,6 +276,16 @@ public final class MapSnapshot {
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
             cityLuxury[city] = CityRules.cityLuxury(world, city);
+            long mood = MoodRules.mood(world, city);
+            cityMood[city * 8] = (short) MoodRules.happy(mood);
+            cityMood[city * 8 + 1] = (short) MoodRules.content(mood);
+            cityMood[city * 8 + 2] = (short) MoodRules.unhappy(mood);
+            cityMood[city * 8 + 3] = (short) MoodRules.entertainers(mood);
+            cityMood[city * 8 + 4] = (short) MoodRules.buildingFaces(world, city);
+            cityMood[city * 8 + 5] = (short) MoodRules.policeFaces(world, city);
+            cityMood[city * 8 + 6] = (short) MoodRules.luxuryFaces(world, city);
+            cityMood[city * 8 + 7] = (short) ((MoodRules.disorder(world, city) ? 1 : 0)
+                    | (MoodRules.celebrating(world, city) ? 2 : 0));
             playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
@@ -483,6 +510,53 @@ public final class MapSnapshot {
     /** Торговля города, уходящая на развлечения. */
     public int cityLuxury(int city) {
         return cityLuxury[city];
+    }
+
+    /** Сколько жителей города счастливы; так же довольные и недовольные. */
+    public int cityHappy(int city) {
+        return cityMood[city * 8];
+    }
+
+    public int cityContent(int city) {
+        return cityMood[city * 8 + 1];
+    }
+
+    public int cityUnhappy(int city) {
+        return cityMood[city * 8 + 2];
+    }
+
+    /** Жители, не занятые на клетках: настроения у них нет, каждый развлекает город. */
+    public int cityEntertainers(int city) {
+        return cityMood[city * 8 + 3];
+    }
+
+    /** Довольные лица города от построек и чудес; так же от войск в городе. */
+    public int cityBuildingFaces(int city) {
+        return cityMood[city * 8 + 4];
+    }
+
+    public int cityPoliceFaces(int city) {
+        return cityMood[city * 8 + 5];
+    }
+
+    /** Счастливые лица города от видов роскоши в границах владельца. */
+    public int cityLuxuryFaces(int city) {
+        return cityMood[city * 8 + 6];
+    }
+
+    /** Беспорядки: недовольных больше, чем счастливых; город не даёт щитов и торговли и не копит еду. */
+    public boolean cityDisorder(int city) {
+        return (cityMood[city * 8 + 7] & 1) != 0;
+    }
+
+    /** Город празднует: недовольных нет, счастливых больше, чем довольных. */
+    public boolean cityCelebrating(int city) {
+        return (cityMood[city * 8 + 7] & 2) != 0;
+    }
+
+    /** Лежит ли такой вид роскоши (номер в {@link #resourceTypes()}) в границах игрока. */
+    public boolean playerHasLuxury(int player, int resource) {
+        return Bits.get(playerLuxuries, player * map.resourceTypes().size() + resource);
     }
 
     /** Доля торговли игрока, идущая на развлечения, в процентах. */

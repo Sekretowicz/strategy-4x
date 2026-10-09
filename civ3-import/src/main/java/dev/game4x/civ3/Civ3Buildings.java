@@ -22,7 +22,7 @@ import java.util.TreeSet;
  * байта; смещения ниже — от начала записи. Что постройка делает, в Civ3 записано битами
  * ({@link #IMPROVEMENTS}), а величины этих эффектов зашиты в саму игру — здесь они константы.
  *
- * <p>Берётся то, что уже понимает {@code core}. Довольства, коррупции, загрязнения, торговых
+ * <p>Берётся то, что уже понимает {@code core}. Коррупции, загрязнения, торговых
  * сетей, строя и космического корабля в нём нет: такие эффекты пропускаются, а постройки, которым
  * без них не быть (части корабля, «богатство», чудеса, требующие победоносной армии), остаются
  * в списке — на них ссылаются города сценариев, — но без метки «строится в городах».
@@ -31,11 +31,15 @@ public final class Civ3Buildings {
 
     private static final int NAME = 64;
     private static final int PEDIA_KEY = 96;
+    /** Постройка, чьи довольные лица эта удваивает во всех городах владельца (Оракул — храмы). */
+    private static final int DOUBLES_HAPPY_OF = 128;
     private static final int REQUIRED_BUILDING = 140;
     private static final int COST = 144;
     private static final int CULTURE = 148;
     private static final int DEFENSE = 160;
     private static final int MAINTENANCE = 168;
+    /** Довольные лица остальным городам владельца и своему городу. */
+    private static final int HAPPY_FACES_ALL = 172;
     private static final int HAPPY_FACES = 176;
     private static final int REQUIRED_COUNT = 188;
     private static final int PRODUCTION = 204;
@@ -57,6 +61,7 @@ public final class Civ3Buildings {
     private static final int MORE_LUXURY = 0x8;
     private static final int MORE_TAXES = 0x10;
     private static final int FASTER_GROWTH = 0x200;
+    private static final int LUXURY_TRADE = 0x400;
     private static final int SIZE_CITY = 0x800;
     private static final int SIZE_METROPOLIS = 0x1000;
     private static final int REPLACES_ITS_KIND = 0x2000;
@@ -71,6 +76,7 @@ public final class Civ3Buildings {
     private static final int LOCAL_RESOURCES = 0x80000000;
     /** Биты поля {@link #CHARACTERISTICS}. */
     private static final int COASTAL = 0x1;
+    private static final int CONTINENTAL_MOOD = 0x10;
     private static final int WONDER = 0x4;
     private static final int IS_SMALL_WONDER = 0x8;
     /** Бит поля {@link #SMALL_WONDER}: нужна армия, выигравшая бой. */
@@ -83,6 +89,8 @@ public final class Civ3Buildings {
     private static final int OUTPUT_PERCENT = 50;
     /** Амбар оставляет после роста половину запаса еды. */
     private static final int FOOD_KEPT_PERCENT = 50;
+    /** Чудо «удваивает» лица другой постройки. */
+    private static final int DOUBLE_PERCENT = 100;
     /** Гавань, платформа и док прибавляют клетке воды по единице. */
     private static final int WATER_BONUS = 1;
 
@@ -118,6 +126,8 @@ public final class Civ3Buildings {
             tag(tags, improvements, NEAR_RIVER, BuildingDef.TAG_RIVER);
             tag(tags, improvements, LOCAL_RESOURCES, BuildingDef.TAG_LOCAL_RESOURCES);
             tag(tags, characteristics, COASTAL, BuildingDef.TAG_COASTAL);
+            tag(tags, characteristics, CONTINENTAL_MOOD, BuildingDef.TAG_CONTINENTAL);
+            tag(tags, improvements, LUXURY_TRADE, BuildingDef.TAG_LUXURY_TRADE);
             // Чего в ядре нет, то и построить нельзя: корабль, строй, «богатство», армии.
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
                     || (improvements & CAPITALIZATION) != 0 || record.int32(ARMIES) > 0
@@ -133,6 +143,13 @@ public final class Civ3Buildings {
             percent(modifiers, Stat.LUXURY, (improvements & MORE_LUXURY) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.TAXES, (improvements & MORE_TAXES) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.FOOD_KEPT, (improvements & FASTER_GROWTH) != 0 ? FOOD_KEPT_PERCENT : 0);
+            if (record.int32(HAPPY_FACES_ALL) > 0) {
+                modifiers.add(new Modifier(Stat.CONTENT_EMPIRE, null, 0, record.int32(HAPPY_FACES_ALL)));
+            }
+            int doubled = record.int32(DOUBLES_HAPPY_OF);
+            if (doubled >= 0 && doubled < ids.length && doubled != i) {
+                modifiers.add(new Modifier(Stat.CONTENT_OF, TagQuery.any(ids[doubled]), DOUBLE_PERCENT));
+            }
             if ((improvements & WATER_FOOD) != 0) {
                 modifiers.add(new Modifier(Stat.TILE_FOOD, water, 0, WATER_BONUS));
             }
