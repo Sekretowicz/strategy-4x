@@ -26,10 +26,12 @@ import java.util.Arrays;
  * {@code оценка = ценность / (ходы + терпение)}. Числа — {@link Weights}.
  *
  * <p>Юниты. Пустому городу любой сухопутный боец ценен одинаково и сильно — поэтому побеждает тот, кто
- * готов раньше, а при равном сроке сильнейший. Защитник — квадрат защиты на нехватку гарнизона (нужный
- * гарнизон — от размера города, столицы, чужой атаки и предела военной полиции); нападающий — квадрат
- * атаки на скорость и на нехватку своей атаки против чужой защиты ({@link MilitaryPower}). Квадрат — потому что
- * в правилах Civ3 сила на щит у всей линейки одна, а один сильный юнит лучше двух слабых. Поселенец —
+ * готов раньше, а при равном сроке сильнейший. Защитник — нехватка гарнизона (нужный гарнизон — от
+ * размера города, столицы, чужой атаки и предела военной полиции) на квадрат отношения его защиты к
+ * лучшей из доступных городу; нападающий — так же по атаке, на скорость и на нехватку своей атаки
+ * против чужой защиты ({@link MilitaryPower}). Сила берётся относительно лучшего доступного, а не сама:
+ * иначе с каждой эпохой юниты перевешивали бы постройки. Квадрат — потому что в правилах Civ3 сила на
+ * щит у всей древней линейки одна, а один сильный юнит лучше двух слабых. Поселенец —
  * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
  * пока рабочих меньше, чем городов. Кораблей, авиации, разведчиков и орудий ИИ не строит: пользоваться
  * ими он не умеет.
@@ -80,11 +82,13 @@ public final class ProductionPlanner {
      *                         берёт то, что быстрее, больше — то, что ценнее
      * @param oftenPercent     на сколько процентов «build often» умножает слагаемое своего рода
      * @param neverPercent     то же для «build never»
-     * @param empty            очки бойцу, пока в городе ни одного; должны быть раз в десять больше очков
+     * @param empty            очки бойцу, пока в городе ни одного; должны быть в несколько раз больше очков
      *                         защитника, иначе молодой город возьмётся за дорогого
      * @param escort           очки второму бойцу, когда город готов строить поселенца
-     * @param defense          очки защитнику за единицу квадрата защиты на каждого недостающего в гарнизоне
-     * @param offense          очки нападающему за единицу квадрата атаки при полной нехватке атаки
+     * @param defense          очки лучшему из доступных защитников за каждого недостающего в гарнизоне;
+     *                         слабейшему — меньше в квадрат отношения его защиты к лучшей
+     * @param offense          очки лучшему из доступных нападающих с одним ходом при полной нехватке атаки;
+     *                         слабейшему — меньше так же, быстрому — больше в {@code (ходы + 1) / 2} раз
      * @param settle           очки поселенцу
      * @param worker           очки рабочему за каждый город, у которого рабочего нет
      * @param garrisonPerSize  сколько сотых бойца прибавляет нужному гарнизону каждая ступень размера города
@@ -118,7 +122,7 @@ public final class ProductionPlanner {
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius) {
 
-        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 10, 6, 350, 150, 100, 100,
+        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
                 200, 50, 50, 25, 300, 1, 4, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7);
 
         /** Оценка армий с поправками из этих чисел. */
@@ -257,9 +261,12 @@ public final class ProductionPlanner {
         }
         int deficit = Math.max(0, wanted - 100 * defenders);
 
-        // Поселенец и рабочий — по одному типу, самому дешёвому: сила им ни к чему.
+        // Поселенец и рабочий — по одному типу, самому дешёвому: сила им ни к чему. Бойцы меряются с
+        // лучшим из тех, кого город может строить сейчас.
         int settler = World.NONE;
         int worker = World.NONE;
+        int bestDefense = 0;
+        int bestAttack = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if (!land(def) || CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
@@ -273,6 +280,8 @@ public final class ProductionPlanner {
                     && (worker == World.NONE || def.cost() < world.unitTypes().get(worker).cost())) {
                 worker = type;
             }
+            bestDefense = UnitRole.garrison(def) ? Math.max(bestDefense, def.defense()) : bestDefense;
+            bestAttack = attacker(def) ? Math.max(bestAttack, def.attack()) : bestAttack;
         }
         // Поселенец нужен, когда есть куда селиться и город может отдать жителей, не пересохнув.
         boolean settle = settler != World.NONE && settlers < 1 + cities / 2
@@ -298,12 +307,12 @@ public final class ProductionPlanner {
                     // Из незащищённого города поселенец не выходит: нужны страж городу и провожатый ему.
                     add(terms, Term.ESCORT, weights.escort(), BuildFocus.SETTLERS, civ, weights);
                 }
-                add(terms, Term.DEFENSE, (long) weights.defense() * def.defense() * def.defense() * deficit / 100,
-                        BuildFocus.DEFENSE, civ, weights);
+                add(terms, Term.DEFENSE, (long) weights.defense() * def.defense() * def.defense() * deficit
+                        / (100L * bestDefense * bestDefense), BuildFocus.DEFENSE, civ, weights);
             }
             if (attacker(def)) {
                 add(terms, Term.OFFENSE, (long) weights.offense() * def.attack() * def.attack() * (def.moves() + 1)
-                        * attackShort / 200, BuildFocus.OFFENSE, civ, weights);
+                        * attackShort / (200L * bestAttack * bestAttack), BuildFocus.OFFENSE, civ, weights);
             }
             if (type == settler && settle && defenders > 1) {
                 add(terms, Term.SETTLE, weights.settle(), BuildFocus.SETTLERS, civ, weights);
