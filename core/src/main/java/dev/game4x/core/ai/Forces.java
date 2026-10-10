@@ -3,6 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
@@ -109,8 +110,7 @@ final class Forces {
             }
             for (int type = 0; type < world.unitTypes().size(); type++) {
                 UnitDef def = world.unitTypes().get(type);
-                if (attacker(def) && dev.game4x.core.rules.CityRules.canBuild(world, city, type)
-                        == dev.game4x.core.rules.CityRules.Build.OK) {
+                if (attacker(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                     best = Math.max(best, (long) def.attack() * def.hitPoints());
                 }
             }

@@ -30,6 +30,11 @@ import java.util.SplittableRandom;
  */
 public final class AiTrace {
 
+    /** Имя цивилизации игрока; без правил Civ3 у игроков цивилизаций нет — тогда номер. */
+    private static String civName(World world, int player) {
+        return world.playerCiv(player) == null ? "player " + player : world.playerCiv(player).id();
+    }
+
     public static void main(String[] args) {
         long seed = Long.getLong("t.seed", 7);
         int turns = Integer.getInteger("t.turns", 90);
@@ -80,14 +85,14 @@ public final class AiTrace {
             UnitRules.endTurn(world, pathfinder, scratch);
             for (; known < world.cityCount(); known++) {
                 int tile = world.cityTile(known);
-                System.out.printf("turn %d: %s founds %s at %d,%d%s%s%n", turn, world.playerCiv(world.cityOwner(known)).id(),
+                System.out.printf("turn %d: %s founds %s at %d,%d%s%s%n", turn, civName(world, world.cityOwner(known)),
                         world.cityName(known), grid.x(tile), grid.y(tile), map.rivers().borders(tile) ? " river" : "",
                         water(world, tile));
             }
         }
         // Итог: размер каждого города и сколько в нём стоит бойцов.
         for (int player = 0; player < world.playerCount(); player++) {
-            StringBuilder line = new StringBuilder(world.playerCiv(player).id()).append(':');
+            StringBuilder line = new StringBuilder(civName(world, player)).append(':');
             for (int city = 0; city < world.cityCount(); city++) {
                 if (world.cityOwner(city) != player) {
                     continue;

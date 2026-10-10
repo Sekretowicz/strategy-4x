@@ -8,6 +8,7 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
+import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.DiplomacyRules;
@@ -474,12 +475,12 @@ public final class ProductionPlanner {
 
     /** Есть ли у двух клеток общий водоём: корабль из одной доплывёт до другой. */
     private static boolean sharesWater(World world, int a, int b) {
-        dev.game4x.core.grid.GridTopology grid = world.map().grid();
+        GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         for (int d = 0; d < directions; d++) {
             int next = neighbors[a * directions + d];
-            if (next != dev.game4x.core.grid.GridTopology.NO_TILE && world.map().isWater(next)
+            if (next != GridTopology.NO_TILE && world.map().isWater(next)
                     && Forces.touches(world, b, world.waterBodyOf(next))) {
                 return true;
             }

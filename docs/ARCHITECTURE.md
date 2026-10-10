@@ -58,7 +58,7 @@ desktop  ──►  core  ◄──  civ3-import
 | `mapgen` | Генератор карты: `MapGenerator`, параметры `MapGenParams`. Фазы: `LandShaper` (суша и вода, последовательно), `TerrainPainter` (рельеф клеток, параллельно), `RiverCarver`, `ResourcePlacer`, `StartPlacer`. `Regions` — связные области и расстояния. |
 | `turn` (план) | Приказы, фазы хода, применение изменений. |
 | `script` (план) | Шина событий и мост в Lua. |
-| `ai` | ИИ компьютерного игрока, первые части: `CitySites` (где ставить город), `WorkerPlanner` (что улучшать рабочим), `CitizenPlanner` (жители по клеткам), `ProductionPlanner` (что строить: сумма слагаемых ценности на срок), `MilitaryPower` (оценка армий), `AiPlayer` (ход игрока: исполняет решения командами `core.rules`). Пока решает прямо на мире и последовательно; планирование на снимке — в плане. |
+| `ai` | ИИ компьютерного игрока, первые части: `CitySites` (где ставить город), `WorkerPlanner` (что улучшать рабочим), `CitizenPlanner` (жители по клеткам), `ProductionPlanner` (что строить: сумма слагаемых ценности на срок), `MilitaryPower` (оценка армий), `MilitaryAi` (военный ИИ: `WarPlanner` → `Recruiter` → `Commander`, замысел в приказах юнитов), `AiPlayer` (ход игрока: исполняет решения командами `core.rules`). Пока решает прямо на мире и последовательно; планирование на снимке — в плане. |
 
 ### assets
 - `SpriteKey(category, id, variant)` — логическое имя: «юнит spearman, кадр idle_0».
