@@ -113,14 +113,19 @@ public final class Convoy implements Commander {
                 }
             }
         }
+        int loaded = 0;
+        boolean selfEscorting = true;
         for (int unit = world.firstUnitAt(port); unit != World.NONE; unit = world.nextUnit(unit)) {
-            if (Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.cargoCount(unit) > 0
-                    || Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.unitMoves(unit) > 0) {
+            boolean ferry = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.cargoCount(unit) > 0;
+            if (ferry || Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.unitMoves(unit) > 0) {
                 world.setUnitOrder(unit, world.unitOrder(unit), target, Forces.UNDER_WAY);
             }
+            loaded += ferry ? 1 : 0;
+            selfEscorting &= !ferry || Forces.selfEscorting(world.unitDef(unit));
         }
         DiplomacyRules.declareWar(world, player, campaign.enemy());
         trace.launched(campaign, going);
+        trace.departed(campaign, loaded, escorts, selfEscorting);
     }
 
     /** Сортирует бойцов: нападающие по атаке, от сильного, за ними прикрытие; при равенстве — по номеру. */

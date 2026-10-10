@@ -97,6 +97,32 @@ final class Forces {
         return power;
     }
 
+    /**
+     * Сила лучшего нападающего игрока ({@code атака × здоровье}): из тех, что строят его города, и тех,
+     * что у него уже есть. Ноль — нападать нечем.
+     */
+    static long bestAttacker(World world, int player) {
+        long best = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player) {
+                continue;
+            }
+            for (int type = 0; type < world.unitTypes().size(); type++) {
+                UnitDef def = world.unitTypes().get(type);
+                if (attacker(def) && dev.game4x.core.rules.CityRules.canBuild(world, city, type)
+                        == dev.game4x.core.rules.CityRules.Build.OK) {
+                    best = Math.max(best, (long) def.attack() * def.hitPoints());
+                }
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && attacker(world.unitDef(unit))) {
+                best = Math.max(best, CombatRules.attackPower(world, unit));
+            }
+        }
+        return best;
+    }
+
     /** Граничит ли клетка (или сама есть) с водоёмом этого номера. */
     static boolean touches(World world, int tile, int body) {
         if (world.map().isWater(tile)) {

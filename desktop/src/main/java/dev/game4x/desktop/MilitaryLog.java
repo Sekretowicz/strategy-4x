@@ -42,6 +42,12 @@ final class MilitaryLog implements MilitaryTrace {
     }
 
     @Override
+    public void departed(Campaign campaign, int transports, int escorts, boolean selfEscorting) {
+        System.out.printf("%s convoy leaves %s: %d transports, %d escorts%s%n", who(campaign), at(campaign.muster()),
+                transports, escorts, escorts == 0 ? (selfEscorting ? " (self-escorting)" : " (UNGUARDED)") : "");
+    }
+
+    @Override
     public void sailed(Campaign campaign, int transport, int cargo, int escorts, boolean alone) {
         System.out.printf("%s %s with %d aboard at %s, %d escorts%s%n", who(campaign), type(transport), cargo,
                 at(world.unitTile(transport)), escorts, alone ? " (ALONE)" : "");

@@ -128,6 +128,8 @@ class SeaCampaignTest {
         fixture.play(world, 30, new SplittableRandom(5), log);
 
         assertThat(log.launched).isPositive();
+        assertThat(log.departed).isPositive();
+        assertThat(log.departedUnguarded).isZero();
         assertThat(log.sailed).isPositive();
         assertThat(log.sailedAlone).isZero();
         assertThat(log.landed).isPositive();
@@ -220,6 +222,19 @@ class SeaCampaignTest {
         assertThat(fleet || log.captured > 0).isTrue();
         assertThat(log.sailedAlone).isZero();
         assertThat(log.captured).isEqualTo(1);
+    }
+
+    @Test
+    void escortDefendsTheConvoyAtSea() {
+        World world = world();
+        int at = fixture.at(24, 10);
+        int caravel = world.addUnit(CARAVEL, 0, at);
+        int trireme = world.addUnit(TRIREME, 0, at);
+        int archer = world.addUnit(ARCHER, 0, at);
+        world.setUnitCarrier(archer, caravel);
+        int raider = world.addUnit(TRIREME, 1, fixture.at(26, 10));
+
+        assertThat(dev.game4x.core.rules.CombatRules.defender(world, raider, at)).isEqualTo(trireme);
     }
 
     @Test

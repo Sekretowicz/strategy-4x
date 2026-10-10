@@ -16,7 +16,11 @@ import dev.game4x.core.world.World;
  * (лучше — ещё и соседнюю с городом: оттуда бьёт морская пехота), порт — ближайший свой город у того же
  * водоёма; поход за море задумывается, только если транспорт у игрока есть или порт может его построить.
  *
- * <p>Новую цель игрок ищет, когда у него достаточно городов и своя защита покрывает чужую угрозу.
+ * <p>Новую цель игрок ищет, когда у него достаточно городов. Своя защита не сравнивается с чужой
+ * угрозой: во время войны та растёт с обеих сторон, и сравнение запрещало бы наступать навсегда; города
+ * без гарнизона не остаются и так — в поход уходят только лишние бойцы ({@link ForceRecruiter}).
+ * Город, для которого нужной атаки не набрать и полной группой ({@code maxGroup} лучших нападающих
+ * игрока), целью не бывает; ставший таким во время похода — бросается.
  */
 public final class TargetPlanner implements WarPlanner {
 
@@ -51,10 +55,6 @@ public final class TargetPlanner implements WarPlanner {
             return current.city() == World.NONE ? null : current;
         }
         if (world.cityCountOf(player) < weights.minCities()) {
-            return null;
-        }
-        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
-        if (forces.defense(player) * 100 < forces.threat(player) * weights.guardPercent()) {
             return null;
         }
         Campaign best = null;
@@ -105,6 +105,9 @@ public final class TargetPlanner implements WarPlanner {
         }
         int tile = world.cityTile(city);
         long need = Math.max(1, (long) CombatRules.defensePower(world, tile) * weights.siegePercent() / 100);
+        if (need > Forces.bestAttacker(world, player) * weights.maxGroup()) {
+            return null;
+        }
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         int muster = World.NONE;

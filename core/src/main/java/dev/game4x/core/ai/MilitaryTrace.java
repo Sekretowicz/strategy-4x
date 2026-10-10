@@ -19,6 +19,16 @@ public interface MilitaryTrace {
     }
 
     /**
+     * Конвой выходит из порта.
+     *
+     * @param transports    сколько гружёных транспортов
+     * @param escorts       сколько боевых кораблей с ними
+     * @param selfEscorting все транспорты ходят без охраны сами (обе морские роли)
+     */
+    default void departed(Campaign campaign, int transports, int escorts, boolean selfEscorting) {
+    }
+
+    /**
      * Транспорт сделал ход с грузом.
      *
      * @param escorts сколько боевых кораблей идёт с ним на одной клетке

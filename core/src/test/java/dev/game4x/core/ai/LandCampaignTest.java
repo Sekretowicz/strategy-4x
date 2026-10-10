@@ -29,6 +29,9 @@ class LandCampaignTest {
         int landed;
         int sailedAlone;
         int sailed;
+        int departed;
+        /** Выходы из порта транспортов, которые сами себя не защищают, без охраны. */
+        int departedUnguarded;
         int abandoned;
 
         @Override
@@ -39,6 +42,12 @@ class LandCampaignTest {
         @Override
         public void launched(Campaign campaign, int units) {
             launched++;
+        }
+
+        @Override
+        public void departed(Campaign campaign, int transports, int escorts, boolean selfEscorting) {
+            departed++;
+            departedUnguarded += escorts == 0 && !selfEscorting ? 1 : 0;
         }
 
         @Override
@@ -105,7 +114,7 @@ class LandCampaignTest {
     @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
-        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 50, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2);
+        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();

@@ -22,7 +22,6 @@ public final class MilitaryAi {
      *
      * @param startWars     начинает ли ИИ войну сам; {@code false} — воюет только с теми, кто уже враг
      * @param minCities     с каким числом городов ИИ задумывается о походе
-     * @param guardPercent  какая доля чужой атаки должна быть покрыта своей защитой, прежде чем идти в поход
      * @param siegePercent  во сколько процентов от защиты города ({@code CombatRules.defensePower}) нужна атака группы
      * @param launchPercent какая доля нужной атаки должна собраться, чтобы выступить
      * @param abortPercent  поход бросается, когда у выступившей группы осталось меньше этой доли нужной атаки
@@ -37,11 +36,11 @@ public final class MilitaryAi {
      * @param adjacentDrop  на сколько клеток пути дешевле кажется вода у самого города-цели, чем вода только у
      *                      места высадки: оттуда морская пехота бьёт с борта
      */
-    public record Weights(boolean startWars, int minCities, int guardPercent, int siegePercent, int launchPercent,
+    public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop) {
 
-        public static final Weights DEFAULT = new Weights(true, 3, 50, 250, 100, 35, 550, 250, 200, 200,
+        public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
                 3, 10, 4, 1, 2);
     }
 
@@ -84,14 +83,19 @@ public final class MilitaryAi {
             }
             campaign = null;
         }
-        if (campaign == null) {
+        boolean fresh = campaign == null;
+        if (fresh) {
             campaign = planner.plan(world, player);
             if (campaign == null) {
                 return MilitaryDemand.NONE;
             }
-            trace.planned(campaign);
         }
         recruiter.recruit(world, campaign);
+        // Замысел, под который не нашлось ни одного юнита, завтра выбирается заново: о нём не рассказываем,
+        // пока его не помнят приказы.
+        if (fresh && planner.current(world, player) != null) {
+            trace.planned(campaign);
+        }
         return recruiter.demand(world, campaign);
     }
 
