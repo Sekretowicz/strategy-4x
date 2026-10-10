@@ -38,6 +38,8 @@ public final class UnitRules {
     public static final String TAG_BUILDABLE = "buildable";
     /** Юнит умеет разорять улучшения клетки, на которой стоит. */
     public static final String TAG_PILLAGE = "pillage";
+    /** Сухопутный юнит умеет нападать с борта корабля на сушу (морская пехота), см. {@link TransportRules}. */
+    public static final String TAG_AMPHIBIOUS = "amphibious";
     /** Юнит умеет влиться в свой город жителями (сколько — его цена в жителях). */
     public static final String TAG_JOINS_CITY = "joins_city";
 
@@ -85,7 +87,8 @@ public final class UnitRules {
     /**
      * Может ли юнит вообще стоять на клетке, без оглядки на расстояние и очки движения.
      * Корабль может зайти в свой город на берегу. Чужой город без юнитов открыт для того, кто
-     * способен его занять, см. {@link #canCapture}.
+     * способен его занять, см. {@link #canCapture}. Сухопутный может встать на воду, где его возьмёт
+     * на борт свой корабль ({@link TransportRules#transportFor}).
      */
     public static Move canStand(World world, int unit, int tile) {
         WorldMap map = world.map();
@@ -98,7 +101,8 @@ public final class UnitRules {
         if (!def.tags().contains(TAG_AIR)) {
             boolean sea = def.tags().contains(TAG_SEA);
             boolean ownCity = city != World.NONE && world.cityOwner(city) == owner;
-            if (map.isWater(tile) != sea && !(sea && ownCity) || !sea && map.impassable(tile)) {
+            boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
+            if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
                 return Move.TERRAIN;
             }
         }
@@ -152,16 +156,17 @@ public final class UnitRules {
                 CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
             }
             int cost = stepCost(world, unit, world.unitTile(unit), tile);
-            world.setUnitTile(unit, tile);
-            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
-            BarbarianRules.disperse(world, unit);
-            WorkRules.overrun(world, unit);
             // Ушёл с клетки — работу на ней бросил; укрепившийся и часовой, сойдя с места, уже не они.
             world.setUnitJob(unit, 0);
             int order = world.unitOrder(unit);
             if (order == UnitOrder.FORTIFY.ordinal() || order == UnitOrder.SENTRY.ordinal()) {
                 wake(world, unit);
             }
+            // Корабль везёт груз с собой; сухопутный на воде садится на корабль, на суше — сходит.
+            TransportRules.relocate(world, unit, tile);
+            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
+            BarbarianRules.disperse(world, unit);
+            WorkRules.overrun(world, unit);
         }
         return verdict;
     }
@@ -399,12 +404,12 @@ public final class UnitRules {
      * Сколько мелких очков движения ({@link World#moveScale()} в одном обычном) стоит юниту шаг
      * с клетки на соседнюю. Летающим и кораблям рельеф не важен. Сухопутному шаг по дороге — когда
      * дорога есть на обеих клетках (под городом она есть всегда) — стоит одно мелкое очко, каким бы
-     * ни был рельеф.
+     * ни был рельеф. Посадка на корабль (шаг на воду) стоит одно очко, высадка — как шаг на рельеф берега.
      */
     public static int stepCost(World world, int unit, int from, int tile) {
         UnitDef def = world.unitDef(unit);
         int scale = world.moveScale();
-        if (def.tags().contains(TAG_AIR) || def.tags().contains(TAG_SEA)) {
+        if (def.tags().contains(TAG_AIR) || def.tags().contains(TAG_SEA) || world.map().isWater(tile)) {
             return scale;
         }
         if (scale > 1 && WorkRules.has(world, from, Job.ROAD) && WorkRules.has(world, tile, Job.ROAD)) {

@@ -179,6 +179,8 @@ public final class World {
     private int[] unitGoal = new int[16];
     /** Следующий юнит на той же клетке или {@link #NONE}. */
     private int[] unitNext = new int[16];
+    /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке корабля, в той же стопке. */
+    private int[] unitCarrier = new int[16];
     /** Свободные номера юнитов: стек. */
     private int[] freeUnits = new int[16];
     private int freeUnitCount;
@@ -1182,6 +1184,7 @@ public final class World {
                 unitOrderJob = Arrays.copyOf(unitOrderJob, size);
                 unitGoal = Arrays.copyOf(unitGoal, size);
                 unitNext = Arrays.copyOf(unitNext, size);
+                unitCarrier = Arrays.copyOf(unitCarrier, size);
             }
             unit = unitSlots++;
         }
@@ -1196,18 +1199,57 @@ public final class World {
         unitOrder[unit] = 0;
         unitOrderJob[unit] = 0;
         unitGoal[unit] = NONE;
+        unitCarrier[unit] = NONE;
         link(unit, tile);
         return unit;
     }
 
-    /** Убирает юнита из мира; его номер освобождается. */
+    /**
+     * Убирает юнита из мира; его номер освобождается. Груз убранного корабля на воде пропадает вместе
+     * с ним (на воде без корабля сухопутному стоять негде), а в городе сходит на берег.
+     */
     public void removeUnit(int unit) {
+        int tile = unitTile[unit];
+        boolean water = map.isWater(tile);
+        for (int other = tileFirstUnit[tile]; other != NONE; ) {
+            int next = unitNext[other];
+            if (unitCarrier[other] == unit) {
+                unitCarrier[other] = NONE;
+                if (water) {
+                    removeUnit(other);
+                }
+            }
+            other = next;
+        }
         unlink(unit);
+        unitCarrier[unit] = NONE;
         unitType[unit] = (short) NONE;
         if (freeUnitCount == freeUnits.length) {
             freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
         }
         freeUnits[freeUnitCount++] = unit;
+    }
+
+    /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке своего корабля. */
+    public int unitCarrier(int unit) {
+        return unitCarrier[unit];
+    }
+
+    /**
+     * Сажает юнита на корабль или ({@link #NONE}) снимает с него без проверки правил. Клетку юнита не
+     * меняет: корабль должен стоять там же.
+     */
+    public void setUnitCarrier(int unit, int carrier) {
+        unitCarrier[unit] = carrier;
+    }
+
+    /** Сколько юнитов на борту корабля. */
+    public int cargoCount(int carrier) {
+        int count = 0;
+        for (int unit = tileFirstUnit[unitTile[carrier]]; unit != NONE; unit = unitNext[unit]) {
+            count += unitCarrier[unit] == carrier ? 1 : 0;
+        }
+        return count;
     }
 
     /** Переставляет юнита на клетку, не трогая его очков движения. */

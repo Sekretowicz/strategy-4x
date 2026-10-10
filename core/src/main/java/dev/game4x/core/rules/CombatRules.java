@@ -38,7 +38,9 @@ public final class CombatRules {
         /** Юнит не умеет нападать: сила атаки ноль или он летает (бомбардировок пока нет). */
         CANNOT_ATTACK,
         /** Сухопутный не нападает на воду, корабль — на сушу. */
-        TERRAIN
+        TERRAIN,
+        /** С борта корабля в море нападает только морская пехота ({@link UnitRules#TAG_AMPHIBIOUS}). */
+        FROM_SHIP
     }
 
     /**
@@ -100,6 +102,9 @@ public final class CombatRules {
         if (world.map().isWater(tile) != def.tags().contains(UnitRules.TAG_SEA)) {
             return Attack.TERRAIN;
         }
+        if (TransportRules.atSea(world, unit) && !def.tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+            return Attack.FROM_SHIP;
+        }
         if (world.unitMoves(unit) <= 0) {
             return Attack.NO_MOVES;
         }
@@ -114,7 +119,7 @@ public final class CombatRules {
 
     /**
      * Кто из стопки на клетке ответит на нападение: тот, против кого у нападающего меньше всего
-     * шансов; при равных — тот, кто встал на клетку раньше.
+     * шансов; при равных — тот, кто встал на клетку раньше. Груз корабля в море не защищается.
      *
      * @return номер юнита или {@link World#NONE}, если клетка пуста
      */
@@ -122,6 +127,9 @@ public final class CombatRules {
         int best = World.NONE;
         double bestChance = 2;
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (TransportRules.atSea(world, unit)) {
+                continue;
+            }
             double chance = CombatCalculator.attackerWinProbability(context(world, attacker, unit));
             if (chance < bestChance) {
                 bestChance = chance;
@@ -168,13 +176,16 @@ public final class CombatRules {
     }
 
     /**
-     * Грубая сила обороны клетки: по всем юнитам на ней здоровье на защиту с прибавками клетки
+     * Грубая сила обороны клетки: по всем юнитам на ней, кроме груза кораблей в море, здоровье на защиту с прибавками клетки
      * (рельеф, город, стены, крепость, укрепление; без реки — она зависит от того, откуда нападают).
      * Для оценок, не для боя: сравнивать с суммой {@link #attackPower} нападающих.
      */
     public static int defensePower(World world, int tile) {
         int power = 0;
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (TransportRules.atSea(world, unit)) {
+                continue;
+            }
             power += world.unitHitPoints(unit) * world.unitDef(unit).defense()
                     * (100 + defenseBonusPercent(world, tile, tile, unit)) / 100;
         }
@@ -327,7 +338,7 @@ public final class CombatRules {
         if (attackerHp > 0) {
             if (retreated == Rounds.DEFENDER) {
                 world.setUnitHitPoints(defender, defenderHp);
-                world.setUnitTile(defender, behind);
+                TransportRules.relocate(world, defender, behind);
                 UnitRules.wake(world, defender);
             } else {
                 world.removeUnit(defender);
@@ -341,7 +352,7 @@ public final class CombatRules {
                 if (UnitRules.canCapture(world, unit, tile)) {
                     CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
                 }
-                world.setUnitTile(unit, tile);
+                TransportRules.relocate(world, unit, tile);
                 BarbarianRules.disperse(world, unit);
                 WorkRules.overrun(world, unit);
             }

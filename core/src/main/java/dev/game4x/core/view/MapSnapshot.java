@@ -127,6 +127,8 @@ public final class MapSnapshot {
     private final List<String> experienceNames;
     private final short[] unitMoves;
     private final int[] unitNext;
+    /** Корабль, на борту которого юнит, или {@link #NONE}. */
+    private final int[] unitCarrier;
     private final int[] tileFirstUnit;
     /** Клетки лагерей варваров. */
     private final int[] campTile;
@@ -197,6 +199,7 @@ public final class MapSnapshot {
                 : world.rules().experience().stream().map(dev.game4x.core.data.ExperienceLevel::name).toList();
         this.unitMoves = new short[units];
         this.unitNext = new int[units];
+        this.unitCarrier = new int[units];
         this.tileFirstUnit = new int[map.grid().tileCount()];
         for (int unit = 0; unit < units; unit++) {
             boolean exists = world.unitExists(unit);
@@ -208,6 +211,7 @@ public final class MapSnapshot {
             unitExperience[unit * 2 + 1] = (byte) (exists ? world.unitLevel(unit) : 0);
             unitMoves[unit] = (short) (exists ? world.unitMoves(unit) : 0);
             unitNext[unit] = exists ? world.nextUnit(unit) : NONE;
+            unitCarrier[unit] = exists ? world.unitCarrier(unit) : NONE;
         }
         for (int tile = 0; tile < tileFirstUnit.length; tile++) {
             tileFirstUnit[tile] = world == null ? NONE : world.firstUnitAt(tile);
@@ -479,6 +483,11 @@ public final class MapSnapshot {
 
     public int nextUnit(int unit) {
         return unitNext[unit];
+    }
+
+    /** Корабль, на борту которого юнит, или {@link #NONE}: груз стоит на клетке корабля, в его стопке. */
+    public int unitCarrier(int unit) {
+        return unitCarrier[unit];
     }
 
     // ---- Города и территория

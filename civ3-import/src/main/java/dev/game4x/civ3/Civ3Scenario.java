@@ -156,7 +156,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     /**
      * Типы юнитов из правил файла. Берётся то, что уже понимает {@code core}: цена, атака, защита,
      * ход, род войск (суша, море, воздух), умение основать город, цена в жителях, нужная
-     * технология и цивилизации, которым юнит доступен.
+     * технология, цивилизации, которым юнит доступен, вместимость корабля и «морская пехота».
      */
     public static List<UnitDef> unitTypes(BiqFile biq) {
         List<BiqFile.Record> types = biq.section("PRTO");
@@ -211,6 +211,11 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(173) & 0x10) != 0) {
                 tags.add(UnitRules.TAG_JOINS_CITY);
             }
+            // Умения типа (поле 132): «морская пехота» — нападает с борта — шестой бит.
+            // НЕ ПРОВЕРЕНО на файле: номер бита взят из описания формата, а не со сценария.
+            if ((type.u8(132) & 0x40) != 0) {
+                tags.add(UnitRules.TAG_AMPHIBIOUS);
+            }
             // Особые действия — поле перед приказами рабочих; «разорить» — четвёртый бит.
             if ((type.u8(168) & 0x08) != 0) {
                 tags.add(UnitRules.TAG_PILLAGE);
@@ -238,7 +243,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
                     upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
                     List.of(), Math.max(0, type.int32(100)), tech >= 0 && tech < techIds.length ? techIds[tech] : null,
-                    everyone ? Set.of() : civs));
+                    everyone ? Set.of() : civs,
+                    // Вместимость (поле 76) — сколько сухопутных юнитов берёт корабль. НЕ ПРОВЕРЕНО на файле.
+                    type.int32(152) == 1 ? Math.max(0, type.int32(76)) : 0));
         }
         return result;
     }

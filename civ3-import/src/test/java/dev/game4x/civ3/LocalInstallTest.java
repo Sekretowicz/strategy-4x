@@ -192,6 +192,12 @@ class LocalInstallTest {
         assertThat(horseman.moves()).isEqualTo(2);
         UnitDef galley = units.stream().filter(u -> u.id().equals("galley")).findFirst().orElseThrow();
         assertThat(galley.tags()).contains(UnitRules.TAG_SEA);
+        // Перевозка: галера берёт сухопутных, морская пехота нападает с борта, воин — нет.
+        assertThat(galley.capacity()).isPositive();
+        assertThat(warrior.capacity()).isZero();
+        assertThat(warrior.tags()).doesNotContain(UnitRules.TAG_AMPHIBIOUS);
+        UnitDef marine = units.stream().filter(u -> u.id().equals("marine")).findFirst().orElseThrow();
+        assertThat(marine.tags()).contains(UnitRules.TAG_AMPHIBIOUS);
         assertThat(Civ3Scenario.unitIcons(rules)).containsKeys("settler", "warrior");
         // Лучник стреляет с места, воин подбегает.
         assertThat(Civ3Scenario.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
@@ -344,7 +350,9 @@ class LocalInstallTest {
 
     @Test
     void rulesOnlyFileHasNoMap() {
-        assertThatThrownBy(() -> Civ3Scenario.load(conquests().resolve("conquests.biq")))
+        // Путь — до лямбды: иначе assertThatThrownBy ловит отказ assumeTrue, и без Civ3 тест падает, а не пропускается.
+        Path biq = conquests().resolve("conquests.biq");
+        assertThatThrownBy(() -> Civ3Scenario.load(biq))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no map");
     }
