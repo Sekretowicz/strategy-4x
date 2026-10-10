@@ -148,8 +148,9 @@ public final class TargetPlanner implements WarPlanner {
                 if (port == World.NONE) {
                     continue;
                 }
-                // Вода рядом с самим городом лучше: оттуда морская пехота бьёт с борта.
-                int cost = grid.distance(port, drop) * 2 + (grid.distance(drop, tile) == 1 ? 0 : 1);
+                // Вода рядом с самим городом лучше: оттуда морская пехота бьёт с борта — за это не жалко
+                // пары лишних клеток пути.
+                int cost = grid.distance(port, drop) + (grid.distance(drop, tile) == 1 ? 0 : weights.adjacentDrop());
                 if (cost < bestCost) {
                     bestCost = cost;
                     bestLanding = landing;

@@ -85,6 +85,8 @@ final class AiFixture {
     final List<Edge> rivers = new ArrayList<>();
     List<CivDef> civs = List.of(civ("first"), civ("second"));
     List<BuildingDef> buildings = List.of();
+    /** Типы юнитов партии; по умолчанию {@link #UNITS}. */
+    List<UnitDef> units = UNITS;
     /** Уровни боевого опыта; пусто — опыта в игре нет. */
     List<ExperienceLevel> levels = List.of();
     int startLevel;
@@ -113,7 +115,7 @@ final class AiFixture {
                 Rivers.of(grid, rivers)).withResources(RESOURCES, resource);
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6);
-        return new World(map, rules, UNITS, List.<TechDef>of(), civs, buildings);
+        return new World(map, rules, units, List.<TechDef>of(), civs, buildings);
     }
 
     /** Все игроки под ИИ делают ход, потом ход кончается — столько раз. */

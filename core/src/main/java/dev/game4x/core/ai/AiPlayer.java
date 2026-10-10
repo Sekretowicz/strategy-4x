@@ -196,9 +196,8 @@ public final class AiPlayer {
         int spare = World.NONE;
         int count = 0;
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            int order = world.unitOrder(unit);
-            if (world.unitOwner(unit) != player || !UnitRole.garrison(world.unitDef(unit))
-                    || order == UnitOrder.GO_TO.ordinal() || order == UnitOrder.ROUTE.ordinal()) {
+            // Только свободные: идущий куда-то или ушедший в поход провожатым не станет.
+            if (!Forces.free(world, player, unit) || !UnitRole.garrison(world.unitDef(unit))) {
                 continue;
             }
             count++;

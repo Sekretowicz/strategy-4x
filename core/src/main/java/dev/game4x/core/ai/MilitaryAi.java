@@ -34,13 +34,15 @@ public final class MilitaryAi {
      * @param maxGroup      больше стольких юнитов в группе не бывает
      * @param coverEvery    на столько нападающих — один защитник, прикрывающий стопку
      * @param escorts       сколько боевых кораблей идёт с транспортами
+     * @param adjacentDrop  на сколько клеток пути дешевле кажется вода у самого города-цели, чем вода только у
+     *                      места высадки: оттуда морская пехота бьёт с борта
      */
     public record Weights(boolean startWars, int minCities, int guardPercent, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
-                          int distanceCost, int maxGroup, int coverEvery, int escorts) {
+                          int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop) {
 
         public static final Weights DEFAULT = new Weights(true, 3, 50, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1);
+                3, 10, 4, 1, 2);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */
@@ -102,6 +104,10 @@ public final class MilitaryAi {
         }
         if (campaign.overseas()) {
             sea.command(world, campaign, pathfinder, scratch, random, trace);
+            // Морская пехота могла взять город с борта: тогда сухопутной группе делать нечего.
+            if (world.cityOwner(campaign.city()) == player) {
+                return;
+            }
         }
         land.command(world, campaign, pathfinder, scratch, random, trace);
     }

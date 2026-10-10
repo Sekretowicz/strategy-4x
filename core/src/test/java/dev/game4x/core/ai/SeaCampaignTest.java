@@ -1,0 +1,237 @@
+package dev.game4x.core.ai;
+
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.world.World;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.SplittableRandom;
+
+import static dev.game4x.core.ai.AiFixture.ARCHER;
+import static dev.game4x.core.ai.AiFixture.SPEARMAN;
+import static dev.game4x.core.ai.AiFixture.WARRIOR;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Поход морем: два материка через пролив. Игрок 0 на западе, его порт у воды; город игрока 1 на
+ * востоке у самого берега.
+ */
+class SeaCampaignTest {
+
+    static final int GALLEY = 5;
+    static final int CARAVEL = 6;
+    static final int TRIREME = 7;
+    static final int MARINE = 8;
+    private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE);
+    static final List<UnitDef> UNITS;
+
+    static {
+        List<UnitDef> units = new ArrayList<>(AiFixture.UNITS);
+        // Галера и воюет, и возит: ходит одна. Каравелла только возит, триера только воюет.
+        units.add(new UnitDef("galley", 30, 1, 1, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 2));
+        units.add(new UnitDef("caravel", 40, 0, 1, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 3));
+        units.add(new UnitDef("trireme", 40, 2, 2, 3, 3, SHIP, List.of(), List.of()));
+        units.add(new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_AMPHIBIOUS),
+                List.of(), List.of()));
+        UNITS = List.copyOf(units);
+    }
+
+    final AiFixture fixture = new AiFixture();
+    final int port;
+    final int target;
+
+    SeaCampaignTest() {
+        fixture.units = UNITS;
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            int x = fixture.grid.x(tile);
+            fixture.ground[tile] = x >= 20 && x < 30 ? AiFixture.COAST : AiFixture.GRASSLAND;
+        }
+        port = fixture.at(18, 10);
+        target = fixture.at(31, 11);
+    }
+
+    /** Три города игрока 0 (порт — восточный), гарнизоны; город игрока 1 с воином. */
+    World world() {
+        World world = fixture.world();
+        int[] own = {fixture.at(10, 10), fixture.at(14, 10), port};
+        for (int i = 0; i < own.length; i++) {
+            CityRules.place(world, 0, own[i], 3, null, i == 0);
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
+        }
+        CityRules.place(world, 1, target, 2, null, true);
+        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, target));
+        return world;
+    }
+
+    private static void troops(World world, int type, int count, int tile) {
+        for (int i = 0; i < count; i++) {
+            UnitRules.fortify(world, world.addUnit(type, 0, tile));
+        }
+    }
+
+    @Test
+    void plannerGoesBySeaFromThePort() {
+        World world = world();
+        world.addUnit(CARAVEL, 0, port);
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
+
+        assertThat(campaign).isNotNull();
+        assertThat(campaign.overseas()).isTrue();
+        assertThat(campaign.targetTile()).isEqualTo(target);
+        assertThat(campaign.muster()).isEqualTo(port);
+        assertThat(world.map().isWater(campaign.drop())).isTrue();
+        assertThat(world.map().isWater(campaign.landing())).isFalse();
+        assertThat(fixture.grid.distance(campaign.landing(), target)).isEqualTo(1);
+        assertThat(fixture.grid.distance(campaign.drop(), campaign.landing())).isEqualTo(1);
+        // Вода у самого города лучше: оттуда бьёт морская пехота.
+        assertThat(fixture.grid.distance(campaign.drop(), target)).isEqualTo(1);
+    }
+
+    @Test
+    void transportWithoutEscortStaysInPort() {
+        fixture.units = withoutWarships();
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        int caravel = world.addUnit(CARAVEL, 0, port);
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        fixture.play(world, 12, new SplittableRandom(3), log);
+
+        assertThat(log.planned).isNotEmpty();
+        assertThat(log.sailed).isZero();
+        assertThat(world.unitTile(caravel)).isEqualTo(port);
+        assertThat(world.cityOwner(world.cityAt(target))).isEqualTo(1);
+    }
+
+    /** Те же типы, но боевой корабль и галеру строить нельзя: охраны взять негде. */
+    private static List<UnitDef> withoutWarships() {
+        List<UnitDef> units = new ArrayList<>(UNITS);
+        for (int type : new int[] {GALLEY, TRIREME}) {
+            UnitDef def = units.get(type);
+            units.set(type, new UnitDef(def.id(), 0, def.attack(), def.defense(), def.moves(), def.hitPoints(),
+                    Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, def.capacity()));
+        }
+        return units;
+    }
+
+    @Test
+    void escortedConvoySailsLandsAndTakesTheCity() {
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        world.addUnit(CARAVEL, 0, port);
+        world.addUnit(TRIREME, 0, port);
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        fixture.play(world, 30, new SplittableRandom(5), log);
+
+        assertThat(log.launched).isPositive();
+        assertThat(log.sailed).isPositive();
+        assertThat(log.sailedAlone).isZero();
+        assertThat(log.landed).isPositive();
+        assertThat(log.captured).isEqualTo(1);
+        assertThat(world.cityOwner(world.cityAt(target))).isZero();
+    }
+
+    @Test
+    void galleyCarriesAndGuardsItself() {
+        World world = world();
+        troops(world, ARCHER, 2, port);
+        world.addUnit(GALLEY, 0, port);
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        fixture.play(world, 30, new SplittableRandom(5), log);
+
+        assertThat(log.sailed).isPositive();
+        assertThat(log.sailedAlone).isZero();
+        assertThat(log.captured).isEqualTo(1);
+    }
+
+    @Test
+    void marinesStrikeFromTheShip() {
+        World world = world();
+        troops(world, MARINE, 3, port);
+        world.addUnit(CARAVEL, 0, port);
+        world.addUnit(TRIREME, 0, port);
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        fixture.play(world, 30, new SplittableRandom(5), log);
+
+        assertThat(log.fromShip).isPositive();
+        assertThat(log.captured).isEqualTo(1);
+    }
+
+    /** Слагаемое {@code term} каждого типа юнита, как его оценил планировщик производства. */
+    private static long[] terms(World world, int city, MilitaryDemand demand, ProductionPlanner.Term term) {
+        long[] result = new long[UNITS.size()];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
+                ProductionPlanner.Weights.DEFAULT, demand, (building, index, turns, terms, score) -> {
+                    if (!building) {
+                        result[index] = terms[term.ordinal()];
+                    }
+                });
+        return result;
+    }
+
+    @Test
+    void portBuildsTransportsAndEscortsTheCampaignAsksFor() {
+        World world = world();
+        int city = world.cityAt(port);
+        CitySites sites = new CitySites(world, 0);
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+
+        long[] transport = terms(world, city, new MilitaryDemand(0, 3, 0, port, true), ProductionPlanner.Term.TRANSPORT);
+        assertThat(transport[CARAVEL]).isGreaterThan(transport[GALLEY]).isPositive();
+        assertThat(transport[TRIREME]).isZero();
+        long[] navy = terms(world, city, new MilitaryDemand(0, 0, 1, port, true), ProductionPlanner.Term.NAVY);
+        assertThat(navy[TRIREME]).isGreaterThan(navy[GALLEY]).isPositive();
+        assertThat(navy[CARAVEL]).isZero();
+        // Для похода морем морская пехота ценнее лучника: и сильнее, и бьёт с борта.
+        long[] campaign = new long[UNITS.size()];
+        ProductionPlanner.choose(world, city, sites, forces, ProductionPlanner.Weights.DEFAULT,
+                new MilitaryDemand(3, 0, 0, port, true), (building, index, turns, terms, score) -> {
+                    if (!building) {
+                        campaign[index] = terms[ProductionPlanner.Term.CAMPAIGN.ordinal()];
+                    }
+                });
+        assertThat(campaign[MARINE]).isGreaterThan(campaign[ARCHER] * 4);
+        assertThat(campaign[SPEARMAN]).isZero();
+        // Без замысла кораблей ИИ не строит.
+        ProductionPlanner.Choice calm = ProductionPlanner.choose(world, city, sites, forces);
+        assertThat(calm.unitType()).isNotIn(GALLEY, CARAVEL, TRIREME);
+        // Город вдали от воды кораблей не строит, но бойцов для похода — да.
+        int inland = world.cityAt(fixture.at(10, 10));
+        assertThat(ProductionPlanner.choose(world, inland, sites, forces, ProductionPlanner.Weights.DEFAULT,
+                new MilitaryDemand(0, 3, 1, port, true), null).unitType()).isNotIn(GALLEY, CARAVEL, TRIREME);
+    }
+
+    @Test
+    void campaignBuildsItsOwnFleetFromScratch() {
+        World world = world();
+        troops(world, ARCHER, 2, fixture.at(10, 10));
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        fixture.play(world, 60, new SplittableRandom(11), log);
+
+        boolean fleet = false;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            fleet |= world.unitExists(unit) && world.unitOwner(unit) == 0
+                    && world.unitDef(unit).tags().contains(UnitRules.TAG_SEA);
+        }
+        assertThat(fleet || log.captured > 0).isTrue();
+        assertThat(log.sailedAlone).isZero();
+        assertThat(log.captured).isEqualTo(1);
+    }
+
+    @Test
+    void orderStaysUntilTheCampaignEnds() {
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        world.addUnit(CARAVEL, 0, port);
+        MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
+        int ferries = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            ferries += world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.FERRY.ordinal() ? 1 : 0;
+        }
+        assertThat(ferries).isEqualTo(1);
+    }
+}
