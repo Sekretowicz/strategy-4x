@@ -2219,6 +2219,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             case GO_TO -> "Going to" + where;
             case ROUTE -> "Building a road to" + where;
             case RAID -> "Raiding";
+            case ASSAULT -> "Attacking" + where;
+            case FERRY -> "Ferrying troops to" + where;
+            case ESCORT -> "Escorting to" + where;
             case NONE -> null;
         };
     }
@@ -2745,7 +2748,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             dev.game4x.core.ai.Reach reach = new dev.game4x.core.ai.Reach(grid);
             for (int player = 0; player < world.playerCount(); player++) {
                 if (player != activePlayer || "all".equals(ai)) {
-                    dev.game4x.core.ai.AiPlayer.playTurn(world, player, pathfinder, pathScratch, reach);
+                    // Военный ИИ бросает кубики тем же генератором, что и бои игрока (s4x.combatseed).
+                    dev.game4x.core.ai.AiPlayer.playTurn(world, player, pathfinder, pathScratch, reach, combatRandom,
+                            dev.game4x.core.ai.MilitaryTrace.NONE);
                 }
             }
         }

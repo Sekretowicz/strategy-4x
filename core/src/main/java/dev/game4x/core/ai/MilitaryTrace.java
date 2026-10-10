@@ -1,0 +1,45 @@
+package dev.game4x.core.ai;
+
+/**
+ * Кому военный ИИ рассказывает, что он делает: трасса решений ({@code AiTrace}) и тесты. На решения
+ * не влияет. Все методы по умолчанию ничего не делают.
+ */
+public interface MilitaryTrace {
+
+    /** Ничего не слушает. */
+    MilitaryTrace NONE = new MilitaryTrace() {
+    };
+
+    /** Игрок выбрал новую цель. */
+    default void planned(Campaign campaign) {
+    }
+
+    /** Группа выступила (посуху — из места сбора; морем — отплыла из порта), война объявлена. */
+    default void launched(Campaign campaign, int units) {
+    }
+
+    /**
+     * Транспорт сделал ход с грузом.
+     *
+     * @param escorts сколько боевых кораблей идёт с ним на одной клетке
+     * @param alone   транспорт без охраны — разрешено только кораблю с обеими морскими ролями
+     */
+    default void sailed(Campaign campaign, int transport, int cargo, int escorts, boolean alone) {
+    }
+
+    /** Юнит сошёл с корабля на сушу. */
+    default void landed(Campaign campaign, int unit, int tile) {
+    }
+
+    /** Юнит напал на клетку; {@code fromShip} — с борта, {@code won} — уцелел и победил. */
+    default void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
+    }
+
+    /** Город-цель взят. */
+    default void captured(Campaign campaign) {
+    }
+
+    /** Замысел брошен: цель пропала или сил не осталось. */
+    default void abandoned(Campaign campaign) {
+    }
+}

@@ -16,7 +16,11 @@ public enum UnitRole {
     /** Улучшает клетки. */
     TERRAFORM("ai_terraform"),
     /** Основывает города. */
-    SETTLE("ai_settle");
+    SETTLE("ai_settle"),
+    /** Боевой корабль: охраняет транспорты и топит чужие. */
+    NAVAL_POWER("ai_naval_power"),
+    /** Возит сухопутных. Корабль с обеими морскими ролями (галера Civ3) ходит без охраны. */
+    NAVAL_TRANSPORT("ai_naval_transport");
 
     private static final String PREFIX = "ai_";
 
@@ -43,7 +47,10 @@ public enum UnitRole {
             worker |= each.startsWith("work_");
         }
         boolean settler = def.tags().contains(UnitRules.TAG_FOUNDS_CITY);
+        boolean sea = def.tags().contains(UnitRules.TAG_SEA);
         return switch (this) {
+            case NAVAL_POWER -> sea && def.attack() > 0;
+            case NAVAL_TRANSPORT -> sea && def.capacity() > 0;
             case SETTLE -> settler;
             case TERRAFORM -> worker && !settler;
             case OFFENSE -> !settler && !worker && def.attack() > def.defense();

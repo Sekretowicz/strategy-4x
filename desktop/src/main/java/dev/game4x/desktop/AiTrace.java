@@ -3,6 +3,7 @@ package dev.game4x.desktop;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.ai.AiPlayer;
 import dev.game4x.core.ai.MilitaryPower;
+import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.ai.CitySites;
 import dev.game4x.core.ai.Reach;
@@ -16,11 +17,14 @@ import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Path;
+import java.util.SplittableRandom;
 
 /**
  * Прогон ИИ без окна на карте из генератора: печатает, где игроки основали города, а для одной
  * цивилизации ({@code -Dt.civ=russia}) — двенадцать лучших мест каждого её поселенца с оценками, а с
- * {@code -Dt.production=on} — ещё и каждую смену производства в её городах со слагаемыми оценки.
+ * {@code -Dt.production=on} — ещё и каждую смену производства в её городах со слагаемыми оценки, а с
+ * {@code -Dt.military=on} — военные решения всех игроков: цели, выступления, плавания, высадки, бои
+ * и захваты (кубики боёв — {@code -Dt.combatseed=N}). Число материков — {@code -Dt.continents=N}.
  * Инструмент разработчика: {@code ./mvnw -q -pl desktop -am compile exec:java
  * "-Dexec.mainClass=dev.game4x.desktop.AiTrace" "-Dt.seed=7" "-Dt.turns=90"}.
  */
@@ -31,6 +35,7 @@ public final class AiTrace {
         int turns = Integer.getInteger("t.turns", 90);
         String watch = System.getProperty("t.civ", "russia");
         boolean production = "on".equals(System.getProperty("t.production"));
+        SplittableRandom combat = new SplittableRandom(Long.getLong("t.combatseed", 1L));
         var civ3 = Civ3Install.fromLocalProperties(Path.of("local.properties"))
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
         GeneratedMap maps = new GeneratedMap(civ3);
@@ -41,6 +46,8 @@ public final class AiTrace {
         WorldMap map = maps.create(80, 80, true, false, params);
         World world = maps.createWorld(map, seed);
         GridTopology grid = map.grid();
+        MilitaryTrace military = "on".equals(System.getProperty("t.military")) ? new MilitaryLog(world)
+                : MilitaryTrace.NONE;
         for (int player = 0; player < map.startCount(); player++) {
             for (int type = 0; type < world.unitTypes().size(); type++) {
                 String id = world.unitTypes().get(type).id();
@@ -68,7 +75,7 @@ public final class AiTrace {
                         explainProduction(world, city, turn);
                     }
                 }
-                AiPlayer.playTurn(world, player, pathfinder, scratch, reach);
+                AiPlayer.playTurn(world, player, pathfinder, scratch, reach, combat, military);
             }
             UnitRules.endTurn(world, pathfinder, scratch);
             for (; known < world.cityCount(); known++) {

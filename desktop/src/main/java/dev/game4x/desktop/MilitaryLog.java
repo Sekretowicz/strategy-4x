@@ -1,0 +1,70 @@
+package dev.game4x.desktop;
+
+import dev.game4x.core.ai.Campaign;
+import dev.game4x.core.ai.MilitaryTrace;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.world.World;
+
+/** Трасса военного ИИ для {@link AiTrace}: строка в консоль на каждое решение. */
+final class MilitaryLog implements MilitaryTrace {
+
+    private final World world;
+
+    MilitaryLog(World world) {
+        this.world = world;
+    }
+
+    private String who(Campaign campaign) {
+        var civ = world.playerCiv(campaign.player());
+        return "turn " + world.turn() + ": " + (civ == null ? "player " + campaign.player() : civ.id());
+    }
+
+    private String at(int tile) {
+        GridTopology grid = world.map().grid();
+        return grid.x(tile) + "," + grid.y(tile);
+    }
+
+    private String type(int unit) {
+        return world.unitExists(unit) ? world.unitDef(unit).id() : "unit " + unit;
+    }
+
+    @Override
+    public void planned(Campaign campaign) {
+        System.out.printf("%s plans to take %s at %s (%s, need %d, muster %s)%n", who(campaign),
+                world.cityName(campaign.city()), at(campaign.targetTile()),
+                campaign.overseas() ? "by sea, landing " + at(campaign.landing()) : "by land",
+                campaign.need(), at(campaign.muster()));
+    }
+
+    @Override
+    public void launched(Campaign campaign, int units) {
+        System.out.printf("%s launches %d units at %s%n", who(campaign), units, at(campaign.targetTile()));
+    }
+
+    @Override
+    public void sailed(Campaign campaign, int transport, int cargo, int escorts, boolean alone) {
+        System.out.printf("%s %s with %d aboard at %s, %d escorts%s%n", who(campaign), type(transport), cargo,
+                at(world.unitTile(transport)), escorts, alone ? " (ALONE)" : "");
+    }
+
+    @Override
+    public void landed(Campaign campaign, int unit, int tile) {
+        System.out.printf("%s %s lands at %s%n", who(campaign), type(unit), at(tile));
+    }
+
+    @Override
+    public void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
+        System.out.printf("%s %s attacks %s%s: %s%n", who(campaign), type(unit), at(tile),
+                fromShip ? " from a ship" : "", won ? "won" : "lost");
+    }
+
+    @Override
+    public void captured(Campaign campaign) {
+        System.out.printf("%s captures %s%n", who(campaign), world.cityName(campaign.city()));
+    }
+
+    @Override
+    public void abandoned(Campaign campaign) {
+        System.out.printf("%s abandons the attack on %s%n", who(campaign), at(campaign.targetTile()));
+    }
+}

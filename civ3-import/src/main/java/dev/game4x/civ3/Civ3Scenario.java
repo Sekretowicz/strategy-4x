@@ -280,7 +280,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /** Роли ИИ по номеру бита «AI strategy»; {@code null} — роль, которой в {@code core} пока нет. */
     private static final UnitRole[] AI_ROLES = {UnitRole.OFFENSE, UnitRole.DEFENSE, UnitRole.ARTILLERY,
-            UnitRole.EXPLORE, null, null, null, null, null, null, null, null, UnitRole.TERRAFORM, UnitRole.SETTLE};
+            UnitRole.EXPLORE, null, null, null, null, UnitRole.NAVAL_POWER, null, UnitRole.NAVAL_TRANSPORT, null,
+            UnitRole.TERRAFORM, UnitRole.SETTLE};
 
     /** Технологии из правил файла: цена, эпоха, что требуют, обязательны ли для смены эпохи. */
     public static List<TechDef> techs(BiqFile biq) {

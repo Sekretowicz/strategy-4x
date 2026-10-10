@@ -12,16 +12,18 @@ import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.World;
 
+import java.util.random.RandomGenerator;
+
 /**
  * Ход компьютерного игрока: города расставляют жителей и выбирают производство, поселенцы идут
  * основывать города (из города — с провожатым), рабочие берутся за улучшения, бойцы встают гарнизоном. Что именно делать,
  * решают планировщики ({@link CitySites}, {@link WorkerPlanner}, {@link CitizenPlanner},
- * {@link ProductionPlanner}); здесь — только порядок и исполнение решений через {@code core.rules},
- * теми же командами, какими распоряжается человек.
+ * {@link ProductionPlanner}, {@link MilitaryAi}); здесь — только порядок и исполнение решений через
+ * {@code core.rules}, теми же командами, какими распоряжается человек.
  *
  * <p>Своего состояния у ИИ нет: всё, что он знает, он читает из мира каждый ход, а намерения живут
- * в приказах юнитов. Случайности нет: один и тот же мир даёт один и тот же ход. Мир меняется,
- * поэтому вызывать только последовательно, в фазе приказов.
+ * в приказах юнитов. Своей случайности нет: один и тот же мир и тот же генератор боя дают один и тот же
+ * ход. Мир меняется, поэтому вызывать только последовательно, в фазе приказов.
  */
 public final class AiPlayer {
 
@@ -36,14 +38,30 @@ public final class AiPlayer {
      */
     public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 Reach reach) {
+        playTurn(world, player, pathfinder, scratch, reach, null, MilitaryTrace.NONE);
+    }
+
+    /**
+     * Ход игрока вместе с войной: военный ИИ ({@link MilitaryAi#DEFAULT}) выбирает цель, набирает и ведёт
+     * войска; бои бросают кубики генератором {@code random}.
+     *
+     * @param random генератор боёв; {@code null} — без военного ИИ: игрок не воюет сам
+     * @param trace  кому рассказывать о военных решениях
+     */
+    public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                Reach reach, RandomGenerator random, MilitaryTrace trace) {
+        MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player, trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
                 CitizenPlanner.assign(world, city);
-                ProductionPlanner.apply(world, city, sites, forces);
+                ProductionPlanner.apply(world, city, sites, forces, demand);
                 hurry(world, city);
             }
+        }
+        if (random != null) {
+            MilitaryAi.DEFAULT.command(world, player, pathfinder, scratch, random, trace);
         }
         // Поселенцы раньше рабочих: новый город меняет то, что рабочим стоит улучшать.
         for (int unit = 0; unit < world.unitSlots(); unit++) {

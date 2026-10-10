@@ -31,10 +31,12 @@ import java.util.Arrays;
  * лучшей из доступных городу; нападающий — так же по атаке, на скорость и на нехватку своей атаки
  * против чужой защиты ({@link MilitaryPower}). Сила берётся относительно лучшего доступного, а не сама:
  * иначе с каждой эпохой юниты перевешивали бы постройки. Квадрат — потому что в правилах Civ3 сила на
- * щит у всей древней линейки одна, а один сильный юнит лучше двух слабых. Поселенец —
+ * щит у всей древней линейки одна, а один сильный юнит лучше двух слабых. Военный замысел
+ * ({@link MilitaryDemand}) добавляет нападающим слагаемое за нехватку в ударной группе (морской пехоте —
+ * больше, когда группа поплывёт), а городам у воды порта — транспорты и корабли охраны. Поселенец —
  * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
- * пока рабочих меньше, чем городов. Кораблей, авиации, разведчиков и орудий ИИ не строит: пользоваться
- * ими он не умеет.
+ * пока рабочих меньше, чем городов. Корабли ИИ строит только для замысла; авиации, разведчиков и
+ * орудий не строит: пользоваться ими он не умеет.
  *
  * <p>Постройки — сумма по всему, что постройка даёт: культура, довольные лица (по числу жителей, которых
  * они успокоят), проценты и прибавки клеткам ценой урожая из {@link YieldWeights}, снятие предела роста
@@ -57,6 +59,12 @@ public final class ProductionPlanner {
         ESCORT,
         DEFENSE,
         OFFENSE,
+        /** Нападающий в ударную группу замысла. */
+        CAMPAIGN,
+        /** Места на транспортах для замысла. */
+        TRANSPORT,
+        /** Корабль охраны для замысла. */
+        NAVY,
         SETTLE,
         WORK,
         CULTURE,
@@ -114,16 +122,22 @@ public final class ProductionPlanner {
      * @param gold             сколько очков отнимает единица содержания
      * @param wonderCities     сколько городов игрока, первых по щитам, берутся за чудеса
      * @param settleRadius     на сколько шагов от города искать место под новый, решая, нужен ли поселенец
+     * @param campaign         очки лучшему из доступных нападающих за каждого недостающего в ударной группе
+     *                         (не больше трёх); слабейшему — меньше так же, как в {@code offense}
+     * @param transport        очки транспорту за каждое нужное место, которое он закроет
+     * @param navy             очки кораблю охраны, когда замыслу его не хватает
+     * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker, int garrisonPerSize, int garrisonCapital,
                           int garrisonThreat, int guardPercent, int siegePercent, int overseasPercent,
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
-                          int wonderCities, int settleRadius) {
+                          int wonderCities, int settleRadius, int campaign, int transport, int navy,
+                          int amphibiousPercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
-                200, 50, 50, 25, 300, 1, 4, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7);
+                200, 50, 50, 25, 300, 1, 4, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 120, 120, 300, 200);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -153,6 +167,11 @@ public final class ProductionPlanner {
      * @return изменилось ли производство
      */
     public static boolean apply(World world, int city, CitySites sites, MilitaryPower forces) {
+        return apply(world, city, sites, forces, MilitaryDemand.NONE);
+    }
+
+    /** То же с нуждами военного замысла игрока. */
+    public static boolean apply(World world, int city, CitySites sites, MilitaryPower forces, MilitaryDemand demand) {
         int cost = CityRules.buildCost(world, city);
         int stock = world.cityShieldStock(city);
         // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
@@ -162,7 +181,7 @@ public final class ProductionPlanner {
                 && allowed(world, city)) {
             return false;
         }
-        Choice choice = choose(world, city, sites, forces);
+        Choice choice = choose(world, city, sites, forces, Weights.DEFAULT, demand, null);
         if (choice.building() != World.NONE) {
             return world.cityConstruction(city) != choice.building()
                     && BuildingRules.setConstruction(world, city, choice.building());
@@ -196,6 +215,15 @@ public final class ProductionPlanner {
      */
     public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces, Weights weights,
                                 Trace trace) {
+        return choose(world, city, sites, forces, weights, MilitaryDemand.NONE, trace);
+    }
+
+    /**
+     * @param demand чего не хватает военному замыслу игрока
+     * @param trace  кому показать все оценённые варианты; {@code null} — никому
+     */
+    public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces, Weights weights,
+                                MilitaryDemand demand, Trace trace) {
         int owner = world.cityOwner(city);
         CivDef civ = world.playerCiv(owner);
         int stock = world.cityShieldStock(city);
@@ -225,6 +253,10 @@ public final class ProductionPlanner {
                 attackers += attacker(def) ? 1 : 0;
             }
         }
+        // Что для замысла уже строят другие города.
+        int campaignBuilding = 0;
+        int placesBuilding = 0;
+        int escortsBuilding = 0;
         int cities = 0;
         int richer = 0;
         for (int other = 0; other < world.cityCount(); other++) {
@@ -239,6 +271,23 @@ public final class ProductionPlanner {
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
                 attackers += attacker(def) ? 1 : 0;
+                campaignBuilding += attacker(def) ? 1 : 0;
+                placesBuilding += Forces.transport(def) ? def.capacity() : 0;
+                escortsBuilding += Forces.warship(def) || Forces.selfEscorting(def) ? 1 : 0;
+            }
+        }
+        // Нужды замысла, которые этот город может закрыть: бойцов — с материка места сбора, корабли — у его воды.
+        int muster = demand.muster();
+        int campaignShort = muster != World.NONE && world.continentOf(tile) == world.continentOf(muster)
+                ? Math.min(3, demand.attackers() - campaignBuilding) : 0;
+        boolean harbor = muster != World.NONE && sharesWater(world, tile, muster);
+        int placesShort = harbor ? demand.transport() - placesBuilding : 0;
+        boolean escortShort = harbor && demand.escorts() > escortsBuilding;
+        int bestNaval = 0;
+        for (int type = 0; harbor && type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                bestNaval = Math.max(bestNaval, def.attack() + def.defense());
             }
         }
 
@@ -295,11 +344,28 @@ public final class ProductionPlanner {
         long bestScore = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (!land(def) || CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+            if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
                 continue;
             }
             Arrays.fill(terms, 0);
-            if (UnitRole.garrison(def)) {
+            if (!land(def)) {
+                // Корабли — только для замысла.
+                if (def.tags().contains(UnitRules.TAG_AIR)) {
+                    continue;
+                }
+                if (placesShort > 0 && Forces.transport(def)) {
+                    add(terms, Term.TRANSPORT, (long) weights.transport() * Math.min(placesShort, def.capacity()),
+                            BuildFocus.NAVAL, civ, weights);
+                }
+                if (escortShort && Forces.warship(def) && bestNaval > 0) {
+                    // Сильнейший корабль — полные очки, слабейший — меньше в квадрат отношения сил.
+                    int might = def.attack() + def.defense();
+                    add(terms, Term.NAVY, (long) weights.navy() * might * might / ((long) bestNaval * bestNaval),
+                            BuildFocus.NAVAL, civ, weights);
+                } else if (escortShort && Forces.selfEscorting(def)) {
+                    add(terms, Term.NAVY, weights.navy() / 2, BuildFocus.NAVAL, civ, weights);
+                }
+            } else if (UnitRole.garrison(def)) {
                 if (defenders == 0) {
                     // Без пристрастия: «build never» не мешает защитить пустой город.
                     terms[Term.EMPTY.ordinal()] = weights.empty();
@@ -309,6 +375,13 @@ public final class ProductionPlanner {
                 }
                 add(terms, Term.DEFENSE, (long) weights.defense() * def.defense() * def.defense() * deficit
                         / (100L * bestDefense * bestDefense), BuildFocus.DEFENSE, civ, weights);
+            }
+            if (attacker(def) && campaignShort > 0) {
+                int amphibious = demand.overseas() && def.tags().contains(UnitRules.TAG_AMPHIBIOUS)
+                        ? weights.amphibiousPercent() : 100;
+                add(terms, Term.CAMPAIGN, (long) weights.campaign() * campaignShort * def.attack() * def.attack()
+                        * (def.moves() + 1) * amphibious / (200L * bestAttack * bestAttack), BuildFocus.OFFENSE, civ,
+                        weights);
             }
             if (attacker(def)) {
                 add(terms, Term.OFFENSE, (long) weights.offense() * def.attack() * def.attack() * (def.moves() + 1)
@@ -397,6 +470,21 @@ public final class ProductionPlanner {
         int percent = civ == null ? 100 : civ.buildOften().contains(focus) ? weights.oftenPercent()
                 : civ.buildNever().contains(focus) ? weights.neverPercent() : 100;
         terms[term.ordinal()] += value * percent / 100;
+    }
+
+    /** Есть ли у двух клеток общий водоём: корабль из одной доплывёт до другой. */
+    private static boolean sharesWater(World world, int a, int b) {
+        dev.game4x.core.grid.GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[a * directions + d];
+            if (next != dev.game4x.core.grid.GridTopology.NO_TILE && world.map().isWater(next)
+                    && Forces.touches(world, b, world.waterBodyOf(next))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean land(UnitDef def) {

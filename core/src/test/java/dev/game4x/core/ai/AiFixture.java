@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 /** Маленький мир для тестов ИИ: ромбическая карта из луга, на которой тест расставляет остальное. */
 final class AiFixture {
@@ -117,12 +118,21 @@ final class AiFixture {
 
     /** Все игроки под ИИ делают ход, потом ход кончается — столько раз. */
     void play(World world, int turns) {
+        play(world, turns, null, MilitaryTrace.NONE);
+    }
+
+    /**
+     * То же с военным ИИ.
+     *
+     * @param random генератор боёв; {@code null} — без военного ИИ
+     */
+    void play(World world, int turns, RandomGenerator random, MilitaryTrace trace) {
         Pathfinder pathfinder = new Pathfinder(grid);
         Pathfinder.Scratch scratch = pathfinder.newScratch();
         Reach reach = new Reach(grid);
         for (int turn = 0; turn < turns; turn++) {
             for (int player = 0; player < world.playerCount(); player++) {
-                AiPlayer.playTurn(world, player, pathfinder, scratch, reach);
+                AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace);
             }
             UnitRules.endTurn(world, pathfinder, scratch);
         }
