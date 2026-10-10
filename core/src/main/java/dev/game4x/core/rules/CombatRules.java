@@ -205,13 +205,14 @@ public final class CombatRules {
 
     /**
      * Победитель боя с шансом своего уровня поднимается на следующий и получает очко здоровья.
+     * Варвары опыта не набирают.
      *
      * @return поднялся ли
      */
     private static boolean promote(World world, int unit, RandomGenerator random) {
         GameRules rules = world.rules();
         int level = world.unitLevel(unit);
-        if (level + 1 >= rules.experience().size()) {
+        if (level + 1 >= rules.experience().size() || world.unitOwner(unit) == world.barbarianPlayer()) {
             return false;
         }
         CivDef civ = world.playerCiv(world.unitOwner(unit));
@@ -277,6 +278,8 @@ public final class CombatRules {
             return verdict;
         }
         int defender = defender(world, unit, tile);
+        // Удар по тому, с кем мир, — объявление войны.
+        DiplomacyRules.provoke(world, world.unitOwner(unit), world.unitOwner(defender));
         CombatContext context = context(world, unit, defender);
         double attack = CombatCalculator.attackStrength(context);
         double defense = CombatCalculator.defenseStrength(context);
@@ -340,6 +343,7 @@ public final class CombatRules {
                 }
                 world.setUnitTile(unit, tile);
                 BarbarianRules.disperse(world, unit);
+                WorkRules.overrun(world, unit);
             }
         } else {
             world.removeUnit(unit);

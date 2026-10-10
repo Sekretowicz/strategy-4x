@@ -36,6 +36,10 @@ public record TerrainDef(
     }
 
     public static final String TAG_WATER = "water";
+    /** Вода глубже прибрежной: торговой сети нужна технология с {@link TechDef#TAG_SEA_TRADE}. */
+    public static final String TAG_SEA = "sea";
+    /** Открытый океан: торговой сети нужна технология с {@link TechDef#TAG_OCEAN_TRADE}. */
+    public static final String TAG_OCEAN = "ocean";
     /** На таком рельефе нельзя основать город (в Civ3 — горы и вулканы). */
     public static final String TAG_NO_CITIES = "no_cities";
 

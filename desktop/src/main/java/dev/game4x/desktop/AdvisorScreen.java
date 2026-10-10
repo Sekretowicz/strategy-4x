@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3PediaIcons;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.TechDef;
@@ -55,11 +56,15 @@ final class AdvisorScreen implements Disposable {
     private static final String[] ERAS = {"Ancient Times", "Middle Ages", "Industrial Ages", "Modern Times"};
 
     /** Что значит щелчок: ничего, закрыть, открыть город, изучать технологию, перейти к юниту на карте. */
+    /** Промежуток между кучками голов разного настроения в списке городов. */
+    private static final int HEAD_GAP = 8;
     static final int ACT_NONE = 0;
     static final int ACT_CLOSE = 1;
     static final int ACT_CITY = 2;
     static final int ACT_RESEARCH = 3;
     static final int ACT_UNIT = 4;
+    /** Щелчок по строке «Government»: игрок хочет революции (или выбирает форму правления после неё). */
+    static final int ACT_GOVERNMENT = 5;
 
     private static final int WIDTH = 1024;
     private static final int HEIGHT = 768;
@@ -622,7 +627,8 @@ final class AdvisorScreen implements Disposable {
 
     /**
      * Новое значение ползунка, на которое указывает точка экрана: щелчок по дорожке ставит ручку
-     * под курсор, по «−» и «+» — сдвигает на десять. Доли идут десятками процентов, как в оригинале.
+     * под курсор, по «−» и «+» — сдвигает на шаг. Доли идут шагами по {@link ResearchRules#RATE_STEP}
+     * процентов (в оригинале — десятками); лишнее сверх ста уступает другой ползунок — это решает ядро.
      *
      * @param slider    {@link #SCIENCE_SLIDER} или {@link #LUXURY_SLIDER}
      * @param current   нынешнее значение
@@ -636,10 +642,12 @@ final class AdvisorScreen implements Disposable {
         float fx = frameX(x);
         float fy = frameY(yDown, screenHeight);
         if (inside(fx, fy, SLIDER_X - 10, SLIDER_TRACK_Y[slider] - 8, SLIDER_W + 20, 16)) {
-            return Math.max(0, Math.min(10, Math.round((fx - SLIDER_X) / SLIDER_W * 10))) * 10;
+            int steps = 100 / ResearchRules.RATE_STEP;
+            return Math.max(0, Math.min(steps, Math.round((fx - SLIDER_X) / SLIDER_W * steps)))
+                    * ResearchRules.RATE_STEP;
         }
         int sign = trackOnly ? 0 : signAt(slider, fx, fy);
-        return sign == 0 ? -1 : Math.max(0, Math.min(100, current + sign * 10));
+        return sign == 0 ? -1 : Math.max(0, Math.min(100, current + sign * ResearchRules.RATE_STEP));
     }
 
     /**
@@ -677,6 +685,9 @@ final class AdvisorScreen implements Disposable {
                 open(tab, map, player);
                 return ACT_NONE;
             }
+        }
+        if (kind == DOMESTIC && inside(fx, fy, 556, 186, 250, 20)) {
+            return ACT_GOVERNMENT;
         }
         if (kind == DOMESTIC) {
             int row = (int) Math.floor((fy - ROW_Y) / ROW_H);
@@ -1002,7 +1013,12 @@ final class AdvisorScreen implements Disposable {
             text(smallFont, batch, rates[slider] + "%", 757, SLIDER_TRACK_Y[slider] - 6, 30, Align.center, INK);
         }
         text(smallFont, batch, "Government", 560, 192, 90, Align.left, INK);
-        text(smallFont, batch, "not in the game yet", 658, 192, 140, Align.left, FAINT_INK);
+        // Форма правления; щелчок по строке — революция. Во время анархии — сколько её осталось.
+        int government = map.playerGovernment(player);
+        int anarchy = map.playerAnarchy(player);
+        text(smallFont, batch, government == MapSnapshot.NONE ? "none in these rules"
+                : map.governments().get(government).name() + (anarchy > 0 ? " (" + anarchy + " more turns)" : ""),
+                658, 192, 140, Align.left, government == MapSnapshot.NONE ? FAINT_INK : BLUE_INK);
 
         text(smallFont, batch, "Cities", 116, 256, 100, Align.left, INK);
         // Значки шапки: у парных чисел два значка внахлёст — что теряется и что остаётся.
@@ -1051,10 +1067,11 @@ final class AdvisorScreen implements Disposable {
             }
             if (heads.available()) {
                 int population = map.cityPopulation(city);
-                float step = Math.min(30, 210f / Math.max(1, population));
+                // Кучки по настроению разделены промежутком, как на экране города.
+                float step = Math.min(30, (210f - 3 * HEAD_GAP) / Math.max(1, population));
                 for (int citizen = 0; citizen < population; citizen++) {
                     heads.draw(batch, player, map.playerEra(player), citizen, CitizenHeads.mood(map, city, citizen),
-                            sx(606 + citizen * step),
+                            sx(606 + citizen * step + HEAD_GAP * CitizenHeads.gapsBefore(map, city, citizen)),
                             sy(y + 24), 40 * scale);
                 }
             }

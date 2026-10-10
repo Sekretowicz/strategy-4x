@@ -236,6 +236,10 @@ class CombatRulesTest {
         CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
 
         assertThat(world.unitExists(worker)).isFalse();
+        // У гражданского юнита здоровья нет, и бой с ним обходится без раундов.
+        int other = world.addUnit(WORKER, 1, at(25, 25));
+        assertThat(world.unitMaxHitPoints(other)).isZero();
+        assertThat(world.unitHitPoints(other)).isZero();
         assertThat(world.unitHitPoints(attacker)).isEqualTo(3);
     }
 

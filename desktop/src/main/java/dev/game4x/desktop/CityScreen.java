@@ -10,9 +10,12 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.view.MapSnapshot;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -91,7 +94,8 @@ final class CityScreen implements Disposable {
     private static final int CLOSE_H = 44;
     private static final int HEAD = 50;
     /** Вырезки значков в листе {@code CityIcons.pcx}: x, y, ширина, высота. */
-    private static final int[] LUXURY = {7, 2, 18, 27};
+    /** Доля торговли на развлечения — весёлое лицо, как в оригинале (бокал из того же листа там не используется). */
+    private static final int[] LUXURY = {382, 9, 13, 15};
     private static final int[] SCIENCE = {39, 3, 16, 28};
     private static final int[] COMMERCE = {66, 4, 25, 24};
     private static final int[] SHIELD = {132, 9, 16, 18};
@@ -109,19 +113,55 @@ final class CityScreen implements Disposable {
     private static final int BUTTON_Y = 512;
     private static final int BUTTON_W = 116;
     private static final int BUTTON_H = 95;
+    /** Кнопки на стрелке производства, как в оригинале: наместник города и ускорение производства. */
+    static final int NO_ACTION = -1;
+    static final int ACTION_GOVERNOR = 0;
+    static final int ACTION_HURRY = 1;
+    /** Места и размер кнопок — те, что подписаны в самих листах оригинала: 28×28 от (835, 520) и (860, 520). */
+    private static final int[] ACTION_X = {835, 860};
+    private static final int ACTION_Y = 520;
+    private static final int ACTION_SIZE = 28;
+    /** Кнопка в листе: 28×28, состояния через 29 точек. */
+    private static final int ACTION_CELL = 28;
+    private static final int ACTION_PITCH = 29;
     /**
-     * Кнопки-заглушки вверху слева, под заголовком стратегических ресурсов: в оригинале их нет,
-     * рисует код. Номер кнопки — номер подписи.
+     * Шкала культуры в шапке: рамка запечена в листе рамки, заливку — долю культуры от порога
+     * следующего расширения границ — рисует код. Место заливки внутри рамки: x, y, ширина, высота.
      */
-    static final int NO_DEMO = -1;
-    static final int DEMO_FUNDING = 0;
-    static final int DEMO_CORRUPTION = 1;
-    private static final String[] DEMO_LABELS = {"City funding", "Fight corruption"};
-    private static final int DEMO_X = 17;
-    private static final int DEMO_Y = 40;
-    private static final int DEMO_W = 124;
-    private static final int DEMO_H = 24;
-    private static final int DEMO_STEP = 130;
+    private static final int[] CULTURE_BAR = {719, 37, 107, 16};
+    private static final Color CULTURE_FILL = new Color(222 / 255f, 198 / 255f, 82 / 255f, 1);
+    /** Жителей в городе единичного размера: население — эта величина на сумму 1..размер, как в оригинале. */
+    private static final int POPULATION_UNIT = 10_000;
+    /** Верх ряда голов жителей. */
+    private static final int HEADS_Y = 432;
+    /** Промежуток между кучками голов разного настроения. */
+    private static final int HEAD_GAP = 14;
+    /** Клетка листа значков роскоши. */
+    private static final int LUXURY_CELL = 22;
+    /**
+     * Стратегические ресурсы в шапке слева: значки из {@code resources.pcx} (клетка листа и сколько их
+     * в строке) в родном размере в ряд, под каждым — число источников в сети города. Рисунок занимает
+     * середину клетки, поэтому клетки идут внахлёст: левый край ряда, верх, шаг, верх числа и сколько
+     * значков помещается до стрелки.
+     */
+    private static final int RESOURCE_CELL = 50;
+    private static final int RESOURCE_COLUMNS = 6;
+    private static final int STRATEGIC_X = 6;
+    private static final int STRATEGIC_Y = 20;
+    private static final int STRATEGIC_STEP = 36;
+    private static final int STRATEGIC_COUNT_Y = 66;
+    private static final int STRATEGIC_MAX = 9;
+    /**
+     * Гарнизон: шаг значков, сколько их в ряду, верх значка. Слева от значка полоска здоровья — деление
+     * на очко, высотой не больше {@link #GARRISON_BAR_H}; над ней огонёк движения, тот же, что у
+     * юнитов на карте ({@link Civ3UnitRenderer#drawLed}).
+     */
+    private static final int GARRISON_X = 295;
+    private static final int GARRISON_Y = 734;
+    private static final int GARRISON_STEP = 38;
+    private static final int GARRISON_SLOTS = 13;
+    private static final int GARRISON_BAR_H = 20;
+    private static final int GARRISON_HP_STEP = 5;
     /**
      * Ящик щитов под кнопкой производства и ящик еды: левый верхний угол, ширина и высота. Оба идут
      * до низа рамки и заняты целиком, сколько бы мест в них ни было.
@@ -181,6 +221,14 @@ final class CityScreen implements Disposable {
     private final Optional<Texture> arrows;
     /** Пергамент плашки городов — лист всплывающих окон, кладётся повторами. */
     private final Optional<Texture> paper;
+    /** Кнопки на стрелке производства: наместник и ускорение; в листе три состояния в ряд. */
+    private final Optional<Texture> governButton;
+    private final Optional<Texture> hurryButton;
+    /** Значки видов роскоши: в ряд, в порядке видов роскоши в правилах. */
+    private final Optional<Texture> luxuryIcons;
+    /** Значки ресурсов и номер значка в листе по id ресурса. */
+    private final Optional<Texture> resources;
+    private Map<String, Integer> resourceIcons = Map.of();
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private final int[] area = new int[CityRules.MAX_WORK_AREA];
@@ -221,11 +269,20 @@ final class CityScreen implements Disposable {
         this.queueBox = load(civ3, "Art/city screen/ProductionQueueBox.pcx");
         this.arrows = load(civ3, "Art/city screen/cityMgmtButtons.pcx");
         this.paper = load(civ3, "Art/PopUpandMenuBackground.pcx");
+        this.governButton = load(civ3, "Art/city screen/govern.pcx");
+        this.hurryButton = load(civ3, "Art/city screen/HurryButton.pcx");
+        this.luxuryIcons = load(civ3, "Art/city screen/luxuryicons_small.pcx");
+        this.resources = load(civ3, "Art/resources.pcx");
         this.font = font;
     }
 
     void setBuildingIcons(BuildingIcons icons) {
         buildingIcons = icons;
+    }
+
+    /** @param icons номер значка в листе {@code resources.pcx} по id ресурса */
+    void setResourceIcons(Map<String, Integer> icons) {
+        resourceIcons = icons;
     }
 
     /**
@@ -390,16 +447,47 @@ final class CityScreen implements Disposable {
         return x >= sx(BUTTON_X) && x < sx(BUTTON_X + BUTTON_W) && y <= sy(BUTTON_Y) && y > sy(BUTTON_Y + BUTTON_H);
     }
 
-    /** Кнопка-заглушка под точкой экрана ({@code DEMO_*}) или {@link #NO_DEMO}. */
-    int demoButtonAt(int x, int yDown, int screenHeight) {
+    /** Кнопка на стрелке производства под точкой экрана ({@code ACTION_*}) или {@link #NO_ACTION}. */
+    int actionAt(int x, int yDown, int screenHeight) {
         float y = screenHeight - yDown;
-        for (int button = 0; button < DEMO_LABELS.length; button++) {
-            float left = DEMO_X + button * DEMO_STEP;
-            if (x >= sx(left) && x < sx(left + DEMO_W) && y <= sy(DEMO_Y) && y > sy(DEMO_Y + DEMO_H)) {
-                return button;
+        for (int action = 0; action < ACTION_X.length; action++) {
+            if (x >= sx(ACTION_X[action]) && x < sx(ACTION_X[action] + ACTION_SIZE) && y <= sy(ACTION_Y)
+                    && y > sy(ACTION_Y + ACTION_SIZE)) {
+                return action;
             }
         }
-        return NO_DEMO;
+        return NO_ACTION;
+    }
+
+    /** На сколько голова жителя сдвинута от предыдущей: чем больше город, тем теснее. */
+    private static float headStep(int population) {
+        return Math.min(HEAD - 5, (WIDTH - 2f * HEAD - 3 * HEAD_GAP) / Math.max(1, population));
+    }
+
+    /** Левый край головы жителя: головы идут кучками по настроению, между кучками — промежуток. */
+    private static float headX(MapSnapshot map, int city, int citizen) {
+        int population = map.cityPopulation(city);
+        float step = headStep(population);
+        float width = HEAD + step * (population - 1)
+                + HEAD_GAP * CitizenHeads.gapsBefore(map, city, population - 1);
+        return (WIDTH - width) / 2 + citizen * step + HEAD_GAP * CitizenHeads.gapsBefore(map, city, citizen);
+    }
+
+    /** Житель города, по чьей голове пришёлся щелчок: номер слева направо или -1. */
+    int citizenAt(int x, int yDown, int screenHeight, MapSnapshot map, int city) {
+        float y = screenHeight - yDown;
+        int population = map.cityPopulation(city);
+        if (y > sy(HEADS_Y) || y <= sy(HEADS_Y + HEAD)) {
+            return -1;
+        }
+        // Головы стоят внахлёст, правая поверх левой: ищем справа.
+        for (int citizen = population - 1; citizen >= 0; citizen--) {
+            float left = headX(map, city, citizen);
+            if (x >= sx(left) && x < sx(left + HEAD)) {
+                return citizen;
+            }
+        }
+        return -1;
     }
 
     /** Открывает список производства города кнопкой в рамке: он встаёт на своё место справа над кнопкой. */
@@ -506,11 +594,10 @@ final class CityScreen implements Disposable {
      * @param closeState      состояние крестика: 0 — обычный, 1 — под курсором, 2 — нажат
      * @param productionHover курсор над кнопкой производства
      * @param chooserHover    тип юнита в строке списка под курсором или {@link MapSnapshot#NONE}
-     * @param demoHover       кнопка-заглушка под курсором ({@code DEMO_*}) или {@link #NO_DEMO}
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, MapSnapshot map,
               int city, Civ3UnitRenderer units, Color ownerColor, int closeState, boolean productionHover,
-              int chooserHover, int demoHover) {
+              int chooserHover, int actionHover) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -557,18 +644,41 @@ final class CityScreen implements Disposable {
             drawCityList(shapes, batch, map, city, units, ownerColor);
         }
 
-        // Полоска цвета владельца под именем города.
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(ownerColor);
-        shapes.rect(sx(452), sy(38), 120 * scale, 2 * scale);
-        // Кнопки-заглушки: тёмная кайма и плашка, под курсором — ярче.
-        for (int button = 0; button < DEMO_LABELS.length; button++) {
-            float left = DEMO_X + button * DEMO_STEP;
-            boolean hover = button == demoHover;
-            shapes.setColor(FAINT_INK);
-            shapes.rect(sx(left), sy(DEMO_Y + DEMO_H), DEMO_W * scale, DEMO_H * scale);
-            shapes.setColor(hover ? ROW_HOVER.r : 0.90f, hover ? ROW_HOVER.g : 0.84f, hover ? ROW_HOVER.b : 0.68f, 1);
-            shapes.rect(sx(left + 1), sy(DEMO_Y + DEMO_H - 1), (DEMO_W - 2) * scale, (DEMO_H - 2) * scale);
+        // Шкала культуры: доля накопленного от порога следующего расширения границ, как у советника.
+        int culture = map.cityCulture(city);
+        int nextBorder = map.cityNextBorderCulture(city);
+        if (nextBorder > 0) {
+            float filled = Math.min(1f, culture / (float) nextBorder);
+            shapes.setColor(CULTURE_FILL);
+            shapes.rect(sx(CULTURE_BAR[0]), sy(CULTURE_BAR[1] + CULTURE_BAR[3]), CULTURE_BAR[2] * filled * scale,
+                    CULTURE_BAR[3] * scale);
+        }
+        // Полоски здоровья гарнизона: тёмная подложка во всю высоту, деления — по очку, цвет — по доле.
+        int garrisonSlot = 0;
+        for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && garrisonSlot < GARRISON_SLOTS;
+                unit = map.nextUnit(unit)) {
+            int full = map.unitMaxHitPoints(unit);
+            int left = map.unitHitPoints(unit);
+            float barX = GARRISON_X + garrisonSlot++ * GARRISON_STEP + 1;
+            if (full <= 0) {
+                // У гражданского юнита здоровья нет: только огонёк.
+                continue;
+            }
+            float step = Math.min(GARRISON_HP_STEP, GARRISON_BAR_H / (float) full);
+            float barBottom = GARRISON_Y + 31;
+            shapes.setColor(0, 0, 0, 0.8f);
+            shapes.rect(sx(barX), sy(barBottom + 1), 4 * scale, (full * step + 1) * scale);
+            if (left * 3 > full * 2) {
+                shapes.setColor(0.2f, 0.85f, 0.2f, 1);
+            } else if (left * 3 > full) {
+                shapes.setColor(0.95f, 0.85f, 0.15f, 1);
+            } else {
+                shapes.setColor(0.9f, 0.2f, 0.15f, 1);
+            }
+            for (int point = 0; point < left; point++) {
+                shapes.rect(sx(barX + 1), sy(barBottom - point * step), 2 * scale, (step - 1) * scale);
+            }
         }
         shapes.end();
 
@@ -589,27 +699,63 @@ final class CityScreen implements Disposable {
 
         // Верх: слева и справа — то, чего в игре ещё нет; посередине имя города и главное о нём.
         small(batch, "STRATEGIC RESOURCES", 17, 9, 270, Align.left, INK);
-        small(batch, "CULTURE   " + map.cityCulture(city) + "  (+" + map.cityCultureGain(city) + ")", 713, 9, 200,
-                Align.left, INK);
-        font.getData().setScale(1.35f);
-        text(batch, map.cityName(city), 303, 8, 407, Align.center, INK);
-        font.getData().setScale(1);
-        small(batch, map.playerName(map.cityOwner(city)).toUpperCase(), 425, 48, 95, Align.left, INK);
-        small(batch, "SIZE " + population, 425, 64, 90, Align.left, INK);
-        small(batch, "TURN " + map.turn(), 524, 48, 90, Align.left, INK);
-        if (map.isCapital(city)) {
-            small(batch, "CAPITAL", 524, 64, 90, Align.left, INK);
+        // Значок на вид стратегического ресурса, дошедший до города, под ним — сколько источников в сети.
+        int strategic = 0;
+        for (int resource = 0; resource < map.resourceTypes().size() && strategic < STRATEGIC_MAX; resource++) {
+            if (map.resourceTypes().get(resource).kind() != ResourceDef.Kind.STRATEGIC
+                    || !map.cityHasResource(city, resource)) {
+                continue;
+            }
+            float left = STRATEGIC_X + strategic++ * STRATEGIC_STEP;
+            Integer cell = resourceIcons.get(map.resourceTypes().get(resource).id());
+            if (resources.isPresent() && cell != null && cell >= 0
+                    && (cell / RESOURCE_COLUMNS + 1) * RESOURCE_CELL <= resources.get().getHeight()) {
+                batch.draw(resources.get(), sx(left), sy(STRATEGIC_Y + RESOURCE_CELL), RESOURCE_CELL * scale,
+                        RESOURCE_CELL * scale, cell % RESOURCE_COLUMNS * RESOURCE_CELL,
+                        cell / RESOURCE_COLUMNS * RESOURCE_CELL, RESOURCE_CELL, RESOURCE_CELL, false, false);
+            } else {
+                small(batch, map.resourceTypes().get(resource).name(), left, STRATEGIC_Y + 18, RESOURCE_CELL,
+                        Align.center, INK);
+            }
+            small(batch, String.valueOf(map.cityResourceCount(city, resource)), left, STRATEGIC_COUNT_Y,
+                    RESOURCE_CELL, Align.center, INK);
         }
+        int cultureGain = map.cityCultureGain(city);
+        small(batch, "CULTURE", 713, 9, 60, Align.left, INK);
+        small(batch, cultureGain + " per turn", 773, 9, 100, Align.left, INK);
+        if (nextBorder > 0 && cultureGain > 0) {
+            small(batch, "Expand in " + turns((nextBorder - culture + cultureGain - 1) / cultureGain), CULTURE_BAR[0],
+                    CULTURE_BAR[1] + 2, CULTURE_BAR[2], Align.center, INK);
+        }
+        small(batch, "Total: " + culture + (nextBorder > 0 ? "/" + nextBorder : ""), 720, 61, 110, Align.left, INK);
+        // Между стрелками, как в оригинале: имя, основание, под ними казна и форма правления,
+        // население и дата. Календаря в игре нет — вместо дат номера ходов; основатель назван,
+        // только если город с тех пор сменил владельца.
+        int cityOwner = map.cityOwner(city);
+        int founder = map.cityFounder(city);
+        font.getData().setScale(1.35f);
+        text(batch, map.cityName(city), 303, 6, 407, Align.center, INK);
+        font.getData().setScale(1);
+        small(batch, "Founded: Turn " + map.cityFoundedTurn(city)
+                + (founder != cityOwner && founder < map.playerCount() ? " by " + map.playerName(founder) : ""),
+                410, 33, 200, Align.center, FAINT_INK);
+        small(batch, String.format(Locale.ROOT, "%,d GOLD", map.playerGold(cityOwner)), 425, 48, 95, Align.left, INK);
+        small(batch, String.format(Locale.ROOT, "POP %,d", POPULATION_UNIT * population * (population + 1) / 2), 425,
+                64, 95, Align.left, INK);
+        int government = map.playerGovernment(cityOwner);
+        if (government != MapSnapshot.NONE && government < map.governments().size()) {
+            small(batch, map.governments().get(government).name().toUpperCase(Locale.ROOT), 524, 48, 90, Align.left,
+                    INK);
+        }
+        small(batch, "TURN " + map.turn(), 524, 64, 90, Align.left, INK);
 
         // Головы жителей — внизу окна с картой: счастливые, довольные, недовольные, за ними
         // развлекатели; лица — культурной группы и эпохи владельца, мужчины и женщины через одного.
         if (heads.available()) {
             int owner = map.cityOwner(city);
-            float step = Math.min(HEAD - 5, (WIDTH - 2f * HEAD) / Math.max(1, population));
-            float left = (WIDTH - (HEAD + step * (population - 1))) / 2;
             for (int citizen = 0; citizen < population; citizen++) {
                 heads.draw(batch, owner, map.playerEra(owner), citizen, CitizenHeads.mood(map, city, citizen),
-                        sx(left + citizen * step), sy(432 + HEAD), HEAD * scale);
+                        sx(headX(map, city, citizen)), sy(HEADS_Y + HEAD), HEAD * scale);
             }
         }
         if (map.cityDisorder(city)) {
@@ -663,22 +809,40 @@ final class CityScreen implements Disposable {
             batch.begin();
             batch.setColor(Color.WHITE);
         }
-        for (int button = 0; button < DEMO_LABELS.length; button++) {
-            small(batch, DEMO_LABELS[button], DEMO_X + button * DEMO_STEP, DEMO_Y + 6, DEMO_W, Align.center, INK);
-        }
-        // Роскошь: виды в границах владельца и сколько счастливых лиц они дают этому городу.
-        int luxuryFaces = map.cityLuxuryFaces(city);
+        // Роскошь, как в оригинале: строка на вид, дошедший до города по торговой сети, — в скобках
+        // число его источников в сети, значок и счастливые лица от него (с рынком каждая следующая
+        // пара видов даёт на лицо больше).
         small(batch, "LUXURIES", 162, 515, 115, Align.left, INK);
-        float luxuryY = 533;
-        for (int resource = 0; resource < map.resourceTypes().size() && luxuryY < 700; resource++) {
-            if (map.playerHasLuxury(map.cityOwner(city), resource)) {
-                small(batch, map.resourceTypes().get(resource).name(), 166, luxuryY, 110, Align.left, INK);
-                luxuryY += 14;
-            }
+        int luxuryFaces = map.cityLuxuryFaces(city);
+        int kinds = 0;
+        for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+            kinds += map.resourceTypes().get(resource).kind() == ResourceDef.Kind.LUXURY
+                    && map.cityHasResource(city, resource) ? 1 : 0;
         }
-        if (luxuryFaces > 0) {
-            row(batch, HAPPY, luxuryFaces, 166, luxuryY + 2, 110, 15);
-        } else {
+        boolean market = luxuryFaces > kinds;
+        float luxuryY = 533;
+        int listedKinds = 0;
+        int luxuryIcon = 0;
+        for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+            if (map.resourceTypes().get(resource).kind() != ResourceDef.Kind.LUXURY) {
+                continue;
+            }
+            int cell = luxuryIcon++;
+            if (!map.cityHasResource(city, resource) || luxuryY > 690) {
+                continue;
+            }
+            if (luxuryIcons.isPresent() && (cell + 1) * LUXURY_CELL <= luxuryIcons.get().getWidth()) {
+                batch.draw(luxuryIcons.get(), sx(178), sy(luxuryY + 20), 20 * scale, 20 * scale,
+                        cell * LUXURY_CELL + 1, 1, LUXURY_CELL - 2, LUXURY_CELL - 2, false, false);
+            } else {
+                small(batch, map.resourceTypes().get(resource).name(), 178, luxuryY + 4, 40, Align.left, INK);
+            }
+            small(batch, "(" + map.cityResourceCount(city, resource) + ")", 158, luxuryY + 4, 20, Align.left, INK);
+            row(batch, HAPPY, market ? listedKinds / 2 + 1 : 1, 214, luxuryY + 3, 62, 15);
+            listedKinds++;
+            luxuryY += 22;
+        }
+        if (listedKinds == 0) {
             small(batch, "none", 166, luxuryY, 110, Align.left, FAINT_INK);
         }
         small(batch, "POLLUTION", 162, 719, 115, Align.left, INK);
@@ -686,6 +850,19 @@ final class CityScreen implements Disposable {
         // Производство: щиты за ход на синей полосе, справа налево.
         small(batch, "PRODUCTION   " + shields + " per turn", 294, 513, 300, Align.left, INK);
         rowFromRight(batch, SHIELD, shields, 290, 832, 527, 18, 28);
+        // На острие стрелки — кнопки наместника и ускорения производства.
+        for (int action = 0; action < ACTION_X.length; action++) {
+            Optional<Texture> sheet = action == ACTION_GOVERNOR ? governButton : hurryButton;
+            int state = actionHover == action ? 1 : 0;
+            int at = action;
+            sheet.ifPresent(texture -> batch.draw(texture, sx(ACTION_X[at]), sy(ACTION_Y + ACTION_SIZE),
+                    ACTION_SIZE * scale, ACTION_SIZE * scale, 1 + state * ACTION_PITCH, 0, ACTION_CELL, ACTION_CELL,
+                    false, false));
+            if (sheet.isEmpty()) {
+                small(batch, action == ACTION_GOVERNOR ? "G" : "H", ACTION_X[action], ACTION_Y + 4, ACTION_SIZE,
+                        Align.center, actionHover == action ? Color.FIREBRICK : INK);
+            }
+        }
 
         // Еда: слева плотно — то, что съедают жители, справа вразрядку — излишек на рост.
         small(batch, "FOOD   " + food + " per turn", 294, 560, 300, Align.left, INK);
@@ -712,16 +889,21 @@ final class CityScreen implements Disposable {
         rowFromRight(batch, COMMERCE, luxury, 292, 680, 688, 20, 14);
         small(batch, luxury + " (" + luxuryRate + "%)", 722, 693, 80, Align.left, INK);
         icon(batch, SCIENCE, 694, 655, 24);
-        icon(batch, LUXURY, 694, 687, 24);
+        icon(batch, LUXURY, 697, 691, 16);
         icon(batch, COMMERCE, 690, 624, 22);
 
-        // Гарнизон — юниты, стоящие в городе, одним рядом.
+        // Гарнизон — юниты, стоящие в городе, одним рядом; над полоской здоровья каждого — огонёк:
+        // зелёный — в этом ходу не ходил, жёлтый — ходил, но очки остались, красный — очков нет.
         small(batch, "GARRISON", 305, 719, 120, Align.left, INK);
         int slot = 0;
-        for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && slot < 18;
+        for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && slot < GARRISON_SLOTS;
                 unit = map.nextUnit(unit)) {
-            units.drawIcon(batch, font, map.unitDef(unit).id(), sx(295 + slot * 33), sy(734 + 32), 32 * scale, ownerColor);
-            slot++;
+            float left = GARRISON_X + slot++ * GARRISON_STEP;
+            units.drawIcon(batch, font, map.unitDef(unit).id(), sx(left + 5), sy(GARRISON_Y + 32), 32 * scale,
+                    ownerColor);
+            int full = map.unitMaxHitPoints(unit);
+            float barH = full <= 0 ? 0 : full * Math.min(GARRISON_HP_STEP, GARRISON_BAR_H / (float) full);
+            units.drawLed(batch, map, unit, sx(left), sy(GARRISON_Y + 31 - barH - 1), scale);
         }
 
         // Справа: кнопка производства и ящик щитов под ней.
@@ -731,7 +913,13 @@ final class CityScreen implements Disposable {
                 BUTTON_H * scale, state * BUTTON_W, 0, BUTTON_W, BUTTON_H, false, false));
         if (construction != MapSnapshot.NONE) {
             int left = map.cityBuildTurns(city);
-            buildingIcon(batch, map, city, construction, BUTTON_X + 8 + (BUTTON_W - 8 - 44) / 2f, 524, 44);
+            // Крупная картинка постройки в родном размере; мелкий значок, растянутый до кнопки, угловат.
+            int owner = map.cityOwner(city);
+            float largeX = BUTTON_X + 8 + (BUTTON_W - 8 - BuildingIcons.LARGE_W) / 2f;
+            if (buildingIcons == null || !buildingIcons.drawLarge(batch, map.buildings().get(construction).id(),
+                    map.playerEra(owner), heads.culture(owner), sx(largeX), sy(528 + BuildingIcons.LARGE_H), scale)) {
+                buildingIcon(batch, map, city, construction, BUTTON_X + 8 + (BUTTON_W - 8 - 32) / 2f, 532, 32);
+            }
             small(batch, map.buildings().get(construction).name(), BUTTON_X + 8, 574, BUTTON_W - 8, Align.center, INK);
             small(batch, left < 0 ? "No shields" : "Complete in " + turns(left), 900, 611, 124, Align.center, INK);
             fill(batch, SHIELD, EMPTY_SHIELD, shieldStock, SHIELD_BOX_X, SHIELD_BOX_Y, SHIELD_BOX_W, SHIELD_BOX_H,
@@ -742,7 +930,11 @@ final class CityScreen implements Disposable {
         } else {
             String id = map.unitTypes().get(build).id();
             int left = map.cityBuildTurns(city);
-            units.drawIcon(batch, font, id, sx(BUTTON_X + 8 + (BUTTON_W - 8 - 44) / 2f), sy(524 + 44), 44 * scale, ownerColor);
+            // Юнит — стоп-кадр его ролика в родном размере, как в оригинале; без роликов — значок, тоже не растянутый.
+            if (!units.drawStanding(batch, id, sx(BUTTON_X + 8 + (BUTTON_W - 8) / 2f), sy(556), ownerColor)) {
+                units.drawIcon(batch, font, id, sx(BUTTON_X + 8 + (BUTTON_W - 8 - 32) / 2f), sy(532 + 32), 32 * scale,
+                        ownerColor);
+            }
             small(batch, Civ3UnitRenderer.displayName(id), BUTTON_X + 8, 574, BUTTON_W - 8, Align.center, INK);
             boolean waits = left == 1 && map.unitTypes().get(build).populationCost() >= population;
             small(batch, left < 0 ? "No shields" : waits ? "Needs citizens" : "Complete in " + turns(left),
@@ -1087,5 +1279,9 @@ final class CityScreen implements Disposable {
         queueBox.ifPresent(Texture::dispose);
         arrows.ifPresent(Texture::dispose);
         paper.ifPresent(Texture::dispose);
+        governButton.ifPresent(Texture::dispose);
+        hurryButton.ifPresent(Texture::dispose);
+        luxuryIcons.ifPresent(Texture::dispose);
+        resources.ifPresent(Texture::dispose);
     }
 }

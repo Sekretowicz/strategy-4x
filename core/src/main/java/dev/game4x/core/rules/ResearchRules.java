@@ -120,20 +120,29 @@ public final class ResearchRules {
         return true;
     }
 
-    /**
-     * Игрок меняет долю торговли, идущую в науку. Наука и развлечения вместе не больше всей
-     * торговли: доля укладывается в то, что осталось от развлечений.
-     */
-    public static void setScienceRate(World world, int player, int percent) {
-        world.setPlayerScienceRate(player, Math.max(0, Math.min(100 - world.playerLuxuryRate(player), percent)));
+    /** Шаг долей торговли в процентах: наука и развлечения выставляются кратно ему. */
+    public static final int RATE_STEP = 5;
+
+    /** Доля, уложенная в 0..100 и округлённая до {@link #RATE_STEP}. */
+    private static int rate(int percent) {
+        return Math.max(0, Math.min(100, (percent + RATE_STEP / 2) / RATE_STEP * RATE_STEP));
     }
 
     /**
-     * Игрок меняет долю торговли, идущую на развлечения; она укладывается в то, что осталось от
-     * науки. Пока довольства жителей в игре нет, эти деньги ничего не дают.
+     * Игрок меняет долю торговли, идущую в науку. Наука и развлечения вместе не больше всей
+     * торговли: если новая доля не помещается, уступают развлечения.
      */
+    public static void setScienceRate(World world, int player, int percent) {
+        int science = rate(percent);
+        world.setPlayerScienceRate(player, science);
+        world.setPlayerLuxuryRate(player, Math.min(world.playerLuxuryRate(player), 100 - science));
+    }
+
+    /** Игрок меняет долю торговли, идущую на развлечения; если новая доля не помещается, уступает наука. */
     public static void setLuxuryRate(World world, int player, int percent) {
-        world.setPlayerLuxuryRate(player, Math.max(0, Math.min(100 - world.playerScienceRate(player), percent)));
+        int luxury = rate(percent);
+        world.setPlayerLuxuryRate(player, luxury);
+        world.setPlayerScienceRate(player, Math.min(world.playerScienceRate(player), 100 - luxury));
     }
 
     /**

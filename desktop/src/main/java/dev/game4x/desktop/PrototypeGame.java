@@ -1,5 +1,7 @@
 package dev.game4x.desktop;
 
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -14,6 +16,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3Script;
+import dev.game4x.core.data.CityGovernor;
+import dev.game4x.core.data.GovernmentDef;
+import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
@@ -34,7 +39,9 @@ import dev.game4x.core.world.WorldMap;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SplittableRandom;
@@ -205,6 +212,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int unitTypeToPlace;
     /** Выбранный юнит или {@link World#NONE}. */
     private int selectedUnit = World.NONE;
+    /** Уведомления над клетками карты: юнит уже ходил, беспорядки, праздник. */
+    private TileNotes tileNotes;
+    private static final String NOTE_SPENT = "This unit has already moved.";
+    private static final String NOTE_DISORDER = "Civil disorder in %s!";
+    private static final String NOTE_CELEBRATION = "'We love the King' day celebrated.";
     /** Город, экран которого открыт, или {@link World#NONE}. */
     private int openCity = World.NONE;
     private float time;
@@ -234,8 +246,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final float RIGHT_CLICK_SLACK = 6;
     /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
     private boolean productionHovered;
-    /** Кнопка-заглушка экрана города под курсором, см. {@code CityScreen.DEMO_*}. */
-    private int demoHovered = CityScreen.NO_DEMO;
+    private int actionHovered = CityScreen.NO_ACTION;
     private int chooserHovered = World.NONE;
     private boolean closePressed;
     private boolean leftWasDown;
@@ -255,6 +266,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
                 panel.isRussian() ? "Столица Город" : "Capital City");
         hud = new Hud(panel.font(), panel.isRussian());
+        tileNotes = new TileNotes(panel.smallFont());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         citizenHeads = new CitizenHeads(civ3);
@@ -296,6 +308,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else {
             regenerate();
             fitCamera();
+        }
+        // Для проверки беспорядков: s4x.governor=off — наместники новых городов за настроением не следят.
+        if ("off".equals(System.getProperty("s4x.governor"))) {
+            for (int player = 0; player < world.playerCount(); player++) {
+                world.setPlayerGovernor(player, 0);
+            }
         }
         // Для проверки без мыши: основать города активного игрока на перечисленных клетках.
         for (String place : System.getProperty("s4x.found", "").split(";")) {
@@ -354,6 +372,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                         cityScreen.openListChooser(map, CityScreen.neighborCity(map, openCity, 1), openCity);
                     }
                 }
+                case '8' -> startRevolution();
+                case 'D' -> openGovernor(openCity);
+                case 'S' -> hurryProduction(openCity);
+                case '7' -> showUnhappiness(openCity);
                 case 'K' -> fightCorruption(openCity);
                 case 'F' -> fundCity(openCity);
                 case 'T' -> popups.nextTab();
@@ -613,6 +635,197 @@ public final class PrototypeGame extends ApplicationAdapter {
         });
     }
 
+    /** Поручения наместнику в порядке строк окна — и битов {@link CityGovernor}. */
+    private static final String[] GOVERNOR_ROWS = {"Manage citizen moods", "Emphasize Food", "Emphasize Production",
+            "Emphasize Commerce", "Manage Production", "Never build Wonders", "Never build Small Wonders"};
+
+    /**
+     * Окно наместника города, как в оригинале: по строке на поручение — «да» или «нет» и где: в этом
+     * городе, во всех городах игрока или в городах того же материка. Флажок внизу делает поручения
+     * этого города образцом для новых. Закладки «Production» оригинала (пристрастия наместника в
+     * производстве) нет: он выбирает так же, как ИИ.
+     */
+    private void openGovernor(int city) {
+        if (city == World.NONE || world.cityOwner(city) != activePlayer) {
+            return;
+        }
+        int flags = world.cityGovernor(city);
+        Popup governor = Popup.titled("City Governor").width(675).height(619).cancellable().tab("General");
+        for (int row = 0; row < GOVERNOR_ROWS.length; row++) {
+            governor.row(GOVERNOR_ROWS[row]).choice(flags >>> row & 1, "No", "Yes").label("in")
+                    .choice(0, "This City", "All Cities", "Continental Cities");
+        }
+        popups.show(governor.checkbox("Default Setting for New Cities", false), (closed, ok) -> {
+            if (!ok) {
+                return;
+            }
+            int continent = world.continentOf(world.cityTile(city));
+            for (int other = 0; other < world.cityCount(); other++) {
+                if (world.cityOwner(other) != activePlayer) {
+                    continue;
+                }
+                int before = world.cityGovernor(other);
+                int after = before;
+                for (int row = 0; row < GOVERNOR_ROWS.length; row++) {
+                    int where = closed.choice(row * 2 + 1);
+                    boolean applies = other == city || where == 1
+                            || where == 2 && world.continentOf(world.cityTile(other)) == continent;
+                    if (applies) {
+                        after = closed.choice(row * 2) == 1 ? after | 1 << row : after & ~(1 << row);
+                    }
+                }
+                if (after != before) {
+                    world.setCityGovernor(other, after);
+                    // Новые поручения — новая расстановка жителей.
+                    CityRules.assignWorkers(world, other);
+                }
+            }
+            if (closed.checked(0)) {
+                world.setPlayerGovernor(activePlayer, world.cityGovernor(city));
+            }
+            refresh();
+            openCity = city;
+        });
+    }
+
+    /**
+     * Ускорение производства принудительным трудом: окна и слова — из {@code script.txt} оригинала.
+     * Отказ объясняет внутренний советник; согласие игрока стоит городу жителей.
+     */
+    private void hurryProduction(int city) {
+        if (city == World.NONE || world.cityOwner(city) != activePlayer) {
+            return;
+        }
+        int construction = world.cityConstruction(city);
+        int build = world.cityBuild(city);
+        String what = construction != World.NONE ? world.buildings().get(construction).name()
+                : build != World.NONE ? Civ3UnitRenderer.displayName(world.unitTypes().get(build).id()) : "nothing";
+        CityRules.Hurry verdict = CityRules.canHurry(world, city);
+        String refusal = switch (verdict) {
+            case OK -> null;
+            case DISORDER -> "HURRY_CIVIL_DISORDER";
+            case NOT_NECESSARY, NOTHING -> "HURRY_NOT_NECESSARY";
+            case TOO_MANY -> "HURRY_NOT_ENOUGH_PEOPLE";
+            case NO_GOLD -> "HURRY_NOT_ENOUGH_GOLD";
+            case UNAVAILABLE -> GovernmentRules.inAnarchy(world, activePlayer) ? "GOVERNMENT_CANNOT_HURRY"
+                    : "HURRY_UNAVAILABLE";
+            default -> "HURRY_CANNOT";
+        };
+        boolean gold = GovernmentRules.hurry(world, activePlayer) == GovernmentDef.Hurry.GOLD;
+        if (refusal != null) {
+            // В отказе «не хватает золота» под номером 0 стоит цена, в остальных — имя стройки.
+            String arg = verdict == CityRules.Hurry.NO_GOLD ? Integer.toString(CityRules.hurryGold(world, city)) : what;
+            if (!showScriptPopup(refusal, (closed, ok) -> { }, arg)) {
+                panel.showError("Cannot hurry " + what);
+            }
+            return;
+        }
+        int citizens = gold ? CityRules.hurryGold(world, city) : CityRules.hurryCitizens(world, city);
+        PopupWindow.Answer answer = (closed, ok) -> {
+            if (ok && closed.item() == 0 && CityRules.hurry(world, city) == CityRules.Hurry.OK) {
+                refresh();
+                openCity = city;
+            }
+        };
+        Optional<Civ3Script.Popup> found = script.popup(gold ? "HURRY_GOLD" : "HURRY_PEOPLE");
+        if (found.isPresent()) {
+            // И имя стройки, и число жителей в записи идут под номером 0: число подставляем сами.
+            Civ3Script.Popup asked = found.get();
+            List<String> text = asked.text().stream().map(line -> line.replace("$NUM0", Integer.toString(citizens)))
+                    .toList();
+            popups.show(Popup.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
+                    asked.width(), text, asked.items(), asked.itemIds(), asked.active(), asked.centered()), what),
+                    answer);
+        } else {
+            popups.show(Popup.text(gold ? "Are you sure? Hurrying " + what + " will cost " + citizens + " gold..."
+                    : "Hurrying " + what + " could cost the lives of " + citizens + " citizens...")
+                    .advisor(Popup.DOMESTIC, Popup.SAD).items("Yes.", "Never mind."),
+                    answer);
+        }
+    }
+
+    /**
+     * Игрок хочет сменить форму правления: окна и слова — из {@code script.txt} оригинала. Революция
+     * уводит державу в анархию; когда та кончится, игрок выбирает новую форму ({@link #chooseGovernment}).
+     */
+    private void startRevolution() {
+        if (GovernmentRules.awaitsChoice(world, activePlayer)) {
+            chooseGovernment();
+            return;
+        }
+        GovernmentRules.Revolt verdict = GovernmentRules.canRevolt(world, activePlayer);
+        if (verdict != GovernmentRules.Revolt.OK) {
+            String refusal = verdict == GovernmentRules.Revolt.ALREADY ? "ALREADYREVOLTING" : "REVOLUTIONNOTAVAILABLE";
+            if (!showScriptPopup(refusal, (closed, ok) -> { })) {
+                panel.showError("No revolution now");
+            }
+            return;
+        }
+        String old = GovernmentRules.of(world, activePlayer).name();
+        PopupWindow.Answer answer = (closed, ok) -> {
+            if (!ok || closed.item() != 0 || GovernmentRules.revolt(world, activePlayer) != GovernmentRules.Revolt.OK) {
+                return;
+            }
+            refresh();
+            if (GovernmentRules.inAnarchy(world, activePlayer)) {
+                showScriptPopup("REVOLUTION", (shown, fine) -> { }, old);
+            } else {
+                // В правилах без анархии новую форму выбирают сразу.
+                chooseGovernment();
+            }
+        };
+        if (!showScriptPopup("CONFIRMREVOLUTION", answer)) {
+            popups.show(Popup.text("You say you want a Revolution?").advisor(Popup.DOMESTIC, Popup.SURPRISED)
+                    .items("Yes.", "No."), answer);
+        }
+    }
+
+    /** Окно выбора формы правления после революции: формы, чьи технологии игрок знает. */
+    private void chooseGovernment() {
+        List<String> names = new ArrayList<>();
+        List<Integer> offered = new ArrayList<>();
+        for (int government = 0; government < world.rules().governments().size(); government++) {
+            if (GovernmentRules.canAdopt(world, activePlayer, government)) {
+                names.add(world.rules().governments().get(government).name());
+                offered.add(government);
+            }
+        }
+        if (offered.isEmpty()) {
+            return;
+        }
+        popups.show(Popup.text("Select a new government type.").title("Government Types").width(420)
+                .items(names.toArray(new String[0])), (closed, ok) -> {
+                    // Отказаться нельзя: держава не может остаться в анархии, выбранным считается отмеченный пункт.
+                    GovernmentRules.adopt(world, activePlayer, offered.get(closed.item()));
+                    refresh();
+                });
+    }
+
+    /**
+     * Окно «Unhappiness Causes», как в оригинале: доля каждой причины недовольства и слова жителей о ней
+     * (строки {@code #CITIZEN_UNHAPPY_REASONS} из {@code labels.txt}).
+     */
+    private void showUnhappiness(int city) {
+        if (city == World.NONE) {
+            return;
+        }
+        int crowded = map.cityCrowded(city);
+        int resentful = map.cityResentful(city);
+        int all = Math.max(1, crowded + resentful);
+        List<String> lines = new ArrayList<>();
+        if (crowded > 0) {
+            lines.add(crowded * 100 / all + "% \"It's just way too crowded.\"");
+        }
+        if (resentful > 0) {
+            lines.add((100 - crowded * 100 / all)
+                    + "% \"We cannot forget the cruel oppression you have bore down upon us.\"");
+        }
+        if (lines.isEmpty()) {
+            lines.add("Nobody here is unhappy.");
+        }
+        popups.show(Popup.text(lines.toArray(new String[0])).title("Unhappiness Causes").width(375));
+    }
+
     /**
      * Показывает окно из {@code Text/script.txt} оригинала.
      *
@@ -806,6 +1019,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void showMap(World shown, Map<String, Integer> resourceIcons, Map<String, Integer> unitIcons,
                          java.util.Set<String> rangedUnits, Map<String, Integer> civColors,
                          Map<String, Integer> civCultures) {
+        tileNotes.clear();
         applyCivColors(shown, civColors);
         int[] cultures = new int[shown.playerCount()];
         for (int player = 0; player < cultures.length; player++) {
@@ -816,6 +1030,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         citizenHeads.setPlayerCultures(cultures);
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
+        cityScreen.setResourceIcons(resourceIcons);
         world = shown;
         activePlayer = 0;
         pendingCityClick = World.NONE;
@@ -908,6 +1123,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             case AdvisorScreen.ACT_CLOSE -> {
                 sounds.ui(SoundPlayer.CANCEL);
                 advisors.close();
+            }
+            case AdvisorScreen.ACT_GOVERNMENT -> {
+                sounds.ui(SoundPlayer.CLICK);
+                startRevolution();
             }
             case AdvisorScreen.ACT_CITY -> {
                 sounds.ui(SoundPlayer.CITY);
@@ -1094,6 +1313,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
                     cities.drawCities(batch, dx, dy);
+                    cities.drawBadges(batch, dx, dy);
+                    cities.drawEffects(batch, dx, dy, time);
                 }
             }
             batch.end();
@@ -1169,6 +1390,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             for (float dx : shiftsX) {
                 if (!fullCity) {
                     cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, dx, dy);
+                    tileNotes.drawBoxes(shapes, camera, iso, grid, dx, dy);
                 }
             }
         }
@@ -1188,6 +1410,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                             animator);
                     animator.draw(batch, dx, dy);
                     cityLabels.drawText(batch, camera, iso, map, dx, dy);
+                    tileNotes.drawText(batch, camera, iso, grid, dx, dy);
                 }
                 if (openCity != World.NONE) {
                     cityView.drawYields(batch, panel.font(), map, openCity, dx, dy);
@@ -1255,7 +1478,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             cityScreen.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity, units,
                     PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
                     closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered,
-                    demoHovered);
+                    actionHovered);
             finishFrame();
             return;
         }
@@ -1288,6 +1511,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void handleInput(float dt) {
         time += dt;
+        tileNotes.update(dt);
         animator.update(dt);
         sounds.update(dt);
         if (fightResult != null && !animator.busy()) {
@@ -1342,20 +1566,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (generatorAvailable && Gdx.input.isKeyJustPressed(Input.Keys.TAB)) panelVisible = !panelVisible;
         boolean rightDown = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
         if (rightDown) {
-            // Правая кнопка с движением таскает карту; без движения — приказ выбранному юниту.
+            // Правая кнопка с движением таскает карту; без движения — меню клетки.
             rightDragged = rightWasDown ? rightDragged + Math.abs(Gdx.input.getDeltaX()) + Math.abs(Gdx.input.getDeltaY()) : 0;
             camera.position.x -= Gdx.input.getDeltaX() * camera.zoom;
             camera.position.y += Gdx.input.getDeltaY() * camera.zoom;
         } else if (rightWasDown && rightDragged < RIGHT_CLICK_SLACK && targeting != TARGET_NONE) {
             cancelTargeting();
         } else if (rightWasDown && rightDragged < RIGHT_CLICK_SLACK && hovered != null) {
-            // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки,
-            // по любой другой клетке — приказ выбранному юниту идти туда.
+            // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки;
+            // по любой другой клетке он ничего не значит.
             int tile = grid.indexOf(hovered);
             if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy() && hasOwnThings(tile)) {
                 openContextMenu(tile, Gdx.input.getX(), Gdx.input.getY());
-            } else {
-                orderSelected(tile);
             }
         }
         rightWasDown = rightDown;
@@ -1374,7 +1596,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                 || !generatorAvailable && Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
             runCommand(Civ3Hud.COMMAND_WAIT);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) foundCityWithSelected();
+        // B у поселенца основывает город, у рабочего на ресурсе вне границ — колонию, как в оригинале.
+        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
+            if (world.unitExists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
+                runCommand(Civ3Hud.COMMAND_COLONY);
+            } else {
+                foundCityWithSelected();
+            }
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             if (shift) {
                 panel.showNote("Railroads are not in the game yet");
@@ -1398,8 +1627,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 stepSelected(NUMPAD_STEP[key][0], NUMPAD_STEP[key][1]);
             }
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.COMMA)) changeScienceRate(-10);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.PERIOD)) changeScienceRate(10);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.COMMA)) changeScienceRate(-ResearchRules.RATE_STEP);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.PERIOD)) changeScienceRate(ResearchRules.RATE_STEP);
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT_BRACKET)) cycleUnitType(-1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT_BRACKET)) cycleUnitType(1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -1605,6 +1834,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     UnitRules.wake(world, value);
                     refresh();
                     selectedUnit = value;
+                    noteIfSpent(value);
                 }
             }
             case MENU_FORTIFY_ALL -> {
@@ -1723,7 +1953,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Пока открыт список, щелчок либо выбирает строку, либо закрывает его.
             closeHovered = false;
             productionHovered = false;
-            demoHovered = CityScreen.NO_DEMO;
+            actionHovered = CityScreen.NO_ACTION;
             chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map);
             if (leftJustDown) {
                 if (chooserHovered != World.NONE) {
@@ -1742,13 +1972,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             cityScreen.openChooser(openCity);
             return;
         }
-        demoHovered = cityScreen.demoButtonAt(mouseX, mouseY, height);
-        if (leftJustDown && demoHovered != CityScreen.NO_DEMO) {
+        actionHovered = cityScreen.actionAt(mouseX, mouseY, height);
+        if (leftJustDown && actionHovered != CityScreen.NO_ACTION) {
             sounds.ui(SoundPlayer.CLICK);
-            if (demoHovered == CityScreen.DEMO_FUNDING) {
-                fundCity(openCity);
+            if (actionHovered == CityScreen.ACTION_GOVERNOR) {
+                openGovernor(openCity);
             } else {
-                fightCorruption(openCity);
+                hurryProduction(openCity);
             }
             return;
         }
@@ -1782,6 +2012,15 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         if (!leftJustDown || closeHovered) {
+            return;
+        }
+        // Головы жителей лежат поверх карты округи: щелчок по недовольному — отчего он недоволен.
+        int citizen = cityScreen.citizenAt(mouseX, mouseY, height, map, openCity);
+        if (citizen >= 0) {
+            if (CitizenHeads.mood(map, openCity, citizen) == CitizenHeads.UNHAPPY) {
+                sounds.ui(SoundPlayer.CLICK);
+                showUnhappiness(openCity);
+            }
             return;
         }
         if (cityScreen.insideWindow(mouseX, mouseY, height) && framedCity == openCity) {
@@ -1821,6 +2060,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String type = world.unitDef(unit).id();
         switch (command) {
             case Civ3Hud.COMMAND_FOUND_CITY -> foundCityWithSelected();
+            case Civ3Hud.COMMAND_COLONY -> startJob(Job.COLONY);
             case Civ3Hud.COMMAND_WAIT -> selectNextUnit();
             case Civ3Hud.COMMAND_ROAD -> startJob(Job.ROAD);
             case Civ3Hud.COMMAND_MINE -> startJob(Job.MINE);
@@ -1899,6 +2139,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int order = world.unitOrder(unit);
         boolean moves = world.unitMoves(unit) > 0;
         return (moves && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK ? Civ3Hud.CAN_FOUND_CITY : 0)
+                | (canWork(unit, Job.COLONY) ? Civ3Hud.CAN_COLONY : 0)
                 | (canWork(unit, Job.ROAD) ? Civ3Hud.CAN_ROAD : 0)
                 | (canWork(unit, Job.MINE) ? Civ3Hud.CAN_MINE : 0)
                 | (canWork(unit, Job.IRRIGATION) ? Civ3Hud.CAN_IRRIGATE : 0)
@@ -1954,7 +2195,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case ROAD -> Civ3UnitArt.ROAD;
             case MINE -> Civ3UnitArt.MINE;
             case IRRIGATION -> Civ3UnitArt.IRRIGATE;
-            case FORTRESS -> Civ3UnitArt.FORTRESS;
+            case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;
         };
     }
 
@@ -1964,6 +2205,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case MINE -> "Building a mine";
             case IRRIGATION -> "Irrigating";
             case FORTRESS -> "Building a fortress";
+            case COLONY -> "Founding a colony";
         };
     }
 
@@ -1995,11 +2237,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         java.util.List<String> lines = new java.util.ArrayList<>();
         if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit)) {
             var def = map.unitDef(selectedUnit);
-            String level = map.unitLevelName(selectedUnit);
+            // У гражданского юнита нет ни здоровья, ни уровня опыта, который бы что-то значил.
+            boolean combat = map.unitMaxHitPoints(selectedUnit) > 0;
+            String level = combat ? map.unitLevelName(selectedUnit) : "";
             lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id()) + "  "
                     + def.attack() + "." + def.defense() + "." + def.moves());
-            lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + "   HP "
-                    + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit));
+            lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + (combat ? "   HP "
+                    + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit) : ""));
             // Над соседним врагом — шансы нападения, иначе рельеф под юнитом.
             double chance = hovered == null ? -1 : CombatRules.winChance(world, selectedUnit, grid.indexOf(hovered));
             Job job = map.unitJob(selectedUnit);
@@ -2134,7 +2378,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         openCity = city;
         panel.showNote("Science " + world.playerScienceRate(activePlayer) + "%, taxes "
-                + (100 - world.playerScienceRate(activePlayer)) + "%");
+                + (100 - world.playerScienceRate(activePlayer) - world.playerLuxuryRate(activePlayer)) + "%");
     }
 
     private void chooseMenuItem(int button, int item) {
@@ -2166,8 +2410,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Щелчок по клетке карты: что он значит, зависит от режима. */
     /**
      * Щелчок по клетке. В игре город открывается двойным щелчком, а одиночный по клетке с городом
-     * действует как по любой другой — выбирает юнита или ведёт выбранного. Поэтому одиночный щелчок
-     * по городу выполняется с задержкой: иначе двойной успел бы отправить выбранного юнита в город.
+     * действует как по любой другой — выбирает юнита. Одиночный щелчок по городу выполняется с
+     * задержкой: иначе двойной успел бы сменить выбранного юнита, прежде чем открыть город.
      */
     private void clickTile(int tile) {
         if (animator.busy()) {
@@ -2211,14 +2455,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             case PLAY -> {
                 if (openCity != World.NONE) {
                     clickInCity(tile);
-                } else if (world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile
-                        && !hasOwnUnits(tile)) {
-                    moveSelected(tile);
-                } else {
-                    // Клетка со своими юнитами — всегда выбор: иначе, пока кто-то выбран, до других
-                    // было не добраться. Привести юнита к своим можно правым щелчком.
+                } else if (hasOwnUnits(tile)) {
                     selectUnitAt(tile);
                 }
+                // Щелчок по любой другой клетке юнита никуда не ведёт: слишком легко увести его
+                // случайно. Идти — командой «Go to» (G) с указанием цели или цифровым блоком.
             }
         }
     }
@@ -2228,14 +2469,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         return first != World.NONE && world.unitOwner(first) == activePlayer;
     }
 
-    /** Правый щелчок в игре: выбранный юнит идёт на клетку или нападает на неё, кто бы на ней ни стоял. */
-    private void orderSelected(int tile) {
-        if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()
-                && world.unitExists(selectedUnit) && world.unitTile(selectedUnit) != tile) {
-            pendingCityClick = World.NONE;
-            moveSelected(tile);
-        }
-    }
 
     /** Выбирает юнита активного игрока на клетке; повторный щелчок перебирает стопку. */
     private void selectUnitAt(int tile) {
@@ -2255,6 +2488,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         selectedUnit = found;
         path = new int[0];
+        noteIfSpent(found);
+    }
+
+    /** Выбранный юнит в этом ходу уже не пойдёт — об этом говорит уведомление над ним. */
+    private void noteIfSpent(int unit) {
+        if (world.unitExists(unit) && world.unitMoves(unit) <= 0) {
+            tileNotes.show(world.unitTile(unit), NOTE_SPENT);
+        }
     }
 
     private void selectNextUnit() {
@@ -2490,6 +2731,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         int researched = world.playerResearch(activePlayer);
+        // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
+        long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
+        for (int other = 0; other < world.cityCount(); other++) {
+            if (dev.game4x.core.rules.MoodRules.celebrating(world, other)) {
+                dev.game4x.core.util.Bits.set(celebrated, world.cityTile(other));
+            }
+        }
         targeting = TARGET_NONE;
         // s4x.ai=on — за остальных игроков ходит ИИ; s4x.ai=all — и за активного тоже (автоигра).
         String ai = System.getProperty("s4x.ai", "off");
@@ -2500,6 +2748,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                     dev.game4x.core.ai.AiPlayer.playTurn(world, player, pathfinder, pathScratch, reach);
                 }
             }
+        }
+        // За человека производство выбирают наместники тех городов, где им это поручено.
+        if (!"all".equals(ai)) {
+            dev.game4x.core.ai.AiPlayer.govern(world, activePlayer);
         }
         // Варвары ходят после игроков; s4x.barbarians=off — их нет: лагеря не появляются.
         boolean barbarians = !"off".equals(System.getProperty("s4x.barbarians", "on"));
@@ -2520,15 +2772,27 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         openCity = city;
         selectedUnit = openCity == World.NONE ? UnitRules.nextUnitToMove(world, activePlayer, World.NONE) : World.NONE;
-        // Города активного игрока, охваченные беспорядками: как в оригинале, о них сообщается в начале хода.
-        StringBuilder riots = new StringBuilder();
+        // Города активного игрока: о беспорядках, как в оригинале, сообщается в начале каждого хода,
+        // о празднике — когда он начался; уведомление встаёт над самим городом.
+        tileNotes.clear();
         for (int other = 0; other < world.cityCount(); other++) {
-            if (world.cityOwner(other) == activePlayer && dev.game4x.core.rules.MoodRules.disorder(world, other)) {
-                riots.append(riots.length() == 0 ? "; civil disorder in " : ", ").append(world.cityName(other));
+            if (world.cityOwner(other) != activePlayer) {
+                continue;
+            }
+            int tile = world.cityTile(other);
+            if (dev.game4x.core.rules.MoodRules.disorder(world, other)) {
+                tileNotes.show(tile, String.format(NOTE_DISORDER, world.cityName(other)));
+            } else if (dev.game4x.core.rules.MoodRules.celebrating(world, other)
+                    && !dev.game4x.core.util.Bits.get(celebrated, tile)) {
+                tileNotes.show(tile, NOTE_CELEBRATION);
             }
         }
-        panel.showNote((learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
-                : "Turn " + world.turn()) + riots);
+        panel.showNote(learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
+                : "Turn " + world.turn());
+        // Анархия кончилась: пора выбирать новую форму правления.
+        if (GovernmentRules.awaitsChoice(world, activePlayer) && !"all".equals(ai)) {
+            chooseGovernment();
+        }
         if (learned && openCity == World.NONE) {
             // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
             openResearchMenu();

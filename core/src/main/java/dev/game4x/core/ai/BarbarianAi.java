@@ -14,7 +14,7 @@ import java.util.random.RandomGenerator;
 /**
  * Ход варваров: лагерь, накопивший отряд, отправляет его в набег, а вышедшие в набег идут к цели,
  * нападают, грабят города и разоряют улучшения. Сторож — тот, кто встал в лагерь первым, — из
- * лагеря не уходит.
+ * лагеря не уходит. Корабли варваров охотятся на корабли игроков.
  *
  * <p>Цель набега — слабейший город в досягаемости лагеря; случайность сдвигает оценки, чтобы города
  * были разные. Размер отряда под защиту цели не подстраивается: если город отряду не по силам,
@@ -53,9 +53,72 @@ public final class BarbarianAi {
         }
         int barbarians = world.barbarianPlayer();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == barbarians
-                    && world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) != barbarians) {
+                continue;
+            }
+            if (world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)) {
+                cruise(world, unit, pathfinder, scratch, random);
+            } else if (world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
                 raid(world, unit, pathfinder, scratch, random);
+            }
+        }
+    }
+
+    /**
+     * Корабль варваров охотится на корабли игроков: нападает на соседний, если шансы не хуже
+     * {@link #ATTACK_CHANCE}, иначе идёт к ближайшему в досягаемости набега, а когда никого нет (или
+     * ближайший не по зубам) — плывёт куда придётся. К лагерю не привязан, приказа у него нет.
+     */
+    private static void cruise(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                               RandomGenerator random) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int range = world.rules().barbarians().raidRange();
+        for (int action = 0; action < MAX_ACTIONS && world.unitExists(unit) && world.unitMoves(unit) > 0; action++) {
+            int tile = world.unitTile(unit);
+            int prey = GridTopology.NO_TILE;
+            double chance = -1;
+            for (int d = 0; d < directions; d++) {
+                int next = neighbors[tile * directions + d];
+                double odds = next == GridTopology.NO_TILE ? -1 : CombatRules.winChance(world, unit, next);
+                if (odds > chance) {
+                    chance = odds;
+                    prey = next;
+                }
+            }
+            if (chance >= ATTACK_CHANCE) {
+                CombatRules.attack(world, unit, prey, random);
+                continue;
+            }
+            // Ближайший корабль игрока на воде; стоящий вплотную уже оценён и оказался не по зубам.
+            int target = World.NONE;
+            int distance = range + 1;
+            for (int other = 0; other < world.unitSlots(); other++) {
+                if (world.unitExists(other) && world.unitOwner(other) != world.barbarianPlayer()
+                        && world.map().isWater(world.unitTile(other))) {
+                    int far = grid.distance(tile, world.unitTile(other));
+                    if (far > 1 && far < distance) {
+                        distance = far;
+                        target = world.unitTile(other);
+                    }
+                }
+            }
+            if (target != World.NONE) {
+                int[] path = approach(world, unit, target, pathfinder, scratch);
+                if (path.length >= 2 && UnitRules.move(world, unit, path[1]) == UnitRules.Move.OK) {
+                    continue;
+                }
+            }
+            // Некого догонять: шаг в случайную сторону, первую подходящую по кругу от выпавшей.
+            int start = random.nextInt(directions);
+            boolean moved = false;
+            for (int n = 0; n < directions && !moved; n++) {
+                int next = neighbors[tile * directions + (start + n) % directions];
+                moved = next != GridTopology.NO_TILE && UnitRules.move(world, unit, next) == UnitRules.Move.OK;
+            }
+            if (!moved) {
+                return;
             }
         }
     }
@@ -164,8 +227,8 @@ public final class BarbarianAi {
     }
 
     /**
-     * Путь юнита к городу: до ближайшей соседней с городом клетки, где он может встать (в сам чужой
-     * город не войти). Пустой — подойти нельзя; из одной клетки — юнит уже рядом.
+     * Путь юнита к городу (или к клетке с чужим кораблём): до ближайшей соседней с ним клетки, где юнит
+     * может встать (на саму клетку не войти). Пустой — подойти нельзя; из одной клетки — юнит уже рядом.
      */
     private static int[] approach(World world, int unit, int cityTile, Pathfinder pathfinder,
                                   Pathfinder.Scratch scratch) {

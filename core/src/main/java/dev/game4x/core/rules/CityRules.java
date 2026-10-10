@@ -1,7 +1,11 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
@@ -57,6 +61,27 @@ public final class CityRules {
         OBSOLETE
     }
 
+    /** Почему производство города нельзя ускорить; {@link #OK} — можно. */
+    public enum Hurry {
+        OK,
+        /** Такого города нет. */
+        NO_CITY,
+        /** В правилах ускорения нет. */
+        UNAVAILABLE,
+        /** Город ничего не строит. */
+        NOTHING,
+        /** Чудеса не ускоряют. */
+        WONDER,
+        /** Город в беспорядках. */
+        DISORDER,
+        /** Город и так достроит это в конце хода. */
+        NOT_NECESSARY,
+        /** Жителей понадобилось бы слишком много: больше половины города. */
+        TOO_MANY,
+        /** В казне не хватает золота. */
+        NO_GOLD
+    }
+
     /** Больше клеток в рабочей округе города не бывает: квадрат 5×5. */
     public static final int MAX_WORK_AREA = 25;
 
@@ -64,6 +89,8 @@ public final class CityRules {
     private static final int FOOD_WEIGHT = 4;
     private static final int SHIELDS_WEIGHT = 2;
     private static final int COMMERCE_WEIGHT = 1;
+    /** На столько вырастает вес урожая, на который наместнику велено налегать. */
+    private static final int EMPHASIS = 4;
 
     private CityRules() {
     }
@@ -255,6 +282,8 @@ public final class CityRules {
             int holder = world.tileBorderCity(around[i]);
             if (holder == World.NONE || around[i] == center && holder != city) {
                 world.claimTile(around[i], city);
+                // Колония в чьих-то границах не нужна: ресурс теперь везут по дороге.
+                WorkRules.dropColony(world, around[i]);
                 claimed++;
             }
         }
@@ -323,10 +352,114 @@ public final class CityRules {
 
     /**
      * Город сам расставляет жителей по клеткам: каждый берёт лучшую из свободных, еда важнее щитов,
-     * щиты важнее торговли. Кому клетки не хватило, тот ничего не обрабатывает.
+     * щиты важнее торговли — если наместнику не велено налегать на другое ({@link CityGovernor}).
+     * Кому клетки не хватило, тот ничего не обрабатывает. Потом наместник, если ему это поручено,
+     * усмиряет город ({@link #keepOrder}).
      */
     public static void assignWorkers(World world, int city) {
-        assignWorkers(world, city, FOOD_WEIGHT, SHIELDS_WEIGHT, COMMERCE_WEIGHT);
+        int governor = world.cityGovernor(city);
+        assignWorkers(world, city, foodWeight(governor), shieldsWeight(governor), commerceWeight(governor));
+        keepOrder(world, city);
+    }
+
+    private static int foodWeight(int governor) {
+        return FOOD_WEIGHT + ((governor & CityGovernor.FOOD) != 0 ? EMPHASIS : 0);
+    }
+
+    private static int shieldsWeight(int governor) {
+        return SHIELDS_WEIGHT + ((governor & CityGovernor.SHIELDS) != 0 ? EMPHASIS : 0);
+    }
+
+    private static int commerceWeight(int governor) {
+        return COMMERCE_WEIGHT + ((governor & CityGovernor.COMMERCE) != 0 ? EMPHASIS : 0);
+    }
+
+    /**
+     * Наместник следит за настроением, если ему это поручено ({@link CityGovernor#MOODS}): пока в
+     * городе беспорядки, снимает жителей с худших клеток в развлекатели, а когда порядку ничто не
+     * грозит — возвращает незанятых на лучшие свободные клетки. Зовётся всякий раз, когда правила
+     * сами меняют расстановку или число жителей, и в конце хода.
+     *
+     * @return изменилась ли расстановка
+     */
+    public static boolean keepOrder(World world, int city) {
+        int governor = world.cityGovernor(city);
+        if ((governor & CityGovernor.MOODS) == 0 || !world.rules().mood().active()) {
+            return false;
+        }
+        int food = foodWeight(governor);
+        int shields = shieldsWeight(governor);
+        int commerce = commerceWeight(governor);
+        if (calm(world, city, food, shields, commerce) > 0) {
+            return true;
+        }
+        boolean changed = false;
+        int[] area = new int[MAX_WORK_AREA];
+        int count = workArea(world, world.cityTile(city), area);
+        for (int idle = world.cityPopulation(city) - workingCitizens(world, city); idle > 0; idle--) {
+            int best = bestFreeTile(world, city, area, count, food, shields, commerce);
+            if (best == GridTopology.NO_TILE) {
+                break;
+            }
+            world.setTileWorker(best, city);
+            if (MoodRules.disorder(world, city)) {
+                world.setTileWorker(best, World.NONE);
+                break;
+            }
+            changed = true;
+        }
+        return changed;
+    }
+
+    /**
+     * Усмиряет город: пока недовольных больше, чем счастливых, снимает жителя с клетки, которая по
+     * этим весам даёт меньше всех. Снятый становится развлекателем — недовольным меньше, счастливым
+     * лицом больше; город без жителей на клетках спокоен, так что цикл конечен.
+     *
+     * @return сколько жителей снято
+     */
+    public static int calm(World world, int city, int foodWeight, int shieldsWeight, int commerceWeight) {
+        int[] area = new int[MAX_WORK_AREA];
+        int count = workArea(world, world.cityTile(city), area);
+        int removed = 0;
+        while (MoodRules.disorder(world, city)) {
+            int worst = GridTopology.NO_TILE;
+            int worstScore = Integer.MAX_VALUE;
+            for (int i = 0; i < count; i++) {
+                if (world.tileWorker(area[i]) != city) {
+                    continue;
+                }
+                int score = score(world, city, area[i], foodWeight, shieldsWeight, commerceWeight);
+                if (score < worstScore) {
+                    worstScore = score;
+                    worst = area[i];
+                }
+            }
+            if (worst == GridTopology.NO_TILE) {
+                break;
+            }
+            world.setTileWorker(worst, World.NONE);
+            removed++;
+        }
+        return removed;
+    }
+
+    private static int bestFreeTile(World world, int city, int[] area, int count, int foodWeight, int shieldsWeight,
+                                    int commerceWeight) {
+        int best = GridTopology.NO_TILE;
+        int bestScore = -1;
+        for (int i = 0; i < count; i++) {
+            int tile = area[i];
+            if (!canWork(world, city, tile) || world.tileWorker(tile) == city) {
+                continue;
+            }
+            int score = score(world, city, tile, foodWeight, shieldsWeight, commerceWeight);
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        return best;
     }
 
     /**
@@ -364,7 +497,8 @@ public final class CityRules {
 
     /** Насколько клетка хороша для жителя этого города: урожай с прибавками построек, взвешенный. */
     private static int score(World world, int city, int tile) {
-        return score(world, city, tile, FOOD_WEIGHT, SHIELDS_WEIGHT, COMMERCE_WEIGHT);
+        int governor = world.cityGovernor(city);
+        return score(world, city, tile, foodWeight(governor), shieldsWeight(governor), commerceWeight(governor));
     }
 
     private static int score(World world, int city, int tile, int foodWeight, int shieldsWeight, int commerceWeight) {
@@ -607,6 +741,11 @@ public final class CityRules {
      * Город в беспорядках ({@link MoodRules#disorder}) еду не копит, а щитов не даёт вовсе.
      */
     public static void endTurn(World world, int city) {
+        // За ход могло измениться многое (ушёл гарнизон, перерезали дорогу): наместник наводит порядок.
+        keepOrder(world, city);
+        if (world.cityResentment(city) > 0) {
+            world.setCityResentment(city, world.cityResentment(city) - 1);
+        }
         // Настроение и щиты — какими были к концу хода: рост города в этот ход их уже не меняет.
         boolean disorder = MoodRules.disorder(world, city);
         int shields = cityShields(world, city);
@@ -616,6 +755,8 @@ public final class CityRules {
         if (culture > 0) {
             setCulture(world, city, world.cityCulture(city) + culture);
         }
+        // Построенный юнит или постройка могли успокоить город: наместник возвращает жителей на клетки.
+        keepOrder(world, city);
     }
 
     /**
@@ -684,8 +825,10 @@ public final class CityRules {
             // Амбар оставляет городу часть запаса — долю нового порога роста.
             int kept = Math.min(100, BuildingRules.percent(world, city, Stat.FOOD_KEPT));
             world.setCityFoodStock(city, growthFood(world, city) * kept / 100);
-            // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем.
+            // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем — разве что
+            // наместнику придётся усмирять выросший город.
             placeIdleCitizen(world, city);
+            keepOrder(world, city);
         } else if (stock < 0) {
             world.setCityFoodStock(city, 0);
             if (world.cityPopulation(city) > 1) {
@@ -720,6 +863,95 @@ public final class CityRules {
         if (best != GridTopology.NO_TILE) {
             world.setTileWorker(best, city);
         }
+    }
+
+    // ---- Ускорение производства
+
+    /**
+     * Скольких жителей стоит достроить сейчас то, что город строит: по одному на каждые начатые
+     * {@link MoodParams#hurryShields} недостающих щитов. Ноль — ускорять нечего или нельзя.
+     */
+    public static int hurryCitizens(World world, int city) {
+        int perCitizen = world.rules().mood().hurryShields();
+        int cost = buildCost(world, city);
+        int missing = cost - world.cityShieldStock(city);
+        return perCitizen <= 0 || cost < 0 || missing <= 0 ? 0 : (missing + perCitizen - 1) / perCitizen;
+    }
+
+    /**
+     * Сколько золота стоит достроить сейчас то, что город строит: {@link MoodParams#hurryGold} за
+     * недостающий щит, а когда в ящике щитов пусто — вдвое больше. Ноль — ускорять нечего или нельзя.
+     */
+    public static int hurryGold(World world, int city) {
+        int perShield = world.rules().mood().hurryGold();
+        int cost = buildCost(world, city);
+        int missing = cost - world.cityShieldStock(city);
+        return perShield <= 0 || cost < 0 || missing <= 0 ? 0
+                : missing * perShield * (world.cityShieldStock(city) == 0 ? 2 : 1);
+    }
+
+    /**
+     * Можно ли ускорить производство города. Способ — от формы правления владельца
+     * ({@link GovernmentRules#hurry}): принудительным трудом можно отдать не больше половины жителей,
+     * за золото — сколько хватит казны; при анархии нельзя вовсе. Чудеса не ускоряют, в беспорядках —
+     * тоже.
+     */
+    public static Hurry canHurry(World world, int city) {
+        if (city < 0 || city >= world.cityCount()) {
+            return Hurry.NO_CITY;
+        }
+        GovernmentDef.Hurry method = GovernmentRules.hurry(world, world.cityOwner(city));
+        MoodParams numbers = world.rules().mood();
+        if (method == GovernmentDef.Hurry.NONE || method == GovernmentDef.Hurry.LABOR && numbers.hurryShields() <= 0
+                || method == GovernmentDef.Hurry.GOLD && numbers.hurryGold() <= 0) {
+            return Hurry.UNAVAILABLE;
+        }
+        int construction = world.cityConstruction(city);
+        if (buildCost(world, city) < 0) {
+            return Hurry.NOTHING;
+        }
+        if (construction != World.NONE
+                && world.buildings().get(construction).kind() != BuildingDef.Kind.IMPROVEMENT) {
+            return Hurry.WONDER;
+        }
+        if (MoodRules.disorder(world, city)) {
+            return Hurry.DISORDER;
+        }
+        if (world.cityShieldStock(city) + cityShields(world, city) >= buildCost(world, city)) {
+            return Hurry.NOT_NECESSARY;
+        }
+        if (method == GovernmentDef.Hurry.GOLD) {
+            return hurryGold(world, city) > world.playerGold(world.cityOwner(city)) ? Hurry.NO_GOLD : Hurry.OK;
+        }
+        return hurryCitizens(world, city) * 2 > world.cityPopulation(city) ? Hurry.TOO_MANY : Hurry.OK;
+    }
+
+    /**
+     * Ускоряет производство: щитов становится ровно на то, что город строит, — готово оно будет в
+     * конце хода. Платит город жителями ({@link #hurryCitizens}) или владелец золотом
+     * ({@link #hurryGold}) — по форме правления. Каждого отданного жителя город помнит
+     * {@link MoodParams#resentmentTurns} ходов ({@link MoodRules#resentful}).
+     *
+     * @return {@link Hurry#OK} или причина отказа; при отказе ничего не меняется
+     */
+    public static Hurry hurry(World world, int city) {
+        Hurry verdict = canHurry(world, city);
+        if (verdict != Hurry.OK) {
+            return verdict;
+        }
+        int owner = world.cityOwner(city);
+        if (GovernmentRules.hurry(world, owner) == GovernmentDef.Hurry.GOLD) {
+            world.setPlayerGold(owner, world.playerGold(owner) - hurryGold(world, city));
+            world.setCityShieldStock(city, buildCost(world, city));
+            return Hurry.OK;
+        }
+        int citizens = hurryCitizens(world, city);
+        world.setCityShieldStock(city, buildCost(world, city));
+        world.setCityPopulation(city, world.cityPopulation(city) - citizens);
+        world.setCityResentment(city,
+                world.cityResentment(city) + citizens * world.rules().mood().resentmentTurns());
+        assignWorkers(world, city);
+        return Hurry.OK;
     }
 
     // ---- Урожай клетки

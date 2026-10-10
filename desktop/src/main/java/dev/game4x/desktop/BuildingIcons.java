@@ -27,8 +27,21 @@ final class BuildingIcons implements Disposable {
     private static final int BY_ERA = 1;
     private static final int BY_CULTURE = 2;
 
+    /**
+     * Крупные картинки тех же построек — {@code buildings-large.pcx}: клетки 50×40 через пиксель, те
+     * же строки и столбцы. Ими рисуется кнопка производства: мелкий значок, растянутый до её размера,
+     * выходит угловатым.
+     */
+    static final int LARGE_W = 50;
+    static final int LARGE_H = 40;
+    private static final int LARGE_LEFT = 33;
+    private static final int LARGE_TOP = 33;
+    private static final int LARGE_STEP_X = 51;
+    private static final int LARGE_STEP_Y = 41;
+
     private final Optional<Civ3Install> civ3;
     private final Optional<Texture> sheet;
+    private final Optional<Texture> large;
     /** По id постройки: строка в листе и то, чем выбирается столбец; без записи — {@code null}. */
     private final Map<String, int[]> places = new HashMap<>();
 
@@ -36,6 +49,27 @@ final class BuildingIcons implements Disposable {
         this.civ3 = civ3;
         this.sheet = civ3.flatMap(install -> install.art("Art/city screen/buildings-small.pcx"))
                 .map(Civ3TerrainRenderer::toTexture);
+        this.large = civ3.flatMap(install -> install.art("Art/city screen/buildings-large.pcx"))
+                .map(Civ3TerrainRenderer::toTexture);
+    }
+
+    /**
+     * Рисует крупную картинку постройки ({@link #LARGE_W}×{@link #LARGE_H}, умноженные на
+     * {@code scale}), левый нижний угол — {@code (x, y)}.
+     *
+     * @return {@code false}, если крупной картинки нет: вызывающий берёт мелкий значок
+     */
+    boolean drawLarge(SpriteBatch batch, String id, int era, int culture, float x, float y, float scale) {
+        int[] place = places.get(id);
+        if (place == null || large.isEmpty()
+                || LARGE_TOP + LARGE_STEP_Y * place[0] + LARGE_H > large.get().getHeight()) {
+            return false;
+        }
+        int column = place[1] == BY_ERA ? Math.max(0, Math.min(ERAS - 1, era))
+                : place[1] == BY_CULTURE ? Math.max(0, Math.min(GROUPS - 1, culture)) : 0;
+        batch.draw(large.get(), x, y, LARGE_W * scale, LARGE_H * scale, LARGE_LEFT + LARGE_STEP_X * column,
+                LARGE_TOP + LARGE_STEP_Y * place[0], LARGE_W, LARGE_H, false, false);
+        return true;
     }
 
     /**
@@ -87,6 +121,7 @@ final class BuildingIcons implements Disposable {
 
     @Override
     public void dispose() {
+        large.ifPresent(Texture::dispose);
         sheet.ifPresent(Texture::dispose);
     }
 }

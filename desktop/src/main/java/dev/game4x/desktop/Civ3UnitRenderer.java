@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
+import dev.game4x.assets.civ3.Civ3Flic;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3Palette;
 import dev.game4x.assets.civ3.PcxImage;
@@ -38,7 +39,18 @@ final class Civ3UnitRenderer implements Disposable {
     /** Высота одного деления полоски здоровья. */
     private static final float HP_STEP = 7;
 
+    /**
+     * Огоньки движения из {@code Art/interface/MovementLED.pcx}, 6×6 через 7 точек: зелёный — юнит
+     * в этом ходу не ходил, жёлтый — ходил, но очки остались, красный — очков нет.
+     */
+    static final int LED_SIZE = 6;
+    private static final int LED_PITCH = 7;
+    private static final int LED_FRESH = 0;
+    private static final int LED_MOVED = 2;
+    private static final int LED_SPENT = 4;
+
     private final Optional<Texture> texture;
+    private final Optional<Texture> leds;
     /** Слой значков, нарисованный цветом цивилизации: рисуется поверх, умноженный на цвет игрока. */
     private final Optional<Texture> tint;
     private final IsoProjection iso;
@@ -58,7 +70,20 @@ final class Civ3UnitRenderer implements Disposable {
         this.texture = sheet.map(Civ3Palette::withoutPlayerColor).map(Civ3TerrainRenderer::toTexture);
         this.tint = sheet.map(pcx -> Civ3Palette.playerColorLayer(pcx, sprites.whitePalette()))
                 .map(Civ3TerrainRenderer::toTexture);
+        this.leds = civ3.flatMap(install -> install.art("Art/interface/MovementLED.pcx"))
+                .map(Civ3TerrainRenderer::toTexture);
         this.iso = iso;
+    }
+
+    /**
+     * Огонёк движения юнита: левый нижний угол в координатах текущей проекции, {@code scale} — во
+     * сколько раз крупнее родного размера.
+     */
+    void drawLed(SpriteBatch batch, MapSnapshot map, int unit, float x, float y, float scale) {
+        int moves = map.unitMoves(unit);
+        int led = moves <= 0 ? LED_SPENT : moves < map.unitDef(unit).moves() * map.moveScale() ? LED_MOVED : LED_FRESH;
+        leds.ifPresent(sheet -> batch.draw(sheet, x, y, LED_SIZE * scale, LED_SIZE * scale, 1 + led * LED_PITCH, 1,
+                LED_SIZE, LED_SIZE, false, false));
     }
 
     void setIcons(Map<String, Integer> icons) {
@@ -125,6 +150,10 @@ final class Civ3UnitRenderer implements Disposable {
      * @param cx середина клетки, на которой стоит юнит
      */
     static void drawHealth(ShapeRenderer shapes, float cx, float cy, int left, int full) {
+        if (full <= 0) {
+            // У гражданского юнита здоровья нет: над ним только огонёк движения.
+            return;
+        }
         float barX = cx - BASE_W / 2 - 7;
         float barY = cy - 2;
         shapes.setColor(0, 0, 0, 0.8f);
@@ -170,7 +199,7 @@ final class Civ3UnitRenderer implements Disposable {
                 case ROAD -> Civ3UnitArt.ROAD;
                 case MINE -> Civ3UnitArt.MINE;
                 case IRRIGATION -> Civ3UnitArt.IRRIGATE;
-                case FORTRESS -> Civ3UnitArt.FORTRESS;
+                case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;
             });
             // Укрепившийся замер в последнем кадре своего ролика «укрепиться».
             Civ3UnitSprites.Clip fortified = clip == null || map.unitOrder(unit) != UnitOrder.FORTIFY ? null
@@ -192,6 +221,8 @@ final class Civ3UnitRenderer implements Disposable {
                 font.setColor(Color.WHITE);
                 font.draw(batch, id.substring(0, 1).toUpperCase(), cx - 4, cy + 6);
             }
+            // Огонёк движения — над полоской здоровья (см. drawHealth).
+            drawLed(batch, map, unit, cx - BASE_W / 2 - 8, cy - 2 + map.unitMaxHitPoints(unit) * HP_STEP + 1, 1);
             int stack = 0;
             for (int other = map.firstUnitAt(tile); other != MapSnapshot.NONE; other = map.nextUnit(other)) {
                 stack++;
@@ -221,6 +252,21 @@ final class Civ3UnitRenderer implements Disposable {
         }
     }
 
+    /**
+     * Юнит в полный рост — стоп-кадр его ролика, как на кнопке производства оригинала: ноги приходятся
+     * на ({@code cx}, {@code cy}).
+     *
+     * @return {@code false}, если роликов у типа нет: вызывающий берёт значок
+     */
+    boolean drawStanding(SpriteBatch batch, String id, float cx, float cy, Color owner) {
+        Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
+        if (clip == null) {
+            return false;
+        }
+        sprites.draw(batch, clip, Civ3Flic.SOUTH_EAST, 0, false, cx, cy, owner, 1);
+        return true;
+    }
+
     private void drawSheetIcon(SpriteBatch batch, int icon, float x, float y, float size, Color owner) {
         int sourceX = 1 + icon % COLUMNS * PITCH;
         int sourceY = 1 + icon / COLUMNS * PITCH;
@@ -233,6 +279,7 @@ final class Civ3UnitRenderer implements Disposable {
     @Override
     public void dispose() {
         tint.ifPresent(Texture::dispose);
+        leds.ifPresent(Texture::dispose);
         texture.ifPresent(Texture::dispose);
     }
 }

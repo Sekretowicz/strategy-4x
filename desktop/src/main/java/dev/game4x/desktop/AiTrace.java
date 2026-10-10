@@ -2,6 +2,8 @@ package dev.game4x.desktop;
 
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.ai.AiPlayer;
+import dev.game4x.core.ai.MilitaryPower;
+import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.ai.CitySites;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.data.UnitOrder;
@@ -17,7 +19,8 @@ import java.nio.file.Path;
 
 /**
  * Прогон ИИ без окна на карте из генератора: печатает, где игроки основали города, а для одной
- * цивилизации ({@code -Dt.civ=russia}) — двенадцать лучших мест каждого её поселенца с оценками.
+ * цивилизации ({@code -Dt.civ=russia}) — двенадцать лучших мест каждого её поселенца с оценками, а с
+ * {@code -Dt.production=on} — ещё и каждую смену производства в её городах со слагаемыми оценки.
  * Инструмент разработчика: {@code ./mvnw -q -pl desktop -am compile exec:java
  * "-Dexec.mainClass=dev.game4x.desktop.AiTrace" "-Dt.seed=7" "-Dt.turns=90"}.
  */
@@ -27,6 +30,7 @@ public final class AiTrace {
         long seed = Long.getLong("t.seed", 7);
         int turns = Integer.getInteger("t.turns", 90);
         String watch = System.getProperty("t.civ", "russia");
+        boolean production = "on".equals(System.getProperty("t.production"));
         var civ3 = Civ3Install.fromLocalProperties(Path.of("local.properties"))
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
         GeneratedMap maps = new GeneratedMap(civ3);
@@ -57,6 +61,11 @@ public final class AiTrace {
                             && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
                             && world.unitOrder(unit) != UnitOrder.GO_TO.ordinal()) {
                         explain(world, player, unit, reach, turn);
+                    }
+                }
+                for (int city = 0; watched && production && city < world.cityCount(); city++) {
+                    if (world.cityOwner(city) == player) {
+                        explainProduction(world, city, turn);
                     }
                 }
                 AiPlayer.playTurn(world, player, pathfinder, scratch, reach);
@@ -98,6 +107,53 @@ public final class AiTrace {
             }
         }
         return (lake ? " lake" : "") + (sea ? " sea" : "");
+    }
+
+    /**
+     * Что город выбрал бы строить и почему: шесть лучших вариантов со сроком, оценкой и слагаемыми.
+     * Печатается, только когда выбор расходится с тем, что город строит сейчас.
+     */
+    private static void explainProduction(World world, int city, int turn) {
+        int player = world.cityOwner(city);
+        ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        java.util.List<Long> scores = new java.util.ArrayList<>();
+        ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, player),
+                weights.forces(world), weights, (building, index, turns, terms, score) -> {
+                    if (score <= 0) {
+                        return;
+                    }
+                    StringBuilder line = new StringBuilder(String.format("    %-18s turns %3d score %6d ",
+                            building ? world.buildings().get(index).id() : world.unitTypes().get(index).id(),
+                            turns, score));
+                    for (ProductionPlanner.Term term : ProductionPlanner.Term.values()) {
+                        if (terms[term.ordinal()] != 0) {
+                            line.append(' ').append(term.name().toLowerCase()).append('=').append(terms[term.ordinal()]);
+                        }
+                    }
+                    lines.add(line.toString());
+                    scores.add(score);
+                });
+        if (choice.building() == world.cityConstruction(city)
+                && (choice.building() != World.NONE || choice.unitType() == world.cityBuild(city))) {
+            return;
+        }
+        int now = world.cityConstruction(city);
+        System.out.printf("turn %d: %s (size %d, %d shields, %d of %s) picks %s%n", turn, world.cityName(city),
+                world.cityPopulation(city), CityRules.cityShields(world, city), world.cityShieldStock(city),
+                now != World.NONE ? world.buildings().get(now).id()
+                        : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "nothing",
+                choice.building() != World.NONE ? world.buildings().get(choice.building()).id()
+                        : choice.unitType() != World.NONE ? world.unitTypes().get(choice.unitType()).id() : "nothing");
+        // Устойчиво по убыванию оценки: при равенстве раньше тот, кого планировщик увидел раньше.
+        Integer[] order = new Integer[lines.size()];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, (a, b) -> Long.compare(scores.get(b), scores.get(a)));
+        for (int i = 0; i < Math.min(6, order.length); i++) {
+            System.out.println(lines.get(order[i]));
+        }
     }
 
     /** Десять лучших мест для поселенца: оценка места, ходы пути, итог. */

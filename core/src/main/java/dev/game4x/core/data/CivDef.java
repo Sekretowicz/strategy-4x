@@ -27,6 +27,8 @@ public record CivDef(String id, String name, String adjective, String leader, Se
 
     /** Воинственные: юниты вдвое чаще поднимаются в опыте. */
     public static final String MILITARISTIC = "militaristic";
+    /** Религиозные быстрее переживают революцию. */
+    public static final String RELIGIOUS = "religious";
     /** Трудолюбивые: рабочие работают в полтора раза быстрее. */
     public static final String INDUSTRIOUS = "industrious";
     /** Мореходы: ИИ этой цивилизации охотнее ставит города на морском берегу. */

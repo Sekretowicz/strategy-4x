@@ -32,6 +32,8 @@ final class Civ3ImprovementRenderer implements Disposable {
     /** Крепость там же: первый столбец, первая строка. */
     private static final int FORTRESS_X = 0;
     private static final int FORTRESS_Y = 0;
+    /** Колония там же: второй столбец, строка — эпоха владельца. */
+    private static final int COLONY_X = W;
     /** Лагерь варваров там же: третий столбец, первая строка (лист Conquests — четыре столбца). */
     private static final int CAMP_X = 2 * W;
     private static final int CAMP_Y = 0;
@@ -115,6 +117,13 @@ final class Civ3ImprovementRenderer implements Disposable {
                     buildings.ifPresent(t -> add(left, bottom, t, MINE_X, MINE_Y));
                 }
             }
+        }
+        for (int colony = 0; colony < map.colonyCount(); colony++) {
+            int tile = map.colonyTile(colony);
+            float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
+            float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
+            int era = Math.max(0, Math.min(3, map.playerEra(map.colonyOwner(colony))));
+            buildings.ifPresent(t -> add(left, bottom, t, COLONY_X, era * H));
         }
         for (int camp = 0; camp < map.campCount(); camp++) {
             int tile = map.campTile(camp);

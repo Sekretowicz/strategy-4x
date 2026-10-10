@@ -82,7 +82,7 @@ final class GeneratedMap {
         this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
                         new ExperienceLevel("Veteran", 4, 58, 125), new ExperienceLevel("Elite", 5, 66, 0)), 1,
-                240, 4, 50, 50, List.of(), 2, 3, 20, 10, 6).withMood(new dev.game4x.core.data.MoodParams(2, 2, 1, 6)));
+                240, 4, 50, 50, List.of(), 2, 3, 20, 10, 6).withMood(new dev.game4x.core.data.MoodParams(2, 2, 1, 6, 20, 20, 2)));
     }
 
     /** Типы юнитов партии: из правил Civ3, а без неё — поселенец и воин с условными числами. */
@@ -187,7 +187,9 @@ final class GeneratedMap {
             stub.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of()));
         }
         for (String id : List.of("coast", "sea", "ocean")) {
-            stub.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0, Set.of(TerrainDef.TAG_WATER)));
+            // Метка глубины совпадает с id: "sea" и "ocean"; у побережья её нет.
+            stub.add(new TerrainDef(id, TerrainAxis.ofStandardId(id), id, 1, false, 0, 0, 0, 0,
+                    id.equals("coast") ? Set.of(TerrainDef.TAG_WATER) : Set.of(TerrainDef.TAG_WATER, id)));
         }
         return stub;
     }

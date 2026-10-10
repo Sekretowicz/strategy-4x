@@ -3,6 +3,7 @@ package dev.game4x.civ3;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
@@ -232,6 +233,12 @@ class LocalInstallTest {
         var iron = techs.stream().filter(t -> t.id().equals("iron_working")).findFirst().orElseThrow();
         assertThat(iron.requires()).containsExactly("bronze_working");
         assertThat(techs.stream().filter(t -> t.id().equals("feudalism")).findFirst().orElseThrow().era()).isEqualTo(1);
+
+        // Торговлю через море и океан открывают флаги технологий.
+        assertThat(techs.stream().filter(t -> t.tags().contains(TechDef.TAG_SEA_TRADE)).map(TechDef::id))
+                .containsExactly("astronomy");
+        assertThat(techs.stream().filter(t -> t.tags().contains(TechDef.TAG_OCEAN_TRADE)).map(TechDef::id))
+                .containsExactlyInAnyOrder("navigation", "magnetism");
 
         var rome = civs.stream().filter(c -> c.id().equals("rome")).findFirst().orElseThrow();
         assertThat(rome.name()).isEqualTo("Rome");

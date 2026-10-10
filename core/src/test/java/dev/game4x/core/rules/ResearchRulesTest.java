@@ -135,12 +135,16 @@ class ResearchRulesTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), null);
 
-        ResearchRules.setLuxuryRate(world, 0, 30);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(30);
-        // Науке осталось не больше семидесяти процентов, развлечениям — не больше того, что не взяла наука.
+        // Доли идут шагами по пять процентов и вместе не больше ста: лишнее уступает другая доля.
+        ResearchRules.setLuxuryRate(world, 0, 33);
+        assertThat(world.playerLuxuryRate(0)).isEqualTo(35);
         ResearchRules.setScienceRate(world, 0, 90);
-        assertThat(world.playerScienceRate(0)).isEqualTo(70);
+        assertThat(world.playerScienceRate(0)).isEqualTo(90);
+        assertThat(world.playerLuxuryRate(0)).isEqualTo(10);
         ResearchRules.setLuxuryRate(world, 0, 100);
+        assertThat(world.playerLuxuryRate(0)).isEqualTo(100);
+        assertThat(world.playerScienceRate(0)).isEqualTo(0);
+        ResearchRules.setScienceRate(world, 0, 70);
         assertThat(world.playerLuxuryRate(0)).isEqualTo(30);
 
         // Торговля 6: наука 4, развлечения 1, казне остаток.

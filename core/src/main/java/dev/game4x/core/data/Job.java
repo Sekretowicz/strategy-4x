@@ -10,7 +10,7 @@ package dev.game4x.core.data;
  * <pre>
  * биты  0–1   транспорт: 0 нет, 1 дорога, 2 и 3 — в запасе (железная дорога)
  * биты  2–6   поле: 1 шахта, 2 орошение, до 31
- * биты  7–11  сооружение: 1 крепость, до 31
+ * биты  7–11  сооружение: 1 крепость, 2 колония, до 31
  * биты 12–15  свободны (порча клетки: загрязнение, воронки)
  * </pre>
  *
@@ -24,7 +24,12 @@ public enum Job {
     MINE("work_mine", Yield.SHIELDS, Layer.FIELD, 1),
     IRRIGATION("work_irrigation", Yield.FOOD, Layer.FIELD, 2),
     /** Крепость: урожая не даёт, прибавляет защиту тем, кто в ней стоит. */
-    FORTRESS("work_fortress", Yield.NONE, Layer.STRUCTURE, 1);
+    FORTRESS("work_fortress", Yield.NONE, Layer.STRUCTURE, 1),
+    /**
+     * Колония: ставится на ресурс вне чьих-либо границ и отдаёт его в торговую сеть владельца;
+     * рабочий уходит в неё. Чья колония, хранит мир ({@code World.colonyAt}).
+     */
+    COLONY("work_colony", Yield.NONE, Layer.STRUCTURE, 2);
 
     /** Какой урожай клетки улучшение прибавляет; сколько — записано у рельефа. */
     public enum Yield {

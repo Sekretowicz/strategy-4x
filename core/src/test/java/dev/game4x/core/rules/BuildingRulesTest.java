@@ -273,6 +273,22 @@ class BuildingRulesTest {
     }
 
     @Test
+    void cityRemembersWhoFoundedItAndWhen() {
+        World world = world();
+        world.advanceTurn();
+        world.advanceTurn();
+        int turn = world.turn();
+        int city = CityRules.found(world, 0, at(10, 10), "Old");
+        world.advanceTurn();
+
+        CityRules.capture(world, city, 1);
+
+        assertThat(world.cityOwner(city)).isEqualTo(1);
+        assertThat(world.cityFounder(city)).isEqualTo(0);
+        assertThat(world.cityFoundedTurn(city)).isEqualTo(turn);
+    }
+
+    @Test
     void palaceMovesTheCapitalAndCaptureDestroysCultureBuildings() {
         World world = world();
         int old = CityRules.found(world, 0, at(10, 10), "Old");

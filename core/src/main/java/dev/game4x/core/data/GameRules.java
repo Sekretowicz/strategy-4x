@@ -45,6 +45,8 @@ import java.util.List;
  * @param fortressDefensePercent прибавка к защите юнита, стоящего в крепости
  * @param barbarians          числа о варварах; {@link BarbarianParams#NONE} — варваров в игре нет
  * @param mood                числа о настроении жителей; {@link MoodParams#NONE} — настроения в игре нет
+ * @param governments         формы правления; пустой список — их в игре нет
+ * @param anarchyTurns        сколько ходов длится анархия после революции
  */
 public record GameRules(
         int foodPerCitizen,
@@ -81,7 +83,9 @@ public record GameRules(
         int fortifyDefensePercent,
         int fortressDefensePercent,
         BarbarianParams barbarians,
-        MoodParams mood
+        MoodParams mood,
+        List<GovernmentDef> governments,
+        int anarchyTurns
 ) {
     /** Правила без варваров. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
@@ -99,7 +103,7 @@ public record GameRules(
                 metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
                 maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
                 borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, BarbarianParams.NONE,
-                MoodParams.NONE);
+                MoodParams.NONE, List.of(), 0);
     }
 
     /** Те же правила с другими числами о варварах. */
@@ -110,7 +114,18 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params, mood);
+                params, mood, governments, anarchyTurns);
+    }
+
+    /** Те же правила с формами правления. */
+    public GameRules withGovernments(List<GovernmentDef> list, int anarchy) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, mood, list, anarchy);
     }
 
     /** Те же правила с другими числами о настроении жителей. */
@@ -121,7 +136,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, params);
+                barbarians, params, governments, anarchyTurns);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -149,7 +164,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
-                mood);
+                mood, governments, anarchyTurns);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -233,6 +248,10 @@ public record GameRules(
         jobs = List.copyOf(jobs);
         barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;
         mood = mood == null ? MoodParams.NONE : mood;
+        governments = governments == null ? List.of() : List.copyOf(governments);
+        if (anarchyTurns < 0 || governments.size() > Byte.MAX_VALUE) {
+            throw new IllegalArgumentException("Governments: " + governments.size() + ", anarchy " + anarchyTurns);
+        }
         if (roadMoveDivisor < 1 || workerRate < 1) {
             throw new IllegalArgumentException("Worker rate and road divisor must be positive");
         }

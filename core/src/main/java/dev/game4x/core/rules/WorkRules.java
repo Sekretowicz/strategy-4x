@@ -3,6 +3,7 @@ package dev.game4x.core.rules;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
@@ -28,6 +29,7 @@ public final class WorkRules {
     public static final String TAG_MINE = "work_mine";
     public static final String TAG_IRRIGATION = "work_irrigation";
     public static final String TAG_FORTRESS = "work_fortress";
+    public static final String TAG_COLONY = "work_colony";
 
     /** Почему юнит не может взяться за работу; {@link #OK} — может. */
     public enum Work {
@@ -67,8 +69,16 @@ public final class WorkRules {
      * рельеф этот урожай даёт.
      */
     public static boolean suits(World world, int tile, Job job) {
-        return !world.map().isWater(tile) && world.cityAt(tile) == World.NONE
-                && (job.yield() == Job.Yield.NONE || bonus(world, tile, job) > 0);
+        if (world.map().isWater(tile) || world.cityAt(tile) != World.NONE) {
+            return false;
+        }
+        if (job == Job.COLONY) {
+            // Колония — только на ничьей клетке с ресурсом, который есть смысл везти: не бонусным.
+            ResourceDef resource = world.map().resourceAt(tile);
+            return resource != null && resource.kind() != ResourceDef.Kind.BONUS
+                    && world.tileOwner(tile) == World.NONE;
+        }
+        return job.yield() == Job.Yield.NONE || bonus(world, tile, job) > 0;
     }
 
     /** Есть ли на клетке улучшение. */
@@ -235,12 +245,43 @@ public final class WorkRules {
             if (job == world.unitJob(unit)
                     && world.tileJobProgress(tile) >= bucket(world, tile, Job.of(job))) {
                 complete(world, tile, Job.of(job));
+                if (job == Job.COLONY.stored()) {
+                    // Колонию основал этот рабочий: он уходит в неё.
+                    world.addColony(tile, world.unitOwner(unit));
+                    world.removeUnit(unit);
+                    continue;
+                }
             }
             // Работа на клетке кончилась или её сменили на другую — рабочий свободен.
             if (world.tileJob(tile) != world.unitJob(unit)) {
                 world.setUnitJob(unit, 0);
             }
         }
+    }
+
+    /**
+     * Убирает колонию с клетки, если она там есть: клетка попала в чьи-то границы или в колонию
+     * вошёл враг.
+     *
+     * @return была ли колония
+     */
+    static boolean dropColony(World world, int tile) {
+        int colony = world.colonyAt(tile);
+        if (colony == World.NONE) {
+            return false;
+        }
+        world.removeColony(colony);
+        if (Job.COLONY.in(world.tileImprovements(tile))) {
+            world.setTileImprovements(tile, Job.COLONY.layer().clear(world.tileImprovements(tile)));
+        }
+        return true;
+    }
+
+    /** Юнит, вошедший в чужую колонию, уничтожает её. */
+    static boolean overrun(World world, int unit) {
+        int colony = world.colonyAt(world.unitTile(unit));
+        return colony != World.NONE && world.colonyOwner(colony) != world.unitOwner(unit)
+                && dropColony(world, world.unitTile(unit));
     }
 
     private static void complete(World world, int tile, Job job) {

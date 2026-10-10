@@ -1,7 +1,10 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.BuildFocus;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -16,6 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CityPlannersTest {
 
     private final AiFixture fixture = new AiFixture();
+
+    private static MilitaryPower forces(World world) {
+        return ProductionPlanner.Weights.DEFAULT.forces(world);
+    }
 
     private static CivDef civ(Set<BuildFocus> often, Set<BuildFocus> never) {
         return new CivDef("civ", "Civ", "Civ", "Leader", Set.of(), List.of(), List.of(), often, never);
@@ -67,7 +74,7 @@ class CityPlannersTest {
         World world = fixture.world();
         int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
 
-        ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0));
+        ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world));
 
         // Копейщик защищается лучше, но воин вдвое дешевле: город защищён раньше.
         assertThat(choice.unitType()).isEqualTo(AiFixture.WARRIOR);
@@ -81,12 +88,12 @@ class CityPlannersTest {
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
 
         // Страж есть, город может отдать жителей: сначала провожатый поселенцу.
-        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0)).unitType())
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.WARRIOR);
 
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
 
-        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0)).unitType())
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.SETTLER);
     }
 
@@ -103,7 +110,7 @@ class CityPlannersTest {
 
         assertThat(GrowthPlan.ready(world, city, AiFixture.SETTLER)).isFalse();
         world.setCityShieldStock(city, 0);
-        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0)).unitType())
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.SETTLER);
     }
 
@@ -171,28 +178,125 @@ class CityPlannersTest {
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
 
-        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0)).unitType())
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.WORKER);
     }
 
     @Test
-    void buildNeverAndBuildOftenShiftChoice() {
+    void civBiasScalesItsOwnTerm() {
         fixture.buildings = AiFixture.BUILDINGS;
-        fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.SETTLERS, BuildFocus.WORKERS)),
-                AiFixture.civ("second"));
+        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        World plain = fixture.world();
+        int city = CityRules.place(plain, 0, fixture.at(20, 20), 3, "Capital", false);
+        plain.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.WORKERS)), AiFixture.civ("second"));
+        World biased = fixture.world();
+        CityRules.place(biased, 0, fixture.at(20, 20), 3, "Capital", false);
+        biased.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
+        int culture = ProductionPlanner.Term.CULTURE.ordinal();
+        int work = ProductionPlanner.Term.WORK.ordinal();
+        int upkeep = ProductionPlanner.Term.UPKEEP.ordinal();
+
+        // «Build often» и «build never» умножают слагаемое своего рода, остальных не трогают.
+        assertThat(terms(biased, city, true, AiFixture.TEMPLE)[culture])
+                .isEqualTo(terms(plain, city, true, AiFixture.TEMPLE)[culture] * weights.oftenPercent() / 100);
+        assertThat(terms(biased, city, false, AiFixture.WORKER)[work])
+                .isEqualTo(terms(plain, city, false, AiFixture.WORKER)[work] * weights.neverPercent() / 100);
+        assertThat(terms(biased, city, true, AiFixture.TEMPLE)[upkeep])
+                .isEqualTo(terms(plain, city, true, AiFixture.TEMPLE)[upkeep]).isNegative();
+        // Рабочий нужнее храма, пока цивилизация не избегает рабочих и не налегает на культуру.
+        assertThat(ProductionPlanner.choose(plain, city, new CitySites(plain, 0), forces(plain)).unitType())
+                .isEqualTo(AiFixture.WORKER);
+        assertThat(ProductionPlanner.choose(biased, city, new CitySites(biased, 0), forces(biased)).building())
+                .isEqualTo(AiFixture.TEMPLE);
+    }
+
+    @Test
+    void buildNeverStillDefendsEmptyCity() {
+        fixture.civs = List.of(civ(Set.of(), Set.of(BuildFocus.DEFENSE)), AiFixture.civ("second"));
         World world = fixture.world();
         int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", false);
-        world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
 
-        ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0));
-
-        assertThat(choice.building()).isEqualTo(AiFixture.TEMPLE);
-        // «Build never» не мешает защитить пустой город.
-        fixture.civs = List.of(civ(Set.of(), Set.of(BuildFocus.DEFENSE)), AiFixture.civ("second"));
-        World bare = fixture.world();
-        int open = CityRules.place(bare, 0, fixture.at(20, 20), 3, "Capital", false);
-        assertThat(ProductionPlanner.choose(bare, open, new CitySites(bare, 0)).unitType())
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.WARRIOR);
+    }
+
+    @Test
+    void emptyCityTakesStrongGuardWhenItIsJustAsQuick() {
+        World world = fixture.world();
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        // Щитов уже хватает на любого: ждать копейщика не дольше, чем воина.
+        world.setCityShieldStock(city, 20);
+
+        assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
+                .isEqualTo(AiFixture.SPEARMAN);
+    }
+
+    @Test
+    void buildingScoresForEverythingItGives() {
+        fixture.buildings = List.of(new BuildingDef("forum", 40, 1, 3, Set.of(BuildingDef.TAG_BUILDABLE),
+                List.of(new Modifier(Stat.SHIELDS, null, 100))));
+        World world = fixture.world();
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+
+        long[] terms = terms(world, city, true, 0);
+
+        assertThat(terms[ProductionPlanner.Term.CULTURE.ordinal()]).isPositive();
+        assertThat(terms[ProductionPlanner.Term.YIELD.ordinal()]).isPositive();
+    }
+
+    @Test
+    void aqueductIsWorthMoreAsCityNearsItsLimit() {
+        fixture.buildings = List.of(new BuildingDef("aqueduct", 60, 1, 0,
+                Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_SIZE_CITY), List.of()));
+        World world = fixture.world();
+        int small = CityRules.place(world, 0, fixture.at(20, 20), 2, "Small", true);
+        int grown = CityRules.place(world, 0, fixture.at(40, 40), 6, "Grown", false);
+        // Щиты почти накоплены: акведук был бы готов задолго до того, как малый город дорастёт до предела.
+        world.setCityShieldStock(small, 55);
+        // Городу, которому нечем расти, до предела не дойти: акведук ему ни к чему.
+        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        World barren = fixture.world();
+        int stuck = CityRules.place(barren, 0, fixture.at(20, 20), 2, "Stuck", true);
+
+        int growth = ProductionPlanner.Term.GROWTH.ordinal();
+        assertThat(terms(world, grown, true, 0)[growth]).isEqualTo(ProductionPlanner.Weights.DEFAULT.growth());
+        assertThat(terms(world, small, true, 0)[growth]).isPositive().isLessThan(terms(world, grown, true, 0)[growth]);
+        assertThat(CityRules.cityFoodSurplus(barren, stuck)).isNotPositive();
+        assertThat(terms(barren, stuck, true, 0)[growth]).isZero();
+    }
+
+    @Test
+    void rivalArmyCallsForBiggerGarrison() {
+        World world = fixture.world();
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Town", false);
+        world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
+        CityRules.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
+        int defense = ProductionPlanner.Term.DEFENSE.ordinal();
+
+        // Сосед безоружен: одного стража небольшому городу хватает.
+        assertThat(terms(world, city, false, AiFixture.SPEARMAN)[defense]).isZero();
+
+        for (int i = 0; i < 4; i++) {
+            world.addUnit(AiFixture.ARCHER, 1, fixture.at(40, 40));
+        }
+
+        assertThat(terms(world, city, false, AiFixture.SPEARMAN)[defense]).isPositive();
+        assertThat(terms(world, city, false, AiFixture.ARCHER)[ProductionPlanner.Term.OFFENSE.ordinal()]).isPositive();
+    }
+
+    /** Слагаемые, которыми планировщик оценил этот вариант; нули — вариант городу недоступен. */
+    private static long[] terms(World world, int city, boolean building, int index) {
+        long[] found = new long[ProductionPlanner.Term.COUNT];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world),
+                ProductionPlanner.Weights.DEFAULT, (isBuilding, option, turns, terms, score) -> {
+                    if (isBuilding == building && option == index) {
+                        System.arraycopy(terms, 0, found, 0, terms.length);
+                    }
+                });
+        return found;
     }
 
     @Test
@@ -203,7 +307,7 @@ class CityPlannersTest {
         CityRules.setProduction(world, city, AiFixture.ARCHER);
         world.setCityShieldStock(city, 15);
 
-        assertThat(ProductionPlanner.apply(world, city, new CitySites(world, 0))).isFalse();
+        assertThat(ProductionPlanner.apply(world, city, new CitySites(world, 0), forces(world))).isFalse();
         assertThat(world.cityBuild(city)).isEqualTo(AiFixture.ARCHER);
     }
 

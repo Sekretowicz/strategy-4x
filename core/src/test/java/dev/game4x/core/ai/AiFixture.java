@@ -2,6 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
@@ -83,6 +84,9 @@ final class AiFixture {
     final List<Edge> rivers = new ArrayList<>();
     List<CivDef> civs = List.of(civ("first"), civ("second"));
     List<BuildingDef> buildings = List.of();
+    /** Уровни боевого опыта; пусто — опыта в игре нет. */
+    List<ExperienceLevel> levels = List.of();
+    int startLevel;
 
     AiFixture() {
         Arrays.fill(relief, WorldMap.NONE);
@@ -107,7 +111,7 @@ final class AiFixture {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
                 Rivers.of(grid, rivers)).withResources(RESOURCES, resource);
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
-                List.of(), 0, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6);
+                levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6);
         return new World(map, rules, UNITS, List.<TechDef>of(), civs, buildings);
     }
 

@@ -128,6 +128,40 @@ class ExperienceTest {
     }
 
     @Test
+    void barbariansStartAtTheLowestLevelAndNeverRise() {
+        for (long seed = 0; seed < 200; seed++) {
+            World world = world(LEVELS);
+            int barbarian = world.addUnit(SWORDSMAN, world.barbarianPlayer(), at(20, 20));
+            assertThat(world.unitLevel(barbarian)).isZero();
+            assertThat(world.unitHitPoints(barbarian)).isEqualTo(2);
+            world.addUnit(WORKER, 1, at(21, 21));
+            Rounds rounds = new Rounds();
+
+            CombatRules.attack(world, barbarian, at(21, 21), new SplittableRandom(seed), rounds);
+
+            assertThat(rounds.promoted()).isFalse();
+            assertThat(world.unitLevel(barbarian)).isZero();
+        }
+    }
+
+    @Test
+    void barbarianDefenderIsNotPromotedEither() {
+        for (long seed = 0; seed < 200; seed++) {
+            World world = world(LEVELS);
+            int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
+            int barbarian = world.addUnit(SWORDSMAN, world.barbarianPlayer(), at(21, 21));
+            Rounds rounds = new Rounds();
+
+            CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(seed), rounds);
+
+            if (world.unitExists(barbarian)) {
+                assertThat(rounds.promoted()).isFalse();
+                assertThat(world.unitLevel(barbarian)).isZero();
+            }
+        }
+    }
+
+    @Test
     void fastAttackerMayRetreatFromSlowDefender() {
         int retreats = 0;
         int deaths = 0;

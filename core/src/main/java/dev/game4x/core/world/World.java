@@ -1,9 +1,9 @@
 package dev.game4x.core.world;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
-import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
@@ -125,10 +125,34 @@ public final class World {
     private final int[][] contentBoosters;
     /** Материк клетки: номер области суши. */
     private final Regions land;
-    /** Виды роскоши в границах игрока, бит на пару (игрок, ресурс); пересчитываются, когда границы менялись. */
-    private final long[] playerLuxuries;
-    private final short[] playerLuxuryCount;
-    private boolean luxuriesStale = true;
+    /** Водоём клетки: номер области воды. */
+    private final Regions water;
+    /** Форма правления игрока (номер в правилах) и сколько ходов анархии ему осталось. */
+    private final byte[] playerGovernment;
+    private final byte[] playerAnarchy;
+    /** Кто с кем воюет: бит на пару игроков, отмечены обе стороны. Хранилище для DiplomacyRules. */
+    private final long[] wars;
+    /**
+     * Что дошло до города по торговой сети: число источников на пару (город, ресурс) и число видов
+     * роскоши на город.
+     * Считают правила ({@code TradeRules}), здесь это только хранится; устаревает, когда меняются дороги,
+     * границы, города или колонии.
+     */
+    private byte[] cityResources = new byte[0];
+    private short[] cityLuxuries = new short[16];
+    private boolean tradeStale = true;
+    /** Колонии: клетка и владелец; номер колонии непостоянен. */
+    private int colonyCount;
+    private int[] colonyTile = new int[4];
+    private byte[] colonyOwner = new byte[4];
+    /** Наместник города: что он делает за игрока, биты {@link CityGovernor}; у игрока — для новых городов. */
+    private byte[] cityGovernor = new byte[16];
+    private final byte[] playerGovernor;
+    /** Сколько ходов город ещё помнит принудительный труд. */
+    private short[] cityResentment = new short[16];
+    /** Кто основал город и на каком ходу: при захвате не меняются. */
+    private byte[] cityFounder = new byte[16];
+    private int[] cityFoundedTurn = new int[16];
     private final int[] tileBonusBuildings;
     private final byte[] tileBonus;
 
@@ -260,7 +284,7 @@ public final class World {
         this.tileJob = new byte[tiles];
         this.tileJobProgress = new short[tiles];
         this.freshWater = Bits.create(tiles);
-        Regions water = Regions.label(map.grid(), map::isWater);
+        this.water = Regions.label(map.grid(), map::isWater);
         for (int tile = 0; tile < tiles; tile++) {
             int region = water.regionOf(tile);
             if (region != Regions.NONE && water.sizeOf(region) <= rules.freshWaterMaxTiles()) {
@@ -268,8 +292,16 @@ public final class World {
             }
         }
         this.land = Regions.label(map.grid(), tile -> !map.isWater(tile));
-        this.playerLuxuries = Bits.create(Math.max(1, owners * map.resourceTypes().size()));
-        this.playerLuxuryCount = new short[owners];
+        this.playerGovernment = new byte[owners];
+        this.playerAnarchy = new byte[owners];
+        this.wars = Bits.create(owners * owners);
+        int startGovernment = NONE;
+        for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
+            startGovernment = rules.governments().get(government).start() ? government : NONE;
+        }
+        Arrays.fill(playerGovernment, (byte) startGovernment);
+        this.playerGovernor = new byte[owners];
+        Arrays.fill(playerGovernor, (byte) CityGovernor.DEFAULT);
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
         this.campTiles = Bits.create(tiles);
@@ -432,10 +464,12 @@ public final class World {
 
     public void addBuilding(int city, int building) {
         Bits.set(cityBuildings, city * buildings.size() + building);
+        tradeStale = true;
     }
 
     public void removeBuilding(int city, int building) {
         Bits.clear(cityBuildings, city * buildings.size() + building);
+        tradeStale = true;
     }
 
     /**
@@ -693,6 +727,7 @@ public final class World {
     /** Игрок узнаёт технологию. */
     public void learn(int player, int tech) {
         Bits.set(playerTechs, player * techs.size() + tech);
+        tradeStale = true;
     }
 
     /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
@@ -747,6 +782,7 @@ public final class World {
     /** @param improvements запись улучшений, собранная из {@code Job.code()} и {@code Job.addTo} */
     public void setTileImprovements(int tile, int improvements) {
         tileImprovements[tile] = (short) improvements;
+        tradeStale = true;
     }
 
     /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
@@ -769,38 +805,162 @@ public final class World {
         return land.regionOf(tile);
     }
 
-    /** Сколько видов роскоши лежит в границах игрока. */
-    public int playerLuxuryCount(int player) {
-        countLuxuries();
-        return playerLuxuryCount[player];
+    /** Водоём клетки: номер, общий у клеток воды, между которыми можно проплыть; у суши — -1. */
+    public int waterBodyOf(int tile) {
+        return water.regionOf(tile);
     }
 
-    /** Лежит ли такой вид роскоши (номер в списке ресурсов карты) в границах игрока. */
-    public boolean playerHasLuxury(int player, int resource) {
-        countLuxuries();
-        return Bits.get(playerLuxuries, player * map.resourceTypes().size() + resource);
+    /** Форма правления игрока: номер в {@code rules().governments()} или {@link #NONE}, если их в правилах нет. */
+    public int playerGovernment(int player) {
+        return playerGovernment[player];
     }
 
-    private void countLuxuries() {
-        if (!luxuriesStale) {
-            return;
+    public void setPlayerGovernment(int player, int government) {
+        playerGovernment[player] = (byte) government;
+    }
+
+    /** Сколько ходов анархии осталось игроку. */
+    public int playerAnarchy(int player) {
+        return playerAnarchy[player];
+    }
+
+    public void setPlayerAnarchy(int player, int turns) {
+        playerAnarchy[player] = (byte) Math.max(0, Math.min(Byte.MAX_VALUE, turns));
+    }
+
+    /** Записана ли война между игроками. О варварах здесь ничего нет: с ними воюют все и всегда. */
+    public boolean atWar(int player, int other) {
+        return Bits.get(wars, player * (playerCount + 1) + other);
+    }
+
+    /** Записывает войну или мир между двумя игроками — для обеих сторон разом. */
+    public void setWar(int player, int other, boolean war) {
+        int owners = playerCount + 1;
+        if (war) {
+            Bits.set(wars, player * owners + other);
+            Bits.set(wars, other * owners + player);
+        } else {
+            Bits.clear(wars, player * owners + other);
+            Bits.clear(wars, other * owners + player);
         }
-        luxuriesStale = false;
-        Arrays.fill(playerLuxuries, 0L);
-        Arrays.fill(playerLuxuryCount, (short) 0);
-        int types = map.resourceTypes().size();
-        for (int tile = 0; tile < tileOwner.length; tile++) {
-            int resource = map.resourceIndex(tile);
-            if (tileOwner[tile] == (byte) NONE || resource == WorldMap.NO_TYPE
-                    || map.resourceTypes().get(resource).kind() != ResourceDef.Kind.LUXURY) {
-                continue;
-            }
-            int bit = tileOwner[tile] * types + resource;
-            if (!Bits.get(playerLuxuries, bit)) {
-                Bits.set(playerLuxuries, bit);
-                playerLuxuryCount[tileOwner[tile]]++;
+    }
+
+    // ---- Торговая сеть: хранилище для TradeRules
+
+    /** Пора ли пересчитать, что до каких городов дошло. */
+    public boolean tradeStale() {
+        return tradeStale;
+    }
+
+    /**
+     * Записывает пересчитанную торговую сеть.
+     *
+     * @param resources источников ресурса в сети города: {@code [city * число видов ресурсов + ресурс]}
+     * @param luxuries  сколько видов роскоши дошло до каждого города
+     */
+    public void setTrade(byte[] resources, short[] luxuries) {
+        cityResources = resources;
+        cityLuxuries = luxuries;
+        tradeStale = false;
+    }
+
+    /** Дошёл ли ресурс до города, по последнему пересчёту. */
+    public boolean cityResource(int city, int resource) {
+        return cityResources[city * map.resourceTypes().size() + resource] != 0;
+    }
+
+    /** Сколько источников ресурса в торговой сети города, по последнему пересчёту. */
+    public int cityResourceCount(int city, int resource) {
+        return cityResources[city * map.resourceTypes().size() + resource];
+    }
+
+    /** Сколько видов роскоши дошло до города, по последнему пересчёту. */
+    public int cityLuxuries(int city) {
+        return cityLuxuries[city];
+    }
+
+    // ---- Колонии
+
+    public int colonyCount() {
+        return colonyCount;
+    }
+
+    /** Клетка колонии. Номер колонии непостоянен: после {@link #removeColony} его может занять другая. */
+    public int colonyTile(int colony) {
+        return colonyTile[colony];
+    }
+
+    public int colonyOwner(int colony) {
+        return colonyOwner[colony];
+    }
+
+    /** Номер колонии на клетке или {@link #NONE}. */
+    public int colonyAt(int tile) {
+        for (int colony = 0; colony < colonyCount; colony++) {
+            if (colonyTile[colony] == tile) {
+                return colony;
             }
         }
+        return NONE;
+    }
+
+    /** Заводит колонию без проверки правил. */
+    public int addColony(int tile, int owner) {
+        if (colonyCount == colonyTile.length) {
+            colonyTile = Arrays.copyOf(colonyTile, colonyCount * 2);
+            colonyOwner = Arrays.copyOf(colonyOwner, colonyCount * 2);
+        }
+        colonyTile[colonyCount] = tile;
+        colonyOwner[colonyCount] = (byte) owner;
+        tradeStale = true;
+        return colonyCount++;
+    }
+
+    /** Убирает колонию; её номер достаётся последней из оставшихся. */
+    public void removeColony(int colony) {
+        colonyCount--;
+        colonyTile[colony] = colonyTile[colonyCount];
+        colonyOwner[colony] = colonyOwner[colonyCount];
+        tradeStale = true;
+    }
+
+    // ---- Наместник и память о принуждении
+
+    /** Что наместник делает в городе за игрока: биты {@link CityGovernor}. */
+    public int cityGovernor(int city) {
+        return cityGovernor[city];
+    }
+
+    public void setCityGovernor(int city, int flags) {
+        cityGovernor[city] = (byte) flags;
+    }
+
+    /** С какими поручениями наместнику появляются новые города игрока. */
+    public int playerGovernor(int player) {
+        return playerGovernor[player];
+    }
+
+    public void setPlayerGovernor(int player, int flags) {
+        playerGovernor[player] = (byte) flags;
+    }
+
+    /** Сколько ходов город ещё помнит принудительный труд; ноль — обиды нет. */
+    public int cityResentment(int city) {
+        return cityResentment[city];
+    }
+
+    public void setCityResentment(int city, int turns) {
+        cityResentment[city] = (short) Math.min(Short.MAX_VALUE, Math.max(0, turns));
+    }
+
+    /** Игрок, основавший город: захват его не меняет. */
+    public int cityFounder(int city) {
+        return cityFounder[city];
+    }
+
+    /** Ход, на котором город основан; у городов сценария — ход его начала. */
+    public int cityFoundedTurn(int city) {
+        return cityFoundedTurn[city];
     }
 
     /** Пресное ли озеро эта клетка. */
@@ -922,10 +1082,15 @@ public final class World {
 
     /**
      * Полное здоровье юнита: у типа записано здоровье юнита стартового уровня, а каждый уровень
-     * опыта выше или ниже сдвигает его на разницу между уровнями.
+     * опыта выше или ниже сдвигает его на разницу между уровнями. У гражданского юнита (атака и защита
+     * нулевые) здоровья нет вовсе — ноль: в бою ему нечего терять, он гибнет без единого раунда.
      */
     public int unitMaxHitPoints(int unit) {
-        int base = unitTypes.get(unitType[unit]).hitPoints();
+        UnitDef def = unitTypes.get(unitType[unit]);
+        if (def.attack() <= 0 && def.defense() <= 0) {
+            return 0;
+        }
+        int base = def.hitPoints();
         if (rules.experience().isEmpty()) {
             return base;
         }
@@ -1023,7 +1188,8 @@ public final class World {
         UnitDef def = unitTypes.get(type);
         unitType[unit] = (short) type;
         unitOwner[unit] = (byte) owner;
-        unitLevel[unit] = (byte) rules.startExperience();
+        // Варвары — всегда низший уровень опыта.
+        unitLevel[unit] = (byte) (owner == playerCount ? 0 : rules.startExperience());
         unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
         unitMoves[unit] = (short) (def.moves() * moveScale());
         unitJob[unit] = 0;
@@ -1124,6 +1290,10 @@ public final class World {
             cityBuild = Arrays.copyOf(cityBuild, size);
             cityCulture = Arrays.copyOf(cityCulture, size);
             cityConstruction = Arrays.copyOf(cityConstruction, size);
+            cityGovernor = Arrays.copyOf(cityGovernor, size);
+            cityResentment = Arrays.copyOf(cityResentment, size);
+            cityFounder = Arrays.copyOf(cityFounder, size);
+            cityFoundedTurn = Arrays.copyOf(cityFoundedTurn, size);
             cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
         }
         int city = cityCount++;
@@ -1133,6 +1303,11 @@ public final class World {
         cityPopulation[city] = (short) population;
         cityName[city] = name;
         cityBuild[city] = (short) NONE;
+        cityGovernor[city] = playerGovernor[owner];
+        cityResentment[city] = 0;
+        cityFounder[city] = (byte) owner;
+        cityFoundedTurn[city] = turn();
+        tradeStale = true;
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
         }
@@ -1144,7 +1319,7 @@ public final class World {
     public void claimTile(int tile, int city) {
         tileOwner[tile] = cityOwner[city];
         tileBorderCity[tile] = (short) city;
-        luxuriesStale = true;
+        tradeStale = true;
     }
 
     /** Отмечает, какой город обрабатывает клетку; {@link #NONE} — никакой. */
@@ -1156,7 +1331,7 @@ public final class World {
     public void setCityOwner(int city, int owner) {
         cityOwner[city] = (byte) owner;
         cityCapital[city >>> 6] &= ~(1L << city);
-        luxuriesStale = true;
+        tradeStale = true;
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
                 tileOwner[tile] = (byte) owner;

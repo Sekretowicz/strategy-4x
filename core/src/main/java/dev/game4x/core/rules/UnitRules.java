@@ -147,12 +147,15 @@ public final class UnitRules {
         Move verdict = canMove(world, unit, tile);
         if (verdict == Move.OK) {
             if (canCapture(world, unit, tile)) {
+                // Захват города у того, с кем мир, — объявление войны.
+                DiplomacyRules.provoke(world, world.unitOwner(unit), world.cityOwner(world.cityAt(tile)));
                 CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
             }
             int cost = stepCost(world, unit, world.unitTile(unit), tile);
             world.setUnitTile(unit, tile);
             world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
             BarbarianRules.disperse(world, unit);
+            WorkRules.overrun(world, unit);
             // Ушёл с клетки — работу на ней бросил; укрепившийся и часовой, сойдя с места, уже не они.
             world.setUnitJob(unit, 0);
             int order = world.unitOrder(unit);
@@ -344,6 +347,9 @@ public final class UnitRules {
         }
         int tile = world.unitTile(unit);
         world.setTileImprovements(tile, Job.pillaged(world.tileImprovements(tile)));
+        if (!Job.COLONY.in(world.tileImprovements(tile))) {
+            WorkRules.dropColony(world, tile);
+        }
         world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
         wake(world, unit);
         return Pillage.OK;
@@ -501,6 +507,7 @@ public final class UnitRules {
         }
         for (int player = 0; player < world.playerCount(); player++) {
             ResearchRules.endTurn(world, player);
+            GovernmentRules.endTurn(world, player);
         }
         WorkRules.endTurn(world);
         for (int unit = 0; unit < world.unitSlots(); unit++) {

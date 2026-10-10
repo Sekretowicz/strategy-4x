@@ -1,6 +1,7 @@
 package dev.game4x.civ3;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
@@ -92,7 +93,24 @@ class LocalBuildingsTest {
         List<BuildingDef> buildings = Civ3Buildings.defs(rules);
 
         // Двое довольных на среднем уровне сложности, двое полицейских при деспотии, лицо с развлекателя.
-        assertThat(Civ3Scenario.gameRules(rules).mood()).isEqualTo(new MoodParams(2, 2, 1, 6));
+        assertThat(Civ3Scenario.gameRules(rules).mood()).isEqualTo(new MoodParams(2, 2, 1, 6, 20, 20, 2));
+        assertThat(find(buildings, "harbor").tags()).contains(BuildingDef.TAG_WATER_TRADE);
+        assertThat(find(buildings, "airport").tags()).contains(BuildingDef.TAG_AIR_TRADE);
+        // Формы правления: с деспотии начинают, анархию пережидают, республика платит золотом.
+        List<GovernmentDef> governments = Civ3Scenario.gameRules(rules).governments();
+        assertThat(governments).extracting(GovernmentDef::id).contains("anarchy", "despotism", "monarchy",
+                "republic", "democracy");
+        GovernmentDef despotism = governments.stream().filter(GovernmentDef::start).findFirst().orElseThrow();
+        assertThat(despotism.id()).isEqualTo("despotism");
+        assertThat(despotism.hurry()).isEqualTo(GovernmentDef.Hurry.LABOR);
+        assertThat(despotism.militaryPolice()).isEqualTo(2);
+        GovernmentDef anarchy = governments.stream().filter(GovernmentDef::transition).findFirst().orElseThrow();
+        assertThat(anarchy.id()).isEqualTo("anarchy");
+        assertThat(anarchy.hurry()).isEqualTo(GovernmentDef.Hurry.NONE);
+        GovernmentDef republic = governments.stream().filter(g -> g.id().equals("republic")).findFirst().orElseThrow();
+        assertThat(republic.hurry()).isEqualTo(GovernmentDef.Hurry.GOLD);
+        assertThat(republic.requiresTech()).isEqualTo("the_republic");
+        assertThat(republic.militaryPolice()).isZero();
 
         assertThat(find(buildings, "colosseum").happy()).isEqualTo(2);
         assertThat(find(buildings, "cathedral").happy()).isEqualTo(3);

@@ -1,6 +1,7 @@
 package dev.game4x.core.rules;
 
 import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -13,7 +14,7 @@ import java.util.random.RandomGenerator;
  * юниты принадлежат номеру {@link World#barbarianPlayer()} и враждуют со всеми.
  *
  * <p>Здесь то, что с варварами происходит само ({@link #endTurn}: лагеря появляются, копят отряд,
- * восстают), и то, что им разрешено ({@link #sack}). Куда идти и на кого нападать, решает
+ * восстают, спускают корабли), и то, что им разрешено ({@link #sack}). Куда идти и на кого нападать, решает
  * {@code core.ai.BarbarianAi}. Случайность — только из явно переданного генератора.
  */
 public final class BarbarianRules {
@@ -51,6 +52,8 @@ public final class BarbarianRules {
 
     /** Сколько случайных клеток пробуется под новый лагерь за ход. */
     private static final int CAMP_TRIES = 64;
+    /** Корабль спускают только на воду, по которой можно уплыть хотя бы на столько клеток: не в озеро. */
+    private static final int SEA_ROOM = 24;
 
     private BarbarianRules() {
     }
@@ -88,6 +91,7 @@ public final class BarbarianRules {
                 world.setCampStock(camp, stock);
             }
         }
+        launchShips(world);
         if (params.campTurns() > 0 && world.turn() >= params.firstCampTurn() && world.campCount() < maxCamps(world)
                 && random.nextInt(params.campTurns()) == 0) {
             int tiles = world.map().grid().tileCount();
@@ -97,6 +101,122 @@ public final class BarbarianRules {
                 }
             }
         }
+    }
+
+    /**
+     * Лагеря у моря спускают корабли: каждый раз в {@code shipTurns} ходов (у каждого лагеря свой ход —
+     * по номеру клетки, без счётчика в мире), пока кораблей варваров в мире меньше предела. Корабль
+     * в лагере стоять не может, поэтому появляется на воде рядом и к лагерю больше не привязан.
+     */
+    private static void launchShips(World world) {
+        BarbarianParams params = world.rules().barbarians();
+        int type = shipType(world);
+        if (type == World.NONE || params.shipTurns() <= 0) {
+            return;
+        }
+        int ships = ships(world);
+        int limit = maxShips(world);
+        for (int camp = 0; camp < world.campCount() && ships < limit; camp++) {
+            int tile = world.campTile(camp);
+            if ((world.turn() + tile) % params.shipTurns() != 0) {
+                continue;
+            }
+            int water = harbor(world, tile);
+            if (water != GridTopology.NO_TILE) {
+                world.addUnit(type, world.barbarianPlayer(), water);
+                ships++;
+            }
+        }
+    }
+
+    /** Сколько кораблей варваров может быть в мире разом: доля от числа игроков партии. */
+    public static int maxShips(World world) {
+        return world.playerCount() * world.rules().barbarians().shipsPercent() / 100;
+    }
+
+    /** Сколько кораблей варваров сейчас в мире. */
+    public static int ships(World world) {
+        int count = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            count += world.unitExists(unit) && world.unitOwner(unit) == world.barbarianPlayer()
+                    && world.unitDef(unit).tags().contains(UnitRules.TAG_SEA) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /**
+     * Каким кораблём варвары сейчас воюют: самым сильным в атаке морским типом, чью технологию знает
+     * больше половины живых игроков. Не по цепочке улучшений, как на суше: у галеры она ведёт в
+     * транспорты, а возить варварам некого. Уникальные юниты цивилизаций пропускаются.
+     *
+     * @return номер типа или {@link World#NONE}: кораблей в правилах нет или технологию начального
+     *         типа в мире ещё мало кто знает
+     */
+    public static int shipType(World world) {
+        String id = world.rules().barbarians().navalUnit();
+        int best = World.NONE;
+        for (int type = 0; id != null && type < world.unitTypes().size(); type++) {
+            if (world.unitTypes().get(type).id().equals(id)) {
+                best = type;
+            }
+        }
+        if (best == World.NONE || !widelyKnown(world, world.unitTypeTech(best))) {
+            return World.NONE;
+        }
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (def.tags().contains(UnitRules.TAG_SEA) && def.attack() > world.unitTypes().get(best).attack()
+                    && def.civs().size() != 1 && widelyKnown(world, world.unitTypeTech(type))) {
+                best = type;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Вода у клетки, куда лагерь может спустить корабль: соседняя клетка без чужих юнитов, с которой
+     * открыто не меньше {@link #SEA_ROOM} клеток воды. Первая такая по порядку направлений.
+     *
+     * @return номер клетки или {@link GridTopology#NO_TILE}: лагерь не у моря
+     */
+    public static int harbor(World world, int tile) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && world.map().isWater(next) && !strangerAt(world, next)
+                    && openWater(world, next)) {
+                return next;
+            }
+        }
+        return GridTopology.NO_TILE;
+    }
+
+    /** Наберётся ли от клетки {@link #SEA_ROOM} клеток связной воды. */
+    private static boolean openWater(World world, int from) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int[] found = new int[SEA_ROOM];
+        int count = 1;
+        found[0] = from;
+        for (int head = 0; head < count && count < SEA_ROOM; head++) {
+            for (int d = 0; d < directions && count < SEA_ROOM; d++) {
+                int next = neighbors[found[head] * directions + d];
+                if (next == GridTopology.NO_TILE || !world.map().isWater(next)) {
+                    continue;
+                }
+                boolean seen = false;
+                for (int n = 0; n < count && !seen; n++) {
+                    seen = found[n] == next;
+                }
+                if (!seen) {
+                    found[count++] = next;
+                }
+            }
+        }
+        return count >= SEA_ROOM;
     }
 
     /**

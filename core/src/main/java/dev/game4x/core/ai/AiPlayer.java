@@ -1,5 +1,8 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.CityGovernor;
+import dev.game4x.core.data.GovernmentDef;
+import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
@@ -34,10 +37,12 @@ public final class AiPlayer {
     public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 Reach reach) {
         CitySites sites = new CitySites(world, player);
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
                 CitizenPlanner.assign(world, city);
-                ProductionPlanner.apply(world, city, sites);
+                ProductionPlanner.apply(world, city, sites, forces);
+                hurry(world, city);
             }
         }
         // Поселенцы раньше рабочих: новый город меняет то, что рабочим стоит улучшать.
@@ -68,6 +73,51 @@ public final class AiPlayer {
                         UnitRules.goTo(world, unit, world.cityTile(home), pathfinder, scratch);
                     }
                 }
+            }
+        }
+    }
+
+    /** За золото ИИ ускоряет стройку, если после платы в казне останется хотя бы столько же. */
+    private static final int GOLD_RESERVE_FACTOR = 2;
+
+    /**
+     * ИИ ускоряет производство в двух случаях: город без единого защитника строит стража — любой
+     * ценой, какую позволяют правила; и за золото, когда казна это легко переносит.
+     */
+    private static void hurry(World world, int city) {
+        if (CityRules.canHurry(world, city) != CityRules.Hurry.OK) {
+            return;
+        }
+        int build = world.cityBuild(city);
+        boolean guard = world.cityConstruction(city) == World.NONE && build != World.NONE
+                && UnitRole.garrison(world.unitTypes().get(build));
+        boolean defended = false;
+        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            defended |= world.unitOwner(unit) == world.cityOwner(city) && UnitRole.garrison(world.unitDef(unit));
+        }
+        int price = CityRules.hurryGold(world, city);
+        boolean rich = GovernmentRules.hurry(world, world.cityOwner(city)) == GovernmentDef.Hurry.GOLD
+                && price * GOLD_RESERVE_FACTOR <= world.playerGold(world.cityOwner(city));
+        if (guard && !defended || rich) {
+            CityRules.hurry(world, city);
+        }
+    }
+
+    /**
+     * Наместники городов игрока-человека, которым поручено производство
+     * ({@link CityGovernor#PRODUCTION}), выбирают, что строить, — так же, как это делает ИИ.
+     * Зовётся в конце хода игрока, перед концом хода мира.
+     */
+    public static void govern(World world, int player) {
+        CitySites sites = null;
+        MilitaryPower forces = null;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && (world.cityGovernor(city) & CityGovernor.PRODUCTION) != 0) {
+                if (sites == null) {
+                    sites = new CitySites(world, player);
+                    forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+                }
+                ProductionPlanner.apply(world, city, sites, forces);
             }
         }
     }

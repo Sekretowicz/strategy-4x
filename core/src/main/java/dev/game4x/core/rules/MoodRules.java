@@ -8,13 +8,15 @@ import dev.game4x.core.world.World;
 /**
  * Настроение жителей города, как в Civ3. Житель счастлив, доволен или недоволен; житель, не занятый
  * на клетке, — развлекатель, настроения у него нет. Сколько-то жителей рождаются довольными
- * ({@link MoodParams#contentCitizens}), остальные — недовольными. Дальше работают «лица»:
+ * ({@link MoodParams#contentCitizens}), остальные — недовольными («слишком тесно»); ещё по одному
+ * довольному делает недовольным каждый житель, отданный принудительному труду, пока город его помнит
+ * ({@link #resentful}). Дальше работают «лица»:
  *
  * <ul>
  *   <li>довольное лицо делает одного недовольного довольным; их дают постройки и чудеса
  *       ({@link #buildingFaces}) и войска в городе ({@link #policeFaces}); лишние пропадают;</li>
- *   <li>счастливое лицо делает одного довольного счастливым; их дают виды роскоши в границах игрока
- *       ({@link #luxuryFaces}) и торговля, отданная на развлечения, вместе с развлекателями
+ *   <li>счастливое лицо делает одного довольного счастливым; их дают виды роскоши, дошедшие до
+ *       города по торговой сети ({@link #luxuryFaces}, {@link TradeRules}), и торговля, отданная на развлечения, вместе с развлекателями
  *       ({@link CityRules#cityLuxury}). Когда довольных не осталось, лишние счастливые лица
  *       работают вполсилы: два лица делают недовольного довольным.</li>
  * </ul>
@@ -41,6 +43,9 @@ public final class MoodRules {
         }
         int content = Math.min(workers, params.contentCitizens());
         int unhappy = workers - content;
+        int resentful = Math.min(content, resentful(world, city));
+        content -= resentful;
+        unhappy += resentful;
         int calmed = Math.min(unhappy, buildingFaces(world, city) + policeFaces(world, city));
         unhappy -= calmed;
         content += calmed;
@@ -81,6 +86,29 @@ public final class MoodRules {
     /** Жители, не занятые на клетках. */
     public static int entertainers(long mood) {
         return (int) (mood >>> 48);
+    }
+
+    /**
+     * Скольких жителей город не может простить: по одному на каждые начатые
+     * {@link MoodParams#resentmentTurns} ходов памяти о принудительном труде.
+     */
+    public static int resentful(World world, int city) {
+        int turns = world.rules().mood().resentmentTurns();
+        return turns <= 0 ? 0 : (world.cityResentment(city) + turns - 1) / turns;
+    }
+
+    /**
+     * Отчего в городе недовольны, до всяких лиц: сколько жителей недовольны теснотой (младшие 16 бит)
+     * и сколько — принудительным трудом (следующие 16). Доли причин клиент считает сам.
+     */
+    public static int causes(World world, int city) {
+        MoodParams params = world.rules().mood();
+        if (!params.active()) {
+            return 0;
+        }
+        int workers = Math.min(world.cityPopulation(city), CityRules.workingCitizens(world, city));
+        int content = Math.min(workers, params.contentCitizens());
+        return workers - content | Math.min(content, resentful(world, city)) << 16;
     }
 
     /** Беспорядки: недовольных в городе больше, чем счастливых. */
@@ -166,11 +194,11 @@ public final class MoodRules {
 
     /**
      * Сколько довольных лиц дают войска в городе («военная полиция»): по лицу на сухопутного юнита
-     * владельца, умеющего нападать, но не больше предела из правил.
+     * владельца, умеющего нападать, но не больше предела его формы правления.
      */
     public static int policeFaces(World world, int city) {
-        int limit = world.rules().mood().militaryPolice();
         int owner = world.cityOwner(city);
+        int limit = GovernmentRules.militaryPolice(world, owner);
         int count = 0;
         for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE && count < limit;
                 unit = world.nextUnit(unit)) {
@@ -182,12 +210,12 @@ public final class MoodRules {
     }
 
     /**
-     * Сколько счастливых лиц дают городу виды роскоши в границах его владельца: по лицу на вид, а в
-     * городе с рынком ({@link BuildingDef#TAG_LUXURY_TRADE}) каждая следующая пара видов даёт на лицо
-     * больше — 1, 2, 4, 6, 9, 12, 16, 20.
+     * Сколько счастливых лиц дают городу виды роскоши, дошедшие до него по торговой сети: по лицу на
+     * вид, а в городе с рынком ({@link BuildingDef#TAG_LUXURY_TRADE}) каждая следующая пара видов даёт
+     * на лицо больше — 1, 2, 4, 6, 9, 12, 16, 20.
      */
     public static int luxuryFaces(World world, int city) {
-        int kinds = world.playerLuxuryCount(world.cityOwner(city));
+        int kinds = TradeRules.luxuries(world, city);
         if (kinds == 0 || !BuildingRules.hasTag(world, city, BuildingDef.TAG_LUXURY_TRADE)) {
             return kinds;
         }

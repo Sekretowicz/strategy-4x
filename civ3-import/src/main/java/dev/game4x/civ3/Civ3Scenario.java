@@ -6,6 +6,7 @@ import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.MoodParams;
@@ -203,6 +204,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(172) & 0x10) != 0) {
                 tags.add(WorkRules.TAG_FORTRESS);
             }
+            if ((type.u8(172) & 0x01) != 0) {
+                tags.add(WorkRules.TAG_COLONY);
+            }
             // «Влиться в город» — пятый бит следующего байта тех же приказов рабочих.
             if ((type.u8(173) & 0x10) != 0) {
                 tags.add(UnitRules.TAG_JOINS_CITY);
@@ -285,8 +289,17 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     requires.add(ids[required]);
                 }
             }
+            // Флаги технологии: биты 13 и 14 — торговля через море и через океан.
+            int flags = tech.int32(100);
+            Set<String> tags = new TreeSet<>();
+            if ((flags & 1 << 13) != 0) {
+                tags.add(TechDef.TAG_SEA_TRADE);
+            }
+            if ((flags & 1 << 14) != 0) {
+                tags.add(TechDef.TAG_OCEAN_TRADE);
+            }
             result.add(new TechDef(ids[i], tech.string(0, 32).trim(), tech.int32(64), tech.int32(68), requires,
-                    (tech.u8(102) & 0x02) != 0));
+                    (tech.u8(102) & 0x02) != 0, tags));
         }
         return result;
     }
@@ -401,6 +414,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     buildFocus(race.int32(numbers + 60))));
         }
         return result;
+    }
+
+    /** Метки воды: глубину торговая сеть спрашивает у технологий игрока. */
+    private static Set<String> waterTags(String id) {
+        return switch (id) {
+            case "sea" -> Set.of(TerrainDef.TAG_WATER, TerrainDef.TAG_SEA);
+            case "ocean" -> Set.of(TerrainDef.TAG_WATER, TerrainDef.TAG_OCEAN);
+            default -> Set.of(TerrainDef.TAG_WATER);
+        };
     }
 
     private static Set<BuildFocus> buildFocus(int flags) {
@@ -557,6 +579,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 jobs.add(new JobDef(job, work.int32(64), tech >= 0 && tech < techIds.length ? techIds[tech] : null));
             }
         }
+        // Колонии среди работ в файле нет: в оригинале рабочий ставит её сразу, технология не нужна.
+        jobs.add(new JobDef(Job.COLONY, 1, null));
         int roadMoves = rules.isEmpty() ? DEFAULT_ROAD_MOVES
                 : Math.max(1, rules.get(0).int32(100 + 4 * rules.get(0).int32(96) + 116));
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, MIN_CITY_DISTANCE, CITY_CENTER_FOOD,
@@ -566,7 +590,41 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 Math.min(REGULAR_LEVEL, Math.max(0, experience.size() - 1)),
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
-                fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq));
+                fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
+                .withGovernments(governments(biq), ANARCHY_TURNS);
+    }
+
+    /**
+     * Сколько ходов длится анархия. В оригинале срок случаен (от одного до восьми ходов); у нас он
+     * постоянный — число наше.
+     */
+    private static final int ANARCHY_TURNS = 4;
+
+    /**
+     * Формы правления из секции GOVT. В записи: признак начальной формы, признак переходной (анархия),
+     * дальше название (64 байта с 24-го); после списка отношений к другим формам (по 12 байт с 396-го)
+     * идут способ ускорения (0 — нельзя, 1 — принудительный труд, 2 — за золото), ассимиляция,
+     * призыв, предел военной полиции, число титулов и нужная технология.
+     */
+    public static List<GovernmentDef> governments(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("GOVT");
+        String[] ids = ids(records, 24, 64, "government_");
+        String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        List<GovernmentDef> result = new ArrayList<>(records.size());
+        for (int i = 0; i < records.size(); i++) {
+            BiqFile.Record record = records.get(i);
+            int tail = 396 + 12 * record.int32(392);
+            int tech = record.int32(tail + 20);
+            GovernmentDef.Hurry hurry = switch (record.int32(tail)) {
+                case 1 -> GovernmentDef.Hurry.LABOR;
+                case 2 -> GovernmentDef.Hurry.GOLD;
+                default -> GovernmentDef.Hurry.NONE;
+            };
+            result.add(new GovernmentDef(ids[i], record.string(24, 64).trim(),
+                    tech >= 0 && tech < techIds.length ? techIds[tech] : null, hurry,
+                    Math.max(0, record.int32(tail + 12)), record.int32(0) == 1, record.int32(4) == 1));
+        }
+        return result;
     }
 
     /** Уровень сложности, с которого берётся число довольных жителей: «Regent», средний. */
@@ -577,6 +635,14 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_MILITARY_POLICE = 2;
     /** С какого размера город празднует: в оригинале зашито в игру. */
     private static final int CELEBRATION_SIZE = 6;
+    /**
+     * Принудительный труд, способ ускорения при начальной форме правления: житель даёт стройке 20
+     * щитов, и город помнит его 20 ходов. Оба числа в оригинале зашиты в игру.
+     */
+    private static final int HURRY_SHIELDS = 20;
+    private static final int RESENTMENT_TURNS = 20;
+    /** За золото недостающий щит стоит два золотых (с пустым ящиком — четыре); тоже зашито в игру. */
+    private static final int HURRY_GOLD = 2;
 
     /**
      * Числа о настроении жителей. Уровней сложности и форм правления в игре пока нет, поэтому
@@ -602,7 +668,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 break;
             }
         }
-        return new MoodParams(Math.max(0, content), police, entertainer, CELEBRATION_SIZE);
+        return new MoodParams(Math.max(0, content), police, entertainer, CELEBRATION_SIZE, HURRY_SHIELDS,
+                RESENTMENT_TURNS, HURRY_GOLD);
     }
 
     /** Золото за разорённый лагерь: в оригинале зашито в игру (и в текст сообщения). */
@@ -620,19 +687,30 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int UPRISING_SIZE = 6;
     private static final int UPRISING_DELAY = 8;
     private static final int SACK_GOLD_PERCENT = 10;
+    private static final int SHIP_TURNS = 12;
+    private static final int SHIPS_PERCENT = 100;
 
     /**
      * Числа о варварах. Из файла берутся только начальные типы двух линий: сухопутные типы, которые
      * правила отдают варварам (нулевой бит доступности), — самый дешёвый и следующий по цене; в
-     * стандартных правилах это воин и всадник. Морской тип не берётся: морских варваров нет.
+     * стандартных правилах это воин и всадник. Начальный корабль — самый дешёвый морской тип,
+     * умеющий нападать: отданный варварам, а если такого нет (в стандартных правилах бит стоит только
+     * у сухопутных) — любой.
      */
     static BarbarianParams barbarians(BiqFile biq) {
         List<BiqFile.Record> types = biq.section("PRTO");
         String[] ids = ids(types, 4, 32, "unit_");
         int basic = -1;
         int advanced = -1;
+        int naval = -1;
         for (int i = 0; i < types.size(); i++) {
             BiqFile.Record type = types.get(i);
+            if (original(types, i) == i && type.int32(152) == 1 && type.int32(92) > 0 && (naval < 0
+                    || (type.int32(140) & 1) > (types.get(naval).int32(140) & 1)
+                    || (type.int32(140) & 1) == (types.get(naval).int32(140) & 1)
+                    && type.int32(80) < types.get(naval).int32(80))) {
+                naval = i;
+            }
             // Только свои записи (не копии ради роли ИИ), сухопутные, умеющие нападать.
             if (original(types, i) != i || (type.int32(140) & 1) == 0 || type.int32(152) != 0
                     || type.int32(92) <= 0) {
@@ -650,7 +728,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         return new BarbarianParams(ids[basic], advanced < 0 ? null : ids[advanced], CAMPS_PERCENT, CAMP_GOLD,
                 CAMP_SPACING, FIRST_CAMP_TURN, CAMP_TURNS, CAMP_UNIT_TURNS, RAID_SIZE, RAID_RANGE, ADVANCED_PERCENT,
-                UPRISING_PERCENT, UPRISING_SIZE, UPRISING_DELAY, SACK_GOLD_PERCENT);
+                UPRISING_PERCENT, UPRISING_SIZE, UPRISING_DELAY, SACK_GOLD_PERCENT, naval < 0 ? null : ids[naval],
+                SHIP_TURNS, SHIPS_PERCENT);
     }
 
     /**
@@ -853,7 +932,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     r.int32(numbers + 28),
                     r.int32(numbers + 12),
                     // Флаг «можно ли строить города» у воды не нужен: на воде их нет и так.
-                    i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? Set.of(TerrainDef.TAG_WATER)
+                    i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? waterTags(id)
                             : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of(),
                     // Прибавки от орошения, шахты и дороги; ноль — такую работу здесь не сделать.
                     r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8)));

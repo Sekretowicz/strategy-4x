@@ -74,6 +74,10 @@ public record BuildingDef(
     public static final String TAG_VETERAN_AIR = "veteran_air";
     /** Роскошь радует город сильнее: каждый следующий её вид даёт больше счастливых лиц (рынок). */
     public static final String TAG_LUXURY_TRADE = "luxury_trade";
+    /** Город торгует по морю: его торговая сеть соединена с сетями других таких городов на том же море (гавань). */
+    public static final String TAG_WATER_TRADE = "water_trade";
+    /** Город торгует по воздуху: его сеть соединена с сетями всех таких городов владельца (аэропорт). */
+    public static final String TAG_AIR_TRADE = "air_trade";
     /** Довольные лица другим городам владельца постройка даёт только на своём материке. */
     public static final String TAG_CONTINENTAL = "continental";
 

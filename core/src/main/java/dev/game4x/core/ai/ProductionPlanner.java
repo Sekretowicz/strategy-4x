@@ -2,31 +2,42 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
-import java.util.Set;
+import java.util.Arrays;
 
 /**
- * Что ИИ строит в городе — набросок. У каждого, что город может строить, есть нужда (0–100: защитник
- * пустому городу нужнее всего) и род ({@link BuildFocus}); нужда умножается на пристрастие
- * цивилизации ({@link CivDef#buildOften}, {@link CivDef#buildNever}) и уценивается сроком постройки.
+ * Что ИИ строит в городе. Спорят все типы юнитов и все постройки, которые город может строить; у
+ * каждого варианта ценность — сумма слагаемых ({@link Term}): за что именно он городу нужен. Слагаемое
+ * умножается на пристрастие цивилизации к своему роду ({@link CivDef#buildOften},
+ * {@link CivDef#buildNever}), сумма делится на срок постройки с запасом терпения:
+ * {@code оценка = ценность / (ходы + терпение)}. Числа — {@link Weights}.
  *
- * <p>Порядок в молодом городе: самый дешёвый страж; потом всё остальное, пока город растёт; когда
- * он может отдать жителей, не пересохнув ({@link GrowthPlan}), и есть куда селиться — второй страж
- * в провожатые и за ним поселенец. Кто из юнитов страж, поселенец, рабочий — говорит {@link UnitRole}.
+ * <p>Юниты. Пустому городу любой сухопутный боец ценен одинаково и сильно — поэтому побеждает тот, кто
+ * готов раньше, а при равном сроке сильнейший. Защитник — квадрат защиты на нехватку гарнизона (нужный
+ * гарнизон — от размера города, столицы, чужой атаки и предела военной полиции); нападающий — квадрат
+ * атаки на скорость и на нехватку своей атаки против чужой защиты ({@link MilitaryPower}). Квадрат — потому что
+ * в правилах Civ3 сила на щит у всей линейки одна, а один сильный юнит лучше двух слабых. Поселенец —
+ * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
+ * пока рабочих меньше, чем городов. Кораблей, авиации, разведчиков и орудий ИИ не строит: пользоваться
+ * ими он не умеет.
  *
- * <p>Нужда в постройке считается по тому, что постройка городу даёт: проценты — от нынешнего урожая
- * города, прибавки клеткам — по числу подходящих клеток округи, довольные лица — по числу жителей,
- * которых они успокоят (недовольных и снятых с клеток в развлекатели). Кораблей, авиации, разведчиков и
- * орудий ИИ пока не строит: пользоваться ими он не умеет.
+ * <p>Постройки — сумма по всему, что постройка даёт: культура, довольные лица (по числу жителей, которых
+ * они успокоят), проценты и прибавки клеткам ценой урожая из {@link YieldWeights}, снятие предела роста
+ * (тем ценнее, чем ближе город к пределу к концу стройки), минус содержание. За чудеса берутся только
+ * города, первые у игрока по щитам.
  */
 public final class ProductionPlanner {
 
@@ -36,26 +47,98 @@ public final class ProductionPlanner {
         public static final Choice NOTHING = new Choice(World.NONE, World.NONE);
     }
 
-    /** Нужда в защитнике у города без защитников; такую нужду «build never» не отменяет. */
-    private static final int URGENT = 100;
-    /** Нужда в провожатом для поселенца, которого город готов строить. */
-    private static final int NEED_ESCORT = 90;
-    private static final int NEED_SECOND_DEFENDER = 15;
-    private static final int NEED_SECOND_DEFENDER_BIG = 40;
-    private static final int NEED_SETTLER = 80;
-    private static final int NEED_WORKER = 60;
-    private static final int NEED_ATTACKER = 20;
-    /** На столько процентов «build often» поднимает нужду. */
-    private static final int OFTEN_PERCENT = 150;
-    /** Нужда в постройке ради настроения: в спокойном городе, за первого и каждого следующего успокоенного. */
-    private static final int NEED_CALM_SPARE = 5;
-    private static final int NEED_CALM = 25;
-    private static final int NEED_CALM_EACH = 20;
-    private static final int NEED_CALM_MOST = 90;
-    /** Срок, за который цена ожидания удваивается: нужда делится на {@code 1 + ходы / это}. */
-    private static final int PATIENCE_TURNS = 20;
-    /** На сколько шагов от города искать место под новый город, решая, нужен ли поселенец. */
-    private static final int SETTLE_RADIUS = 7;
+    /** За что вариант получает очки. */
+    public enum Term {
+        /** Боец пустому городу. */
+        EMPTY,
+        /** Провожатый поселенцу. */
+        ESCORT,
+        DEFENSE,
+        OFFENSE,
+        SETTLE,
+        WORK,
+        CULTURE,
+        /** Довольные лица. */
+        CALM,
+        /** Проценты к урожаю города и прибавки клеткам. */
+        YIELD,
+        /** Снятие предела роста, амбар. */
+        GROWTH,
+        WALLS,
+        /** Казармы. */
+        VETERANS,
+        /** Содержание — вычитается. */
+        UPKEEP;
+
+        static final int COUNT = values().length;
+    }
+
+    /**
+     * Числа выбора производства. Очки слагаемых — в одной шкале: по ним юниты спорят с постройками.
+     *
+     * @param patience         терпение в ходах: ценность делится на {@code ходы + терпение}. Меньше — ИИ
+     *                         берёт то, что быстрее, больше — то, что ценнее
+     * @param oftenPercent     на сколько процентов «build often» умножает слагаемое своего рода
+     * @param neverPercent     то же для «build never»
+     * @param empty            очки бойцу, пока в городе ни одного; должны быть раз в десять больше очков
+     *                         защитника, иначе молодой город возьмётся за дорогого
+     * @param escort           очки второму бойцу, когда город готов строить поселенца
+     * @param defense          очки защитнику за единицу квадрата защиты на каждого недостающего в гарнизоне
+     * @param offense          очки нападающему за единицу квадрата атаки при полной нехватке атаки
+     * @param settle           очки поселенцу
+     * @param worker           очки рабочему за каждый город, у которого рабочего нет
+     * @param garrisonPerSize  сколько сотых бойца прибавляет нужному гарнизону каждая ступень размера города
+     * @param garrisonCapital  сколько сотых бойца прибавляет столица
+     * @param garrisonThreat   сколько сотых бойца прибавляет полная нехватка защиты
+     * @param guardPercent     какая доля чужой атаки — нужная игроку защита
+     * @param siegePercent     какая доля чужой защиты — нужная игроку атака
+     * @param overseasPercent  какой долей считается армия соперника с другого материка
+     * @param warPercent       во сколько процентов считается армия соперника, с которым игрок воюет
+     * @param attackersPerCity больше стольких нападающих на город ИИ не держит: пока у юнитов нет
+     *                         содержания, это единственный тормоз гонки вооружений
+     * @param attackersPerCityAtWar тот же предел, пока игрок с кем-нибудь воюет
+     * @param culture          очки за единицу культуры в ход
+     * @param crampedPercent   множитель культуры для города, у которого её ещё нет: первое расширение
+     *                         границ даёт городу всю рабочую округу
+     * @param calm             очки за каждого жителя, которого постройка успокоит
+     * @param calmSpare        очки за довольные лица, когда успокаивать некого
+     * @param yield            очки за единицу цены урожая ({@link YieldWeights}), которую постройка прибавит в ход
+     * @param growth           очки за снятие предела роста, когда город в него упёрся
+     * @param granary          очки амбару в растущем городе
+     * @param walls            очки стенам при полной нехватке защиты
+     * @param veterans         очки казармам при полной нехватке войск
+     * @param gold             сколько очков отнимает единица содержания
+     * @param wonderCities     сколько городов игрока, первых по щитам, берутся за чудеса
+     * @param settleRadius     на сколько шагов от города искать место под новый, решая, нужен ли поселенец
+     */
+    public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
+                          int offense, int settle, int worker, int garrisonPerSize, int garrisonCapital,
+                          int garrisonThreat, int guardPercent, int siegePercent, int overseasPercent,
+                          int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
+                          int yield, int growth, int granary, int walls, int veterans, int gold,
+                          int wonderCities, int settleRadius) {
+
+        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 10, 6, 350, 150, 100, 100,
+                200, 50, 50, 25, 300, 1, 4, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7);
+
+        /** Оценка армий с поправками из этих чисел. */
+        public MilitaryPower forces(World world) {
+            return new MilitaryPower(world, overseasPercent, warPercent);
+        }
+    }
+
+    /** Кому планировщик показывает каждый вариант, который он оценил: для трассы решений. */
+    public interface Trace {
+
+        /**
+         * @param terms слагаемые по номеру {@link Term}, уже с пристрастием; массив общий, не хранить
+         * @param score итог: сумма слагаемых, делённая на срок; ноль — вариант не годится
+         */
+        void option(boolean building, int index, int turns, long[] terms, long score);
+    }
+
+    /** Во столько раз оценка крупнее частного: чтобы деление на срок не съедало разницу. */
+    private static final int SCORE_SCALE = 1000;
 
     private ProductionPlanner() {
     }
@@ -65,12 +148,17 @@ public final class ProductionPlanner {
      *
      * @return изменилось ли производство
      */
-    public static boolean apply(World world, int city, CitySites sites) {
+    public static boolean apply(World world, int city, CitySites sites, MilitaryPower forces) {
         int cost = CityRules.buildCost(world, city);
-        if (cost > 0 && world.cityShieldStock(city) * 2 >= cost && allowed(world, city)) {
+        int stock = world.cityShieldStock(city);
+        // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
+        // город, достроив дешёвого юнита, строил бы таких же без конца. Щитов уже хватает, а вещь не готова —
+        // юнит ждёт жителей, которых у города нет: держаться за него незачем.
+        if (cost > 0 && stock * 2 >= cost && stock < cost && stock >= CityRules.cityShields(world, city)
+                && allowed(world, city)) {
             return false;
         }
-        Choice choice = choose(world, city, sites);
+        Choice choice = choose(world, city, sites, forces);
         if (choice.building() != World.NONE) {
             return world.cityConstruction(city) != choice.building()
                     && BuildingRules.setConstruction(world, city, choice.building());
@@ -92,13 +180,20 @@ public final class ProductionPlanner {
     /**
      * Что городу строить.
      *
-     * @param sites оценка мест под города этого игрока: по ней решается, нужен ли поселенец
+     * @param sites  оценка мест под города этого игрока: по ней решается, нужен ли поселенец
+     * @param forces оценка армий: по ней решается, сколько нужно войск
      */
-    public static Choice choose(World world, int city, CitySites sites) {
+    public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces) {
+        return choose(world, city, sites, forces, Weights.DEFAULT, null);
+    }
+
+    /**
+     * @param trace кому показать все оценённые варианты; {@code null} — никому
+     */
+    public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces, Weights weights,
+                                Trace trace) {
         int owner = world.cityOwner(city);
         CivDef civ = world.playerCiv(owner);
-        Set<BuildFocus> often = civ == null ? Set.of() : civ.buildOften();
-        Set<BuildFocus> never = civ == null ? Set.of() : civ.buildNever();
         int stock = world.cityShieldStock(city);
         int shields = CityRules.cityShields(world, city);
         int population = world.cityPopulation(city);
@@ -108,6 +203,7 @@ public final class ProductionPlanner {
         int settlers = 0;
         int workers = 0;
         int defenders = 0;
+        int attackers = 0;
         boolean waiting = false;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
@@ -120,92 +216,150 @@ public final class ProductionPlanner {
                 waiting |= world.unitTile(unit) == tile;
             } else if (WorkerPlanner.isWorker(world, unit)) {
                 workers++;
-            } else if (world.unitTile(unit) == tile && UnitRole.garrison(def)) {
-                defenders++;
+            } else {
+                defenders += world.unitTile(unit) == tile && UnitRole.garrison(def) ? 1 : 0;
+                attackers += attacker(def) ? 1 : 0;
             }
         }
         int cities = 0;
+        int richer = 0;
         for (int other = 0; other < world.cityCount(); other++) {
             if (world.cityOwner(other) != owner) {
                 continue;
             }
             cities++;
+            richer += other != city && CityRules.cityShields(world, other) > shields ? 1 : 0;
             int build = world.cityBuild(other);
             if (other != city && world.cityConstruction(other) == World.NONE && build != World.NONE) {
                 UnitDef def = world.unitTypes().get(build);
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
+                attackers += attacker(def) ? 1 : 0;
             }
         }
 
-        int best = World.NONE;
-        boolean bestIsBuilding = false;
-        long bestScore = 0;
-        // От каждой роли в спор идёт один тип: самый дешёвый страж, поселенец и рабочий, сильнейший нападающий.
-        int guard = World.NONE;
-        int attacker = World.NONE;
+        // Сколько войск не хватает против сильнейшего соперника, в процентах от нужного.
+        int defenseShort = shortage(forces.defense(owner), forces.threat(owner) * weights.guardPercent() / 100);
+        int attackersLimit = DiplomacyRules.atWar(world, owner) ? weights.attackersPerCityAtWar()
+                : weights.attackersPerCity();
+        int attackShort = attackers >= attackersLimit * cities ? 0
+                : shortage(forces.attack(owner), forces.resistance(owner) * weights.siegePercent() / 100);
+
+        // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
+        GameRules rules = world.rules();
+        int sizeLevel = population > rules.cityMaxSize() ? 2 : population > rules.townMaxSize() ? 1 : 0;
+        int wanted = 100 + sizeLevel * weights.garrisonPerSize()
+                + (world.isCapital(city) ? weights.garrisonCapital() : 0)
+                + weights.garrisonThreat() * defenseShort / 100;
+        if (rules.mood().active()) {
+            wanted = Math.max(wanted, 100 * Math.min(GovernmentRules.militaryPolice(world, owner),
+                    MoodRules.policeFaces(world, city) + MoodRules.unhappy(MoodRules.mood(world, city))));
+        }
+        int deficit = Math.max(0, wanted - 100 * defenders);
+
+        // Поселенец и рабочий — по одному типу, самому дешёвому: сила им ни к чему.
         int settler = World.NONE;
         int worker = World.NONE;
         for (int type = 0; type < world.unitTypes().size(); type++) {
-            if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+            UnitDef def = world.unitTypes().get(type);
+            if (!land(def) || CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
                 continue;
             }
-            UnitDef def = world.unitTypes().get(type);
-            if (UnitRole.garrison(def) && (guard == World.NONE || cheaperGuard(def, world.unitTypes().get(guard)))) {
-                guard = type;
-            }
-            if (UnitRole.OFFENSE.of(def) && land(def) && def.attack() > 0 && (attacker == World.NONE
-                    || stronger(def, world.unitTypes().get(attacker)))) {
-                attacker = type;
-            }
-            if (UnitRole.SETTLE.of(def) && def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && land(def)
+            if (UnitRole.SETTLE.of(def) && def.tags().contains(UnitRules.TAG_FOUNDS_CITY)
                     && (settler == World.NONE || def.cost() < world.unitTypes().get(settler).cost())) {
                 settler = type;
             }
-            if (UnitRole.TERRAFORM.of(def) && land(def)
+            if (UnitRole.TERRAFORM.of(def)
                     && (worker == World.NONE || def.cost() < world.unitTypes().get(worker).cost())) {
                 worker = type;
             }
         }
         // Поселенец нужен, когда есть куда селиться и город может отдать жителей, не пересохнув.
-        boolean settle = settler != World.NONE && !never.contains(BuildFocus.SETTLERS)
-                && settlers < 1 + cities / 2 && sites.anyNear(tile, SETTLE_RADIUS)
-                && GrowthPlan.ready(world, city, settler);
-        int[] types = {guard, settler, worker, attacker};
-        BuildFocus[] focuses = {BuildFocus.DEFENSE, BuildFocus.SETTLERS, BuildFocus.WORKERS, BuildFocus.OFFENSE};
-        int[] needs = {
-                // Пустому городу страж нужнее всего; второй — провожатый поселенцу, который вот-вот выйдет.
-                defenders == 0 ? URGENT : defenders > 1 ? 0 : settle || waiting ? NEED_ESCORT
-                        : population > world.rules().townMaxSize() ? NEED_SECOND_DEFENDER_BIG : NEED_SECOND_DEFENDER,
-                // Из незащищённого города поселенец не выходит: нужны страж городу и провожатый ему.
-                settle && defenders > 1 ? NEED_SETTLER : 0,
-                defenders > 0 && workers < cities && worker != World.NONE && GrowthPlan.ready(world, city, worker)
-                        ? NEED_WORKER : 0,
-                attacker == guard || defenders == 0 ? 0 : NEED_ATTACKER};
-        for (int i = 0; i < types.length; i++) {
-            if (types[i] == World.NONE) {
+        boolean settle = settler != World.NONE && settlers < 1 + cities / 2
+                && sites.anyNear(tile, weights.settleRadius()) && GrowthPlan.ready(world, city, settler);
+        boolean work = worker != World.NONE && defenders > 0 && workers < cities
+                && GrowthPlan.ready(world, city, worker);
+
+        long[] terms = new long[Term.COUNT];
+        int best = World.NONE;
+        boolean bestIsBuilding = false;
+        long bestScore = 0;
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (!land(def) || CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
                 continue;
             }
-            long score = score(needs[i], focuses[i], often, never,
-                    CityRules.turnsToBuild(world.unitTypes().get(types[i]).cost(), stock, shields));
-            if (score > bestScore) {
+            Arrays.fill(terms, 0);
+            if (UnitRole.garrison(def)) {
+                if (defenders == 0) {
+                    // Без пристрастия: «build never» не мешает защитить пустой город.
+                    terms[Term.EMPTY.ordinal()] = weights.empty();
+                } else if (defenders == 1 && (settle || waiting)) {
+                    // Из незащищённого города поселенец не выходит: нужны страж городу и провожатый ему.
+                    add(terms, Term.ESCORT, weights.escort(), BuildFocus.SETTLERS, civ, weights);
+                }
+                add(terms, Term.DEFENSE, (long) weights.defense() * def.defense() * def.defense() * deficit / 100,
+                        BuildFocus.DEFENSE, civ, weights);
+            }
+            if (attacker(def)) {
+                add(terms, Term.OFFENSE, (long) weights.offense() * def.attack() * def.attack() * (def.moves() + 1)
+                        * attackShort / 200, BuildFocus.OFFENSE, civ, weights);
+            }
+            if (type == settler && settle && defenders > 1) {
+                add(terms, Term.SETTLE, weights.settle(), BuildFocus.SETTLERS, civ, weights);
+            }
+            if (type == worker && work) {
+                add(terms, Term.WORK, (long) weights.worker() * (cities - workers), BuildFocus.WORKERS, civ, weights);
+            }
+            int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
+            long score = score(terms, turns, weights);
+            if (trace != null) {
+                trace.option(false, type, turns, terms, score);
+            }
+            // При равной оценке — кто дешевле: лишние щиты достанутся следующей стройке.
+            if (score > bestScore || score == bestScore && score > 0
+                    && def.cost() < world.unitTypes().get(best).cost()) {
                 bestScore = score;
-                best = types[i];
+                best = type;
             }
         }
+        // Чудо, за которое город взялся бы, не будь у игрока городов побогаче: на случай, когда больше нечего.
+        int spare = World.NONE;
+        long spareScore = 0;
+        int governor = world.cityGovernor(city);
         for (int building = 0; building < world.buildings().size(); building++) {
             if (BuildingRules.canConstruct(world, city, building) != BuildingRules.Construct.OK) {
                 continue;
             }
             BuildingDef def = world.buildings().get(building);
-            int packed = buildingNeed(world, city, building);
-            long score = score(packed >>> 4, BuildFocus.values()[packed & 0xF], often, never,
-                    CityRules.turnsToBuild(def.cost(), stock, shields));
+            // Наместнику могли запретить чудеса.
+            if (def.kind() == BuildingDef.Kind.WONDER && (governor & CityGovernor.NO_WONDERS) != 0
+                    || def.kind() == BuildingDef.Kind.SMALL_WONDER && (governor & CityGovernor.NO_SMALL_WONDERS) != 0) {
+                continue;
+            }
+            int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
+            Arrays.fill(terms, 0);
+            buildingTerms(world, city, building, turns, defenseShort, attackShort, weights, terms);
+            long score = score(terms, turns, weights);
+            // Строить чудеса стоит там, где щитов больше всего.
+            if (def.kind() != BuildingDef.Kind.IMPROVEMENT && richer >= weights.wonderCities()) {
+                if (score > spareScore) {
+                    spareScore = score;
+                    spare = building;
+                }
+                continue;
+            }
+            if (trace != null) {
+                trace.option(true, building, turns, terms, score);
+            }
             if (score > bestScore) {
                 bestScore = score;
                 best = building;
                 bestIsBuilding = true;
             }
+        }
+        if (best == World.NONE && spare != World.NONE) {
+            return new Choice(World.NONE, spare);
         }
         if (best == World.NONE) {
             // Ни в чём нет нужды или город не даёт щитов: то же, что выбрали бы правила.
@@ -215,84 +369,100 @@ public final class ProductionPlanner {
         return bestIsBuilding ? new Choice(World.NONE, best) : new Choice(best, World.NONE);
     }
 
-    /** Нужда с пристрастием цивилизации, уценённая сроком; ноль — не строить. */
-    private static long score(int need, BuildFocus focus, Set<BuildFocus> often, Set<BuildFocus> never, int turns) {
-        if (need <= 0 || turns < 0 || never.contains(focus) && need < URGENT) {
-            return 0;
+    /** Сколько процентов нужного не хватает. */
+    private static int shortage(long have, long need) {
+        return need <= 0 || have >= need ? 0 : (int) (100 - have * 100 / need);
+    }
+
+    /** Сумма слагаемых, делённая на срок с терпением; ноль — не строить. */
+    private static long score(long[] terms, int turns, Weights weights) {
+        long value = 0;
+        for (long term : terms) {
+            value += term;
         }
-        long wanted = often.contains(focus) ? (long) need * OFTEN_PERCENT / 100 : need;
-        return wanted * 1000 * PATIENCE_TURNS / (PATIENCE_TURNS + turns);
+        return value <= 0 || turns < 0 ? 0 : value * SCORE_SCALE / (turns + weights.patience());
+    }
+
+    /** Прибавляет слагаемое, умножив его на пристрастие цивилизации к этому роду. */
+    private static void add(long[] terms, Term term, long value, BuildFocus focus, CivDef civ, Weights weights) {
+        int percent = civ == null ? 100 : civ.buildOften().contains(focus) ? weights.oftenPercent()
+                : civ.buildNever().contains(focus) ? weights.neverPercent() : 100;
+        terms[term.ordinal()] += value * percent / 100;
     }
 
     private static boolean land(UnitDef def) {
         return !def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(UnitRules.TAG_AIR);
     }
 
-    /**
-     * Лучше ли первый тип второго как страж города: дешевле — значит, город защищён раньше; при равной
-     * цене — тот, кому защита отведена ролью, затем тот, кто защищается сильнее.
-     */
-    private static boolean cheaperGuard(UnitDef first, UnitDef second) {
-        if (first.cost() != second.cost()) {
-            return first.cost() < second.cost();
-        }
-        boolean a = UnitRole.DEFENSE.of(first);
-        boolean b = UnitRole.DEFENSE.of(second);
-        return a != b ? a : first.defense() > second.defense();
-    }
-
-    /** Сильнее ли первый тип второго в нападении; при равенстве — дешевле. */
-    private static boolean stronger(UnitDef first, UnitDef second) {
-        return first.attack() > second.attack() || first.attack() == second.attack() && first.cost() < second.cost();
+    /** Сухопутный ли это тип, который ИИ держит для нападения. */
+    private static boolean attacker(UnitDef def) {
+        return def.attack() > 0 && land(def) && UnitRole.OFFENSE.of(def);
     }
 
     /**
-     * Нужда города в постройке и её род, одним числом: нужда в старших битах, номер {@link BuildFocus}
-     * в младших четырёх. У постройки с несколькими действиями берётся то, в котором нужда больше.
+     * Что постройка даёт городу, по слагаемым.
+     *
+     * @param turns через сколько ходов город её достроит; меньше нуля — никогда
      */
-    static int buildingNeed(World world, int city, int building) {
+    static void buildingTerms(World world, int city, int building, int turns, int defenseShort, int attackShort,
+                              Weights weights, long[] terms) {
         BuildingDef def = world.buildings().get(building);
         if (def.tags().contains(BuildingDef.TAG_CAPITAL)) {
-            return 0;
+            return;
         }
+        CivDef civ = world.playerCiv(world.cityOwner(city));
+        GameRules rules = world.rules();
         int population = world.cityPopulation(city);
-        boolean capped = YieldWeights.capped(world, city);
-        int packed = 0;
+        int limit = BuildingRules.maxPopulation(world, city);
         if (def.culture() > 0) {
-            // Первое расширение границ даёт городу всю рабочую округу.
-            boolean cramped = CityRules.borderLevel(world.rules(), world.cityCulture(city)) == 0
+            boolean cramped = CityRules.borderLevel(rules, world.cityCulture(city)) == 0
                     && BuildingRules.cultureGain(world, city) == 0;
-            packed = more(packed, 20 + 6 * def.culture() + (cramped ? 25 : 0), BuildFocus.CULTURE);
+            add(terms, Term.CULTURE, (long) weights.culture() * def.culture()
+                    * (cramped ? weights.crampedPercent() : 100) / 100, BuildFocus.CULTURE, civ, weights);
         }
         // Кого довольные лица успокоят: недовольных и тех, кого ради порядка сняли с клеток.
         long mood = MoodRules.mood(world, city);
-        int troubled = world.rules().mood().active() ? MoodRules.unhappy(mood) + MoodRules.entertainers(mood) : 0;
+        int troubled = rules.mood().active() ? MoodRules.unhappy(mood) + MoodRules.entertainers(mood) : 0;
         if (def.happy() > 0) {
             int calmed = Math.min(troubled, MoodRules.buildingFaces(world, city, building));
-            packed = more(packed, calmed == 0 ? NEED_CALM_SPARE
-                    : Math.min(NEED_CALM_MOST, NEED_CALM + NEED_CALM_EACH * (calmed - 1)), BuildFocus.HAPPINESS);
+            add(terms, Term.CALM, calmed == 0 ? weights.calmSpare() : (long) weights.calm() * calmed,
+                    BuildFocus.HAPPINESS, civ, weights);
         }
-        if (def.tags().contains(BuildingDef.TAG_SIZE_CITY) && capped
-                && population <= world.rules().townMaxSize()
-                || def.tags().contains(BuildingDef.TAG_SIZE_METROPOLIS) && capped) {
-            packed = more(packed, 80, BuildFocus.GROWTH);
+        if (def.tags().contains(BuildingDef.TAG_SIZE_CITY) && limit == rules.townMaxSize()
+                || def.tags().contains(BuildingDef.TAG_SIZE_METROPOLIS) && limit == rules.cityMaxSize()) {
+            // Постройка идеально готова в тот ход, когда город упирается в предел; чем дольше до него
+            // после конца стройки, тем меньше в ней нужды.
+            int reach = turnsToLimit(world, city, limit);
+            if (reach >= 0 && turns >= 0) {
+                add(terms, Term.GROWTH, weights.growth() / (1 + Math.max(0, reach - turns)), BuildFocus.GROWTH,
+                        civ, weights);
+            }
         }
         if (def.tags().contains(BuildingDef.TAG_VETERAN_LAND)) {
-            packed = more(packed, 25, BuildFocus.OFFENSE);
+            add(terms, Term.VETERANS, (long) weights.veterans() * Math.max(defenseShort, attackShort) / 100,
+                    BuildFocus.OFFENSE, civ, weights);
         }
+        int prices = YieldWeights.of(world, city);
         int[] area = null;
         int count = 0;
         for (Modifier modifier : def.modifiers()) {
             switch (modifier.stat()) {
-                case SHIELDS -> packed = more(packed,
-                        15 + CityRules.cityShields(world, city) * modifier.percent() / 10, BuildFocus.PRODUCTION);
-                case SCIENCE -> packed = more(packed,
-                        15 + CityRules.cityScience(world, city) * modifier.percent() / 10, BuildFocus.SCIENCE);
-                case TAXES -> packed = more(packed,
-                        15 + CityRules.cityTaxes(world, city) * modifier.percent() / 10, BuildFocus.WEALTH);
-                case LUXURY -> packed = more(packed, troubled > 0 ? 15 : 0, BuildFocus.HAPPINESS);
-                case FOOD_KEPT -> packed = more(packed, capped ? 10 : 40, BuildFocus.GROWTH);
-                case DEFENSE -> packed = more(packed, 10, BuildFocus.DEFENSE);
+                case SHIELDS -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.shields(prices)
+                        * CityRules.cityShields(world, city) * modifier.percent() / 100, BuildFocus.PRODUCTION,
+                        civ, weights);
+                case SCIENCE -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.commerce(prices)
+                        * CityRules.cityScience(world, city) * modifier.percent() / 100, BuildFocus.SCIENCE,
+                        civ, weights);
+                case TAXES -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.commerce(prices)
+                        * CityRules.cityTaxes(world, city) * modifier.percent() / 100, BuildFocus.WEALTH,
+                        civ, weights);
+                case LUXURY -> add(terms, Term.YIELD, troubled == 0 ? 0 : (long) weights.yield()
+                        * YieldWeights.commerce(prices) * CityRules.cityLuxury(world, city) * modifier.percent()
+                        / 100, BuildFocus.HAPPINESS, civ, weights);
+                case FOOD_KEPT -> add(terms, Term.GROWTH, population >= limit ? 0 : weights.granary(),
+                        BuildFocus.GROWTH, civ, weights);
+                case DEFENSE -> add(terms, Term.WALLS, (long) weights.walls() * defenseShort / 100,
+                        BuildFocus.DEFENSE, civ, weights);
                 case TILE_FOOD, TILE_SHIELDS, TILE_COMMERCE -> {
                     if (area == null) {
                         area = new int[CityRules.MAX_WORK_AREA];
@@ -303,20 +473,39 @@ public final class ProductionPlanner {
                         tiles += world.tileOwner(area[i]) == world.cityOwner(city) && area[i] != world.cityTile(city)
                                 && modifier.vs().matches(world.map().terrainAt(area[i]).tags()) ? 1 : 0;
                     }
+                    // Прибавку дают только клетки, на которых кто-то работает.
+                    tiles = Math.min(tiles, population);
                     boolean food = modifier.stat() == Stat.TILE_FOOD;
-                    packed = more(packed, tiles == 0 ? 0 : 10 + (food ? 5 : 3) * tiles * modifier.flat(),
-                            food ? BuildFocus.GROWTH : modifier.stat() == Stat.TILE_SHIELDS ? BuildFocus.PRODUCTION
-                                    : BuildFocus.TRADE);
+                    boolean shields = modifier.stat() == Stat.TILE_SHIELDS;
+                    int price = food ? YieldWeights.food(prices) : shields ? YieldWeights.shields(prices)
+                            : YieldWeights.commerce(prices);
+                    add(terms, Term.YIELD, (long) weights.yield() * price * tiles * modifier.flat(),
+                            food ? BuildFocus.GROWTH : shields ? BuildFocus.PRODUCTION : BuildFocus.TRADE,
+                            civ, weights);
                 }
                 default -> {
                 }
             }
         }
-        int need = Math.max(0, (packed >>> 4) - 4 * def.maintenance());
-        return need << 4 | packed & 0xF;
+        terms[Term.UPKEEP.ordinal()] -= (long) weights.gold() * def.maintenance();
     }
 
-    private static int more(int packed, int need, BuildFocus focus) {
-        return need > packed >>> 4 ? need << 4 | focus.ordinal() : packed;
+    /**
+     * Через сколько ходов город дорастёт до предела размера при нынешнем излишке еды.
+     *
+     * @return ноль — уже упёрся; меньше нуля — не дорастёт: еды сверх прокорма нет
+     */
+    private static int turnsToLimit(World world, int city, int limit) {
+        int left = limit - world.cityPopulation(city);
+        if (left <= 0) {
+            return 0;
+        }
+        int surplus = CityRules.cityFoodSurplus(world, city);
+        if (surplus <= 0) {
+            return -1;
+        }
+        int box = CityRules.growthFood(world, city);
+        long food = Math.max(0, box - world.cityFoodStock(city)) + (long) (left - 1) * box;
+        return (int) ((food + surplus - 1) / surplus);
     }
 }

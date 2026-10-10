@@ -11,7 +11,9 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
@@ -89,12 +91,21 @@ public final class MapSnapshot {
      * построек и от войск, счастливые лица от роскоши; признаки (бит 0 — беспорядки, бит 1 — праздник).
      */
     private final short[] cityMood;
-    /** Виды роскоши в границах игрока: бит на пару (игрок, ресурс). */
-    private final long[] playerLuxuries;
+    /** Что дошло до города по торговой сети: бит на пару (город, ресурс). */
+    private final byte[] cityResources;
+    /** По три числа на город: недовольные теснотой, недовольные принудительным трудом, поручения наместнику. */
+    private final short[] cityCauses;
+    /** По два числа на колонию: клетка и владелец. */
+    private final int[] colonies;
+    private final List<GovernmentDef> governments;
+    /** По два числа на игрока: форма правления (номер в {@link #governments()} или {@link #NONE}) и ходы анархии. */
+    private final byte[] playerGovernment;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     /** По три числа на город: культура, сколько раз она раздвинула границы, порог следующего расширения. */
     private final int[] cityCulture;
+    /** По два числа на город: игрок-основатель и ход основания. */
+    private final int[] cityOrigin;
     private final List<BuildingDef> buildings;
     /** Постройки городов и то, что город может строить: по биту на пару (город, постройка). */
     private final long[] cityBuildings;
@@ -228,15 +239,31 @@ public final class MapSnapshot {
         this.cityMoney = new int[cities * 2];
         this.cityLuxury = new int[cities];
         this.cityMood = new short[cities * 8];
-        this.playerLuxuries = Bits.create(Math.max(1, playerCount * map.resourceTypes().size()));
-        for (int player = 0; player < playerCount; player++) {
+        this.cityResources = new byte[cities * map.resourceTypes().size()];
+        this.cityCauses = new short[cities * 3];
+        for (int city = 0; city < cities; city++) {
             for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
-                if (world.playerHasLuxury(player, resource)) {
-                    Bits.set(playerLuxuries, player * map.resourceTypes().size() + resource);
-                }
+                cityResources[city * map.resourceTypes().size() + resource] =
+                        (byte) TradeRules.sources(world, city, resource);
             }
+            int causes = MoodRules.causes(world, city);
+            cityCauses[city * 3] = (short) (causes & 0xFFFF);
+            cityCauses[city * 3 + 1] = (short) (causes >>> 16);
+            cityCauses[city * 3 + 2] = (short) world.cityGovernor(city);
+        }
+        this.governments = world == null ? List.of() : world.rules().governments();
+        this.playerGovernment = new byte[playerCount * 2];
+        for (int player = 0; player < playerCount; player++) {
+            playerGovernment[player * 2] = (byte) world.playerGovernment(player);
+            playerGovernment[player * 2 + 1] = (byte) world.playerAnarchy(player);
+        }
+        this.colonies = new int[world == null ? 0 : world.colonyCount() * 2];
+        for (int colony = 0; colony * 2 < colonies.length; colony++) {
+            colonies[colony * 2] = world.colonyTile(colony);
+            colonies[colony * 2 + 1] = world.colonyOwner(colony);
         }
         this.cityCulture = new int[cities * 3];
+        this.cityOrigin = new int[cities * 2];
         this.buildings = world == null ? List.of() : world.buildings();
         this.cityBuildings = Bits.create(Math.max(1, cities * buildings.size()));
         this.cityCanConstruct = Bits.create(Math.max(1, cities * buildings.size()));
@@ -292,6 +319,8 @@ public final class MapSnapshot {
             cityCulture[city * 3] = world.cityCulture(city);
             cityCulture[city * 3 + 1] = CityRules.borderLevel(world.rules(), world.cityCulture(city));
             cityCulture[city * 3 + 2] = CityRules.nextBorderCulture(world, city);
+            cityOrigin[city * 2] = world.cityFounder(city);
+            cityOrigin[city * 2 + 1] = world.cityFoundedTurn(city);
             cityGrowth[city * 3] = world.cityFoodStock(city);
             cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
             cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
@@ -554,9 +583,56 @@ public final class MapSnapshot {
         return (cityMood[city * 8 + 7] & 2) != 0;
     }
 
-    /** Лежит ли такой вид роскоши (номер в {@link #resourceTypes()}) в границах игрока. */
-    public boolean playerHasLuxury(int player, int resource) {
-        return Bits.get(playerLuxuries, player * map.resourceTypes().size() + resource);
+    /** Дошёл ли ресурс (номер в {@link #resourceTypes()}) до города по торговой сети. */
+    public boolean cityHasResource(int city, int resource) {
+        return cityResources[city * map.resourceTypes().size() + resource] != 0;
+    }
+
+    /** Сколько источников ресурса в торговой сети города. */
+    public int cityResourceCount(int city, int resource) {
+        return cityResources[city * map.resourceTypes().size() + resource];
+    }
+
+    /** Сколько жителей города недовольны теснотой — до того, как их успокоили. */
+    public int cityCrowded(int city) {
+        return cityCauses[city * 3];
+    }
+
+    /** Сколько жителей города недовольны принудительным трудом — до того, как их успокоили. */
+    public int cityResentful(int city) {
+        return cityCauses[city * 3 + 1];
+    }
+
+    /** Поручения наместнику города: биты {@code CityGovernor}. */
+    public int cityGovernor(int city) {
+        return cityCauses[city * 3 + 2];
+    }
+
+    /** Формы правления партии. */
+    public List<GovernmentDef> governments() {
+        return governments;
+    }
+
+    /** Форма правления игрока: номер в {@link #governments()} или {@link #NONE}. */
+    public int playerGovernment(int player) {
+        return playerGovernment[player * 2];
+    }
+
+    /** Сколько ходов анархии осталось игроку. */
+    public int playerAnarchy(int player) {
+        return playerGovernment[player * 2 + 1];
+    }
+
+    public int colonyCount() {
+        return colonies.length / 2;
+    }
+
+    public int colonyTile(int colony) {
+        return colonies[colony * 2];
+    }
+
+    public int colonyOwner(int colony) {
+        return colonies[colony * 2 + 1];
     }
 
     /** Доля торговли игрока, идущая на развлечения, в процентах. */
@@ -592,6 +668,16 @@ public final class MapSnapshot {
     /** Сколько культуры нужно городу до следующего расширения границ; 0 — границы больше не растут. */
     public int cityNextBorderCulture(int city) {
         return cityCulture[city * 3 + 2];
+    }
+
+    /** Игрок, основавший город; после захвата это не владелец. */
+    public int cityFounder(int city) {
+        return cityOrigin[city * 2];
+    }
+
+    /** Ход, на котором город основан. */
+    public int cityFoundedTurn(int city) {
+        return cityOrigin[city * 2 + 1];
     }
 
     public List<TechDef> techs() {

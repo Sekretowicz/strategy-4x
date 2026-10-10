@@ -261,7 +261,22 @@ public final class Civ3Flic {
         return sheet(whitePaletteRgb);
     }
 
+    /**
+     * Лист всех кадров ролика, который не юнит (дым беспорядков, фейерверк): цветов цивилизации в нём
+     * нет, все номера палитры — обычные цвета; тень — как в {@link #baseSheet}. У дымки в ролике своего
+     * цвета нет, только плотность: цвет задаёт вызывающий.
+     *
+     * @param hazeRgb цвет дымки: тёмный для дыма, светлый для вспышек
+     */
+    public RgbaImage plainSheet(int hazeRgb) {
+        return sheet(null, false, hazeRgb & 0xFFFFFF);
+    }
+
     private RgbaImage sheet(int[] tintPalette) {
+        return sheet(tintPalette, true, 0xFFFFFF);
+    }
+
+    private RgbaImage sheet(int[] tintPalette, boolean playerColors, int hazeRgb) {
         int sheetWidth = width * framesPerDirection;
         int[] argb = new int[sheetWidth * height * directions];
         for (int direction = 0; direction < directions; direction++) {
@@ -274,12 +289,12 @@ public final class Civ3Flic {
                         int color;
                         if (tintPalette != null) {
                             color = tinted(index) ? 0xFF000000 | tintPalette[index] : 0;
-                        } else if (tinted(index)) {
+                        } else if (playerColors && tinted(index)) {
                             color = 0;
                         } else if (index >= SHADOW_START) {
                             color = (255 - index) * 16 << 24;
                         } else if (index >= HAZE_START) {
-                            color = (index - HAZE_START) * 255 / (SHADOW_START - 1 - HAZE_START) << 24 | 0xFFFFFF;
+                            color = (index - HAZE_START) * 255 / (SHADOW_START - 1 - HAZE_START) << 24 | hazeRgb;
                         } else {
                             color = 0xFF000000 | paletteRgb[index];
                         }

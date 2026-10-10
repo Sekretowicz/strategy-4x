@@ -1,5 +1,6 @@
 package dev.game4x.desktop;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -7,11 +8,15 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.RgbaImage;
+import dev.game4x.assets.civ3.Civ3Flic;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.view.MapSnapshot;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -58,6 +63,35 @@ final class Civ3CityRenderer implements Disposable {
 
     /** @param cultures знает культурную группу каждого игрока */
     @SuppressWarnings("unchecked")
+    /** Ролики оригинала: дым и огонь над городом в беспорядках, фейерверк над празднующим. */
+    private static final String DISORDER_FLIC = "Art/Animations/Disorder/CivilDisorder.flc";
+    private static final String FIREWORKS_FLIC = "Art/Animations/Fireworks/Fireworks.flc";
+    /**
+     * Цвет дыма: плотная сердцевина клубов в ролике серая (около 0x60–0x80), а у полупрозрачных
+     * краёв своего цвета в файле нет — берём тот же серый, иначе дым выходит белым паром.
+     */
+    private static final int SMOKE_RGB = 0x5C5C5C;
+    private final Effect disorder;
+    private final Effect fireworks;
+    /**
+     * Ромбы-значки у города, как в оригинале: меч — казармы, якорь — гавань, самолёт — аэропорт.
+     * Листы {@code airAndHarb.pcx} (самолёт, якорь) и {@code barracks.pcx} из Conquests (меч): клетки
+     * {@link #BADGE_W}×{@link #BADGE_H} через линию сетки. Места сняты со снимка оригинала: якорь слева
+     * от города, самолёт справа, меч над самолётом; сдвиги середины значка от середины клетки (Y вверх).
+     */
+    private static final int BADGE_W = 25;
+    private static final int BADGE_H = 17;
+    private static final int BADGE_BARRACKS = 1;
+    private static final int BADGE_HARBOR = 2;
+    private static final int BADGE_AIRPORT = 4;
+    private static final float BADGE_DX = 52;
+    private static final float BADGE_LOW_DY = -13;
+    private static final float BADGE_HIGH_DY = 6;
+    private final Optional<Texture> airAndHarbor;
+    private final Optional<Texture> barracks;
+    /** Какие значки положены городу: биты {@code BADGE_*}. */
+    private byte[] cityBadges = new byte[0];
+
     Civ3CityRenderer(Optional<Civ3Install> civ3, IsoProjection iso, MapSnapshot map, Color[] playerColors,
                      CitizenHeads cultures) {
         this.cultures = cultures;
@@ -67,6 +101,12 @@ final class Civ3CityRenderer implements Disposable {
             textures[i] = civ3.flatMap(install -> install.art(sheet)).map(Civ3TerrainRenderer::toTexture);
         }
         this.borderSheet = civ3.flatMap(install -> install.art("Art/Terrain/Territory.pcx"));
+        this.disorder = effect(civ3, DISORDER_FLIC, SMOKE_RGB);
+        this.fireworks = effect(civ3, FIREWORKS_FLIC, 0xFFFFFF);
+        this.airAndHarbor = civ3.flatMap(install -> install.art("Art/Cities/airAndHarb.pcx"))
+                .map(Civ3TerrainRenderer::toTexture);
+        this.barracks = civ3.flatMap(install -> install.art("Art/Cities/barracks.pcx"))
+                .map(Civ3TerrainRenderer::toTexture);
         this.borderTextures = new Texture[playerColors.length];
         this.iso = iso;
         this.grid = map.grid();
@@ -78,6 +118,22 @@ final class Civ3CityRenderer implements Disposable {
     void update(MapSnapshot snapshot) {
         map = snapshot;
         borderCount = 0;
+        // Значок положен за постройку, которая делает то же, что казармы, гавань и аэропорт оригинала.
+        int[] badgeOf = new int[map.buildings().size()];
+        for (int building = 0; building < badgeOf.length; building++) {
+            var tags = map.buildings().get(building).tags();
+            badgeOf[building] = (tags.contains(BuildingDef.TAG_VETERAN_LAND) ? BADGE_BARRACKS : 0)
+                    | (tags.contains(BuildingDef.TAG_VETERAN_SEA) || tags.contains(BuildingDef.TAG_WATER_TRADE)
+                    ? BADGE_HARBOR : 0)
+                    | (tags.contains(BuildingDef.TAG_VETERAN_AIR) || tags.contains(BuildingDef.TAG_AIR_TRADE)
+                    ? BADGE_AIRPORT : 0);
+        }
+        cityBadges = new byte[map.cityCount()];
+        for (int city = 0; city < cityBadges.length; city++) {
+            for (int building = 0; building < badgeOf.length; building++) {
+                cityBadges[city] |= (byte) (map.cityHasBuilding(city, building) ? badgeOf[building] : 0);
+            }
+        }
         if (!(grid instanceof CornerTopology corners)) {
             return;
         }
@@ -201,8 +257,109 @@ final class Civ3CityRenderer implements Disposable {
         }
     }
 
+    /** Значки казарм, гавани и аэропорта у городов; вызывать после {@link #drawCities}. */
+    void drawBadges(SpriteBatch batch, float dx, float dy) {
+        for (int city = 0; city < cityBadges.length; city++) {
+            int badges = cityBadges[city];
+            if (badges == 0) {
+                continue;
+            }
+            int tile = map.cityTile(city);
+            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+            float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
+            if ((badges & BADGE_HARBOR) != 0) {
+                badge(batch, airAndHarbor, 1, cx - BADGE_DX, cy + BADGE_LOW_DY);
+            }
+            if ((badges & BADGE_AIRPORT) != 0) {
+                badge(batch, airAndHarbor, 0, cx + BADGE_DX, cy + BADGE_LOW_DY);
+            }
+            if ((badges & BADGE_BARRACKS) != 0) {
+                // Без самолёта меч встаёт на его место.
+                badge(batch, barracks, 0, cx + BADGE_DX,
+                        cy + ((badges & BADGE_AIRPORT) != 0 ? BADGE_HIGH_DY : BADGE_LOW_DY));
+            }
+        }
+    }
+
+    /** Значок из клетки листа; {@code x}, {@code y} — его середина. */
+    private static void badge(SpriteBatch batch, Optional<Texture> sheet, int cell, float x, float y) {
+        sheet.ifPresent(texture -> batch.draw(texture, x - BADGE_W / 2f, y - BADGE_H / 2f, BADGE_W, BADGE_H,
+                1 + cell * (BADGE_W + 1), 1, BADGE_W, BADGE_H, false, false));
+    }
+
+    /**
+     * Ролики оригинала поверх спрайтов городов: дым и огонь над городом в беспорядках, фейерверк над
+     * празднующим.
+     *
+     * @param seconds время от запуска: по нему идут кадры
+     */
+    void drawEffects(SpriteBatch batch, float dx, float dy, float seconds) {
+        for (int city = 0; city < map.cityCount(); city++) {
+            Effect effect = map.cityDisorder(city) ? disorder : map.cityCelebrating(city) ? fireworks : null;
+            if (effect == null) {
+                continue;
+            }
+            int tile = map.cityTile(city);
+            // Города празднуют и бунтуют вразнобой: у каждого ролик сдвинут по времени.
+            int frame = Math.floorMod((int) (seconds / effect.frameSeconds) + city * 7, effect.frames);
+            batch.draw(effect.texture, iso.worldX(grid.x(tile), grid.y(tile)) + effect.left + dx,
+                    iso.worldY(grid.x(tile), grid.y(tile)) + effect.bottom + dy, effect.width, effect.height,
+                    frame * effect.width, 0, effect.width, effect.height, false, false);
+        }
+    }
+
+    /** Ролик из одного направления, разложенный в ряд кадров. */
+    private static final class Effect {
+        Texture texture;
+        int width;
+        int height;
+        int frames;
+        float frameSeconds;
+        /** Сдвиг левого нижнего угла кадра от середины клетки, в мировых координатах (Y вверх). */
+        float left;
+        float bottom;
+    }
+
+    /**
+     * Читает ролик из установки игры.
+     *
+     * @param hazeRgb цвет полупрозрачной дымки ролика: своего цвета у неё в файле нет
+     * @return ролик или {@code null}, если файла нет или он не читается
+     */
+    private static Effect effect(Optional<Civ3Install> civ3, String path, int hazeRgb) {
+        Optional<Path> file = civ3.flatMap(install -> install.searchRoots().stream()
+                .map(root -> root.resolve(path)).filter(Files::isRegularFile).findFirst());
+        if (file.isEmpty()) {
+            return null;
+        }
+        try {
+            Civ3Flic flic = Civ3Flic.read(file.get());
+            Effect effect = new Effect();
+            effect.texture = Civ3TerrainRenderer.toTexture(flic.plainSheet(hazeRgb));
+            effect.width = flic.width();
+            effect.height = flic.height();
+            effect.frames = Math.max(1, flic.framesPerDirection());
+            effect.frameSeconds = Math.max(0.01f, flic.frameMillis() / 1000f);
+            effect.left = flic.offsetLeft() - flic.canvasWidth() / 2f;
+            effect.bottom = flic.canvasHeight() / 2f - flic.offsetTop() - flic.height();
+            return effect;
+        } catch (RuntimeException e) {
+            // Нечитаемый ролик — не повод падать: о беспорядках скажет красное имя города.
+            Gdx.app.error("city effect", "Cannot load " + file.get() + ": " + e.getMessage());
+            return null;
+        }
+    }
+
     @Override
     public void dispose() {
+        airAndHarbor.ifPresent(Texture::dispose);
+        barracks.ifPresent(Texture::dispose);
+        if (disorder != null) {
+            disorder.texture.dispose();
+        }
+        if (fireworks != null) {
+            fireworks.texture.dispose();
+        }
         for (Texture tinted : borderTextures) {
             if (tinted != null) {
                 tinted.dispose();

@@ -3,8 +3,11 @@ package dev.game4x.core.rules;
 import dev.game4x.core.ai.CitizenPlanner;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.BuildingDef.Kind;
+import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -40,12 +43,20 @@ class MoodRulesTest {
             new ResourceDef("wheat", "Wheat", ResourceDef.Kind.BONUS, 0, 0, 0, 0, Set.of()));
     private static final int WARRIOR = 0;
     private static final int WORKER = 1;
+    private static final int CATAPULT = 2;
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
-    /** Двое рождаются довольными, полиция успокаивает не больше двоих, развлекатель даёт одно лицо. */
-    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2)
-            .withMood(new MoodParams(2, 2, 1, 6));
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, WorkRules.TAG_COLONY), List.of(),
+                    List.of()),
+            new UnitDef("catapult", 40, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+    /**
+     * Двое рождаются довольными, полиция успокаивает не больше двоих, развлекатель даёт одно лицо;
+     * житель, отданный принудительному труду, — 20 щитов и 20 ходов обиды. Колония ставится за ход.
+     */
+    private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
+            25, 0, 50, 100, 1, List.of(), 0, 240, 4, 50, 50,
+            List.of(new JobDef(Job.ROAD, 6, null), new JobDef(Job.COLONY, 1, null)), 2, 1, 20, 10, 6)
+            .withMood(new MoodParams(2, 2, 1, 6, 20, 20));
 
     private static final Set<String> PLAIN = Set.of(BuildingDef.TAG_BUILDABLE);
     private static final int TEMPLE = 0;
@@ -85,7 +96,14 @@ class MoodRulesTest {
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), BUILDINGS);
         // Вся торговля — в казну: развлечения появляются только там, где тест их заводит сам.
         ResearchRules.setScienceRate(world, 0, 0);
+        // Наместник в настроение не вмешивается: правила проверяются как есть.
+        world.setPlayerGovernor(0, 0);
+        world.setPlayerGovernor(1, 0);
         return world;
+    }
+
+    private static void road(World world, int tile) {
+        world.setTileImprovements(tile, Job.ROAD.addTo(world.tileImprovements(tile)));
     }
 
     /** Город из стольких жителей, все на клетках. */
@@ -161,25 +179,39 @@ class MoodRulesTest {
     }
 
     @Test
-    void luxuriesInBordersMakeContentHappyAndMarketMultipliesThem() {
+    void luxuriesReachCityByRoadAndMarketMultipliesThem() {
         resources[at(21, 21)] = 0;
         resources[at(19, 19)] = 1;
-        // Тот же вид второй раз и бонусный ресурс лиц не дают; роскошь вне границ — тоже.
+        // Тот же вид второй раз и бонусный ресурс лиц не дают.
         resources[at(21, 19)] = 1;
         resources[at(19, 21)] = 3;
         resources[at(30, 30)] = 2;
         World world = world();
         int city = city(world, 20, 20, 5);
 
-        assertThat(world.playerLuxuryCount(0)).isEqualTo(2);
-        assertThat(world.playerHasLuxury(0, 1)).isTrue();
-        assertThat(world.playerHasLuxury(0, 2)).isFalse();
+        // Роскошь в границах без дороги на клетке до города не доходит.
+        assertThat(TradeRules.luxuries(world, city)).isZero();
+        assertMood(world, city, 0, 2, 3, 0);
+        road(world, at(21, 21));
+        road(world, at(19, 19));
+        road(world, at(21, 19));
+        road(world, at(19, 21));
+        assertThat(TradeRules.luxuries(world, city)).isEqualTo(2);
+        assertThat(TradeRules.has(world, city, 1)).isTrue();
+        assertThat(TradeRules.has(world, city, 3)).isTrue();
+        assertThat(TradeRules.has(world, city, 2)).isFalse();
         assertMood(world, city, 2, 0, 3, 0);
         assertThat(MoodRules.disorder(world, city)).isTrue();
 
-        // Новый город игрока приносит третий вид: счёт пересчитан.
-        CityRules.found(world, 0, at(30, 28), "Second");
-        assertThat(world.playerLuxuryCount(0)).isEqualTo(3);
+        // У второго города свой вид роскоши; пока города не связаны дорогой, каждому — своё.
+        int second = CityRules.found(world, 0, at(30, 28), "Second");
+        road(world, at(30, 30));
+        assertThat(TradeRules.luxuries(world, second)).isEqualTo(1);
+        assertThat(TradeRules.luxuries(world, city)).isEqualTo(2);
+        for (int step = 2; step <= 9; step++) {
+            road(world, at(20 + step, 20 + step));
+        }
+        assertThat(TradeRules.luxuries(world, second)).isEqualTo(3);
         assertThat(MoodRules.luxuryFaces(world, city)).isEqualTo(3);
         // С рынком три вида дают четыре лица: двое довольных счастливы, оставшиеся два лица
         // вполсилы делают довольным одного недовольного.
@@ -187,6 +219,163 @@ class MoodRulesTest {
         assertThat(MoodRules.luxuryFaces(world, city)).isEqualTo(4);
         assertMood(world, city, 2, 1, 2, 0);
         assertThat(MoodRules.disorder(world, city)).isFalse();
+        // Дорогу перерезали — третий вид пропал.
+        world.setTileImprovements(at(25, 25), 0);
+        assertThat(TradeRules.luxuries(world, city)).isEqualTo(2);
+    }
+
+    @Test
+    void roadThroughForeignLandDoesNotCarryTrade() {
+        resources[at(30, 30)] = 2;
+        World world = world();
+        int city = city(world, 20, 20, 2);
+        CityRules.found(world, 0, at(30, 28), "Second");
+        CityRules.found(world, 1, at(25, 25), "Foreign");
+        road(world, at(30, 30));
+        for (int step = 1; step <= 9; step++) {
+            road(world, at(20 + step, 20 + step));
+        }
+
+        assertThat(TradeRules.luxuries(world, city)).isZero();
+    }
+
+    @Test
+    void colonyBringsResourceFromOutsideBordersUntilBordersOrEnemyReachIt() {
+        resources[at(20, 26)] = 0;
+        resources[at(21, 21)] = 3;
+        World world = world();
+        int city = city(world, 20, 20, 2);
+        int worker = world.addUnit(WORKER, 0, at(21, 21));
+        // Не на бонусном ресурсе и не в своих границах.
+        assertThat(WorkRules.canWork(world, worker, Job.COLONY)).isEqualTo(WorkRules.Work.TERRAIN);
+        world.setUnitTile(worker, at(20, 26));
+        assertThat(WorkRules.start(world, worker, Job.COLONY)).isEqualTo(WorkRules.Work.OK);
+        WorkRules.endTurn(world);
+
+        // Рабочий ушёл в колонию.
+        assertThat(world.unitExists(worker)).isFalse();
+        assertThat(world.colonyAt(at(20, 26))).isNotEqualTo(World.NONE);
+        assertThat(world.colonyOwner(world.colonyAt(at(20, 26)))).isZero();
+        assertThat(MapSnapshot.of(world).colonyCount()).isEqualTo(1);
+        // Без дороги от колонии до города ресурс не доходит.
+        assertThat(TradeRules.luxuries(world, city)).isZero();
+        road(world, at(20, 22));
+        road(world, at(20, 24));
+        assertThat(TradeRules.luxuries(world, city)).isEqualTo(1);
+
+        // Вошёл чужой юнит — колонии нет.
+        int enemy = world.addUnit(WARRIOR, 1, at(21, 27));
+        world.setUnitMoves(enemy, world.moveScale());
+        assertThat(UnitRules.move(world, enemy, at(20, 26))).isEqualTo(UnitRules.Move.OK);
+        assertThat(world.colonyCount()).isZero();
+        assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
+        assertThat(TradeRules.luxuries(world, city)).isZero();
+    }
+
+    @Test
+    void colonyDisappearsWhenBordersCoverIt() {
+        resources[at(20, 26)] = 0;
+        World world = world();
+        city(world, 20, 20, 2);
+        world.addColony(at(20, 26), 0);
+        world.setTileImprovements(at(20, 26), Job.COLONY.code());
+
+        CityRules.found(world, 0, at(20, 28), "Second");
+
+        assertThat(world.colonyCount()).isZero();
+        assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
+    }
+
+    @Test
+    void hurryingCostsCitizensWhoAreRememberedForTwentyTurns() {
+        World world = world();
+        int city = city(world, 20, 20, 6);
+        world.addBuilding(city, CIRCUS);
+        assertThat(CityRules.setProduction(world, city, CATAPULT)).isTrue();
+        assertThat(CityRules.hurryCitizens(world, city)).isEqualTo(2);
+        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.OK);
+
+        assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.OK);
+
+        assertThat(world.cityPopulation(city)).isEqualTo(4);
+        assertThat(world.cityShieldStock(city)).isEqualTo(40);
+        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.NOT_NECESSARY);
+        // Двоих отданных город помнит: оба рождённых довольными недовольны, и цирка едва хватает.
+        assertThat(MoodRules.resentful(world, city)).isEqualTo(2);
+        assertThat(MoodRules.causes(world, city)).isEqualTo(2 | 2 << 16);
+        assertMood(world, city, 0, 4, 0, 0);
+        world.removeBuilding(city, CIRCUS);
+        assertMood(world, city, 0, 0, 4, 0);
+        world.addBuilding(city, CIRCUS);
+
+        int units = world.unitSlots();
+        CityRules.endTurn(world, city);
+        assertThat(world.unitSlots()).isEqualTo(units + 1);
+        // Через двадцать ходов забыт один, ещё через двадцать — второй.
+        world.setCityResentment(city, 21);
+        assertThat(MoodRules.resentful(world, city)).isEqualTo(2);
+        world.setCityResentment(city, 20);
+        assertThat(MoodRules.resentful(world, city)).isEqualTo(1);
+        world.setCityResentment(city, 1);
+        CityRules.endTurn(world, city);
+        assertThat(MoodRules.resentful(world, city)).isZero();
+    }
+
+    @Test
+    void hurryIsRefusedForWondersDisorderAndTooManyCitizens() {
+        World world = world();
+        int city = city(world, 20, 20, 2);
+        CityRules.setProduction(world, city, CATAPULT);
+        // Два жителя из двух — больше половины города.
+        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.TOO_MANY);
+
+        world.setCityPopulation(city, 6);
+        CityRules.assignWorkers(world, city);
+        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.DISORDER);
+        world.addBuilding(city, CIRCUS);
+        BuildingRules.setConstruction(world, city, GARDENS);
+        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.WONDER);
+        assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.WONDER);
+        assertThat(world.cityPopulation(city)).isEqualTo(6);
+    }
+
+    @Test
+    void governorKeepsOrderWhenToldTo() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        world.setCityGovernor(city, CityGovernor.MOODS);
+        world.setCityPopulation(city, 6);
+
+        // Расставляя жителей, наместник двоих оставляет развлекать: иначе беспорядки.
+        CityRules.assignWorkers(world, city);
+        assertMood(world, city, 2, 0, 2, 2);
+        // Причина ушла — жители возвращаются на клетки.
+        world.addBuilding(city, CIRCUS);
+        assertThat(CityRules.keepOrder(world, city)).isTrue();
+        assertMood(world, city, 0, 6, 0, 0);
+        // Без поручения наместник не вмешивается.
+        world.setCityGovernor(city, 0);
+        world.removeBuilding(city, CIRCUS);
+        assertThat(CityRules.keepOrder(world, city)).isFalse();
+        assertThat(MoodRules.disorder(world, city)).isTrue();
+    }
+
+    @Test
+    void governorEmphasisChangesWhichTilesAreWorked() {
+        // Берег даёт торговлю, равнина — еду и щит.
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (grid.x(tile) > 20) {
+                ground[tile] = COAST;
+            }
+        }
+        World world = world();
+        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int plain = CityRules.cityCommerce(world, city);
+
+        world.setCityGovernor(city, CityGovernor.COMMERCE);
+        CityRules.assignWorkers(world, city);
+
+        assertThat(CityRules.cityCommerce(world, city)).isGreaterThan(plain);
     }
 
     @Test
@@ -283,6 +472,9 @@ class MoodRulesTest {
         resources[at(21, 19)] = 2;
         World world = world();
         int city = city(world, 20, 20, 6);
+        road(world, at(21, 21));
+        road(world, at(19, 19));
+        road(world, at(21, 19));
         world.addBuilding(city, CIRCUS);
         assertMood(world, city, 3, 3, 0, 0);
         assertThat(MoodRules.celebrating(world, city)).isFalse();

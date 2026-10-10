@@ -69,6 +69,8 @@ public final class Civ3Buildings {
     private static final int NEAR_RIVER = 0x8000;
     private static final int VETERAN_SEA = 0x20000;
     private static final int VETERAN_AIR = 0x40000;
+    private static final int WATER_TRADE = 0x100000;
+    private static final int AIR_TRADE = 0x200000;
     private static final int CAPITALIZATION = 0x80000;
     private static final int WATER_SHIELDS = 0x800000;
     private static final int WATER_FOOD = 0x1000000;
@@ -128,6 +130,8 @@ public final class Civ3Buildings {
             tag(tags, characteristics, COASTAL, BuildingDef.TAG_COASTAL);
             tag(tags, characteristics, CONTINENTAL_MOOD, BuildingDef.TAG_CONTINENTAL);
             tag(tags, improvements, LUXURY_TRADE, BuildingDef.TAG_LUXURY_TRADE);
+            tag(tags, improvements, WATER_TRADE, BuildingDef.TAG_WATER_TRADE);
+            tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
             // Чего в ядре нет, то и построить нельзя: корабль, строй, «богатство», армии.
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
                     || (improvements & CAPITALIZATION) != 0 || record.int32(ARMIES) > 0

@@ -7,6 +7,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -36,18 +37,22 @@ public final class WorkerPlanner {
      * @param link         цена дороги на клетке, которой не хватает на пути между своими городами
      *                     или от города к ресурсу; соизмерима с ценой урожая в {@link YieldWeights}
      * @param searchTurns  дальше стольких ходов пути рабочий работу не ищет
+     * @param luxuryLink   цена дороги на клетке, которой не хватает, чтобы до города дошёл ресурс,
+     *                     какого у игрока ещё нет: для роскоши это довольные жители во всех городах сети
+     * @param colony       цена колонии на таком ресурсе вне границ
+     * @param colonyRange  дальше стольких шагов от своих городов колоний не ставят
      */
-    public record Weights(int idlePercent, int link, int searchTurns) {
+    public record Weights(int idlePercent, int link, int searchTurns, int luxuryLink, int colony, int colonyRange) {
 
-        public static final Weights DEFAULT = new Weights(40, 5, 6);
+        public static final Weights DEFAULT = new Weights(40, 5, 6, 16, 20, 6);
     }
 
     /** Что рабочему делать: работа и клетка, на которой её делать. */
     public record Task(int tile, Job job) {
     }
 
-    /** Работы, которые ИИ делает ради урожая и дорог; крепости — дело военного ИИ. */
-    private static final Job[] JOBS = {Job.IRRIGATION, Job.MINE, Job.ROAD};
+    /** Работы, которые ИИ делает ради урожая, дорог и ресурсов; крепости — дело военного ИИ. */
+    private static final Job[] JOBS = {Job.IRRIGATION, Job.MINE, Job.ROAD, Job.COLONY};
 
     private final World world;
     private final int player;
@@ -58,6 +63,10 @@ public final class WorkerPlanner {
     private final short[] servedBy;
     /** Клетки, на которых не хватает дороги между своими городами или к ресурсу. */
     private final long[] wantsRoad;
+    /** Из них те, чья дорога приведёт в сеть ресурс, какого у игрока ещё нет. */
+    private final long[] wantsResourceRoad;
+    /** Ресурсы, уже дошедшие хоть до одного города игрока: бит на вид. */
+    private final long[] supplied;
     /** Клетки, которыми уже занят или к которым идёт другой рабочий. */
     private final long[] taken;
 
@@ -75,6 +84,16 @@ public final class WorkerPlanner {
         int tiles = grid.tileCount();
         this.servedBy = new short[tiles];
         this.wantsRoad = Bits.create(tiles);
+        this.wantsResourceRoad = Bits.create(tiles);
+        this.supplied = Bits.create(Math.max(1, map.resourceTypes().size()));
+        for (int city = 0; city < world.cityCount(); city++) {
+            for (int resource = 0; world.cityOwner(city) == player && resource < map.resourceTypes().size();
+                    resource++) {
+                if (TradeRules.has(world, city, resource)) {
+                    Bits.set(supplied, resource);
+                }
+            }
+        }
         this.taken = Bits.create(tiles);
         Arrays.fill(servedBy, (short) World.NONE);
         int[] area = new int[CityRules.MAX_WORK_AREA];
@@ -104,6 +123,28 @@ public final class WorkerPlanner {
         }
     }
 
+    /**
+     * Нужен ли игроку ресурс этой клетки: это роскошь, ни до одного его города ещё не дошедшая.
+     * Стратегические ресурсы правилам пока не нужны, и ИИ ради них не старается.
+     */
+    private boolean missing(int tile) {
+        int resource = map.resourceIndex(tile);
+        return resource != WorldMap.NO_TYPE && map.resourceTypes().get(resource).kind() == ResourceDef.Kind.LUXURY
+                && !Bits.get(supplied, resource);
+    }
+
+    /** Ближайший свой город к клетке или {@link World#NONE}. */
+    private int nearestCity(int tile) {
+        int nearest = World.NONE;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && (nearest == World.NONE
+                    || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(nearest)))) {
+                nearest = city;
+            }
+        }
+        return nearest;
+    }
+
     /** Умеет ли юнит хоть одну из работ, которыми распоряжается этот планировщик. */
     public static boolean isWorker(World world, int unit) {
         for (Job job : JOBS) {
@@ -121,7 +162,8 @@ public final class WorkerPlanner {
 
     /**
      * Отмечает клетки, где нужна дорога: путь от каждого своего города к ближайшему из основанных
-     * раньше него (так сеть получается связной и без лишних петель) и от ресурсов к их городу.
+     * раньше него (так сеть получается связной и без лишних петель), от ресурсов к их городу и от
+     * своих колоний к ближайшему городу. Дорога к ресурсу, какого у игрока ещё нет, отмечена особо.
      */
     private void planRoads(Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         if (world.rules().job(Job.ROAD) == null) {
@@ -156,15 +198,30 @@ public final class WorkerPlanner {
             int city = world.tileBorderCity(tile);
             if (resource != null && resource.kind() != ResourceDef.Kind.BONUS && world.tileOwner(tile) == player
                     && city != World.NONE && world.cityAt(tile) == World.NONE && !map.isWater(tile)) {
-                mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch));
+                mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
+            }
+        }
+        for (int colony = 0; colony < world.colonyCount(); colony++) {
+            int tile = world.colonyTile(colony);
+            int city = world.colonyOwner(colony) == player ? nearestCity(tile) : World.NONE;
+            if (city != World.NONE) {
+                mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
             }
         }
     }
 
     private void mark(int[] path) {
+        mark(path, false);
+    }
+
+    private void mark(int[] path, boolean resource) {
         for (int tile : path) {
-            if (!WorkRules.has(world, tile, Job.ROAD)) {
+            // Колонии дорога на своей клетке не нужна: она сама себе дорога.
+            if (!WorkRules.has(world, tile, Job.ROAD) && world.colonyAt(tile) == World.NONE) {
                 Bits.set(wantsRoad, tile);
+                if (resource) {
+                    Bits.set(wantsResourceRoad, tile);
+                }
             }
         }
     }
@@ -212,6 +269,12 @@ public final class WorkerPlanner {
     /** Можно ли сделать работу на клетке — то же, что спросит {@link WorkRules#canWork}, но без юнита на ней. */
     private boolean doable(int tile, Job job) {
         int owner = world.tileOwner(tile);
+        if (job == Job.COLONY) {
+            // Колония — на ничьём ресурсе, какого у игрока нет, не слишком далеко от своих городов.
+            int city = nearestCity(tile);
+            return WorkRules.suits(world, tile, job) && !WorkRules.has(world, tile, job) && missing(tile)
+                    && city != World.NONE && grid.distance(tile, world.cityTile(city)) <= weights.colonyRange();
+        }
         return (owner == player || owner == World.NONE && Bits.get(wantsRoad, tile))
                 && WorkRules.suits(world, tile, job) && !WorkRules.has(world, tile, job)
                 && (job != Job.IRRIGATION || WorkRules.hasWaterSource(world, tile));
@@ -222,8 +285,12 @@ public final class WorkerPlanner {
      * цена нужной дороги. Отрицательная — улучшение вытеснит то, что нужнее.
      */
     public int value(int tile, Job job) {
+        if (job == Job.COLONY) {
+            return 100 * weights.colony();
+        }
         // В сотых, чтобы доля для необрабатываемой клетки не съедала малые прибавки.
-        int value = job == Job.ROAD && Bits.get(wantsRoad, tile) ? 100 * weights.link() : 0;
+        int value = job != Job.ROAD || !Bits.get(wantsRoad, tile) ? 0
+                : 100 * (Bits.get(wantsResourceRoad, tile) ? weights.luxuryLink() : weights.link());
         int city = servedBy[tile];
         if (city == World.NONE) {
             return value;
