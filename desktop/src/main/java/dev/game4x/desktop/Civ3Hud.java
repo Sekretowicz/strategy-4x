@@ -50,6 +50,15 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_RAILROAD = 16;
     /** Тянуть железную дорогу до клетки, которую игрок укажет на карте. */
     static final int COMMAND_RAILROAD_TO = 17;
+    /** Аэродром: кнопка с овалом полосы (место в листе — по рисунку, со снимком оригинала не сверено). */
+    static final int COMMAND_AIRFIELD = 18;
+    /** Обстрел: кнопка с мишенью (место в листе — по рисунку, со снимком оригинала не сверено). */
+    static final int COMMAND_BOMBARD = 19;
+    /** Задания авиации: бомбёжка (кнопка с одной бомбой, как в оригинале) и дежурство (с винтом — по рисунку). */
+    static final int COMMAND_BOMBING = 20;
+    static final int COMMAND_INTERCEPT = 21;
+    /** Перелёт самолёта на другую базу: кнопка с самолётом, как на снимке оригинала. */
+    static final int COMMAND_REBASE = 22;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
@@ -68,12 +77,17 @@ final class Civ3Hud implements Disposable {
     static final int CAN_COLONY = 16384;
     static final int CAN_RAILROAD = 32768;
     static final int CAN_RAILROAD_TO = 65536;
+    static final int CAN_AIRFIELD = 131072;
+    static final int CAN_BOMBARD = 262144;
+    static final int CAN_BOMBING = 524288;
+    static final int CAN_INTERCEPT = 1048576;
+    static final int CAN_REBASE = 2097152;
     /**
      * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
      * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
      */
     private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3},
-            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}};
+            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}, {6, 4}, {5, 0}, {5, 4}, {7, 4}, {0, 5}};
     /**
      * Ряды кнопок: бит возможности и её команда, слева направо. Внизу обычные приказы, над ними
      * умения юнита.
@@ -81,11 +95,14 @@ final class Civ3Hud implements Disposable {
     private static final int[][][] ROWS = {
             {{CAN_SKIP, COMMAND_SKIP}, {CAN_WAIT, COMMAND_WAIT}, {CAN_FORTIFY, COMMAND_FORTIFY},
                     {CAN_SENTRY, COMMAND_SENTRY}, {CAN_GOTO, COMMAND_GOTO}, {CAN_DISBAND, COMMAND_DISBAND}},
-            {{CAN_FOUND_CITY, COMMAND_FOUND_CITY}, {CAN_COLONY, COMMAND_COLONY}, {CAN_JOIN_CITY, COMMAND_JOIN_CITY},
+            {{CAN_BOMBARD, COMMAND_BOMBARD}, {CAN_BOMBING, COMMAND_BOMBING}, {CAN_INTERCEPT, COMMAND_INTERCEPT},
+                    {CAN_REBASE, COMMAND_REBASE},
+                    {CAN_FOUND_CITY, COMMAND_FOUND_CITY}, {CAN_COLONY, COMMAND_COLONY}, {CAN_JOIN_CITY, COMMAND_JOIN_CITY},
                     {CAN_ROAD, COMMAND_ROAD},
                     {CAN_ROAD_TO, COMMAND_ROAD_TO}, {CAN_RAILROAD, COMMAND_RAILROAD},
                     {CAN_RAILROAD_TO, COMMAND_RAILROAD_TO}, {CAN_MINE, COMMAND_MINE}, {CAN_IRRIGATE, COMMAND_IRRIGATE},
-                    {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_PILLAGE, COMMAND_PILLAGE}}};
+                    {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_AIRFIELD, COMMAND_AIRFIELD},
+                    {CAN_PILLAGE, COMMAND_PILLAGE}}};
 
     /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
     static final int MENU_NONE = -1;
@@ -340,6 +357,11 @@ final class Civ3Hud implements Disposable {
             case COMMAND_PILLAGE -> "Pillage (P)";
             case COMMAND_JOIN_CITY -> "Join city (J)";
             case COMMAND_FORTRESS -> "Build fortress (Ctrl+F)";
+            case COMMAND_AIRFIELD -> "Build airfield (Ctrl+A)";
+            case COMMAND_BOMBARD -> "Bombard (B)";
+            case COMMAND_BOMBING -> "Bombing mission (B)";
+            case COMMAND_INTERCEPT -> "Air superiority mission (S)";
+            case COMMAND_REBASE -> "Re-base mission (G)";
             case COMMAND_ROAD_TO -> "Build road to (Ctrl+R)";
             case COMMAND_RAILROAD -> "Build railroad (Shift+R)";
             case COMMAND_RAILROAD_TO -> "Build railroad to (Ctrl+Shift+R)";

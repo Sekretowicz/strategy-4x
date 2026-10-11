@@ -21,16 +21,28 @@ import dev.game4x.core.world.World;
  *       ({@link CombatRules#canAttack}).</li>
  * </ul>
  *
+ * <p>Авианосец — корабль с меткой {@link #TAG_CARRIES_AIR}: его вместимость — для самолётов, сухопутных он
+ * не берёт ({@link #isCarrier}, {@link #hangarSpace}, {@link #carrierFor}). Самолёт на борту стоит в стопке
+ * клетки авианосца и ходит вместе с ним; садится и взлетает он перелётом ({@link AirRules#rebase}), в порту —
+ * ещё и {@link #board}/{@link #unload}.
+ *
  * <p>Проверки — чистые функции; мир меняют {@link #board}, {@link #unload} и {@link #relocate}.
  */
 public final class TransportRules {
+
+    /** Корабль с этой меткой возит только авиацию (авианосец). */
+    public static final String TAG_CARRIES_AIR = "carries_air";
+    /** Корабль с этой меткой возит только тактические ракеты ({@link #TAG_TACTICAL}): атомная подлодка. */
+    public static final String TAG_CARRIES_MISSILES = "carries_missiles";
+    /** Тактическая ракета: её берёт ракетоносец, и с его борта в море она стреляет ({@link BombardRules}). */
+    public static final String TAG_TACTICAL = "tactical_missile";
 
     /** Почему юнит не может сесть на корабль или сойти с него; {@link #OK} — может. */
     public enum Board {
         OK,
         /** Такого юнита или корабля нет. */
         NO_UNIT,
-        /** Юнит не сухопутный или корабль никого не возит. */
+        /** Корабль таких не возит: сухопутных берёт транспорт, самолёты — авианосец, ракеты — ракетоносец. */
         CANNOT,
         /** Корабль чужой. */
         FOREIGN,
@@ -52,9 +64,63 @@ public final class TransportRules {
         return !def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(UnitRules.TAG_AIR);
     }
 
-    /** Возит ли юнит этого типа сухопутных: корабль с ненулевой вместимостью. */
+    /** Возит ли юнит этого типа сухопутных: корабль с ненулевой вместимостью, не авианосец и не ракетоносец. */
     public static boolean isTransport(UnitDef def) {
-        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA);
+        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(TAG_CARRIES_AIR)
+                && !def.tags().contains(TAG_CARRIES_MISSILES);
+    }
+
+    /** Ракетоносец ли это: корабль, чья вместимость — для тактических ракет. */
+    public static boolean isMissileCarrier(UnitDef def) {
+        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA)
+                && def.tags().contains(TAG_CARRIES_MISSILES);
+    }
+
+    /** Берёт ли корабль этого типа такой груз: авианосец — самолёты, ракетоносец — ракеты, прочие — сухопутных. */
+    public static boolean accepts(UnitDef ship, UnitDef cargo) {
+        if (isCarrier(ship)) {
+            return cargo.tags().contains(UnitRules.TAG_AIR);
+        }
+        if (isMissileCarrier(ship)) {
+            return cargo.tags().contains(TAG_TACTICAL);
+        }
+        return isTransport(ship) && isLand(cargo);
+    }
+
+    /** Сколько ещё таких юнитов, как этот, возьмёт корабль; ноль — не возит таких или полон. */
+    public static int room(World world, int ship, int unit) {
+        UnitDef def = world.unitDef(ship);
+        return accepts(def, world.unitDef(unit)) ? Math.max(0, def.capacity() - world.cargoCount(ship)) : 0;
+    }
+
+    /** Авианосец ли это: корабль, чья вместимость — для самолётов. */
+    public static boolean isCarrier(UnitDef def) {
+        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA) && def.tags().contains(TAG_CARRIES_AIR);
+    }
+
+    /** Сколько ещё самолётов возьмёт авианосец; у прочих ноль. */
+    public static int hangarSpace(World world, int ship) {
+        UnitDef def = world.unitDef(ship);
+        return isCarrier(def) ? Math.max(0, def.capacity() - world.cargoCount(ship)) : 0;
+    }
+
+    /**
+     * Свой авианосец на клетке, который примет самолёт: первый по стопке, у кого есть место. Авианосец, на
+     * котором самолёт уже стоит, не в счёт.
+     *
+     * @return номер корабля или {@link World#NONE}
+     */
+    public static int carrierFor(World world, int unit, int tile) {
+        if (!world.unitAir(unit)) {
+            return World.NONE;
+        }
+        int owner = world.unitOwner(unit);
+        for (int ship = world.firstUnitAt(tile); ship != World.NONE; ship = world.nextUnit(ship)) {
+            if (ship != world.unitCarrier(unit) && world.unitOwner(ship) == owner && hangarSpace(world, ship) > 0) {
+                return ship;
+            }
+        }
+        return World.NONE;
     }
 
     /** Сколько ещё юнитов возьмёт корабль; у не-транспорта ноль. */
@@ -86,7 +152,7 @@ public final class TransportRules {
             return World.NONE;
         }
         for (int ship = world.firstUnitAt(tile); ship != World.NONE; ship = world.nextUnit(ship)) {
-            if (ship != world.unitCarrier(unit) && world.unitOwner(ship) == owner && freeSpace(world, ship) > 0) {
+            if (ship != world.unitCarrier(unit) && world.unitOwner(ship) == owner && room(world, ship, unit) > 0) {
                 return ship;
             }
         }
@@ -98,7 +164,7 @@ public final class TransportRules {
         if (!world.unitExists(unit) || !world.unitExists(ship)) {
             return Board.NO_UNIT;
         }
-        if (!isLand(world.unitDef(unit)) || !isTransport(world.unitDef(ship))) {
+        if (!accepts(world.unitDef(ship), world.unitDef(unit))) {
             return Board.CANNOT;
         }
         if (world.unitOwner(unit) != world.unitOwner(ship)) {
@@ -113,7 +179,7 @@ public final class TransportRules {
         if (world.cityAt(world.unitTile(unit)) == World.NONE) {
             return Board.NOT_IN_PORT;
         }
-        return freeSpace(world, ship) > 0 ? Board.OK : Board.FULL;
+        return room(world, ship, unit) > 0 ? Board.OK : Board.FULL;
     }
 
     /**
@@ -160,7 +226,7 @@ public final class TransportRules {
      */
     public static void relocate(World world, int unit, int tile) {
         int from = world.unitTile(unit);
-        if (from != tile && isTransport(world.unitDef(unit))) {
+        if (from != tile && world.unitDef(unit).capacity() > 0 && world.unitSea(unit)) {
             // Груз — по стопке старой клетки; номера запоминаются заранее, потому что стопка меняется.
             int other = world.firstUnitAt(from);
             while (other != World.NONE) {
@@ -170,6 +236,15 @@ public final class TransportRules {
                 }
                 other = next;
             }
+        }
+        if (world.unitAir(unit)) {
+            // Самолёт садится на базу, а где её нет — на свой авианосец с местом.
+            if (from != tile) {
+                int deck = AirRules.base(world, world.unitOwner(unit), tile) ? World.NONE : carrierFor(world, unit, tile);
+                world.setUnitTile(unit, tile);
+                world.setUnitCarrier(unit, deck);
+            }
+            return;
         }
         if (!isLand(world.unitDef(unit))) {
             world.setUnitTile(unit, tile);

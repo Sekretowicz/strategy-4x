@@ -87,6 +87,34 @@ class UnitRulesTest {
     }
 
     @Test
+    void worldReportsEveryStepToItsListener() {
+        World world = world();
+        int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
+        List<int[]> steps = new java.util.ArrayList<>();
+        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+            @Override
+            public void unitMoved(int unit, int from, int to) {
+                steps.add(new int[] {unit, from, to});
+            }
+        });
+
+        // Появление юнита и отказанный шаг — не перемещения.
+        world.addUnit(HORSEMAN, 0, at(20, 20));
+        assertThat(UnitRules.move(world, warrior, at(24, 20))).isEqualTo(Move.NOT_ADJACENT);
+        assertThat(steps).isEmpty();
+
+        assertThat(UnitRules.move(world, warrior, at(21, 21))).isEqualTo(Move.OK);
+        assertThat(steps).hasSize(1);
+        assertThat(steps.get(0)).containsExactly(warrior, at(20, 20), at(21, 21));
+
+        // Слушателя сняли — мир молчит.
+        world.setEvents(null);
+        UnitRules.endTurn(world);
+        assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
+        assertThat(steps).hasSize(1);
+    }
+
+    @Test
     void landUnitsStayOnLandShipsOnWater() {
         ground[at(22, 20)] = COAST;
         ground[at(24, 20)] = COAST;

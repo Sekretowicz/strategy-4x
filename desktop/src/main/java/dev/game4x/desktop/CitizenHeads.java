@@ -17,7 +17,7 @@ import java.util.Optional;
  * Лица жителей из листа {@code Art/SmallHeads/popHeads.pcx} (клетки 50×50). Лист устроен так:
  * столбцы 0–4 — мужчины пяти культурных групп (американская, европейская, средиземноморская,
  * ближневосточная, азиатская), столбцы 5–9 — женщины тех же групп; строки идут четвёрками по
- * эпохам, внутри четвёрки — настроение (доволен, счастлив, недоволен, сопротивляется). Ниже —
+ * эпохам, внутри четвёрки — настроение (доволен, счастлив, зол — сопротивляется, грустен — недоволен). Ниже —
  * три строки специалистов (артист, сборщик налогов, учёный), где столбец — эпоха.
  *
  * <p>Одежда нарисована номерами палитры 0..63, которые игра подменяет палитрой цвета цивилизации
@@ -36,8 +36,13 @@ final class CitizenHeads implements Disposable {
     static final int CONTENT = 1;
     static final int UNHAPPY = 2;
     static final int ENTERTAINER = -1;
-    /** Строка листа по настроению: в листе первым идёт довольный, за ним счастливый. */
-    private static final int[] MOOD_ROW = {1, 0, 2};
+    /** Сопротивляется новому владельцу: злое лицо, третья строка в четвёрке эпохи. */
+    static final int RESISTER = 3;
+    /**
+     * Строка листа по настроению: в листе первым идёт довольный, за ним счастливый, потом злой и грустный.
+     * Недовольный — грустный, злой — тот, кто сопротивляется (сверено пользователем по оригиналу).
+     */
+    private static final int[] MOOD_ROW = {1, 0, 3, 2};
     private static final int ENTERTAINER_ROW = 16;
     private static final int ERAS = 4;
 
@@ -107,13 +112,14 @@ final class CitizenHeads implements Disposable {
 
     /**
      * Настроение жителя города по счёту: как в оригинале, слева счастливые, за ними довольные,
-     * недовольные и развлекатели.
+     * недовольные и развлекатели, последними — сопротивляющиеся новому владельцу.
      */
     static int mood(MapSnapshot map, int city, int citizen) {
         int happy = map.cityHappy(city);
         int content = happy + map.cityContent(city);
-        return citizen < happy ? HAPPY : citizen < content ? CONTENT
-                : citizen < content + map.cityUnhappy(city) ? UNHAPPY : ENTERTAINER;
+        int unhappy = content + map.cityUnhappy(city);
+        return citizen < happy ? HAPPY : citizen < content ? CONTENT : citizen < unhappy ? UNHAPPY
+                : citizen < unhappy + map.cityEntertainers(city) ? ENTERTAINER : RESISTER;
     }
 
     /**
@@ -122,7 +128,7 @@ final class CitizenHeads implements Disposable {
      */
     static int gapsBefore(MapSnapshot map, int city, int citizen) {
         int[] groups = {map.cityHappy(city), map.cityContent(city), map.cityUnhappy(city),
-                map.cityEntertainers(city)};
+                map.cityEntertainers(city), map.cityResisters(city)};
         int gaps = 0;
         int start = 0;
         for (int size : groups) {

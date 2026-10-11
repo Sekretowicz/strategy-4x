@@ -50,7 +50,7 @@ public enum UnitRole {
         boolean sea = def.tags().contains(UnitRules.TAG_SEA);
         return switch (this) {
             case NAVAL_POWER -> sea && def.attack() > 0;
-            case NAVAL_TRANSPORT -> sea && def.capacity() > 0;
+            case NAVAL_TRANSPORT -> dev.game4x.core.rules.TransportRules.isTransport(def);
             case SETTLE -> settler;
             case TERRAFORM -> worker && !settler;
             case OFFENSE -> !settler && !worker && def.attack() > def.defense();

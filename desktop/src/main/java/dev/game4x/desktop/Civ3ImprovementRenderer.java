@@ -50,6 +50,8 @@ final class Civ3ImprovementRenderer implements Disposable {
     private final Optional<Texture> railroads;
     private final Optional<Texture> victory;
     private final Optional<Texture> buildings;
+    /** Аэродромы: первая строка листа PTW — индустриальный и современный, клетки как у остальных. */
+    private final Optional<Texture> airfields;
     /** Листы орошения: обычный (луг), пустыня, равнина, тундра. */
     private final Optional<Texture>[] irrigation;
 
@@ -68,6 +70,7 @@ final class Civ3ImprovementRenderer implements Disposable {
         this.railroads = load(civ3, "Art/Terrain/railroads.pcx");
         this.victory = load(civ3, "Art/Terrain/x_victory.pcx");
         this.buildings = load(civ3, "Art/Terrain/TerrainBuildings.PCX");
+        this.airfields = load(civ3, "Art/Terrain/x_airfields and detect.PCX");
         this.irrigation = new Optional[] {
                 load(civ3, "Art/Terrain/irrigation.pcx"),
                 load(civ3, "Art/Terrain/irrigation DESETT.pcx"),
@@ -124,6 +127,11 @@ final class Civ3ImprovementRenderer implements Disposable {
                 } else if (pass == 1 && map.hasImprovement(tile, Job.ROAD)) {
                     int mask = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true);
                     roads.ifPresent(t -> add(left, bottom, t, (mask & 0xF) * W, (mask >> 4) * H));
+                } else if (pass == 2 && map.hasImprovement(tile, Job.AIRFIELD)) {
+                    // Современная полоса — с четвёртой эпохи владельца земли; на ничьей клетке — индустриальная.
+                    int owner = map.tileOwner(tile);
+                    int modern = owner != MapSnapshot.NONE && map.playerEra(owner) >= 3 ? W : 0;
+                    airfields.ifPresent(t -> add(left, bottom, t, modern, 0));
                 } else if (pass == 2 && map.hasImprovement(tile, Job.FORTRESS)) {
                     // Крепость заслоняет шахту: на одной клетке рисуется что-то одно.
                     buildings.ifPresent(t -> add(left, bottom, t, FORTRESS_X, FORTRESS_Y));
@@ -189,6 +197,7 @@ final class Civ3ImprovementRenderer implements Disposable {
         railroads.ifPresent(Texture::dispose);
         victory.ifPresent(Texture::dispose);
         buildings.ifPresent(Texture::dispose);
+        airfields.ifPresent(Texture::dispose);
         for (Optional<Texture> texture : irrigation) {
             texture.ifPresent(Texture::dispose);
         }

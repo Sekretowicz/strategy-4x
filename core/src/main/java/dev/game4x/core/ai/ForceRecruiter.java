@@ -5,12 +5,15 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
 /**
- * Набор войск: свободные нападающие с материка, где собирается группа, — ближние раньше — пока их атака
- * не покроет нужную; на каждые {@code coverEvery} нападающих — защитник, прикрывающий стопку. Город
- * не остаётся без гарнизона: из него уходит только лишний боец. Для похода морем — свободные транспорты
+ * Набор войск: свободные нападающие, которые дойдут до места сбора посуху ({@link LandReach}), — сильные
+ * раньше — пока их атака не покроет нужную; в полной, но слабой группе свободный посильнее сменяет слабейшего;
+ * на каждые {@code coverEvery} нападающих — защитник, прикрывающий стопку. Город
+ * не остаётся без гарнизона: из него уходит только лишний боец — сверх того, что нужно для порядка,
+ * усмирения и против перехода города ({@link Garrison}). Для похода морем — свободные транспорты
  * у воды порта, пока мест не хватит на всю группу, и корабли охраны, если хоть один транспорт сам себя
  * не защитит. Чего не хватило — то {@link #demand} просит построить.
  */
@@ -26,6 +29,16 @@ public final class ForceRecruiter implements Recruiter {
     public void recruit(World world, Campaign campaign) {
         int player = campaign.player();
         int target = campaign.targetTile();
+        LandReach reach = new LandReach(world, player, campaign.muster());
+        // Место сбора могло смениться (порт выбирается заново каждый ход): кто до нового не дойдёт, тот свободен
+        // и места в группе не занимает.
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
+                    && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
+                    && !reach.covers(world.unitTile(unit))) {
+                UnitRules.wake(world, unit);
+            }
+        }
         long power = Forces.power(world, player, target);
         int attackers = 0;
         int covers = 0;
@@ -36,7 +49,7 @@ public final class ForceRecruiter implements Recruiter {
             }
         }
         while (power < campaign.need() && attackers + covers < weights.maxGroup()) {
-            int unit = nearestFree(world, campaign, true);
+            int unit = bestFree(world, campaign, reach, true);
             if (unit == World.NONE) {
                 break;
             }
@@ -44,9 +57,30 @@ public final class ForceRecruiter implements Recruiter {
             power += CombatRules.attackPower(world, unit);
             attackers++;
         }
+        // Группа полна, а сил мало: слабейшего из ещё не выступивших сменяет свободный посильнее — так
+        // группа крепнет, когда города достраивают бойцов получше.
+        while (power < campaign.need() && attackers + covers >= weights.maxGroup()) {
+            int weakest = World.NONE;
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
+                        && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
+                        && Forces.attacker(world.unitDef(unit)) && (weakest == World.NONE
+                        || CombatRules.attackPower(world, unit) < CombatRules.attackPower(world, weakest))) {
+                    weakest = unit;
+                }
+            }
+            int unit = bestFree(world, campaign, reach, true);
+            if (weakest == World.NONE || unit == World.NONE
+                    || CombatRules.attackPower(world, unit) <= CombatRules.attackPower(world, weakest)) {
+                break;
+            }
+            power += CombatRules.attackPower(world, unit) - CombatRules.attackPower(world, weakest);
+            UnitRules.wake(world, weakest);
+            Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.GATHERING);
+        }
         int wantedCovers = attackers == 0 ? 0 : (attackers + weights.coverEvery() - 1) / weights.coverEvery();
         while (covers < wantedCovers && attackers + covers < weights.maxGroup()) {
-            int unit = nearestFree(world, campaign, false);
+            int unit = bestFree(world, campaign, reach, false);
             if (unit == World.NONE) {
                 break;
             }
@@ -68,47 +102,83 @@ public final class ForceRecruiter implements Recruiter {
             }
             escorts += Forces.member(world, player, unit, UnitOrder.ESCORT, target) ? 1 : 0;
         }
-        for (int unit = 0; unit < world.unitSlots() && capacity < size; unit++) {
-            if (Forces.free(world, player, unit) && Forces.transport(world.unitDef(unit))
-                    && world.cargoCount(unit) == 0 && Forces.touches(world, world.unitTile(unit), body)) {
-                Forces.enlist(world, unit, UnitOrder.FERRY, target, Forces.GATHERING);
-                capacity += world.unitDef(unit).capacity();
-                selfEscorting &= Forces.selfEscorting(world.unitDef(unit));
+        // Корабли зовут ближайшие к порту: первый по номеру мог стоять на другом краю океана, и конвой ждал
+        // его десятки ходов.
+        while (capacity < size) {
+            int ship = nearestShip(world, campaign, body, true);
+            if (ship == World.NONE) {
+                break;
             }
+            Forces.enlist(world, ship, UnitOrder.FERRY, target, Forces.GATHERING);
+            capacity += world.unitDef(ship).capacity();
+            selfEscorting &= Forces.selfEscorting(world.unitDef(ship));
         }
-        for (int unit = 0; unit < world.unitSlots() && !selfEscorting && escorts < weights.escorts(); unit++) {
-            if (Forces.free(world, player, unit) && Forces.warship(world.unitDef(unit))
-                    && Forces.touches(world, world.unitTile(unit), body)) {
-                Forces.enlist(world, unit, UnitOrder.ESCORT, target, Forces.GATHERING);
-                escorts++;
+        while (!selfEscorting && escorts < weights.escorts()) {
+            int ship = nearestShip(world, campaign, body, false);
+            if (ship == World.NONE) {
+                break;
             }
+            Forces.enlist(world, ship, UnitOrder.ESCORT, target, Forces.GATHERING);
+            escorts++;
         }
     }
 
     /**
-     * Ближайший к месту сбора свободный боец с его материка, который может уйти: вне города или из
-     * города, где останется хотя бы один свободный боец гарнизона.
+     * Ближайший к порту замысла свободный корабль у его воды; при равенстве — меньший номер.
+     *
+     * @param transport пустой транспорт; иначе боевой корабль
+     */
+    private static int nearestShip(World world, Campaign campaign, int body, boolean transport) {
+        GridTopology grid = world.map().grid();
+        int best = World.NONE;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!Forces.free(world, campaign.player(), unit)) {
+                continue;
+            }
+            UnitDef def = world.unitDef(unit);
+            if ((transport ? !Forces.transport(def) || world.cargoCount(unit) > 0 : !Forces.warship(def))
+                    || !Forces.touches(world, world.unitTile(unit), body)) {
+                continue;
+            }
+            int distance = grid.distance(world.unitTile(unit), campaign.muster());
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = unit;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Свободный боец, который может уйти (вне города или из города, где останется хотя бы один свободный
+     * боец гарнизона) и дойдёт до места сбора посуху. Нападающий — сильнейший, защитник — ближайший; при
+     * равенстве — ближний, затем меньший номер.
      *
      * @param attacker нападающий; иначе защитник
      */
-    private static int nearestFree(World world, Campaign campaign, boolean attacker) {
+    private int bestFree(World world, Campaign campaign, LandReach reach, boolean attacker) {
+        int occupationGarrison = weights.occupationGarrison();
         int player = campaign.player();
         GridTopology grid = world.map().grid();
-        int continent = world.continentOf(campaign.muster());
         int best = World.NONE;
+        int bestPower = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!Forces.free(world, player, unit)) {
                 continue;
             }
             UnitDef def = world.unitDef(unit);
             int tile = world.unitTile(unit);
-            if ((attacker ? !Forces.attacker(def) : !Forces.cover(def)) || world.continentOf(tile) != continent
-                    || world.cityAt(tile) != World.NONE && spareGuards(world, player, tile) < 2) {
+            if ((attacker ? !Forces.attacker(def) : !Forces.cover(def)) || !reach.covers(tile)
+                    || world.cityAt(tile) != World.NONE && (spareGuards(world, player, tile) < 2
+                    || !Garrison.spareForCampaign(world, world.cityAt(tile), occupationGarrison))) {
                 continue;
             }
-            if (best == World.NONE
-                    || grid.distance(tile, campaign.muster()) < grid.distance(world.unitTile(best), campaign.muster())) {
+            int power = attacker ? CombatRules.attackPower(world, unit) : 0;
+            if (best == World.NONE || power > bestPower || power == bestPower
+                    && grid.distance(tile, campaign.muster()) < grid.distance(world.unitTile(best), campaign.muster())) {
                 best = unit;
+                bestPower = power;
             }
         }
         return best;
@@ -179,7 +249,9 @@ public final class ForceRecruiter implements Recruiter {
             return 0;
         }
         int wanted = (int) ((campaign.need() - power + best - 1) / best);
-        return Math.max(0, Math.min(wanted, weights.maxGroup() - members));
+        // В полной группе новые бойцы сменят слабейших (см. recruit), поэтому свободные места — не предел.
+        return Math.max(0, Math.min(wanted, members >= weights.maxGroup() ? weights.attackerSlots()
+                : weights.maxGroup() - members));
     }
 
     /** Транспорт, который строил бы порт: с наибольшей вместимостью; {@link World#NONE} — никакой. */

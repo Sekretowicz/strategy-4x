@@ -42,10 +42,13 @@ final class Forces {
         return TransportRules.isTransport(def) && UnitRole.NAVAL_TRANSPORT.of(def);
     }
 
-    /** Боевой корабль охраны — не транспорт. */
+    /**
+     * Боевой корабль охраны — не транспорт для ИИ, не авианосец и не ракетоносец: их дело — груз. Боевой
+     * корабль с местом на борту (эсминец «WWII in the Pacific»), не записанный транспортом, — охрана.
+     */
     static boolean warship(UnitDef def) {
         return def.tags().contains(UnitRules.TAG_SEA) && def.attack() > 0 && UnitRole.NAVAL_POWER.of(def)
-                && !TransportRules.isTransport(def);
+                && !transport(def) && !TransportRules.isCarrier(def) && !TransportRules.isMissileCarrier(def);
     }
 
     /** Транспорт, который ходит без охраны: у него обе морские роли (галера Civ3). */
@@ -124,6 +127,93 @@ final class Forces {
             }
         }
         return best;
+    }
+
+    /**
+     * Тип лучшего нападающего игрока — тот же выбор, что в {@link #bestAttacker}, но по типам: из тех, что
+     * строят его города, и тех, что у него есть.
+     *
+     * @return номер типа; {@link World#NONE} — нападать нечем
+     */
+    static int champion(World world, int player) {
+        int best = World.NONE;
+        long bestPower = 0;
+        long owned = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTypeIndex(unit) < Long.SIZE) {
+                owned |= 1L << world.unitTypeIndex(unit);
+            }
+        }
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            long power = (long) def.attack() * def.hitPoints();
+            if (power <= bestPower || !attacker(def)) {
+                continue;
+            }
+            boolean has = type < Long.SIZE ? (owned >>> type & 1) != 0 : owns(world, player, type);
+            for (int city = 0; !has && city < world.cityCount(); city++) {
+                has = world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK;
+            }
+            if (has) {
+                best = type;
+                bestPower = power;
+            }
+        }
+        return best;
+    }
+
+    private static boolean owns(World world, int player, int type) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTypeIndex(unit) == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Нападение юнита ИИ: тот же {@link CombatRules#attack}, но о состоявшемся бое узнаёт трасса
+     * ({@link MilitaryTrace#battle}) — клиент показывает его сценой.
+     */
+    static void fight(World world, int unit, int tile, java.util.random.RandomGenerator random,
+                      CombatRules.Rounds rounds, MilitaryTrace trace) {
+        if (CombatRules.canAttack(world, unit, tile) != CombatRules.Attack.OK) {
+            CombatRules.attack(world, unit, tile, random, rounds);
+            return;
+        }
+        int defender = CombatRules.defender(world, unit, tile);
+        int attackerType = world.unitTypeIndex(unit);
+        int attackerOwner = world.unitOwner(unit);
+        int from = world.unitTile(unit);
+        int attackerHp = world.unitHitPoints(unit);
+        int attackerFullHp = world.unitMaxHitPoints(unit);
+        int defenderType = world.unitTypeIndex(defender);
+        int defenderOwner = world.unitOwner(defender);
+        int defenderHp = world.unitHitPoints(defender);
+        int defenderFullHp = world.unitMaxHitPoints(defender);
+        CombatRules.attack(world, unit, tile, random, rounds);
+        if (rounds.count() > 0) {
+            boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
+            trace.battle(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
+                    defenderOwner, tile, defenderHp, defenderFullHp, rounds, won,
+                    won && world.unitTile(unit) == tile);
+        }
+    }
+
+    /**
+     * Город-цель замысла, каков он сейчас. Номер города в замысле устаревает, стоит какому-нибудь городу
+     * исчезнуть (взятый город в одного жителя разрушается, выбывшая держава теряет все), — клетка цели нет.
+     *
+     * @return номер города на клетке цели; {@link World#NONE} — города там больше нет
+     */
+    static int target(World world, Campaign campaign) {
+        return campaign.city() == World.NONE ? World.NONE : world.cityAt(campaign.targetTile());
+    }
+
+    /** Цель достигнута: город на клетке цели теперь свой или разрушен. */
+    static boolean done(World world, Campaign campaign) {
+        int city = target(world, campaign);
+        return city == World.NONE || world.cityOwner(city) == campaign.player();
     }
 
     /** Граничит ли клетка (или сама есть) с водоёмом этого номера. */

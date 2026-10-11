@@ -1,5 +1,11 @@
 package dev.game4x.civ3;
 
+import dev.game4x.core.data.BombardParams;
+import dev.game4x.core.effect.Stat;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.rules.BombardRules;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.ResourceDef;
@@ -10,6 +16,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.rules.TransportRules;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -371,17 +379,91 @@ class LocalInstallTest {
         World world = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq")).world();
 
         int units = 0;
+        int aboard = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit)) {
                 continue;
             }
             units++;
-            // Корабли стоят на воде или в портах, остальные — на суше; так же считают наши правила.
+            // Корабли стоят на воде или в портах, самолёты — на базах и авианосцах, остальные — на суше; так же
+            // считают наши правила.
+            if (world.unitAir(unit) && world.map().isWater(world.unitTile(unit))) {
+                aboard++;
+                assertThat(world.unitDef(world.unitCarrier(unit)).tags()).contains(TransportRules.TAG_CARRIES_AIR);
+            }
             assertThat(UnitRules.canStand(world, unit, world.unitTile(unit)))
                     .as("%s at %s", world.unitDef(unit).id(), world.map().grid().posAt(world.unitTile(unit)))
                     .isEqualTo(UnitRules.Move.OK);
         }
         assertThat(units).isGreaterThan(50);
+        // Самолёты в море сценарий держит на авианосцах, и аэродромы на карте у него есть.
+        assertThat(aboard).isGreaterThan(10);
+        int airfields = 0;
+        for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
+            airfields += Job.AIRFIELD.in(world.tileImprovements(tile)) ? 1 : 0;
+        }
+        assertThat(airfields).isEqualTo(2);
+    }
+
+    @Test
+    void readsBombardmentAndMissilesOfStandardRules() {
+        BiqFile biq = BiqFile.read(conquests().resolve("conquests.biq"));
+        Map<String, UnitDef> units = new TreeMap<>();
+        for (UnitDef def : Civ3Scenario.unitTypes(biq)) {
+            units.put(def.id(), def);
+        }
+
+        UnitDef cruise = units.get("cruise_missile");
+        assertThat(cruise.bombard()).isEqualTo(16);
+        assertThat(cruise.bombardRange()).isEqualTo(4);
+        assertThat(cruise.rateOfFire()).isEqualTo(3);
+        assertThat(cruise.tags()).contains(BombardRules.TAG_ONE_SHOT, BombardRules.TAG_LETHAL_LAND,
+                BombardRules.TAG_LETHAL_SEA);
+        // Артиллерия не убивает и не расходуется; фрегат стреляет на клетку.
+        assertThat(units.get("artillery").bombard()).isEqualTo(12);
+        assertThat(units.get("artillery").tags()).doesNotContain(BombardRules.TAG_ONE_SHOT,
+                BombardRules.TAG_LETHAL_LAND);
+        assertThat(units.get("frigate").bombardRange()).isEqualTo(1);
+        // Тактическую ракету возит только атомная подлодка; эсминец с тем же «видит невидимых» — нет.
+        assertThat(units.get("tactical_nuke").tags()).contains(TransportRules.TAG_TACTICAL);
+        assertThat(units.get("nuclear_submarine").tags()).contains(TransportRules.TAG_CARRIES_MISSILES);
+        assertThat(units.get("nuclear_submarine").capacity()).isEqualTo(1);
+        assertThat(units.get("destroyer").tags()).doesNotContain(TransportRules.TAG_CARRIES_MISSILES);
+        assertThat(units.get("carrier").tags()).contains(TransportRules.TAG_CARRIES_AIR);
+        assertThat(Civ3Scenario.gameRules(biq).bombard()).isEqualTo(new BombardParams(16, 16, 50, 5, 10, 4));
+    }
+
+    @Test
+    void readsAirMissionsAndAirDefenseOfStandardRules() {
+        BiqFile biq = BiqFile.read(conquests().resolve("conquests.biq"));
+        Map<String, UnitDef> units = new TreeMap<>();
+        for (UnitDef def : Civ3Scenario.unitTypes(biq)) {
+            units.put(def.id(), def);
+        }
+
+        // Истребитель бомбит и перехватывает, бомбардировщик только бомбит, вертолёт — ни то ни другое.
+        assertThat(units.get("fighter").tags()).contains(AirRules.TAG_BOMBS, AirRules.TAG_INTERCEPTS);
+        assertThat(units.get("bomber").tags()).contains(AirRules.TAG_BOMBS, BombardRules.TAG_LETHAL_LAND,
+                BombardRules.TAG_LETHAL_SEA).doesNotContain(AirRules.TAG_INTERCEPTS);
+        assertThat(units.get("bomber").bombard()).isEqualTo(12);
+        assertThat(units.get("bomber").range()).isEqualTo(10);
+        assertThat(units.get("helicopter").tags()).doesNotContain(AirRules.TAG_BOMBS, AirRules.TAG_INTERCEPTS);
+        assertThat(units.get("stealth_bomber").tags()).contains(AirRules.TAG_STEALTH);
+        assertThat(units.get("bomber").tags()).doesNotContain(AirRules.TAG_STEALTH);
+        // ПВО — последнее число записи; у невидимок перед ним список целей, и место другое.
+        assertThat(units.get("flak").airDefense()).isEqualTo(2);
+        assertThat(units.get("mobile_sam").airDefense()).isEqualTo(4);
+        assertThat(units.get("destroyer").airDefense()).isEqualTo(1);
+        assertThat(units.get("aegis_cruiser").airDefense()).isEqualTo(3);
+        assertThat(units.get("stealth_bomber").airDefense()).isZero();
+        assertThat(units.get("infantry").airDefense()).isZero();
+        for (BuildingDef def : Civ3Buildings.defs(biq)) {
+            int power = 0;
+            for (Modifier modifier : def.modifiers()) {
+                power += modifier.stat() == Stat.AIR_DEFENSE ? modifier.flat() : 0;
+            }
+            assertThat(power).as(def.name()).isEqualTo(def.name().equals("SAM Missile Battery") ? 8 : 0);
+        }
     }
 
     @Test

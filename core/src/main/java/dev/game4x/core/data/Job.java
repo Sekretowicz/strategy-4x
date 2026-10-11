@@ -10,7 +10,7 @@ package dev.game4x.core.data;
  * <pre>
  * биты  0–1   транспорт: 0 нет, 1 дорога, 2 железная дорога, 3 — в запасе
  * биты  2–6   поле: 1 шахта, 2 орошение, до 31
- * биты  7–11  сооружение: 1 крепость, 2 колония, до 31
+ * биты  7–11  сооружение: 1 крепость, 2 колония, 3 аэродром, до 31
  * биты 12–15  свободны (порча клетки: загрязнение, воронки)
  * </pre>
  *
@@ -34,7 +34,12 @@ public enum Job {
      * Железная дорога: кладётся поверх дороги и считается за неё. Шаг по ней ничего не стоит, шахте и
      * орошению на той же клетке она прибавляет урожай ({@code GameRules.railroadBonus}).
      */
-    RAILROAD("work_railroad", Yield.NONE, Layer.TRANSPORT, 2);
+    RAILROAD("work_railroad", Yield.NONE, Layer.TRANSPORT, 2),
+    /**
+     * Аэродром: база авиации вне города ({@code AirRules}). Ставится на своей или ничьей суше; рабочий
+     * уходит в него, как в колонию.
+     */
+    AIRFIELD("work_airfield", Yield.NONE, Layer.STRUCTURE, 3);
 
     /** Какой урожай клетки улучшение прибавляет; сколько — записано у рельефа. */
     public enum Yield {
@@ -141,6 +146,15 @@ public enum Job {
      * то есть сначала сооружение, потом возделанное поле, последней дорога. В поле с уровнями пропадает
      * один уровень: от железной дороги остаётся дорога.
      */
+    /**
+     * Запись улучшений клетки после попадания обстрела: как после разорения, но сооружение (крепость,
+     * колония, аэродром) обстрелу не поддаётся — пропадает возделанное поле, потом уровень пути.
+     */
+    public static int bombed(int improvements) {
+        int structure = improvements & Layer.STRUCTURE.mask;
+        return pillaged(improvements & ~Layer.STRUCTURE.mask) | structure;
+    }
+
     public static int pillaged(int improvements) {
         for (int i = Layer.VALUES.length - 1; i >= 0; i--) {
             Layer layer = Layer.VALUES[i];

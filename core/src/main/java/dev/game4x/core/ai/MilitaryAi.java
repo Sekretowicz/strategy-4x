@@ -2,12 +2,13 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
 
 /**
- * Военный ИИ игрока: один замысел за раз — взять чужой город посуху или морем — и береговая охрана
+ * Военный ИИ игрока: до {@code maxCampaigns} замыслов разом — взять чужой город посуху или морем — и береговая охрана
  * ({@link Fleet}). Состоит из сменных
  * частей за узкими интерфейсами: {@link WarPlanner} выбирает цель, {@link Recruiter} набирает войска
  * и говорит, чего не хватает (это строит {@link ProductionPlanner}), командиры ведут перевозку морем
@@ -48,12 +49,16 @@ public final class MilitaryAi {
      * @param reliefPercent какой долей подмога прибавляется к защите города при расчёте нужной атаки
      * @param beachheadCities со скольких своих городов на чужом материке поход туда идёт посуху от них, а не морем
      *                      из дома
+     * @param maxCampaigns  сколько замыслов игрок ведёт разом; каждый сверх первого набирается только из войск,
+     *                      свободных уже сейчас, и только против того, с кем уже война
+     * @param occupationGarrison больше стольких бойцов город не держит ради усмирения сопротивления и против
+     *                      перехода к сопернику ({@link Garrison})
      */
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop,
                           int huntRange, int huntPercent, int coastPerShip, int maxPatrols, int reliefRadius,
-                          int reliefPercent, int beachheadCities) {
+                          int reliefPercent, int beachheadCities, int occupationGarrison, int maxCampaigns) {
 
         /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
         public int attackerSlots() {
@@ -61,7 +66,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2);
+                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */
@@ -111,58 +116,91 @@ public final class MilitaryAi {
     }
 
     private MilitaryDemand campaignDemand(World world, int player, MilitaryTrace trace) {
-        Campaign campaign = planner.current(world, player);
-        if (campaign != null && !alive(world, campaign)) {
+        Campaign[] running = planner.running(world, player);
+        int alive = 0;
+        for (Campaign campaign : running) {
+            if (alive(world, campaign)) {
+                running[alive++] = campaign;
+                continue;
+            }
             recruiter.release(world, campaign);
-            if (campaign.city() == World.NONE || world.cityOwner(campaign.city()) != player) {
+            int city = Forces.target(world, campaign);
+            if (city != World.NONE && world.cityOwner(city) != player) {
                 trace.abandoned(campaign);
             }
-            campaign = null;
         }
-        boolean fresh = campaign == null;
-        if (fresh) {
-            campaign = planner.plan(world, player);
+        running = java.util.Arrays.copyOf(running, alive);
+        MilitaryDemand demand = MilitaryDemand.NONE;
+        // Идущие замыслы добирают войска; просит у производства первый, кому чего-то не хватает.
+        for (Campaign campaign : running) {
+            recruiter.recruit(world, campaign);
+            demand = demand.any() ? demand : recruiter.demand(world, campaign);
+        }
+        if (running.length == 0) {
+            Campaign campaign = planner.plan(world, player);
             if (campaign == null) {
-                return MilitaryDemand.NONE;
+                return demand;
             }
+            recruiter.recruit(world, campaign);
+            // Замысел, под который не нашлось ни одного юнита, завтра выбирается заново: о нём не рассказываем,
+            // пока его не помнят приказы.
+            if (planner.current(world, player) != null) {
+                trace.planned(campaign);
+            }
+            return recruiter.demand(world, campaign);
         }
-        recruiter.recruit(world, campaign);
-        // Замысел, под который не нашлось ни одного юнита, завтра выбирается заново: о нём не рассказываем,
-        // пока его не помнят приказы.
-        if (fresh && planner.current(world, player) != null) {
+        // Ещё один замысел — только из войск, что свободны уже сейчас: ждать постройки может лишь один,
+        // иначе державы распыляли бы и войска, и производство.
+        for (int count = running.length; count < weights.maxCampaigns(); count++) {
+            Campaign campaign = planner.another(world, player, running);
+            if (campaign == null) {
+                break;
+            }
+            recruiter.recruit(world, campaign);
+            if (Forces.power(world, player, campaign.targetTile()) * 100 < campaign.need() * weights.launchPercent()) {
+                recruiter.release(world, campaign);
+                break;
+            }
             trace.planned(campaign);
+            running = java.util.Arrays.copyOf(running, running.length + 1);
+            running[running.length - 1] = campaign;
         }
-        return recruiter.demand(world, campaign);
+        return demand;
     }
 
     /** Войска замысла делают ход: сначала перевозка, потом сухопутная группа; потом свободный флот. */
     public void command(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                         RandomGenerator random, MilitaryTrace trace) {
+        // Авиация, сухопутные стрелки и ракеты бьют до штурма, корабли — когда все уже отходили.
+        Barrage.fly(world, player, random, trace);
+        Barrage.fire(world, player, false, random, trace);
         commandCampaign(world, player, pathfinder, scratch, random, trace);
         fleet.command(world, player, pathfinder, scratch, random, trace);
+        Garrison.reinforce(world, player, weights.occupationGarrison(), pathfinder, scratch);
+        Barrage.fire(world, player, true, random, trace);
     }
 
     private void commandCampaign(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                  RandomGenerator random, MilitaryTrace trace) {
-        Campaign campaign = planner.current(world, player);
-        if (campaign == null || !alive(world, campaign)) {
-            return;
-        }
-        if (campaign.overseas()) {
-            sea.command(world, campaign, pathfinder, scratch, random, trace);
-            // Морская пехота могла взять город с борта: тогда сухопутной группе делать нечего.
-            if (world.cityOwner(campaign.city()) == player) {
-                return;
+        for (Campaign campaign : planner.running(world, player)) {
+            if (!alive(world, campaign)) {
+                continue;
             }
+            if (campaign.overseas()) {
+                sea.command(world, campaign, pathfinder, scratch, random, trace);
+                // Морская пехота могла взять город с борта: тогда сухопутной группе делать нечего.
+                if (Forces.done(world, campaign)) {
+                    continue;
+                }
+            }
+            land.command(world, campaign, pathfinder, scratch, random, trace);
         }
-        land.command(world, campaign, pathfinder, scratch, random, trace);
     }
 
     /** Стоит ли продолжать: цель — всё ещё чужой город, путь к ней есть, выступившей группе хватает сил. */
     private boolean alive(World world, Campaign campaign) {
         int player = campaign.player();
-        if (campaign.city() == World.NONE || campaign.muster() == World.NONE
-                || world.cityOwner(campaign.city()) == player) {
+        if (campaign.muster() == World.NONE || Forces.done(world, campaign)) {
             return false;
         }
         boolean launched = false;
@@ -172,11 +210,18 @@ public final class MilitaryAi {
                     && (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
                     || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile()));
         }
-        long power = Forces.power(world, player, campaign.targetTile());
-        if (launched) {
-            return power * 100 >= campaign.need() * weights.abortPercent();
+        // Город достался тому, на кого не напасть: союзнику по сценарию или уже выбывшему.
+        int owner = world.cityOwner(Forces.target(world, campaign));
+        if (!DiplomacyRules.atWar(world, player, owner)
+                && DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK) {
+            return false;
         }
-        // Группа набрана целиком, а сил не хватает: цель окрепла, пока собирались, — искать другую.
+        long power = Forces.power(world, player, campaign.targetTile());
+        if (launched && power * 100 < campaign.need() * weights.abortPercent()) {
+            return false;
+        }
+        // Группа набрана целиком, а сил не хватает: цель окрепла, пока собирались или шли, и подмоге встать
+        // некуда — искать другую. Выступившая иначе стояла бы у стен без конца.
         int members = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             members += Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile()) ? 1 : 0;

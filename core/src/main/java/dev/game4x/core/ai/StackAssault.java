@@ -157,8 +157,14 @@ public final class StackAssault implements Commander {
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
         for (int guard = world.unitSlots(); guard > 0; guard--) {
-            if (world.cityOwner(campaign.city()) == player) {
+            if (Forces.done(world, campaign)) {
                 trace.captured(campaign);
+                // Группа входит во взятый город: гарнизон усмиряет сопротивление и не даёт городу уйти обратно.
+                for (int unit = 0; unit < world.unitSlots(); unit++) {
+                    if (marching(world, player, unit, target) && grid.distance(world.unitTile(unit), target) == 1) {
+                        UnitRules.move(world, unit, target);
+                    }
+                }
                 Forces.release(world, player, target);
                 return;
             }
@@ -179,10 +185,20 @@ public final class StackAssault implements Commander {
             long stack = 0;
             int best = World.NONE;
             double bestChance = -1;
+            // Вся ли группа у стен и цела ли: тогда ждать ей нечего — ни отставших, ни выздоровления.
+            boolean settled = true;
+            int near = 0;
             for (int unit = 0; unit < world.unitSlots(); unit++) {
-                if (!marching(world, player, unit, target) || grid.distance(world.unitTile(unit), target) != 1) {
+                if (!marching(world, player, unit, target)) {
                     continue;
                 }
+                if (grid.distance(world.unitTile(unit), target) != 1) {
+                    settled = false;
+                    continue;
+                }
+                near++;
+                // Без очков хода юнит только что подошёл: его шанс ещё не известен.
+                settled &= world.unitHitPoints(unit) >= world.unitMaxHitPoints(unit) && world.unitMoves(unit) > 0;
                 UnitDef def = world.unitDef(unit);
                 stack += Forces.attacker(def) ? CombatRules.attackPower(world, unit) : 0;
                 double chance = CombatRules.winChance(world, unit, target);
@@ -197,6 +213,14 @@ public final class StackAssault implements Commander {
             boolean ahead = stack * 100 >= (long) CombatRules.defensePower(world, target) * weights.siegePercent();
             if (best == World.NONE || bestChance * 1000 < weights.attackPermille()
                     && !(ahead && bestChance * 1000 >= weights.wearPermille())) {
+                // Оценка сил обещала успех, а у стен ни у кого нет шанса даже измотать защитников: целая группа
+                // в сборе лучше не станет — осаду снять, а не стоять без конца. Пока по городу бьют свои стрелки,
+                // защитники слабеют: тогда группа ждёт.
+                if (settled && near > 0 && bestChance * 1000 < weights.wearPermille()
+                        && !Barrage.supports(world, player, target)) {
+                    trace.abandoned(campaign);
+                    Forces.release(world, player, target);
+                }
                 return;
             }
             strike(world, campaign, best, false, random, trace);
@@ -211,7 +235,7 @@ public final class StackAssault implements Commander {
                        MilitaryTrace trace) {
         int target = campaign.targetTile();
         CombatRules.Rounds rounds = new CombatRules.Rounds();
-        CombatRules.attack(world, unit, target, random, rounds);
+        Forces.fight(world, unit, target, random, rounds, trace);
         boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
         trace.attacked(campaign, unit, target, fromShip, won);
         if (world.unitExists(unit)) {

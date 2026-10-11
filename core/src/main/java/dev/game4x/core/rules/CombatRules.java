@@ -178,10 +178,13 @@ public final class CombatRules {
             }
         }
         world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+        // Защитников на клетке не было, а пленные уже свои: чужой город под ними взят. Спрашивать
+        // UnitRules.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
+        int city = world.cityAt(tile);
+        if (city != World.NONE && world.cityOwner(city) != owner) {
+            CityRules.capture(world, city, owner);
+        }
         if (UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
-            if (UnitRules.canCapture(world, unit, tile)) {
-                CityRules.capture(world, world.cityAt(tile), owner);
-            }
             TransportRules.relocate(world, unit, tile);
             BarbarianRules.disperse(world, unit);
             WorkRules.overrun(world, unit);
@@ -250,6 +253,25 @@ public final class CombatRules {
         return percent;
     }
 
+    /**
+     * Шанс свежего юнита такого типа победить того, кто ответит ему на клетке, — где бы тот юнит ни стоял
+     * (река не в счёт). Для оценок ИИ: суммы сил обещают успех и там, где каждый бой по отдельности безнадёжен.
+     *
+     * @return вероятность от 0 до 1; единица, если защищаться на клетке некому
+     */
+    public static double odds(World world, UnitDef type, int tile) {
+        double worst = 1;
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (TransportRules.atSea(world, unit)) {
+                continue;
+            }
+            worst = Math.min(worst, CombatCalculator.attackerWinProbability(new CombatContext(type, type.hitPoints(),
+                    0, world.unitDef(unit), world.unitHitPoints(unit),
+                    defenseBonusPercent(world, tile, tile, unit))));
+        }
+        return worst;
+    }
+
     /** Грубая сила юнита в нападении: здоровье на атаку. Для оценок, не для боя. */
     public static int attackPower(World world, int unit) {
         return world.unitHitPoints(unit) * world.unitDef(unit).attack();
@@ -300,7 +322,7 @@ public final class CombatRules {
      *
      * @return поднялся ли
      */
-    private static boolean promote(World world, int unit, RandomGenerator random) {
+    static boolean promote(World world, int unit, RandomGenerator random) {
         GameRules rules = world.rules();
         int level = world.unitLevel(unit);
         if (level + 1 >= rules.experience().size() || world.unitOwner(unit) == world.barbarianPlayer()) {

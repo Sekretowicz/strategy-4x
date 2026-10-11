@@ -85,7 +85,8 @@ public final class UnitRules {
     }
 
     /**
-     * Может ли юнит вообще стоять на клетке, без оглядки на расстояние и очки движения.
+     * Может ли юнит вообще стоять на клетке, без оглядки на расстояние и очки движения. Самолёт — только
+     * на базе или на своём авианосце ({@link AirRules#canLand}).
      * Корабль может зайти в свой город на берегу. Чужой город без юнитов открыт для того, кто
      * способен его занять, см. {@link #canCapture}. Сухопутный может встать на воду, где его возьмёт
      * на борт свой корабль ({@link TransportRules#transportFor}).
@@ -97,13 +98,15 @@ public final class UnitRules {
         if (city != World.NONE && world.cityOwner(city) != owner && !canCapture(world, unit, tile)) {
             return Move.FOREIGN;
         }
-        if (!world.unitAir(unit)) {
-            boolean sea = world.unitSea(unit);
-            boolean ownCity = city != World.NONE && world.cityOwner(city) == owner;
-            boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
-            if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
-                return Move.TERRAIN;
-            }
+        if (world.unitAir(unit)) {
+            // Самолёт стоит только на базе (свой город, аэродром) или на своём авианосце (AirRules).
+            return AirRules.canLand(world, unit, tile) ? Move.OK : Move.TERRAIN;
+        }
+        boolean sea = world.unitSea(unit);
+        boolean ownCity = city != World.NONE && world.cityOwner(city) == owner;
+        boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
+        if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
+            return Move.TERRAIN;
         }
         int other = world.firstUnitAt(tile);
         if (other != World.NONE && world.unitOwner(other) != owner) {

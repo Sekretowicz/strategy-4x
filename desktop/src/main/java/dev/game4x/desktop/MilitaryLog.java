@@ -72,6 +72,23 @@ final class MilitaryLog implements MilitaryTrace {
     }
 
     @Override
+    public void bombarded(int player, int type, int tile, int hits, int kills) {
+        var civ = world.playerCiv(player);
+        System.out.printf("turn %d: %s %s bombards %s: %d hits, %d killed%n", world.turn(), civ == null
+                ? "player " + player : civ.id(), world.unitTypes().get(type).id(), at(tile), hits, kills);
+    }
+
+    @Override
+    public void bombed(int player, int type, int tile, int stopped, boolean shotDown, boolean interceptorLost,
+                       int hits, int kills) {
+        var civ = world.playerCiv(player);
+        System.out.printf("turn %d: %s %s bombs %s: %s%s, %d hits, %d killed%n", world.turn(), civ == null
+                ? "player " + player : civ.id(), world.unitTypes().get(type).id(), at(tile),
+                new String[] {"got through", "intercepted", "stopped by a battery", "shot down by flak"}[stopped],
+                shotDown ? " and lost" : interceptorLost ? ", interceptor downed" : "", hits, kills);
+    }
+
+    @Override
     public void captured(Campaign campaign) {
         System.out.printf("%s captures %s%n", who(campaign), world.cityName(campaign.city()));
     }

@@ -16,6 +16,7 @@ import dev.game4x.core.rules.DealRules;
 import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.VictoryRules;
@@ -336,16 +337,23 @@ public final class MapSnapshot {
         this.cityLuxury = new int[cities];
         this.cityMood = new short[cities * 8];
         this.cityResources = new byte[cities * map.resourceTypes().size()];
-        this.cityCauses = new short[cities * 3];
+        this.cityCauses = new short[cities * 7];
         for (int city = 0; city < cities; city++) {
             for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
                 cityResources[city * map.resourceTypes().size() + resource] =
                         (byte) TradeRules.sources(world, city, resource);
             }
             int causes = MoodRules.causes(world, city);
-            cityCauses[city * 3] = (short) (causes & 0xFFFF);
-            cityCauses[city * 3 + 1] = (short) (causes >>> 16);
-            cityCauses[city * 3 + 2] = (short) world.cityGovernor(city);
+            cityCauses[city * 7] = (short) (causes & 0xFFFF);
+            cityCauses[city * 7 + 1] = (short) (causes >>> 16);
+            cityCauses[city * 7 + 2] = (short) world.cityGovernor(city);
+            cityCauses[city * 7 + 3] = (short) world.cityResisters(city);
+            cityCauses[city * 7 + 4] = (short) world.cityResistNation(city);
+            // Войной с родиной недовольны те из чужих, кто иначе был бы доволен: рождённые довольными.
+            int bornContent = Math.max(0, CityRules.workingCitizens(world, city) - (causes & 0xFFFF) - (causes >>> 16));
+            cityCauses[city * 7 + 5] = (short) Math.min(bornContent, OccupationRules.aggrieved(world, city));
+            cityCauses[city * 7 + 6] = (short) Math.min(1000,
+                    OccupationRules.flipRisk(world, city) / (OccupationRules.CHANCE_SCALE / 1000));
         }
         this.governments = world == null ? List.of() : world.rules().governments();
         this.playerGovernment = new byte[playerCount * 2];
@@ -822,6 +830,10 @@ public final class MapSnapshot {
         int happy = cityHappy(city);
         int content = cityContent(city);
         int unhappy = cityUnhappy(city);
+        // Сопротивляющиеся — последние в ряду, и держава у них одна.
+        if (citizen >= happy + content + unhappy + cityEntertainers(city) && cityCauses[city * 7 + 4] >= 0) {
+            return cityCauses[city * 7 + 4];
+        }
         // Место жителя в очереди от самого мрачного лица.
         int rank = citizen < happy ? unhappy + content + citizen
                 : citizen < happy + content ? unhappy + citizen - happy
@@ -877,17 +889,32 @@ public final class MapSnapshot {
 
     /** Сколько жителей города недовольны теснотой — до того, как их успокоили. */
     public int cityCrowded(int city) {
-        return cityCauses[city * 3];
+        return cityCauses[city * 7];
     }
 
     /** Сколько жителей города недовольны принудительным трудом — до того, как их успокоили. */
     public int cityResentful(int city) {
-        return cityCauses[city * 3 + 1];
+        return cityCauses[city * 7 + 1];
     }
 
     /** Поручения наместнику города: биты {@code CityGovernor}. */
     public int cityGovernor(int city) {
-        return cityCauses[city * 3 + 2];
+        return cityCauses[city * 7 + 2];
+    }
+
+    /** Сколько жителей города сопротивляется новому владельцу: они не работают, в ряду лиц идут последними. */
+    public int cityResisters(int city) {
+        return cityCauses[city * 7 + 3];
+    }
+
+    /** Сколько жителей города недовольны тем, что владелец воюет с их родиной, — до того, как их успокоили. */
+    public int cityAggrieved(int city) {
+        return cityCauses[city * 7 + 5];
+    }
+
+    /** Шанс в тысячных, что город в этот ход уйдёт к сопернику, при нынешнем гарнизоне. */
+    public int cityFlipRisk(int city) {
+        return cityCauses[city * 7 + 6];
     }
 
     /** Формы правления партии. */

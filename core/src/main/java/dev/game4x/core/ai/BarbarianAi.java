@@ -45,6 +45,14 @@ public final class BarbarianAi {
      */
     public static void playTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 RandomGenerator random) {
+        playTurn(world, pathfinder, scratch, random, MilitaryTrace.NONE);
+    }
+
+    /**
+     * То же, но о боях варваров узнаёт трасса ({@link MilitaryTrace#battle}).
+     */
+    public static void playTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                RandomGenerator random, MilitaryTrace trace) {
         if (!world.rules().barbarians().active()) {
             return;
         }
@@ -57,9 +65,9 @@ public final class BarbarianAi {
                 continue;
             }
             if (world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)) {
-                cruise(world, unit, pathfinder, scratch, random);
+                cruise(world, unit, pathfinder, scratch, random, trace);
             } else if (world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
-                raid(world, unit, pathfinder, scratch, random);
+                raid(world, unit, pathfinder, scratch, random, trace);
             }
         }
     }
@@ -70,7 +78,7 @@ public final class BarbarianAi {
      * ближайший не по зубам) — плывёт куда придётся. К лагерю не привязан, приказа у него нет.
      */
     private static void cruise(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
-                               RandomGenerator random) {
+                               RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
@@ -88,7 +96,7 @@ public final class BarbarianAi {
                 }
             }
             if (chance >= ATTACK_CHANCE) {
-                CombatRules.attack(world, unit, prey, random);
+                Forces.fight(world, unit, prey, random, new CombatRules.Rounds(), trace);
                 continue;
             }
             // Ближайший корабль игрока на воде; стоящий вплотную уже оценён и оказался не по зубам.
@@ -168,7 +176,7 @@ public final class BarbarianAi {
 
     /** Юнит в набеге действует, пока есть чем ходить: грабит, нападает, идёт к цели, разоряет. */
     private static void raid(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
-                             RandomGenerator random) {
+                             RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
@@ -195,7 +203,7 @@ public final class BarbarianAi {
                 }
             }
             if (prey != GridTopology.NO_TILE && ((flags & RECKLESS) != 0 || chance >= ATTACK_CHANCE)) {
-                CombatRules.attack(world, unit, prey, random);
+                Forces.fight(world, unit, prey, random, new CombatRules.Rounds(), trace);
                 // Нападение снимает приказ: набег продолжается.
                 if (world.unitExists(unit)) {
                     world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);

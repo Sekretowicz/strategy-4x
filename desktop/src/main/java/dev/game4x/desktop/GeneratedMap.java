@@ -51,6 +51,7 @@ final class GeneratedMap {
     private final List<String> eraPediaKeys;
     private final Map<String, List<String>> techBuildings;
     private final Map<String, Integer> civCultures;
+    private final Map<String, String[]> civWords;
     private final List<BuildingDef> buildings;
     private final Map<String, String> buildingPediaKeys;
 
@@ -77,6 +78,7 @@ final class GeneratedMap {
         this.eraPediaKeys = rules.map(Civ3Scenario::eraPediaKeys).orElse(List.of());
         this.techBuildings = rules.map(Civ3Scenario::techBuildings).orElse(Map.of());
         this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
+        this.civWords = rules.map(Civ3Scenario::civWords).orElse(Map.of());
         // Без Civ3 построек нет: брать их описания пока больше неоткуда.
         this.buildings = rules.map(Civ3Buildings::defs).orElse(List.of());
         this.buildingPediaKeys = rules.map(Civ3Buildings::pediaKeys).orElse(Map.of());
@@ -118,6 +120,10 @@ final class GeneratedMap {
     }
 
     /** Культурная группа цивилизации по её id. */
+    Map<String, String[]> civWords() {
+        return civWords;
+    }
+
     Map<String, Integer> civCultures() {
         return civCultures;
     }

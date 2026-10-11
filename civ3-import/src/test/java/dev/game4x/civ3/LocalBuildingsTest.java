@@ -3,6 +3,7 @@ package dev.game4x.civ3;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.MoodParams;
+import dev.game4x.core.data.OccupationParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.effect.TagQuery;
@@ -93,7 +94,11 @@ class LocalBuildingsTest {
         List<BuildingDef> buildings = Civ3Buildings.defs(rules);
 
         // Двое довольных на среднем уровне сложности, двое полицейских при деспотии, лицо с развлекателя.
-        assertThat(Civ3Scenario.gameRules(rules).mood()).isEqualTo(new MoodParams(2, 2, 1, 6, 20, 20, 2));
+        // Захваченные города: шесть ступеней отношения к чужой культуре из секции CULT, юнит усмиряет одного.
+        OccupationParams occupation = new OccupationParams(new int[] {300, 200, 100, 75, 50, 33},
+                new int[] {40, 50, 60, 70, 80, 90}, new int[] {30, 40, 50, 60, 70, 80}, 1, true, 2000, 4);
+        assertThat(Civ3Scenario.gameRules(rules).mood())
+                .isEqualTo(new MoodParams(2, 2, 1, 6, 20, 20, 2).withOccupation(occupation));
         assertThat(find(buildings, "harbor").tags()).contains(BuildingDef.TAG_WATER_TRADE);
         assertThat(find(buildings, "airport").tags()).contains(BuildingDef.TAG_AIR_TRADE);
         // Формы правления: с деспотии начинают, анархию пережидают, республика платит золотом.

@@ -1,5 +1,6 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
@@ -186,6 +187,31 @@ public final class World {
     private final byte[] playerGovernor;
     /** Сколько ходов город ещё помнит принудительный труд. */
     private short[] cityResentment = new short[16];
+    /**
+     * Сопротивление в захваченном городе одним числом: младшие 8 бит — сколько жителей сопротивляется,
+     * следующие 8 — их держава плюс один (ноль — никакая), бит 16 — город взят в этом ходу и жители ещё
+     * не решили, сопротивляться ли.
+     */
+    private int[] cityUnrest = new int[16];
+    /** Последняя смена владельца силой: добыча плюс один; ноль — города не брали или он перешёл сам. */
+    private int[] cityLoot = new int[16];
+    /** У кого город взят силой; смысл имеет, пока {@code cityLoot} не ноль. */
+    private byte[] cityTakenFrom = new byte[16];
+    /** Руины: разрушенные города по порядку разрушения — клетка, жертва, разрушитель, добыча, ход, как именно. */
+    private int ruinCount;
+    private int[] ruinTile = new int[4];
+    private int[] ruinVictim = new int[4];
+    private int[] ruinBy = new int[4];
+    private int[] ruinLoot = new int[4];
+    private int[] ruinTurn = new int[4];
+    private byte[] ruinKind = new byte[4];
+    private String[] ruinName = new String[4];
+    /** Город разрушен при взятии: он был в одного жителя. */
+    public static final int RUIN_DESTROYED = 0;
+    /** Город снесён тем, кто его взял, по своему решению. */
+    public static final int RUIN_RAZED = 1;
+    /** Город пропал вместе со своей державой или оставлен владельцем. */
+    public static final int RUIN_FALLEN = 2;
     /** Кто основал город и на каком ходу: при захвате не меняются. */
     private byte[] cityFounder = new byte[16];
     private int[] cityFoundedTurn = new int[16];
@@ -1320,6 +1346,123 @@ public final class World {
         cityResentment[city] = (short) Math.min(Short.MAX_VALUE, Math.max(0, turns));
     }
 
+    /** Сколько жителей города сопротивляется новому владельцу: они не работают и не едят. */
+    public int cityResisters(int city) {
+        return cityUnrest[city] & 0xFF;
+    }
+
+    /** Держава сопротивляющихся жителей (прежний владелец города); {@link #NONE} — сопротивления нет и не ждут. */
+    public int cityResistNation(int city) {
+        return (cityUnrest[city] >>> 8 & 0xFF) - 1;
+    }
+
+    /** Нынешнему владельцу город достался силой, а не перешёл сам и не основан им. */
+    public boolean cityConquered(int city) {
+        return cityLoot[city] > 0;
+    }
+
+    /** Сколько золота взял из казны прежнего владельца тот, кто захватил город; ноль — города не брали. */
+    public int cityLoot(int city) {
+        return Math.max(0, cityLoot[city] - 1);
+    }
+
+    /** У кого нынешний владелец отнял город; {@link #NONE} — город не взят силой. */
+    public int cityTakenFrom(int city) {
+        return cityLoot[city] > 0 ? cityTakenFrom[city] : NONE;
+    }
+
+    /**
+     * Записывает, как город достался владельцу.
+     *
+     * @param loot добыча захватившего; {@link #NONE} — город перешёл сам, без боя
+     * @param from у кого город взят
+     */
+    public void setCityLoot(int city, int loot, int from) {
+        cityLoot[city] = loot < 0 ? 0 : loot + 1;
+        cityTakenFrom[city] = (byte) from;
+    }
+
+    /**
+     * Запоминает разрушенный город: руины остаются в мире насовсем, по порядку разрушения.
+     *
+     * @param victim чей это был город (у кого его отняли, если разрушил захватчик)
+     * @param by     кто разрушил; {@link #NONE} — никто: город пропал с державой
+     * @param loot   сколько золота взял разрушитель из казны жертвы
+     * @param kind   {@link #RUIN_DESTROYED}, {@link #RUIN_RAZED} или {@link #RUIN_FALLEN}
+     */
+    public void addRuin(int tile, String name, int victim, int by, int loot, int kind) {
+        if (ruinCount == ruinTile.length) {
+            int size = ruinCount * 2;
+            ruinTile = Arrays.copyOf(ruinTile, size);
+            ruinVictim = Arrays.copyOf(ruinVictim, size);
+            ruinBy = Arrays.copyOf(ruinBy, size);
+            ruinLoot = Arrays.copyOf(ruinLoot, size);
+            ruinTurn = Arrays.copyOf(ruinTurn, size);
+            ruinKind = Arrays.copyOf(ruinKind, size);
+            ruinName = Arrays.copyOf(ruinName, size);
+        }
+        ruinTile[ruinCount] = tile;
+        ruinVictim[ruinCount] = victim;
+        ruinBy[ruinCount] = by;
+        ruinLoot[ruinCount] = loot;
+        ruinTurn[ruinCount] = turn();
+        ruinKind[ruinCount] = (byte) kind;
+        ruinName[ruinCount] = name;
+        ruinCount++;
+    }
+
+    /** Сколько городов разрушено за партию; номер руин постоянен. */
+    public int ruinCount() {
+        return ruinCount;
+    }
+
+    public int ruinTile(int ruin) {
+        return ruinTile[ruin];
+    }
+
+    public String ruinName(int ruin) {
+        return ruinName[ruin];
+    }
+
+    /** Чей это был город. */
+    public int ruinVictim(int ruin) {
+        return ruinVictim[ruin];
+    }
+
+    /** Кто его разрушил; {@link #NONE} — никто. */
+    public int ruinBy(int ruin) {
+        return ruinBy[ruin];
+    }
+
+    public int ruinLoot(int ruin) {
+        return ruinLoot[ruin];
+    }
+
+    public int ruinTurn(int ruin) {
+        return ruinTurn[ruin];
+    }
+
+    public int ruinKind(int ruin) {
+        return ruinKind[ruin];
+    }
+
+    /** Город взят в этом ходу: кто из жителей станет сопротивляться, решится в конце хода. */
+    public boolean cityUnsettled(int city) {
+        return (cityUnrest[city] & 1 << 16) != 0;
+    }
+
+    /**
+     * Записывает сопротивление в городе.
+     *
+     * @param nation    держава сопротивляющихся; {@link #NONE} — никакая
+     * @param resisters сколько жителей сопротивляется: не больше жителей этой державы в городе
+     * @param unsettled город только что взят, и сопротивление ещё не определено
+     */
+    public void setCityResistance(int city, int nation, int resisters, boolean unsettled) {
+        int most = nation == NONE ? 0 : Math.min(0xFF, cityNationals(city, nation));
+        cityUnrest[city] = Math.max(0, Math.min(most, resisters)) | (nation + 1) << 8 | (unsettled ? 1 << 16 : 0);
+    }
+
     /** Игрок, основавший город: захват его не меняет. */
     public int cityFounder(int city) {
         return cityFounder[city];
@@ -1651,9 +1794,20 @@ public final class World {
 
     /** Переставляет юнита на клетку, не трогая его очков движения. */
     public void setUnitTile(int unit, int tile) {
+        int from = unitTile[unit];
         unlink(unit);
         link(unit, tile);
+        if (from != tile) {
+            events.unitMoved(unit, from, tile);
+        }
     }
+
+    /** Кому мир сообщает о событиях ({@link WorldEvents}); по умолчанию — никому. */
+    public void setEvents(WorldEvents events) {
+        this.events = events == null ? WorldEvents.NONE : events;
+    }
+
+    private WorldEvents events = WorldEvents.NONE;
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
@@ -1751,6 +1905,9 @@ public final class World {
             cityConstruction = Arrays.copyOf(cityConstruction, size);
             cityGovernor = Arrays.copyOf(cityGovernor, size);
             cityResentment = Arrays.copyOf(cityResentment, size);
+            cityUnrest = Arrays.copyOf(cityUnrest, size);
+            cityLoot = Arrays.copyOf(cityLoot, size);
+            cityTakenFrom = Arrays.copyOf(cityTakenFrom, size);
             cityFounder = Arrays.copyOf(cityFounder, size);
             cityFoundedTurn = Arrays.copyOf(cityFoundedTurn, size);
             cityPastCulture = Arrays.copyOf(cityPastCulture, size * (playerCount + 1));
@@ -1769,6 +1926,8 @@ public final class World {
         cityBuild[city] = (short) NONE;
         cityGovernor[city] = playerGovernor[owner];
         cityResentment[city] = 0;
+        cityUnrest[city] = 0;
+        cityLoot[city] = 0;
         cityFounder[city] = (byte) owner;
         cityFoundedTurn[city] = turn();
         tradeStale = true;
@@ -1812,6 +1971,9 @@ public final class World {
             cityConstruction[city] = cityConstruction[last];
             cityGovernor[city] = cityGovernor[last];
             cityResentment[city] = cityResentment[last];
+            cityUnrest[city] = cityUnrest[last];
+            cityLoot[city] = cityLoot[last];
+            cityTakenFrom[city] = cityTakenFrom[last];
             cityFounder[city] = cityFounder[last];
             cityFoundedTurn[city] = cityFoundedTurn[last];
             System.arraycopy(cityPastCulture, last * owners, cityPastCulture, city * owners, owners);
@@ -1838,6 +2000,8 @@ public final class World {
         cityName[last] = null;
         cityFoodStock[last] = 0;
         cityShieldStock[last] = 0;
+        cityUnrest[last] = 0;
+        cityLoot[last] = 0;
         cityCulture[last] = 0;
         Arrays.fill(cityPastCulture, last * owners, (last + 1) * owners, 0);
         Arrays.fill(cityNationals, last * owners, (last + 1) * owners, (short) 0);
@@ -1903,9 +2067,15 @@ public final class World {
         int row = city * owners;
         int owner = cityOwner[city];
         int from = owner;
-        for (int player = 0; player < owners; player++) {
-            if (player != owner && cityNationals[row + player] > (from == owner ? 0 : cityNationals[row + from])) {
-                from = player;
+        if (cityResisters(city) > 0) {
+            // Сопротивляющиеся убывают первыми.
+            from = cityResistNation(city);
+            cityUnrest[city]--;
+        } else {
+            for (int player = 0; player < owners; player++) {
+                if (player != owner && cityNationals[row + player] > (from == owner ? 0 : cityNationals[row + from])) {
+                    from = player;
+                }
             }
         }
         cityNationals[row + from]--;
@@ -1917,6 +2087,15 @@ public final class World {
     public void addCitizens(int city, int nation, int count) {
         cityNationals[city * (playerCount + 1) + nation] += (short) count;
         cityPopulation[city] += (short) count;
+    }
+
+    /** Чужой житель города становится своим: национальность меняется на державу владельца. */
+    public void assimilate(int city, int nation) {
+        int row = city * (playerCount + 1);
+        if (nation != cityOwner[city] && cityNationals[row + nation] > 0) {
+            cityNationals[row + nation]--;
+            cityNationals[row + cityOwner[city]]++;
+        }
     }
 
     /** Сколько жителей города родом из державы игрока. */

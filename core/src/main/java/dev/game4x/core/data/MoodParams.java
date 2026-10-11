@@ -16,9 +16,24 @@ package dev.game4x.core.data;
  *                          довольный в нём недоволен
  * @param hurryGold         сколько золота стоит недостающий щит, когда производство ускоряют за
  *                          деньги; с пустым ящиком щитов — вдвое больше. Ноль — за деньги не ускоряют
+ * @param occupation        захваченные города и чужие жители; {@link OccupationParams#NONE} — захват
+ *                          без последствий
  */
 public record MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
-                         int hurryShields, int resentmentTurns, int hurryGold) {
+                         int hurryShields, int resentmentTurns, int hurryGold, OccupationParams occupation) {
+
+    /** Настроение без последствий захвата. */
+    public MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
+                      int hurryShields, int resentmentTurns, int hurryGold) {
+        this(contentCitizens, militaryPolice, entertainerLuxury, celebrationSize, hurryShields, resentmentTurns,
+                hurryGold, OccupationParams.NONE);
+    }
+
+    /** То же настроение с другими числами о захваченных городах. */
+    public MoodParams withOccupation(OccupationParams params) {
+        return new MoodParams(contentCitizens, militaryPolice, entertainerLuxury, celebrationSize, hurryShields,
+                resentmentTurns, hurryGold, params);
+    }
 
     /** Настроение с принудительным трудом, без ускорения за золото. */
     public MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
@@ -35,6 +50,7 @@ public record MoodParams(int contentCitizens, int militaryPolice, int entertaine
     }
 
     public MoodParams {
+        occupation = occupation == null ? OccupationParams.NONE : occupation;
         if (hurryShields < 0 || resentmentTurns < 0 || hurryGold < 0) {
             throw new IllegalArgumentException("Hurry numbers must not be negative");
         }

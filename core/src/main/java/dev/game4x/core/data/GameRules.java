@@ -91,8 +91,20 @@ public record GameRules(
         int anarchyTurns,
         DiplomacyParams diplomacy,
         int railroadBonus,
-        VictoryParams victory
+        VictoryParams victory,
+        BombardParams bombard
 ) {
+    /** Те же правила с другими числами обстрела. */
+    public GameRules withBombard(BombardParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, params);
+    }
+
     /** Правила без дипломатии. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -110,7 +122,7 @@ public record GameRules(
                 metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
                 maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
                 borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, barbarians, mood,
-                governments, anarchyTurns, DiplomacyParams.NONE, 0, VictoryParams.NONE);
+                governments, anarchyTurns, DiplomacyParams.NONE, 0, VictoryParams.NONE, BombardParams.NONE);
     }
 
     /** Те же правила с другими числами о дипломатии. */
@@ -121,7 +133,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, params, railroadBonus, victory);
+                barbarians, mood, governments, anarchyTurns, params, railroadBonus, victory, bombard);
     }
 
     /** Правила без варваров. */
@@ -160,7 +172,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, diplomacy, bonus, params);
+                barbarians, mood, governments, anarchyTurns, diplomacy, bonus, params, bombard);
     }
 
     /** Те же правила с другими числами о варварах. */
@@ -171,7 +183,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory);
+                params, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard);
     }
 
     /** Те же правила с формами правления. */
@@ -182,7 +194,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, list, anarchy, diplomacy, railroadBonus, victory);
+                barbarians, mood, list, anarchy, diplomacy, railroadBonus, victory, bombard);
     }
 
     /** Те же правила с другими числами о настроении жителей. */
@@ -193,7 +205,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, params, governments, anarchyTurns, diplomacy, railroadBonus, victory);
+                barbarians, params, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -221,7 +233,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
-                mood, governments, anarchyTurns, diplomacy, railroadBonus, victory);
+                mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -301,6 +313,7 @@ public record GameRules(
     }
 
     public GameRules {
+        bombard = bombard == null ? BombardParams.NONE : bombard;
         experience = List.copyOf(experience);
         jobs = List.copyOf(jobs);
         barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;

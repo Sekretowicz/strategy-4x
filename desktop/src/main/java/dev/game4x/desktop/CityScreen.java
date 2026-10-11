@@ -219,7 +219,8 @@ final class CityScreen implements Disposable {
     /** Житель, над чьей головой стоит курсор: номер в ряду лиц или -1. */
     private int citizenHover = -1;
     private final GlyphLayout hintLayout = new GlyphLayout();
-    private static final String[] MOOD_NAMES = {"Happy citizen", "Content citizen", "Unhappy citizen", "Entertainer"};
+    private static final String[] MOOD_NAMES = {"Happy citizen", "Content citizen", "Unhappy citizen", "Entertainer",
+            "Resisting citizen"};
     private final Optional<Texture> close;
     private final Optional<Texture> button;
     private final Optional<Texture> queueBox;
@@ -513,7 +514,8 @@ final class CityScreen implements Disposable {
 
     /** Номер подписи настроения: счастлив, доволен, недоволен, развлекатель. */
     private static int moodName(int mood) {
-        return mood == CitizenHeads.HAPPY ? 0 : mood == CitizenHeads.CONTENT ? 1 : mood == CitizenHeads.UNHAPPY ? 2 : 3;
+        return mood == CitizenHeads.HAPPY ? 0 : mood == CitizenHeads.CONTENT ? 1 : mood == CitizenHeads.UNHAPPY ? 2
+                : mood == CitizenHeads.RESISTER ? 4 : 3;
     }
 
     /** Житель города, по чьей голове пришёлся щелчок: номер слева направо или -1. */

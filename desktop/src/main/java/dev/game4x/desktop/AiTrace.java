@@ -92,6 +92,7 @@ public final class AiTrace {
             }
             long planned = System.nanoTime();
             UnitRules.endTurn(world, pathfinder, scratch);
+            dev.game4x.core.rules.OccupationRules.endTurn(world, combat);
             long ended = System.nanoTime();
             aiNanos += planned - started;
             endNanos += ended - planned;

@@ -27,6 +27,8 @@ public record CivDef(String id, String name, String adjective, String leader, Se
 
     /** Воинственные: юниты вдвое чаще поднимаются в опыте. */
     public static final String MILITARISTIC = "militaristic";
+    /** Экспансионисты вдвое быстрее делают чужих жителей своими ({@code OccupationRules}). */
+    public static final String EXPANSIONIST = "expansionist";
     /** Религиозные быстрее переживают революцию. */
     public static final String RELIGIOUS = "religious";
     /** Трудолюбивые: рабочие работают в полтора раза быстрее. */

@@ -11,9 +11,28 @@ package dev.game4x.core.data;
  * @param militaryPolice скольких недовольных, самое большее, делают довольными войска в городе
  * @param start          с этой формы игрок начинает партию (деспотия)
  * @param transition     переходная форма (анархия): её не выбирают, в ней игрок пережидает революцию
+ * @param assimilation   шанс в процентах, что за ход один чужой житель города станет своим
+ * @param resistance     поправка в процентах к шансу сопротивления в городе, взятом у державы с формой
+ *                       правления под этим номером; короче списка форм — остальным ноль
  */
 public record GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
-                            boolean start, boolean transition) {
+                            boolean start, boolean transition, int assimilation, int[] resistance) {
+
+    /** Форма правления без ассимиляции и поправок к сопротивлению. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, 0, new int[0]);
+    }
+
+    @Override
+    public int[] resistance() {
+        return resistance.clone();
+    }
+
+    /** Поправка к шансу сопротивления в городе, взятом у державы с такой формой правления. */
+    public int resistanceVs(int government) {
+        return government >= 0 && government < resistance.length ? resistance[government] : 0;
+    }
 
     /** Способ ускорения производства. */
     public enum Hurry {
@@ -31,6 +50,10 @@ public record GovernmentDef(String id, String name, String requiresTech, Hurry h
         }
         name = name == null || name.isBlank() ? id : name;
         hurry = hurry == null ? Hurry.NONE : hurry;
+        resistance = resistance == null ? new int[0] : resistance.clone();
+        if (assimilation < 0 || assimilation > 100) {
+            throw new IllegalArgumentException("GovernmentDef.assimilation must be a percent: " + id);
+        }
         if (militaryPolice < 0) {
             throw new IllegalArgumentException("GovernmentDef.militaryPolice must not be negative: " + id);
         }

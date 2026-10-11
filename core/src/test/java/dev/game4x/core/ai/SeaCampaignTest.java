@@ -93,7 +93,7 @@ class SeaCampaignTest {
     }
 
     @Test
-    void transportWithoutEscortStaysInPort() {
+    void withoutAnyEscortTheSeaCampaignIsNotEvenPlanned() {
         fixture.units = withoutWarships();
         World world = world();
         troops(world, ARCHER, 3, port);
@@ -101,7 +101,8 @@ class SeaCampaignTest {
         LandCampaignTest.Log log = new LandCampaignTest.Log();
         fixture.play(world, 12, new SplittableRandom(3), log);
 
-        assertThat(log.planned).isNotEmpty();
+        // Охраны нет и построить её нечем: поход, из которого конвой не выйдет, войска в порту не держит.
+        assertThat(log.planned).isEmpty();
         assertThat(log.sailed).isZero();
         assertThat(world.unitTile(caravel)).isEqualTo(port);
         assertThat(world.cityOwner(world.cityAt(target))).isEqualTo(1);

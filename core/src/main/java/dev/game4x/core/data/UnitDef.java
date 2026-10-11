@@ -14,6 +14,12 @@ import java.util.Set;
  * @param requiresTech   id технологии, без которой юнита не построить; {@code null} — не нужна
  * @param civs           id цивилизаций, которым юнит доступен; пусто — всем
  * @param capacity       сколько сухопутных юнитов корабль берёт на борт; 0 — не перевозит
+ * @param range          радиус действия авиации в клетках; 0 — не летает на задания
+ * @param rebase         на сколько клеток самолёт перелетает с базы на базу; 0 — не перелетает
+ * @param bombard        сила обстрела ({@code BombardRules}); 0 — не стреляет
+ * @param bombardRange   на сколько клеток бьёт обстрел; 0 при ненулевой силе — по клеткам не стреляет
+ * @param rateOfFire     сколько выстрелов в одном обстреле
+ * @param airDefense     сила ПВО: чем юнит стреляет по самолёту, бомбящему его клетку; 0 — не стреляет
  */
 public record UnitDef(
         String id,
@@ -28,8 +34,39 @@ public record UnitDef(
         int populationCost,
         String requiresTech,
         Set<String> civs,
-        int capacity
+        int capacity,
+        int range,
+        int rebase,
+        int bombard,
+        int bombardRange,
+        int rateOfFire,
+        int airDefense
 ) {
+    /** Юнит без ПВО. */
+    public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
+                   List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,
+                   Set<String> civs, int capacity, int range, int rebase, int bombard, int bombardRange,
+                   int rateOfFire) {
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, populationCost, requiresTech,
+                civs, capacity, range, rebase, bombard, bombardRange, rateOfFire, 0);
+    }
+
+    /** Юнит, который не обстреливает. */
+    public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
+                   List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,
+                   Set<String> civs, int capacity, int range, int rebase) {
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, populationCost, requiresTech,
+                civs, capacity, range, rebase, 0, 0, 0);
+    }
+
+    /** Юнит без авиационных чисел. */
+    public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
+                   List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,
+                   Set<String> civs, int capacity) {
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, populationCost, requiresTech,
+                civs, capacity, 0, 0);
+    }
+
     /** Метка короля: в режимах цареубийства держава, потерявшая королей, выбывает. */
     public static final String TAG_KING = "king";
     /** Корабль: ходит по воде. */
@@ -76,6 +113,12 @@ public record UnitDef(
         }
         if (capacity < 0) {
             throw new IllegalArgumentException("UnitDef.capacity must not be negative: " + id);
+        }
+        if (range < 0 || rebase < 0) {
+            throw new IllegalArgumentException("UnitDef.range and rebase must not be negative: " + id);
+        }
+        if (bombard < 0 || bombardRange < 0 || rateOfFire < 0 || airDefense < 0) {
+            throw new IllegalArgumentException("UnitDef bombard numbers must not be negative: " + id);
         }
     }
 }

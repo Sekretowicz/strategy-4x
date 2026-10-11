@@ -32,12 +32,16 @@ public final class MoodRules {
 
     /**
      * Настроение жителей города одним числом; части достаются через {@link #happy}, {@link #content},
-     * {@link #unhappy} и {@link #entertainers}, вместе они — все жители города.
+     * {@link #unhappy} и {@link #entertainers}, вместе они — все жители города, кроме сопротивляющихся
+     * ({@link World#cityResisters}). Довольный от рождения недоволен, пока город помнит принудительный труд
+     * ({@link #resentful}) или пока владелец воюет с его родиной ({@link OccupationRules#aggrieved}).
      */
     public static long mood(World world, int city) {
         MoodParams params = world.rules().mood();
-        int entertainers = Math.max(0, world.cityPopulation(city) - CityRules.workingCitizens(world, city));
-        int workers = world.cityPopulation(city) - entertainers;
+        // Сопротивляющиеся в настроении не участвуют: они не работают, и лица на них не действуют.
+        int citizens = CityRules.citizens(world, city);
+        int entertainers = Math.max(0, citizens - CityRules.workingCitizens(world, city));
+        int workers = citizens - entertainers;
         if (!params.active()) {
             return pack(0, workers, 0, entertainers);
         }
@@ -46,6 +50,9 @@ public final class MoodRules {
         int resentful = Math.min(content, resentful(world, city));
         content -= resentful;
         unhappy += resentful;
+        int aggrieved = Math.min(content, OccupationRules.aggrieved(world, city));
+        content -= aggrieved;
+        unhappy += aggrieved;
         int calmed = Math.min(unhappy, buildingFaces(world, city) + policeFaces(world, city));
         unhappy -= calmed;
         content += calmed;
@@ -106,7 +113,7 @@ public final class MoodRules {
         if (!params.active()) {
             return 0;
         }
-        int workers = Math.min(world.cityPopulation(city), CityRules.workingCitizens(world, city));
+        int workers = Math.min(CityRules.citizens(world, city), CityRules.workingCitizens(world, city));
         int content = Math.min(workers, params.contentCitizens());
         return workers - content | Math.min(content, resentful(world, city)) << 16;
     }

@@ -2,6 +2,7 @@ package dev.game4x.civ3;
 
 import dev.game4x.core.ai.UnitRole;
 import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.CivDef;
@@ -11,6 +12,7 @@ import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.MoodParams;
+import dev.game4x.core.data.OccupationParams;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
@@ -23,6 +25,9 @@ import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.rules.BombardRules;
+import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.Rivers;
@@ -67,14 +72,33 @@ import java.util.TreeSet;
  * @param techBuildings ключи цивилопедии построек и чудес, которые открывает технология, по её id:
  *                      экран науки рисует их значки в рамке технологии
  * @param buildingPediaKeys ключ записи цивилопедии по id постройки (например {@code BLDG_Granary})
+ * @param civWords      слова для сообщений советников по id цивилизации: {@code {народ во множественном
+ *                      числе («Romans»), титул правителя («Caesar»)}}
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
                            Map<String, Integer> civCultures, Map<String, int[]> techPositions,
                            Map<String, String> techPediaKeys, Map<String, String> unitPediaKeys,
                            Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys,
-                           List<String> eraPediaKeys) {
+                           List<String> eraPediaKeys, Map<String, String[]> civWords) {
 
+    /** Бит умений типа юнита (поле 132 PRTO): возит только авиацию. */
+    private static final int CARRIES_AIR = 1 << 8;
+    /** Биты тех же умений о ракетах и обстреле и метки, которые они дают: пары «номер бита, метка». */
+    private static final Object[] ABILITY_TAGS = {3, BombardRules.TAG_ONE_SHOT, 23, TransportRules.TAG_TACTICAL,
+            24, TransportRules.TAG_CARRIES_MISSILES, 27, BombardRules.TAG_LETHAL_LAND, 28, BombardRules.TAG_LETHAL_SEA,
+            21, AirRules.TAG_STEALTH};
+    /**
+     * Задания авиации — поле 176 PRTO: бит 0 — бомбёжка, 1 — разведка, 2 — перехват, 3 — перелёт, 4 — точная
+     * бомбёжка (в стандартных правилах истребитель 0x0F, бомбардировщик 0x09, вертолёт 0x0A).
+     */
+    private static final int MISSION_BOMBING = 0x01;
+    private static final int MISSION_INTERCEPT = 0x04;
+    /** Зашито в игру: сила ПВО юнита в формуле — десятая часть числа типа, стреляют не больше четырёх. */
+    private static final int FLAK_DIVISOR = 10;
+    private static final int FLAK_UNITS = 4;
+    /** Во сколько радиусов действия самолёт перелетает с базы на базу: зашито в игру (Conquests). */
+    private static final int REBASE_RANGES = 3;
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
     /** Прибавки к защите в стандартных правилах Civ3 — на случай файла без раздела правил. */
@@ -120,6 +144,39 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int GROWTH_FOOD_TOWN = 20;
     private static final int GROWTH_FOOD_CITY = 40;
     private static final int GROWTH_FOOD_METROPOLIS = 60;
+    /**
+     * Защита построек и жителей от обстрела — два числа секции RULE подряд («building / citizen defensive
+     * bonus»; в стандартных правилах оба 16). Без секции RULE обстрел бьёт только по юнитам.
+     */
+    private static BombardParams bombard(BiqFile biq) {
+        List<BiqFile.Record> rules = biq.section("RULE");
+        if (rules.isEmpty()) {
+            return BombardParams.NONE;
+        }
+        BiqFile.Record rule = rules.get(0);
+        int numbers = 100 + 4 * rule.int32(96);
+        // Следом, через «деньги по умолчанию», — шансы перехвата: обычного самолёта и невидимки (50 и 5).
+        return new BombardParams(Math.max(0, rule.int32(numbers + 68)), Math.max(0, rule.int32(numbers + 72)),
+                Math.clamp(rule.int32(numbers + 80), 0, 100), Math.clamp(rule.int32(numbers + 84), 0, 100),
+                FLAK_DIVISOR, FLAK_UNITS);
+    }
+
+    /**
+     * Сила ПВО типа юнита — последнее число записи PRTO. Перед ним три списка переменной длины (телепорты
+     * юнитов, цели невидимки, телепорты построек), поэтому место считается: без списков это байт 251
+     * (зенитка 2, Mobile SAM 4, эсминец 1, линкор 2, AEGIS 3).
+     */
+    private static int airDefense(BiqFile.Record type) {
+        int offset = 218;
+        offset += 4 + 4 * Math.max(0, type.int32(offset));
+        offset += 8;
+        offset += 4 + 4 * Math.max(0, type.int32(offset));
+        offset += 4;
+        offset += 4 + 4 * Math.max(0, type.int32(offset));
+        offset += 9;
+        return offset + 4 <= type.length() ? Math.max(0, type.int32(offset)) : 0;
+    }
+
     /** Значения стандартных правил на случай файла без секции RULE. */
     private static final int DEFAULT_FOOD_PER_CITIZEN = 2;
     private static final int DEFAULT_TOWN_MAX_SIZE = 6;
@@ -154,7 +211,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
-                Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq));
+                Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq), civWords(biq));
     }
 
     /**
@@ -226,6 +283,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(172) & 0x08) != 0) {
                 tags.add(WorkRules.TAG_RAILROAD);
             }
+            // «Построить аэродром» — шестой бит следующего байта приказов (за «влиться в город»).
+            if ((type.u8(173) & 0x20) != 0) {
+                tags.add(WorkRules.TAG_AIRFIELD);
+            }
             // Король — бит 29 умений типа: в режимах цареубийства его гибель выбивает державу из партии.
             if ((type.u8(135) & 0x20) != 0) {
                 tags.add(UnitDef.TAG_KING);
@@ -234,10 +295,28 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(173) & 0x10) != 0) {
                 tags.add(UnitRules.TAG_JOINS_CITY);
             }
-            // Умения типа (поле 132): «морская пехота» — нападает с борта — шестой бит.
-            // НЕ ПРОВЕРЕНО на файле: номер бита взят из описания формата, а не со сценария.
+            // Умения типа (поле 132): «морская пехота» — нападает с борта — шестой бит (в стандартных
+            // правилах он только у Marine).
             if ((type.u8(132) & 0x40) != 0) {
                 tags.add(UnitRules.TAG_AMPHIBIOUS);
+            }
+            // «Возит только авиацию» — восьмой бит тех же умений: в стандартных правилах он только у Carrier.
+            if ((type.int32(132) & CARRIES_AIR) != 0) {
+                tags.add(TransportRules.TAG_CARRIES_AIR);
+            }
+            // Ракеты — те же умения: бит 3 — «крылатая ракета» (расходуется обстрелом; в «WWII» это и
+            // камикадзе), 23 — тактическая ракета, 24 — «возит только тактические ракеты» (в стандартных
+            // правилах только атомная подлодка), 27 и 28 — обстрел убивает сухопутных и топит корабли.
+            for (int n = 0; n < ABILITY_TAGS.length; n += 2) {
+                if ((type.int32(132) >>> (Integer) ABILITY_TAGS[n] & 1) != 0) {
+                    tags.add((String) ABILITY_TAGS[n + 1]);
+                }
+            }
+            if (type.int32(152) == 2 && (type.int32(176) & MISSION_BOMBING) != 0) {
+                tags.add(AirRules.TAG_BOMBS);
+            }
+            if (type.int32(152) == 2 && (type.int32(176) & MISSION_INTERCEPT) != 0) {
+                tags.add(AirRules.TAG_INTERCEPTS);
             }
             // Особые действия — поле перед приказами рабочих; «разорить» — четвёртый бит.
             if ((type.u8(168) & 0x08) != 0) {
@@ -267,8 +346,17 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     upgrade >= 0 && upgrade < ids.length && upgrade != i ? List.of(ids[upgrade]) : List.of(),
                     List.of(), Math.max(0, type.int32(100)), tech >= 0 && tech < techIds.length ? techIds[tech] : null,
                     everyone ? Set.of() : civs,
-                    // Вместимость (поле 76) — сколько сухопутных юнитов берёт корабль. НЕ ПРОВЕРЕНО на файле.
-                    type.int32(152) == 1 ? Math.max(0, type.int32(76)) : 0));
+                    // Вместимость (поле 76): галера 2, каравелла 3, транспорт 6, авианосец 4 самолёта,
+                    // атомная подлодка — одна тактическая ракета.
+                    type.int32(152) == 1 ? Math.max(0, type.int32(76)) : 0,
+                    // Радиус действия авиации — поле 96 (истребитель 8, бомбардировщик 9, тяжёлый — 12);
+                    // перелёт с базы на базу в Conquests — не дальше трёх радиусов, число зашито в игру.
+                    type.int32(152) == 2 ? Math.max(0, type.int32(96)) : 0,
+                    type.int32(152) == 2 ? REBASE_RANGES * Math.max(0, type.int32(96)) : 0,
+                    // Обстрел: сила (поле 68), дальность (72), выстрелов за обстрел (104). У крылатой ракеты
+                    // 16 / 4 / 3, у артиллерии 12 / 2 / 2, у линкора 8 / 2 / 2.
+                    Math.max(0, type.int32(68)), Math.max(0, type.int32(72)), Math.max(0, type.int32(104)),
+                    airDefense(type)));
         }
         return result;
     }
@@ -418,7 +506,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /** Смещение имени цивилизации в записи RACE зависит от числа её городов и лидеров, см. {@link #raceText}. */
     private static final int RACE_NAME = 128;
-    private static final String[] TRAITS = {CivDef.MILITARISTIC, "commercial", "expansionist", "scientific",
+    private static final String[] TRAITS = {CivDef.MILITARISTIC, "commercial", CivDef.EXPANSIONIST, "scientific",
             "religious", "industrious", "agricultural", "seafaring"};
 
     /** Где в записи RACE начинается блок строк: после списков названий городов и имён лидеров. */
@@ -509,6 +597,22 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             cultures.put(ids[i], records.get(i).int32(raceNumbers(biq, records.get(i))));
         }
         return cultures;
+    }
+
+    /**
+     * Слова цивилизации для сообщений советников: народ во множественном числе (строка за названием) и
+     * титул правителя (строка за его именем) — оба из блока строк записи RACE.
+     */
+    public static Map<String, String[]> civWords(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        Map<String, String[]> words = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            int text = raceText(records.get(i));
+            words.put(ids[i], new String[] {records.get(i).string(text + RACE_NAME + 40, 40).trim(),
+                    records.get(i).string(text + 32, 24).trim()});
+        }
+        return words;
     }
 
     /** id цивилизаций: как {@link #ids(List, int, int, String)}, но имя лежит по смещению от блока строк записи. */
@@ -628,6 +732,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 case "Build Mine" -> Job.MINE;
                 case "Irrigate" -> Job.IRRIGATION;
                 case "Build Fortress" -> Job.FORTRESS;
+                case "Build Airfield" -> Job.AIRFIELD;
                 default -> null;
             };
             int tech = work.int32(68);
@@ -657,7 +762,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY)
-                .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq));
+                .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq));
     }
 
     /** Железная дорога прибавляет единицу еды орошению и единицу щитов шахте: в файле этого нет, зашито в игру. */
@@ -745,9 +850,16 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 case 2 -> GovernmentDef.Hurry.GOLD;
                 default -> GovernmentDef.Hurry.NONE;
             };
+            // Отношения к другим формам правления — по 12 байт: третье число — поправка к шансу сопротивления
+            // в городе, взятом у державы с той формой. После списка: способ ускорения, ассимиляция, призыв, полиция.
+            int[] resistance = new int[record.int32(392)];
+            for (int other = 0; other < resistance.length; other++) {
+                resistance[other] = record.int32(396 + 12 * other + 8);
+            }
             result.add(new GovernmentDef(ids[i], record.string(24, 64).trim(),
                     tech >= 0 && tech < techIds.length ? techIds[tech] : null, hurry,
-                    Math.max(0, record.int32(tail + 12)), record.int32(0) == 1, record.int32(4) == 1));
+                    Math.max(0, record.int32(tail + 12)), record.int32(0) == 1, record.int32(4) == 1,
+                    Math.max(0, Math.min(100, record.int32(tail + 4))), resistance));
         }
         return result;
     }
@@ -794,7 +906,38 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
         }
         return new MoodParams(Math.max(0, content), police, entertainer, CELEBRATION_SIZE, HURRY_SHIELDS,
-                RESENTMENT_TURNS, HURRY_GOLD);
+                RESENTMENT_TURNS, HURRY_GOLD).withOccupation(occupation(biq));
+    }
+
+    /**
+     * Знаменатель шанса перехода города: разработчики назвали только границы (500–8000) и среднее (2000);
+     * как он зависит от расстояний до столиц — догадка сообщества (см. REFERENCE_CIV3_MECHANICS.md).
+     */
+    private static final int FLIP_DISTANCE = 2000;
+    private static final int FLIP_SPREAD = 4;
+
+    /**
+     * Числа о захваченных городах: ступени отношения к чужой культуре из секции CULT (после имени — шанс
+     * пропаганды, порог «ваша культура к их, в процентах», то же дробью, шансы начать и продолжить
+     * сопротивление) и «скольких усмиряет юнит» — последнее число уровня сложности.
+     */
+    static OccupationParams occupation(BiqFile biq) {
+        List<BiqFile.Record> opinions = biq.section("CULT");
+        if (opinions.isEmpty()) {
+            return OccupationParams.NONE;
+        }
+        int[] culture = new int[opinions.size()];
+        int[] resist = new int[opinions.size()];
+        int[] keep = new int[opinions.size()];
+        for (int i = 0; i < culture.length; i++) {
+            culture[i] = opinions.get(i).int32(68);
+            resist[i] = opinions.get(i).int32(80);
+            keep[i] = opinions.get(i).int32(84);
+        }
+        List<BiqFile.Record> levels = biq.section("DIFF");
+        int quelled = levels.size() > DIFFICULTY && levels.get(DIFFICULTY).length() >= 120
+                ? Math.max(0, levels.get(DIFFICULTY).int32(116)) : 1;
+        return new OccupationParams(culture, resist, keep, quelled, true, FLIP_DISTANCE, FLIP_SPREAD);
     }
 
     /** Золото за разорённый лагерь: в оригинале зашито в игру (и в текст сообщения). */
@@ -823,6 +966,13 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * у сухопутных) — любой.
      */
     static BarbarianParams barbarians(BiqFile biq) {
+        // Активность варваров — в секции WCHR, четвёртым числом (после климата и «выбранной» активности):
+        // -1 — «No Barbarians», дальше Sedentary, Roaming, Restless, Raging. Сверено на сценариях Conquests:
+        // у «WWII in the Pacific» и «New Alliances» -1, у остальных 1 или 2.
+        List<BiqFile.Record> world = biq.section("WCHR");
+        if (!world.isEmpty() && world.get(0).length() >= 16 && world.get(0).int32(12) < 0) {
+            return BarbarianParams.NONE;
+        }
         List<BiqFile.Record> types = biq.section("PRTO");
         String[] ids = ids(types, 4, 32, "unit_");
         int basic = -1;
@@ -956,13 +1106,24 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 world.addUnit(typeIndex[type], unitOwner[i], tile);
             }
         }
+        // Самолёты сценария в море стоят на авианосцах: кто на чьей палубе, в файле не записано — садятся
+        // по порядку на свои авианосцы той же клетки.
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitAir(unit)
+                    && !AirRules.base(world, world.unitOwner(unit), world.unitTile(unit))) {
+                int deck = TransportRules.carrierFor(world, unit, world.unitTile(unit));
+                if (deck != World.NONE) {
+                    world.setUnitCarrier(unit, deck);
+                }
+            }
+        }
         return world;
     }
 
     /**
      * Улучшения клеток и точки победы сценария. Улучшения — биты числа с 29-го байта записи клетки:
      * 1 — дорога, 2 — железная дорога, 4 — шахта, 8 — орошение, 16 — крепость; хижины, загрязнение,
-     * лагеря, баррикады, аэродромы и радары не читаются — в {@code core} их нет. Точка победы — ноль
+     * 1 << 29 — аэродром; хижины, загрязнение, лагеря, баррикады и радары не читаются — в {@code core} их нет. Точка победы — ноль
      * в коротком числе с 23-го байта (у остальных клеток там -1).
      */
     private static void improveTiles(BiqFile biq, World world) {
@@ -978,6 +1139,11 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 if ((overlays >>> bit & 1) != 0) {
                     improvements = TILE_OVERLAYS[bit].addTo(improvements);
                 }
+            }
+            // Аэродром — бит 29 (в «WWII in the Pacific» таких клеток две); рядом биты баррикады (28), радара
+            // (30) и заставы (31) — их в core нет.
+            if ((overlays >>> 29 & 1) != 0) {
+                improvements = Job.AIRFIELD.addTo(improvements);
             }
             if (improvements != 0) {
                 world.setTileImprovements(tile, improvements);

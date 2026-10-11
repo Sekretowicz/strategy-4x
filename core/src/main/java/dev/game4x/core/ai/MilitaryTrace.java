@@ -52,6 +52,65 @@ public interface MilitaryTrace {
     default void hunted(int player, int ship, int tile, boolean won) {
     }
 
+    /**
+     * Стрелок игрока ({@link Barrage}) обстрелял клетку.
+     *
+     * @param type  тип стрелка: номер в {@code World.unitTypes()} (ракеты после обстрела уже нет)
+     * @param hits  сколько очков здоровья снято с юнитов
+     * @param kills сколько юнитов убито
+     */
+    default void bombarded(int player, int type, int tile, int hits, int kills) {
+    }
+
+    /**
+     * Самолёт игрока ({@link Barrage}) летал бомбить клетку.
+     *
+     * @param type            тип самолёта: номер в {@code World.unitTypes()} (самолёта может уже не быть)
+     * @param stopped         что сорвало вылет: константы {@code AirRules.Sortie}; ноль — долетел
+     * @param shotDown        самолёт сбит
+     * @param interceptorLost перехватчик погиб в бою с ним
+     * @param hits            сколько очков здоровья снято с юнитов
+     * @param kills           сколько юнитов убито
+     */
+    default void bombed(int player, int type, int tile, int stopped, boolean shotDown, boolean interceptorLost,
+                        int hits, int kills) {
+    }
+
+    /**
+     * Бой юнита ИИ состоялся — со всем, что нужно клиенту для сцены: проигравшего в мире уже нет. Типы — номера
+     * в {@code World.unitTypes()}, здоровье — до боя.
+     *
+     * @param won      нападающий уцелел и не отступил
+     * @param advanced победив, нападающий занял клетку защитника
+     */
+    default void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
+                        int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
+                        int defenderHp, int defenderFullHp, dev.game4x.core.rules.CombatRules.Rounds rounds,
+                        boolean won, boolean advanced) {
+    }
+
+    /**
+     * Вылет самолёта ИИ на бомбёжку — для сцены клиента.
+     *
+     * @param sortie      чем кончился вылет; объект общий, после возврата его перепишут
+     * @param returns     самолёт уцелел и остался на базе
+     * @param fighterType тип перехватчика (номер) или {@code World.NONE}, его владелец и полное здоровье
+     */
+    default void sortie(int plane, int type, int owner, int base, int target, int fullHp,
+                        dev.game4x.core.rules.AirRules.Sortie sortie, boolean returns, int fighterType,
+                        int fighterOwner, int fighterFullHp) {
+    }
+
+    /**
+     * Залп стрелка ИИ — для сцены клиента; зовётся перед {@link #bombarded}.
+     *
+     * @param type     тип стрелка: номер в {@code World.unitTypes()}
+     * @param from     клетка стрелка
+     * @param survives стрелок остался в мире (ракета — нет)
+     */
+    default void volley(int unit, int type, int owner, int from, int tile, boolean survives) {
+    }
+
     /** Город-цель взят. */
     default void captured(Campaign campaign) {
     }

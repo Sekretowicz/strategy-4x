@@ -42,6 +42,8 @@ public final class Civ3Buildings {
     private static final int HAPPY_FACES_ALL = 172;
     private static final int HAPPY_FACES = 176;
     private static final int REQUIRED_COUNT = 188;
+    /** «Air power»: сила, с которой постройка сбивает бомбящие город самолёты (SAM Missile Battery — 8). */
+    private static final int AIR_POWER = 192;
     private static final int PRODUCTION = 204;
     private static final int GOVERNMENT = 208;
     private static final int SPACESHIP_PART = 212;
@@ -149,6 +151,9 @@ public final class Civ3Buildings {
             List<Modifier> modifiers = new ArrayList<>();
             percent(modifiers, Stat.SHIELDS, record.int32(PRODUCTION) * PRODUCTION_UNIT);
             percent(modifiers, Stat.DEFENSE, record.int32(DEFENSE));
+            if (record.int32(AIR_POWER) > 0) {
+                modifiers.add(new Modifier(Stat.AIR_DEFENSE, null, 0, record.int32(AIR_POWER)));
+            }
             percent(modifiers, Stat.SCIENCE, (improvements & MORE_SCIENCE) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.LUXURY, (improvements & MORE_LUXURY) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.TAXES, (improvements & MORE_TAXES) != 0 ? OUTPUT_PERCENT : 0);

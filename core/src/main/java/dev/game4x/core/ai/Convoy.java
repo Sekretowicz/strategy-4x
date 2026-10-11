@@ -102,6 +102,13 @@ public final class Convoy implements Commander {
         for (int i = 0; i < going; i++) {
             power += Forces.attacker(world.unitDef(troops[i])) ? CombatRules.attackPower(world, troops[i]) : 0;
         }
+        // Следующая волна идёт на подмогу первой: её сила считается вместе с теми, кто уже в пути и на берегу.
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target) && Forces.attacker(world.unitDef(unit))
+                    && (world.unitCarrier(unit) != World.NONE || world.unitOrderJob(unit) == Forces.UNDER_WAY)) {
+                power += CombatRules.attackPower(world, unit);
+            }
+        }
         if (power * 100 < campaign.need() * weights.launchPercent() || escorts == 0 && !alone) {
             return;
         }
@@ -217,9 +224,37 @@ public final class Convoy implements Commander {
         return World.NONE;
     }
 
-    /** Дошёл ли конвой: стоит у места высадки или у самого города. */
+    /**
+     * Дошёл ли конвой: стоит у места высадки или у самого города — там, откуда есть что делать: рядом суша у
+     * города, куда можно сойти, или на борту морская пехота, которая ударит с воды. Иначе конвой вставал у
+     * города на воде без берега под высадку и стоял там без конца (прогон «WWII in the Pacific», Коми).
+     */
     private static boolean arrived(World world, Campaign campaign, int tile) {
-        return tile == campaign.drop() || world.map().grid().distance(tile, campaign.targetTile()) == 1;
+        if (tile == campaign.drop()) {
+            return true;
+        }
+        GridTopology grid = world.map().grid();
+        int target = campaign.targetTile();
+        if (grid.distance(tile, target) != 1) {
+            return false;
+        }
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitCarrier(unit) != World.NONE && world.unitOwner(unit) == campaign.player()
+                    && world.unitDef(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+                return true;
+            }
+        }
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && next != target && !world.map().isWater(next)
+                    && (grid.distance(next, target) <= 1 || next == campaign.landing())
+                    && !Forces.foreign(world, campaign.player(), next)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Высадка: морская пехота бьёт с борта, остальные сходят рядом с городом. */
@@ -242,7 +277,7 @@ public final class Convoy implements Commander {
                     if (chance * 1000 >= weights.wearPermille() && (chance * 1000 >= weights.attackPermille()
                             || ahead(world, campaign, tile))) {
                         StackAssault.strike(world, campaign, unit, true, random, trace);
-                        if (world.cityOwner(campaign.city()) == player) {
+                        if (Forces.done(world, campaign)) {
                             trace.captured(campaign);
                             Forces.release(world, player, target);
                             return;

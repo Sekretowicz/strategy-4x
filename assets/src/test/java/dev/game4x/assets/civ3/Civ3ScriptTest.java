@@ -98,6 +98,11 @@ class Civ3ScriptTest {
         assertThat(Civ3Script.fill("Zoom to $CITY1, $NAME0.", "Sir", "Rome")).isEqualTo("Zoom to Rome, Sir.");
         assertThat(Civ3Script.fill("No $LINK<hurrying production=GCON_Hurry> in $CITY3.")).isEqualTo(
                 "No hurrying production in $CITY3.");
+        // Под одним номером — разные значения: каждое находит свой заполнитель; число выбирает форму слова.
+        assertThat(Civ3Script.fill("$RULER_TITLE0, there $<#0:is:are> $NUM0 $<#0:resister:resisters> in $CITY1.",
+                "RULER_TITLE0=Sire", "NUM0=2", "CITY1=Guam")).isEqualTo("Sire, there are 2 resisters in Guam.");
+        assertThat(Civ3Script.fill("There $<#0:is:are> $NUM0 $<#0:resister:resisters>.", "NUM0=1"))
+                .isEqualTo("There is 1 resister.");
         assertThat(Civ3Script.fill("The $FACTION0 $<0:has:have> $NUM1 gold.", "Romans", "5"))
                 .isEqualTo("The Romans has 5 gold.");
         assertThat(Civ3Script.plain("{Bold} and [italic]")).isEqualTo("Bold and italic");

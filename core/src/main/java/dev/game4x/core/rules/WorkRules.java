@@ -36,6 +36,7 @@ public final class WorkRules {
     public static final String TAG_FORTRESS = "work_fortress";
     public static final String TAG_COLONY = "work_colony";
     public static final String TAG_RAILROAD = "work_railroad";
+    public static final String TAG_AIRFIELD = "work_airfield";
 
     /** Почему юнит не может взяться за работу; {@link #OK} — может. */
     public enum Work {
@@ -57,7 +58,9 @@ public final class WorkRules {
         /** Ни до одного города владельца не дошли ресурсы, нужные работе. */
         NO_RESOURCE,
         /** Железную дорогу кладут поверх дороги, а её здесь нет. */
-        NO_ROAD
+        NO_ROAD,
+        /** Клетка в чужих границах: аэродром ставят на своей или ничьей земле. */
+        FOREIGN
     }
 
     private WorkRules() {
@@ -156,6 +159,10 @@ public final class WorkRules {
         }
         if (job == Job.RAILROAD && !has(world, tile, Job.ROAD)) {
             return Work.NO_ROAD;
+        }
+        if (job == Job.AIRFIELD && world.tileOwner(tile) != World.NONE
+                && world.tileOwner(tile) != world.unitOwner(unit)) {
+            return Work.FOREIGN;
         }
         if (world.unitMoves(unit) <= 0) {
             return Work.NO_MOVES;
@@ -298,6 +305,13 @@ public final class WorkRules {
                 if (job == Job.COLONY.stored()) {
                     // Колонию основал этот рабочий: он уходит в неё.
                     world.addColony(tile, world.unitOwner(unit));
+                    world.removeUnit(unit);
+                    continue;
+                }
+                if (job == Job.AIRFIELD.stored()) {
+                    // Аэродром тоже забирает рабочего; колония на той же клетке уступает ему место.
+                    dropColony(world, tile);
+                    complete(world, tile, Job.AIRFIELD);
                     world.removeUnit(unit);
                     continue;
                 }

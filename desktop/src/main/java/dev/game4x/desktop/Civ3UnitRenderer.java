@@ -96,9 +96,23 @@ final class Civ3UnitRenderer implements Disposable {
         return spaced.substring(0, 1).toUpperCase() + spaced.substring(1);
     }
 
-    /** Юнит, который показывается на клетке: выбранный, если стоит на ней, иначе первый в стопке. */
-    private static int shownUnit(MapSnapshot map, int tile, int selected) {
-        return map.unitExists(selected) && map.unitTile(selected) == tile ? selected : map.firstUnitAt(tile);
+    /**
+     * Юнит, который показывается на клетке: выбранный, если стоит на ней, иначе первый в стопке. Занятых в
+     * сценах рисует {@link UnitAnimator} — за клетку отвечает первый из остальных; с клетки, где бьётся один
+     * из стопки, не рисуется никто.
+     */
+    private static int shownUnit(MapSnapshot map, int tile, int selected, UnitAnimator animator) {
+        if (animator.clears(tile)) {
+            return MapSnapshot.NONE;
+        }
+        if (map.unitExists(selected) && map.unitTile(selected) == tile && !animator.hides(selected)) {
+            return selected;
+        }
+        int unit = map.firstUnitAt(tile);
+        while (unit != MapSnapshot.NONE && animator.hides(unit)) {
+            unit = map.nextUnit(unit);
+        }
+        return unit;
     }
 
     private static boolean visible(OrthographicCamera camera, float x, float y) {
@@ -115,8 +129,7 @@ final class Civ3UnitRenderer implements Disposable {
                    int selected, float blink, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
         for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit
-                    || animator.hides(unit)) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected, animator) != unit) {
                 continue;
             }
             int tile = map.unitTile(unit);
@@ -180,8 +193,7 @@ final class Civ3UnitRenderer implements Disposable {
                    Color[] playerColors, int selected, float seconds, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
         for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected) != unit
-                    || animator.hides(unit)) {
+            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected, animator) != unit) {
                 continue;
             }
             int tile = map.unitTile(unit);
@@ -200,7 +212,7 @@ final class Civ3UnitRenderer implements Disposable {
                 case ROAD, RAILROAD -> Civ3UnitArt.ROAD;
                 case MINE -> Civ3UnitArt.MINE;
                 case IRRIGATION -> Civ3UnitArt.IRRIGATE;
-                case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;
+                case FORTRESS, COLONY, AIRFIELD -> Civ3UnitArt.FORTRESS;
             });
             // Укрепившийся замер в последнем кадре своего ролика «укрепиться».
             Civ3UnitSprites.Clip fortified = clip == null || map.unitOrder(unit) != UnitOrder.FORTIFY ? null
@@ -226,7 +238,7 @@ final class Civ3UnitRenderer implements Disposable {
             drawLed(batch, map, unit, cx - BASE_W / 2 - 8, cy - 2 + map.unitMaxHitPoints(unit) * HP_STEP + 1, 1);
             int stack = 0;
             for (int other = map.firstUnitAt(tile); other != MapSnapshot.NONE; other = map.nextUnit(other)) {
-                stack++;
+                stack += animator.hides(other) ? 0 : 1;
             }
             if (stack > 1) {
                 font.setColor(Color.WHITE);

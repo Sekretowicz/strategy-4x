@@ -122,8 +122,9 @@ public final class CoastGuard implements Fleet {
             return;
         }
         CombatRules.Rounds rounds = new CombatRules.Rounds();
-        CombatRules.attack(world, ship, prey, random, rounds);
-        trace.hunted(world.unitOwner(ship), ship, prey,
+        int player = world.unitOwner(ship);
+        Forces.fight(world, ship, prey, random, rounds, trace);
+        trace.hunted(player, ship, prey,
                 world.unitExists(ship) && rounds.retreated() != CombatRules.Rounds.ATTACKER);
     }
 

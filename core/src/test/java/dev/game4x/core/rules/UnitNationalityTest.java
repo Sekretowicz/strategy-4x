@@ -43,6 +43,24 @@ class UnitNationalityTest {
     }
 
     @Test
+    void capturingWorkersInAnUndefendedCityTakesTheCity() {
+        World world = fixture.world();
+        int city = CityRules.place(world, 1, fixture.at(20, 20), 3, "Outpost", false);
+        int worker = world.addUnit(DiplomacyFixture.WORKER, 1, fixture.at(20, 20));
+        int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(19, 19));
+        CombatRules.Rounds rounds = new CombatRules.Rounds();
+
+        assertThat(CombatRules.attack(world, warrior, fixture.at(20, 20), new SplittableRandom(1), rounds))
+                .isEqualTo(CombatRules.Attack.OK);
+
+        // Пленный не остаётся внутри чужого города: город без защитников взят вместе с ним.
+        assertThat(rounds.captured()).isEqualTo(1);
+        assertThat(world.unitOwner(worker)).isZero();
+        assertThat(world.cityOwner(city)).isZero();
+        assertThat(world.unitTile(warrior)).isEqualTo(fixture.at(20, 20));
+    }
+
+    @Test
     void guardedWorkerIsNotCapturedWithoutAFight() {
         World world = fixture.world();
         world.addUnit(DiplomacyFixture.WORKER, 1, fixture.at(12, 12));

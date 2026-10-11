@@ -137,6 +137,8 @@ public final class ProductionPlanner {
      * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
      * @param patrol           очки боевому кораблю, когда береговой охране его не хватает; сильнейшему — полные
      * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
+     * @param shipyardReach    не дальше стольких клеток от порта замысла город строит ему корабли: одинокий
+     *                         транспорт издалека до порта не доходит
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker, int garrisonPerSize, int garrisonCapital,
@@ -144,10 +146,11 @@ public final class ProductionPlanner {
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
-                          int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent) {
+                          int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent,
+                          int shipyardReach) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
-                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300);
+                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300, 45);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -182,13 +185,7 @@ public final class ProductionPlanner {
 
     /** То же с нуждами военного замысла игрока. */
     public static boolean apply(World world, int city, CitySites sites, MilitaryPower forces, MilitaryDemand demand) {
-        int cost = CityRules.buildCost(world, city);
-        int stock = world.cityShieldStock(city);
-        // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
-        // город, достроив дешёвого юнита, строил бы таких же без конца. Щитов уже хватает, а вещь не готова —
-        // юнит ждёт жителей, которых у города нет: держаться за него незачем.
-        if (cost > 0 && stock * 2 >= cost && stock < cost && stock >= CityRules.cityShields(world, city)
-                && allowed(world, city)) {
+        if (committed(world, city)) {
             return false;
         }
         Choice choice = choose(world, city, sites, forces, Weights.DEFAULT, demand, null);
@@ -200,6 +197,20 @@ public final class ProductionPlanner {
             return false;
         }
         return world.cityBuild(city) != choice.unitType() && CityRules.setProduction(world, city, choice.unitType());
+    }
+
+    /**
+     * Город держится за начатое: построено больше половины, и планировщик его выбор не пересматривает.
+     * Иначе выбор пересчитывается каждый ход ({@link #apply}).
+     */
+    public static boolean committed(World world, int city) {
+        int cost = CityRules.buildCost(world, city);
+        int stock = world.cityShieldStock(city);
+        // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
+        // город, достроив дешёвого юнита, строил бы таких же без конца. Щитов уже хватает, а вещь не готова —
+        // юнит ждёт жителей, которых у города нет: держаться за него незачем.
+        return cost > 0 && stock * 2 >= cost && stock < cost && stock >= CityRules.cityShields(world, city)
+                && allowed(world, city);
     }
 
     /** Можно ли городу и дальше строить то, что он строит. */
@@ -290,7 +301,8 @@ public final class ProductionPlanner {
         int muster = demand.muster();
         int campaignShort = muster != World.NONE && world.continentOf(tile) == world.continentOf(muster)
                 ? Math.min(3, demand.attackers() - campaignBuilding) : 0;
-        boolean harbor = muster != World.NONE && Forces.sharesWater(world, tile, muster);
+        boolean harbor = muster != World.NONE && Forces.sharesWater(world, tile, muster)
+                && world.map().grid().distance(tile, muster) <= weights.shipyardReach();
         int placesShort = harbor ? demand.transport() - placesBuilding : 0;
         boolean escortShort = harbor && demand.escorts() > escortsBuilding;
         // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
@@ -319,10 +331,8 @@ public final class ProductionPlanner {
         int wanted = 100 + sizeLevel * weights.garrisonPerSize()
                 + (world.isCapital(city) ? weights.garrisonCapital() : 0)
                 + weights.garrisonThreat() * localShort / 100;
-        if (rules.mood().active()) {
-            wanted = Math.max(wanted, 100 * Math.min(GovernmentRules.militaryPolice(world, owner),
-                    MoodRules.policeFaces(world, city) + MoodRules.unhappy(MoodRules.mood(world, city))));
-        }
+        // Порядок: полиция до предела формы правления, усмирение, защита от перехода города (Garrison).
+        wanted = Math.max(wanted, 100 * Garrison.wanted(world, city, MilitaryAi.Weights.DEFAULT.occupationGarrison()));
         int deficit = Math.max(0, wanted - 100 * defenders);
 
         // Поселенец и рабочий — по одному типу, самому дешёвому: сила им ни к чему. Бойцы меряются с

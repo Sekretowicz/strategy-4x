@@ -45,7 +45,9 @@ public final class Civ3Script {
     /** {@code $LINK<показанное=ключ цивилопедии>}: остаётся показанное. */
     private static final Pattern LINK = Pattern.compile("\\$LINK<([^=>]*)(=[^>]*)?>");
     /** {@code $<3:has:have>}: формы по числу и роду строки 3; в английском берётся первая. */
-    private static final Pattern FORMS = Pattern.compile("\\$<[A-Za-z]?\\d+:([^:>]*)[^>]*>");
+    private static final Pattern FORMS = Pattern.compile("\\$<([A-Za-z#]?)(\\d+):([^:>]*)(?::([^>]*))?>");
+    /** Значение с именем: {@code NUM0=26} подставляется только в {@code $NUM0}. */
+    private static final Pattern NAMED = Pattern.compile("[A-Z_]+\\d+=.*", Pattern.DOTALL);
     /** {@code $CITY1}: имя для читателя файла, значение — подстановка с этим номером. */
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$[A-Za-z_]+(\\d+)");
 
@@ -137,17 +139,38 @@ public final class Civ3Script {
     /**
      * Подставляет значения в строку окна: {@code $CITY1} — {@code args[1]} (без значения остаётся
      * как есть), от {@code $LINK<текст=ключ>} остаётся текст, от {@code $<0:has:have>} — первая форма.
+     * В одной записи под одним номером бывают разные значения ({@code $RULER_TITLE0} и {@code $NUM0}):
+     * значение вида {@code NUM0=26} подставляется только в заполнитель с этим именем. Число в
+     * {@code $<#0:is:are>} выбирает форму: единица — первую, иначе вторую.
      */
     public static String fill(String line, String... args) {
         String linked = LINK.matcher(line).replaceAll("$1");
-        String formed = FORMS.matcher(linked).replaceAll("$1");
-        Matcher matcher = PLACEHOLDER.matcher(formed);
+        Matcher forms = FORMS.matcher(linked);
+        StringBuilder formed = new StringBuilder();
+        while (forms.find()) {
+            String count = value("NUM" + forms.group(2), Integer.parseInt(forms.group(2)), args);
+            boolean plural = forms.group(1).equals("#") && forms.group(4) != null && count != null
+                    && count.matches("-?\\d+") && Integer.parseInt(count) != 1;
+            forms.appendReplacement(formed, Matcher.quoteReplacement(plural ? forms.group(4) : forms.group(3)));
+        }
+        Matcher matcher = PLACEHOLDER.matcher(forms.appendTail(formed).toString());
         StringBuilder filled = new StringBuilder();
         while (matcher.find()) {
-            int index = Integer.parseInt(matcher.group(1));
-            matcher.appendReplacement(filled, Matcher.quoteReplacement(index < args.length ? args[index] : matcher.group()));
+            String name = matcher.group().substring(1);
+            String value = value(name, Integer.parseInt(matcher.group(1)), args);
+            matcher.appendReplacement(filled, Matcher.quoteReplacement(value != null ? value : matcher.group()));
         }
         return matcher.appendTail(filled).toString();
+    }
+
+    /** Значение заполнителя: с его именем ({@code NUM0=26}), иначе по номеру среди значений без имени. */
+    private static String value(String name, int index, String... args) {
+        for (String arg : args) {
+            if (arg.startsWith(name + "=")) {
+                return arg.substring(name.length() + 1);
+            }
+        }
+        return index < args.length && !NAMED.matcher(args[index]).matches() ? args[index] : null;
     }
 
     /** Строка без разметки: {@code {жирный}} и {@code [курсив]} остаются простым текстом. */

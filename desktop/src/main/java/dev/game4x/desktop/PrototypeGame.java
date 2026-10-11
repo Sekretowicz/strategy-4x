@@ -28,6 +28,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.BuildingRules;
+import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.ResearchRules;
@@ -84,6 +85,7 @@ import java.util.zip.Deflater;
  *       команды выбранному юниту: Z — укрепиться, Y — часовой, H — стоять, A — подождать, J — влиться в город,
  *       V — разорить, Q — крепость; {@code s4x.goto=x,y} и {@code s4x.roadto=x,y} — приказ выбранному юниту идти
  *       к клетке или тянуть до неё дорогу, {@code s4x.turnsafter=N} — закончить после этого N ходов,
+ *       {@code s4x.debug=on} — отладочный слой ({@link DebugOverlay}, в игре — F9),
  *       {@code s4x.camp=x,y:N;...} — лагерь варваров со сторожем и ещё N юнитами, {@code s4x.barbarians=off} — без варваров,
  *       {@code s4x.target=goto|road} и {@code s4x.hover=x,y} — игрок указывает цель приказа, курсор над этой
  *       клеткой (линия пути и овал с числом ходов), {@code s4x.hills}, {@code s4x.mountains},
@@ -171,10 +173,18 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final int TARGET_NONE = 0;
     private static final int TARGET_GOTO = 1;
     private static final int TARGET_ROUTE = 2;
+    /** Игрок указывает клетку под обстрел выбранным стрелком. */
+    private static final int TARGET_BOMBARD = 3;
+    /** Игрок указывает самолёту базу для перелёта. */
+    private static final int TARGET_REBASE = 4;
     private int targeting = TARGET_NONE;
     /** Что тянуть до указанной клетки при {@link #TARGET_ROUTE}. */
     private Job targetJob = Job.ROAD;
     private PathOverlay pathOverlay;
+    /** Уведомление над клеткой, которое ждёт конца сцены ({@code null} — нет). */
+    private String pendingNote;
+    private int pendingNoteTile;
+    private StrikeOverlay strikeOverlay;
     /** Контекстное меню клетки (правый щелчок по своим юнитам или городу) и что значат его строки. */
     private ContextMenu contextMenu;
     private static final int MENU_ACTIVATE = 0;
@@ -196,6 +206,17 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3UnitRenderer units;
     private Civ3UnitSprites unitSprites;
     private UnitAnimator animator;
+    /** Отладочный слой: приоритеты производства, приказы юнитов, державы (F9). */
+    private final DebugOverlay debug = new DebugOverlay();
+    /**
+     * Мир уже изменился, а снимок у клиента прежний: пока идут сцены, карта показывает то, что было до
+     * них, — новый снимок берётся, когда сцены доиграны ({@link #scenesDone}).
+     */
+    private boolean snapshotStale;
+    /** Уведомления и окна о случившемся, которые ждут конца сцен ({@link #whenShown}). */
+    private final java.util.ArrayDeque<Runnable> afterScenes = new java.util.ArrayDeque<>();
+    /** Идёт разбор параметров запуска: сцены прежних действий доигрываются сразу, на экране «видно» всё. */
+    private boolean scripted = true;
     private SoundPlayer sounds;
     /** Строка об исходе боя, которая ждёт конца его сцены, или {@code null}. */
     private String fightResult;
@@ -276,10 +297,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
         animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
+        animator.setScreen(tile -> scripted || onScreen(tile));
         popups = new PopupWindow(civ3, panel.font(), sounds);
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         pathOverlay = new PathOverlay(civ3, iso);
+        strikeOverlay = new StrikeOverlay(civ3);
         contextMenu = new ContextMenu(panel.font());
         units.setCursorSprite(pathOverlay.available());
         cityView = new CityView(civ3, iso);
@@ -304,6 +327,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
+            civWords = loaded.civWords();
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors(), loaded.civCultures());
             lookAt(centerTile());
@@ -352,6 +376,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Действия игрока по буквам: N — следующий юнит, B — основать город, E — конец хода,
         // C — открыть первый город активного игрока, P — открыть в нём список производства.
         for (char action : System.getProperty("s4x.keys", "").toUpperCase().toCharArray()) {
+            // Каждая буква — новое действие игрока: сцены прежнего к нему доиграны.
+            settle();
             switch (action) {
                 case 'N' -> selectNextUnit();
                 case 'B' -> foundCityWithSelected();
@@ -393,6 +419,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'Q' -> startJob(Job.FORTRESS);
                 case 'Z' -> runCommand(Civ3Hud.COMMAND_FORTIFY);
                 case 'Y' -> runCommand(Civ3Hud.COMMAND_SENTRY);
+                case '*' -> runCommand(Civ3Hud.COMMAND_INTERCEPT);
                 case 'H' -> runCommand(Civ3Hud.COMMAND_SKIP);
                 case 'A' -> runCommand(Civ3Hud.COMMAND_WAIT);
                 case 'J' -> runCommand(Civ3Hud.COMMAND_JOIN_CITY);
@@ -462,7 +489,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         // Щелчки ниже — новые приказы: сцены прежних действий к ним уже доиграны.
-        animator.update(1000f);
+        settle();
         Integer selectAt = tileProperty("s4x.select");
         if (selectAt != null) {
             singleClick(selectAt);
@@ -474,7 +501,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
-            singleClick(moveTo);
+            // Щелчок юнита больше не ведёт (только «Go to»), а параметр по-прежнему ведёт выбранного.
+            if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.unitExists(selectedUnit)) {
+                moveSelected(moveTo);
+            } else {
+                singleClick(moveTo);
+            }
         }
         // s4x.goto=x,y и s4x.roadto=x,y — приказ выбранному юниту идти к клетке или тянуть до неё дорогу;
         // s4x.turnsafter=N — после этого закончить ещё N ходов.
@@ -482,24 +514,38 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (goTo != null && world.unitExists(selectedUnit)) {
             moveSelected(goTo);
         }
+        // s4x.patrol=on — истребители остальных игроков встают на дежурство (для проверки перехвата по кадру).
+        if ("on".equals(System.getProperty("s4x.patrol"))) {
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (world.unitExists(unit) && world.unitOwner(unit) != activePlayer) {
+                    AirRules.patrol(world, unit);
+                }
+            }
+        }
+        // s4x.bombard=x,y — выбранный стрелок обстреливает клетку.
+        Integer bombardAt = tileProperty("s4x.bombard");
+        if (bombardAt != null && world.unitExists(selectedUnit)) {
+            bombardWithSelected(bombardAt);
+        }
         Integer roadTo = tileProperty("s4x.roadto");
         if (roadTo != null && world.unitExists(selectedUnit)) {
             routeWithSelected(roadTo, Job.ROAD);
         }
         for (int i = Integer.getInteger("s4x.turnsafter", 0); i > 0; i--) {
-            animator.update(1000f);
             endTurn();
         }
         // s4x.target=goto|road и s4x.hover=x,y — игрок указывает цель приказа, курсор над этой клеткой.
         String target = System.getProperty("s4x.target");
         forcedHover = tileProperty("s4x.hover");
         if (target != null) {
-            animator.update(1000f);
+            settle();
             Integer unitAt = tileProperty("s4x.select");
             if (unitAt != null && !world.unitExists(selectedUnit)) {
                 selectUnitAt(unitAt);
             }
-            runCommand(target.equals("road") ? Civ3Hud.COMMAND_ROAD_TO : Civ3Hud.COMMAND_GOTO);
+            runCommand(target.equals("road") ? Civ3Hud.COMMAND_ROAD_TO : !target.equals("bombard")
+                    ? Civ3Hud.COMMAND_GOTO : world.unitExists(selectedUnit) && world.unitAir(selectedUnit)
+                    ? Civ3Hud.COMMAND_BOMBING : Civ3Hud.COMMAND_BOMBARD);
         }
         // s4x.menu=x,y — контекстное меню этой клетки посреди окна; s4x.menuhover=N — строка под курсором.
         Integer menuAt = tileProperty("s4x.menu");
@@ -510,6 +556,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Со снимком сцена последнего действия промотана на s4x.anim секунд (по умолчанию — до конца).
         if (System.getProperty("s4x.screenshot") != null) {
             animator.update(Float.parseFloat(System.getProperty("s4x.anim", "1000")));
+            if (!animator.busy()) {
+                scenesDone();
+            }
+            showPendingNote();
         }
         // s4x.advisor=domestic|trade|military|foreign|culture|science — открыть экран советника; s4x.era=N — эпоха на научном.
         String advisor = System.getProperty("s4x.advisor");
@@ -543,6 +593,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             camera.zoom = Float.parseFloat(System.getProperty("s4x.zoom"));
         }
 
+        scripted = false;
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
             public boolean keyTyped(char character) {
@@ -707,6 +758,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String refusal = switch (verdict) {
             case OK -> null;
             case DISORDER -> "HURRY_CIVIL_DISORDER";
+            case RESISTANCE -> "HURRY_RESISTANCE";
             case NOT_NECESSARY, NOTHING -> "HURRY_NOT_NECESSARY";
             case TOO_MANY -> "HURRY_NOT_ENOUGH_PEOPLE";
             case NO_GOLD -> "HURRY_NOT_ENOUGH_GOLD";
@@ -814,13 +866,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int crowded = map.cityCrowded(city);
         int resentful = map.cityResentful(city);
-        int all = Math.max(1, crowded + resentful);
+        int aggrieved = map.cityAggrieved(city);
+        int all = Math.max(1, crowded + resentful + aggrieved);
         List<String> lines = new ArrayList<>();
         if (crowded > 0) {
             lines.add(crowded * 100 / all + "% \"It's just way too crowded.\"");
         }
+        if (aggrieved > 0) {
+            lines.add(aggrieved * 100 / all + "% \"Stop the aggression against our mother country!\"");
+        }
         if (resentful > 0) {
-            lines.add((100 - crowded * 100 / all)
+            lines.add((100 - crowded * 100 / all - aggrieved * 100 / all)
                     + "% \"We cannot forget the cruel oppression you have bore down upon us.\"");
         }
         if (lines.isEmpty()) {
@@ -890,8 +946,19 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Files.isRegularFile(direct)) {
             return Optional.of(direct);
         }
-        return civ3.map(install -> install.root().resolve("Conquests").resolve("Scenarios").resolve(name))
-                .filter(Files::isRegularFile);
+        // Сценарии одиночной игры лежат в Conquests/Conquests, сетевые («MP ...») и правила — в Conquests/Scenarios.
+        for (String folder : new String[] {"Conquests", "Scenarios"}) {
+            Optional<Path> found = civ3.map(install -> install.root().resolve("Conquests").resolve(folder)
+                    .resolve(name)).filter(Files::isRegularFile);
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        if (System.getProperty("s4x.biq") != null) {
+            System.out.println("scenario not found: " + name + " (looked in Conquests/Conquests and"
+                    + " Conquests/Scenarios of the Civ3 install); showing a generated map instead");
+        }
+        return Optional.empty();
     }
 
     /** Строит карту по текущим значениям панели; при невыполнимых параметрах оставляет прежнюю. */
@@ -923,6 +990,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                     generatedMaps.techBuildings());
             unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
+            civWords = generatedMaps.civWords();
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                     generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
@@ -1204,16 +1272,71 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Берёт новый снимок мира после того, как правила его изменили. */
     private void refresh() {
-        map = MapSnapshot.of(world);
-        unitSprites.setEras(map);
-        improvements.update(map);
-        cities.update(map);
-        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
         if (!world.unitExists(selectedUnit)) {
             selectedUnit = World.NONE;
         }
         path = new int[0];
         hovered = null;
+        if (animator.busy()) {
+            // Случившееся ещё показывают сцены: на карте оно появится, когда они доиграют.
+            snapshotStale = true;
+            return;
+        }
+        takeSnapshot();
+    }
+
+    private void takeSnapshot() {
+        snapshotStale = false;
+        map = MapSnapshot.of(world);
+        unitSprites.setEras(map);
+        improvements.update(map);
+        cities.update(map);
+        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
+    }
+
+    /**
+     * Сообщить игроку о случившемся — уведомлением, окном, строкой — после того, как он это увидел: когда
+     * доиграны все сцены. Сцен нет — сразу.
+     */
+    private void whenShown(Runnable report) {
+        if (animator.busy()) {
+            afterScenes.add(report);
+        } else {
+            report.run();
+        }
+    }
+
+    /** Сцены доиграны: карта показывает новый мир, отложенные уведомления и окна выходят по порядку. */
+    private void scenesDone() {
+        if (snapshotStale) {
+            takeSnapshot();
+        }
+        while (!afterScenes.isEmpty() && !animator.busy()) {
+            afterScenes.poll().run();
+        }
+    }
+
+    /** Доигрывает все сцены разом, без звука. */
+    private void settle() {
+        animator.skip();
+        scenesDone();
+    }
+
+    /** Видна ли клетка сейчас в окне: по этому решается, играть ли сцену, которая игрока не задевает. */
+    private boolean onScreen(int tile) {
+        if (cityScreenOpen() || advisors.kind() != AdvisorScreen.NONE) {
+            return false;
+        }
+        float dx = iso.worldX(grid.x(tile), grid.y(tile)) - camera.position.x;
+        float dy = iso.worldY(grid.x(tile), grid.y(tile)) - camera.position.y;
+        if (grid.wrapsX()) {
+            dx -= Math.round(dx / mapWidthPixels()) * mapWidthPixels();
+        }
+        if (grid.wrapsY()) {
+            dy -= Math.round(dy / mapHeightPixels()) * mapHeightPixels();
+        }
+        return Math.abs(dx) < camera.viewportWidth * camera.zoom / 2 + iso.halfW()
+                && Math.abs(dy) < camera.viewportHeight * camera.zoom / 2 + iso.halfH();
     }
 
     private TilePos centerTile() {
@@ -1428,6 +1551,72 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         batch.end();
 
+        boolean pointing = (targeting == TARGET_BOMBARD || targeting == TARGET_REBASE) && mode == Hud.Mode.PLAY
+                && world.unitExists(selectedUnit) && openCity == World.NONE;
+        boolean aiming = pointing && targeting == TARGET_BOMBARD;
+        int aimed = pointing && hovered != null ? grid.indexOf(hovered) : World.NONE;
+        // Как в оригинале: над годной клеткой — бомба (удар) или прицел (перелёт), над негодной — знак запрета.
+        boolean valid = aimed != World.NONE && (aiming ? canStrike(selectedUnit, aimed)
+                : AirRules.canRebase(world, selectedUnit, aimed) == AirRules.Rebase.OK);
+        int pointer = !pointing ? StrikeOverlay.ARROW : !valid ? StrikeOverlay.FORBIDDEN
+                : aiming ? StrikeOverlay.BOMB : StrikeOverlay.CROSSHAIR;
+        strikeOverlay.point(pointer);
+        if (pointing && !aiming && strikeOverlay.available() && (valid || forcedHover != null && aimed != World.NONE)) {
+            // Перелёт: сетки нет, рамка — только на годной базе под курсором.
+            batch.begin();
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    float x = iso.worldX(grid.x(aimed), grid.y(aimed)) + dx;
+                    float y = iso.worldY(grid.x(aimed), grid.y(aimed)) + dy;
+                    if (valid) {
+                        strikeOverlay.drawHover(batch, x, y);
+                    }
+                    if (forcedHover != null) {
+                        strikeOverlay.drawPointer(batch, x, y, pointer);
+                    }
+                }
+            }
+            batch.end();
+        }
+        if (aiming && strikeOverlay.available()) {
+            // Игрок указывает цель обстрела: клетки в дальности — в красных ромбах, под курсором — толстый ромб.
+            int from = world.unitTile(selectedUnit);
+            int reach = bombReach(selectedUnit);
+            int[] area = new int[(2 * reach + 1) * (2 * reach + 1)];
+            int count = grid.area(from, reach, area);
+            shapes.setProjectionMatrix(camera.combined);
+            Gdx.gl.glLineWidth(1);
+            shapes.begin(ShapeRenderer.ShapeType.Line);
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    for (int i = 0; i < count; i++) {
+                        if (area[i] != from) {
+                            strikeOverlay.drawReach(shapes, iso.worldX(grid.x(area[i]), grid.y(area[i])) + dx,
+                                    iso.worldY(grid.x(area[i]), grid.y(area[i])) + dy);
+                        }
+                    }
+                }
+            }
+            shapes.end();
+            batch.begin();
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    if (aimed != World.NONE && aimed != from) {
+                        float x = iso.worldX(grid.x(aimed), grid.y(aimed)) + dx;
+                        float y = iso.worldY(grid.x(aimed), grid.y(aimed)) + dy;
+                        // Рамка под курсором — только на клетке с целью, как в оригинале.
+                        if (valid) {
+                            strikeOverlay.drawHover(batch, x, y);
+                        }
+                        if (forcedHover != null) {
+                            strikeOverlay.drawPointer(batch, x, y, pointer);
+                        }
+                    }
+                }
+            }
+            batch.end();
+        }
+
         if (targeting != TARGET_NONE && path.length > 1 && map.unitExists(selectedUnit)) {
             // Игрок указывает цель приказа: тонкая красная линия пути и овал с числом ходов на цели.
             int turns = UnitRules.turnsToReach(world, selectedUnit, path);
@@ -1460,7 +1649,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.end();
         }
 
-        if (hovered != null) {
+        // Пока игрок указывает цель удара или базу, клетку под курсором отмечает рамка оригинала, а не эта.
+        if (hovered != null && !pointing) {
             shapes.begin(ShapeRenderer.ShapeType.Line);
             // В режиме основания города: зелёная рамка — здесь можно, красная — нельзя.
             int hoveredTile = grid.indexOf(hovered);
@@ -1475,6 +1665,14 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.end();
         }
 
+        if (!fullCity && advisors.kind() == AdvisorScreen.NONE) {
+            shapes.setProjectionMatrix(camera.combined);
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    debug.drawOrders(shapes, map, iso, PLAYER_COLORS, dx, dy, mapWidthPixels(), mapHeightPixels());
+                }
+            }
+        }
         if (advisors.kind() != AdvisorScreen.NONE) {
             // Экран советника закрывает всё.
             advisors.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer,
@@ -1521,7 +1719,19 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void handleInput(float dt) {
         time += dt;
         tileNotes.update(dt);
-        animator.update(dt);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F9)) {
+            debug.toggle();
+        }
+        animator.frame(dt);
+        if (!animator.busy()) {
+            scenesDone();
+        }
+        int battlefield = animator.takeFocus();
+        if (battlefield >= 0) {
+            // Бой начал не игрок: показать, где он идёт.
+            lookAt(grid.posAt(battlefield));
+        }
+        showPendingNote();
         sounds.update(dt);
         if (fightResult != null && !animator.busy()) {
             if (fightWon) {
@@ -1545,6 +1755,27 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Всплывающее окно забирает весь ввод, какой бы экран под ним ни был.
             popups.update(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(), Gdx.graphics.getHeight(),
                     leftJustDown, leftReleased);
+            return;
+        }
+        if (animator.busy()) {
+            // Пока идут сцены, мир на экране прежний, и приказов игрок не отдаёт: можно только двигать карту
+            // и доиграть всё разом (Esc).
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                settle();
+                return;
+            }
+            float pan = CAMERA_SPEED * dt * camera.zoom;
+            if (Gdx.input.isKeyPressed(Input.Keys.LEFT)) camera.position.x -= pan;
+            if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) camera.position.x += pan;
+            if (Gdx.input.isKeyPressed(Input.Keys.UP)) camera.position.y += pan;
+            if (Gdx.input.isKeyPressed(Input.Keys.DOWN)) camera.position.y -= pan;
+            rightWasDown = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+            if (rightWasDown) {
+                camera.position.x -= Gdx.input.getDeltaX() * camera.zoom;
+                camera.position.y += Gdx.input.getDeltaY() * camera.zoom;
+                // Отпущенная после сцен кнопка — конец протяжки, а не щелчок: меню клетки не откроется.
+                rightDragged = RIGHT_CLICK_SLACK;
+            }
             return;
         }
         if (advisors.kind() != AdvisorScreen.NONE) {
@@ -1611,7 +1842,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // B у поселенца основывает город, у рабочего на ресурсе вне границ — колонию, как в оригинале.
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
-            if (world.unitExists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
+            if (world.unitExists(selectedUnit)
+                    && dev.game4x.core.rules.BombardRules.shooter(world.unitDef(selectedUnit))) {
+                // У стрелка B — обстрел, как в оригинале.
+                runCommand(Civ3Hud.COMMAND_BOMBARD);
+            } else if (world.unitExists(selectedUnit) && AirRules.bomber(world.unitDef(selectedUnit))) {
+                // У самолёта B — бомбёжка.
+                runCommand(Civ3Hud.COMMAND_BOMBING);
+            } else if (world.unitExists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
                 runCommand(Civ3Hud.COMMAND_COLONY);
             } else {
                 foundCityWithSelected();
@@ -1624,10 +1862,16 @@ public final class PrototypeGame extends ApplicationAdapter {
                 runCommand(ctrl ? Civ3Hud.COMMAND_ROAD_TO : Civ3Hud.COMMAND_ROAD);
             }
         }
+        if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.A)) runCommand(Civ3Hud.COMMAND_AIRFIELD);
         if (Gdx.input.isKeyJustPressed(Input.Keys.M)) runCommand(Civ3Hud.COMMAND_MINE);
         if (Gdx.input.isKeyJustPressed(Input.Keys.I)) runCommand(Civ3Hud.COMMAND_IRRIGATE);
         if (Gdx.input.isKeyJustPressed(Input.Keys.F)) runCommand(ctrl ? Civ3Hud.COMMAND_FORTRESS : Civ3Hud.COMMAND_FORTIFY);
         if (Gdx.input.isKeyJustPressed(Input.Keys.Y)) runCommand(Civ3Hud.COMMAND_SENTRY);
+        // S у истребителя — дежурство («air superiority»), как в оригинале.
+        if (Gdx.input.isKeyJustPressed(Input.Keys.S) && !ctrl && world.unitExists(selectedUnit)
+                && AirRules.fighter(world.unitDef(selectedUnit))) {
+            runCommand(Civ3Hud.COMMAND_INTERCEPT);
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.G)) runCommand(Civ3Hud.COMMAND_GOTO);
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
         if (Gdx.input.isKeyJustPressed(Input.Keys.J)) runCommand(Civ3Hud.COMMAND_JOIN_CITY);
@@ -1764,7 +2008,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (next != null && !next.equals(hovered)) {
             // Путь показывается, только пока игрок указывает выбранному юниту цель приказа.
-            path = targeting != TARGET_NONE && openCity == World.NONE
+            path = targeting != TARGET_NONE && targeting != TARGET_BOMBARD && targeting != TARGET_REBASE
+                    && openCity == World.NONE
                     ? UnitRules.path(world, selectedUnit, grid.indexOf(next), pathfinder, pathScratch) : new int[0];
         }
         hovered = next;
@@ -1901,7 +2146,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Путь пересчитается, как только курсор окажется над клеткой.
         hovered = null;
         path = new int[0];
-        panel.showNote((kind == TARGET_GOTO ? "Go to" : job == Job.RAILROAD ? "Build railroad to" : "Build road to")
+        int reach = world.unitExists(selectedUnit) ? bombReach(selectedUnit) : 0;
+        panel.showNote(kind == TARGET_BOMBARD ? (world.unitAir(selectedUnit) ? "Bombing mission" : "Bombard")
+                + ": click a target within " + reach + (reach == 1 ? " tile" : " tiles") + ", Esc cancels"
+                : kind == TARGET_REBASE ? "Re-base: click a city, airfield or carrier of ours within "
+                + world.unitDef(selectedUnit).rebase() + " tiles, Esc cancels"
+                : (kind == TARGET_GOTO ? "Go to" : job == Job.RAILROAD ? "Build railroad to" : "Build road to")
                 + ": click the destination, Esc cancels");
     }
 
@@ -2074,9 +2324,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int unit = selectedUnit;
         // Повторное нажатие команды, которая ждёт цель на карте, отменяет её.
-        boolean again = command == Civ3Hud.COMMAND_GOTO && targeting == TARGET_GOTO
+        boolean again = (command == Civ3Hud.COMMAND_GOTO || command == Civ3Hud.COMMAND_REBASE)
+                && (targeting == TARGET_GOTO || targeting == TARGET_REBASE)
                 || command == Civ3Hud.COMMAND_ROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.ROAD
-                || command == Civ3Hud.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD;
+                || command == Civ3Hud.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD
+                || (command == Civ3Hud.COMMAND_BOMBARD || command == Civ3Hud.COMMAND_BOMBING)
+                && targeting == TARGET_BOMBARD;
         if (again) {
             cancelTargeting();
             return;
@@ -2092,7 +2345,27 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_MINE -> startJob(Job.MINE);
             case Civ3Hud.COMMAND_IRRIGATE -> startJob(Job.IRRIGATION);
             case Civ3Hud.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
-            case Civ3Hud.COMMAND_GOTO -> beginTargeting(TARGET_GOTO, null);
+            case Civ3Hud.COMMAND_AIRFIELD -> startJob(Job.AIRFIELD);
+            case Civ3Hud.COMMAND_GOTO, Civ3Hud.COMMAND_REBASE ->
+                    beginTargeting(world.unitAir(unit) ? TARGET_REBASE : TARGET_GOTO, null);
+            case Civ3Hud.COMMAND_BOMBARD -> {
+                if (dev.game4x.core.rules.BombardRules.shooter(world.unitDef(unit))) {
+                    beginTargeting(TARGET_BOMBARD, null);
+                }
+            }
+            case Civ3Hud.COMMAND_BOMBING -> {
+                if (AirRules.bomber(world.unitDef(unit))) {
+                    beginTargeting(TARGET_BOMBARD, null);
+                }
+            }
+            case Civ3Hud.COMMAND_INTERCEPT -> {
+                if (AirRules.patrol(world, unit)) {
+                    refresh();
+                    panel.showNote(Civ3UnitRenderer.displayName(type) + " flies air superiority within "
+                            + AirRules.interceptRange(world.unitDef(unit)) + " tiles");
+                    selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+                }
+            }
             case Civ3Hud.COMMAND_ROAD_TO -> beginTargeting(TARGET_ROUTE, Job.ROAD);
             case Civ3Hud.COMMAND_RAILROAD -> startJob(Job.RAILROAD);
             case Civ3Hud.COMMAND_RAILROAD_TO -> beginTargeting(TARGET_ROUTE, Job.RAILROAD);
@@ -2172,6 +2445,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 | (canWork(unit, Job.MINE) ? Civ3Hud.CAN_MINE : 0)
                 | (canWork(unit, Job.IRRIGATION) ? Civ3Hud.CAN_IRRIGATE : 0)
                 | (canWork(unit, Job.FORTRESS) ? Civ3Hud.CAN_FORTRESS : 0)
+                | (canWork(unit, Job.AIRFIELD) ? Civ3Hud.CAN_AIRFIELD : 0)
                 | (WorkRules.able(world, unit, Job.ROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_ROAD_TO : 0)
                 | (canWork(unit, Job.RAILROAD) ? Civ3Hud.CAN_RAILROAD : 0)
                 | (WorkRules.able(world, unit, Job.RAILROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_RAILROAD_TO : 0)
@@ -2182,7 +2456,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                         && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Civ3Hud.CAN_WAIT : 0)
                 | (order != UnitOrder.FORTIFY.ordinal() ? Civ3Hud.CAN_FORTIFY : 0)
                 | (order != UnitOrder.SENTRY.ordinal() ? Civ3Hud.CAN_SENTRY : 0)
-                | Civ3Hud.CAN_GOTO | Civ3Hud.CAN_DISBAND;
+                | (moves && dev.game4x.core.rules.BombardRules.shooter(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBARD : 0)
+                | (moves && AirRules.bomber(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBING : 0)
+                | (AirRules.fighter(world.unitDef(unit)) && order != UnitOrder.INTERCEPT.ordinal()
+                        ? Civ3Hud.CAN_INTERCEPT : 0)
+                // Самолёт не ходит, а перелетает: у него вместо «идти» своя кнопка, как в оригинале.
+                | (world.unitAir(unit) ? (moves ? Civ3Hud.CAN_REBASE : 0) : Civ3Hud.CAN_GOTO) | Civ3Hud.CAN_DISBAND;
     }
 
     private boolean canWork(int unit, Job job) {
@@ -2217,6 +2496,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case NO_WATER -> "No water nearby: irrigation needs a river, a lake or an irrigated tile next to it";
             case NO_RESOURCE -> "None of our cities has the resources this needs";
             case NO_ROAD -> "A railroad needs a road under it";
+            case FOREIGN -> "An airfield can only be built on our own or unclaimed land";
             default -> "Nothing to do";
         };
     }
@@ -2227,7 +2507,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case ROAD, RAILROAD -> Civ3UnitArt.ROAD;
             case MINE -> Civ3UnitArt.MINE;
             case IRRIGATION -> Civ3UnitArt.IRRIGATE;
-            case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;
+            case FORTRESS, COLONY, AIRFIELD -> Civ3UnitArt.FORTRESS;
         };
     }
 
@@ -2239,6 +2519,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case FORTRESS -> "Building a fortress";
             case COLONY -> "Founding a colony";
             case RAILROAD -> "Building a railroad";
+            case AIRFIELD -> "Building an airfield";
         };
     }
 
@@ -2256,6 +2537,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case ASSAULT -> "Attacking" + where;
             case FERRY -> "Ferrying troops to" + where;
             case ESCORT -> "Escorting to" + where;
+            case INTERCEPT -> "On air superiority mission";
             case NONE -> null;
         };
     }
@@ -2463,12 +2745,19 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (targeting != TARGET_NONE && mode == Hud.Mode.PLAY && world.unitExists(selectedUnit)) {
             // Игрок указал цель приказа.
             int kind = targeting;
+            if (kind == TARGET_BOMBARD && !canStrike(selectedUnit, tile) || kind == TARGET_REBASE
+                    && AirRules.canRebase(world, selectedUnit, tile) != AirRules.Rebase.OK) {
+                // Как в оригинале: по клетке без цели не стреляют — щелчок ничего не делает, цель ждём дальше.
+                return;
+            }
             targeting = TARGET_NONE;
             pendingCityClick = World.NONE;
             if (world.unitTile(selectedUnit) == tile && kind == TARGET_GOTO) {
                 path = new int[0];
-            } else if (kind == TARGET_GOTO) {
+            } else if (kind == TARGET_GOTO || kind == TARGET_REBASE) {
                 moveSelected(tile);
+            } else if (kind == TARGET_BOMBARD) {
+                bombardWithSelected(tile);
             } else {
                 routeWithSelected(tile, targetJob);
             }
@@ -2558,7 +2847,425 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Ведёт выбранного юнита к клетке, насколько хватит хода; при отказе объясняет, почему. */
     private void moveSelected(int tile) {
+        int[] holders = cityHolders();
+        int ruins = world.ruinCount();
+        moveSelectedUnit(tile);
+        // Советник докладывает о взятом городе, когда бой за него доигран.
+        whenShown(() -> {
+            announceCaptures(holders);
+            announceRuins(ruins);
+        });
+    }
+
+    /** Кто владел каждым городом до действия игрока: пары «клетка, владелец». */
+    private int[] cityHolders() {
+        int[] holders = new int[world.cityCount() * 2];
+        for (int city = 0; city < world.cityCount(); city++) {
+            holders[city * 2] = world.cityTile(city);
+            holders[city * 2 + 1] = world.cityOwner(city);
+        }
+        return holders;
+    }
+
+    /**
+     * Города, которые активный игрок только что взял: как в оригинале, военный советник докладывает о
+     * победе и добыче и спрашивает, оставить город или снести; если в оставленном городе сопротивляются —
+     * докладывает и об этом. Кто сопротивляется, решается тут же ({@code OccupationRules.settle}).
+     */
+    private void announceCaptures(int[] holders) {
+        for (int i = 0; i < holders.length; i += 2) {
+            int tile = holders[i];
+            int city = world.cityAt(tile);
+            if (city == World.NONE || holders[i + 1] == activePlayer || world.cityOwner(city) != activePlayer) {
+                continue;
+            }
+            int resisters = dev.game4x.core.rules.OccupationRules.settle(world, city, combatRandom);
+            String name = world.cityName(city);
+            int loot = world.cityLoot(city);
+            refresh();
+            PopupWindow.Answer answer = (closed, ok) -> {
+                int taken = world.cityAt(tile);
+                if (taken == World.NONE || world.cityOwner(taken) != activePlayer) {
+                    return;
+                }
+                if (ok && closed.item() == 1) {
+                    CityRules.raze(world, taken);
+                    refresh();
+                    panel.showNote(name + " is razed");
+                } else if (resisters > 0) {
+                    showScriptPopup("RESISTERS", (shown, fine) -> { }, "RULER_TITLE0=" + rulerTitle(),
+                            "NUM0=" + resisters, "CITY1=" + name);
+                }
+            };
+            if (!showScriptPopup("WE_CAPTURE_CITY_GOLD", answer, "RULER_TITLE0=" + rulerTitle(), "CITY1=" + name,
+                    "NUM0=" + loot)) {
+                panel.showNote("Captured " + name + ": " + loot + " gold" + (resisters > 0 ? ", " + resisters
+                        + (resisters == 1 ? " resister" : " resisters") : ""));
+            }
+        }
+    }
+
+    /**
+     * Выбранный стрелок обстреливает клетку. Итог, как в оригинале, — строкой над клеткой цели (тексты записей
+     * {@code script.txt}: {@code BOMBARDFAILED}, {@code UNITBOMBARDSUCEEDED}, {@code BOMBARDSUCCEEDED}).
+     */
+    private void bombardWithSelected(int tile) {
         int unit = selectedUnit;
+        String type = world.unitDef(unit).id();
+        if (world.unitAir(unit)) {
+            bombWithSelected(tile);
+            return;
+        }
+        dev.game4x.core.rules.BombardRules.Result result = new dev.game4x.core.rules.BombardRules.Result();
+        int owner = world.unitOwner(unit);
+        int from = world.unitTile(unit);
+        dev.game4x.core.rules.BombardRules.Bombard verdict =
+                dev.game4x.core.rules.BombardRules.bombard(world, unit, tile, combatRandom, result);
+        if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
+            panel.showError(switch (verdict) {
+                case NO_MOVES -> "This unit has already moved";
+                case TOO_FAR -> "Out of range: " + Civ3UnitRenderer.displayName(type) + " reaches "
+                        + world.unitDef(unit).bombardRange() + (world.unitDef(unit).bombardRange() == 1 ? " tile" : " tiles");
+                case NO_TARGET -> "Nothing to bombard there";
+                case ALLY -> "We cannot bombard our allies";
+                case FROM_SHIP -> "This unit cannot bombard from a ship";
+                default -> "This unit cannot bombard";
+            });
+            return;
+        }
+        if (!animator.bombard(unit, type, owner, from, tile, world.unitExists(unit))) {
+            sounds.play(unitSprites.sound(type, Civ3UnitArt.ATTACK));
+        }
+        refresh();
+        String note = result.unitsKilled > 0 ? "Bombardment successful! Enemy units destroyed."
+                : result.unitHits > 0 ? "Artillery bombardment successful! Enemy units injured."
+                : result.improvements + result.buildings > 0 ? "Artillery bombardment successful! Improvements destroyed."
+                : result.citizens > 0 ? "Artillery bombardment successful! Citizens killed."
+                : "Artillery bombardment failed.";
+        // Итог — когда залп доигран.
+        whenShown(() -> {
+            tileNotes.show(tile, note);
+            panel.showNote(Civ3UnitRenderer.displayName(type) + ": " + note);
+        });
+        if (result.spent || !world.unitExists(selectedUnit)) {
+            selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
+        } else {
+            selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+        }
+    }
+
+    /** Может ли юнит сейчас ударить по клетке: самолёт — бомбить, стрелок — обстрелять. */
+    private boolean canStrike(int unit, int tile) {
+        return (world.unitAir(unit) ? AirRules.canBomb(world, unit, tile)
+                : dev.game4x.core.rules.BombardRules.canBombard(world, unit, tile))
+                == dev.game4x.core.rules.BombardRules.Bombard.OK;
+    }
+
+    private void showPendingNote() {
+        if (pendingNote != null && !animator.busy()) {
+            tileNotes.show(pendingNoteTile, pendingNote);
+            pendingNote = null;
+        }
+    }
+
+    /** На сколько клеток юнит достаёт обстрелом: самолёт — радиус действия, прочие — дальность обстрела. */
+    private int bombReach(int unit) {
+        return world.unitAir(unit) ? world.unitDef(unit).range() : world.unitDef(unit).bombardRange();
+    }
+
+    /**
+     * Выбранный самолёт летит бомбить клетку. Итог — строкой над клеткой цели, тексты — записи {@code script.txt}:
+     * {@code AIRINTERCEPTED}, {@code AIRINTERCEPTORDESTROYED}, {@code AIRSAMINTERCEPTED}, {@code AIRFLAKINTERCEPTED},
+     * {@code UNITBOMBSUCEEDED}, {@code BOMBSUCCEEDED}, {@code BOMBFAILED}.
+     */
+    private void bombWithSelected(int tile) {
+        int unit = selectedUnit;
+        String type = world.unitDef(unit).id();
+        AirRules.Sortie sortie = new AirRules.Sortie();
+        int owner = world.unitOwner(unit);
+        int base = world.unitTile(unit);
+        int fullHp = world.unitMaxHitPoints(unit);
+        // Кто перехватит, известно до вылета; после боя погибшего в мире уже нет.
+        int fighter = AirRules.interceptor(world, owner, tile);
+        String fighterType = fighter == World.NONE ? null : world.unitDef(fighter).id();
+        int fighterOwner = fighter == World.NONE ? 0 : world.unitOwner(fighter);
+        int fighterFullHp = fighter == World.NONE ? 1 : world.unitMaxHitPoints(fighter);
+        dev.game4x.core.rules.BombardRules.Bombard verdict = AirRules.bomb(world, unit, tile, combatRandom, sortie);
+        if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
+            panel.showError(switch (verdict) {
+                case NO_MOVES -> "This unit has already flown this turn";
+                case TOO_FAR -> "Out of range: " + Civ3UnitRenderer.displayName(type) + " reaches "
+                        + world.unitDef(unit).range() + " tiles";
+                case NO_TARGET -> "Nothing to bomb there";
+                case ALLY -> "We cannot bomb our allies";
+                default -> "This unit cannot fly bombing missions";
+            });
+            return;
+        }
+        animator.sortie(unit, type, owner, base, tile, fullHp, sortie, world.unitExists(unit), fighterType,
+                fighterOwner, fighterFullHp);
+        refresh();
+        dev.game4x.core.rules.BombardRules.Result result = sortie.strike;
+        String note = switch (sortie.stopped) {
+            case AirRules.Sortie.INTERCEPTOR -> sortie.shotDown ? "We were shot down by an enemy interceptor!"
+                    : "We shot down an enemy interceptor!";
+            case AirRules.Sortie.BATTERY -> sortie.shotDown ? "We were shot down by an enemy SAM!"
+                    : "Our bombing run failed.";
+            case AirRules.Sortie.FLAK -> "We were shot down by enemy anti-aircraft!";
+            default -> result.unitsKilled > 0 ? "Bombing run successful! Enemy units destroyed."
+                    : result.unitHits > 0 ? "Bombing run successful! Enemy units injured."
+                    : result.improvements + result.buildings > 0 ? "Bombing run successful--improvements destroyed."
+                    : result.citizens > 0 ? "Bombing run successful! Citizens killed."
+                    : "Our bombing run failed.";
+        };
+        // Итог над клеткой — когда сцена вылета доиграна.
+        pendingNoteTile = tile;
+        pendingNote = note;
+        whenShown(() -> panel.showNote(Civ3UnitRenderer.displayName(type) + ": " + note));
+        selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, world.unitExists(unit) ? unit : World.NONE);
+    }
+
+    /**
+     * Что ИИ рассказывает игроку о своих ударах по его клеткам: строка над клеткой, как в оригинале
+     * ({@code THEIRUNITBOMBSUCEEDED}, {@code THEIRBOMBFAILED}, {@code AIRINTERCEPTSUCCESS},
+     * {@code AIRINTERCEPTFAILURE}, {@code THEIRUNITBOMBARDSUCEEDED}, {@code THEIRBOMBARDFAILED}).
+     */
+    private final dev.game4x.core.ai.MilitaryTrace strikesOnUs = new dev.game4x.core.ai.MilitaryTrace() {
+        private boolean ours(int player, int tile) {
+            if (player == activePlayer || "all".equals(System.getProperty("s4x.ai"))) {
+                return false;
+            }
+            int first = world.firstUnitAt(tile);
+            int city = world.cityAt(tile);
+            return first != World.NONE && world.unitOwner(first) == activePlayer
+                    || city != World.NONE && world.cityOwner(city) == activePlayer
+                    || world.tileOwner(tile) == activePlayer;
+        }
+
+        /** Последний вылет или залп ИИ показан сценой: его итог над клеткой ждёт её конца. */
+        private boolean strikeShown;
+
+        private boolean watched() {
+            return !"all".equals(System.getProperty("s4x.ai"));
+        }
+
+        /** Сцена, добавленная последней: бьют игрока — показать её клетку, иначе она играется, только если на экране. */
+        private void stage(boolean ours, int tile) {
+            if (ours) {
+                animator.last(tile, null);
+            } else {
+                animator.background();
+            }
+        }
+
+        @Override
+        public void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
+                           int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
+                           int defenderHp, int defenderFullHp, CombatRules.Rounds rounds, boolean won,
+                           boolean advanced) {
+            if (!watched()) {
+                return;
+            }
+            // Где оба стоят после боя; вход победителя на клетку и отступление покажет сама сцена боя.
+            int attackerEnd = world.unitExists(attacker) ? world.unitTile(attacker) : -1;
+            int defenderEnd = world.unitExists(defender) ? world.unitTile(defender) : -1;
+            if (attackerEnd >= 0 && attackerEnd != from) {
+                animator.unstep(attacker, from, attackerEnd);
+            }
+            if (defenderEnd >= 0 && defenderEnd != tile) {
+                animator.unstep(defender, tile, defenderEnd);
+            }
+            if (animator.fight(attacker, world.unitTypes().get(attackerType).id(), attackerOwner, from, attackerHp,
+                    attackerFullHp, defender, world.unitTypes().get(defenderType).id(), defenderOwner, tile,
+                    defenderHp, defenderFullHp, rounds, won, advanced,
+                    rounds.retreated() != CombatRules.Rounds.NOBODY, attackerEnd, defenderEnd)) {
+                // Бои, в которых бьют игрока, показываются всегда; чужие между собой — если идут на экране.
+                stage(defenderOwner == activePlayer, tile);
+            }
+        }
+
+        @Override
+        public void sortie(int plane, int type, int owner, int base, int target, int fullHp, AirRules.Sortie sortie,
+                           boolean returns, int fighterType, int fighterOwner, int fighterFullHp) {
+            strikeShown = watched() && animator.sortie(plane, world.unitTypes().get(type).id(), owner,
+                    base, target, fullHp, sortie, returns,
+                    fighterType == World.NONE ? null : world.unitTypes().get(fighterType).id(),
+                    Math.max(0, fighterOwner), Math.max(1, fighterFullHp));
+            if (strikeShown) {
+                stage(ours(owner, target), target);
+            }
+        }
+
+        @Override
+        public void volley(int unit, int type, int owner, int from, int tile, boolean survives) {
+            strikeShown = watched() && animator.bombard(unit, world.unitTypes().get(type).id(), owner, from, tile,
+                    survives);
+            if (strikeShown) {
+                stage(ours(owner, tile), tile);
+            }
+        }
+
+        /** Итог удара над клеткой — когда его сцена доиграна; без сцены — когда доиграны все. */
+        private void report(int tile, String note) {
+            if (strikeShown) {
+                animator.last(tile, () -> tileNotes.show(tile, note));
+            } else {
+                whenShown(() -> tileNotes.show(tile, note));
+            }
+        }
+
+        @Override
+        public void bombed(int player, int type, int tile, int stopped, boolean shotDown, boolean interceptorLost,
+                           int hits, int kills) {
+            if (ours(player, tile)) {
+                report(tile, stopped == AirRules.Sortie.INTERCEPTOR
+                        ? (interceptorLost ? "Our interceptor was shot down!" : "We intercepted an enemy!")
+                        : shotDown ? "We shot down an enemy bomber!"
+                        : hits > 0 ? "Enemy bombing run successful. Our units injured." : "Their bombing run failed.");
+            }
+            strikeShown = false;
+        }
+
+        @Override
+        public void bombarded(int player, int type, int tile, int hits, int kills) {
+            if (ours(player, tile)) {
+                report(tile, hits > 0 ? "Enemy artillery bombardment successful. Our units injured."
+                        : "Enemy artillery bombardment failed.");
+            }
+            strikeShown = false;
+        }
+    };
+
+    /**
+     * Перемещения юнитов за конец хода (ход ИИ и варваров, приказы «идти» своих юнитов): ядро сообщает о
+     * каждом шаге, сцены из них складывает {@link UnitAnimator#step}.
+     */
+    private final dev.game4x.core.view.WorldEvents unitMoves = new dev.game4x.core.view.WorldEvents() {
+        @Override
+        public void unitMoved(int unit, int from, int to) {
+            String type = world.unitDef(unit).id();
+            int owner = world.unitOwner(unit);
+            // Самолёт перелетает без сцены, как в оригинале; несоседние клетки — тоже не шаг.
+            boolean walk = !world.unitAir(unit) && grid.distance(from, to) == 1;
+            // Груз в море едет на корабле, а не идёт сам.
+            boolean riding = world.unitCarrier(unit) != World.NONE && world.map().isWater(to);
+            animator.step(unit, type, owner, from, to, walk, riding);
+            if (world.unitDef(unit).capacity() > 0) {
+                // Корабль пришёл с грузом (груз переставлен раньше него): груз не шёл, его везли.
+                for (int other = world.firstUnitAt(to); other != World.NONE; other = world.nextUnit(other)) {
+                    if (world.unitCarrier(other) == unit) {
+                        animator.unstep(other, from, to);
+                        animator.step(other, world.unitDef(other).id(), world.unitOwner(other), from, to, false, true);
+                    }
+                }
+            }
+        }
+    };
+
+    /**
+     * Города, разрушенные с указанного счёта руин: как в оригинале, довольный военный советник докладывает о
+     * городе, который разрушили мы (город в одного жителя захвата не переживает), сердитый — о нашем городе,
+     * который враг разрушил при взятии ({@code THEY_DESTROY_CITY_GOLD}) или снёс, взяв ({@code THEY_RAZE_CITY_GOLD}).
+     */
+    private void announceRuins(int before) {
+        for (int ruin = before; ruin < world.ruinCount(); ruin++) {
+            int by = world.ruinBy(ruin);
+            String name = world.ruinName(ruin);
+            int loot = world.ruinLoot(ruin);
+            boolean shown = true;
+            if (by == activePlayer && world.ruinKind(ruin) == World.RUIN_DESTROYED) {
+                shown = showScriptPopup("WE_DESTROY_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
+                        "CITY1=" + name, "NUM0=" + loot);
+            } else if (world.ruinVictim(ruin) == activePlayer && by != World.NONE && by != activePlayer) {
+                shown = showScriptPopup(world.ruinKind(ruin) == World.RUIN_RAZED ? "THEY_RAZE_CITY_GOLD"
+                                : "THEY_DESTROY_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
+                        "CITY1=" + name, "CIVNOUN2=" + civWord(by, 0, map.playerName(by)), "NUM0=" + loot);
+            }
+            if (!shown) {
+                panel.showNote(name + " is destroyed");
+            }
+        }
+    }
+
+    /** Слова цивилизаций для сообщений советников (народ, титул правителя) по id: знание клиента, из правил Civ3. */
+    private Map<String, String[]> civWords = Map.of();
+
+    private String civWord(int player, int index, String fallback) {
+        dev.game4x.core.data.CivDef civ = player < world.playerCount() ? world.playerCiv(player) : null;
+        String[] words = civ == null ? null : civWords.get(civ.id());
+        return words == null || words[index].isEmpty() ? fallback : words[index];
+    }
+
+    /** Как советники обращаются к игроку: титул правителя его цивилизации. */
+    private String rulerTitle() {
+        return civWord(activePlayer, 1, "Sire");
+    }
+
+    /**
+     * Что за ход стало с городами активного игрока: как в оригинале, сердитый военный советник докладывает о
+     * взятом врагом городе и украденном золоте или о городе, который сам ушёл к сопернику; довольный — о
+     * городе, перешедшем к нам (его можно не принять: тогда он возвращается прежнему владельцу).
+     *
+     * @param holders кто владел городами до конца хода ({@link #cityHolders})
+     */
+    private void announceTurnCaptures(int[] holders) {
+        for (int i = 0; i < holders.length; i += 2) {
+            int tile = holders[i];
+            int before = holders[i + 1];
+            int city = world.cityAt(tile);
+            if (city == World.NONE || world.cityOwner(city) == before) {
+                continue;
+            }
+            int owner = world.cityOwner(city);
+            String name = world.cityName(city);
+            if (before == activePlayer) {
+                String nation = civWord(owner, 0, map.playerName(owner));
+                boolean shown = world.cityConquered(city)
+                        ? showScriptPopup("THEY_CAPTURE_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
+                                "CITY1=" + name, "CIVNOUN2=" + nation, "NUM0=" + world.cityLoot(city))
+                        : showScriptPopup("THEY_CONVERT_CITY", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
+                                "CITY1=" + name, "CIVNOUN2=" + nation);
+                if (!shown) {
+                    panel.showNote(name + (world.cityConquered(city) ? " was captured by " : " went over to ") + nation);
+                }
+            } else if (owner == activePlayer && !world.cityConquered(city)) {
+                PopupWindow.Answer answer = (closed, ok) -> {
+                    int ours = world.cityAt(tile);
+                    if (ok && closed.item() == 1 && ours != World.NONE && world.cityOwner(ours) == activePlayer
+                            && before < world.playerCount() && !world.playerDefeated(before)) {
+                        // «Rebuff the rebels»: город остаётся у прежнего владельца.
+                        CityRules.defect(world, ours, before);
+                        refresh();
+                        panel.showNote(name + " is returned");
+                    }
+                };
+                if (!showScriptPopup("WE_CONVERT_CITY", answer, "RULER_TITLE0=" + rulerTitle(), "CITY1=" + name)) {
+                    panel.showNote(name + " has joined us");
+                }
+            }
+        }
+    }
+
+    private void moveSelectedUnit(int tile) {
+        int unit = selectedUnit;
+        if (world.unitAir(unit)) {
+            // Самолёт по карте не ходит: «идти» для него — перелёт на другую базу.
+            // Перелёт, как в оригинале, идёт без сцены: самолёт сразу стоит на новой базе.
+            dev.game4x.core.rules.AirRules.Rebase verdict = dev.game4x.core.rules.AirRules.rebase(world, unit, tile);
+            if (verdict != dev.game4x.core.rules.AirRules.Rebase.OK) {
+                panel.showError(switch (verdict) {
+                    case NO_BASE -> "Aircraft can only land in our cities, on airfields and on our carriers";
+                    case TOO_FAR -> "That base is too far: re-basing reaches " + world.unitDef(unit).rebase() + " tiles";
+                    case NO_MOVES -> "This aircraft has already flown this turn";
+                    default -> "It is already here";
+                });
+                return;
+            }
+            refresh();
+            panel.showNote(Civ3UnitRenderer.displayName(world.unitDef(unit).id()) + " re-based");
+            selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+            return;
+        }
         if (CombatRules.hasEnemy(world, world.unitOwner(unit), tile)) {
             attackWithSelected(tile);
             return;
@@ -2668,7 +3375,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean nobodyDied = rounds.retreated() != CombatRules.Rounds.NOBODY;
         animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
                 defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile,
-                nobodyDied);
+                nobodyDied, world.unitExists(unit) ? world.unitTile(unit) : -1,
+                world.unitExists(defender) ? world.unitTile(defender) : -1);
         int survivor = won ? unit : defender;
         String promotion = rounds.promoted()
                 ? ", promoted to " + world.rules().experience().get(world.unitLevel(survivor)).name() : "";
@@ -2769,10 +3477,14 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void endTurn() {
+        if (scripted) {
+            settle();
+        }
         if (world.playerCount() == 0 || animator.busy()) {
             return;
         }
         int city = openCity;
+        tileNotes.clear();
         sounds.ui(SoundPlayer.END_TURN);
         int slotsBefore = world.unitSlots();
         long[] existed = dev.game4x.core.util.Bits.create(slotsBefore);
@@ -2782,10 +3494,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         int researched = world.playerResearch(activePlayer);
-        long defeatedBefore = 0;
+        int[] holders = cityHolders();
+        int ruinsBefore = world.ruinCount();
+        long defeated = 0;
         for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
-            defeatedBefore |= world.playerDefeated(player) ? 1L << player : 0;
+            defeated |= world.playerDefeated(player) ? 1L << player : 0;
         }
+        long defeatedBefore = defeated;
         boolean decided = world.winner() != World.NONE;
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
@@ -2801,13 +3516,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (int player = 0; player < world.playerCount(); player++) {
             world.setPlayerHuman(player, player == activePlayer && !"all".equals(ai));
         }
+        // Всё, что двигается до конца хода, игрок увидит сценами; в автоигре (s4x.ai=all) сцен нет.
+        world.setEvents("all".equals(ai) ? null : unitMoves);
         if (!"off".equals(ai)) {
             dev.game4x.core.ai.Reach reach = new dev.game4x.core.ai.Reach(grid);
             for (int player = 0; player < world.playerCount(); player++) {
                 if (player != activePlayer || "all".equals(ai)) {
                     // Военный ИИ бросает кубики тем же генератором, что и бои игрока (s4x.combatseed).
                     dev.game4x.core.ai.AiPlayer.playTurn(world, player, pathfinder, pathScratch, reach, combatRandom,
-                            dev.game4x.core.ai.MilitaryTrace.NONE);
+                            strikesOnUs);
                 }
             }
         }
@@ -2818,11 +3535,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Варвары ходят после игроков; s4x.barbarians=off — их нет: лагеря не появляются.
         boolean barbarians = !"off".equals(System.getProperty("s4x.barbarians", "on"));
         if (barbarians) {
-            dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom);
+            dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom, strikesOnUs);
         }
         UnitRules.endTurn(world, pathfinder, pathScratch);
         if (barbarians) {
             dev.game4x.core.rules.BarbarianRules.endTurn(world, combatRandom);
+        }
+        // Захваченные города: сопротивление, ассимиляция, переход к сопернику — теми же кубиками.
+        dev.game4x.core.rules.OccupationRules.endTurn(world, combatRandom);
+        world.setEvents(null);
+        if (cityScreenOpen() || advisors.kind() != AdvisorScreen.NONE) {
+            // Карты игрок не видит: сцены показывать некому.
+            animator.skip();
         }
         boolean learned = researched != World.NONE && world.knows(activePlayer, researched);
         // Построенный юнит мог занять номер погибшего: его взгляд наследовать незачем.
@@ -2834,32 +3558,38 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         openCity = city;
         selectedUnit = openCity == World.NONE ? UnitRules.nextUnitToMove(world, activePlayer, World.NONE) : World.NONE;
-        // Города активного игрока: о беспорядках, как в оригинале, сообщается в начале каждого хода,
-        // о празднике — когда он начался; уведомление встаёт над самим городом.
-        tileNotes.clear();
-        for (int other = 0; other < world.cityCount(); other++) {
-            if (world.cityOwner(other) != activePlayer) {
-                continue;
+        // Всё о новом ходе — уведомления, окна советников, выбор исследования — после сцен конца хода.
+        whenShown(() -> {
+            // Города активного игрока: о беспорядках, как в оригинале, сообщается в начале каждого хода,
+            // о празднике — когда он начался; уведомление встаёт над самим городом.
+            for (int other = 0; other < world.cityCount(); other++) {
+                if (world.cityOwner(other) != activePlayer) {
+                    continue;
+                }
+                int tile = world.cityTile(other);
+                if (dev.game4x.core.rules.MoodRules.disorder(world, other)) {
+                    tileNotes.show(tile, String.format(NOTE_DISORDER, world.cityName(other)));
+                } else if (dev.game4x.core.rules.MoodRules.celebrating(world, other)
+                        && !dev.game4x.core.util.Bits.get(celebrated, tile)) {
+                    tileNotes.show(tile, NOTE_CELEBRATION);
+                }
             }
-            int tile = world.cityTile(other);
-            if (dev.game4x.core.rules.MoodRules.disorder(world, other)) {
-                tileNotes.show(tile, String.format(NOTE_DISORDER, world.cityName(other)));
-            } else if (dev.game4x.core.rules.MoodRules.celebrating(world, other)
-                    && !dev.game4x.core.util.Bits.get(celebrated, tile)) {
-                tileNotes.show(tile, NOTE_CELEBRATION);
+            panel.showNote(learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
+                    : "Turn " + world.turn());
+            // Анархия кончилась: пора выбирать новую форму правления.
+            if (GovernmentRules.awaitsChoice(world, activePlayer) && !"all".equals(ai)) {
+                chooseGovernment();
             }
-        }
-        panel.showNote(learned ? "Turn " + world.turn() + ": learned " + world.techs().get(researched).name()
-                : "Turn " + world.turn());
-        // Анархия кончилась: пора выбирать новую форму правления.
-        if (GovernmentRules.awaitsChoice(world, activePlayer) && !"all".equals(ai)) {
-            chooseGovernment();
-        }
-        if (learned && openCity == World.NONE) {
-            // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
-            openResearchMenu();
-        }
-        reportVictory(defeatedBefore, decided);
+            if (learned && openCity == World.NONE) {
+                // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
+                openResearchMenu();
+            }
+            if (!"all".equals(ai)) {
+                announceTurnCaptures(holders);
+                announceRuins(ruinsBefore);
+            }
+            reportVictory(defeatedBefore, decided);
+        });
     }
 
     /** Как называется победа в текстах оригинала ({@code labels.txt}). */
@@ -3144,6 +3874,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Конец кадра: всплывающее окно поверх того, что нарисовано, и снимок, если его просили. */
     private void finishFrame() {
+        int debugTile = hovered == null ? -1 : grid.indexOf(hovered);
+        debug.drawPanels(shapes, batch, panel.font(), Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), world, map,
+                activePlayer, openCity != World.NONE ? openCity : debugTile < 0 ? World.NONE : world.cityAt(debugTile),
+                debugTile, animator.busy());
         popups.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(),
                 world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
         saveScreenshotIfRequested();
@@ -3171,6 +3905,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         cities.dispose();
         units.dispose();
         pathOverlay.dispose();
+        strikeOverlay.dispose();
         unitSprites.dispose();
         improvements.dispose();
         advisors.dispose();
