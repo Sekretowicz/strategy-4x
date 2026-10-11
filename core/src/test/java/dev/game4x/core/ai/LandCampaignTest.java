@@ -35,6 +35,8 @@ class LandCampaignTest {
         /** Выходы из порта транспортов, которые сами себя не защищают, без охраны. */
         int departedUnguarded;
         int abandoned;
+        int hunts;
+        int huntsWon;
 
         @Override
         public void planned(Campaign campaign) {
@@ -67,6 +69,12 @@ class LandCampaignTest {
         public void attacked(Campaign campaign, int unit, int tile, boolean ship, boolean won) {
             attacks++;
             fromShip += ship ? 1 : 0;
+        }
+
+        @Override
+        public void hunted(int player, int ship, int tile, boolean won) {
+            hunts++;
+            huntsWon += won ? 1 : 0;
         }
 
         @Override
@@ -116,7 +124,7 @@ class LandCampaignTest {
     @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
-        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 2);
+        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 2);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();

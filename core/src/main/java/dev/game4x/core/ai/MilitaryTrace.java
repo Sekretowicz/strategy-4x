@@ -48,6 +48,10 @@ public interface MilitaryTrace {
     default void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
     }
 
+    /** Корабль береговой охраны ({@link Fleet}) напал на вражеский корабль; {@code won} — уцелел и победил. */
+    default void hunted(int player, int ship, int tile, boolean won) {
+    }
+
     /** Город-цель взят. */
     default void captured(Campaign campaign) {
     }

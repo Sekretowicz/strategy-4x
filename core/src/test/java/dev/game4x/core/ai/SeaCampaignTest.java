@@ -269,6 +269,55 @@ class SeaCampaignTest {
     }
 
     @Test
+    void coastGuardIsWantedOnlyAtWarAcrossTheWater() {
+        World world = world();
+        CoastGuard guard = new CoastGuard(MilitaryAi.Weights.DEFAULT);
+        assertThat(guard.wanted(world, 0)).isZero();
+
+        world.setWar(0, 1, true);
+        // У игрока 0 один город у общей с врагом воды — порт: одного корабля хватает.
+        assertThat(guard.wanted(world, 0)).isEqualTo(1);
+        assertThat(MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE).patrols()).isEqualTo(1);
+        world.addUnit(TRIREME, 0, port);
+        assertThat(MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE).patrols()).isZero();
+    }
+
+    @Test
+    void patrolSinksLoadedTransportFirst() {
+        World world = world();
+        world.setWar(0, 1, true);
+        int hunter = world.addUnit(TRIREME, 0, fixture.at(24, 10));
+        // Пустая галера ближе, гружёная каравелла чуть дальше.
+        int galley = world.addUnit(GALLEY, 1, fixture.at(26, 12));
+        int caravel = world.addUnit(CARAVEL, 1, fixture.at(26, 8));
+        int cargo = world.addUnit(ARCHER, 1, fixture.at(26, 8));
+        world.setUnitCarrier(cargo, caravel);
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+
+        new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, new dev.game4x.core.path.Pathfinder(fixture.grid),
+                new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), new SplittableRandom(1), log);
+
+        // Бой был с каравеллой: кто-то из двоих погиб, а пустую галеру не тронули.
+        assertThat(log.hunts).isEqualTo(1);
+        assertThat(world.unitExists(caravel) && world.unitExists(hunter)).isFalse();
+        assertThat(world.unitHitPoints(galley)).isEqualTo(world.unitMaxHitPoints(galley));
+    }
+
+    @Test
+    void idlePatrolReturnsToPortAndStandsSentry() {
+        World world = world();
+        int ship = world.addUnit(TRIREME, 0, fixture.at(24, 14));
+        dev.game4x.core.path.Pathfinder pathfinder = new dev.game4x.core.path.Pathfinder(fixture.grid);
+        for (int turn = 0; turn < 3; turn++) {
+            new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, pathfinder, pathfinder.newScratch(),
+                    new SplittableRandom(1), MilitaryTrace.NONE);
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.unitTile(ship)).isEqualTo(port);
+        assertThat(world.unitOrder(ship)).isEqualTo(UnitOrder.SENTRY.ordinal());
+    }
+
+    @Test
     void escortDefendsTheConvoyAtSea() {
         World world = world();
         int at = fixture.at(24, 10);

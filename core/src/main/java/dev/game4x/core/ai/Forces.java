@@ -140,6 +140,40 @@ final class Forces {
         return false;
     }
 
+    /** Есть ли у двух клеток общий водоём: корабль от одной доплывёт до другой. */
+    static boolean sharesWater(World world, int a, int b) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        if (world.map().isWater(a)) {
+            return touches(world, b, world.waterBodyOf(a));
+        }
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[a * directions + d];
+            if (next != GridTopology.NO_TILE && world.map().isWater(next) && touches(world, b, world.waterBodyOf(next))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Водоём клетки: у воды — свой, у суши (корабль в порту) — первой соседней воды; -1 — воды рядом нет. */
+    static int bodyOf(World world, int tile) {
+        if (world.map().isWater(tile)) {
+            return world.waterBodyOf(tile);
+        }
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        for (int d = 0; d < directions; d++) {
+            int next = neighbors[tile * directions + d];
+            if (next != GridTopology.NO_TILE && world.map().isWater(next)) {
+                return world.waterBodyOf(next);
+            }
+        }
+        return -1;
+    }
+
     /** Стоит ли на клетке чей-то юнит, кроме юнитов игрока. */
     static boolean foreign(World world, int player, int tile) {
         int first = world.firstUnitAt(tile);

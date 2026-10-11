@@ -135,6 +135,7 @@ public final class ProductionPlanner {
      * @param transport        очки транспорту за каждое нужное место, которое он закроет
      * @param navy             очки кораблю охраны, когда замыслу его не хватает
      * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
+     * @param patrol           очки боевому кораблю, когда береговой охране его не хватает; сильнейшему — полные
      * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
@@ -143,10 +144,10 @@ public final class ProductionPlanner {
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
-                          int transport, int navy, int amphibiousPercent, int urgentPercent) {
+                          int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
-                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 200, 300);
+                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -289,11 +290,13 @@ public final class ProductionPlanner {
         int muster = demand.muster();
         int campaignShort = muster != World.NONE && world.continentOf(tile) == world.continentOf(muster)
                 ? Math.min(3, demand.attackers() - campaignBuilding) : 0;
-        boolean harbor = muster != World.NONE && sharesWater(world, tile, muster);
+        boolean harbor = muster != World.NONE && Forces.sharesWater(world, tile, muster);
         int placesShort = harbor ? demand.transport() - placesBuilding : 0;
         boolean escortShort = harbor && demand.escorts() > escortsBuilding;
+        // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
+        boolean patrolShort = demand.patrols() > escortsBuilding;
         int bestNaval = 0;
-        for (int type = 0; harbor && type < world.unitTypes().size(); type++) {
+        for (int type = 0; (harbor || patrolShort) && type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                 bestNaval = Math.max(bestNaval, def.attack() + def.defense());
@@ -377,6 +380,11 @@ public final class ProductionPlanner {
                             / ((long) bestNaval * bestNaval), BuildFocus.NAVAL, civ, weights);
                 } else if (escortShort && Forces.selfEscorting(def)) {
                     add(terms, Term.NAVY, (long) weights.navy() * hurry / 200, BuildFocus.NAVAL, civ, weights);
+                }
+                if (patrolShort && Forces.warship(def) && bestNaval > 0) {
+                    int might = def.attack() + def.defense();
+                    add(terms, Term.NAVY, (long) weights.patrol() * might * might / ((long) bestNaval * bestNaval),
+                            BuildFocus.NAVAL, civ, weights);
                 }
             } else if (UnitRole.garrison(def)) {
                 if (defenders == 0) {
@@ -490,21 +498,6 @@ public final class ProductionPlanner {
         int percent = civ == null ? 100 : civ.buildOften().contains(focus) ? weights.oftenPercent()
                 : civ.buildNever().contains(focus) ? weights.neverPercent() : 100;
         terms[term.ordinal()] += value * percent / 100;
-    }
-
-    /** Есть ли у двух клеток общий водоём: корабль из одной доплывёт до другой. */
-    private static boolean sharesWater(World world, int a, int b) {
-        GridTopology grid = world.map().grid();
-        int[] neighbors = grid.neighborTable();
-        int directions = grid.directions();
-        for (int d = 0; d < directions; d++) {
-            int next = neighbors[a * directions + d];
-            if (next != GridTopology.NO_TILE && world.map().isWater(next)
-                    && Forces.touches(world, b, world.waterBodyOf(next))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean land(UnitDef def) {

@@ -7,7 +7,8 @@ import dev.game4x.core.world.World;
 import java.util.random.RandomGenerator;
 
 /**
- * Военный ИИ игрока: один замысел за раз — взять чужой город посуху или морем. Состоит из сменных
+ * Военный ИИ игрока: один замысел за раз — взять чужой город посуху или морем — и береговая охрана
+ * ({@link Fleet}). Состоит из сменных
  * частей за узкими интерфейсами: {@link WarPlanner} выбирает цель, {@link Recruiter} набирает войска
  * и говорит, чего не хватает (это строит {@link ProductionPlanner}), командиры ведут перевозку морем
  * ({@link Convoy}) и сухопутную группу ({@link StackAssault}). Своего состояния нет: замысел помнят
@@ -39,13 +40,17 @@ public final class MilitaryAi {
      * @param escorts       сколько боевых кораблей идёт с транспортами
      * @param adjacentDrop  на сколько клеток пути дешевле кажется вода у самого города-цели, чем вода только у
      *                      места высадки: оттуда морская пехота бьёт с борта
+     * @param huntRange     на сколько клеток корабль береговой охраны ищет добычу
+     * @param huntPercent   корабль охраны идёт на добычу, когда его атака не меньше этой доли её защиты
+     * @param coastPerShip  на столько своих городов у общей с врагом воды — один корабль охраны
+     * @param maxPatrols    больше стольких кораблей береговой охраны не строится
      * @param beachheadCities со скольких своих городов на чужом материке поход туда идёт посуху от них, а не морем
      *                      из дома
      */
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop,
-                          int beachheadCities) {
+                          int huntRange, int huntPercent, int coastPerShip, int maxPatrols, int beachheadCities) {
 
         /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
         public int attackerSlots() {
@@ -53,7 +58,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2, 2);
+                3, 10, 4, 1, 2, 8, 100, 3, 4, 2);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */
@@ -64,10 +69,13 @@ public final class MilitaryAi {
     private final Recruiter recruiter;
     private final Commander sea;
     private final Commander land;
+    private final Fleet fleet;
 
     /** @param weights числа, по которым бросается поход ({@link Weights#abortPercent}) */
-    public MilitaryAi(Weights weights, WarPlanner planner, Recruiter recruiter, Commander sea, Commander land) {
+    public MilitaryAi(Weights weights, WarPlanner planner, Recruiter recruiter, Commander sea, Commander land,
+                      Fleet fleet) {
         this.weights = weights;
+        this.fleet = fleet;
         this.planner = planner;
         this.recruiter = recruiter;
         this.sea = sea;
@@ -77,16 +85,29 @@ public final class MilitaryAi {
     /** Части по умолчанию с этими числами. */
     public static MilitaryAi standard(Weights weights) {
         return new MilitaryAi(weights, new TargetPlanner(weights), new ForceRecruiter(weights), new Convoy(weights),
-                new StackAssault(weights));
+                new StackAssault(weights), new CoastGuard(weights));
     }
 
     /**
      * Замысел на этот ход: конченый (цель взята или пропала, группа разбита) снимается, новый выбирается,
      * свободные войска получают приказы.
      *
-     * @return что замыслу нужно построить
+     * @return что замыслу и береговой охране нужно построить
      */
     public MilitaryDemand prepare(World world, int player, MilitaryTrace trace) {
+        return campaignDemand(world, player, trace).withPatrols(missingPatrols(world, player));
+    }
+
+    /** Сколько боевых кораблей не хватает береговой охране: нужные минус свободные. */
+    private int missingPatrols(World world, int player) {
+        int wanted = fleet.wanted(world, player);
+        for (int unit = 0; unit < world.unitSlots() && wanted > 0; unit++) {
+            wanted -= CoastGuard.patrol(world, player, unit) ? 1 : 0;
+        }
+        return Math.max(0, wanted);
+    }
+
+    private MilitaryDemand campaignDemand(World world, int player, MilitaryTrace trace) {
         Campaign campaign = planner.current(world, player);
         if (campaign != null && !alive(world, campaign)) {
             recruiter.release(world, campaign);
@@ -111,9 +132,15 @@ public final class MilitaryAi {
         return recruiter.demand(world, campaign);
     }
 
-    /** Войска замысла делают ход: сначала перевозка, потом сухопутная группа. */
+    /** Войска замысла делают ход: сначала перевозка, потом сухопутная группа; потом свободный флот. */
     public void command(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                         RandomGenerator random, MilitaryTrace trace) {
+        commandCampaign(world, player, pathfinder, scratch, random, trace);
+        fleet.command(world, player, pathfinder, scratch, random, trace);
+    }
+
+    private void commandCampaign(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                 RandomGenerator random, MilitaryTrace trace) {
         Campaign campaign = planner.current(world, player);
         if (campaign == null || !alive(world, campaign)) {
             return;

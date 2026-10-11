@@ -155,7 +155,7 @@ public final class ForceRecruiter implements Recruiter {
                 && Forces.selfEscorting(world.unitTypes().get(built)));
         int missingEscorts = alone ? 0 : Math.max(0, weights.escorts() - escorts);
         return new MilitaryDemand(attackers, transport, missingEscorts, campaign.muster(), true,
-                attackers == 0 && (transport > 0 || missingEscorts > 0));
+                attackers == 0 && (transport > 0 || missingEscorts > 0), 0);
     }
 
     /** Сколько ещё нападающих нужно, считая по самому сильному типу, какой строят города игрока. */
