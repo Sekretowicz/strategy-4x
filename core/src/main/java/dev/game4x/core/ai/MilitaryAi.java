@@ -44,13 +44,16 @@ public final class MilitaryAi {
      * @param huntPercent   корабль охраны идёт на добычу, когда его атака не меньше этой доли её защиты
      * @param coastPerShip  на столько своих городов у общей с врагом воды — один корабль охраны
      * @param maxPatrols    больше стольких кораблей береговой охраны не строится
+     * @param reliefRadius  в скольких клетках от города-цели его юниты считаются подмогой гарнизону
+     * @param reliefPercent какой долей подмога прибавляется к защите города при расчёте нужной атаки
      * @param beachheadCities со скольких своих городов на чужом материке поход туда идёт посуху от них, а не морем
      *                      из дома
      */
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop,
-                          int huntRange, int huntPercent, int coastPerShip, int maxPatrols, int beachheadCities) {
+                          int huntRange, int huntPercent, int coastPerShip, int maxPatrols, int reliefRadius,
+                          int reliefPercent, int beachheadCities) {
 
         /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
         public int attackerSlots() {
@@ -58,7 +61,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2, 8, 100, 3, 4, 2);
+                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */

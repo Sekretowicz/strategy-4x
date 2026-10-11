@@ -122,9 +122,34 @@ class LandCampaignTest {
     }
 
     @Test
+    void armyAroundTheCityRaisesTheNeedAndTurnsThePlannerAway() {
+        World world = world();
+        TargetPlanner planner = new TargetPlanner(MilitaryAi.Weights.DEFAULT);
+        int target = world.cityAt(fixture.at(24, 10));
+        long alone = planner.describe(world, 0, target).need();
+        // Второй город того же размера и с тем же стражем, чуть дальше.
+        CityRules.place(world, 1, fixture.at(24, 18), 2, null, false);
+        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
+        assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
+
+        // Лучники рядом с ближним городом: нужно больше атаки, но столица вдвое ближе всё ещё выгоднее.
+        for (int i = 0; i < 3; i++) {
+            world.addUnit(ARCHER, 1, fixture.at(26, 10));
+        }
+        assertThat(planner.describe(world, 0, target).need()).isGreaterThan(alone);
+        assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
+        // Ещё три — и полной группой лучших нападающих город не взять: он не цель, идут на дальний.
+        for (int i = 0; i < 3; i++) {
+            world.addUnit(ARCHER, 1, fixture.at(26, 10));
+        }
+        assertThat(planner.describe(world, 0, target)).isNull();
+        assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 18));
+    }
+
+    @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
-        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 2);
+        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();

@@ -11,7 +11,8 @@ import dev.game4x.core.world.World;
 
 /**
  * Выбор цели: чужой город, за который больше всего дают при наименьших затратах. Ценность — размер
- * города (столица дороже), затраты — нужная атака ({@code siegePercent} от защиты города) плюс путь.
+ * города (столица дороже), затраты — нужная атака ({@code siegePercent} от защиты города вместе с подмогой
+ * вокруг него, {@link #relief}) плюс путь.
  * Город на материке, где у игрока есть свой город, берётся посуху — сбор в ближайшем своём городе.
  * Иначе — морем: высадка на клетку суши рядом с целью, транспорт встаёт на соседнюю с ней воду
  * (лучше — ещё и соседнюю с городом: оттуда бьёт морская пехота), порт — ближайший свой город у того же
@@ -106,7 +107,8 @@ public final class TargetPlanner implements WarPlanner {
             return null;
         }
         int tile = world.cityTile(city);
-        long need = Math.max(1, (long) CombatRules.defensePower(world, tile) * weights.siegePercent() / 100);
+        long need = Math.max(1, (CombatRules.defensePower(world, tile) + relief(world, city))
+                * weights.siegePercent() / 100);
         if (need > Forces.bestAttacker(world, player) * weights.attackerSlots()) {
             return null;
         }
@@ -172,6 +174,31 @@ public final class TargetPlanner implements WarPlanner {
         }
         return new Campaign(player, city, world.cityTile(city), world.cityOwner(city), true, bestPort, beachhead,
                 bestDrop, need);
+    }
+
+    /**
+     * Подмога гарнизону: юниты владельца города вокруг него (не дальше {@code reliefRadius}, на его материке),
+     * каждый — здоровье на большее из атаки и защиты: войдёт в город или ударит по стоящей рядом группе. Берётся
+     * долей {@code reliefPercent}.
+     */
+    private long relief(World world, int city) {
+        GridTopology grid = world.map().grid();
+        int tile = world.cityTile(city);
+        int owner = world.cityOwner(city);
+        int continent = world.continentOf(tile);
+        long sum = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
+                continue;
+            }
+            int at = world.unitTile(unit);
+            if (at == tile || grid.distance(at, tile) > weights.reliefRadius() || world.continentOf(at) != continent) {
+                continue;
+            }
+            UnitDef def = world.unitDef(unit);
+            sum += (long) world.unitHitPoints(unit) * Math.max(def.attack(), def.defense());
+        }
+        return sum * weights.reliefPercent() / 100;
     }
 
     /** Поход морем: лучшая высадка и порт к ней; {@code null} — нет ни того, ни другого или нечем везти. */
