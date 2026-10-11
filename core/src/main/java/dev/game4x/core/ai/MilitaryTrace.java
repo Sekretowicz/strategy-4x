@@ -41,7 +41,10 @@ public interface MilitaryTrace {
     default void landed(Campaign campaign, int unit, int tile) {
     }
 
-    /** Юнит напал на клетку; {@code fromShip} — с борта, {@code won} — уцелел и победил. */
+    /**
+     * Юнит напал на клетку; {@code fromShip} — с борта, {@code won} — уцелел и победил. Проигравшего уже нет
+     * в мире: его номер можно сравнивать, но не спрашивать о нём мир.
+     */
     default void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
     }
 

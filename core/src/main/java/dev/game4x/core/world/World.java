@@ -102,8 +102,15 @@ public final class World {
     private int[] cityShieldStock = new int[16];
     /** Что город строит: номер типа юнита в {@link #unitTypes} или {@link #NONE}. */
     private short[] cityBuild = new short[16];
-    /** Культура, накопленная городом: по ней раздвигаются его границы. */
+    /** Культура, накопленная городом при нынешнем владельце: по ней раздвигаются его границы. */
     private int[] cityCulture = new int[16];
+    /**
+     * Культура, которую город накопил при каждом из прежних владельцев: на пару (город, игрок), строка
+     * города — {@code playerCount + 1} чисел. Вернёт город прежний владелец — вернётся и его культура.
+     */
+    private int[] cityPastCulture;
+    /** Кто построил великое чудо — по номеру постройки; у прочих построек и у непостроенных — {@link #NONE}. */
+    private final byte[] wonderBuilder;
     /** Постройка, которую город строит вместо юнита: номер в {@link #buildings} или {@link #NONE}. */
     private short[] cityConstruction = new short[16];
     /** Постройки городов: бит на пару (город, постройка). */
@@ -405,6 +412,9 @@ public final class World {
         }
         this.cityBuildings = Bits.create(Math.max(1, cityTile.length * count));
         Arrays.fill(cityConstruction, (short) NONE);
+        this.cityPastCulture = new int[cityTile.length * (playerCount + 1)];
+        this.wonderBuilder = new byte[count];
+        Arrays.fill(wonderBuilder, (byte) NONE);
     }
 
     private static int unitTypeIndex(List<UnitDef> unitTypes, String id) {
@@ -486,9 +496,18 @@ public final class World {
         return Bits.get(cityBuildings, city * buildings.size() + building);
     }
 
+    /** Ставит постройку в город; великое чудо запоминает строителем нынешнего владельца города. */
     public void addBuilding(int city, int building) {
         Bits.set(cityBuildings, city * buildings.size() + building);
+        if (buildings.get(building).kind() == BuildingDef.Kind.WONDER) {
+            wonderBuilder[building] = cityOwner[city];
+        }
         tradeStale = true;
+    }
+
+    /** Кто построил великое чудо; {@link #NONE} — его не строили или это не великое чудо. */
+    public int wonderBuilder(int building) {
+        return wonderBuilder[building];
     }
 
     public void removeBuilding(int city, int building) {
@@ -1180,6 +1199,15 @@ public final class World {
         cityCulture[city] = culture;
     }
 
+    /** Сколько культуры город накопил при этом игроке, когда тот им владел в последний раз; ноль — не владел. */
+    public int cityPastCulture(int city, int player) {
+        return cityPastCulture[city * (playerCount + 1) + player];
+    }
+
+    public void setCityPastCulture(int city, int player, int culture) {
+        cityPastCulture[city * (playerCount + 1) + player] = culture;
+    }
+
     // ---- Юниты
 
     /** Верхняя граница номеров юнитов; среди номеров меньше неё бывают свободные, см. {@link #unitExists}. */
@@ -1481,6 +1509,7 @@ public final class World {
             cityResentment = Arrays.copyOf(cityResentment, size);
             cityFounder = Arrays.copyOf(cityFounder, size);
             cityFoundedTurn = Arrays.copyOf(cityFoundedTurn, size);
+            cityPastCulture = Arrays.copyOf(cityPastCulture, size * (playerCount + 1));
             cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
         }
         int city = cityCount++;

@@ -320,4 +320,53 @@ class BuildingRulesTest {
         assertThat(world.isCapital(old)).isTrue();
         assertThat(world.hasBuilding(old, PALACE)).isTrue();
     }
+
+    @Test
+    void cultureBelongsToTheOwnerAndReturnsOnRecapture() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), "Old");
+        CityRules.found(world, 0, at(30, 30), "Spare");
+        CityRules.setCulture(world, city, 40);
+
+        CityRules.capture(world, city, 1);
+        assertThat(world.cityCulture(city)).isZero();
+        assertThat(world.cityPastCulture(city, 0)).isEqualTo(40);
+        CityRules.setCulture(world, city, 7);
+
+        // Отвоевал прежний владелец — его культура вернулась, завоеватель свою унёс в память.
+        CityRules.capture(world, city, 0);
+        assertThat(world.cityCulture(city)).isEqualTo(40);
+        assertThat(world.cityPastCulture(city, 1)).isEqualTo(7);
+        // И снова потерял — завоеватель продолжает со своих семи.
+        CityRules.capture(world, city, 1);
+        assertThat(world.cityCulture(city)).isEqualTo(7);
+        assertThat(MapSnapshot.of(world).cityCulture(city)).isEqualTo(7);
+    }
+
+    @Test
+    void capturedWonderGivesCultureOnlyToItsBuilder() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), "Old");
+        CityRules.found(world, 0, at(30, 30), "Spare");
+        // Дворец тоже даёт культуру; при захвате он уходит в другой город.
+        int palace = BuildingRules.cultureGain(world, city);
+        world.addBuilding(city, PYRAMIDS);
+        world.addBuilding(city, TEMPLE);
+        int wonder = BUILDINGS.get(PYRAMIDS).culture();
+        assertThat(world.wonderBuilder(PYRAMIDS)).isZero();
+        assertThat(BuildingRules.cultureGain(world, city))
+                .isEqualTo(palace + wonder + BUILDINGS.get(TEMPLE).culture());
+
+        CityRules.capture(world, city, 1);
+        // Храм разрушен, чудо стоит, но завоевателю культуры не даёт.
+        assertThat(world.hasBuilding(city, PYRAMIDS)).isTrue();
+        assertThat(BuildingRules.cultureGain(world, city)).isZero();
+        int before = world.cityCulture(city);
+        CityRules.endTurn(world, city);
+        assertThat(world.cityCulture(city)).isEqualTo(before);
+
+        CityRules.capture(world, city, 0);
+        assertThat(world.wonderBuilder(PYRAMIDS)).isZero();
+        assertThat(BuildingRules.cultureGain(world, city)).isEqualTo(wonder);
+    }
 }

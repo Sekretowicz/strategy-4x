@@ -557,13 +557,20 @@ public final class CityRules {
     /**
      * Город переходит к другому игроку: с территорией, жителями и запасом еды. Накопленные щиты
      * пропадают, строить он начинает заново; часть построек гибнет ({@link BuildingRules#captured}).
-     * Если это была столица, столицей прежнего владельца становится самый старый из оставшихся у него
+     * Культура, как в Civ3, у каждого владельца своя: новый начинает с нуля, а город помнит, сколько
+     * накопил прежний, и отдаёт ему это, если тот вернёт город. Если это была столица, столицей прежнего владельца становится самый старый из оставшихся у него
      * городов.
      */
     public static void capture(World world, int city, int newOwner) {
         int oldOwner = world.cityOwner(city);
         boolean wasCapital = world.isCapital(city);
+        // Культура — своя у каждого владельца: прежний уносит память о своей, новый начинает с того, что
+        // накопил здесь сам, когда владел городом раньше (никогда не владел — с нуля). Границы, как и при
+        // любой потере культуры, не сжимаются.
+        world.setCityPastCulture(city, oldOwner, world.cityCulture(city));
+        world.setCityCulture(city, 0);
         world.setCityOwner(city, newOwner);
+        setCulture(world, city, world.cityPastCulture(city, newOwner));
         BuildingRules.captured(world, city);
         world.setCityShieldStock(city, 0);
         world.setCityBuild(city, defaultProduction(world, city));

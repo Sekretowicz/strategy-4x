@@ -181,11 +181,22 @@ public final class BuildingRules {
         return world.cityTileBonus(city, world.map().terrainIndex(tile), kind);
     }
 
-    /** Сколько культуры за ход дают городу его постройки. */
+    /**
+     * Сколько культуры за ход дают городу его постройки. Великое чудо, как в Civ3, даёт культуру только
+     * тому, кто его построил: в захваченном городе оно стоит и действует, но культуры завоевателю не
+     * приносит, а отвоевавшему город строителю — снова приносит.
+     */
     public static int cultureGain(World world, int city) {
         int sum = 0;
+        int owner = world.cityOwner(city);
         for (int building = 0; building < world.buildings().size(); building++) {
-            sum += world.hasBuilding(city, building) ? world.buildings().get(building).culture() : 0;
+            if (!world.hasBuilding(city, building)) {
+                continue;
+            }
+            BuildingDef def = world.buildings().get(building);
+            if (def.kind() != BuildingDef.Kind.WONDER || world.wonderBuilder(building) == owner) {
+                sum += def.culture();
+            }
         }
         return sum;
     }
