@@ -972,7 +972,8 @@ public final class World {
     /**
      * Записывает пересчитанную торговую сеть.
      *
-     * @param resources источников ресурса в сети города: {@code [city * число видов ресурсов + ресурс]}
+     * @param resources источников ресурса в сети города: {@code [city * число видов ресурсов + ресурс]};
+     *                  с обменом между игроками может быть меньше нуля
      * @param luxuries  сколько видов роскоши дошло до каждого города
      */
     public void setTrade(byte[] resources, short[] luxuries) {
@@ -983,11 +984,19 @@ public final class World {
 
     /** Дошёл ли ресурс до города, по последнему пересчёту. */
     public boolean cityResource(int city, int resource) {
-        return cityResources[city * map.resourceTypes().size() + resource] != 0;
+        return cityResources[city * map.resourceTypes().size() + resource] > 0;
     }
 
     /** Сколько источников ресурса в торговой сети города, по последнему пересчёту. */
     public int cityResourceCount(int city, int resource) {
+        return Math.max(0, cityResources[city * map.resourceTypes().size() + resource]);
+    }
+
+    /**
+     * То же с учётом обмена без нижней границы: свои источники плюс полученные минус отданные. Меньше
+     * нуля — отдано больше, чем есть.
+     */
+    public int cityResourceBalance(int city, int resource) {
         return cityResources[city * map.resourceTypes().size() + resource];
     }
 

@@ -2,6 +2,7 @@ package dev.game4x.core.rules;
 
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.Job;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.world.World;
@@ -184,7 +185,9 @@ public final class DealRules {
         int arg = arg(item);
         return switch (kind) {
             case PEACE -> war ? Offer.OK : Offer.NOT_AT_WAR;
-            case ROP, MPP, ALLIANCE, EMBARGO, RESOURCE -> Offer.UNSUPPORTED;
+            case ROP, MPP, ALLIANCE -> Offer.UNSUPPORTED;
+            case EMBARGO -> canOfferEmbargo(world, giver, taker, arg);
+            case RESOURCE -> canOfferResource(world, giver, taker, arg);
             case WORLD_MAP, TERRITORY_MAP, CITY -> Offer.UNSUPPORTED;
             case CONTACT -> canOfferContact(world, giver, taker, arg);
             case GOLD, GOLD_PER_TURN -> amount(item) <= 0 ? Offer.BAD_ITEM
@@ -233,6 +236,73 @@ public final class DealRules {
             return Offer.NO_TECH;
         }
         return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
+    }
+
+    private static Offer canOfferResource(World world, int giver, int taker, int resource) {
+        if (resource < 0 || resource >= world.map().resourceTypes().size()
+                || world.map().resourceTypes().get(resource).kind() == ResourceDef.Kind.BONUS) {
+            return Offer.BAD_ITEM;
+        }
+        if (TradeRules.exportable(world, giver, resource) <= 0) {
+            return Offer.NOT_OWNED;
+        }
+        int capital = DiplomacyRules.capital(world, taker);
+        if (capital == World.NONE) {
+            return Offer.NO_CAPITAL;
+        }
+        if (TradeRules.has(world, capital, resource)) {
+            return Offer.ALREADY;
+        }
+        if (embargoed(world, giver, taker) || embargoed(world, taker, giver)) {
+            return Offer.EMBARGO;
+        }
+        return TradeRules.linked(world, giver, taker) ? Offer.OK : Offer.NO_ROUTE;
+    }
+
+    private static Offer canOfferEmbargo(World world, int giver, int taker, int target) {
+        if (!target(world, giver, taker, target) || !world.hasContact(giver, target)
+                || !world.hasContact(taker, target)) {
+            return Offer.BAD_TARGET;
+        }
+        if (joint(world, giver, taker, Kind.EMBARGO, target)) {
+            return Offer.ALREADY;
+        }
+        if (!bothKnow(world, giver, taker, TechDef.TAG_EMBARGO)) {
+            return Offer.NO_TECH;
+        }
+        return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
+    }
+
+    /** Действует ли у двоих общее соглашение этого вида (против этой третьей стороны). */
+    private static boolean joint(World world, int player, int other, Kind kind, int arg) {
+        return find(world, player, other, kind, arg) != World.NONE;
+    }
+
+    /** Объявил ли игрок (вместе с кем-то) эмбарго цели: тогда ресурсами он с ней не торгует. */
+    public static boolean embargoed(World world, int player, int target) {
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (world.dealExists(deal) && party(world, deal, player)) {
+                for (long item : world.dealItems(deal)) {
+                    if (kind(item) == Kind.EMBARGO && arg(item) == target) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Сколько источников ресурса игрок получает по действующим сделкам. */
+    public static int received(World world, int player, int resource) {
+        int count = 0;
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (world.dealExists(deal) && party(world, deal, player)) {
+                for (long item : world.dealItems(deal)) {
+                    count += kind(item) == Kind.RESOURCE && arg(item) == resource && giver(item) != player ? 1 : 0;
+                }
+            }
+        }
+        return count;
     }
 
     private static Offer canOfferTech(World world, int giver, int taker, int tech) {
@@ -377,6 +447,11 @@ public final class DealRules {
                 case CONTACT -> world.setContact(taker, arg(item));
                 case WORKER -> giveUnit(world, arg(item), taker);
                 case PEACE -> world.setWar(first, second, false);
+                case EMBARGO -> {
+                    // Идущие сделки с ресурсами между сторонами и целью отменяют стороны, подписавшие эмбарго.
+                    endResourceDeals(world, first, arg(item));
+                    endResourceDeals(world, second, arg(item));
+                }
                 default -> {
                 }
             }
@@ -388,6 +463,20 @@ public final class DealRules {
             world.addDeal(first, second, Arrays.copyOf(lasting, count));
         }
         return Offer.OK;
+    }
+
+    /** Игрок отменяет свои сделки с ресурсами с другим; раньше срока — срыв. */
+    private static void endResourceDeals(World world, int player, int other) {
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
+                for (long item : world.dealItems(deal)) {
+                    if (kind(item) == Kind.RESOURCE) {
+                        end(world, deal, player);
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private static void pay(World world, int giver, int taker, int gold) {
@@ -482,7 +571,8 @@ public final class DealRules {
 
     /**
      * Конец хода для сделок: по порядку номеров каждая сделка платит золото за ход. Если плательщику
-     * нечем платить, сделка обрывается без платежа и без чьей-либо вины.
+     * нечем платить, путь между столицами оборвался или отдавший ресурс потерял источник, сделка
+     * обрывается без платежа и без чьей-либо вины.
      */
     public static void endTurn(World world) {
         for (int deal = 0; deal < world.dealSlots(); deal++) {
@@ -503,7 +593,10 @@ public final class DealRules {
         }
     }
 
-    /** Держится ли сделка: стороны живы, и каждому плательщику хватает на все его платежи за ход. */
+    /**
+     * Держится ли сделка: стороны живы, каждому плательщику хватает на все его платежи за ход, у отдавших
+     * ресурс хватает своих источников, и, если в ней есть ресурсы, столицы связаны торговым путём.
+     */
     private static boolean holds(World world, int deal) {
         int first = world.dealFirst(deal);
         int second = world.dealSecond(deal);
@@ -521,6 +614,19 @@ public final class DealRules {
                 }
             }
         }
-        return firstPays <= world.playerGold(first) && secondPays <= world.playerGold(second);
+        if (firstPays > world.playerGold(first) || secondPays > world.playerGold(second)) {
+            return false;
+        }
+        boolean resources = false;
+        for (long item : world.dealItems(deal)) {
+            if (kind(item) == Kind.RESOURCE) {
+                resources = true;
+                // Отдавший должен по-прежнему иметь свои источники на все отданные.
+                if (TradeRules.exportable(world, giver(item), arg(item)) < 0) {
+                    return false;
+                }
+            }
+        }
+        return !resources || TradeRules.linked(world, first, second);
     }
 }
