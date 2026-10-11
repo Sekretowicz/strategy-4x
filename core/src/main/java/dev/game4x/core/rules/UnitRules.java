@@ -504,7 +504,8 @@ public final class UnitRules {
     /**
      * Тот же конец хода с готовым поиском пути. После того как юниты получили очки движения, те,
      * у кого есть приказ идти или тянуть улучшение, продолжают его — по порядку номеров; часовые,
-     * рядом с которыми оказался чужой юнит, просыпаются.
+     * рядом с которыми оказался чужой юнит, просыпаются. Под конец знакомятся игроки, чьи юниты и
+     * границы сошлись.
      */
     public static void endTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         for (int city = 0; city < world.cityCount(); city++) {
@@ -539,6 +540,7 @@ public final class UnitRules {
                 wake(world, unit);
             }
         }
+        DiplomacyRules.updateContacts(world);
     }
 
     /** Стоит ли на соседней клетке чужой юнит. */

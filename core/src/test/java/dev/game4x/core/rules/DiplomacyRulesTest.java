@@ -1,0 +1,118 @@
+package dev.game4x.core.rules;
+
+import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.world.World;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Знакомство игроков и посольства. */
+class DiplomacyRulesTest {
+
+    private final DiplomacyFixture fixture = new DiplomacyFixture();
+
+    @Test
+    void unitsNextToEachOtherMeet() {
+        World world = fixture.world();
+        world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 10));
+        world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(11, 11));
+        world.addUnit(DiplomacyFixture.WARRIOR, 2, fixture.at(20, 20));
+
+        DiplomacyRules.updateContacts(world);
+
+        assertThat(DiplomacyRules.hasContact(world, 0, 1)).isTrue();
+        assertThat(DiplomacyRules.hasContact(world, 1, 0)).isTrue();
+        assertThat(DiplomacyRules.hasContact(world, 0, 2)).isFalse();
+        assertThat(DiplomacyRules.hasContact(world, 1, 2)).isFalse();
+    }
+
+    @Test
+    void touchingBordersAndUnitAtBorderMeet() {
+        World world = fixture.world();
+        // Границы радиуса 1: клетки (11,11) и (12,12) соседние.
+        CityRules.place(world, 0, fixture.at(10, 10), 1, "West", true);
+        CityRules.place(world, 1, fixture.at(13, 13), 1, "East", true);
+        CityRules.place(world, 2, fixture.at(30, 30), 1, "Far", true);
+        assertThat(world.tileOwner(fixture.at(11, 11))).isZero();
+        assertThat(world.tileOwner(fixture.at(12, 12))).isEqualTo(1);
+
+        UnitRules.endTurn(world);
+
+        assertThat(DiplomacyRules.hasContact(world, 0, 1)).isTrue();
+        assertThat(DiplomacyRules.hasContact(world, 0, 2)).isFalse();
+
+        // Юнит, подошедший к чужой границе, знакомит своего хозяина с её владельцем.
+        world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(26, 26));
+        DiplomacyRules.updateContacts(world);
+        assertThat(DiplomacyRules.hasContact(world, 0, 2)).isFalse();
+        world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(28, 28));
+        DiplomacyRules.updateContacts(world);
+        assertThat(DiplomacyRules.hasContact(world, 0, 2)).isTrue();
+        assertThat(DiplomacyRules.hasContact(world, 1, 2)).isFalse();
+    }
+
+    @Test
+    void barbariansMeetNobody() {
+        World world = fixture.world();
+        world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 10));
+        world.addUnit(DiplomacyFixture.WARRIOR, world.barbarianPlayer(), fixture.at(11, 11));
+
+        DiplomacyRules.updateContacts(world);
+
+        assertThat(DiplomacyRules.hasContact(world, 0, world.barbarianPlayer())).isFalse();
+    }
+
+    @Test
+    void embassyNeedsContactTechCapitalGoldAndPeace() {
+        World world = fixture.world();
+        CityRules.place(world, 0, fixture.at(8, 8), 3, "Home", true);
+        CityRules.place(world, 1, fixture.at(30, 30), 3, "Rival", false);
+
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 0)).isEqualTo(DiplomacyRules.Embassy.SELF);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, world.barbarianPlayer()))
+                .isEqualTo(DiplomacyRules.Embassy.BARBARIANS);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CONTACT);
+        world.setContact(0, 1);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_TECH);
+        world.learn(0, DiplomacyFixture.WRITING);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CAPITAL);
+        world.setCapital(1, true);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_GOLD);
+        world.setPlayerGold(0, 50);
+        DiplomacyRules.declareWar(world, 0, 1);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.AT_WAR);
+        DiplomacyRules.makePeace(world, 0, 1);
+
+        assertThat(DiplomacyRules.establishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.OK);
+
+        assertThat(world.playerGold(0)).isEqualTo(20);
+        assertThat(world.hasEmbassy(0, 1)).isTrue();
+        assertThat(world.hasEmbassy(1, 0)).isFalse();
+        assertThat(DiplomacyRules.embassyBetween(world, 1, 0)).isTrue();
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.ALREADY);
+    }
+
+    @Test
+    void withoutDiplomacyInRulesThereAreNoEmbassies() {
+        fixture.diplomacy = null;
+        World world = fixture.acquainted();
+
+        assertThat(world.rules().diplomacy()).isSameAs(DiplomacyParams.NONE);
+        assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_DIPLOMACY);
+    }
+
+    @Test
+    void tagWithoutAnyTechIsOpenToAll() {
+        World world = fixture.acquainted();
+
+        assertThat(DiplomacyRules.knowsTag(world, 0, "no_such_tag")).isTrue();
+        assertThat(DiplomacyRules.knowsTag(world, 0, dev.game4x.core.data.TechDef.TAG_PASSAGE)).isFalse();
+    }
+
+    @Test
+    void diplomacyThresholdsAreValidated() {
+        assertThatThrownBy(() -> new DiplomacyParams(20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 75))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
  * территория, постройки, юниты, игроки с казной и технологиями, лагеря варваров, номер хода.
- * Дипломатии пока нет. Варвары владеют юнитами под номером {@link #barbarianPlayer()} — следующим
+ * Варвары владеют юнитами под номером {@link #barbarianPlayer()} — следующим
  * за последним игроком.
  *
  * <p>Всё — параллельные массивы. Города нумеруются с нуля в порядке основания; данные города
@@ -132,6 +132,12 @@ public final class World {
     private final byte[] playerAnarchy;
     /** Кто с кем воюет: бит на пару игроков, отмечены обе стороны. Хранилище для DiplomacyRules. */
     private final long[] wars;
+    /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
+    private final long[] contacts;
+    /** Посольства: бит на направленную пару {@code [player * owners + host]} — посольство игрока в столице host. */
+    private final long[] embassies;
+    /** Сорванные сделки: бит на направленную пару {@code [breaker * owners + victim]} — задел под репутацию. */
+    private final long[] dealBreaks;
     /**
      * Что дошло до города по торговой сети: число источников на пару (город, ресурс) и число видов
      * роскоши на город.
@@ -297,6 +303,9 @@ public final class World {
         this.playerGovernment = new byte[owners];
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
+        this.contacts = Bits.create(owners * owners);
+        this.embassies = Bits.create(owners * owners);
+        this.dealBreaks = Bits.create(owners * owners);
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -845,6 +854,38 @@ public final class World {
             Bits.clear(wars, player * owners + other);
             Bits.clear(wars, other * owners + player);
         }
+    }
+
+    // ---- Дипломатия: хранилище для DiplomacyRules и DealRules
+
+    /** Знакомы ли игроки. */
+    public boolean hasContact(int player, int other) {
+        return Bits.get(contacts, player * (playerCount + 1) + other);
+    }
+
+    /** Записывает знакомство двух игроков — для обеих сторон разом. */
+    public void setContact(int player, int other) {
+        int owners = playerCount + 1;
+        Bits.set(contacts, player * owners + other);
+        Bits.set(contacts, other * owners + player);
+    }
+
+    /** Есть ли у игрока посольство в столице другого. */
+    public boolean hasEmbassy(int player, int host) {
+        return Bits.get(embassies, player * (playerCount + 1) + host);
+    }
+
+    public void setEmbassy(int player, int host) {
+        Bits.set(embassies, player * (playerCount + 1) + host);
+    }
+
+    /** Срывал ли игрок сделку с другим до её срока. */
+    public boolean brokeDeal(int breaker, int victim) {
+        return Bits.get(dealBreaks, breaker * (playerCount + 1) + victim);
+    }
+
+    public void markDealBroken(int breaker, int victim) {
+        Bits.set(dealBreaks, breaker * (playerCount + 1) + victim);
     }
 
     // ---- Торговая сеть: хранилище для TradeRules
