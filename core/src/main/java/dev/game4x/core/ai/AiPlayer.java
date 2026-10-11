@@ -8,6 +8,7 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.World;
@@ -16,9 +17,10 @@ import java.util.random.RandomGenerator;
 
 /**
  * Ход компьютерного игрока: города расставляют жителей и выбирают производство, поселенцы идут
- * основывать города (из города — с провожатым), рабочие берутся за улучшения, бойцы встают гарнизоном. Что именно делать,
+ * основывать города (из города — с провожатым), рабочие берутся за улучшения, бойцы встают гарнизоном, а когда
+ * игрок ничего не изучает, он выбирает технологию. Что именно делать,
  * решают планировщики ({@link CitySites}, {@link WorkerPlanner}, {@link CitizenPlanner},
- * {@link ProductionPlanner}, {@link MilitaryAi}); здесь — только порядок и исполнение решений через
+ * {@link ProductionPlanner}, {@link MilitaryAi}, {@link ResearchPlanner}); здесь — только порядок и исполнение решений через
  * {@code core.rules}, теми же командами, какими распоряжается человек.
  *
  * <p>Своего состояния у ИИ нет: всё, что он знает, он читает из мира каждый ход, а намерения живут
@@ -50,8 +52,19 @@ public final class AiPlayer {
      */
     public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 Reach reach, RandomGenerator random, MilitaryTrace trace) {
+        playTurn(world, player, pathfinder, scratch, reach, random, trace, UnlockPlanner.DEFAULT);
+    }
+
+    /**
+     * То же с другой оценкой науки.
+     *
+     * @param research что изучать, когда игрок ничего не изучает
+     */
+    public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                Reach reach, RandomGenerator random, MilitaryTrace trace, ResearchPlanner research) {
         // Сначала переговоры: заключённый мир меняет и военные планы.
         DealAi.negotiate(world, player);
+        research(world, player, research);
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player, trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
@@ -94,6 +107,22 @@ public final class AiPlayer {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Игрок, который ничего не изучает (или изучает то, что изучать уже нельзя), берётся за выбор
+     * планировщика. Начатое не бросает: смена технологии сжигает накопленные колбы. Человеку не выбирает.
+     */
+    private static void research(World world, int player, ResearchPlanner planner) {
+        int current = world.playerResearch(player);
+        if (world.playerHuman(player)
+                || current != World.NONE && ResearchRules.canResearch(world, player, current)) {
+            return;
+        }
+        int tech = planner.choose(world, player);
+        if (tech != World.NONE) {
+            ResearchRules.setResearch(world, player, tech);
         }
     }
 
