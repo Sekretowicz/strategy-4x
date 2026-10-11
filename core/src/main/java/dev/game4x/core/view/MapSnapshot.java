@@ -11,6 +11,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.DealRules;
+import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.TradeRules;
@@ -132,6 +134,24 @@ public final class MapSnapshot {
     private final int[] tileFirstUnit;
     /** Клетки лагерей варваров. */
     private final int[] campTile;
+    /** Отношения по паре игроков {@code [player * playerCount + other]}: биты {@code REL_*}. */
+    private final byte[] relations;
+    /** Действующие сделки подряд: стороны, сколько ходов ещё обязательна, пункты (см. {@code DealRules.item}). */
+    private final byte[] dealFirst;
+    private final byte[] dealSecond;
+    private final short[] dealTurnsLeft;
+    private final long[][] dealItems;
+    /** Номер сделки в мире: по нему её отменяют ({@code DealRules.cancel}). */
+    private final int[] dealNumber;
+
+    private static final int REL_CONTACT = 1;
+    private static final int REL_WAR = 2;
+    /** Посольство игрока у другого (направленное). */
+    private static final int REL_EMBASSY = 4;
+    private static final int REL_PASSAGE = 8;
+    private static final int REL_PROTECTION = 16;
+    /** Игрок срывал сделку с другим (направленное). */
+    private static final int REL_BROKE = 32;
 
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
@@ -142,6 +162,38 @@ public final class MapSnapshot {
         int tiles = map.grid().tileCount();
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
+        this.relations = new byte[playerCount * playerCount];
+        for (int player = 0; player < playerCount; player++) {
+            for (int other = 0; other < playerCount; other++) {
+                if (other != player) {
+                    relations[player * playerCount + other] = (byte) (
+                            (world.hasContact(player, other) ? REL_CONTACT : 0)
+                            | (world.atWar(player, other) ? REL_WAR : 0)
+                            | (world.hasEmbassy(player, other) ? REL_EMBASSY : 0)
+                            | (DiplomacyRules.rightOfPassage(world, player, other) ? REL_PASSAGE : 0)
+                            | (DiplomacyRules.mutualProtection(world, player, other) ? REL_PROTECTION : 0)
+                            | (world.brokeDeal(player, other) ? REL_BROKE : 0));
+                }
+            }
+        }
+        int deals = 0;
+        for (int deal = 0; world != null && deal < world.dealSlots(); deal++) {
+            deals += world.dealExists(deal) ? 1 : 0;
+        }
+        this.dealFirst = new byte[deals];
+        this.dealSecond = new byte[deals];
+        this.dealTurnsLeft = new short[deals];
+        this.dealItems = new long[deals][];
+        this.dealNumber = new int[deals];
+        for (int deal = 0, n = 0; n < deals; deal++) {
+            if (world.dealExists(deal)) {
+                dealNumber[n] = deal;
+                dealFirst[n] = (byte) world.dealFirst(deal);
+                dealSecond[n] = (byte) world.dealSecond(deal);
+                dealTurnsLeft[n] = (short) DealRules.turnsLeft(world, deal);
+                dealItems[n++] = world.dealItems(deal).clone();
+            }
+        }
         this.turn = world == null ? 0 : world.turn();
         this.techs = world == null ? List.of() : world.techs();
         this.playerName = new String[playerCount];
@@ -369,6 +421,88 @@ public final class MapSnapshot {
      */
     public static MapSnapshot of(World world) {
         return new MapSnapshot(world.map(), world);
+    }
+
+    // ---- Дипломатия
+
+    private boolean relation(int player, int other, int bit) {
+        return player != other && (relations[player * playerCount + other] & bit) != 0;
+    }
+
+    /** Знакомы ли игроки (варвары в снимке дипломатии не участвуют). */
+    public boolean hasContact(int player, int other) {
+        return relation(player, other, REL_CONTACT);
+    }
+
+    /** Записана ли война между игроками; с варварами воюют все и всегда. */
+    public boolean atWar(int player, int other) {
+        return relation(player, other, REL_WAR);
+    }
+
+    /** Есть ли у игрока посольство в столице другого. */
+    public boolean hasEmbassy(int player, int host) {
+        return relation(player, host, REL_EMBASSY);
+    }
+
+    public boolean rightOfPassage(int player, int other) {
+        return relation(player, other, REL_PASSAGE);
+    }
+
+    public boolean mutualProtection(int player, int other) {
+        return relation(player, other, REL_PROTECTION);
+    }
+
+    /** Срывал ли игрок сделку с другим до её срока. */
+    public boolean brokeDeal(int player, int other) {
+        return relation(player, other, REL_BROKE);
+    }
+
+    /** Союзники ли двое против цели. */
+    public boolean allied(int player, int other, int target) {
+        for (int deal = 0; deal < dealFirst.length; deal++) {
+            if ((dealFirst[deal] == player && dealSecond[deal] == other
+                    || dealFirst[deal] == other && dealSecond[deal] == player)) {
+                for (long item : dealItems[deal]) {
+                    if (DealRules.kind(item) == DealRules.Kind.ALLIANCE && DealRules.arg(item) == target) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Сколько действующих сделок; в снимке они идут подряд, без пропусков. */
+    public int dealCount() {
+        return dealFirst.length;
+    }
+
+    /** Номер сделки в мире — для отмены. */
+    public int dealNumber(int deal) {
+        return dealNumber[deal];
+    }
+
+    /** Первая сторона сделки — предложившая. */
+    public int dealFirst(int deal) {
+        return dealFirst[deal];
+    }
+
+    public int dealSecond(int deal) {
+        return dealSecond[deal];
+    }
+
+    /** Сколько ходов сделка ещё обязательна; ноль — её можно отменить без срыва. */
+    public int dealTurnsLeft(int deal) {
+        return dealTurnsLeft[deal];
+    }
+
+    public int dealItemCount(int deal) {
+        return dealItems[deal].length;
+    }
+
+    /** Действующий пункт сделки; разбирать — {@code DealRules.kind/giver/arg/amount}. */
+    public long dealItem(int deal, int index) {
+        return dealItems[deal][index];
     }
 
     // ---- Ход и юниты
