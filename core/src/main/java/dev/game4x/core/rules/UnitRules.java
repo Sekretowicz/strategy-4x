@@ -515,6 +515,7 @@ public final class UnitRules {
             ResearchRules.endTurn(world, player);
             GovernmentRules.endTurn(world, player);
         }
+        DealRules.endTurn(world);
         WorkRules.endTurn(world);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {

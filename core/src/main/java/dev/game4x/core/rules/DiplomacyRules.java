@@ -242,7 +242,7 @@ public final class DiplomacyRules {
     }
 
     /**
-     * Игрок объявляет войну другому.
+     * Игрок объявляет войну другому. Все сделки между ними рвутся; не отслужившие срок сорваны им.
      *
      * @return {@link War#OK}, если война объявлена; иначе причина отказа, и ничего не меняется
      */
@@ -250,6 +250,7 @@ public final class DiplomacyRules {
         War verdict = canDeclareWar(world, player, target);
         if (verdict == War.OK) {
             world.setWar(player, target, true);
+            DealRules.endAll(world, player, target, player);
         }
         return verdict;
     }

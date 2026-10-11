@@ -18,7 +18,8 @@ import java.util.Set;
 
 /**
  * Изменяемое состояние партии поверх неизменяемой карты: города с их запасами и производством,
- * территория, постройки, юниты, игроки с казной и технологиями, лагеря варваров, номер хода.
+ * территория, постройки, юниты, игроки с казной и технологиями, знакомства, посольства и сделки
+ * игроков, лагеря варваров, номер хода.
  * Варвары владеют юнитами под номером {@link #barbarianPlayer()} — следующим
  * за последним игроком.
  *
@@ -138,6 +139,15 @@ public final class World {
     private final long[] embassies;
     /** Сорванные сделки: бит на направленную пару {@code [breaker * owners + victim]} — задел под репутацию. */
     private final long[] dealBreaks;
+    /**
+     * Действующие сделки по номеру: стороны, ход подписания и пункты, которые действуют, пока сделка жива
+     * (см. {@code DealRules}). Сторона {@link #NONE} — номер свободен; свободный номер достаётся следующей сделке.
+     */
+    private int dealSlots;
+    private byte[] dealFirst = new byte[4];
+    private byte[] dealSecond = new byte[4];
+    private int[] dealSigned = new int[4];
+    private long[][] dealItems = new long[4][];
     /**
      * Что дошло до города по торговой сети: число источников на пару (город, ресурс) и число видов
      * роскоши на город.
@@ -888,6 +898,70 @@ public final class World {
         Bits.set(dealBreaks, breaker * (playerCount + 1) + victim);
     }
 
+    /** Верхняя граница номеров сделок; среди номеров меньше неё бывают свободные, см. {@link #dealExists}. */
+    public int dealSlots() {
+        return dealSlots;
+    }
+
+    public boolean dealExists(int deal) {
+        return deal >= 0 && deal < dealSlots && dealFirst[deal] != NONE;
+    }
+
+    /** Первая сторона сделки — та, что её предложила. */
+    public int dealFirst(int deal) {
+        return dealFirst[deal];
+    }
+
+    public int dealSecond(int deal) {
+        return dealSecond[deal];
+    }
+
+    /** Ход, на котором сделка подписана. */
+    public int dealSigned(int deal) {
+        return dealSigned[deal];
+    }
+
+    /** Действующие пункты сделки; массив не менять. */
+    public long[] dealItems(int deal) {
+        return dealItems[deal];
+    }
+
+    /**
+     * Записывает сделку без проверки правил; торговая сеть после этого пересчитывается.
+     *
+     * @return номер сделки: первый свободный
+     */
+    public int addDeal(int first, int second, long[] items) {
+        int deal = 0;
+        while (deal < dealSlots && dealFirst[deal] != NONE) {
+            deal++;
+        }
+        if (deal == dealSlots) {
+            if (dealSlots == dealFirst.length) {
+                int size = dealSlots * 2;
+                dealFirst = Arrays.copyOf(dealFirst, size);
+                dealSecond = Arrays.copyOf(dealSecond, size);
+                dealSigned = Arrays.copyOf(dealSigned, size);
+                dealItems = Arrays.copyOf(dealItems, size);
+            }
+            dealSlots++;
+        }
+        dealFirst[deal] = (byte) first;
+        dealSecond[deal] = (byte) second;
+        dealSigned[deal] = turn;
+        dealItems[deal] = items.clone();
+        tradeStale = true;
+        return deal;
+    }
+
+    /** Убирает сделку; её номер освобождается. */
+    public void removeDeal(int deal) {
+        dealFirst[deal] = (byte) NONE;
+        dealSecond[deal] = (byte) NONE;
+        dealItems[deal] = null;
+        tradeStale = true;
+    }
+
     // ---- Торговая сеть: хранилище для TradeRules
 
     /** Пора ли пересчитать, что до каких городов дошло. */
@@ -1297,6 +1371,11 @@ public final class World {
     public void setUnitTile(int unit, int tile) {
         unlink(unit);
         link(unit, tile);
+    }
+
+    /** Передаёт юнита другому игроку без проверки правил. */
+    public void setUnitOwner(int unit, int owner) {
+        unitOwner[unit] = (byte) owner;
     }
 
     public void setUnitHitPoints(int unit, int hitPoints) {
