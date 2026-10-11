@@ -743,7 +743,8 @@ public final class CityRules {
      * Конец хода для города. Еда: излишек копится, и при полном запасе город вырастает на жителя;
      * при нехватке запас тает, а когда он пуст — город теряет жителя (последнего не теряет).
      * Потом щиты: копятся на то, что город строит; готовый юнит появляется в городе, и город строит
-     * следующего такого же; после готовой постройки город берётся за {@link #defaultProduction}.
+     * следующего такого же; после готовой постройки город берётся за {@link #defaultProduction};
+     * «богатство» ({@link BuildingRules#shieldsPerGold}) не достраивается — щиты уходят в казну.
      * Потом культура: постройки прибавляют её городу, и по ней раздвигаются границы.
      * Город в беспорядках ({@link MoodRules#disorder}) еду не копит, а щитов не даёт вовсе.
      */
@@ -773,6 +774,14 @@ public final class CityRules {
     private static void endTurnConstruction(World world, int city, int shields) {
         int construction = world.cityConstruction(city);
         int stock = world.cityShieldStock(city) + shields;
+        int perGold = BuildingRules.shieldsPerGold(world, construction);
+        if (perGold > 0) {
+            // «Богатство» не достраивается: щиты уходят в казну, остаток ждёт следующего хода.
+            int owner = world.cityOwner(city);
+            world.setPlayerGold(owner, world.playerGold(owner) + stock / perGold);
+            world.setCityShieldStock(city, stock % perGold);
+            return;
+        }
         boolean allowed = BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK;
         int cost = world.buildings().get(construction).cost();
         if (allowed && stock < cost) {

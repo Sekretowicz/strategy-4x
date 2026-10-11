@@ -18,8 +18,20 @@ class InvasionAutoplayTest {
 
     final AiFixture fixture = new AiFixture();
 
+    /** Постройки фикстуры и «богатство»: праздный город отдаёт щиты в казну, а не копит войска. */
+    static final java.util.List<dev.game4x.core.data.BuildingDef> BUILDINGS;
+
+    static {
+        java.util.List<dev.game4x.core.data.BuildingDef> buildings = new java.util.ArrayList<>(AiFixture.BUILDINGS);
+        buildings.add(new dev.game4x.core.data.BuildingDef("wealth", 10, 0, 0,
+                java.util.Set.of(dev.game4x.core.data.BuildingDef.TAG_BUILDABLE),
+                java.util.List.of(new dev.game4x.core.effect.Modifier(dev.game4x.core.effect.Stat.WEALTH, null, 0, 8))));
+        BUILDINGS = java.util.List.copyOf(buildings);
+    }
+
     InvasionAutoplayTest() {
         fixture.units = SeaCampaignTest.UNITS;
+        fixture.buildings = BUILDINGS;
         for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
             int x = fixture.grid.x(tile);
             fixture.ground[tile] = x >= 26 && x < 34 ? AiFixture.COAST : AiFixture.GRASSLAND;

@@ -2,6 +2,9 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
@@ -68,6 +71,30 @@ public final class MilitaryPower {
         int lowest = levels.isEmpty() ? start : Math.max(1, start + levels.get(0).hitPoints()
                 - levels.get(world.rules().startExperience()).hitPoints());
         return (long) SCALE * (full - lowest + start) * (def.moves() + 1) / (start * 2L);
+    }
+
+    /**
+     * Атака чужих сухопутных юнитов (и тех, что везут корабли) не дальше {@code radius} клеток от клетки
+     * игрока: то, от чего городу защищаться сейчас. Враг и варвары считаются целиком, с кем мир — долей
+     * {@code peacePercent}. Сила — {@link CombatRules#attackPower}, в тех же единицах, что
+     * {@link CombatRules#defensePower}.
+     */
+    public static long attackNear(World world, int player, int tile, int radius, int peacePercent) {
+        GridTopology grid = world.map().grid();
+        long power = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) == player) {
+                continue;
+            }
+            UnitDef def = world.unitDef(unit);
+            if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
+                    || grid.distance(tile, world.unitTile(unit)) > radius) {
+                continue;
+            }
+            long attack = CombatRules.attackPower(world, unit);
+            power += DiplomacyRules.atWar(world, player, world.unitOwner(unit)) ? attack : attack * peacePercent / 100;
+        }
+        return power;
     }
 
     /** Сумма атаки армии игрока. */

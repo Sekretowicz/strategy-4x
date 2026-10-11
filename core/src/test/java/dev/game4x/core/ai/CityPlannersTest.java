@@ -6,6 +6,7 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -282,9 +283,37 @@ class CityPlannersTest {
         for (int i = 0; i < 4; i++) {
             world.addUnit(AiFixture.ARCHER, 1, fixture.at(40, 40));
         }
+        // Армия соседа далеко: гарнизон готовится к тому, что рядом, а не ко всей чужой армии.
+        assertThat(terms(world, city, false, AiFixture.SPEARMAN)[defense]).isZero();
+
+        // С кем мир, того атака считается вполовину: четырёх лучников у ворот одному копейщику хватает, восьми — нет.
+        for (int i = 0; i < 8; i++) {
+            world.addUnit(AiFixture.ARCHER, 1, fixture.at(24, 20));
+        }
 
         assertThat(terms(world, city, false, AiFixture.SPEARMAN)[defense]).isPositive();
         assertThat(terms(world, city, false, AiFixture.ARCHER)[ProductionPlanner.Term.OFFENSE.ordinal()]).isPositive();
+    }
+
+    @Test
+    void idleCityTurnsShieldsIntoGoldInsteadOfTroops() {
+        fixture.buildings = InvasionAutoplayTest.BUILDINGS;
+        int wealth = fixture.buildings.size() - 1;
+        // Тундра: селиться негде, улучшать нечего.
+        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        World world = fixture.world();
+        int city = CityRules.found(world, 0, fixture.at(20, 20), "Idle");
+        for (int building = 0; building < wealth; building++) {
+            world.addBuilding(city, building);
+        }
+        for (int i = 0; i < 3; i++) {
+            UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20)));
+        }
+        world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
+
+        ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world));
+
+        assertThat(choice.building()).isEqualTo(wealth);
     }
 
     /** Слагаемые, которыми планировщик оценил этот вариант; нули — вариант городу недоступен. */

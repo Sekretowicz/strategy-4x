@@ -3,6 +3,7 @@ package dev.game4x.core.rules;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
@@ -179,6 +180,19 @@ public final class BuildingRules {
      */
     public static int tileBonus(World world, int city, int tile, int kind) {
         return world.cityTileBonus(city, world.map().terrainIndex(tile), kind);
+    }
+
+    /**
+     * Сколько щитов стоит золотой, если город строит эту постройку; ноль — это не «богатство»
+     * ({@link Stat#WEALTH}).
+     */
+    public static int shieldsPerGold(World world, int building) {
+        for (Modifier modifier : world.buildings().get(building).modifiers()) {
+            if (modifier.stat() == Stat.WEALTH && modifier.flat() > 0) {
+                return modifier.flat();
+            }
+        }
+        return 0;
     }
 
     /**

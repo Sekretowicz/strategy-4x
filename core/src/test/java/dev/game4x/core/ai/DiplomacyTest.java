@@ -111,7 +111,10 @@ class DiplomacyTest {
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 1, fixture.at(40, 40));
-        world.addUnit(AiFixture.ARCHER, 1, fixture.at(40, 40));
+        // Лучники соседа у самого города: в мире их атака считается вполовину, на войне — целиком.
+        for (int i = 0; i < 6; i++) {
+            world.addUnit(AiFixture.ARCHER, 1, fixture.at(24, 20));
+        }
         long[] peace = terms(world, city, AiFixture.ARCHER);
 
         DiplomacyRules.declareWar(world, 0, 1);

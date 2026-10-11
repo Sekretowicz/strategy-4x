@@ -13,6 +13,10 @@ import java.util.random.RandomGenerator;
  * ({@link Convoy}) и сухопутную группу ({@link StackAssault}). Своего состояния нет: замысел помнят
  * приказы юнитов, всё остальное каждый ход читается из мира.
  *
+ * <p>Замысел бросается, когда цель пропала или своя; когда у выступившей группы осталось меньше
+ * {@code abortPercent} нужной атаки; и когда группа набрана до предела, а нужной атаки нет — цель окрепла,
+ * пока собирались, и выбирается другая.
+ *
  * <p>Порядок в ходе игрока: {@link #prepare} — до выбора производства, {@link #command} — после.
  */
 public final class MilitaryAi {
@@ -39,6 +43,11 @@ public final class MilitaryAi {
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop) {
+
+        /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
+        public int attackerSlots() {
+            return maxGroup - maxGroup / (coverEvery + 1);
+        }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
                 3, 10, 4, 1, 2);
@@ -130,7 +139,15 @@ public final class MilitaryAi {
                     && (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
                     || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile()));
         }
-        return !launched || Forces.power(world, player, campaign.targetTile()) * 100
-                >= campaign.need() * weights.abortPercent();
+        long power = Forces.power(world, player, campaign.targetTile());
+        if (launched) {
+            return power * 100 >= campaign.need() * weights.abortPercent();
+        }
+        // Группа набрана целиком, а сил не хватает: цель окрепла, пока собирались, — искать другую.
+        int members = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            members += Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile()) ? 1 : 0;
+        }
+        return members < weights.maxGroup() || power * 100 >= campaign.need() * weights.launchPercent();
     }
 }

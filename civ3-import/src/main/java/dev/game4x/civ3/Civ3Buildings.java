@@ -87,6 +87,12 @@ public final class Civ3Buildings {
     /** Цена в файле — в десятках щитов, прибавка к производству — в четвертях. */
     private static final int COST_UNIT = 10;
     private static final int PRODUCTION_UNIT = 25;
+    /**
+     * «Богатство»: столько щитов на золотой. По словам игроков, в Civ3 — 8, а с «Экономикой» — 4; число задаётся в
+     * редакторе (General Settings), где оно лежит в .biq, не найдено — поэтому константа импортёра, на файле
+     * не проверена; удвоения от технологии в ядре нет.
+     */
+    private static final int SHIELDS_PER_GOLD = 8;
     /** Зашито в игре, в файле нет: библиотека, рынок и им подобные прибавляют половину. */
     private static final int OUTPUT_PERCENT = 50;
     /** Амбар оставляет после роста половину запаса еды. */
@@ -132,9 +138,9 @@ public final class Civ3Buildings {
             tag(tags, improvements, LUXURY_TRADE, BuildingDef.TAG_LUXURY_TRADE);
             tag(tags, improvements, WATER_TRADE, BuildingDef.TAG_WATER_TRADE);
             tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
-            // Чего в ядре нет, то и построить нельзя: корабль, строй, «богатство», армии.
+            // Чего в ядре нет, то и построить нельзя: корабль, строй, армии.
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
-                    || (improvements & CAPITALIZATION) != 0 || record.int32(ARMIES) > 0
+                    || record.int32(ARMIES) > 0
                     || (record.int32(SMALL_WONDER) & NEEDS_VICTORIOUS_ARMY) != 0;
             if (!unsupported && record.int32(COST) > 0) {
                 tags.add(BuildingDef.TAG_BUILDABLE);
@@ -147,6 +153,9 @@ public final class Civ3Buildings {
             percent(modifiers, Stat.LUXURY, (improvements & MORE_LUXURY) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.TAXES, (improvements & MORE_TAXES) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.FOOD_KEPT, (improvements & FASTER_GROWTH) != 0 ? FOOD_KEPT_PERCENT : 0);
+            if ((improvements & CAPITALIZATION) != 0) {
+                modifiers.add(new Modifier(Stat.WEALTH, null, 0, SHIELDS_PER_GOLD));
+            }
             if (record.int32(HAPPY_FACES_ALL) > 0) {
                 modifiers.add(new Modifier(Stat.CONTENT_EMPIRE, null, 0, record.int32(HAPPY_FACES_ALL)));
             }

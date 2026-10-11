@@ -80,7 +80,10 @@ class BuildingRulesTest {
                     PLAIN, List.of()),
             new BuildingDef("epic", "Heroic Epic", Kind.SMALL_WONDER, 20, 0, 4, null, null, null, 0, null, PLAIN,
                     List.of()),
-            new BuildingDef("ship_part", 16, 0, 0, Set.of(), List.of()));
+            new BuildingDef("ship_part", 16, 0, 0, Set.of(), List.of()),
+            // «Богатство»: золотой за каждые 8 щитов.
+            new BuildingDef("wealth", 10, 0, 0, PLAIN, List.of(new Modifier(Stat.WEALTH, null, 0, 8))));
+    private static final int WEALTH = 14;
 
     private final DiamondGrid grid = new DiamondGrid(40, 40, false);
     private final byte[] ground = new byte[grid.tileCount()];
@@ -319,6 +322,26 @@ class BuildingRulesTest {
         // Столица прежнего владельца возвращается в оставшийся город вместе с дворцом.
         assertThat(world.isCapital(old)).isTrue();
         assertThat(world.hasBuilding(old, PALACE)).isTrue();
+    }
+
+    @Test
+    void wealthTurnsShieldsIntoGoldAndNeverCompletes() {
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), "Mint");
+        assertThat(BuildingRules.shieldsPerGold(world, WEALTH)).isEqualTo(8);
+        assertThat(BuildingRules.shieldsPerGold(world, TEMPLE)).isZero();
+        assertThat(BuildingRules.setConstruction(world, city, WEALTH)).isTrue();
+        world.setCityShieldStock(city, 15);
+        int gold = world.playerGold(0);
+        int shields = CityRules.cityShields(world, city);
+
+        CityRules.endTurn(world, city);
+
+        // 15 + щиты хода: по золотому за каждые восемь, остаток ждёт.
+        assertThat(world.playerGold(0)).isEqualTo(gold + (15 + shields) / 8);
+        assertThat(world.cityShieldStock(city)).isEqualTo((15 + shields) % 8);
+        assertThat(world.hasBuilding(city, WEALTH)).isFalse();
+        assertThat(world.cityConstruction(city)).isEqualTo(WEALTH);
     }
 
     @Test

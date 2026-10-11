@@ -11,6 +11,7 @@ import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.MoodRules;
@@ -38,6 +39,8 @@ import java.util.Arrays;
  * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
  * пока рабочих меньше, чем городов. Корабли ИИ строит только для замысла; авиации, разведчиков и
  * орудий не строит: пользоваться ими он не умеет.
+ *
+ * <p>Когда городу ничего не нужно, он берётся за «богатство» — щиты в казну ({@link BuildingRules#shieldsPerGold}).
  *
  * <p>Постройки — сумма по всему, что постройка даёт: культура, довольные лица (по числу жителей, которых
  * они успокоят), проценты и прибавки клеткам ценой урожая из {@link YieldWeights}, снятие предела роста
@@ -102,14 +105,16 @@ public final class ProductionPlanner {
      * @param worker           очки рабочему за каждый город, у которого рабочего нет
      * @param garrisonPerSize  сколько сотых бойца прибавляет нужному гарнизону каждая ступень размера города
      * @param garrisonCapital  сколько сотых бойца прибавляет столица
-     * @param garrisonThreat   сколько сотых бойца прибавляет полная нехватка защиты
-     * @param guardPercent     какая доля чужой атаки — нужная игроку защита
+     * @param garrisonThreat   сколько сотых бойца прибавляет полная нехватка защиты города против чужой атаки
+     *                         рядом с ним ({@code threatRadius})
+     * @param guardPercent     какая доля чужой атаки рядом с городом — нужная ему защита
      * @param siegePercent     какая доля чужой защиты — нужная игроку атака
      * @param overseasPercent  какой долей считается армия соперника с другого материка
      * @param warPercent       во сколько процентов считается армия соперника, с которым игрок воюет
      * @param attackersPerCity больше стольких нападающих на город ИИ не держит: пока у юнитов нет
      *                         содержания, это единственный тормоз гонки вооружений
-     * @param attackersPerCityAtWar тот же предел, пока игрок с кем-нибудь воюет
+     * @param attackersPerCityAtWar тот же предел, пока игрок с кем-нибудь воюет; на войне нападающих сверх
+     *                         него просит замысел ({@link MilitaryDemand}), а не общая нехватка атаки
      * @param culture          очки за единицу культуры в ход
      * @param crampedPercent   множитель культуры для города, у которого её ещё нет: первое расширение
      *                         границ даёт городу всю рабочую округу
@@ -123,6 +128,8 @@ public final class ProductionPlanner {
      * @param gold             сколько очков отнимает единица содержания
      * @param wonderCities     сколько городов игрока, первых по щитам, берутся за чудеса
      * @param settleRadius     на сколько шагов от города искать место под новый, решая, нужен ли поселенец
+     * @param threatRadius     в скольких клетках от города чужая атака ему угрожает
+     * @param peaceThreatPercent какой долей считается атака того, с кем мир (враг и варвары — целиком)
      * @param campaign         очки лучшему из доступных нападающих за каждого недостающего в ударной группе
      *                         (не больше трёх); слабейшему — меньше так же, как в {@code offense}
      * @param transport        очки транспорту за каждое нужное место, которое он закроет
@@ -134,11 +141,11 @@ public final class ProductionPlanner {
                           int garrisonThreat, int guardPercent, int siegePercent, int overseasPercent,
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
-                          int wonderCities, int settleRadius, int campaign, int transport, int navy,
-                          int amphibiousPercent) {
+                          int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
+                          int transport, int navy, int amphibiousPercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
-                200, 50, 50, 25, 300, 1, 4, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 120, 120, 300, 200);
+                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 200);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -293,7 +300,10 @@ public final class ProductionPlanner {
         }
 
         // Сколько войск не хватает против сильнейшего соперника, в процентах от нужного.
-        int defenseShort = shortage(forces.defense(owner), forces.threat(owner) * weights.guardPercent() / 100);
+        // Гарнизон и стены — против того, что стоит рядом с городом, а не против всей чужой армии: иначе на
+        // войне, где армия врага считается втрое, каждый город копил бы защитников без предела.
+        int localShort = shortage(CombatRules.defensePower(world, tile), MilitaryPower.attackNear(world, owner, tile,
+                weights.threatRadius(), weights.peaceThreatPercent()) * weights.guardPercent() / 100);
         int attackersLimit = DiplomacyRules.atWar(world, owner) ? weights.attackersPerCityAtWar()
                 : weights.attackersPerCity();
         int attackShort = attackers >= attackersLimit * cities ? 0
@@ -304,7 +314,7 @@ public final class ProductionPlanner {
         int sizeLevel = population > rules.cityMaxSize() ? 2 : population > rules.townMaxSize() ? 1 : 0;
         int wanted = 100 + sizeLevel * weights.garrisonPerSize()
                 + (world.isCapital(city) ? weights.garrisonCapital() : 0)
-                + weights.garrisonThreat() * defenseShort / 100;
+                + weights.garrisonThreat() * localShort / 100;
         if (rules.mood().active()) {
             wanted = Math.max(wanted, 100 * Math.min(GovernmentRules.militaryPolice(world, owner),
                     MoodRules.policeFaces(world, city) + MoodRules.unhappy(MoodRules.mood(world, city))));
@@ -422,7 +432,7 @@ public final class ProductionPlanner {
             }
             int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
             Arrays.fill(terms, 0);
-            buildingTerms(world, city, building, turns, defenseShort, attackShort, weights, terms);
+            buildingTerms(world, city, building, turns, localShort, attackShort, weights, terms);
             long score = score(terms, turns, weights);
             // Строить чудеса стоит там, где щитов больше всего.
             if (def.kind() != BuildingDef.Kind.IMPROVEMENT && richer >= weights.wonderCities()) {
@@ -445,7 +455,14 @@ public final class ProductionPlanner {
             return new Choice(World.NONE, spare);
         }
         if (best == World.NONE) {
-            // Ни в чём нет нужды или город не даёт щитов: то же, что выбрали бы правила.
+            // Ни в чём нет нужды: щиты — в казну, если в правилах есть «богатство»; иначе то же, что выбрали бы
+            // правила (а они строят защитника — без «богатства» праздный город копит войска).
+            for (int building = 0; building < world.buildings().size(); building++) {
+                if (BuildingRules.shieldsPerGold(world, building) > 0
+                        && BuildingRules.canConstruct(world, city, building) == BuildingRules.Construct.OK) {
+                    return new Choice(World.NONE, building);
+                }
+            }
             int fallback = CityRules.defaultProduction(world, city);
             return fallback == World.NONE ? Choice.NOTHING : new Choice(fallback, World.NONE);
         }

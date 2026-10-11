@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LandCampaignTest {
 
     /** Записывает, что делал военный ИИ. */
-    static final class Log implements MilitaryTrace {
+    static class Log implements MilitaryTrace {
         final List<Campaign> planned = new ArrayList<>();
         int launched;
         int captured;

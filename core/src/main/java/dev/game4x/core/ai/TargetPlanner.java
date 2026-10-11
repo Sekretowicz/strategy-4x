@@ -107,7 +107,7 @@ public final class TargetPlanner implements WarPlanner {
         }
         int tile = world.cityTile(city);
         long need = Math.max(1, (long) CombatRules.defensePower(world, tile) * weights.siegePercent() / 100);
-        if (need > Forces.bestAttacker(world, player) * weights.maxGroup()) {
+        if (need > Forces.bestAttacker(world, player) * weights.attackerSlots()) {
             return null;
         }
         GridTopology grid = world.map().grid();
