@@ -245,6 +245,14 @@ class LocalInstallTest {
                 .containsExactly("astronomy");
         assertThat(techs.stream().filter(t -> t.tags().contains(TechDef.TAG_OCEAN_TRADE)).map(TechDef::id))
                 .containsExactlyInAnyOrder("navigation", "magnetism");
+        // Дипломатию открывают другие биты тех же флагов (номера сняты дампом conquests.biq).
+        assertThat(techsWith(techs, TechDef.TAG_EMBASSY)).contains("writing");
+        assertThat(techsWith(techs, TechDef.TAG_ALLIANCE)).contains("writing");
+        assertThat(techsWith(techs, TechDef.TAG_PROTECTION)).contains("nationalism");
+        assertThat(techsWith(techs, TechDef.TAG_EMBARGO)).contains("nationalism");
+        assertThat(techsWith(techs, TechDef.TAG_PASSAGE)).contains("map_making");
+        assertThat(techsWith(techs, TechDef.TAG_MAP_TRADE)).contains("navigation");
+        assertThat(techsWith(techs, TechDef.TAG_CONTACT_TRADE)).contains("printing_press");
 
         var rome = civs.stream().filter(c -> c.id().equals("rome")).findFirst().orElseThrow();
         assertThat(rome.name()).isEqualTo("Rome");
@@ -361,5 +369,9 @@ class LocalInstallTest {
         var root = LocalCiv3.root();
         assumeTrue(root.isPresent(), "Civ3 is not installed locally");
         return root.get().resolve("Conquests");
+    }
+
+    private static List<String> techsWith(List<TechDef> techs, String tag) {
+        return techs.stream().filter(t -> t.tags().contains(tag)).map(TechDef::id).toList();
     }
 }

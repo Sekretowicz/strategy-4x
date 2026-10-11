@@ -47,6 +47,7 @@ import java.util.List;
  * @param mood                числа о настроении жителей; {@link MoodParams#NONE} — настроения в игре нет
  * @param governments         формы правления; пустой список — их в игре нет
  * @param anarchyTurns        сколько ходов длится анархия после революции
+ * @param diplomacy           числа о дипломатии; {@link DiplomacyParams#NONE} — сделок и посольств в игре нет
  */
 public record GameRules(
         int foodPerCitizen,
@@ -85,8 +86,40 @@ public record GameRules(
         BarbarianParams barbarians,
         MoodParams mood,
         List<GovernmentDef> governments,
-        int anarchyTurns
+        int anarchyTurns,
+        DiplomacyParams diplomacy
 ) {
+    /** Правила без дипломатии. */
+    public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
+                     int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
+                     int borderRadius, int growthFoodTown, int growthFoodCity, int growthFoodMetropolis,
+                     int workRadius, int riverDefensePercent, int townDefensePercent, int cityDefensePercent,
+                     int metropolisDefensePercent, int healPerTurn, List<ExperienceLevel> experience,
+                     int startExperience, int techRate, int minResearchTurns, int maxResearchTurns,
+                     int scienceRatePercent, List<JobDef> jobs, int workerRate, int roadMoveDivisor,
+                     int freshWaterMaxTiles, int borderFactor, int maxBorderLevel, int fortifyDefensePercent,
+                     int fortressDefensePercent, BarbarianParams barbarians, MoodParams mood,
+                     List<GovernmentDef> governments, int anarchyTurns) {
+        this(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood, cityCenterShields,
+                cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown, growthFoodCity,
+                growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent, cityDefensePercent,
+                metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
+                maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
+                borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, barbarians, mood,
+                governments, anarchyTurns, DiplomacyParams.NONE);
+    }
+
+    /** Те же правила с другими числами о дипломатии. */
+    public GameRules withDiplomacy(DiplomacyParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, mood, governments, anarchyTurns, params);
+    }
+
     /** Правила без варваров. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
                      int cityCenterShields, int cityCenterCommerce, int capitalCommerce, int riverCommerce,
@@ -114,7 +147,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params, mood, governments, anarchyTurns);
+                params, mood, governments, anarchyTurns, diplomacy);
     }
 
     /** Те же правила с формами правления. */
@@ -125,7 +158,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, list, anarchy);
+                barbarians, mood, list, anarchy, diplomacy);
     }
 
     /** Те же правила с другими числами о настроении жителей. */
@@ -136,7 +169,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, params, governments, anarchyTurns);
+                barbarians, params, governments, anarchyTurns, diplomacy);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -164,7 +197,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
-                mood, governments, anarchyTurns);
+                mood, governments, anarchyTurns, diplomacy);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -249,6 +282,7 @@ public record GameRules(
         barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;
         mood = mood == null ? MoodParams.NONE : mood;
         governments = governments == null ? List.of() : List.copyOf(governments);
+        diplomacy = diplomacy == null ? DiplomacyParams.NONE : diplomacy;
         if (anarchyTurns < 0 || governments.size() > Byte.MAX_VALUE) {
             throw new IllegalArgumentException("Governments: " + governments.size() + ", anarchy " + anarchyTurns);
         }

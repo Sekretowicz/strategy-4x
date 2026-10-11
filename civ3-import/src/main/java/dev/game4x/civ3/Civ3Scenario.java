@@ -2,6 +2,7 @@ package dev.game4x.civ3;
 
 import dev.game4x.core.ai.UnitRole;
 import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
@@ -283,6 +284,37 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             UnitRole.EXPLORE, null, null, null, null, UnitRole.NAVAL_POWER, null, UnitRole.NAVAL_TRANSPORT, null,
             UnitRole.TERRAFORM, UnitRole.SETTLE};
 
+    /**
+     * Метки технологии по битам флагов TECH (int32 по смещению 100 записи); {@code null} — бит не читаем.
+     * Номера сняты дампом conquests.biq: 0 — посольства, 8 — пакт о взаимной защите, 9 — право прохода,
+     * 10 — военные союзы, 11 — эмбарго, 13 и 14 — торговля через море и океан, 15 — торговля картами,
+     * 16 — торговля контактами.
+     */
+    static final String[] TECH_FLAG_TAGS = new String[17];
+
+    static {
+        TECH_FLAG_TAGS[0] = TechDef.TAG_EMBASSY;
+        TECH_FLAG_TAGS[8] = TechDef.TAG_PROTECTION;
+        TECH_FLAG_TAGS[9] = TechDef.TAG_PASSAGE;
+        TECH_FLAG_TAGS[10] = TechDef.TAG_ALLIANCE;
+        TECH_FLAG_TAGS[11] = TechDef.TAG_EMBARGO;
+        TECH_FLAG_TAGS[13] = TechDef.TAG_SEA_TRADE;
+        TECH_FLAG_TAGS[14] = TechDef.TAG_OCEAN_TRADE;
+        TECH_FLAG_TAGS[15] = TechDef.TAG_MAP_TRADE;
+        TECH_FLAG_TAGS[16] = TechDef.TAG_CONTACT_TRADE;
+    }
+
+    /** Метки технологии по её флагам TECH: торговля через море и океан и дипломатия. */
+    static Set<String> techTags(int flags) {
+        Set<String> tags = new TreeSet<>();
+        for (int bit = 0; bit < TECH_FLAG_TAGS.length; bit++) {
+            if (TECH_FLAG_TAGS[bit] != null && (flags & 1 << bit) != 0) {
+                tags.add(TECH_FLAG_TAGS[bit]);
+            }
+        }
+        return tags;
+    }
+
     /** Технологии из правил файла: цена, эпоха, что требуют, обязательны ли для смены эпохи. */
     public static List<TechDef> techs(BiqFile biq) {
         List<BiqFile.Record> records = biq.section("TECH");
@@ -297,15 +329,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     requires.add(ids[required]);
                 }
             }
-            // Флаги технологии: биты 13 и 14 — торговля через море и через океан.
-            int flags = tech.int32(100);
-            Set<String> tags = new TreeSet<>();
-            if ((flags & 1 << 13) != 0) {
-                tags.add(TechDef.TAG_SEA_TRADE);
-            }
-            if ((flags & 1 << 14) != 0) {
-                tags.add(TechDef.TAG_OCEAN_TRADE);
-            }
+            Set<String> tags = techTags(tech.int32(100));
             result.add(new TechDef(ids[i], tech.string(0, 32).trim(), tech.int32(64), tech.int32(68), requires,
                     (tech.u8(102) & 0x02) != 0, tags));
         }
@@ -599,8 +623,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
-                .withGovernments(governments(biq), ANARCHY_TURNS);
+                .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY);
     }
+
+    /**
+     * Числа о дипломатии. В файле их нет: срок сделки (20 ходов) зашит в игру, остальное — наши
+     * заглушки (цена посольства в оригинале считается по неизвестной формуле, цены ИИ — своя модель).
+     */
+    static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 50, 100, 20, 30, 150, 200, 100, 150, 50, 50,
+            60, 75, 40);
 
     /**
      * Сколько ходов длится анархия. В оригинале срок случаен (от одного до восьми ходов); у нас он

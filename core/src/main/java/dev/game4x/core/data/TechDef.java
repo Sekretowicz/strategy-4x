@@ -12,7 +12,9 @@ import java.util.Set;
  * @param requires id технологий, без которых эту изучать нельзя
  * @param optional необязательная для перехода в следующую эпоху
  * @param tags     что технология даёт сама, помимо юнитов и построек: {@link #TAG_SEA_TRADE},
- *                 {@link #TAG_OCEAN_TRADE}
+ *                 {@link #TAG_OCEAN_TRADE}, дипломатические {@link #TAG_EMBASSY}, {@link #TAG_PROTECTION},
+ *                 {@link #TAG_PASSAGE}, {@link #TAG_ALLIANCE}, {@link #TAG_EMBARGO}, {@link #TAG_MAP_TRADE},
+ *                 {@link #TAG_CONTACT_TRADE}
  */
 public record TechDef(String id, String name, int cost, int era, List<String> requires, boolean optional,
                       Set<String> tags) {
@@ -20,6 +22,20 @@ public record TechDef(String id, String name, int cost, int era, List<String> re
     public static final String TAG_SEA_TRADE = "sea_trade";
     /** Торговая сеть идёт через клетки океана ({@link TerrainDef#TAG_OCEAN}), а с ними и моря. */
     public static final String TAG_OCEAN_TRADE = "ocean_trade";
+    /** Можно учреждать посольства (в Civ3 — бит 0 флагов TECH, Writing). */
+    public static final String TAG_EMBASSY = "embassy";
+    /** Можно заключать пакт о взаимной защите (бит 8, Nationalism). */
+    public static final String TAG_PROTECTION = "mutual_protection";
+    /** Можно давать право прохода (бит 9, Map Making). */
+    public static final String TAG_PASSAGE = "right_of_passage";
+    /** Можно заключать военный союз против третьей стороны (бит 10, Writing). */
+    public static final String TAG_ALLIANCE = "military_alliance";
+    /** Можно объявлять торговое эмбарго третьей стороне (бит 11, Nationalism). */
+    public static final String TAG_EMBARGO = "trade_embargo";
+    /** Можно торговать картами (бит 15, Navigation). */
+    public static final String TAG_MAP_TRADE = "map_trade";
+    /** Можно торговать контактами с третьими сторонами (бит 16, Printing Press). */
+    public static final String TAG_CONTACT_TRADE = "contact_trade";
 
     /** Технология без своих умений. */
     public TechDef(String id, String name, int cost, int era, List<String> requires, boolean optional) {
