@@ -2102,4 +2102,185 @@ public final class World {
     public int cityNationals(int city, int player) {
         return cityNationals[city * (playerCount + 1) + player];
     }
+
+    // ---- Отпечаток
+
+    /** Части отпечатка: игроки, клетки, города, юниты, отношения и сделки, остальное (лагеря, колонии, руины, победа). */
+    public static final int PRINT_PLAYERS = 0;
+    public static final int PRINT_TILES = 1;
+    public static final int PRINT_CITIES = 2;
+    public static final int PRINT_UNITS = 3;
+    public static final int PRINT_RELATIONS = 4;
+    public static final int PRINT_OTHER = 5;
+    public static final int PRINT_PARTS = 6;
+
+    /**
+     * Отпечаток всего состояния партии, влияющего на игру: два мира с одним отпечатком дальше играют одинаково
+     * (с одинаковым генератором). Свободные номера юнитов и сделок в него не входят, а порядок номеров
+     * свободных юнитов — входит: от него зависят номера новых. Ничего не выделяет.
+     */
+    public long fingerprint() {
+        long hash = 0x5EED;
+        for (int part = 0; part < PRINT_PARTS; part++) {
+            hash = mix(hash, fingerprint(part));
+        }
+        return hash;
+    }
+
+    /** Отпечаток одной части состояния ({@code PRINT_*}): по нему видно, где разошлись два мира. */
+    public long fingerprint(int part) {
+        long hash = part + 1;
+        int owners = playerCount + 1;
+        switch (part) {
+            case PRINT_PLAYERS -> {
+                for (int player = 0; player < owners; player++) {
+                    hash = mix(hash, playerCiv[player] == null ? 0 : playerCiv[player].id().hashCode());
+                    hash = mix(hash, playerGold[player]);
+                    hash = mix(hash, playerScienceRate[player] << 8 | playerLuxuryRate[player] & 0xFF);
+                    hash = mix(hash, playerResearch[player]);
+                    hash = mix(hash, playerBeakers[player]);
+                    hash = mix(hash, playerResearchTurns[player]);
+                    hash = mix(hash, playerCitiesFounded[player]);
+                    hash = mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
+                    hash = mix(hash, playerGovernor[player]);
+                    hash = mix(hash, playerPoints[player]);
+                    hash = mix(hash, playerScore[player]);
+                    hash = mix(hash, playerCitiesLost[player]);
+                    hash = mix(hash, (long) playerKings[player] << 16 | playerKingsLost[player] & 0xFFFF);
+                }
+                hash = mix(hash, playerTechs);
+                hash = mix(hash, playerHuman);
+                hash = mix(hash, playerDefeated);
+                hash = mix(hash, playerSeen);
+            }
+            case PRINT_TILES -> {
+                for (int tile = 0; tile < tileOwner.length; tile++) {
+                    hash = mix(hash, (long) tileOwner[tile] << 48 | (long) (tileBorderCity[tile] & 0xFFFF) << 32
+                            | (long) (tileCity[tile] & 0xFFFF) << 16 | tileWorker[tile] & 0xFFFF);
+                    hash = mix(hash, (long) tileImprovements[tile] << 32 | (tileJob[tile] & 0xFF) << 16
+                            | tileJobProgress[tile] & 0xFFFF);
+                    hash = mix(hash, tileFirstUnit[tile]);
+                }
+                hash = mix(hash, railroadTiles);
+            }
+            case PRINT_CITIES -> {
+                hash = mix(hash, cityCount);
+                hash = mix(hash, cityVersion);
+                int count = buildings.size();
+                for (int city = 0; city < cityCount; city++) {
+                    hash = mix(hash, cityTile[city]);
+                    hash = mix(hash, (long) cityOwner[city] << 32 | cityPopulation[city] & 0xFFFF);
+                    hash = mix(hash, cityName[city] == null ? 0 : cityName[city].hashCode());
+                    hash = mix(hash, isCapital(city) ? 1 : 0);
+                    hash = mix(hash, cityFoodStock[city]);
+                    hash = mix(hash, cityShieldStock[city]);
+                    hash = mix(hash, (long) cityBuild[city] << 32 | cityConstruction[city] & 0xFFFF);
+                    hash = mix(hash, cityCulture[city]);
+                    hash = mix(hash, (long) cityGovernor[city] << 32 | cityResentment[city] & 0xFFFF);
+                    hash = mix(hash, cityUnrest[city]);
+                    hash = mix(hash, (long) cityLoot[city] << 8 | cityTakenFrom[city] & 0xFF);
+                    hash = mix(hash, (long) cityFoundedTurn[city] << 8 | cityFounder[city] & 0xFF);
+                    hash = mix(hash, cityLuxuries.length > city ? cityLuxuries[city] : 0);
+                    for (int player = 0; player < owners; player++) {
+                        hash = mix(hash, (long) cityPastCulture[city * owners + player] << 16
+                                | cityNationals[city * owners + player] & 0xFFFF);
+                    }
+                    long built = 0;
+                    for (int building = 0; building < count; building++) {
+                        built = Bits.get(cityBuildings, city * count + building) ? built * 31 + building + 1 : built;
+                    }
+                    hash = mix(hash, built);
+                }
+                int resources = Math.min(cityResources.length, cityCount * map.resourceTypes().size());
+                for (int i = 0; i < resources; i++) {
+                    hash = mix(hash, cityResources[i]);
+                }
+                hash = mix(hash, tradeStale ? 1 : 0);
+                for (int building = 0; building < count; building++) {
+                    hash = mix(hash, wonderBuilder[building]);
+                }
+            }
+            case PRINT_UNITS -> {
+                hash = mix(hash, unitSlots);
+                for (int unit = 0; unit < unitSlots; unit++) {
+                    if (unitType[unit] == NONE) {
+                        continue;
+                    }
+                    hash = mix(hash, (long) unit << 32 | (unitType[unit] & 0xFFFF) << 16 | (unitOwner[unit] & 0xFF) << 8
+                            | unitNation[unit] & 0xFF);
+                    hash = mix(hash, (long) unitTile[unit] << 32 | (long) (unitHitPoints[unit] & 0xFFFF) << 16
+                            | unitMoves[unit] & 0xFFFF);
+                    hash = mix(hash, (unitLevel[unit] & 0xFF) << 24 | (unitJob[unit] & 0xFF) << 16
+                            | (unitOrder[unit] & 0xFF) << 8 | unitOrderJob[unit] & 0xFF);
+                    hash = mix(hash, (long) unitGoal[unit] << 32 | unitNext[unit] & 0xFFFFFFFFL);
+                    hash = mix(hash, unitCarrier[unit]);
+                }
+                for (int i = 0; i < freeUnitCount; i++) {
+                    hash = mix(hash, freeUnits[i]);
+                }
+            }
+            case PRINT_RELATIONS -> {
+                hash = mix(hash, wars);
+                hash = mix(hash, lockedRelations);
+                hash = mix(hash, contacts);
+                hash = mix(hash, embassies);
+                hash = mix(hash, dealBreaks);
+                hash = mix(hash, dealSlots);
+                for (int deal = 0; deal < dealSlots; deal++) {
+                    if (dealFirst[deal] == NONE) {
+                        continue;
+                    }
+                    hash = mix(hash, (long) deal << 32 | (dealFirst[deal] & 0xFF) << 8 | dealSecond[deal] & 0xFF);
+                    hash = mix(hash, dealSigned[deal]);
+                    hash = mix(hash, dealItems[deal]);
+                }
+            }
+            case PRINT_OTHER -> {
+                hash = mix(hash, turn);
+                hash = mix(hash, (long) winner << 8 | winKind & 0xFF);
+                hash = mix(hash, campCount);
+                for (int camp = 0; camp < campCount; camp++) {
+                    hash = mix(hash, (long) campTile[camp] << 32 | (campStock[camp] & 0xFFFF) << 8
+                            | campUprising[camp] & 0xFF);
+                }
+                hash = mix(hash, (long) barbarianSeenType[0] << 16 | barbarianSeenType[1] & 0xFFFF);
+                hash = mix(hash, colonyCount);
+                for (int colony = 0; colony < colonyCount; colony++) {
+                    hash = mix(hash, (long) colonyTile[colony] << 8 | colonyOwner[colony] & 0xFF);
+                }
+                hash = mix(hash, ruinCount);
+                for (int ruin = 0; ruin < ruinCount; ruin++) {
+                    hash = mix(hash, ruinTile[ruin]);
+                    hash = mix(hash, (long) ruinVictim[ruin] << 32 | ruinBy[ruin] & 0xFFFFFFFFL);
+                    hash = mix(hash, (long) ruinLoot[ruin] << 32 | ruinTurn[ruin] & 0xFFFFFFFFL);
+                    hash = mix(hash, ruinKind[ruin]);
+                    hash = mix(hash, ruinName[ruin] == null ? 0 : ruinName[ruin].hashCode());
+                }
+                hash = mix(hash, victoryTileList);
+            }
+            default -> throw new IllegalArgumentException("Unknown fingerprint part " + part);
+        }
+        return hash;
+    }
+
+    private static long mix(long hash, long value) {
+        hash = (hash ^ value) * 0x9E3779B97F4A7C15L;
+        return hash ^ hash >>> 29;
+    }
+
+    private static long mix(long hash, long[] values) {
+        hash = mix(hash, values.length);
+        for (long value : values) {
+            hash = mix(hash, value);
+        }
+        return hash;
+    }
+
+    private static long mix(long hash, int[] values) {
+        hash = mix(hash, values.length);
+        for (int value : values) {
+            hash = mix(hash, value);
+        }
+        return hash;
+    }
 }

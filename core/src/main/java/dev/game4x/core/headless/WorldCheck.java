@@ -1,0 +1,201 @@
+package dev.game4x.core.headless;
+
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.util.Bits;
+import dev.game4x.core.world.World;
+
+/**
+ * Инварианты мира: то, что должно быть верно после любого хода. Стопки юнитов сходятся с их клетками,
+ * в клетке и в городе нет чужих, границы сходятся с городами, груз — с кораблями, жители города — с его
+ * настроением и национальностями, отношения симметричны. Строки собираются только при нарушении.
+ */
+public final class WorldCheck {
+
+    /** Куда сообщать о нарушениях: вид нарушения (короткое имя) и подробности. */
+    @FunctionalInterface
+    public interface Report {
+        void violation(String kind, String detail);
+    }
+
+    private WorldCheck() {
+    }
+
+    /**
+     * Проверяет мир и сообщает о каждом нарушении.
+     *
+     * @return сколько нарушений найдено
+     */
+    public static int check(World world, Report report) {
+        int[] found = new int[1];
+        Report counting = (kind, detail) -> {
+            found[0]++;
+            report.violation(kind, detail);
+        };
+        checkTiles(world, counting);
+        checkUnits(world, counting);
+        checkCities(world, counting);
+        checkPlayers(world, counting);
+        return found[0];
+    }
+
+    /** Имя игрока для сообщений: id цивилизации, «barbarians» или номер. */
+    public static String civ(World world, int player) {
+        if (player == world.barbarianPlayer()) {
+            return "barbarians";
+        }
+        return world.playerCiv(player) == null ? "player " + player : world.playerCiv(player).id();
+    }
+
+    /** Клетка для сообщений: «x,y». */
+    public static String at(World world, int tile) {
+        GridTopology grid = world.map().grid();
+        return grid.x(tile) + "," + grid.y(tile);
+    }
+
+    private static String unit(World world, int unit) {
+        return world.unitDef(unit).id() + "(" + civ(world, world.unitOwner(unit)) + ")@" + at(world, world.unitTile(unit));
+    }
+
+    private static void checkTiles(World world, Report report) {
+        GridTopology grid = world.map().grid();
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            int owner = World.NONE;
+            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+                if (!world.unitExists(unit) || world.unitTile(unit) != tile) {
+                    report.violation("stack-broken", at(world, tile) + " unit " + unit);
+                    break;
+                }
+                if (owner != World.NONE && owner != world.unitOwner(unit)) {
+                    report.violation("mixed-owners-on-tile", at(world, tile) + ": " + civ(world, owner) + " and "
+                            + civ(world, world.unitOwner(unit))
+                            + (world.cityAt(tile) != World.NONE ? " in " + world.cityName(world.cityAt(tile)) : ""));
+                }
+                owner = world.unitOwner(unit);
+            }
+            int city = world.cityAt(tile);
+            if (city != World.NONE && owner != World.NONE && owner != world.cityOwner(city)) {
+                report.violation("foreign-unit-in-city", world.cityName(city) + " of "
+                        + civ(world, world.cityOwner(city)) + ": " + civ(world, owner));
+            }
+            int tileOwner = world.tileOwner(tile);
+            int border = world.tileBorderCity(tile);
+            if ((tileOwner == World.NONE) != (border == World.NONE)
+                    || border != World.NONE && world.cityOwner(border) != tileOwner) {
+                report.violation("border-mismatch", at(world, tile));
+            }
+            int worker = world.tileWorker(tile);
+            if (worker != World.NONE && world.cityOwner(worker) != tileOwner) {
+                report.violation("worked-tile-outside-borders", at(world, tile) + " by " + world.cityName(worker));
+            }
+            if (world.colonyAt(tile) != World.NONE && tileOwner != World.NONE) {
+                report.violation("colony-inside-borders", at(world, tile));
+            }
+        }
+    }
+
+    private static void checkUnits(World world, Report report) {
+        GridTopology grid = world.map().grid();
+        int players = world.playerCount();
+        // Юниты, до которых дошёл обход стопок клеток; обход идёт заново, чтобы не зависеть от его обрыва выше.
+        long[] listed = Bits.create(Math.max(1, world.unitSlots()));
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+                Bits.set(listed, unit);
+                if (!world.unitExists(unit) || world.unitTile(unit) != tile) {
+                    break;
+                }
+            }
+        }
+        int[] carried = new int[world.unitSlots()];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit)) {
+                continue;
+            }
+            int tile = world.unitTile(unit);
+            int owner = world.unitOwner(unit);
+            if (!Bits.get(listed, unit)) {
+                report.violation("unit-not-in-stack", unit(world, unit));
+            }
+            if (owner < players && world.playerDefeated(owner)) {
+                report.violation("unit-of-defeated", unit(world, unit));
+            }
+            int hp = world.unitHitPoints(unit);
+            int full = world.unitMaxHitPoints(unit);
+            if (hp > full || hp < 0 || hp == 0 && full > 0) {
+                report.violation("unit-bad-hp", unit(world, unit) + " " + hp + "/" + full);
+            }
+            boolean water = world.map().isWater(tile);
+            int carrier = world.unitCarrier(unit);
+            if (carrier != World.NONE) {
+                if (!world.unitExists(carrier) || world.unitTile(carrier) != tile || world.unitOwner(carrier) != owner) {
+                    report.violation("carrier-elsewhere", unit(world, unit));
+                } else {
+                    carried[carrier]++;
+                }
+            }
+            if (world.unitLand(unit) && water && carrier == World.NONE) {
+                report.violation("land-unit-on-water", unit(world, unit));
+            }
+            if (world.unitSea(unit) && !water && world.cityAt(tile) == World.NONE) {
+                report.violation("ship-on-land", unit(world, unit));
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && (carried[unit] != world.cargoCount(unit)
+                    || carried[unit] > world.unitDef(unit).capacity())) {
+                report.violation("cargo-mismatch", unit(world, unit) + " " + carried[unit] + " aboard, stored "
+                        + world.cargoCount(unit) + ", capacity " + world.unitDef(unit).capacity());
+            }
+        }
+    }
+
+    private static void checkCities(World world, Report report) {
+        int players = world.playerCount();
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            int population = world.cityPopulation(city);
+            if (world.playerDefeated(owner) || world.cityAt(world.cityTile(city)) != city
+                    || world.tileOwner(world.cityTile(city)) != owner || population < 1
+                    || world.cityFoodStock(city) < 0 || world.cityShieldStock(city) < 0) {
+                report.violation("city-broken", name(world, city));
+            }
+            long mood = MoodRules.mood(world, city);
+            int citizens = population - world.cityResisters(city);
+            if (MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood) + MoodRules.entertainers(mood)
+                    != citizens || CityRules.workingCitizens(world, city) + MoodRules.entertainers(mood) != citizens
+                    || world.cityResisters(city) > 0 && world.cityNationals(city, world.cityResistNation(city))
+                    < world.cityResisters(city)) {
+                report.violation("citizens-mismatch", name(world, city));
+            }
+            int nationals = 0;
+            for (int player = 0; player < players; player++) {
+                nationals += world.cityNationals(city, player);
+            }
+            if (nationals != population) {
+                report.violation("nationals-mismatch", name(world, city) + " " + nationals + " of " + population);
+            }
+        }
+    }
+
+    private static String name(World world, int city) {
+        return world.cityName(city) + "(" + civ(world, world.cityOwner(city)) + ")";
+    }
+
+    private static void checkPlayers(World world, Report report) {
+        int players = world.playerCount();
+        for (int player = 0; player < players; player++) {
+            for (int other = player + 1; other < players; other++) {
+                // Зафиксированный сценарием мир не должен нарушаться.
+                if (world.relationLocked(player, other) != world.relationLocked(other, player)
+                        || world.atWar(player, other) != world.atWar(other, player)) {
+                    report.violation("asymmetric-relation", civ(world, player) + "/" + civ(world, other));
+                }
+            }
+        }
+        if (world.barbarianPlayer() != players) {
+            report.violation("barbarian-index", "" + world.barbarianPlayer());
+        }
+    }
+}

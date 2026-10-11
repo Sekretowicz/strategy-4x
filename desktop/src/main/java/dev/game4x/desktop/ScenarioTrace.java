@@ -14,6 +14,7 @@ import dev.game4x.core.ai.TargetPlanner;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.BarbarianRules;
 import dev.game4x.core.rules.CityRules;
@@ -750,125 +751,8 @@ public final class ScenarioTrace {
         }
     }
 
-    private String unit(int unit) {
-        return world.unitDef(unit).id() + "(" + civ(world.unitOwner(unit)) + ")@" + at(world.unitTile(unit));
-    }
-
     /** То, что должно быть верно после любого хода; нарушение — строка в консоль и счётчик в итоге. */
     private void check() {
-        int players = world.playerCount();
-        int barbarian = world.barbarianPlayer();
-        int[] carried = new int[world.unitSlots()];
-        boolean[] listed = new boolean[world.unitSlots()];
-        for (int tile = 0; tile < grid.tileCount(); tile++) {
-            int owner = World.NONE;
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                listed[unit] = true;
-                if (!world.unitExists(unit) || world.unitTile(unit) != tile) {
-                    flag("stack-broken", at(tile) + " unit " + unit);
-                    break;
-                }
-                if (owner != World.NONE && owner != world.unitOwner(unit)) {
-                    flag("mixed-owners-on-tile", at(tile) + ": " + civ(owner) + " and " + civ(world.unitOwner(unit))
-                            + (world.cityAt(tile) != World.NONE ? " in " + world.cityName(world.cityAt(tile)) : ""));
-                }
-                owner = world.unitOwner(unit);
-            }
-            int city = world.cityAt(tile);
-            if (city != World.NONE && owner != World.NONE && owner != world.cityOwner(city)) {
-                flag("foreign-unit-in-city", world.cityName(city) + " of " + civ(world.cityOwner(city)) + ": "
-                        + civ(owner));
-            }
-            int tileOwner = world.tileOwner(tile);
-            int border = world.tileBorderCity(tile);
-            if ((tileOwner == World.NONE) != (border == World.NONE)
-                    || border != World.NONE && world.cityOwner(border) != tileOwner) {
-                flag("border-mismatch", at(tile));
-            }
-            int worker = world.tileWorker(tile);
-            if (worker != World.NONE && world.cityOwner(worker) != tileOwner) {
-                flag("worked-tile-outside-borders", at(tile) + " by " + world.cityName(worker));
-            }
-            if (world.colonyAt(tile) != World.NONE && tileOwner != World.NONE) {
-                flag("colony-inside-borders", at(tile));
-            }
-        }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit)) {
-                continue;
-            }
-            int tile = world.unitTile(unit);
-            int owner = world.unitOwner(unit);
-            if (!listed[unit]) {
-                flag("unit-not-in-stack", unit(unit));
-            }
-            if (owner < players && world.playerDefeated(owner)) {
-                flag("unit-of-defeated", unit(unit));
-            }
-            int hp = world.unitHitPoints(unit);
-            int full = world.unitMaxHitPoints(unit);
-            if (hp > full || hp < 0 || hp == 0 && full > 0) {
-                flag("unit-bad-hp", unit(unit) + " " + hp + "/" + full);
-            }
-            boolean water = world.map().isWater(tile);
-            int carrier = world.unitCarrier(unit);
-            if (carrier != World.NONE) {
-                if (!world.unitExists(carrier) || world.unitTile(carrier) != tile || world.unitOwner(carrier) != owner) {
-                    flag("carrier-elsewhere", unit(unit));
-                } else {
-                    carried[carrier]++;
-                }
-            }
-            if (world.unitLand(unit) && water && carrier == World.NONE) {
-                flag("land-unit-on-water", unit(unit));
-            }
-            if (world.unitSea(unit) && !water && world.cityAt(tile) == World.NONE) {
-                flag("ship-on-land", unit(unit));
-            }
-        }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && (carried[unit] != world.cargoCount(unit)
-                    || carried[unit] > world.unitDef(unit).capacity())) {
-                flag("cargo-mismatch", unit(unit) + " " + carried[unit] + " aboard, stored " + world.cargoCount(unit)
-                        + ", capacity " + world.unitDef(unit).capacity());
-            }
-        }
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
-            String name = world.cityName(city) + "(" + civ(owner) + ")";
-            int population = world.cityPopulation(city);
-            if (world.playerDefeated(owner) || world.cityAt(world.cityTile(city)) != city
-                    || world.tileOwner(world.cityTile(city)) != owner || population < 1
-                    || world.cityFoodStock(city) < 0 || world.cityShieldStock(city) < 0) {
-                flag("city-broken", name);
-            }
-            long mood = MoodRules.mood(world, city);
-            int citizens = population - world.cityResisters(city);
-            if (MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood) + MoodRules.entertainers(mood)
-                    != citizens || CityRules.workingCitizens(world, city) + MoodRules.entertainers(mood) != citizens
-                    || world.cityResisters(city) > 0 && world.cityNationals(city, world.cityResistNation(city))
-                    < world.cityResisters(city)) {
-                flag("citizens-mismatch", name);
-            }
-            int nationals = 0;
-            for (int player = 0; player < players; player++) {
-                nationals += world.cityNationals(city, player);
-            }
-            if (nationals != population) {
-                flag("nationals-mismatch", name + " " + nationals + " of " + population);
-            }
-        }
-        for (int player = 0; player < players; player++) {
-            for (int other = player + 1; other < players; other++) {
-                // Зафиксированный сценарием мир не должен нарушаться.
-                if (world.relationLocked(player, other) != world.relationLocked(other, player)
-                        || world.atWar(player, other) != world.atWar(other, player)) {
-                    flag("asymmetric-relation", civ(player) + "/" + civ(other));
-                }
-            }
-        }
-        if (barbarian != players) {
-            flag("barbarian-index", "" + barbarian);
-        }
+        WorldCheck.check(world, this::flag);
     }
 }

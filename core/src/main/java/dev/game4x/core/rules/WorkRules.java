@@ -299,7 +299,11 @@ public final class WorkRules {
             }
             int tile = world.unitTile(unit);
             int job = world.tileJob(tile);
-            if (job == world.unitJob(unit)
+            if (job == world.unitJob(unit) && job == Job.COLONY.stored() && world.tileOwner(tile) != World.NONE) {
+                // Пока строилась колония, клетку забрали чьи-то границы, а в границах колонии не бывает
+                // (CityRules.claimBorders их сносит): работа пропадает, рабочий свободен.
+                world.setTileJob(tile, 0, 0);
+            } else if (job == world.unitJob(unit)
                     && world.tileJobProgress(tile) >= bucket(world, tile, Job.of(job))) {
                 complete(world, tile, Job.of(job));
                 if (job == Job.COLONY.stored()) {

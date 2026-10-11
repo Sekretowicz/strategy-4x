@@ -286,6 +286,24 @@ class MoodRulesTest {
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
     }
 
+    /** Найдено прогоном без окна: границы накрыли клетку, пока шла работа, — колония в границах не встаёт. */
+    @Test
+    void colonyUnderWayStopsWhenBordersCoverIt() {
+        resources[at(20, 26)] = 0;
+        World world = world();
+        city(world, 20, 20, 2);
+        int worker = world.addUnit(WORKER, 0, at(20, 26));
+        assertThat(WorkRules.start(world, worker, Job.COLONY)).isEqualTo(WorkRules.Work.OK);
+
+        CityRules.found(world, 1, at(20, 28), "Neighbour");
+        WorkRules.endTurn(world);
+
+        assertThat(world.colonyCount()).isZero();
+        assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
+        assertThat(world.unitExists(worker)).isTrue();
+        assertThat(world.unitJob(worker)).isZero();
+    }
+
     @Test
     void hurryingCostsCitizensWhoAreRememberedForTwentyTurns() {
         World world = world();

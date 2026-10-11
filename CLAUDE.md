@@ -24,6 +24,7 @@ Civ3; `docs/REFERENCE_CIV3_MECHANICS.md` — формулы механик ор�
 ## Команды
 - Сборка и тесты: `./mvnw verify`
 - Только тесты ядра: `./mvnw -pl core test`
+- Долгий прогон партий без окна (не по умолчанию): `./mvnw -pl core test -Dtest=AutoplayDeterminismTest#soak -Ds4x.soak=50`
 - Один класс / один метод:
   `./mvnw -pl core test -Dtest=PathfinderTest`,
   `./mvnw -pl core test -Dtest=CombatCalculatorTest#someMethod`
@@ -66,7 +67,7 @@ desktop ──► core ◄── civ3-import
 
 Этап 1a (сценарий `.biq`), генератор карты и начало этапа 2 — города, юниты, производство, постройки, бой,
 опыт, цивилизации, технологии, ход, начало ИИ (`core.ai`), каркас дипломатии (без интерфейса), железные дороги, победа и режимы партии. Приказов как объектов в коде нет; все игроки ходят одновременно;
-пакеты `core.turn`, `core.script` — только в плане.
+пакеты `core.turn`, `core.script` — только в плане; прогон без окна и тест детерминизма — `core.headless`.
 Сверяйся с `docs/ROADMAP.md`, прежде чем считать что-то существующим.
 
 **Что есть**
@@ -290,6 +291,16 @@ desktop ──► core ◄── civ3-import
   такой колонии вне границ; города ИИ ускоряют стража в беззащитном городе и стройки за золото, когда казна
   полна. Наукой, разведкой и сменой формы правления ИИ не занимается. В прототипе —
   `-Ds4x.ai=on|all` (all — ИИ ходит и за активного игрока: автоигра вместе с `s4x.turns`).
+- `core.headless` — партия без окна, второй клиент границы ядра (ROADMAP 2a). `Autoplay` — ход всех игроков ИИ
+  в порядке прототипа (`AiPlayer.playTurn` с военным ИИ по номерам, `BarbarianAi.playTurn`, `UnitRules.endTurn`,
+  `BarbarianRules.endTurn`, `OccupationRules.endTurn`) с одним явным `RandomGenerator`; `stage()` — на какой стадии
+  оборвался ход. `WorldCheck.check(world, report)` — инварианты мира (стопки, чужие в клетке и городе, границы,
+  колонии, груз, жители и национальности, симметрия отношений); его же зовёт `ScenarioTrace`. Отпечаток мира —
+  `World.fingerprint()` (всё, что влияет на игру; без объектов) и по частям `fingerprint(World.PRINT_*)` — видно,
+  где разошлись два мира. Тест — `AutoplayDeterminismTest` (карта из генератора, правила со всеми механиками —
+  `HeadlessFixture`): два прогона с одним seed совпадают на каждом ходу, инварианты держатся; длинный режим —
+  `./mvnw -pl core test -Dtest=AutoplayDeterminismTest#soak -Ds4x.soak=N` (`s4x.soakFrom`, `s4x.soakTurns`).
+  Загрузки сценария и выгрузки состояния в `core` нет: сценарий — `ScenarioTrace` в `desktop`.
 - `core.mapgen` — генератор карты (см. ниже). `core.path`, `core.combat`, `core.effect` — с этапа 0.
 - `civ3-import` — из `.biq` читаются типы рельефа и ресурсов, карта, признаки клеток, реки,
   ресурсы на клетках, стартовые позиции, флаги заворота и полярных льдов, числа правил
