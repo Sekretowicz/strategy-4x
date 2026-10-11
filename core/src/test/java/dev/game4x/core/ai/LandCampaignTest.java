@@ -1,7 +1,9 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.DealRules;
 import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
@@ -118,6 +120,19 @@ class LandCampaignTest {
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();
+    }
+
+    @Test
+    void plannerDoesNotBreakDealsWithinTheirTerm() {
+        fixture.diplomacy = new DiplomacyParams(20, 0, 100, 20, 30, 150, 200, 100, 150, 50, 50, 60, 75, 40);
+        World world = world();
+        world.addDeal(0, 1, new long[] {DealRules.item(DealRules.Kind.ROP, 0)});
+
+        assertThat(new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0)).isNull();
+        for (int turn = 0; turn < 20; turn++) {
+            world.advanceTurn();
+        }
+        assertThat(new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0)).isNotNull();
     }
 
     @Test

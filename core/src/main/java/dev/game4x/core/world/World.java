@@ -135,6 +135,8 @@ public final class World {
     private final long[] wars;
     /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
     private final long[] contacts;
+    /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
+    private final long[] playerHuman;
     /** Посольства: бит на направленную пару {@code [player * owners + host]} — посольство игрока в столице host. */
     private final long[] embassies;
     /** Сорванные сделки: бит на направленную пару {@code [breaker * owners + victim]} — задел под репутацию. */
@@ -314,6 +316,7 @@ public final class World {
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
         this.contacts = Bits.create(owners * owners);
+        this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
         this.dealBreaks = Bits.create(owners * owners);
         int startGovernment = NONE;
@@ -867,6 +870,19 @@ public final class World {
     }
 
     // ---- Дипломатия: хранилище для DiplomacyRules и DealRules
+
+    /** Ходит ли за игрока человек; по умолчанию — нет. */
+    public boolean playerHuman(int player) {
+        return Bits.get(playerHuman, player);
+    }
+
+    public void setPlayerHuman(int player, boolean human) {
+        if (human) {
+            Bits.set(playerHuman, player);
+        } else {
+            Bits.clear(playerHuman, player);
+        }
+    }
 
     /** Знакомы ли игроки. */
     public boolean hasContact(int player, int other) {

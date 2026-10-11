@@ -2744,6 +2744,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         targeting = TARGET_NONE;
         // s4x.ai=on — за остальных игроков ходит ИИ; s4x.ai=all — и за активного тоже (автоигра).
         String ai = System.getProperty("s4x.ai", "off");
+        // Человек — активный игрок, если за него не ходит ИИ: с ним ИИ сам не договаривается.
+        for (int player = 0; player < world.playerCount(); player++) {
+            world.setPlayerHuman(player, player == activePlayer && !"all".equals(ai));
+        }
         if (!"off".equals(ai)) {
             dev.game4x.core.ai.Reach reach = new dev.game4x.core.ai.Reach(grid);
             for (int player = 0; player < world.playerCount(); player++) {

@@ -2,6 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
@@ -90,6 +91,8 @@ final class AiFixture {
     /** Уровни боевого опыта; пусто — опыта в игре нет. */
     List<ExperienceLevel> levels = List.of();
     int startLevel;
+    /** Числа о дипломатии; по умолчанию сделок нет. */
+    DiplomacyParams diplomacy = DiplomacyParams.NONE;
 
     AiFixture() {
         Arrays.fill(relief, WorldMap.NONE);
@@ -114,7 +117,7 @@ final class AiFixture {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
                 Rivers.of(grid, rivers)).withResources(RESOURCES, resource);
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
-                levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6);
+                levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6).withDiplomacy(diplomacy);
         return new World(map, rules, units, List.<TechDef>of(), civs, buildings);
     }
 

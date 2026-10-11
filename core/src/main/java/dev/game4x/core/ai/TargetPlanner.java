@@ -5,6 +5,7 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.DealRules;
 import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.world.World;
 
@@ -65,8 +66,9 @@ public final class TargetPlanner implements WarPlanner {
                 continue;
             }
             boolean war = DiplomacyRules.atWar(world, player, owner);
+            // Сделок, не отслуживших срок, ИИ войной не срывает.
             if (!war && (!weights.startWars() || DiplomacyRules.canDeclareWar(world, player, owner)
-                    != DiplomacyRules.War.OK)) {
+                    != DiplomacyRules.War.OK || DealRules.bound(world, player, owner))) {
                 continue;
             }
             Campaign campaign = describe(world, player, city);

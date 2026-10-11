@@ -50,6 +50,8 @@ public final class AiPlayer {
      */
     public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 Reach reach, RandomGenerator random, MilitaryTrace trace) {
+        // Сначала переговоры: заключённый мир меняет и военные планы.
+        DealAi.negotiate(world, player);
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player, trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);

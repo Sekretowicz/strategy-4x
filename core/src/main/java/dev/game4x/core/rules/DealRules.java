@@ -593,6 +593,17 @@ public final class DealRules {
         return World.NONE;
     }
 
+    /** Связаны ли двое сделкой, не отслужившей срок: отмена или война её сорвут. */
+    public static boolean bound(World world, int player, int other) {
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)
+                    && turnsLeft(world, deal) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static Cancel canCancel(World world, int deal, int by) {
         if (!world.dealExists(deal)) {
             return Cancel.NO_DEAL;
