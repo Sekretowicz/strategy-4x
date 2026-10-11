@@ -185,7 +185,9 @@ public final class DealRules {
         int arg = arg(item);
         return switch (kind) {
             case PEACE -> war ? Offer.OK : Offer.NOT_AT_WAR;
-            case ROP, MPP, ALLIANCE -> Offer.UNSUPPORTED;
+            case ROP -> canOfferPact(world, giver, taker, Kind.ROP, TechDef.TAG_PASSAGE);
+            case MPP -> canOfferPact(world, giver, taker, Kind.MPP, TechDef.TAG_PROTECTION);
+            case ALLIANCE -> canOfferAlliance(world, giver, taker, arg);
             case EMBARGO -> canOfferEmbargo(world, giver, taker, arg);
             case RESOURCE -> canOfferResource(world, giver, taker, arg);
             case WORLD_MAP, TERRITORY_MAP, CITY -> Offer.UNSUPPORTED;
@@ -257,6 +259,36 @@ public final class DealRules {
             return Offer.EMBARGO;
         }
         return TradeRules.linked(world, giver, taker) ? Offer.OK : Offer.NO_ROUTE;
+    }
+
+    /** Соглашение двоих без третьей стороны: нужна технология обоим и посольство. */
+    private static Offer canOfferPact(World world, int giver, int taker, Kind kind, String tag) {
+        if (joint(world, giver, taker, kind, NO_ARG)) {
+            return Offer.ALREADY;
+        }
+        if (!bothKnow(world, giver, taker, tag)) {
+            return Offer.NO_TECH;
+        }
+        return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
+    }
+
+    /**
+     * Союз против третьей стороны. Цель — знакомый обоим живой игрок, с которым ни у кого из двоих нет
+     * пакта о взаимной защите: союз против своего защитника не заключают.
+     */
+    private static Offer canOfferAlliance(World world, int giver, int taker, int target) {
+        if (!target(world, giver, taker, target) || !world.hasContact(giver, target)
+                || !world.hasContact(taker, target) || joint(world, giver, target, Kind.MPP, NO_ARG)
+                || joint(world, taker, target, Kind.MPP, NO_ARG)) {
+            return Offer.BAD_TARGET;
+        }
+        if (joint(world, giver, taker, Kind.ALLIANCE, target)) {
+            return Offer.ALREADY;
+        }
+        if (!bothKnow(world, giver, taker, TechDef.TAG_ALLIANCE)) {
+            return Offer.NO_TECH;
+        }
+        return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
     }
 
     private static Offer canOfferEmbargo(World world, int giver, int taker, int target) {
@@ -423,6 +455,8 @@ public final class DealRules {
 
     /**
      * Двое подписывают сделку: разовые пункты исполняются сразу, длящиеся становятся действующей сделкой.
+     * Мир снимает войну и кончает союзы сторон друг против друга; союз объявляет цели войну от каждой
+     * стороны, что была с ней в мире; эмбарго отменяет сделки сторон с целью о ресурсах.
      *
      * @return {@link Offer#OK}, если подписана; иначе причина отказа, и ничего не меняется
      */
@@ -446,7 +480,15 @@ public final class DealRules {
                 }
                 case CONTACT -> world.setContact(taker, arg(item));
                 case WORKER -> giveUnit(world, arg(item), taker);
-                case PEACE -> world.setWar(first, second, false);
+                case PEACE -> {
+                    world.setWar(first, second, false);
+                    peaceMade(world, first, second);
+                }
+                case ALLIANCE -> {
+                    // Кто из союзников ещё в мире с целью, объявляет ей войну.
+                    DiplomacyRules.declareWar(world, first, arg(item));
+                    DiplomacyRules.declareWar(world, second, arg(item));
+                }
                 case EMBARGO -> {
                     // Идущие сделки с ресурсами между сторонами и целью отменяют стороны, подписавшие эмбарго.
                     endResourceDeals(world, first, arg(item));
@@ -463,6 +505,29 @@ public final class DealRules {
             world.addDeal(first, second, Arrays.copyOf(lasting, count));
         }
         return Offer.OK;
+    }
+
+    /**
+     * Двое помирились: союзы каждого против другого кончаются. Не отслуживший срок союз сорван тем, кто
+     * помирился с его целью.
+     */
+    static void peaceMade(World world, int player, int other) {
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (!world.dealExists(deal)) {
+                continue;
+            }
+            for (long item : world.dealItems(deal)) {
+                if (kind(item) != Kind.ALLIANCE) {
+                    continue;
+                }
+                int maker = party(world, deal, player) && arg(item) == other ? player
+                        : party(world, deal, other) && arg(item) == player ? other : World.NONE;
+                if (maker != World.NONE) {
+                    end(world, deal, maker);
+                    break;
+                }
+            }
+        }
     }
 
     /** Игрок отменяет свои сделки с ресурсами с другим; раньше срока — срыв. */

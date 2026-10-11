@@ -243,6 +243,7 @@ public final class DiplomacyRules {
 
     /**
      * Игрок объявляет войну другому. Все сделки между ними рвутся; не отслужившие срок сорваны им.
+     * Партнёры жертвы по пакту о взаимной защите ({@link DealRules.Kind#MPP}) объявляют войну напавшему.
      *
      * @return {@link War#OK}, если война объявлена; иначе причина отказа, и ничего не меняется
      */
@@ -251,6 +252,15 @@ public final class DiplomacyRules {
         if (verdict == War.OK) {
             world.setWar(player, target, true);
             DealRules.endAll(world, player, target, player);
+            // Пакт о взаимной защите: партнёры жертвы объявляют войну напавшему. Дальше по цепочке
+            // их объявления не идут, и вины за порванные этим сделки ни на ком нет.
+            for (int partner = 0; partner < world.playerCount(); partner++) {
+                if (partner != player && partner != target && !world.atWar(partner, player)
+                        && DealRules.find(world, partner, target, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE) {
+                    world.setWar(partner, player, true);
+                    DealRules.endAll(world, partner, player, World.NONE);
+                }
+            }
         }
         return verdict;
     }
@@ -269,8 +279,9 @@ public final class DiplomacyRules {
     }
 
     /**
-     * Двое заключают мир. Согласия второй стороны здесь не спрашивают: кто на что согласен, решает тот,
-     * кто зовёт, — переговоров в ядре ещё нет.
+     * Двое заключают мир без договора — для тестов и сценариев; в игре мир заключают сделкой
+     * ({@link DealRules.Kind#PEACE}). Согласия второй стороны здесь не спрашивают. Союзы сторон друг против
+     * друга кончаются, как и при мирном договоре.
      *
      * @return {@link Peace#OK}, если мир заключён; иначе причина отказа, и ничего не меняется
      */
@@ -278,6 +289,7 @@ public final class DiplomacyRules {
         Peace verdict = canMakePeace(world, player, target);
         if (verdict == Peace.OK) {
             world.setWar(player, target, false);
+            DealRules.peaceMade(world, player, target);
         }
         return verdict;
     }
@@ -289,6 +301,24 @@ public final class DiplomacyRules {
      */
     public static boolean provoke(World world, int player, int target) {
         return declareWar(world, player, target) == War.OK;
+    }
+
+    /** Есть ли у двоих право прохода ({@link DealRules.Kind#ROP}). Запрета входить в чужие границы пока нет. */
+    public static boolean rightOfPassage(World world, int player, int other) {
+        return player != other && player < world.playerCount() && other < world.playerCount()
+                && DealRules.find(world, player, other, DealRules.Kind.ROP, DealRules.NO_ARG) != World.NONE;
+    }
+
+    /** Есть ли у двоих пакт о взаимной защите. */
+    public static boolean mutualProtection(World world, int player, int other) {
+        return player != other && player < world.playerCount() && other < world.playerCount()
+                && DealRules.find(world, player, other, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE;
+    }
+
+    /** Союзники ли двое против цели. */
+    public static boolean allied(World world, int player, int other, int target) {
+        return player != other && player < world.playerCount() && other < world.playerCount()
+                && DealRules.find(world, player, other, DealRules.Kind.ALLIANCE, target) != World.NONE;
     }
 
     private static boolean exists(World world, int player) {
