@@ -30,4 +30,17 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <resources>
+            <!-- Правила из data/rules — в classpath под rules/: их читают без пути к данным (импорт Civ3). -->
+            <resource>
+                <directory>${project.basedir}/../data/rules</directory>
+                <targetPath>rules</targetPath>
+                <includes>
+                    <include>*.json</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
 </project>
