@@ -733,10 +733,23 @@ public final class CityRules {
     private static void erase(World world, int city) {
         int owner = world.cityOwner(city);
         boolean wasCapital = world.isCapital(city);
+        // Жители других городов, работавшие в его границах: клетки станут ничьими, и они останутся без дела.
+        int last = world.cityCount() - 1;
+        int[] displaced = new int[world.cityCount()];
+        for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
+            int worker = world.tileWorker(tile);
+            if (world.tileBorderCity(tile) == city && worker != World.NONE && worker != city) {
+                displaced[worker]++;
+            }
+        }
+        displaced[city] = displaced[last];
         world.removeCity(city);
         for (int other = 0; other < world.cityCount(); other++) {
             for (int radius = 1, reach = borderRadius(world, other); radius <= reach; radius++) {
                 claimBorders(world, other, radius);
+            }
+            for (int n = displaced[other]; n > 0; n--) {
+                placeIdleCitizen(world, other);
             }
         }
         for (int other = 0; wasCapital && other < world.cityCount(); other++) {

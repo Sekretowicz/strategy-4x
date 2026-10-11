@@ -1940,7 +1940,8 @@ public final class World {
     }
 
     /**
-     * Стирает город с карты без проверки правил: его клетки становятся ничьими, постройки пропадают.
+     * Стирает город с карты без проверки правил: его клетки становятся ничьими (и жители других городов с них
+     * уходят), постройки пропадают.
      * Номер стёртого города достаётся последнему — номера городов после этого непостоянны.
      */
     public void removeCity(int city) {
@@ -1953,6 +1954,8 @@ public final class World {
             if (tileBorderCity[tile] == city) {
                 tileBorderCity[tile] = (short) NONE;
                 tileOwner[tile] = (byte) NONE;
+                // Клетку в его границах мог обрабатывать и соседний город того же владельца: ничью — не может.
+                tileWorker[tile] = (short) NONE;
             }
             if (tileWorker[tile] == city) {
                 tileWorker[tile] = (short) NONE;

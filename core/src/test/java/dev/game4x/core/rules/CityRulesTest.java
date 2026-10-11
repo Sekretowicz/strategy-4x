@@ -145,6 +145,34 @@ class CityRulesTest {
         assertThat(world.tileOwner(at(23, 23))).isEqualTo(1);
     }
 
+    /** Найдено прогоном без окна: город работал клетку в границах соседа, соседа снесли — клетка ничья. */
+    @Test
+    void razedCityFreesTilesThatOtherCitiesWorkedInItsBorders() {
+        World world = world(RULES);
+        int first = CityRules.found(world, 0, at(20, 20), "First");
+        int second = CityRules.found(world, 0, at(24, 20), "Second");
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (world.tileWorker(tile) == second) {
+                world.setTileWorker(tile, World.NONE);
+            }
+        }
+        world.setTileWorker(at(21, 19), second);
+        assertThat(world.tileBorderCity(at(21, 19))).isEqualTo(first);
+
+        CityRules.raze(world, first);
+        second = world.cityAt(at(24, 20));
+
+        assertThat(world.tileOwner(at(21, 19))).isEqualTo(World.NONE);
+        assertThat(world.tileWorker(at(21, 19))).isEqualTo(World.NONE);
+        // Житель не остался без дела: нашёл клетку в своих границах.
+        assertThat(CityRules.workingCitizens(world, second)).isEqualTo(1);
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (world.tileWorker(tile) == second) {
+                assertThat(world.tileOwner(tile)).isZero();
+            }
+        }
+    }
+
     /** Правила Civ3 с культурой: границы растут на 10, 100, 1000, не больше трёх раз. */
     private static final GameRules CULTURE_RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
             25, 0, 50, 100, 1, List.of(), 0, 240, 4, 50, 50, List.of(), 2, 3, 20, 10, 3);
