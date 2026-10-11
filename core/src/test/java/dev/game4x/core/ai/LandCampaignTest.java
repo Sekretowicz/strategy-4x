@@ -116,7 +116,7 @@ class LandCampaignTest {
     @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
-        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2);
+        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 2);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();

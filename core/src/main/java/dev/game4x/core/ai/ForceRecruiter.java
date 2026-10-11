@@ -153,8 +153,9 @@ public final class ForceRecruiter implements Recruiter {
         int built = bestTransport(world, campaign.muster());
         boolean alone = selfEscorting && (transport == 0 || built != World.NONE
                 && Forces.selfEscorting(world.unitTypes().get(built)));
-        return new MilitaryDemand(attackers, transport, alone ? 0 : Math.max(0, weights.escorts() - escorts),
-                campaign.muster(), true);
+        int missingEscorts = alone ? 0 : Math.max(0, weights.escorts() - escorts);
+        return new MilitaryDemand(attackers, transport, missingEscorts, campaign.muster(), true,
+                attackers == 0 && (transport > 0 || missingEscorts > 0));
     }
 
     /** Сколько ещё нападающих нужно, считая по самому сильному типу, какой строят города игрока. */

@@ -64,4 +64,31 @@ class MilitaryPowerTest {
         // Своя армия себе не угроза.
         assertThat(new MilitaryPower(world, 25, 300).threat(1)).isZero();
     }
+
+    @Test
+    void nearbyAttackCountsWhatCanReachTheCity() {
+        fixture.units = SeaCampaignTest.UNITS;
+        // Пролив: столбцы 24..27 — вода.
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            int x = fixture.grid.x(tile);
+            fixture.ground[tile] = x >= 24 && x < 28 ? AiFixture.COAST : AiFixture.GRASSLAND;
+        }
+        World world = fixture.world();
+        int home = fixture.at(20, 20);
+        int archer = world.addUnit(AiFixture.ARCHER, 1, fixture.at(22, 20));
+        long one = dev.game4x.core.rules.CombatRules.attackPower(world, archer);
+        // Рядом и на том же материке; с кем мир — вполовину, враг — целиком; далеко — не в счёт.
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one / 2);
+        world.setWar(0, 1, true);
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one);
+        assertThat(MilitaryPower.attackNear(world, 0, fixture.at(10, 40), 6, 50)).isZero();
+
+        // Войско за проливом не угрожает, пока его не везут.
+        int across = world.addUnit(AiFixture.ARCHER, 1, fixture.at(28, 20));
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one);
+        int galley = world.addUnit(SeaCampaignTest.GALLEY, 1, fixture.at(24, 20));
+        world.setUnitTile(across, fixture.at(24, 20));
+        world.setUnitCarrier(across, galley);
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(2 * one);
+    }
 }

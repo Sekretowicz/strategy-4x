@@ -39,10 +39,13 @@ public final class MilitaryAi {
      * @param escorts       сколько боевых кораблей идёт с транспортами
      * @param adjacentDrop  на сколько клеток пути дешевле кажется вода у самого города-цели, чем вода только у
      *                      места высадки: оттуда морская пехота бьёт с борта
+     * @param beachheadCities со скольких своих городов на чужом материке поход туда идёт посуху от них, а не морем
+     *                      из дома
      */
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
-                          int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop) {
+                          int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop,
+                          int beachheadCities) {
 
         /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
         public int attackerSlots() {
@@ -50,7 +53,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2);
+                3, 10, 4, 1, 2, 2);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */

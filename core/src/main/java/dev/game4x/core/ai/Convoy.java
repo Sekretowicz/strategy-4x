@@ -290,7 +290,8 @@ public final class Convoy implements Commander {
 
     /**
      * Боец сходит на соседнюю сушу рядом с городом — где защищаться легче всего; пустой город он занимает
-     * сразу. Сошедший выступает сухопутной группой.
+     * сразу; если город в глубине материка — в место высадки (свой плацдарм). Сошедший выступает
+     * сухопутной группой.
      */
     private static void disembark(World world, Campaign campaign, int unit, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
@@ -302,11 +303,16 @@ public final class Convoy implements Commander {
         int bestScore = Integer.MIN_VALUE;
         for (int d = 0; d < directions; d++) {
             int tile = neighbors[from * directions + d];
-            if (tile == GridTopology.NO_TILE || world.map().isWater(tile) || grid.distance(tile, target) > 1
-                    || UnitRules.canMove(world, unit, tile) != UnitRules.Move.OK) {
+            if (tile == GridTopology.NO_TILE || world.map().isWater(tile)) {
                 continue;
             }
-            int score = tile == target ? Integer.MAX_VALUE : world.map().defenseBonusPercent(tile);
+            boolean near = grid.distance(tile, target) <= 1;
+            if (!near && tile != campaign.landing() || UnitRules.canMove(world, unit, tile) != UnitRules.Move.OK) {
+                continue;
+            }
+            // Рядом с целью лучше, чем на месте высадки вдали от неё (своём плацдарме).
+            int score = tile == target ? Integer.MAX_VALUE
+                    : world.map().defenseBonusPercent(tile) + (near ? 1000 : 0);
             if (score > bestScore) {
                 bestScore = score;
                 best = tile;

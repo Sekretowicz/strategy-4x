@@ -225,6 +225,50 @@ class SeaCampaignTest {
     }
 
     @Test
+    void readyTroopsMakeShipsUrgent() {
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
+        ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT);
+        recruiter.recruit(world, campaign);
+        MilitaryDemand demand = recruiter.demand(world, campaign);
+
+        // Бойцов хватает, кораблей нет: корабли нужнее всего, и их слагаемые втрое больше.
+        assertThat(demand.attackers()).isZero();
+        assertThat(demand.transport()).isPositive();
+        assertThat(demand.urgent()).isTrue();
+        int city = world.cityAt(port);
+        long calm = terms(world, city, new MilitaryDemand(0, 3, 0, port, true), ProductionPlanner.Term.TRANSPORT)[CARAVEL];
+        long urgent = terms(world, city, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL];
+        assertThat(urgent).isEqualTo(calm * ProductionPlanner.Weights.DEFAULT.urgentPercent() / 100);
+    }
+
+    @Test
+    void inlandTargetIsReachedThroughOwnBeachhead() {
+        World world = world();
+        // Свой плацдарм на восточном берегу и чужой город в глубине материка.
+        int beachhead = fixture.at(31, 21);
+        CityRules.place(world, 0, beachhead, 1, null, false);
+        int inland = fixture.at(40, 20);
+        CityRules.place(world, 1, inland, 1, null, false);
+        world.addUnit(CARAVEL, 0, port);
+
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(inland));
+
+        // Один город на чужом материке армии не выставит: войска везут из дома и высаживают в плацдарм.
+        assertThat(campaign.overseas()).isTrue();
+        assertThat(campaign.landing()).isEqualTo(beachhead);
+        assertThat(world.continentOf(campaign.muster())).isNotEqualTo(world.continentOf(beachhead));
+        assertThat(fixture.grid.distance(campaign.drop(), beachhead)).isEqualTo(1);
+
+        // С двумя своими городами там поход идёт посуху от ближайшего.
+        CityRules.place(world, 0, fixture.at(36, 24), 1, null, false);
+        Campaign byLand = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(inland));
+        assertThat(byLand.overseas()).isFalse();
+        assertThat(byLand.muster()).isEqualTo(fixture.at(36, 24));
+    }
+
+    @Test
     void escortDefendsTheConvoyAtSea() {
         World world = world();
         int at = fixture.at(24, 10);

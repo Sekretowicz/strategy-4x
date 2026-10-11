@@ -74,21 +74,25 @@ public final class MilitaryPower {
     }
 
     /**
-     * Атака чужих сухопутных юнитов (и тех, что везут корабли) не дальше {@code radius} клеток от клетки
-     * игрока: то, от чего городу защищаться сейчас. Враг и варвары считаются целиком, с кем мир — долей
+     * Атака чужих сухопутных юнитов не дальше {@code radius} клеток от клетки игрока: то, от чего городу
+     * защищаться сейчас. С другого материка считаются только те, кого уже везут корабли: войско за проливом
+     * без транспорта до города не дойдёт. Враг и варвары считаются целиком, с кем мир — долей
      * {@code peacePercent}. Сила — {@link CombatRules#attackPower}, в тех же единицах, что
      * {@link CombatRules#defensePower}.
      */
     public static long attackNear(World world, int player, int tile, int radius, int peacePercent) {
         GridTopology grid = world.map().grid();
+        int continent = world.continentOf(tile);
         long power = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) == player) {
                 continue;
             }
             UnitDef def = world.unitDef(unit);
+            int at = world.unitTile(unit);
             if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
-                    || grid.distance(tile, world.unitTile(unit)) > radius) {
+                    || grid.distance(tile, at) > radius
+                    || world.unitCarrier(unit) == World.NONE && world.continentOf(at) != continent) {
                 continue;
             }
             long attack = CombatRules.attackPower(world, unit);

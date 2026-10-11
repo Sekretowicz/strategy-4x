@@ -135,6 +135,7 @@ public final class ProductionPlanner {
      * @param transport        очки транспорту за каждое нужное место, которое он закроет
      * @param navy             очки кораблю охраны, когда замыслу его не хватает
      * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
+     * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker, int garrisonPerSize, int garrisonCapital,
@@ -142,10 +143,10 @@ public final class ProductionPlanner {
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
-                          int transport, int navy, int amphibiousPercent) {
+                          int transport, int navy, int amphibiousPercent, int urgentPercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
-                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 200);
+                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 200, 300);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -364,17 +365,18 @@ public final class ProductionPlanner {
                 if (def.tags().contains(UnitRules.TAG_AIR)) {
                     continue;
                 }
+                int hurry = demand.urgent() ? weights.urgentPercent() : 100;
                 if (placesShort > 0 && Forces.transport(def)) {
-                    add(terms, Term.TRANSPORT, (long) weights.transport() * Math.min(placesShort, def.capacity()),
-                            BuildFocus.NAVAL, civ, weights);
+                    add(terms, Term.TRANSPORT, (long) weights.transport() * Math.min(placesShort, def.capacity())
+                            * hurry / 100, BuildFocus.NAVAL, civ, weights);
                 }
                 if (escortShort && Forces.warship(def) && bestNaval > 0) {
                     // Сильнейший корабль — полные очки, слабейший — меньше в квадрат отношения сил.
                     int might = def.attack() + def.defense();
-                    add(terms, Term.NAVY, (long) weights.navy() * might * might / ((long) bestNaval * bestNaval),
-                            BuildFocus.NAVAL, civ, weights);
+                    add(terms, Term.NAVY, (long) weights.navy() * might * might * hurry / 100
+                            / ((long) bestNaval * bestNaval), BuildFocus.NAVAL, civ, weights);
                 } else if (escortShort && Forces.selfEscorting(def)) {
-                    add(terms, Term.NAVY, weights.navy() / 2, BuildFocus.NAVAL, civ, weights);
+                    add(terms, Term.NAVY, (long) weights.navy() * hurry / 200, BuildFocus.NAVAL, civ, weights);
                 }
             } else if (UnitRole.garrison(def)) {
                 if (defenders == 0) {

@@ -120,10 +120,58 @@ public final class TargetPlanner implements WarPlanner {
                 muster = ownTile;
             }
         }
+        // Плацдарм из одного города армии не выставит, а подкрепления на чужой материк посуху не дойдут: пока своих
+        // городов там мало, войска везут из дома морем.
+        int footholds = 0;
+        for (int own = 0; own < world.cityCount(); own++) {
+            footholds += world.cityOwner(own) == player && world.continentOf(world.cityTile(own)) == continent ? 1 : 0;
+        }
+        if (muster != World.NONE && footholds < weights.beachheadCities()) {
+            Campaign bySea = overseas(world, player, city, need);
+            if (bySea == null) {
+                // Город в глубине материка: везти к своему плацдарму и идти от него посуху.
+                bySea = viaBeachhead(world, player, city, need, muster);
+            }
+            if (bySea != null) {
+                return bySea;
+            }
+        }
         if (muster != World.NONE) {
             return new Campaign(player, city, tile, world.cityOwner(city), false, muster, World.NONE, World.NONE, need);
         }
         return overseas(world, player, city, need);
+    }
+
+    /**
+     * Поход к городу в глубине чужого материка через свой плацдарм: транспорт встаёт у своего города на
+     * том материке, войска сходят в него и идут к цели посуху.
+     *
+     * @return {@code null} — плацдарм не у воды, порта дома нет или везти нечем
+     */
+    private Campaign viaBeachhead(World world, int player, int city, long need, int beachhead) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int continent = world.continentOf(beachhead);
+        int bestDrop = World.NONE;
+        int bestPort = World.NONE;
+        for (int d = 0; d < directions; d++) {
+            int drop = neighbors[beachhead * directions + d];
+            if (drop == GridTopology.NO_TILE || !world.map().isWater(drop) || Forces.foreign(world, player, drop)) {
+                continue;
+            }
+            int port = port(world, player, world.waterBodyOf(drop), drop, continent);
+            if (port != World.NONE && (bestPort == World.NONE
+                    || grid.distance(port, drop) < grid.distance(bestPort, bestDrop))) {
+                bestPort = port;
+                bestDrop = drop;
+            }
+        }
+        if (bestPort == World.NONE || !canShip(world, player, bestPort)) {
+            return null;
+        }
+        return new Campaign(player, city, world.cityTile(city), world.cityOwner(city), true, bestPort, beachhead,
+                bestDrop, need);
     }
 
     /** Поход морем: лучшая высадка и порт к ней; {@code null} — нет ни того, ни другого или нечем везти. */
@@ -149,7 +197,7 @@ public final class TargetPlanner implements WarPlanner {
                 if (drop == GridTopology.NO_TILE || !world.map().isWater(drop) || Forces.foreign(world, player, drop)) {
                     continue;
                 }
-                int port = port(world, player, world.waterBodyOf(drop), drop);
+                int port = port(world, player, world.waterBodyOf(drop), drop, continent);
                 if (port == World.NONE) {
                     continue;
                 }
@@ -170,13 +218,17 @@ public final class TargetPlanner implements WarPlanner {
         return new Campaign(player, city, tile, world.cityOwner(city), true, bestPort, bestLanding, bestDrop, need);
     }
 
-    /** Ближайший к клетке свой город у этого водоёма; {@link World#NONE} — такого нет. */
-    private static int port(World world, int player, int body, int near) {
+    /**
+     * Ближайший к клетке свой город у этого водоёма, но не на материке цели (оттуда везти незачем);
+     * {@link World#NONE} — такого нет.
+     */
+    private static int port(World world, int player, int body, int near, int targetContinent) {
         GridTopology grid = world.map().grid();
         int port = World.NONE;
         for (int city = 0; city < world.cityCount(); city++) {
             int tile = world.cityTile(city);
-            if (world.cityOwner(city) == player && Forces.touches(world, tile, body)
+            if (world.cityOwner(city) == player && world.continentOf(tile) != targetContinent
+                    && Forces.touches(world, tile, body)
                     && (port == World.NONE || grid.distance(tile, near) < grid.distance(port, near))) {
                 port = tile;
             }
