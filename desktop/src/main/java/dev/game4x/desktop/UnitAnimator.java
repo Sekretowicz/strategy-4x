@@ -155,6 +155,7 @@ final class UnitAnimator {
             return;
         }
         face(unit, direction(tiles[tiles.length - 2], tiles[tiles.length - 1]));
+        type = sprites.look(type, owner);
         if (sprites.clip(type, Civ3UnitArt.DEFAULT) == null) {
             return;
         }
@@ -181,6 +182,10 @@ final class UnitAnimator {
                boolean nobodyDied) {
         face(attacker, direction(attackerTile, defenderTile));
         face(defender, direction(defenderTile, attackerTile));
+        boolean melee = !rangedUnits.contains(attackerType);
+        // Дальше типы — облики: у владельца в новой эпохе ролики могут быть другими.
+        attackerType = sprites.look(attackerType, attackerOwner);
+        defenderType = sprites.look(defenderType, defenderOwner);
         if (sprites.clip(attackerType, Civ3UnitArt.DEFAULT) == null
                 || sprites.clip(defenderType, Civ3UnitArt.DEFAULT) == null) {
             return;
@@ -205,7 +210,7 @@ final class UnitAnimator {
         }
         scene.attackerWon = attackerWon;
         scene.advanced = advanced;
-        scene.melee = !rangedUnits.contains(attackerType);
+        scene.melee = melee;
         float step = stepSeconds(attackerType);
         float contact = contact(scene);
         scene.approach = scene.melee ? step * contact : 0;

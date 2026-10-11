@@ -48,6 +48,7 @@ final class GeneratedMap {
     private final Map<String, int[]> techPositions;
     private final Map<String, String> techPediaKeys;
     private final Map<String, String> unitPediaKeys;
+    private final List<String> eraPediaKeys;
     private final Map<String, List<String>> techBuildings;
     private final Map<String, Integer> civCultures;
     private final List<BuildingDef> buildings;
@@ -73,6 +74,7 @@ final class GeneratedMap {
         this.techPositions = rules.map(Civ3Scenario::techPositions).orElse(Map.of());
         this.techPediaKeys = rules.map(Civ3Scenario::techPediaKeys).orElse(Map.of());
         this.unitPediaKeys = rules.map(Civ3Scenario::unitPediaKeys).orElse(Map.of());
+        this.eraPediaKeys = rules.map(Civ3Scenario::eraPediaKeys).orElse(List.of());
         this.techBuildings = rules.map(Civ3Scenario::techBuildings).orElse(Map.of());
         this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
         // Без Civ3 построек нет: брать их описания пока больше неоткуда.
@@ -103,6 +105,11 @@ final class GeneratedMap {
     /** Ключ записи цивилопедии по id типа юнита. */
     Map<String, String> unitPediaKeys() {
         return unitPediaKeys;
+    }
+
+    /** Ключи записей цивилопедии эпох по порядку. */
+    List<String> eraPediaKeys() {
+        return eraPediaKeys;
     }
 
     /** Ключи цивилопедии построек, которые открывает технология, по её id. */

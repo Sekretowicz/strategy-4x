@@ -823,7 +823,9 @@ public final class CityRules {
             }
             stock -= def.cost();
             if (def.populationCost() > 0) {
-                world.setCityPopulation(city, world.cityPopulation(city) - def.populationCost());
+                // Юнит той национальности, что и ушедший в него житель; уходят сперва чужие.
+                world.setUnitNation(unit, world.removeCitizen(city));
+                world.setCityPopulation(city, world.cityPopulation(city) - (def.populationCost() - 1));
                 assignWorkers(world, city);
             }
         }

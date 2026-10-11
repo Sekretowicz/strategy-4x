@@ -40,7 +40,9 @@ public final class CombatRules {
         /** Сухопутный не нападает на воду, корабль — на сушу. */
         TERRAIN,
         /** С борта корабля в море нападает только морская пехота ({@link UnitRules#TAG_AMPHIBIOUS}). */
-        FROM_SHIP
+        FROM_SHIP,
+        /** Мир с хозяином юнитов задан сценарием навсегда ({@link DiplomacyRules#lockedPeace}). */
+        ALLY
     }
 
     /**
@@ -54,6 +56,7 @@ public final class CombatRules {
         private int count;
         private int retreated;
         private boolean promoted;
+        private int captured;
 
         /** Никто не отступал: бой шёл до гибели одного из двоих. */
         public static final int NOBODY = 0;
@@ -68,6 +71,11 @@ public final class CombatRules {
         /** Поднялся ли победитель на следующий уровень опыта. */
         public boolean promoted() {
             return promoted;
+        }
+
+        /** Сколько юнитов взято в плен без боя; тогда раундов не было. */
+        public int captured() {
+            return captured;
         }
 
         /** Сколько раундов длился бой. */
@@ -95,6 +103,9 @@ public final class CombatRules {
         if (!hasEnemy(world, world.unitOwner(unit), tile)) {
             return Attack.NO_ENEMY;
         }
+        if (DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.unitOwner(world.firstUnitAt(tile)))) {
+            return Attack.ALLY;
+        }
         UnitDef def = world.unitDef(unit);
         if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)) {
             return Attack.CANNOT_ATTACK;
@@ -109,6 +120,68 @@ public final class CombatRules {
             return Attack.NO_MOVES;
         }
         return Attack.OK;
+    }
+
+    /** Берётся ли юнит в плен: это рабочий — умеет хоть одну работу на клетке. */
+    public static boolean capturable(UnitDef def) {
+        for (String tag : def.tags()) {
+            if (tag.startsWith(WorkRules.TAG_PREFIX)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Кончится ли нападение пленом, а не боем: лучший защитник клетки беззащитен (значит, беззащитны
+     * все), среди стоящих там есть рабочий, а нападает сухопутный юнит игрока. Варвары пленных не берут.
+     */
+    private static boolean capturing(World world, int unit, int defender) {
+        UnitDef def = world.unitDef(unit);
+        if (world.unitDef(defender).defense() > 0 || world.unitOwner(unit) == world.barbarianPlayer()
+                || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
+            return false;
+        }
+        for (int other = world.firstUnitAt(world.unitTile(defender)); other != World.NONE; other = world.nextUnit(other)) {
+            if (capturable(world.unitDef(other)) && !TransportRules.atSea(world, other)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Беззащитная стопка достаётся нападающему: рабочие переходят к нему — без приказа, работы и очков
+     * движения, но со своей национальностью, — остальные гибнут. Нападающий тратит очко и входит на клетку.
+     *
+     * @return сколько юнитов взято в плен
+     */
+    private static int capture(World world, int unit, int tile) {
+        int owner = world.unitOwner(unit);
+        int taken = 0;
+        UnitRules.wake(world, unit);
+        for (int other = world.firstUnitAt(tile), next; other != World.NONE; other = next) {
+            next = world.nextUnit(other);
+            if (capturable(world.unitDef(other)) && !TransportRules.atSea(world, other)) {
+                world.setUnitOwner(other, owner);
+                world.setUnitMoves(other, 0);
+                world.setUnitJob(other, 0);
+                world.setUnitOrder(other, UnitOrder.NONE.ordinal(), World.NONE, 0);
+                taken++;
+            } else {
+                world.removeUnit(other);
+            }
+        }
+        world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+        if (UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+            if (UnitRules.canCapture(world, unit, tile)) {
+                CityRules.capture(world, world.cityAt(tile), owner);
+            }
+            TransportRules.relocate(world, unit, tile);
+            BarbarianRules.disperse(world, unit);
+            WorkRules.overrun(world, unit);
+        }
+        return taken;
     }
 
     /** Стоят ли на клетке юниты не этого игрока. В стопке все юниты одного владельца. */
@@ -283,6 +356,7 @@ public final class CombatRules {
             rounds.attackerWon = 0;
             rounds.retreated = Rounds.NOBODY;
             rounds.promoted = false;
+            rounds.captured = 0;
         }
         Attack verdict = canAttack(world, unit, tile);
         if (verdict != Attack.OK) {
@@ -291,6 +365,13 @@ public final class CombatRules {
         int defender = defender(world, unit, tile);
         // Удар по тому, с кем мир, — объявление войны.
         DiplomacyRules.provoke(world, world.unitOwner(unit), world.unitOwner(defender));
+        if (capturing(world, unit, defender)) {
+            int taken = capture(world, unit, tile);
+            if (rounds != null) {
+                rounds.captured = taken;
+            }
+            return Attack.OK;
+        }
         CombatContext context = context(world, unit, defender);
         double attack = CombatCalculator.attackStrength(context);
         double defense = CombatCalculator.defenseStrength(context);

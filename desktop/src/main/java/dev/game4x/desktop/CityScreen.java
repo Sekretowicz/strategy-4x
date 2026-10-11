@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
@@ -215,6 +216,10 @@ final class CityScreen implements Disposable {
     private final Optional<Texture> background;
     private final Optional<Texture> icons;
     private final CitizenHeads heads;
+    /** Житель, над чьей головой стоит курсор: номер в ряду лиц или -1. */
+    private int citizenHover = -1;
+    private final GlyphLayout hintLayout = new GlyphLayout();
+    private static final String[] MOOD_NAMES = {"Happy citizen", "Content citizen", "Unhappy citizen", "Entertainer"};
     private final Optional<Texture> close;
     private final Optional<Texture> button;
     private final Optional<Texture> queueBox;
@@ -471,6 +476,44 @@ final class CityScreen implements Disposable {
         float width = HEAD + step * (population - 1)
                 + HEAD_GAP * CitizenHeads.gapsBefore(map, city, population - 1);
         return (WIDTH - width) / 2 + citizen * step + HEAD_GAP * CitizenHeads.gapsBefore(map, city, citizen);
+    }
+
+    /** Над чьей головой курсор: над ней появится табличка с настроением и национальностью жителя. */
+    void hoverCitizen(int citizen) {
+        citizenHover = citizen;
+    }
+
+    /**
+     * Табличка над головой жителя под курсором, как в оригинале: настроение и в скобках держава, из
+     * которой он родом, — «Unhappy citizen (Japan)».
+     */
+    private void drawCitizenHint(ShapeRenderer shapes, SpriteBatch batch, MapSnapshot map, int city) {
+        if (citizenHover < 0 || citizenHover >= map.cityPopulation(city)) {
+            return;
+        }
+        int nation = map.citizenNation(city, citizenHover);
+        String text = MOOD_NAMES[moodName(CitizenHeads.mood(map, city, citizenHover))] + " (" + map.playerName(nation)
+                + ")";
+        hintLayout.setText(smallFont, text);
+        float pad = 4 * scale;
+        float width = hintLayout.width + 2 * pad;
+        float height = hintLayout.height + 2 * pad;
+        float x = Math.max(sx(0), Math.min(sx(WIDTH) - width, sx(headX(map, city, citizenHover) + HEAD / 2f) - width / 2));
+        float y = sy(HEADS_Y) + 2 * scale;
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0, 0, 0, 0.75f);
+        shapes.rect(x, y, width, height);
+        shapes.end();
+        batch.begin();
+        smallFont.setColor(Color.WHITE);
+        smallFont.draw(batch, hintLayout, x + pad, y + pad + hintLayout.height);
+        batch.end();
+    }
+
+    /** Номер подписи настроения: счастлив, доволен, недоволен, развлекатель. */
+    private static int moodName(int mood) {
+        return mood == CitizenHeads.HAPPY ? 0 : mood == CitizenHeads.CONTENT ? 1 : mood == CitizenHeads.UNHAPPY ? 2 : 3;
     }
 
     /** Житель города, по чьей голове пришёлся щелчок: номер слева направо или -1. */
@@ -750,11 +793,13 @@ final class CityScreen implements Disposable {
         small(batch, "TURN " + map.turn(), 524, 64, 90, Align.left, INK);
 
         // Головы жителей — внизу окна с картой: счастливые, довольные, недовольные, за ними
-        // развлекатели; лица — культурной группы и эпохи владельца, мужчины и женщины через одного.
+        // развлекатели; лица — эпохи владельца и культурной группы той державы, откуда житель родом;
+        // мужчины и женщины через одного.
         if (heads.available()) {
             int owner = map.cityOwner(city);
             for (int citizen = 0; citizen < population; citizen++) {
-                heads.draw(batch, owner, map.playerEra(owner), citizen, CitizenHeads.mood(map, city, citizen),
+                heads.draw(batch, map.citizenNation(city, citizen), map.playerEra(owner), citizen,
+                        CitizenHeads.mood(map, city, citizen),
                         sx(headX(map, city, citizen)), sy(HEADS_Y + HEAD), HEAD * scale);
             }
         }
@@ -931,7 +976,8 @@ final class CityScreen implements Disposable {
             String id = map.unitTypes().get(build).id();
             int left = map.cityBuildTurns(city);
             // Юнит — стоп-кадр его ролика в родном размере, как в оригинале; без роликов — значок, тоже не растянутый.
-            if (!units.drawStanding(batch, id, sx(BUTTON_X + 8 + (BUTTON_W - 8) / 2f), sy(556), ownerColor)) {
+            if (!units.drawStanding(batch, id, map.cityOwner(city), sx(BUTTON_X + 8 + (BUTTON_W - 8) / 2f), sy(556),
+                    ownerColor)) {
                 units.drawIcon(batch, font, id, sx(BUTTON_X + 8 + (BUTTON_W - 8 - 32) / 2f), sy(532 + 32), 32 * scale,
                         ownerColor);
             }
@@ -943,6 +989,7 @@ final class CityScreen implements Disposable {
                     cost);
         }
         batch.end();
+        drawCitizenHint(shapes, batch, map, city);
 
         if (chooserOpen()) {
             drawChooser(shapes, batch, map, chooserCity, units, chooserHover, ownerColor);

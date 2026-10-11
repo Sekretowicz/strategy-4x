@@ -9,6 +9,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -317,6 +318,52 @@ class LocalInstallTest {
         assertThat(names).contains("Japan", "China", "United States");
         // Война идёт в новейшее время: прежние эпохи игрокам известны целиком.
         assertThat(knownByFirst).isGreaterThan(20);
+    }
+
+    @Test
+    void lockedAlliancesOfScenarioFixWarAndPeace() {
+        Path file = conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq");
+        World world = Civ3Scenario.load(file).world();
+
+        assertThat(Civ3Scenario.allianceNames(BiqFile.read(file))).contains("Allies", "Japanese Empire");
+        int japan = -1;
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (world.playerCiv(player) != null && world.playerCiv(player).name().equals("Japan")) {
+                japan = player;
+            }
+        }
+        assertThat(japan).isNotNegative();
+        // Япония воюет со всеми, союзники между собой в мире; ни то ни другое не изменить.
+        for (int player = 0; player < world.playerCount(); player++) {
+            for (int other = 0; other < world.playerCount(); other++) {
+                if (player == other) {
+                    continue;
+                }
+                assertThat(world.relationLocked(player, other)).isTrue();
+                assertThat(world.atWar(player, other)).isEqualTo(player == japan || other == japan);
+            }
+        }
+        assertThat(DiplomacyRules.canMakePeace(world, japan, japan == 0 ? 1 : 0))
+                .isEqualTo(DiplomacyRules.Peace.LOCKED);
+
+        // В наполеоновском сценарии коалиций две, а большинство держав свободны.
+        World europe = Civ3Scenario.load(conquests().resolve("Conquests/8 Napoleonic Europe.biq")).world();
+        int france = -1;
+        int britain = -1;
+        int russia = -1;
+        int denmark = -1;
+        for (int player = 0; player < europe.playerCount(); player++) {
+            String name = europe.playerCiv(player) == null ? "" : europe.playerCiv(player).name();
+            france = name.equals("France") ? player : france;
+            britain = name.equals("Britain") ? player : britain;
+            russia = name.equals("Russia") ? player : russia;
+            denmark = name.equals("Denmark") ? player : denmark;
+        }
+        assertThat(europe.atWar(france, britain)).isTrue();
+        assertThat(DiplomacyRules.canMakePeace(europe, france, britain)).isEqualTo(DiplomacyRules.Peace.LOCKED);
+        assertThat(DiplomacyRules.canDeclareWar(europe, france, denmark)).isEqualTo(DiplomacyRules.War.LOCKED);
+        assertThat(europe.atWar(france, russia)).isFalse();
+        assertThat(DiplomacyRules.canDeclareWar(europe, france, russia)).isEqualTo(DiplomacyRules.War.OK);
     }
 
     @Test

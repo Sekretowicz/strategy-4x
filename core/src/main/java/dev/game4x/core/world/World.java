@@ -109,6 +109,11 @@ public final class World {
      * города — {@code playerCount + 1} чисел. Вернёт город прежний владелец — вернётся и его культура.
      */
     private int[] cityPastCulture;
+    /**
+     * Жители города по национальностям: на пару (город, игрок) — сколько жителей родом из его державы;
+     * строка города — {@code playerCount + 1} чисел, их сумма равна населению. Захват города их не меняет.
+     */
+    private short[] cityNationals;
     /** Кто построил великое чудо — по номеру постройки; у прочих построек и у непостроенных — {@link #NONE}. */
     private final byte[] wonderBuilder;
     /** Постройка, которую город строит вместо юнита: номер в {@link #buildings} или {@link #NONE}. */
@@ -141,6 +146,8 @@ public final class World {
     /** Кто с кем воюет: бит на пару игроков, отмечены обе стороны. Хранилище для DiplomacyRules. */
     private final long[] wars;
     /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
+    /** Отношения пары заданы сценарием и не меняются: ни объявить войну, ни помириться. */
+    private final long[] lockedRelations;
     private final long[] contacts;
     /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
     private final long[] playerHuman;
@@ -188,6 +195,8 @@ public final class World {
     /** Тип юнита — номер в {@link #unitTypes}; {@link #NONE} — номер свободен. */
     private short[] unitType = new short[16];
     private byte[] unitOwner = new byte[16];
+    /** Национальность юнита: держава, в которой он появился; захват и передача её не меняют. */
+    private byte[] unitNation = new byte[16];
     private int[] unitTile = new int[16];
     private short[] unitHitPoints = new short[16];
     /** Уровень боевого опыта: номер в {@code rules.experience()}. */
@@ -322,6 +331,7 @@ public final class World {
         this.playerGovernment = new byte[owners];
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
+        this.lockedRelations = Bits.create(owners * owners);
         this.contacts = Bits.create(owners * owners);
         this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
@@ -413,6 +423,7 @@ public final class World {
         this.cityBuildings = Bits.create(Math.max(1, cityTile.length * count));
         Arrays.fill(cityConstruction, (short) NONE);
         this.cityPastCulture = new int[cityTile.length * (playerCount + 1)];
+        this.cityNationals = new short[cityTile.length * (playerCount + 1)];
         this.wonderBuilder = new byte[count];
         Arrays.fill(wonderBuilder, (byte) NONE);
     }
@@ -888,6 +899,18 @@ public final class World {
         }
     }
 
+    /** Зафиксированы ли отношения пары: война или мир между ними заданы сценарием навсегда. */
+    public boolean relationLocked(int player, int other) {
+        return Bits.get(lockedRelations, player * (playerCount + 1) + other);
+    }
+
+    /** Фиксирует нынешние отношения двух игроков — для обеих сторон разом. */
+    public void lockRelation(int player, int other) {
+        int owners = playerCount + 1;
+        Bits.set(lockedRelations, player * owners + other);
+        Bits.set(lockedRelations, other * owners + player);
+    }
+
     // ---- Дипломатия: хранилище для DiplomacyRules и DealRules
 
     /** Ходит ли за игрока человек; по умолчанию — нет. */
@@ -1343,6 +1366,7 @@ public final class World {
                 int size = unitSlots * 2;
                 unitType = Arrays.copyOf(unitType, size);
                 unitOwner = Arrays.copyOf(unitOwner, size);
+                unitNation = Arrays.copyOf(unitNation, size);
                 unitTile = Arrays.copyOf(unitTile, size);
                 unitHitPoints = Arrays.copyOf(unitHitPoints, size);
                 unitLevel = Arrays.copyOf(unitLevel, size);
@@ -1359,6 +1383,7 @@ public final class World {
         UnitDef def = unitTypes.get(type);
         unitType[unit] = (short) type;
         unitOwner[unit] = (byte) owner;
+        unitNation[unit] = (byte) owner;
         // Варвары — всегда низший уровень опыта.
         unitLevel[unit] = (byte) (owner == playerCount ? 0 : rules.startExperience());
         unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
@@ -1426,9 +1451,18 @@ public final class World {
         link(unit, tile);
     }
 
-    /** Передаёт юнита другому игроку без проверки правил. */
+    /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
         unitOwner[unit] = (byte) owner;
+    }
+
+    /** Национальность юнита: держава, в которой он появился. У захваченного рабочего она не владельца. */
+    public int unitNation(int unit) {
+        return unitNation[unit];
+    }
+
+    public void setUnitNation(int unit, int nation) {
+        unitNation[unit] = (byte) nation;
     }
 
     public void setUnitHitPoints(int unit, int hitPoints) {
@@ -1510,6 +1544,7 @@ public final class World {
             cityFounder = Arrays.copyOf(cityFounder, size);
             cityFoundedTurn = Arrays.copyOf(cityFoundedTurn, size);
             cityPastCulture = Arrays.copyOf(cityPastCulture, size * (playerCount + 1));
+            cityNationals = Arrays.copyOf(cityNationals, size * (playerCount + 1));
             cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
         }
         int city = cityCount++;
@@ -1517,6 +1552,8 @@ public final class World {
         cityTile[city] = tile;
         cityOwner[city] = (byte) owner;
         cityPopulation[city] = (short) population;
+        Arrays.fill(cityNationals, city * (playerCount + 1), (city + 1) * (playerCount + 1), (short) 0);
+        cityNationals[city * (playerCount + 1) + owner] = (short) population;
         cityName[city] = name;
         cityBuild[city] = (short) NONE;
         cityGovernor[city] = playerGovernor[owner];
@@ -1563,7 +1600,47 @@ public final class World {
         }
     }
 
+    /**
+     * Меняет население города и вместе с ним счёт национальностей: новые жители — державы владельца,
+     * убывают сперва чужие (из самой многочисленной чужой национальности), потом свои.
+     */
     public void setCityPopulation(int city, int population) {
-        cityPopulation[city] = (short) population;
+        while (cityPopulation[city] > population) {
+            removeCitizen(city);
+        }
+        if (population > cityPopulation[city]) {
+            addCitizens(city, cityOwner[city], population - cityPopulation[city]);
+        }
+    }
+
+    /**
+     * Город теряет жителя: сперва чужого (из самой многочисленной чужой национальности), потом своего.
+     *
+     * @return национальность ушедшего
+     */
+    public int removeCitizen(int city) {
+        int owners = playerCount + 1;
+        int row = city * owners;
+        int owner = cityOwner[city];
+        int from = owner;
+        for (int player = 0; player < owners; player++) {
+            if (player != owner && cityNationals[row + player] > (from == owner ? 0 : cityNationals[row + from])) {
+                from = player;
+            }
+        }
+        cityNationals[row + from]--;
+        cityPopulation[city]--;
+        return from;
+    }
+
+    /** В городе прибавляется жителей этой национальности. */
+    public void addCitizens(int city, int nation, int count) {
+        cityNationals[city * (playerCount + 1) + nation] += (short) count;
+        cityPopulation[city] += (short) count;
+    }
+
+    /** Сколько жителей города родом из державы игрока. */
+    public int cityNationals(int city, int player) {
+        return cityNationals[city * (playerCount + 1) + player];
     }
 }

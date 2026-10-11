@@ -7,8 +7,10 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Flic;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3PediaIcons;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.assets.civ3.PcxReader;
+import dev.game4x.core.view.MapSnapshot;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,10 +63,18 @@ final class Civ3UnitSprites implements Disposable {
 
     private final Optional<Civ3Install> civ3;
     private final int[] whitePalette;
-    /** По id типа юнита; значение {@code null} — каталога юнита в установке нет. */
+    /** По облику юнита ({@link #look}); значение {@code null} — каталога юнита в установке нет. */
     private final Map<String, Civ3UnitArt> art = new HashMap<>();
-    /** По «id типа/действие»; значение {@code null} — такого ролика нет. */
+    /** По «облик/действие»; значение {@code null} — такого ролика нет. */
     private final Map<String, Clip> clips = new HashMap<>();
+    /** {@code Text/PediaIcons.txt}: записи {@code ANIMNAME_*} называют каталог роликов юнита. */
+    private Civ3PediaIcons pedia;
+    private Map<String, String> unitPediaKeys = Map.of();
+    private List<String> eraPediaKeys = List.of();
+    /** Эпоха каждого игрока: от неё зависит облик некоторых юнитов. */
+    private int[] playerEra = new int[0];
+    /** Отделяет в облике id типа от номера эпохи. */
+    private static final char ERA_MARK = '@';
     private final Color drawColor = new Color();
 
     Civ3UnitSprites(Optional<Civ3Install> civ3) {
@@ -83,15 +93,72 @@ final class Civ3UnitSprites implements Disposable {
         return whitePalette;
     }
 
-    private Civ3UnitArt art(String unitId) {
-        if (!art.containsKey(unitId)) {
-            StringBuilder name = new StringBuilder();
-            for (String word : unitId.split("_")) {
-                name.append(name.isEmpty() ? "" : " ").append(word);
-            }
-            art.put(unitId, civ3.flatMap(install -> Civ3UnitArt.find(install.searchRoots(), name.toString())).orElse(null));
+    /**
+     * Ключи цивилопедии типов юнитов и эпох: по ним в {@code PediaIcons.txt} находится каталог роликов
+     * ({@code #ANIMNAME_PRTO_Worker} — «Worker», {@code #ANIMNAME_PRTO_Worker_ERAS_Industrial_Age} —
+     * «Worker Modern Times»). Зовётся при смене правил; уже загруженные ролики сбрасываются.
+     */
+    void setPedia(Map<String, String> unitKeys, List<String> eraKeys) {
+        dispose();
+        art.clear();
+        clips.clear();
+        unitPediaKeys = unitKeys;
+        eraPediaKeys = eraKeys;
+        pedia = Civ3PediaIcons.read(civ3.map(Civ3Install::searchRoots).orElse(List.of()));
+    }
+
+    /** Запоминает эпохи игроков: по ним {@link #look} выбирает облик. */
+    void setEras(MapSnapshot map) {
+        if (playerEra.length != map.playerCount()) {
+            playerEra = new int[map.playerCount()];
         }
-        return art.get(unitId);
+        for (int player = 0; player < playerEra.length; player++) {
+            playerEra[player] = map.playerEra(player);
+        }
+    }
+
+    /**
+     * Облик юнита у этого владельца — то, что принимают {@link #clip} и {@link #sound} вместо id типа.
+     * Рабочие, поселенцы и ещё несколько типов выглядят по-разному в разные эпохи: если у типа есть
+     * запись для эпохи владельца, облик — «id@эпоха», иначе сам id.
+     */
+    String look(String unitId, int owner) {
+        int era = owner >= 0 && owner < playerEra.length ? playerEra[owner] : 0;
+        return eraFolder(unitId, era) == null ? unitId : unitId + ERA_MARK + era;
+    }
+
+    /** Каталог роликов типа в этой эпохе по {@code PediaIcons.txt} или {@code null}, если особого нет. */
+    private String eraFolder(String unitId, int era) {
+        String key = unitPediaKeys.get(unitId);
+        if (pedia == null || key == null || era < 0 || era >= eraPediaKeys.size()) {
+            return null;
+        }
+        List<String> lines = pedia.lines("ANIMNAME_" + key + "_" + eraPediaKeys.get(era));
+        return lines.isEmpty() ? null : lines.get(0);
+    }
+
+    private Civ3UnitArt art(String look) {
+        if (!art.containsKey(look)) {
+            int mark = look.indexOf(ERA_MARK);
+            String unitId = mark < 0 ? look : look.substring(0, mark);
+            // Каталог называет цивилопедия; без записи — имя из id типа («war_elephant» — «war elephant»).
+            String folder = mark < 0 ? null : eraFolder(unitId, Integer.parseInt(look.substring(mark + 1)));
+            String key = unitPediaKeys.get(unitId);
+            if (folder == null && pedia != null && key != null && !pedia.lines("ANIMNAME_" + key).isEmpty()) {
+                folder = pedia.lines("ANIMNAME_" + key).get(0);
+            }
+            if (folder == null) {
+                folder = unitId.replace('_', ' ');
+            }
+            String name = folder;
+            Civ3UnitArt found = civ3.flatMap(install -> Civ3UnitArt.find(install.searchRoots(), name)).orElse(null);
+            if (found == null && !name.equals(unitId.replace('_', ' '))) {
+                found = civ3.flatMap(install -> Civ3UnitArt.find(install.searchRoots(), unitId.replace('_', ' ')))
+                        .orElse(null);
+            }
+            art.put(look, found);
+        }
+        return art.get(look);
     }
 
     /** Ролик действия (названия — в {@link Civ3UnitArt}) или {@code null}, если его нет. */

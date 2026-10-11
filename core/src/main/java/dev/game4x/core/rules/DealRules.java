@@ -85,6 +85,8 @@ public final class DealRules {
         AT_WAR,
         /** Мир предлагают тем, кто и так не воюет. */
         NOT_AT_WAR,
+        /** Война или мир с этим игроком заданы сценарием навсегда. */
+        LOCKED,
         /** Для соглашений и контактов нужно посольство одной из сторон у другой. */
         NO_EMBASSY,
         /** Не открыта технология, нужная этому виду пункта. */
@@ -184,7 +186,7 @@ public final class DealRules {
         }
         int arg = arg(item);
         return switch (kind) {
-            case PEACE -> war ? Offer.OK : Offer.NOT_AT_WAR;
+            case PEACE -> !war ? Offer.NOT_AT_WAR : world.relationLocked(giver, taker) ? Offer.LOCKED : Offer.OK;
             case ROP -> canOfferPact(world, giver, taker, Kind.ROP, TechDef.TAG_PASSAGE);
             case MPP -> canOfferPact(world, giver, taker, Kind.MPP, TechDef.TAG_PROTECTION);
             case ALLIANCE -> canOfferAlliance(world, giver, taker, arg);
@@ -274,12 +276,15 @@ public final class DealRules {
 
     /**
      * Союз против третьей стороны. Цель — знакомый обоим живой игрок, с которым ни у кого из двоих нет
-     * пакта о взаимной защите: союз против своего защитника не заключают.
+     * пакта о взаимной защите: союз против своего защитника не заключают. Не годится и тот, с кем у
+     * одного из двоих мир зафиксирован сценарием.
      */
     private static Offer canOfferAlliance(World world, int giver, int taker, int target) {
         if (!target(world, giver, taker, target) || !world.hasContact(giver, target)
                 || !world.hasContact(taker, target) || joint(world, giver, target, Kind.MPP, NO_ARG)
-                || joint(world, taker, target, Kind.MPP, NO_ARG)) {
+                || joint(world, taker, target, Kind.MPP, NO_ARG)
+                || DiplomacyRules.lockedPeace(world, giver, target)
+                || DiplomacyRules.lockedPeace(world, taker, target)) {
             return Offer.BAD_TARGET;
         }
         if (joint(world, giver, taker, Kind.ALLIANCE, target)) {

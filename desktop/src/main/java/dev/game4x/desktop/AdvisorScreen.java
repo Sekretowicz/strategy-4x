@@ -1070,7 +1070,8 @@ final class AdvisorScreen implements Disposable {
                 // Кучки по настроению разделены промежутком, как на экране города.
                 float step = Math.min(30, (210f - 3 * HEAD_GAP) / Math.max(1, population));
                 for (int citizen = 0; citizen < population; citizen++) {
-                    heads.draw(batch, player, map.playerEra(player), citizen, CitizenHeads.mood(map, city, citizen),
+                    heads.draw(batch, map.citizenNation(city, citizen), map.playerEra(player), citizen,
+                            CitizenHeads.mood(map, city, citizen),
                             sx(606 + citizen * step + HEAD_GAP * CitizenHeads.gapsBefore(map, city, citizen)),
                             sy(y + 24), 40 * scale);
                 }

@@ -12,6 +12,9 @@ import dev.game4x.core.world.World;
  * <p>Игроки знакомятся, когда их юниты и границы сходятся ({@link #updateContacts}); знакомый может
  * учредить посольство в столице другого ({@link #establishEmbassy}). Сделки — {@link DealRules}.
  * Репутации и усталости от войны нет.
+ *
+ * <p>Сценарий может зафиксировать отношения пары ({@link #lock}): союзники не воюют друг с другом,
+ * а с противниками союза не мирятся.
  */
 public final class DiplomacyRules {
 
@@ -26,7 +29,9 @@ public final class DiplomacyRules {
         BARBARIANS,
         /** У игрока не осталось ни города, ни юнита. */
         DEAD,
-        ALREADY_AT_WAR
+        ALREADY_AT_WAR,
+        /** Мир с этим игроком задан сценарием навсегда: они в одном союзе. */
+        LOCKED
     }
 
     /** Можно ли заключить мир; всё, кроме {@link #OK}, — причина отказа. */
@@ -36,7 +41,9 @@ public final class DiplomacyRules {
         NO_PLAYER,
         /** С варварами мира не бывает. */
         BARBARIANS,
-        ALREADY_AT_PEACE
+        ALREADY_AT_PEACE,
+        /** Война с этим игроком задана сценарием навсегда: их союзы воюют. */
+        LOCKED
     }
 
     /** Можно ли учредить посольство; всё, кроме {@link #OK}, — причина отказа. */
@@ -238,6 +245,9 @@ public final class DiplomacyRules {
         if (world.atWar(player, target)) {
             return War.ALREADY_AT_WAR;
         }
+        if (world.relationLocked(player, target)) {
+            return War.LOCKED;
+        }
         return world.playerAlive(player) && world.playerAlive(target) ? War.OK : War.DEAD;
     }
 
@@ -256,6 +266,7 @@ public final class DiplomacyRules {
             // их объявления не идут, и вины за порванные этим сделки ни на ком нет.
             for (int partner = 0; partner < world.playerCount(); partner++) {
                 if (partner != player && partner != target && !world.atWar(partner, player)
+                        && !world.relationLocked(partner, player)
                         && DealRules.find(world, partner, target, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE) {
                     world.setWar(partner, player, true);
                     DealRules.endAll(world, partner, player, World.NONE);
@@ -275,7 +286,10 @@ public final class DiplomacyRules {
         if (player == world.barbarianPlayer() || target == world.barbarianPlayer()) {
             return Peace.BARBARIANS;
         }
-        return world.atWar(player, target) ? Peace.OK : Peace.ALREADY_AT_PEACE;
+        if (!world.atWar(player, target)) {
+            return Peace.ALREADY_AT_PEACE;
+        }
+        return world.relationLocked(player, target) ? Peace.LOCKED : Peace.OK;
     }
 
     /**
@@ -292,6 +306,21 @@ public final class DiplomacyRules {
             DealRules.peaceMade(world, player, target);
         }
         return verdict;
+    }
+
+    /**
+     * Фиксированный союз сценария: отношения пары — война или мир — записываются и больше не меняются.
+     * Ни {@link #declareWar}, ни {@link #makePeace}, ни сделка о мире, ни чужой пакт их не тронут.
+     */
+    public static void lock(World world, int player, int other, boolean war) {
+        world.setWar(player, other, war);
+        world.lockRelation(player, other);
+    }
+
+    /** Мир между двумя задан навсегда: напасть друг на друга и занять город друг друга они не могут. */
+    public static boolean lockedPeace(World world, int player, int other) {
+        return player != other && player < world.playerCount() && other < world.playerCount()
+                && world.relationLocked(player, other) && !world.atWar(player, other);
     }
 
     /**

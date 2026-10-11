@@ -55,6 +55,8 @@ public final class MapSnapshot {
     private final int[] cityTile;
     private final byte[] cityOwner;
     private final short[] cityPopulation;
+    /** Жители по национальностям: {@code [city * playerCount + player]}. */
+    private final short[] cityNationals;
     private final byte[] citySizeLevel;
     /** Урожай города за ход: по три числа на город — еда, щиты, торговля. */
     private final int[] cityYield;
@@ -122,6 +124,7 @@ public final class MapSnapshot {
     /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
     private final short[] unitType;
     private final byte[] unitOwner;
+    private final byte[] unitNation;
     private final int[] unitTile;
     private final short[] unitHitPoints;
     /** По два байта на юнита: полное здоровье и уровень опыта. */
@@ -252,11 +255,13 @@ public final class MapSnapshot {
         this.unitMoves = new short[units];
         this.unitNext = new int[units];
         this.unitCarrier = new int[units];
+        this.unitNation = new byte[units];
         this.tileFirstUnit = new int[map.grid().tileCount()];
         for (int unit = 0; unit < units; unit++) {
             boolean exists = world.unitExists(unit);
             unitType[unit] = (short) (exists ? world.unitTypeIndex(unit) : NONE);
             unitOwner[unit] = (byte) (exists ? world.unitOwner(unit) : NONE);
+            unitNation[unit] = (byte) (exists ? world.unitNation(unit) : NONE);
             unitTile[unit] = exists ? world.unitTile(unit) : NONE;
             unitHitPoints[unit] = (short) (exists ? world.unitHitPoints(unit) : 0);
             unitExperience[unit * 2] = (byte) (exists ? world.unitMaxHitPoints(unit) : 0);
@@ -289,6 +294,7 @@ public final class MapSnapshot {
         this.cityTile = new int[cities];
         this.cityOwner = new byte[cities];
         this.cityPopulation = new short[cities];
+        this.cityNationals = new short[cities * playerCount];
         this.citySizeLevel = new byte[cities];
         this.cityYield = new int[cities * 3];
         this.cityGrowth = new int[cities * 3];
@@ -353,6 +359,9 @@ public final class MapSnapshot {
             cityTile[city] = world.cityTile(city);
             cityOwner[city] = (byte) world.cityOwner(city);
             cityPopulation[city] = (short) world.cityPopulation(city);
+            for (int player = 0; player < playerCount; player++) {
+                cityNationals[city * playerCount + player] = (short) world.cityNationals(city, player);
+            }
             citySizeLevel[city] = (byte) (world.cityPopulation(city) <= world.rules().townMaxSize() ? 0
                     : world.cityPopulation(city) <= world.rules().cityMaxSize() ? 1 : 2);
             cityYield[city * 3] = CityRules.cityFood(world, city);
@@ -539,6 +548,11 @@ public final class MapSnapshot {
         return unitOwner[unit];
     }
 
+    /** Национальность юнита: держава, в которой он появился; у захваченного она не владельца. */
+    public int unitNation(int unit) {
+        return unitNation[unit];
+    }
+
     /**
      * Номер, под которым юнитами владеют варвары: следующий за последним игроком. Данных игрока
      * (имя, казна, наука) под этим номером в снимке нет.
@@ -698,6 +712,36 @@ public final class MapSnapshot {
     }
 
     /** Жители, не занятые на клетках: настроения у них нет, каждый развлекает город. */
+    /** Сколько жителей города родом из державы игрока; захваченный город хранит жителей прежнего владельца. */
+    public int cityNationals(int city, int player) {
+        return cityNationals[city * playerCount + player];
+    }
+
+    /**
+     * Из чьей державы родом житель города по счёту в ряду лиц (счастливые, довольные, недовольные,
+     * развлекатели). Настроение считается на город, а не на жителя, поэтому кто из ряда чужой — условность:
+     * чужие занимают самые мрачные лица — сперва недовольных, затем довольных, счастливых и развлекателей.
+     */
+    public int citizenNation(int city, int citizen) {
+        int owner = cityOwner(city);
+        int happy = cityHappy(city);
+        int content = cityContent(city);
+        int unhappy = cityUnhappy(city);
+        // Место жителя в очереди от самого мрачного лица.
+        int rank = citizen < happy ? unhappy + content + citizen
+                : citizen < happy + content ? unhappy + citizen - happy
+                : citizen < happy + content + unhappy ? citizen - happy - content : citizen;
+        for (int player = 0; player < playerCount; player++) {
+            if (player != owner) {
+                rank -= cityNationals[city * playerCount + player];
+                if (rank < 0) {
+                    return player;
+                }
+            }
+        }
+        return owner;
+    }
+
     public int cityEntertainers(int city) {
         return cityMood[city * 8 + 3];
     }

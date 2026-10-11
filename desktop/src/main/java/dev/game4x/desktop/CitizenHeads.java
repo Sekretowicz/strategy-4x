@@ -4,8 +4,13 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.assets.civ3.Civ3Palette;
+import dev.game4x.assets.civ3.PcxImage;
+import dev.game4x.assets.civ3.PcxReader;
 import dev.game4x.core.view.MapSnapshot;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -15,7 +20,11 @@ import java.util.Optional;
  * эпохам, внутри четвёрки — настроение (доволен, счастлив, недоволен, сопротивляется). Ниже —
  * три строки специалистов (артист, сборщик налогов, учёный), где столбец — эпоха.
  *
- * <p>Культурная группа игрока — знание о картинке: её задают снаружи, в ядре её нет.
+ * <p>Одежда нарисована номерами палитры 0..63, которые игра подменяет палитрой цвета цивилизации
+ * ({@code Art/Units/Palettes/ntpNN.pcx}), — как у юнитов; в самом листе они зелёные. Поэтому на каждую
+ * державу свой лист, перекрашенный её палитрой.
+ *
+ * <p>Культурная группа и цвет игрока — знание о картинке: их задают снаружи, в ядре их нет.
  */
 final class CitizenHeads implements Disposable {
 
@@ -32,16 +41,59 @@ final class CitizenHeads implements Disposable {
     private static final int ENTERTAINER_ROW = 16;
     private static final int ERAS = 4;
 
+    /** Сколько первых номеров палитры игра подменяет палитрой цвета цивилизации. */
+    private static final int CIV_PALETTE_SIZE = 64;
+
+    private final Optional<Civ3Install> civ3;
+    private final Optional<PcxImage> sheet;
+    /** Лист как есть, с зелёной одеждой: для игрока без цвета цивилизации. */
     private final Optional<Texture> texture;
     /** Культурная группа каждого игрока; у игрока без цивилизации — нулевая. */
     private int[] playerCulture = new int[0];
+    /** Номер палитры цвета каждого игрока ({@code ntpNN.pcx}) или -1. */
+    private int[] playerColor = new int[0];
+    /** Лист, перекрашенный в цвет игрока; собирается, когда впервые понадобился. */
+    private Texture[] playerTexture = new Texture[0];
 
     CitizenHeads(Optional<Civ3Install> civ3) {
-        texture = civ3.flatMap(install -> install.art("Art/SmallHeads/popHeads.pcx")).map(Civ3TerrainRenderer::toTexture);
+        this.civ3 = civ3;
+        sheet = civ3.flatMap(install -> install.pcx("Art/SmallHeads/popHeads.pcx"));
+        texture = sheet.map(Civ3Palette::toRgba).map(Civ3TerrainRenderer::toTexture);
     }
 
     void setPlayerCultures(int[] cultures) {
         playerCulture = cultures;
+    }
+
+    /** @param colors номер палитры цвета цивилизации каждого игрока; -1 — цвета нет, одежда остаётся как в листе */
+    void setPlayerColors(int[] colors) {
+        for (Texture old : playerTexture) {
+            if (old != null) {
+                old.dispose();
+            }
+        }
+        playerColor = colors;
+        playerTexture = new Texture[colors.length];
+    }
+
+    /** Лист лиц в цвете игрока. */
+    private Texture sheetOf(int player) {
+        if (player < 0 || player >= playerColor.length || playerColor[player] < 0) {
+            return texture.get();
+        }
+        if (playerTexture[player] == null) {
+            Path file = civ3.get().root().resolve(String.format("Art/Units/Palettes/ntp%02d.pcx", playerColor[player]));
+            if (!Files.isRegularFile(file)) {
+                playerColor[player] = -1;
+                return texture.get();
+            }
+            int[] palette = sheet.get().paletteRgb().clone();
+            System.arraycopy(PcxReader.read(file).paletteRgb(), 0, palette, 0, CIV_PALETTE_SIZE);
+            PcxImage source = sheet.get();
+            playerTexture[player] = Civ3TerrainRenderer.toTexture(Civ3Palette.toRgba(
+                    new PcxImage(source.width(), source.height(), source.indices(), palette)));
+        }
+        return playerTexture[player];
     }
 
     /** Культурная группа игрока, 0..4. */
@@ -85,6 +137,8 @@ final class CitizenHeads implements Disposable {
     /**
      * Рисует лицо жителя: мужчины и женщины идут через одного.
      *
+     * @param player  держава, из которой житель родом: её культурная группа и её цвет одежды
+     * @param era     эпоха владельца города
      * @param citizen номер жителя в городе: чётные — мужчины, нечётные — женщины
      * @param mood    {@link #HAPPY}, {@link #CONTENT}, {@link #UNHAPPY} или {@link #ENTERTAINER}
      * @param size    сторона картинки на экране
@@ -98,11 +152,12 @@ final class CitizenHeads implements Disposable {
         int female = citizen % 2 * GROUPS;
         int column = idle ? age + female : culture(player) + female;
         int row = idle ? ENTERTAINER_ROW : age * MOODS + MOOD_ROW[mood];
-        batch.draw(texture.get(), x, y, size, size, column * CELL, row * CELL, CELL, CELL, false, false);
+        batch.draw(sheetOf(player), x, y, size, size, column * CELL, row * CELL, CELL, CELL, false, false);
     }
 
     @Override
     public void dispose() {
         texture.ifPresent(Texture::dispose);
+        setPlayerColors(new int[0]);
     }
 }

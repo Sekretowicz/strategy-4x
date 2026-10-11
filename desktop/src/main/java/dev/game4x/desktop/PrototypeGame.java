@@ -74,7 +74,8 @@ import java.util.zip.Deflater;
  *       кубики боя — {@code s4x.combatseed}; {@code s4x.anim=секунды} — на каком моменте сцены этого
  *       действия снять кадр, без него сцена доиграна); со снимком в консоль печатаются стартовые
  *       клетки и нет звука, {@code s4x.sound=off} выключает звук и без снимка,
- *       {@code s4x.city=x,y} — открыть экран города на клетке, {@code s4x.build=id} — города активного игрока строят юнита или постройку
+ *       {@code s4x.city=x,y} — открыть экран города на клетке ({@code s4x.citizen=N} — курсор над головой
+ *       N-го жителя: табличка с настроением и национальностью), {@code s4x.build=id} — города активного игрока строят юнита или постройку
  *       этого типа (применяется до {@code s4x.turns}), {@code s4x.keys=NBECP} — действия по буквам:
  *       следующий юнит, основать город, конец хода, открыть свой город, открыть список производства,
  *       G — следующий город на экране города, O — список производства следующего города из плашки городов,
@@ -301,6 +302,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
             advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
+            unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors(), loaded.civCultures());
@@ -919,6 +921,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
             advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                     generatedMaps.techBuildings());
+            unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                     generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
@@ -1022,12 +1025,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         tileNotes.clear();
         applyCivColors(shown, civColors);
         int[] cultures = new int[shown.playerCount()];
+        int[] palettes = new int[shown.playerCount()];
         for (int player = 0; player < cultures.length; player++) {
+            palettes[player] = shown.playerCiv(player) == null ? -1
+                    : civColors.getOrDefault(shown.playerCiv(player).id(), -1);
             // У безымянного игрока — европейская группа: так города выглядели до появления цивилизаций.
             cultures[player] = shown.playerCiv(player) == null ? 1
                     : civCultures.getOrDefault(shown.playerCiv(player).id(), 1);
         }
         citizenHeads.setPlayerCultures(cultures);
+        citizenHeads.setPlayerColors(palettes);
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
@@ -1197,6 +1204,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Берёт новый снимок мира после того, как правила его изменили. */
     private void refresh() {
         map = MapSnapshot.of(world);
+        unitSprites.setEras(map);
         improvements.update(map);
         cities.update(map);
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
@@ -1776,8 +1784,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         return (order == UnitOrder.FORTIFY || order == UnitOrder.SENTRY ? "Wake" : "Activate")
                 + (combat && !level.isEmpty() ? " " + level : "")
                 + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
-                + " " + Civ3UnitRenderer.displayName(def.id())
+                + " " + Civ3UnitRenderer.displayName(def.id()) + foreignNation(unit)
                 + " (" + def.attack() + "." + def.defense() + "." + moves(used) + "/" + def.moves() + ")";
+    }
+
+    /** Приписка к имени чужого по национальности юнита — « (Japan)»; у своего пусто. */
+    private String foreignNation(int unit) {
+        int nation = map.unitNation(unit);
+        return nation != map.unitOwner(unit) && nation >= 0 && nation < map.playerCount()
+                ? " (" + map.playerName(nation) + ")" : "";
     }
 
     /** Собирает и показывает меню клетки: свои юниты на ней, «укрепить всех», команды своего города. */
@@ -1954,6 +1969,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             closeHovered = false;
             productionHovered = false;
             actionHovered = CityScreen.NO_ACTION;
+            cityScreen.hoverCitizen(-1);
             chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map);
             if (leftJustDown) {
                 if (chooserHovered != World.NONE) {
@@ -1966,6 +1982,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         chooserHovered = World.NONE;
+        // s4x.citizen=N — для проверки по кадру: курсор над головой N-го жителя.
+        cityScreen.hoverCitizen(Integer.getInteger("s4x.citizen",
+                cityScreen.citizenAt(mouseX, mouseY, height, map, openCity)));
         productionHovered = cityScreen.productionHit(mouseX, mouseY, height);
         if (leftJustDown && productionHovered) {
             sounds.ui(SoundPlayer.CHOOSE);
@@ -2243,7 +2262,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             // У гражданского юнита нет ни здоровья, ни уровня опыта, который бы что-то значил.
             boolean combat = map.unitMaxHitPoints(selectedUnit) > 0;
             String level = combat ? map.unitLevelName(selectedUnit) : "";
-            lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id()) + "  "
+            lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id())
+                    + foreignNation(selectedUnit) + "  "
                     + def.attack() + "." + def.defense() + "." + def.moves());
             lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + (combat ? "   HP "
                     + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit) : ""));
@@ -2616,6 +2636,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         int defenderFullHp = world.unitMaxHitPoints(defender);
         CombatRules.Rounds rounds = new CombatRules.Rounds();
         CombatRules.attack(world, unit, tile, combatRandom, rounds);
+        if (rounds.count() == 0 && world.unitExists(unit) && world.unitTile(unit) == tile) {
+            // Беззащитных взяли без боя: рабочие в плену, остальные погибли — сцены боя нет.
+            refresh();
+            panel.showNote(rounds.captured() > 0 ? attacker + " captured " + rounds.captured()
+                    + (rounds.captured() == 1 ? " worker" : " workers") : attacker + " destroyed " + defended);
+            selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
+            return;
+        }
         boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
         boolean nobodyDied = rounds.retreated() != CombatRules.Rounds.NOBODY;
         animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,

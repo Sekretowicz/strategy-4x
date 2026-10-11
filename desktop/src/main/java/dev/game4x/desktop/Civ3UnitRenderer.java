@@ -130,7 +130,7 @@ final class Civ3UnitRenderer implements Disposable {
                 shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
             }
             // Спрайту подставка не нужна: владельца видно по одежде, как в оригинале.
-            if (sprites.clip(map.unitDef(unit).id(), Civ3UnitArt.DEFAULT) == null) {
+            if (sprites.clip(sprites.look(map.unitDef(unit).id(), map.unitOwner(unit)), Civ3UnitArt.DEFAULT) == null) {
                 Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
                 shapes.setColor(0, 0, 0, 0.55f);
                 shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
@@ -190,8 +190,9 @@ final class Civ3UnitRenderer implements Disposable {
             if (!visible(camera, cx, cy)) {
                 continue;
             }
-            String id = map.unitDef(unit).id();
-            Integer icon = icons.get(id);
+            Integer icon = icons.get(map.unitDef(unit).id());
+            // Облик зависит от эпохи владельца: у рабочих и поселенцев новой эпохи свои ролики.
+            String id = sprites.look(map.unitDef(unit).id(), map.unitOwner(unit));
             Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
             // Рабочий за работой машет инструментом; остальные стоят, выбранный — переминается.
             Job job = map.unitJob(unit);
@@ -256,10 +257,11 @@ final class Civ3UnitRenderer implements Disposable {
      * Юнит в полный рост — стоп-кадр его ролика, как на кнопке производства оригинала: ноги приходятся
      * на ({@code cx}, {@code cy}).
      *
+     * @param player владелец: от его эпохи зависит облик некоторых юнитов
      * @return {@code false}, если роликов у типа нет: вызывающий берёт значок
      */
-    boolean drawStanding(SpriteBatch batch, String id, float cx, float cy, Color owner) {
-        Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
+    boolean drawStanding(SpriteBatch batch, String id, int player, float cx, float cy, Color owner) {
+        Civ3UnitSprites.Clip clip = sprites.clip(sprites.look(id, player), Civ3UnitArt.DEFAULT);
         if (clip == null) {
             return false;
         }

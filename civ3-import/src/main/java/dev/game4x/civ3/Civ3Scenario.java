@@ -21,6 +21,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.Rivers;
@@ -70,7 +71,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
                            Map<String, Integer> civCultures, Map<String, int[]> techPositions,
                            Map<String, String> techPediaKeys, Map<String, String> unitPediaKeys,
-                           Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys) {
+                           Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys,
+                           List<String> eraPediaKeys) {
 
     /** Очки здоровья обычного юнита Civ3; тип юнита может прибавлять к ним. */
     private static final int REGULAR_HIT_POINTS = 3;
@@ -151,7 +153,19 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
-                Civ3Buildings.pediaKeys(biq));
+                Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq));
+    }
+
+    /**
+     * Ключ записи цивилопедии каждой эпохи по порядку ({@code ERAS_Industrial_Age}): им кончаются ключи
+     * картинок, которые у юнита или постройки в разные эпохи разные.
+     */
+    public static List<String> eraPediaKeys(BiqFile biq) {
+        List<String> keys = new ArrayList<>();
+        for (BiqFile.Record era : biq.section("ERAS")) {
+            keys.add(era.string(64, 32).trim());
+        }
+        return keys;
     }
 
     /**
@@ -798,6 +812,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         List<CivDef> players = new ArrayList<>();
         int count = Math.max(owners.size(), map.startCount());
         int[] lead = new int[count];
+        int[] playerCiv = new int[count];
         for (int player = 0; player < count; player++) {
             long key = player < owners.size() ? owners.get(player) : 0;
             int number = (int) key;
@@ -805,6 +820,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             int civ = key >>> 32 == OWNER_CIVILIZATION ? number
                     : lead[player] >= 0 ? leads.get(number).int32(leadNumbers(leads.get(number)) + 16) : -1;
             players.add(civ >= 0 && civ < civs.size() ? civs.get(civ) : null);
+            playerCiv[player] = civ;
             // Владельцу-цивилизации запись игрока находится по номеру цивилизации в ней.
             for (int other = 0; lead[player] < 0 && civ >= 0 && other < leads.size(); other++) {
                 if (leads.get(other).int32(leadNumbers(leads.get(other)) + 16) == civ) {
@@ -834,6 +850,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
             world.setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
         }
+        lockAlliances(biq, world, playerCiv);
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
             int tail = 34 + 4 * city.int32(30);
@@ -867,6 +884,79 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
         }
         return world;
+    }
+
+    /** Союзов в сценарии пять, нулевой — «ни в каком». */
+    private static final int ALLIANCES = 5;
+
+    /**
+     * Где в записи GAME список «в каком союзе цивилизация»: после списка играбельных цивилизаций,
+     * флагов победы, десяти чисел о времени и расстановке, двух таблиц шкалы времени по семь чисел,
+     * каталогов поиска (5200 байт) и ещё одного числа.
+     */
+    private static int gameAlliances(BiqFile.Record game) {
+        return 12 + 4 * game.int32(8) + 4 * 11 + 4 * 14 + 5200 + 4;
+    }
+
+    /**
+     * Номер союза каждой цивилизации по номеру записи RACE; 0 — ни в каком. В GAME союзы записаны
+     * по порядку списка играбельных цивилизаций.
+     */
+    static int[] civAlliances(BiqFile biq) {
+        int[] result = new int[biq.section("RACE").size()];
+        if (biq.section("GAME").isEmpty()) {
+            return result;
+        }
+        BiqFile.Record game = biq.section("GAME").get(0);
+        int list = gameAlliances(game);
+        for (int i = 0; i < game.int32(8); i++) {
+            int civ = game.int32(12 + 4 * i);
+            int alliance = game.int32(list + 4 * i);
+            if (civ >= 0 && civ < result.length && alliance > 0 && alliance < ALLIANCES) {
+                result[civ] = alliance;
+            }
+        }
+        return result;
+    }
+
+    /** Названия союзов сценария по номеру; у нулевого («ни в каком») названия нет. */
+    public static List<String> allianceNames(BiqFile biq) {
+        List<String> names = new ArrayList<>();
+        if (!biq.section("GAME").isEmpty()) {
+            BiqFile.Record game = biq.section("GAME").get(0);
+            int text = gameAlliances(game) + 4 * game.int32(8) + 53;
+            for (int i = 0; i < ALLIANCES; i++) {
+                names.add(game.string(text + 256 * i, 256).trim());
+            }
+        }
+        return names;
+    }
+
+    /** Воюют ли два союза сценария: таблица пять на пять сразу за названиями союзов. */
+    static boolean alliancesAtWar(BiqFile biq, int alliance, int other) {
+        BiqFile.Record game = biq.section("GAME").get(0);
+        int table = gameAlliances(game) + 4 * game.int32(8) + 53 + 256 * ALLIANCES;
+        return game.int32(table + 4 * (alliance * ALLIANCES + other)) != 0;
+    }
+
+    /**
+     * Фиксированные союзы сценария: члены одного союза навсегда в мире, члены воюющих союзов навсегда
+     * воюют — и те и другие знакомы с начала партии. Остальные пары свободны.
+     */
+    private static void lockAlliances(BiqFile biq, World world, int[] playerCiv) {
+        int[] alliances = civAlliances(biq);
+        for (int player = 0; player < playerCiv.length; player++) {
+            int mine = playerCiv[player] >= 0 && playerCiv[player] < alliances.length ? alliances[playerCiv[player]] : 0;
+            for (int other = player + 1; mine > 0 && other < playerCiv.length; other++) {
+                int theirs = playerCiv[other] >= 0 && playerCiv[other] < alliances.length
+                        ? alliances[playerCiv[other]] : 0;
+                boolean war = theirs > 0 && theirs != mine && alliancesAtWar(biq, mine, theirs);
+                if (theirs == mine || war) {
+                    DiplomacyRules.lock(world, player, other, war);
+                    world.setContact(player, other);
+                }
+            }
+        }
     }
 
     /**

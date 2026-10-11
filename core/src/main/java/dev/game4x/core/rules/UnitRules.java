@@ -115,13 +115,15 @@ public final class UnitRules {
 
     /**
      * Может ли юнит занять город на клетке: город чужой, юнитов в нём нет, а сам юнит —
-     * сухопутный и умеет нападать. Варвары городов не занимают.
+     * сухопутный и умеет нападать. Варвары городов не занимают; не занять и город того, с кем мир
+     * зафиксирован сценарием.
      */
     public static boolean canCapture(World world, int unit, int tile) {
         int city = world.cityAt(tile);
         UnitDef def = world.unitDef(unit);
         return city != World.NONE && world.cityOwner(city) != world.unitOwner(unit)
                 && world.unitOwner(unit) != world.barbarianPlayer()
+                && !DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.cityOwner(city))
                 && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
                 && !def.tags().contains(TAG_SEA) && !def.tags().contains(TAG_AIR);
     }
@@ -389,7 +391,8 @@ public final class UnitRules {
             return verdict;
         }
         int city = world.cityAt(world.unitTile(unit));
-        world.setCityPopulation(city, world.cityPopulation(city) + world.unitDef(unit).populationCost());
+        // Новые жители — той же национальности, что и юнит: захваченный рабочий остаётся чужим и в городе.
+        world.addCitizens(city, world.unitNation(unit), world.unitDef(unit).populationCost());
         world.removeUnit(unit);
         CityRules.assignWorkers(world, city);
         return Join.OK;

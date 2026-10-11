@@ -25,6 +25,8 @@ import dev.game4x.core.world.WorldMap;
 public final class WorkRules {
 
     /** Метки типа юнита: какие работы он умеет; те же, что {@link Job#tag()}. */
+    /** С этого начинаются метки всех работ: по нему узнаётся рабочий. */
+    public static final String TAG_PREFIX = "work_";
     public static final String TAG_ROAD = "work_road";
     public static final String TAG_MINE = "work_mine";
     public static final String TAG_IRRIGATION = "work_irrigation";
