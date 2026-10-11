@@ -19,6 +19,7 @@ import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.VictoryParams;
+import dev.game4x.core.data.VisionParams;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
@@ -84,10 +85,14 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /** Бит умений типа юнита (поле 132 PRTO): возит только авиацию. */
     private static final int CARRIES_AIR = 1 << 8;
-    /** Биты тех же умений о ракетах и обстреле и метки, которые они дают: пары «номер бита, метка». */
+    /**
+     * Биты тех же умений о ракетах, обстреле и обзоре и метки, которые они дают: пары «номер бита, метка».
+     * Бит 5 — «Radar» (в редакторе он шестой в списке умений, после «All Terrain as Roads»): по разбору
+     * сообщества юнит видит на две клетки сквозь рельеф; на сценариях не сверено.
+     */
     private static final Object[] ABILITY_TAGS = {3, BombardRules.TAG_ONE_SHOT, 23, TransportRules.TAG_TACTICAL,
             24, TransportRules.TAG_CARRIES_MISSILES, 27, BombardRules.TAG_LETHAL_LAND, 28, BombardRules.TAG_LETHAL_SEA,
-            21, AirRules.TAG_STEALTH};
+            21, AirRules.TAG_STEALTH, 5, UnitDef.TAG_RADAR};
     /**
      * Задания авиации — поле 176 PRTO: бит 0 — бомбёжка, 1 — разведка, 2 — перехват, 3 — перелёт, 4 — точная
      * бомбёжка (в стандартных правилах истребитель 0x0F, бомбардировщик 0x09, вертолёт 0x0A).
@@ -307,11 +312,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             // Ракеты — те же умения: бит 3 — «крылатая ракета» (расходуется обстрелом; в «WWII» это и
             // камикадзе), 23 — тактическая ракета, 24 — «возит только тактические ракеты» (в стандартных
             // правилах только атомная подлодка), 27 и 28 — обстрел убивает сухопутных и топит корабли.
-            for (int n = 0; n < ABILITY_TAGS.length; n += 2) {
-                if ((type.int32(132) >>> (Integer) ABILITY_TAGS[n] & 1) != 0) {
-                    tags.add((String) ABILITY_TAGS[n + 1]);
-                }
-            }
+            // Бит 5 — радар: обзор на две клетки.
+            tags.addAll(abilityTags(type.int32(132)));
             if (type.int32(152) == 2 && (type.int32(176) & MISSION_BOMBING) != 0) {
                 tags.add(AirRules.TAG_BOMBS);
             }
@@ -412,6 +414,17 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         TECH_FLAG_TAGS[14] = TechDef.TAG_OCEAN_TRADE;
         TECH_FLAG_TAGS[15] = TechDef.TAG_MAP_TRADE;
         TECH_FLAG_TAGS[16] = TechDef.TAG_CONTACT_TRADE;
+    }
+
+    /** Метки типа юнита по битам умений (поле 132 PRTO) из {@link #ABILITY_TAGS}. */
+    static Set<String> abilityTags(int abilities) {
+        Set<String> tags = new TreeSet<>();
+        for (int n = 0; n < ABILITY_TAGS.length; n += 2) {
+            if ((abilities >>> (Integer) ABILITY_TAGS[n] & 1) != 0) {
+                tags.add((String) ABILITY_TAGS[n + 1]);
+            }
+        }
+        return tags;
     }
 
     /** Метки технологии по её флагам TECH: торговля через море и океан и дипломатия. */
@@ -762,8 +775,17 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY)
-                .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq));
+                .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
+                .withVision(VISION);
     }
+
+    /**
+     * Обзор по Civ3. В файле этих чисел нет — зашиты в игру; разбор сообщества (REFERENCE_CIV3_MECHANICS.md,
+     * «Обзор и туман войны»): юнит видит на клетку, с холмов и гор — на клетку дальше, через горы не видно,
+     * с гор видно через холмы (высоты 1 и 2); радар — на две клетки. Обзор города (одна клетка) — догадка:
+     * его и так перекрывает обзор территории. Вулкан считаем горой.
+     */
+    static final VisionParams VISION = new VisionParams(1, 1, 2, Map.of("hills", 1, "mountains", 2, "volcano", 2));
 
     /** Железная дорога прибавляет единицу еды орошению и единицу щитов шахте: в файле этого нет, зашито в игру. */
     private static final int RAILROAD_BONUS = 1;

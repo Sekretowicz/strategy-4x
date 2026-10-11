@@ -35,6 +35,7 @@
 | Оценка силы армии | C3C 1.15 | тесты на изменённых юнитах | высокая для весов; HP — предположение |
 | Выбор исследования ИИ | не указана | через советы научного советника | средняя: ИИ = советник — допущение |
 | Счёт и демография | до C3C / PTW | отладочный режим, тесты | высокая |
+| Обзор и туман войны | не указана | Info Center CivFanatics, ветки форумов в выдержках поиска | средняя для радиуса и гор; низкая для холмов, городов, радара и памяти о клетке |
 
 ## Коррупция (C3C)
 
@@ -1005,6 +1006,74 @@ defence» стен и береговой крепости; защита улуч
 | Military Service | 10 лет × число военных юнитов / число жителей |
 | Annual Income | число типов подключённых ресурсов, минимум 1; +1 за первый торговый путь с другой цивилизацией |
 | Productivity | сумма коммерции после коррупции, щитов после потерь и избытка еды |
+
+## Обзор и туман войны
+
+Собрано 2026-10-11. Форумы CivFanatics и Apolyton из облачной сессии не открылись — всё ниже взято из
+выдержек поисковика (цитаты в них короткие) и сверено между собой, а не с полным текстом. Числовых полей
+обзора в `.biq` нет: в PRTO нет «дальности обзора» (её добавляет мод C3X — `REFERENCE_C3X_THREAD.md`,
+«Видимость», — значит, в оригинале её нет), в TERR нет высоты. Помечено: **[подтв.]** — два и более
+независимых источника; **[один ист.]** — одно утверждение; **[догадка]** — наше заполнение пробела.
+
+**Юнит.**
+- Обычный обзор — одна клетка вокруг (восемь соседей) **[подтв.]**: «visibility range … is 1 square IIRC»
+  (ветка «Determine Opponent's Fog of War?», CivFanatics); правило Freeciv «civ2civ3», повторяющее Civ3,
+  то же.
+- Высота. Info Center CivFanatics: «Units on high ground can see farther than usual, and units on
+  Mountains can see over Hills. In no case can any ground or naval unit see over a Mountain square.»
+  **[подтв.]** для гор: «a unit on a mountain sees two squares out» (форум) и «unit on a mountain gets one
+  extra tile of sight» (Freeciv о civ2civ3). Холмы: «high ground» Info Center включает их, но форумные
+  тесты расходятся — «you can see an extra square, including over a hill or forest, but not over a forest
+  hill or jungle hill» **[один ист.]**, а Freeciv для холмов прибавки не даёт. Принимаем: с холмов и гор —
+  на клетку дальше; заслоняет клетка не ниже смотрящего (с холма не видно через холм и гору, с гор — через
+  гору) **[догадка в мелочах]**: точная геометрия «заслонения» (какие клетки между) и роль леса не известны.
+- Сами высокие клетки (холмы, горы) видно издалека — «Hills and Mountains can be seen from three tiles
+  away if there is unobstructed vision» (ветка «Trying to summarize rules on visibility and sight?») **[один
+  ист., автор сам не уверен]**. Не берём.
+- Флаг PRTO «Radar» (бит 5 умений, поле 132; в редакторе — «Radar» после «All Terrain as Roads»): «lets a
+  unit see 2 squares in all direction regardless of terrain» (гайд сообщества по умениям) и «radar … allow
+  them to see up to two squares distant, regardless of blocking terrain» (статья Radar Artillery, вики
+  Civilization) **[подтв., оба — фан-источники]**. Тот же гайд: невидимку видит только юнит с радаром рядом —
+  противоречит флагу «Detect Invisible» и не берётся.
+- Корабли видят так же, как сухопутные (одна клетка) **[один ист.: «ground or naval» у Info Center]**.
+  Подводную лодку (невидимку) видят только другие лодки, эсминцы и крейсеры AEGIS (вики) — это невидимость,
+  а не обзор; у нас её нет.
+- Самолёты: свой обзор — как у юнита на базе; задание «разведка» (бит 1 поля 176) открывает клетки в радиусе
+  действия **[догадка: чисел не нашлось]**; у нас разведки нет.
+
+**Города и территория.**
+- Обзор территории — как у юнита на каждой своей клетке: «the visibility is the same that a unit can see
+  from the squares owned by the civ's culture» и «mountains are special: you can see from them even though
+  you can't place a unit there» **[один ист., но согласуется с обзором IGN 2001: «every unit within your
+  territory is visible to you»]**. Итог: вся своя территория плюс кольцо за границей; со своих гор — дальше.
+- Обзор самого города отдельно не описан **[догадка: как у юнита, одна клетка]** — его перекрывает
+  территория.
+- Радарная вышка (C3C): действует на две клетки (вики, Apolyton) **[подтв. для боевой прибавки]**; что она
+  ещё и открывает туман («one tile if flat ground, two on hills, three on mountains») — **[один ист., по
+  памяти]**.
+
+**Что видно под туманом.**
+- Разведанная, но невидимая клетка: рельеф и, по наблюдениям, улучшения и границы такими, какими их видели
+  последний раз — «expanding culture range … is not updated» вне обзора (форум) **[один ист.]**. Чужих юнитов
+  под туманом нет. Город — последний увиденный (имя, размер) **[догадка по общему устройству; прямого
+  источника не нашлось]**.
+
+**Обмен картами и посольства.**
+- В сделке есть «World Map» и «Territory Map» (Info Center); торговля картами открывается технологией
+  (у нас — `TechDef.TAG_MAP_TRADE`, бит 15 флагов TECH); на форуме — приём «продать территорию нескольким,
+  потом их общую карту мира» **[подтв.]**. Что именно передаётся (разведанное с памятью отдающего) —
+  **[догадка]**.
+- Что посольство даёт обзор (столицу на карте и т. п.), не подтверждено — **[не найдено]**.
+
+Источники: [Info Center](https://civfanatics.com/civ3/infocenter/),
+[Determine Opponent's Fog of War?](https://forums.civfanatics.com/threads/determine-opponents-fog-of-war.202179),
+[Trying to summarize rules on visibility and sight?](https://forums.civfanatics.com/threads/trying-to-summarize-rules-on-visibility-and-sight.550586/),
+[Freeciv: Visibility affected by Terrain](https://forum.freeciv.org/f/viewtopic.php?p=109078),
+[Is there a guide on Unit Abilities?](https://forums.civfanatics.com/threads/is-there-a-guide-on-unit-abilities.57822/),
+[Radar Artillery (Civ3)](https://civilization.fandom.com/wiki/Radar_Artillery_(Civ3)),
+[Answers on Radar Towers (Apolyton)](https://apolyton.net/forum/miscellaneous/archives/civ3-play-the-world/86998-answers-on-radar-towers),
+[Radar Tower (Civ3)](https://civilization.fandom.com/wiki/Radar_Tower_(Civ3)),
+[Map Trading](https://forums.civfanatics.com/threads/map-trading.257445/).
 
 ## Заметки для нашей разработки
 

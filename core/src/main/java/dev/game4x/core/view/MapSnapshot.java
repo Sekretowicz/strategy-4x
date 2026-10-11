@@ -31,8 +31,10 @@ import java.util.List;
  * Граница ядра: то, что видит клиент (рендер, консоль, ИИ). Клиент читает карту только отсюда,
  * а не из {@code core.world}.
  *
- * <p>Пока снимок показывает всю карту целиком: игроков, тумана войны и изменяемого состояния
- * ещё нет. Когда появятся — снимок станет копией видимого конкретному игроку.
+ * <p>Снимок показывает всю карту целиком, а туман войны — отдельно: что каждый игрок разведал и видит
+ * сейчас ({@link #explored}, {@link #visible}), что помнит о скрытых клетках ({@link #knownImprovements},
+ * {@link #knownOwner}) и последние увиденные им города ({@link #rememberedCityAt}). Прятать скрытое — дело
+ * клиента: рисовать туман и не показывать чужое под ним.
  */
 public final class MapSnapshot {
 
@@ -172,8 +174,58 @@ public final class MapSnapshot {
     /** Игрок срывал сделку с другим (направленное). */
     private static final int REL_BROKE = 32;
 
+    /** Обзор: есть ли туман; бит на пару (игрок, клетка) — разведана, видна сейчас. */
+    private final boolean fog;
+    private final long[] explored;
+    private final long[] visible;
+    /** Что игрок знает о клетке: улучшения и владелец (видимой — настоящие, скрытой — запомненные). */
+    private final short[] knownImprovements;
+    private final byte[] knownOwner;
+    /** Запомненные города по возрастанию ключа {@code player * tiles + tile}. */
+    private final int[] memoryKey;
+    private final byte[] memoryOwner;
+    private final short[] memorySize;
+    private final String[] memoryName;
+
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
+        int tileCount = map.grid().tileCount();
+        this.fog = world != null && world.fog();
+        int players = fog ? world.playerCount() : 0;
+        this.explored = Bits.create(players * tileCount);
+        this.visible = Bits.create(players * tileCount);
+        this.knownImprovements = new short[players * tileCount];
+        this.knownOwner = new byte[players * tileCount];
+        for (int player = 0; player < players; player++) {
+            for (int tile = 0, at = player * tileCount; tile < tileCount; tile++, at++) {
+                if (world.explored(player, tile)) {
+                    Bits.set(explored, at);
+                }
+                if (world.visible(player, tile)) {
+                    Bits.set(visible, at);
+                }
+                knownImprovements[at] = (short) world.knownImprovements(player, tile);
+                knownOwner[at] = (byte) world.knownOwner(player, tile);
+            }
+        }
+        int memories = fog ? world.cityMemoryCount() : 0;
+        long[] order = new long[memories];
+        for (int memory = 0; memory < memories; memory++) {
+            order[memory] = (long) (world.cityMemoryPlayer(memory) * tileCount + world.cityMemoryTile(memory)) << 32
+                    | memory;
+        }
+        java.util.Arrays.sort(order);
+        this.memoryKey = new int[memories];
+        this.memoryOwner = new byte[memories];
+        this.memorySize = new short[memories];
+        this.memoryName = new String[memories];
+        for (int n = 0; n < memories; n++) {
+            int memory = (int) order[n];
+            memoryKey[n] = (int) (order[n] >>> 32);
+            memoryOwner[n] = (byte) world.cityMemoryOwner(memory);
+            memorySize[n] = (short) world.cityMemorySize(memory);
+            memoryName[n] = world.cityMemoryName(memory);
+        }
         this.campTile = new int[world == null ? 0 : world.campCount()];
         for (int camp = 0; camp < campTile.length; camp++) {
             campTile[camp] = world.campTile(camp);
@@ -739,6 +791,89 @@ public final class MapSnapshot {
     /** Корабль, на борту которого юнит, или {@link #NONE}: груз стоит на клетке корабля, в его стопке. */
     public int unitCarrier(int unit) {
         return unitCarrier[unit];
+    }
+
+    // ---- Обзор: туман войны
+
+    /** Есть ли в партии туман войны. Без него {@link #explored} и {@link #visible} — всегда да. */
+    public boolean fog() {
+        return fog;
+    }
+
+    private boolean tracked(int player) {
+        return fog && player >= 0 && player < playerCount;
+    }
+
+    /** Разведал ли игрок клетку. Без тумана, для варваров и «никого» — да. */
+    public boolean explored(int player, int tile) {
+        return !tracked(player) || Bits.get(explored, player * map.grid().tileCount() + tile);
+    }
+
+    /** Видит ли игрок клетку сейчас. Без тумана, для варваров и «никого» — да. */
+    public boolean visible(int player, int tile) {
+        return !tracked(player) || Bits.get(visible, player * map.grid().tileCount() + tile);
+    }
+
+    /**
+     * Улучшения клетки (запись {@code Job}), какими их знает игрок: на видимой — настоящие, на скрытой —
+     * какими он их видел последний раз, на неразведанной — никаких.
+     */
+    public int knownImprovements(int player, int tile) {
+        if (!tracked(player)) {
+            return tileImprovements.length == 0 ? 0 : tileImprovements[tile] & 0xFFFF;
+        }
+        return knownImprovements[player * map.grid().tileCount() + tile] & 0xFFFF;
+    }
+
+    /** Знает ли игрок об улучшении на клетке (см. {@link #knownImprovements}). */
+    public boolean knowsImprovement(int player, int tile, Job job) {
+        return job.in(knownImprovements(player, tile));
+    }
+
+    /** Чья клетка, насколько знает игрок: на скрытой — чьей была, когда он её видел; не знает — {@link #NONE}. */
+    public int knownOwner(int player, int tile) {
+        return tracked(player) ? knownOwner[player * map.grid().tileCount() + tile] : tileOwner[tile];
+    }
+
+    /**
+     * Город, который игрок помнит на скрытой клетке: номер записи для {@code rememberedCity*} или {@link #NONE}.
+     * На видимой клетке памяти нет — там настоящий город ({@link #cityAt}); на скрытой настоящий город
+     * игроку не виден: он мог вырасти, перейти к другому или исчезнуть.
+     */
+    public int rememberedCityAt(int player, int tile) {
+        if (!tracked(player)) {
+            return NONE;
+        }
+        int at = java.util.Arrays.binarySearch(memoryKey, player * map.grid().tileCount() + tile);
+        return at < 0 ? NONE : at;
+    }
+
+    /** Сколько записей о запомненных городах у всех игроков; записи упорядочены по игроку и клетке. */
+    public int rememberedCityCount() {
+        return memoryKey.length;
+    }
+
+    /** Чья это память. */
+    public int rememberedCityPlayer(int memory) {
+        return memoryKey[memory] / map.grid().tileCount();
+    }
+
+    public int rememberedCityTile(int memory) {
+        return memoryKey[memory] % map.grid().tileCount();
+    }
+
+    /** Чьим город был, когда игрок видел его последний раз. */
+    public int rememberedCityOwner(int memory) {
+        return memoryOwner[memory];
+    }
+
+    /** Размер города, когда игрок видел его последний раз. */
+    public int rememberedCitySize(int memory) {
+        return memorySize[memory];
+    }
+
+    public String rememberedCityName(int memory) {
+        return memoryName[memory];
     }
 
     // ---- Города и территория
