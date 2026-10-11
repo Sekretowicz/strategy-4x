@@ -146,6 +146,13 @@ class AutoplayDeterminismTest {
             int[] map = maps[seed % maps.length];
             long started = System.nanoTime();
             try {
+                HeadlessFixture.world(seed, map[0], map[1], map[2]);
+            } catch (IllegalArgumentException impossible) {
+                // Генератор вправе отказать: на карте не нашлось места всем игрокам. Это не ошибка партии.
+                System.out.printf("soak seed %d: no map (%s)%n", seed, impossible.getMessage());
+                continue;
+            }
+            try {
                 Outcome outcome = playTwice(seed, map[0], map[1], map[2], turns);
                 System.out.printf("soak seed %d %dx%d/%d/%d: %d turns, %d cities, %d units, %d ruins, winner %d, "
                                 + "%d violations, print %016x, %.1f s%n", seed, map[0], map[0], map[1], map[2],
