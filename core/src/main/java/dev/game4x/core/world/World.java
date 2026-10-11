@@ -4,6 +4,8 @@ import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
@@ -173,6 +175,8 @@ public final class World {
     private byte[] cityResources = new byte[0];
     private short[] cityLuxuries = new short[16];
     private boolean tradeStale = true;
+    /** Сколько раз менялся список городов: растёт, когда город появляется или стирается. */
+    private int cityVersion;
     /** Колонии: клетка и владелец; номер колонии непостоянен. */
     private int colonyCount;
     private int[] colonyTile = new int[4];
@@ -187,6 +191,35 @@ public final class World {
     private int[] cityFoundedTurn = new int[16];
     private final int[] tileBonusBuildings;
     private final byte[] tileBonus;
+
+    /** Ресурсы, нужные работе: номера в списке ресурсов карты; по номеру {@code Job}. */
+    private final int[][] jobResources;
+    /** Сколько клеток с железной дорогой: пока их нет, поиску пути не о чем беспокоиться. */
+    private int railroadTiles;
+
+    /**
+     * Победа и выбывание — хранилище для {@code VictoryRules}. По игроку: очки победы, сумма счёта по
+     * ходам, потерянные города, живые и потерянные короли; биты — выбыл ли и был ли вообще в партии
+     * (имел город или юнита).
+     */
+    private final int[] playerPoints;
+    private final long[] playerScore;
+    private final short[] playerCitiesLost;
+    private final short[] playerKings;
+    private final short[] playerKingsLost;
+    private final long[] playerDefeated;
+    private final long[] playerSeen;
+    /** Король ли тип юнита: бит на тип. */
+    private final long[] unitTypeKing;
+    /** Стихия типа юнита: бит на тип — корабль ({@code sea}) и летающий ({@code air}); остальные сухопутные. */
+    private final long[] unitTypeSea;
+    private final long[] unitTypeAir;
+    /** Точки победы: бит на клетку и список клеток по порядку номеров. */
+    private final long[] victoryTiles;
+    private int[] victoryTileList = new int[0];
+    /** Победитель партии или {@link #NONE}, и чем он победил (номер, который понимает {@code VictoryRules}). */
+    private int winner = NONE;
+    private byte winKind;
 
     /** Первый юнит на клетке или {@link #NONE}. */
     private final int[] tileFirstUnit;
@@ -345,6 +378,43 @@ public final class World {
         Arrays.fill(playerGovernor, (byte) CityGovernor.DEFAULT);
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
+        this.jobResources = new int[Job.values().length][];
+        for (Job job : Job.values()) {
+            JobDef def = rules.job(job);
+            int[] needed = new int[def == null ? 0 : def.requiresResources().size()];
+            int found = 0;
+            for (int i = 0; i < needed.length; i++) {
+                for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+                    if (map.resourceTypes().get(resource).id().equals(def.requiresResources().get(i))) {
+                        needed[found++] = resource;
+                        break;
+                    }
+                }
+            }
+            jobResources[job.ordinal()] = Arrays.copyOf(needed, found);
+        }
+        this.playerPoints = new int[owners];
+        this.playerScore = new long[owners];
+        this.playerCitiesLost = new short[owners];
+        this.playerKings = new short[owners];
+        this.playerKingsLost = new short[owners];
+        this.playerDefeated = Bits.create(owners);
+        this.playerSeen = Bits.create(owners);
+        this.unitTypeKing = Bits.create(Math.max(1, unitTypes.size()));
+        this.unitTypeSea = Bits.create(Math.max(1, unitTypes.size()));
+        this.unitTypeAir = Bits.create(Math.max(1, unitTypes.size()));
+        for (int type = 0; type < unitTypes.size(); type++) {
+            if (unitTypes.get(type).tags().contains(UnitDef.TAG_KING)) {
+                Bits.set(unitTypeKing, type);
+            }
+            if (unitTypes.get(type).tags().contains(UnitDef.TAG_SEA)) {
+                Bits.set(unitTypeSea, type);
+            }
+            if (unitTypes.get(type).tags().contains(UnitDef.TAG_AIR)) {
+                Bits.set(unitTypeAir, type);
+            }
+        }
+        this.victoryTiles = Bits.create(tiles);
         this.campTiles = Bits.create(tiles);
 
         if (buildings.size() > Short.MAX_VALUE) {
@@ -700,6 +770,99 @@ public final class World {
         return false;
     }
 
+    // ---- Победа и выбывание: хранилище для VictoryRules
+
+    /** Очки победы игрока. */
+    public int playerPoints(int player) {
+        return playerPoints[player];
+    }
+
+    public void addPlayerPoints(int player, int points) {
+        playerPoints[player] += points;
+    }
+
+    /** Сумма счёта игрока по всем прошедшим ходам; счёт партии — она же, делённая на число ходов. */
+    public long playerScore(int player) {
+        return playerScore[player];
+    }
+
+    public void addPlayerScore(int player, int score) {
+        playerScore[player] += score;
+    }
+
+    /** Сколько городов у игрока отобрали. */
+    public int playerCitiesLost(int player) {
+        return playerCitiesLost[player];
+    }
+
+    public void countCityLost(int player) {
+        playerCitiesLost[player]++;
+    }
+
+    /** Сколько у игрока королей сейчас. */
+    public int playerKings(int player) {
+        return playerKings[player];
+    }
+
+    /** Сколько королей игрок потерял. */
+    public int playerKingsLost(int player) {
+        return playerKingsLost[player];
+    }
+
+    /** Выбыл ли игрок из партии. */
+    public boolean playerDefeated(int player) {
+        return Bits.get(playerDefeated, player);
+    }
+
+    public void setPlayerDefeated(int player) {
+        Bits.set(playerDefeated, player);
+    }
+
+    /** Был ли игрок в партии вообще: имел ли когда-нибудь город или юнита. */
+    public boolean playerSeen(int player) {
+        return Bits.get(playerSeen, player);
+    }
+
+    /** Точка ли победы эта клетка. */
+    public boolean victoryLocation(int tile) {
+        return Bits.get(victoryTiles, tile);
+    }
+
+    /** Клетки точек победы по порядку номеров. Не менять. */
+    public int[] victoryLocations() {
+        return victoryTileList;
+    }
+
+    /** Отмечает клетку точкой победы. */
+    public void addVictoryLocation(int tile) {
+        if (Bits.get(victoryTiles, tile)) {
+            return;
+        }
+        Bits.set(victoryTiles, tile);
+        int at = victoryTileList.length;
+        victoryTileList = Arrays.copyOf(victoryTileList, at + 1);
+        while (at > 0 && victoryTileList[at - 1] > tile) {
+            victoryTileList[at] = victoryTileList[at - 1];
+            at--;
+        }
+        victoryTileList[at] = tile;
+    }
+
+    /** Победитель партии или {@link #NONE}: партия ещё идёт. */
+    public int winner() {
+        return winner;
+    }
+
+    /** Чем победил победитель: номер, который понимает {@code VictoryRules}. */
+    public int winKind() {
+        return winKind;
+    }
+
+    public void setWinner(int player, int kind) {
+        winner = player;
+        winKind = (byte) kind;
+    }
+
     // ---- Игроки и технологии
 
     public List<TechDef> techs() {
@@ -835,8 +998,20 @@ public final class World {
 
     /** @param improvements запись улучшений, собранная из {@code Job.code()} и {@code Job.addTo} */
     public void setTileImprovements(int tile, int improvements) {
+        railroadTiles += (Job.RAILROAD.in(improvements) ? 1 : 0)
+                - (Job.RAILROAD.in(tileImprovements[tile] & 0xFFFF) ? 1 : 0);
         tileImprovements[tile] = (short) improvements;
         tradeStale = true;
+    }
+
+    /** Есть ли в мире хоть одна клетка с железной дорогой: шаг по ней ничего не стоит. */
+    public boolean hasRailroads() {
+        return railroadTiles > 0;
+    }
+
+    /** Ресурсы, без которых работу не начать: номера в списке ресурсов карты. Не менять. */
+    public int[] jobResources(Job job) {
+        return jobResources[job.ordinal()];
     }
 
     /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
@@ -1023,6 +1198,14 @@ public final class World {
     // ---- Торговая сеть: хранилище для TradeRules
 
     /** Пора ли пересчитать, что до каких городов дошло. */
+    /**
+     * Номер состава городов: меняется, когда город появляется или стирается. По нему расчёты,
+     * зависящие только от мест городов, узнают, что их пора повторить.
+     */
+    public int cityVersion() {
+        return cityVersion;
+    }
+
     public boolean tradeStale() {
         return tradeStale;
     }
@@ -1251,6 +1434,21 @@ public final class World {
         return unitTypes.get(unitType[unit]);
     }
 
+    /** Корабль ли юнит (метка типа {@link UnitDef#TAG_SEA}): то же, что спросить метку, но без поиска в наборе. */
+    public boolean unitSea(int unit) {
+        return Bits.get(unitTypeSea, unitType[unit]);
+    }
+
+    /** Летающий ли юнит (метка типа {@link UnitDef#TAG_AIR}). */
+    public boolean unitAir(int unit) {
+        return Bits.get(unitTypeAir, unitType[unit]);
+    }
+
+    /** Сухопутный ли юнит: не корабль и не летающий. */
+    public boolean unitLand(int unit) {
+        return !Bits.get(unitTypeSea, unitType[unit]) && !Bits.get(unitTypeAir, unitType[unit]);
+    }
+
     public int unitOwner(int unit) {
         return unitOwner[unit];
     }
@@ -1393,6 +1591,8 @@ public final class World {
         unitOrderJob[unit] = 0;
         unitGoal[unit] = NONE;
         unitCarrier[unit] = NONE;
+        Bits.set(playerSeen, owner);
+        playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
         link(unit, tile);
         return unit;
     }
@@ -1416,6 +1616,10 @@ public final class World {
         }
         unlink(unit);
         unitCarrier[unit] = NONE;
+        if (Bits.get(unitTypeKing, unitType[unit])) {
+            playerKings[unitOwner[unit]]--;
+            playerKingsLost[unitOwner[unit]]++;
+        }
         unitType[unit] = (short) NONE;
         if (freeUnitCount == freeUnits.length) {
             freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
@@ -1453,6 +1657,12 @@ public final class World {
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
+        if (Bits.get(unitTypeKing, unitType[unit])) {
+            playerKings[unitOwner[unit]]--;
+            playerKingsLost[unitOwner[unit]]++;
+            playerKings[owner]++;
+        }
+        Bits.set(playerSeen, owner);
         unitOwner[unit] = (byte) owner;
     }
 
@@ -1548,6 +1758,7 @@ public final class World {
             cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
         }
         int city = cityCount++;
+        cityVersion++;
         cityConstruction[city] = (short) NONE;
         cityTile[city] = tile;
         cityOwner[city] = (byte) owner;
@@ -1561,11 +1772,80 @@ public final class World {
         cityFounder[city] = (byte) owner;
         cityFoundedTurn[city] = turn();
         tradeStale = true;
+        Bits.set(playerSeen, owner);
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
         }
         tileCity[tile] = (short) city;
         return city;
+    }
+
+    /**
+     * Стирает город с карты без проверки правил: его клетки становятся ничьими, постройки пропадают.
+     * Номер стёртого города достаётся последнему — номера городов после этого непостоянны.
+     */
+    public void removeCity(int city) {
+        cityVersion++;
+        int last = cityCount - 1;
+        int owners = playerCount + 1;
+        int count = buildings.size();
+        tileCity[cityTile[city]] = (short) NONE;
+        for (int tile = 0; tile < tileBorderCity.length; tile++) {
+            if (tileBorderCity[tile] == city) {
+                tileBorderCity[tile] = (short) NONE;
+                tileOwner[tile] = (byte) NONE;
+            }
+            if (tileWorker[tile] == city) {
+                tileWorker[tile] = (short) NONE;
+            }
+        }
+        if (city != last) {
+            cityTile[city] = cityTile[last];
+            cityOwner[city] = cityOwner[last];
+            cityPopulation[city] = cityPopulation[last];
+            cityName[city] = cityName[last];
+            setCapital(city, isCapital(last));
+            cityFoodStock[city] = cityFoodStock[last];
+            cityShieldStock[city] = cityShieldStock[last];
+            cityBuild[city] = cityBuild[last];
+            cityCulture[city] = cityCulture[last];
+            cityConstruction[city] = cityConstruction[last];
+            cityGovernor[city] = cityGovernor[last];
+            cityResentment[city] = cityResentment[last];
+            cityFounder[city] = cityFounder[last];
+            cityFoundedTurn[city] = cityFoundedTurn[last];
+            System.arraycopy(cityPastCulture, last * owners, cityPastCulture, city * owners, owners);
+            System.arraycopy(cityNationals, last * owners, cityNationals, city * owners, owners);
+            for (int building = 0; building < count; building++) {
+                if (Bits.get(cityBuildings, last * count + building)) {
+                    Bits.set(cityBuildings, city * count + building);
+                } else {
+                    Bits.clear(cityBuildings, city * count + building);
+                }
+            }
+            tileCity[cityTile[city]] = (short) city;
+            for (int tile = 0; tile < tileBorderCity.length; tile++) {
+                if (tileBorderCity[tile] == last) {
+                    tileBorderCity[tile] = (short) city;
+                }
+                if (tileWorker[tile] == last) {
+                    tileWorker[tile] = (short) city;
+                }
+            }
+        }
+        // Освободившийся номер должен достаться следующему городу чистым.
+        setCapital(last, false);
+        cityName[last] = null;
+        cityFoodStock[last] = 0;
+        cityShieldStock[last] = 0;
+        cityCulture[last] = 0;
+        Arrays.fill(cityPastCulture, last * owners, (last + 1) * owners, 0);
+        Arrays.fill(cityNationals, last * owners, (last + 1) * owners, (short) 0);
+        for (int building = 0; building < count; building++) {
+            Bits.clear(cityBuildings, last * count + building);
+        }
+        cityCount--;
+        tradeStale = true;
     }
 
     /** Отдаёт клетку в территорию города (и его владельца). */

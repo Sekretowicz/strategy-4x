@@ -82,7 +82,7 @@ public final class TransportRules {
      */
     public static int transportFor(World world, int unit, int tile) {
         int owner = world.unitOwner(unit);
-        if (!isLand(world.unitDef(unit)) || owner == world.barbarianPlayer()) {
+        if (!world.unitLand(unit) || owner == world.barbarianPlayer()) {
             return World.NONE;
         }
         for (int ship = world.firstUnitAt(tile); ship != World.NONE; ship = world.nextUnit(ship)) {

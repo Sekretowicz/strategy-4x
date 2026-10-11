@@ -104,14 +104,17 @@ final class Forces {
      */
     static long bestAttacker(World world, int player) {
         long best = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        // Типы перебираются снаружи: роль типа спрашивается один раз, а тип слабее найденного городам не предлагается.
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            long power = (long) def.attack() * def.hitPoints();
+            if (power <= best || !attacker(def)) {
                 continue;
             }
-            for (int type = 0; type < world.unitTypes().size(); type++) {
-                UnitDef def = world.unitTypes().get(type);
-                if (attacker(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
-                    best = Math.max(best, (long) def.attack() * def.hitPoints());
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    best = power;
+                    break;
                 }
             }
         }

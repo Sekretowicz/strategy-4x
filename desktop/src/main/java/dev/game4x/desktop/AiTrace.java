@@ -24,7 +24,9 @@ import java.util.SplittableRandom;
  * цивилизации ({@code -Dt.civ=russia}) — двенадцать лучших мест каждого её поселенца с оценками, а с
  * {@code -Dt.production=on} — ещё и каждую смену производства в её городах со слагаемыми оценки, а с
  * {@code -Dt.military=on} — военные решения всех игроков: цели, выступления, плавания, высадки, бои
- * и захваты (кубики боёв — {@code -Dt.combatseed=N}). Число материков — {@code -Dt.continents=N}.
+ * и захваты (кубики боёв — {@code -Dt.combatseed=N}). Число материков — {@code -Dt.continents=N},
+ * сторона карты — {@code -Dt.side=N}. С {@code -Dt.timing=on} вместо основанных городов печатается время
+ * ходов: ИИ всех игроков и конец хода порознь.
  * Инструмент разработчика: {@code ./mvnw -q -pl desktop -am compile exec:java
  * "-Dexec.mainClass=dev.game4x.desktop.AiTrace" "-Dt.seed=7" "-Dt.turns=90"}.
  */
@@ -48,7 +50,8 @@ public final class AiTrace {
                 .landPercent(40).islandsPercent(100).waterBodiesPercent(125).hillsPercent(14).mountainsPercent(6)
                 .wetness(20).temperature(-20).bonusResourcesPercent(100).players(Integer.getInteger("t.players", 4))
                 .build();
-        WorldMap map = maps.create(80, 80, true, false, params);
+        int side = Integer.getInteger("t.side", 80);
+        WorldMap map = maps.create(side, side, true, false, params);
         World world = maps.createWorld(map, seed);
         GridTopology grid = map.grid();
         MilitaryTrace military = "on".equals(System.getProperty("t.military")) ? new MilitaryLog(world)
@@ -65,7 +68,12 @@ public final class AiTrace {
         Pathfinder.Scratch scratch = pathfinder.newScratch();
         Reach reach = new Reach(grid);
         int known = 0;
+        boolean timing = "on".equals(System.getProperty("t.timing"));
+        long aiNanos = 0;
+        long endNanos = 0;
+        long worstNanos = 0;
         for (int turn = 0; turn < turns; turn++) {
+            long started = System.nanoTime();
             for (int player = 0; player < world.playerCount(); player++) {
                 boolean watched = world.playerCiv(player) != null && world.playerCiv(player).id().equals(watch);
                 for (int unit = 0; watched && unit < world.unitSlots(); unit++) {
@@ -82,13 +90,50 @@ public final class AiTrace {
                 }
                 AiPlayer.playTurn(world, player, pathfinder, scratch, reach, combat, military);
             }
+            long planned = System.nanoTime();
             UnitRules.endTurn(world, pathfinder, scratch);
-            for (; known < world.cityCount(); known++) {
+            long ended = System.nanoTime();
+            aiNanos += planned - started;
+            endNanos += ended - planned;
+            worstNanos = Math.max(worstNanos, ended - started);
+            if (timing && (turn + 1) % 25 == 0) {
+                int units = 0;
+                for (int unit = 0; unit < world.unitSlots(); unit++) {
+                    units += world.unitExists(unit) ? 1 : 0;
+                }
+                System.out.printf("timing turn %d: %d cities, %d units, this turn ai %.2f ms, end %.2f ms%n", turn + 1,
+                        world.cityCount(), units, (planned - started) / 1e6, (ended - planned) / 1e6);
+            }
+            for (; !timing && known < world.cityCount(); known++) {
                 int tile = world.cityTile(known);
                 System.out.printf("turn %d: %s founds %s at %d,%d%s%s%n", turn, civName(world, world.cityOwner(known)),
                         world.cityName(known), grid.x(tile), grid.y(tile), map.rivers().borders(tile) ? " river" : "",
                         water(world, tile));
             }
+        }
+        if (timing) {
+            System.out.printf("timing total: ai %.0f ms, end of turn %.0f ms, worst turn %.2f ms over %d turns%n",
+                    aiNanos / 1e6, endNanos / 1e6, worstNanos / 1e6, turns);
+            // Отпечаток итогового мира: ускорение не должно его менять.
+            long print = 17;
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (world.unitExists(unit)) {
+                    print = 31 * print + unit;
+                    print = 31 * print + world.unitTypeIndex(unit);
+                    print = 31 * print + world.unitOwner(unit);
+                    print = 31 * print + world.unitTile(unit);
+                    print = 31 * print + world.unitHitPoints(unit);
+                    print = 31 * print + world.unitOrder(unit);
+                    print = 31 * print + world.unitGoal(unit);
+                }
+            }
+            for (int city = 0; city < world.cityCount(); city++) {
+                print = 31 * print + world.cityOwner(city);
+                print = 31 * print + world.cityTile(city);
+                print = 31 * print + world.cityPopulation(city);
+                print = 31 * print + world.cityShieldStock(city);
+            }
+            System.out.printf("timing fingerprint: %016x%n", print);
         }
         // Итог: размер каждого города и сколько в нём стоит бойцов.
         for (int player = 0; player < world.playerCount(); player++) {

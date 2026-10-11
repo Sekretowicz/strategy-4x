@@ -6,6 +6,7 @@ import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
@@ -17,6 +18,7 @@ import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.TileFeature;
 import dev.game4x.core.world.World;
@@ -137,6 +139,19 @@ public final class MapSnapshot {
     private final int[] tileFirstUnit;
     /** Клетки лагерей варваров. */
     private final int[] campTile;
+    /** Победа: клетки точек победы и кто их держит; по игроку — очки, счёт и биты {@code OUT_*}. */
+    private final int[] victoryTile;
+    private final byte[] victoryHolder;
+    private final int[] playerPoints;
+    private final int[] playerScore;
+    private final byte[] playerOutcome;
+    private final VictoryParams victory;
+    private final byte win;
+    private final int winner;
+    private final int turnsLeft;
+    private static final int OUT_DEFEATED = 1;
+    private static final int OUT_WON = 2;
+    private static final int OUT_IN_GAME = 4;
     /** Отношения по паре игроков {@code [player * playerCount + other]}: биты {@code REL_*}. */
     private final byte[] relations;
     /** Действующие сделки подряд: стороны, сколько ходов ещё обязательна, пункты (см. {@code DealRules.item}). */
@@ -165,6 +180,25 @@ public final class MapSnapshot {
         int tiles = map.grid().tileCount();
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
+        this.victory = world == null ? VictoryParams.NONE : world.rules().victory();
+        this.victoryTile = world == null ? new int[0] : world.victoryLocations().clone();
+        this.victoryHolder = new byte[victoryTile.length];
+        for (int i = 0; i < victoryTile.length; i++) {
+            victoryHolder[i] = (byte) VictoryRules.holder(world, victoryTile[i]);
+        }
+        this.playerPoints = new int[playerCount];
+        this.playerScore = new int[playerCount];
+        this.playerOutcome = new byte[playerCount];
+        for (int player = 0; player < playerCount; player++) {
+            playerPoints[player] = VictoryRules.points(world, player);
+            playerScore[player] = VictoryRules.score(world, player);
+            playerOutcome[player] = (byte) ((world.playerDefeated(player) ? OUT_DEFEATED : 0)
+                    | (VictoryRules.won(world, player) ? OUT_WON : 0)
+                    | (VictoryRules.inGame(world, player) ? OUT_IN_GAME : 0));
+        }
+        this.win = (byte) (world == null ? 0 : VictoryRules.win(world).ordinal());
+        this.winner = world == null ? World.NONE : world.winner();
+        this.turnsLeft = world == null ? -1 : VictoryRules.turnsLeft(world);
         this.relations = new byte[playerCount * playerCount];
         for (int player = 0; player < playerCount; player++) {
             for (int other = 0; other < playerCount; other++) {
@@ -569,6 +603,67 @@ public final class MapSnapshot {
     /** Клетка лагеря по его номеру в этом снимке. */
     public int campTile(int camp) {
         return campTile[camp];
+    }
+
+    // ---- Победа
+
+    /** Условия победы и режимы партии. */
+    public VictoryParams victory() {
+        return victory;
+    }
+
+    public int victoryLocationCount() {
+        return victoryTile.length;
+    }
+
+    /** Клетка точки победы по её номеру. */
+    public int victoryLocationTile(int location) {
+        return victoryTile[location];
+    }
+
+    /** Кто держит точку победы: игрок, чей юнит с защитой на ней стоит, или {@link World#NONE}. */
+    public int victoryLocationHolder(int location) {
+        return victoryHolder[location];
+    }
+
+    /** Очки победы игрока вместе с союзниками по коалиции. */
+    public int playerPoints(int player) {
+        return playerPoints[player];
+    }
+
+    /** Счёт игрока вместе с союзниками по коалиции: им решается победа по времени без очков победы. */
+    public int playerScore(int player) {
+        return playerScore[player];
+    }
+
+    /** Выбыл ли игрок из партии. */
+    public boolean playerDefeated(int player) {
+        return (playerOutcome[player] & OUT_DEFEATED) != 0;
+    }
+
+    /** В партии ли игрок: был в ней и не выбыл. */
+    public boolean playerInGame(int player) {
+        return (playerOutcome[player] & OUT_IN_GAME) != 0;
+    }
+
+    /** Выиграл ли игрок: он победитель или в одной коалиции с ним. */
+    public boolean playerWon(int player) {
+        return (playerOutcome[player] & OUT_WON) != 0;
+    }
+
+    /** Чем выиграна партия; {@link VictoryRules.Win#NONE} — она ещё идёт. */
+    public VictoryRules.Win win() {
+        return VictoryRules.Win.values()[win];
+    }
+
+    /** Победитель партии или {@link World#NONE}. */
+    public int winner() {
+        return winner;
+    }
+
+    /** Сколько ходов осталось до предела; -1 — предела нет. */
+    public int turnsLeft() {
+        return turnsLeft;
     }
 
     public int unitTile(int unit) {

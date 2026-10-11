@@ -42,6 +42,9 @@ public final class WorldMap {
     private final Rivers rivers;
     /** Бит на тип рельефа: вода ли это. */
     private final long[] waterTypes;
+    /** Бит на тип рельефа: непроходим ли он и запрещает ли город. */
+    private final long[] impassableTypes;
+    private final long[] noCityTypes;
     private final List<ResourceDef> resourceTypes;
     /** Номер ресурса клетки в {@link #resourceTypes} или {@link #NONE}. */
     private final byte[] resource;
@@ -107,9 +110,17 @@ public final class WorldMap {
         Arrays.fill(resource, NONE);
         this.starts = new int[0];
         this.waterTypes = Bits.create(this.terrainTypes.size());
+        this.impassableTypes = Bits.create(this.terrainTypes.size());
+        this.noCityTypes = Bits.create(this.terrainTypes.size());
         for (int type = 0; type < this.terrainTypes.size(); type++) {
             if (this.terrainTypes.get(type).isWater()) {
                 Bits.set(waterTypes, type);
+            }
+            if (this.terrainTypes.get(type).impassable()) {
+                Bits.set(impassableTypes, type);
+            }
+            if (!this.terrainTypes.get(type).allowsCities()) {
+                Bits.set(noCityTypes, type);
             }
         }
         for (int tile = 0; tile < tiles; tile++) {
@@ -132,6 +143,8 @@ public final class WorldMap {
         this.features = base.features;
         this.rivers = base.rivers;
         this.waterTypes = base.waterTypes;
+        this.impassableTypes = base.impassableTypes;
+        this.noCityTypes = base.noCityTypes;
         this.resourceTypes = resourceTypes;
         this.resource = resource;
         this.starts = starts;
@@ -283,9 +296,9 @@ public final class WorldMap {
 
     /** Непроходима ли клетка сама по себе: хватит, чтобы непроходимым был любой из её слоёв. */
     public boolean impassable(int tile) {
-        return terrainTypes.get(ground[tile] & 0xFF).impassable()
-                || relief[tile] != NONE && terrainTypes.get(relief[tile] & 0xFF).impassable()
-                || cover[tile] != NONE && terrainTypes.get(cover[tile] & 0xFF).impassable();
+        return Bits.get(impassableTypes, ground[tile] & 0xFF)
+                || relief[tile] != NONE && Bits.get(impassableTypes, relief[tile] & 0xFF)
+                || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF);
     }
 
     /**
@@ -303,9 +316,9 @@ public final class WorldMap {
 
     /** Можно ли основать город на клетке: это должны позволять и грунт, и высота, и покров. */
     public boolean allowsCity(int tile) {
-        return terrainTypes.get(ground[tile] & 0xFF).allowsCities()
-                && (relief[tile] == NONE || terrainTypes.get(relief[tile] & 0xFF).allowsCities())
-                && (cover[tile] == NONE || terrainTypes.get(cover[tile] & 0xFF).allowsCities());
+        return !Bits.get(noCityTypes, ground[tile] & 0xFF)
+                && (relief[tile] == NONE || !Bits.get(noCityTypes, relief[tile] & 0xFF))
+                && (cover[tile] == NONE || !Bits.get(noCityTypes, cover[tile] & 0xFF));
     }
 
     /** Признаки клетки маской, см. {@link TileFeature#maskOf}. */

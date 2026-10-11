@@ -48,6 +48,8 @@ import java.util.List;
  * @param governments         формы правления; пустой список — их в игре нет
  * @param anarchyTurns        сколько ходов длится анархия после революции
  * @param diplomacy           числа о дипломатии; {@link DiplomacyParams#NONE} — сделок и посольств в игре нет
+ * @param railroadBonus       сколько еды орошению и щитов шахте прибавляет железная дорога на той же клетке
+ * @param victory             условия победы и режимы партии; {@link VictoryParams#NONE} — победы в игре нет
  */
 public record GameRules(
         int foodPerCitizen,
@@ -87,7 +89,9 @@ public record GameRules(
         MoodParams mood,
         List<GovernmentDef> governments,
         int anarchyTurns,
-        DiplomacyParams diplomacy
+        DiplomacyParams diplomacy,
+        int railroadBonus,
+        VictoryParams victory
 ) {
     /** Правила без дипломатии. */
     public GameRules(int foodPerCitizen, int townMaxSize, int cityMaxSize, int minCityDistance, int cityCenterFood,
@@ -106,7 +110,7 @@ public record GameRules(
                 metropolisDefensePercent, healPerTurn, experience, startExperience, techRate, minResearchTurns,
                 maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
                 borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, barbarians, mood,
-                governments, anarchyTurns, DiplomacyParams.NONE);
+                governments, anarchyTurns, DiplomacyParams.NONE, 0, VictoryParams.NONE);
     }
 
     /** Те же правила с другими числами о дипломатии. */
@@ -117,7 +121,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, params);
+                barbarians, mood, governments, anarchyTurns, params, railroadBonus, victory);
     }
 
     /** Правила без варваров. */
@@ -139,6 +143,26 @@ public record GameRules(
                 MoodParams.NONE, List.of(), 0);
     }
 
+    /** Те же правила с другой прибавкой железной дороги. */
+    public GameRules withRailroadBonus(int bonus) {
+        return withTail(bonus, victory);
+    }
+
+    /** Те же правила с другими условиями победы. */
+    public GameRules withVictory(VictoryParams params) {
+        return withTail(railroadBonus, params);
+    }
+
+    private GameRules withTail(int bonus, VictoryParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, mood, governments, anarchyTurns, diplomacy, bonus, params);
+    }
+
     /** Те же правила с другими числами о варварах. */
     public GameRules withBarbarians(BarbarianParams params) {
         return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
@@ -147,7 +171,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params, mood, governments, anarchyTurns, diplomacy);
+                params, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory);
     }
 
     /** Те же правила с формами правления. */
@@ -158,7 +182,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, list, anarchy, diplomacy);
+                barbarians, mood, list, anarchy, diplomacy, railroadBonus, victory);
     }
 
     /** Те же правила с другими числами о настроении жителей. */
@@ -169,7 +193,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, params, governments, anarchyTurns, diplomacy);
+                barbarians, params, governments, anarchyTurns, diplomacy, railroadBonus, victory);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -197,7 +221,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
-                mood, governments, anarchyTurns, diplomacy);
+                mood, governments, anarchyTurns, diplomacy, railroadBonus, victory);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -283,6 +307,10 @@ public record GameRules(
         mood = mood == null ? MoodParams.NONE : mood;
         governments = governments == null ? List.of() : List.copyOf(governments);
         diplomacy = diplomacy == null ? DiplomacyParams.NONE : diplomacy;
+        victory = victory == null ? VictoryParams.NONE : victory;
+        if (railroadBonus < 0) {
+            throw new IllegalArgumentException("Railroad bonus must not be negative: " + railroadBonus);
+        }
         if (anarchyTurns < 0 || governments.size() > Byte.MAX_VALUE) {
             throw new IllegalArgumentException("Governments: " + governments.size() + ", anarchy " + anarchyTurns);
         }

@@ -20,7 +20,10 @@ import java.util.Optional;
  * <p>Дорога — лист {@code roads.pcx} 16×16 клеток: номер спрайта — маска восьми соседей, к которым
  * дорога тянется (с севера-востока по часовой стрелке). Город для дороги — тоже дорога. Орошение —
  * лист 4×4 под свой грунт; номер — маска четырёх соседей через сторону, которые тоже орошены.
- * Шахта — одна картинка из {@code TerrainBuildings.PCX}.
+ * Шахта — одна картинка из {@code TerrainBuildings.PCX}. Железная дорога — лист {@code railroads.pcx}
+ * с той же раскладкой, что у дорог (семнадцатая строка листа не используется): маска — соседи с железной
+ * дорогой, а к соседям, у которых дорога простая, под рельсами рисуется кусок простой дороги.
+ * Точка победы — картинка {@code x_victory.pcx} (обелиск на углу клетки).
  */
 final class Civ3ImprovementRenderer implements Disposable {
 
@@ -44,6 +47,8 @@ final class Civ3ImprovementRenderer implements Disposable {
 
     private final IsoProjection iso;
     private final Optional<Texture> roads;
+    private final Optional<Texture> railroads;
+    private final Optional<Texture> victory;
     private final Optional<Texture> buildings;
     /** Листы орошения: обычный (луг), пустыня, равнина, тундра. */
     private final Optional<Texture>[] irrigation;
@@ -60,6 +65,8 @@ final class Civ3ImprovementRenderer implements Disposable {
     Civ3ImprovementRenderer(Optional<Civ3Install> civ3, IsoProjection iso) {
         this.iso = iso;
         this.roads = load(civ3, "Art/Terrain/roads.pcx");
+        this.railroads = load(civ3, "Art/Terrain/railroads.pcx");
+        this.victory = load(civ3, "Art/Terrain/x_victory.pcx");
         this.buildings = load(civ3, "Art/Terrain/TerrainBuildings.PCX");
         this.irrigation = new Optional[] {
                 load(civ3, "Art/Terrain/irrigation.pcx"),
@@ -107,6 +114,13 @@ final class Civ3ImprovementRenderer implements Disposable {
                     }];
                     int mask = mask(map, grid, tile, IRRIGATION_STEPS, Job.IRRIGATION, false);
                     texture.or(() -> irrigation[0]).ifPresent(t -> add(left, bottom, t, mask % 4 * W, mask / 4 * H));
+                } else if (pass == 1 && map.hasImprovement(tile, Job.RAILROAD) && railroads.isPresent()) {
+                    int rails = mask(map, grid, tile, ROAD_STEPS, Job.RAILROAD, true);
+                    int plain = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true) & ~rails;
+                    if (plain != 0) {
+                        roads.ifPresent(t -> add(left, bottom, t, (plain & 0xF) * W, (plain >> 4) * H));
+                    }
+                    add(left, bottom, railroads.get(), (rails & 0xF) * W, (rails >> 4) * H);
                 } else if (pass == 1 && map.hasImprovement(tile, Job.ROAD)) {
                     int mask = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true);
                     roads.ifPresent(t -> add(left, bottom, t, (mask & 0xF) * W, (mask >> 4) * H));
@@ -124,6 +138,12 @@ final class Civ3ImprovementRenderer implements Disposable {
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
             int era = Math.max(0, Math.min(3, map.playerEra(map.colonyOwner(colony))));
             buildings.ifPresent(t -> add(left, bottom, t, COLONY_X, era * H));
+        }
+        for (int location = 0; location < map.victoryLocationCount(); location++) {
+            int tile = map.victoryLocationTile(location);
+            float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
+            float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
+            victory.ifPresent(t -> add(left, bottom, t, 0, 0));
         }
         for (int camp = 0; camp < map.campCount(); camp++) {
             int tile = map.campTile(camp);
@@ -166,6 +186,8 @@ final class Civ3ImprovementRenderer implements Disposable {
     @Override
     public void dispose() {
         roads.ifPresent(Texture::dispose);
+        railroads.ifPresent(Texture::dispose);
+        victory.ifPresent(Texture::dispose);
         buildings.ifPresent(Texture::dispose);
         for (Optional<Texture> texture : irrigation) {
             texture.ifPresent(Texture::dispose);

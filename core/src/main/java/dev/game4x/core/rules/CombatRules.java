@@ -158,10 +158,15 @@ public final class CombatRules {
      */
     private static int capture(World world, int unit, int tile) {
         int owner = world.unitOwner(unit);
+        int loser = world.unitOwner(world.firstUnitAt(tile));
         int taken = 0;
         UnitRules.wake(world, unit);
         for (int other = world.firstUnitAt(tile), next; other != World.NONE; other = next) {
             next = world.nextUnit(other);
+            if (!world.unitExists(other)) {
+                // Пропал вместе с кораблём, убранным шагом раньше.
+                continue;
+            }
             if (capturable(world.unitDef(other)) && !TransportRules.atSea(world, other)) {
                 world.setUnitOwner(other, owner);
                 world.setUnitMoves(other, 0);
@@ -181,6 +186,8 @@ public final class CombatRules {
             BarbarianRules.disperse(world, unit);
             WorkRules.overrun(world, unit);
         }
+        // Среди погибших мог быть король.
+        VictoryRules.settle(world, loser);
         return taken;
     }
 
@@ -378,6 +385,10 @@ public final class CombatRules {
         int attackerHp = world.unitHitPoints(unit);
         int defenderHp = world.unitHitPoints(defender);
         int from = world.unitTile(unit);
+        int attackerOwner = world.unitOwner(unit);
+        int attackerType = world.unitTypeIndex(unit);
+        int defenderOwner = world.unitOwner(defender);
+        int defenderType = world.unitTypeIndex(defender);
         // Нападающий выходит из укрытия: его приказ отменён.
         UnitRules.wake(world, unit);
         // Быстрый юнит в бою с медленным может отступить вместо того, чтобы потерять последнее очко.
@@ -437,12 +448,16 @@ public final class CombatRules {
                 BarbarianRules.disperse(world, unit);
                 WorkRules.overrun(world, unit);
             }
+            if (retreated == Rounds.NOBODY) {
+                VictoryRules.unitDefeated(world, attackerOwner, defenderOwner, defenderType);
+            }
         } else {
             world.removeUnit(unit);
             world.setUnitHitPoints(defender, defenderHp);
             if (promote(world, defender, random) && rounds != null) {
                 rounds.promoted = true;
             }
+            VictoryRules.unitDefeated(world, defenderOwner, attackerOwner, attackerType);
         }
         return Attack.OK;
     }

@@ -24,9 +24,9 @@ import dev.game4x.core.world.WorldMap;
 public final class UnitRules {
 
     /** Юнит ходит по воде, а не по суше. */
-    public static final String TAG_SEA = "sea";
+    public static final String TAG_SEA = UnitDef.TAG_SEA;
     /** Юнит летает: рельеф ему не мешает. */
-    public static final String TAG_AIR = "air";
+    public static final String TAG_AIR = UnitDef.TAG_AIR;
     /** Юнит умеет основать город, исчезая при этом. */
     public static final String TAG_FOUNDS_CITY = "founds_city";
 
@@ -92,14 +92,13 @@ public final class UnitRules {
      */
     public static Move canStand(World world, int unit, int tile) {
         WorldMap map = world.map();
-        UnitDef def = world.unitDef(unit);
         int owner = world.unitOwner(unit);
         int city = world.cityAt(tile);
         if (city != World.NONE && world.cityOwner(city) != owner && !canCapture(world, unit, tile)) {
             return Move.FOREIGN;
         }
-        if (!def.tags().contains(TAG_AIR)) {
-            boolean sea = def.tags().contains(TAG_SEA);
+        if (!world.unitAir(unit)) {
+            boolean sea = world.unitSea(unit);
             boolean ownCity = city != World.NONE && world.cityOwner(city) == owner;
             boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
             if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
@@ -125,7 +124,7 @@ public final class UnitRules {
                 && world.unitOwner(unit) != world.barbarianPlayer()
                 && !DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.cityOwner(city))
                 && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
-                && !def.tags().contains(TAG_SEA) && !def.tags().contains(TAG_AIR);
+                && world.unitLand(unit);
     }
 
     /** Может ли юнит прямо сейчас шагнуть на соседнюю клетку. */
@@ -280,8 +279,13 @@ public final class UnitRules {
             if (verdict == WorkRules.Work.NO_MOVES) {
                 break;
             }
-            if (verdict == WorkRules.Work.CANNOT || verdict == WorkRules.Work.NO_TECH) {
+            if (verdict == WorkRules.Work.CANNOT || verdict == WorkRules.Work.NO_TECH
+                    || verdict == WorkRules.Work.NO_RESOURCE) {
                 wake(world, unit);
+                break;
+            }
+            // Железную дорогу тянут и там, где дороги ещё нет: сначала кладётся она.
+            if (verdict == WorkRules.Work.NO_ROAD && WorkRules.start(world, unit, Job.ROAD) == WorkRules.Work.OK) {
                 break;
             }
             // Здесь работа уже сделана или невозможна: идём дальше.
@@ -407,13 +411,16 @@ public final class UnitRules {
      * Сколько мелких очков движения ({@link World#moveScale()} в одном обычном) стоит юниту шаг
      * с клетки на соседнюю. Летающим и кораблям рельеф не важен. Сухопутному шаг по дороге — когда
      * дорога есть на обеих клетках (под городом она есть всегда) — стоит одно мелкое очко, каким бы
-     * ни был рельеф. Посадка на корабль (шаг на воду) стоит одно очко, высадка — как шаг на рельеф берега.
+     * ни был рельеф, а по железной дороге — ничего: юнит едет по ней, пока у него осталось хоть одно
+     * очко. Посадка на корабль (шаг на воду) стоит одно очко, высадка — как шаг на рельеф берега.
      */
     public static int stepCost(World world, int unit, int from, int tile) {
-        UnitDef def = world.unitDef(unit);
         int scale = world.moveScale();
-        if (def.tags().contains(TAG_AIR) || def.tags().contains(TAG_SEA) || world.map().isWater(tile)) {
+        if (!world.unitLand(unit) || world.map().isWater(tile)) {
             return scale;
+        }
+        if (WorkRules.has(world, from, Job.RAILROAD) && WorkRules.has(world, tile, Job.RAILROAD)) {
+            return 0;
         }
         if (scale > 1 && WorkRules.has(world, from, Job.ROAD) && WorkRules.has(world, tile, Job.ROAD)) {
             return 1;
@@ -444,7 +451,8 @@ public final class UnitRules {
     public static int[] path(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK ? stepCost(world, unit, from, to)
                 : MoveCost.IMPASSABLE;
-        return pathfinder.findPath(world.unitTile(unit), goal, cost, 1, scratch);
+        // Шаг по железной дороге бесплатный: с ней оценка «не меньше очка за шаг» уже неверна.
+        return pathfinder.findPath(world.unitTile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
     }
 
     /**
@@ -469,7 +477,10 @@ public final class UnitRules {
         if (!world.unitExists(unit)) {
             return false;
         }
+        int owner = world.unitOwner(unit);
         world.removeUnit(unit);
+        // Распущенный король — тоже потерянный король.
+        VictoryRules.settle(world, owner);
         return true;
     }
 
@@ -508,7 +519,7 @@ public final class UnitRules {
      * Тот же конец хода с готовым поиском пути. После того как юниты получили очки движения, те,
      * у кого есть приказ идти или тянуть улучшение, продолжают его — по порядку номеров; часовые,
      * рядом с которыми оказался чужой юнит, просыпаются. Под конец знакомятся игроки, чьи юниты и
-     * границы сошлись.
+     * границы сошлись, и подводится итог хода для победы ({@link VictoryRules#endTurn}).
      */
     public static void endTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         for (int city = 0; city < world.cityCount(); city++) {
@@ -545,6 +556,7 @@ public final class UnitRules {
             }
         }
         DiplomacyRules.updateContacts(world);
+        VictoryRules.endTurn(world);
     }
 
     /** Стоит ли на соседней клетке чужой юнит. */

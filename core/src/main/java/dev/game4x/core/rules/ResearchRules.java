@@ -184,6 +184,7 @@ public final class ResearchRules {
         int turns = world.playerResearchTurns(player) + 1;
         if (beakers >= cost(world, tech) && turns >= rules.minResearchTurns() || turns >= rules.maxResearchTurns()) {
             world.learn(player, tech);
+            VictoryRules.techLearned(world, player, tech);
             world.setPlayerResearch(player, World.NONE);
             world.setPlayerBeakers(player, 0);
             world.setPlayerResearchTurns(player, 0);

@@ -47,6 +47,9 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_ROAD_TO = 14;
     /** Поставить колонию на ресурсе вне границ. */
     static final int COMMAND_COLONY = 15;
+    static final int COMMAND_RAILROAD = 16;
+    /** Тянуть железную дорогу до клетки, которую игрок укажет на карте. */
+    static final int COMMAND_RAILROAD_TO = 17;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
@@ -63,12 +66,14 @@ final class Civ3Hud implements Disposable {
     static final int CAN_GOTO = 4096;
     static final int CAN_DISBAND = 8192;
     static final int CAN_COLONY = 16384;
+    static final int CAN_RAILROAD = 32768;
+    static final int CAN_RAILROAD_TO = 65536;
     /**
      * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
      * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
      */
     private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3},
-            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}};
+            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}};
     /**
      * Ряды кнопок: бит возможности и её команда, слева направо. Внизу обычные приказы, над ними
      * умения юнита.
@@ -78,7 +83,8 @@ final class Civ3Hud implements Disposable {
                     {CAN_SENTRY, COMMAND_SENTRY}, {CAN_GOTO, COMMAND_GOTO}, {CAN_DISBAND, COMMAND_DISBAND}},
             {{CAN_FOUND_CITY, COMMAND_FOUND_CITY}, {CAN_COLONY, COMMAND_COLONY}, {CAN_JOIN_CITY, COMMAND_JOIN_CITY},
                     {CAN_ROAD, COMMAND_ROAD},
-                    {CAN_ROAD_TO, COMMAND_ROAD_TO}, {CAN_MINE, COMMAND_MINE}, {CAN_IRRIGATE, COMMAND_IRRIGATE},
+                    {CAN_ROAD_TO, COMMAND_ROAD_TO}, {CAN_RAILROAD, COMMAND_RAILROAD},
+                    {CAN_RAILROAD_TO, COMMAND_RAILROAD_TO}, {CAN_MINE, COMMAND_MINE}, {CAN_IRRIGATE, COMMAND_IRRIGATE},
                     {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_PILLAGE, COMMAND_PILLAGE}}};
 
     /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
@@ -335,6 +341,8 @@ final class Civ3Hud implements Disposable {
             case COMMAND_JOIN_CITY -> "Join city (J)";
             case COMMAND_FORTRESS -> "Build fortress (Ctrl+F)";
             case COMMAND_ROAD_TO -> "Build road to (Ctrl+R)";
+            case COMMAND_RAILROAD -> "Build railroad (Shift+R)";
+            case COMMAND_RAILROAD_TO -> "Build railroad to (Ctrl+Shift+R)";
             case COMMAND_DISBAND -> russian ? "Распустить (D)" : "Disband (D)";
             case COMMAND_COLONY -> "Build colony (B)";
             case COMMAND_FOUND_CITY -> russian ? "Основать город (B)" : "Found city (B)";

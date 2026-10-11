@@ -74,6 +74,9 @@ public final class CitySites {
     private final GridTopology grid;
     /** Клетки, которые уже может обрабатывать какой-нибудь город — стоящий или обещанный поселенцу. */
     private final long[] shared;
+    /** Клетки слишком близко к стоящим городам ({@link CityRules#markTooClose}) и состав городов, для которого они отмечены. */
+    private final long[] tooClose;
+    private int tooCloseVersion;
     /** Клетки своих городов и мест, обещанных своим поселенцам. */
     private int[] anchors = new int[8];
     private int anchorCount;
@@ -98,6 +101,9 @@ public final class CitySites {
         this.map = world.map();
         this.grid = map.grid();
         this.shared = Bits.create(grid.tileCount());
+        this.tooClose = Bits.create(grid.tileCount());
+        CityRules.markTooClose(world, tooClose);
+        this.tooCloseVersion = world.cityVersion();
         this.canMine = world.rules().job(Job.MINE) != null;
         this.canIrrigate = world.rules().job(Job.IRRIGATION) != null;
         CivDef civ = world.playerCiv(player);
@@ -115,7 +121,7 @@ public final class CitySites {
             if (world.unitExists(unit) && world.unitOwner(unit) == player
                     && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
                     && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                    && CityRules.canFound(world, player, world.unitGoal(unit)) == CityRules.FoundCity.OK) {
+                    && canFound(world.unitGoal(unit))) {
                 reserve(world.unitGoal(unit));
             }
         }
@@ -155,6 +161,16 @@ public final class CitySites {
         reserved++;
     }
 
+    /** Можно ли игроку основать город на клетке — по правилам, но без перебора городов на каждую клетку. */
+    private boolean canFound(int tile) {
+        if (tooCloseVersion != world.cityVersion()) {
+            // За ход игрока город мог появиться или пропасть.
+            CityRules.markTooClose(world, tooClose);
+            tooCloseVersion = world.cityVersion();
+        }
+        return CityRules.canFound(world, player, tile, tooClose) == CityRules.FoundCity.OK;
+    }
+
     private void share(int center) {
         int count = CityRules.workArea(world, center, area);
         for (int i = 0; i < count; i++) {
@@ -175,7 +191,7 @@ public final class CitySites {
      * @return оценка — чем больше, тем лучше — или {@link #NO_SITE}, если город здесь основать нельзя
      */
     public int score(int tile) {
-        if (CityRules.canFound(world, player, tile) != CityRules.FoundCity.OK) {
+        if (!canFound(tile)) {
             return NO_SITE;
         }
         int minDistance = world.rules().minCityDistance();

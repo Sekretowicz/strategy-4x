@@ -11,7 +11,7 @@ import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
 /**
- * Работы рабочих по правилам Civ3: дорога, шахта, орошение, крепость. У работы есть объём в «базовых ходах
+ * Работы рабочих по правилам Civ3: дорога, железная дорога, шахта, орошение, крепость. У работы есть объём в «базовых ходах
  * рабочего», умноженный на цену входа на клетку; рабочий, занятый работой, в конце каждого хода
  * вкладывает в неё свою норму, несколько рабочих на клетке складываются. Когда объём набран, на
  * клетке остаётся улучшение, а рабочие свободны; лишний вклад пропадает.
@@ -19,7 +19,10 @@ import dev.game4x.core.world.WorldMap;
  * <p>Улучшение прибавляет клетке урожай: орошение — еду, шахта — щиты, дорога — торговлю; сколько
  * именно, записано у верхнего слоя рельефа, и ноль значит «здесь так нельзя». Шахта и орошение
  * на одной клетке не уживаются: новое заменяет старое. Крепость урожая не даёт — она прибавляет
- * защиту ({@link CombatRules}) и ставится на любой суше. Что у работы своего (метка, урожай, поле
+ * защиту ({@link CombatRules}) и ставится на любой суше. Железная дорога кладётся только поверх дороги
+ * и требует ресурсов (в Civ3 — железа и угля), дошедших хотя бы до одного города владельца; шаг по ней
+ * ничего не стоит ({@link UnitRules#stepCost}), шахте и орошению на той же клетке она прибавляет урожай.
+ * Под городом владельца, до которого эти ресурсы дошли, она появляется сама. Что у работы своего (метка, урожай, поле
  * записи улучшений клетки — улучшения одного поля вытесняют друг друга), записано в {@link Job}.
  */
 public final class WorkRules {
@@ -32,6 +35,7 @@ public final class WorkRules {
     public static final String TAG_IRRIGATION = "work_irrigation";
     public static final String TAG_FORTRESS = "work_fortress";
     public static final String TAG_COLONY = "work_colony";
+    public static final String TAG_RAILROAD = "work_railroad";
 
     /** Почему юнит не может взяться за работу; {@link #OK} — может. */
     public enum Work {
@@ -49,7 +53,11 @@ public final class WorkRules {
         /** Это улучшение на клетке уже есть. */
         DONE,
         /** Орошать не от чего: рядом нет ни реки, ни озера, ни орошённой клетки. */
-        NO_WATER
+        NO_WATER,
+        /** Ни до одного города владельца не дошли ресурсы, нужные работе. */
+        NO_RESOURCE,
+        /** Железную дорогу кладут поверх дороги, а её здесь нет. */
+        NO_ROAD
     }
 
     private WorkRules() {
@@ -104,7 +112,30 @@ public final class WorkRules {
         if (tech != World.NONE && !world.knows(world.unitOwner(unit), tech)) {
             return Work.NO_TECH;
         }
-        return Work.OK;
+        return supplied(world, world.unitOwner(unit), job) ? Work.OK : Work.NO_RESOURCE;
+    }
+
+    /** Дошли ли ресурсы, нужные работе, все разом хотя бы до одного города игрока. */
+    public static boolean supplied(World world, int player, Job job) {
+        int[] needed = world.jobResources(job);
+        if (needed.length == 0) {
+            return true;
+        }
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && supplied(world, city, needed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean supplied(World world, int city, int[] needed) {
+        for (int resource : needed) {
+            if (!TradeRules.has(world, city, resource)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Может ли юнит прямо сейчас взяться за работу на клетке, где стоит. */
@@ -122,6 +153,9 @@ public final class WorkRules {
         }
         if (job == Job.IRRIGATION && !hasWaterSource(world, tile)) {
             return Work.NO_WATER;
+        }
+        if (job == Job.RAILROAD && !has(world, tile, Job.ROAD)) {
+            return Work.NO_ROAD;
         }
         if (world.unitMoves(unit) <= 0) {
             return Work.NO_MOVES;
@@ -227,8 +261,22 @@ public final class WorkRules {
         return Work.OK;
     }
 
-    /** Конец хода: занятые рабочие вкладывают свою норму; законченные работы оставляют улучшения. */
+    /**
+     * Конец хода: занятые рабочие вкладывают свою норму; законченные работы оставляют улучшения. Под
+     * городами, чей владелец уже умеет класть железную дорогу и чьи ресурсы для неё дошли до города,
+     * дорога становится железной сама.
+     */
     public static void endTurn(World world) {
+        JobDef rail = world.rules().job(Job.RAILROAD);
+        int railTech = rail == null ? World.NONE : world.techIndex(rail.requiresTech());
+        for (int city = 0; rail != null && city < world.cityCount(); city++) {
+            int tile = world.cityTile(city);
+            if (!has(world, tile, Job.RAILROAD)
+                    && (railTech == World.NONE || world.knows(world.cityOwner(city), railTech))
+                    && supplied(world, city, world.jobResources(Job.RAILROAD))) {
+                world.setTileImprovements(tile, Job.RAILROAD.addTo(world.tileImprovements(tile)));
+            }
+        }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitJob(unit) == 0) {
                 continue;

@@ -30,6 +30,13 @@ public record UnitDef(
         Set<String> civs,
         int capacity
 ) {
+    /** Метка короля: в режимах цареубийства держава, потерявшая королей, выбывает. */
+    public static final String TAG_KING = "king";
+    /** Корабль: ходит по воде. */
+    public static final String TAG_SEA = "sea";
+    /** Летающий: рельеф ему не важен. */
+    public static final String TAG_AIR = "air";
+
     /** Юнит, который никого не перевозит. */
     public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
                    List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,

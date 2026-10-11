@@ -52,7 +52,7 @@ public final class WorkerPlanner {
     }
 
     /** Работы, которые ИИ делает ради урожая, дорог и ресурсов; крепости — дело военного ИИ. */
-    private static final Job[] JOBS = {Job.IRRIGATION, Job.MINE, Job.ROAD, Job.COLONY};
+    private static final Job[] JOBS = {Job.IRRIGATION, Job.MINE, Job.ROAD, Job.COLONY, Job.RAILROAD};
 
     private final World world;
     private final int player;
@@ -271,13 +271,17 @@ public final class WorkerPlanner {
         int owner = world.tileOwner(tile);
         if (job == Job.COLONY) {
             // Колония — на ничьём ресурсе, какого у игрока нет, не слишком далеко от своих городов.
+            // Ближайший город ищется перебором городов, поэтому спрашивается последним: клеток с нужным ресурсом мало.
+            if (!missing(tile) || !WorkRules.suits(world, tile, job) || WorkRules.has(world, tile, job)) {
+                return false;
+            }
             int city = nearestCity(tile);
-            return WorkRules.suits(world, tile, job) && !WorkRules.has(world, tile, job) && missing(tile)
-                    && city != World.NONE && grid.distance(tile, world.cityTile(city)) <= weights.colonyRange();
+            return city != World.NONE && grid.distance(tile, world.cityTile(city)) <= weights.colonyRange();
         }
         return (owner == player || owner == World.NONE && Bits.get(wantsRoad, tile))
                 && WorkRules.suits(world, tile, job) && !WorkRules.has(world, tile, job)
-                && (job != Job.IRRIGATION || WorkRules.hasWaterSource(world, tile));
+                && (job != Job.IRRIGATION || WorkRules.hasWaterSource(world, tile))
+                && (job != Job.RAILROAD || WorkRules.has(world, tile, Job.ROAD));
     }
 
     /**

@@ -12,8 +12,11 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
+
+import java.util.Arrays;
 
 /**
  * Правила городов: где можно основать город, какую территорию он получает, какие клетки
@@ -99,6 +102,16 @@ public final class CityRules {
 
     /** Можно ли игроку основать город на клетке. */
     public static FoundCity canFound(World world, int player, int tile) {
+        return canFound(world, player, tile, null);
+    }
+
+    /**
+     * То же, что {@link #canFound(World, int, int)}, для того, кто спрашивает о многих клетках разом:
+     * близость к городам берётся из заранее отмеченных клеток, а не перебором городов на каждую клетку.
+     *
+     * @param tooClose клетки, отмеченные {@link #markTooClose} для этого же мира
+     */
+    public static FoundCity canFound(World world, int player, int tile, long[] tooClose) {
         WorldMap map = world.map();
         GridTopology grid = map.grid();
         if (player < 0 || player >= world.playerCount()) {
@@ -113,10 +126,16 @@ public final class CityRules {
         if (world.cityAt(tile) != World.NONE) {
             return FoundCity.OCCUPIED;
         }
-        int minDistance = world.rules().minCityDistance();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (grid.distance(tile, world.cityTile(city)) < minDistance) {
+        if (tooClose != null) {
+            if (Bits.get(tooClose, tile)) {
                 return FoundCity.TOO_CLOSE;
+            }
+        } else {
+            int minDistance = world.rules().minCityDistance();
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (grid.distance(tile, world.cityTile(city)) < minDistance) {
+                    return FoundCity.TOO_CLOSE;
+                }
             }
         }
         int owner = world.tileOwner(tile);
@@ -124,6 +143,31 @@ public final class CityRules {
             return FoundCity.FOREIGN_TERRITORY;
         }
         return FoundCity.OK;
+    }
+
+    /**
+     * Отмечает в {@code out} клетки, где новый город встал бы слишком близко к уже стоящему
+     * ({@code GameRules.minCityDistance}). Действует, пока в мире не появился или не пропал город.
+     *
+     * @param out биты по номеру клетки; прежние отметки стираются
+     */
+    public static void markTooClose(World world, long[] out) {
+        GridTopology grid = world.map().grid();
+        Arrays.fill(out, 0L);
+        int minDistance = world.rules().minCityDistance();
+        if (minDistance <= 0) {
+            return;
+        }
+        int[] around = new int[(2 * minDistance - 1) * (2 * minDistance - 1)];
+        for (int city = 0; city < world.cityCount(); city++) {
+            int center = world.cityTile(city);
+            int count = grid.area(center, minDistance - 1, around);
+            for (int i = 0; i < count; i++) {
+                if (grid.distance(around[i], center) < minDistance) {
+                    Bits.set(out, around[i]);
+                }
+            }
+        }
     }
 
     /**
@@ -563,6 +607,7 @@ public final class CityRules {
      */
     public static void capture(World world, int city, int newOwner) {
         int oldOwner = world.cityOwner(city);
+        int population = world.cityPopulation(city);
         boolean wasCapital = world.isCapital(city);
         // Культура — своя у каждого владельца: прежний уносит память о своей, новый начинает с того, что
         // накопил здесь сам, когда владел городом раньше (никогда не владел — с нуля). Границы, как и при
@@ -586,6 +631,30 @@ public final class CityRules {
         assignWorkers(world, city);
         for (int other = 0; wasCapital && other < world.cityCount(); other++) {
             if (world.cityOwner(other) == oldOwner) {
+                BuildingRules.makeCapital(world, other);
+                break;
+            }
+        }
+        // Последним: потерявший город может выбыть, и тогда номера городов меняются.
+        VictoryRules.cityTaken(world, oldOwner, newOwner, population);
+    }
+
+    /**
+     * Город стирается с карты: его клетки становятся ничьими, и соседние города забирают те из них, что
+     * лежат в их границах. Юниты на клетке остаются, дорога под городом тоже. Номер снесённого города
+     * достаётся последнему городу мира.
+     */
+    public static void raze(World world, int city) {
+        int owner = world.cityOwner(city);
+        boolean wasCapital = world.isCapital(city);
+        world.removeCity(city);
+        for (int other = 0; other < world.cityCount(); other++) {
+            for (int radius = 1, reach = borderRadius(world, other); radius <= reach; radius++) {
+                claimBorders(world, other, radius);
+            }
+        }
+        for (int other = 0; wasCapital && other < world.cityCount(); other++) {
+            if (world.cityOwner(other) == owner) {
                 BuildingRules.makeCapital(world, other);
                 break;
             }
@@ -790,6 +859,7 @@ public final class CityRules {
         }
         if (allowed) {
             BuildingRules.complete(world, city, construction);
+            VictoryRules.wonderBuilt(world, world.cityOwner(city), construction);
             stock -= cost;
         }
         world.setCityBuild(city, defaultProduction(world, city));
@@ -1006,7 +1076,8 @@ public final class CityRules {
         WorldMap map = world.map();
         ResourceDef resource = map.resourceAt(tile);
         return yieldTerrain(map, tile).food() + (resource == null ? 0 : resource.food())
-                + (Job.IRRIGATION.in(improvements) ? WorkRules.bonus(world, tile, Job.IRRIGATION) : 0);
+                + (Job.IRRIGATION.in(improvements) ? WorkRules.bonus(world, tile, Job.IRRIGATION)
+                + (Job.RAILROAD.in(improvements) ? world.rules().railroadBonus() : 0) : 0);
     }
 
     /** Щиты клетки за ход. Под городом рельеф не важен, но ресурс и размер города прибавляют. */
@@ -1024,7 +1095,8 @@ public final class CityRules {
             return world.rules().cityCenterShields() + sizeLevel(world, city) + bonus;
         }
         return yieldTerrain(map, tile).shields() + bonus
-                + (Job.MINE.in(improvements) ? WorkRules.bonus(world, tile, Job.MINE) : 0);
+                + (Job.MINE.in(improvements) ? WorkRules.bonus(world, tile, Job.MINE)
+                + (Job.RAILROAD.in(improvements) ? world.rules().railroadBonus() : 0) : 0);
     }
 
     /** Торговля клетки за ход. Река прибавляет; под столицей — не меньше столичной. */

@@ -197,7 +197,7 @@ final class Civ3UnitRenderer implements Disposable {
             // Рабочий за работой машет инструментом; остальные стоят, выбранный — переминается.
             Job job = map.unitJob(unit);
             Civ3UnitSprites.Clip working = job == null || clip == null ? null : sprites.clip(id, switch (job) {
-                case ROAD -> Civ3UnitArt.ROAD;
+                case ROAD, RAILROAD -> Civ3UnitArt.ROAD;
                 case MINE -> Civ3UnitArt.MINE;
                 case IRRIGATION -> Civ3UnitArt.IRRIGATE;
                 case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;

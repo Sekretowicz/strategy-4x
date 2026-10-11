@@ -8,6 +8,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules.FoundCity;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -85,6 +86,26 @@ class CityRulesTest {
         // Отказ ничего не меняет.
         assertThat(CityRules.found(world, 0, at(21, 21), "Second")).isEqualTo(World.NONE);
         assertThat(world.cityCount()).isEqualTo(1);
+    }
+
+    @Test
+    void markedTooCloseTilesGiveTheSameVerdictAsCheckingEveryCity() {
+        ground[at(10, 10)] = COAST;
+        relief[at(14, 10)] = MOUNTAINS;
+        World world = world(RULES);
+        int version = world.cityVersion();
+        CityRules.found(world, 0, at(20, 20), "First");
+        CityRules.found(world, 1, at(1, 1), "Edge");
+        assertThat(world.cityVersion()).isNotEqualTo(version);
+        long[] tooClose = Bits.create(world.map().grid().tileCount());
+        CityRules.markTooClose(world, tooClose);
+
+        for (int player = 0; player < world.playerCount(); player++) {
+            for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
+                assertThat(CityRules.canFound(world, player, tile, tooClose))
+                        .isEqualTo(CityRules.canFound(world, player, tile));
+            }
+        }
     }
 
     @Test

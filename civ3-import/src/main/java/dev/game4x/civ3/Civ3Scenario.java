@@ -16,6 +16,7 @@ import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
@@ -221,6 +222,13 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
             if ((type.u8(172) & 0x01) != 0) {
                 tags.add(WorkRules.TAG_COLONY);
+            }
+            if ((type.u8(172) & 0x08) != 0) {
+                tags.add(WorkRules.TAG_RAILROAD);
+            }
+            // Король — бит 29 умений типа: в режимах цареубийства его гибель выбивает державу из партии.
+            if ((type.u8(135) & 0x20) != 0) {
+                tags.add(UnitDef.TAG_KING);
             }
             // «Влиться в город» — пятый бит следующего байта тех же приказов рабочих.
             if ((type.u8(173) & 0x10) != 0) {
@@ -611,18 +619,29 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         // Работы рабочих: объём в базовых ходах и нужная технология; работу узнаём по её приказу.
         String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
+        String[] resourceIds = ids(biq.section("GOOD"), 0, 24, "resource_");
         List<JobDef> jobs = new ArrayList<>();
         for (BiqFile.Record work : biq.section("TFRM")) {
             Job job = switch (work.string(80, 32).trim()) {
                 case "Build Road" -> Job.ROAD;
+                case "Build Railroad" -> Job.RAILROAD;
                 case "Build Mine" -> Job.MINE;
                 case "Irrigate" -> Job.IRRIGATION;
                 case "Build Fortress" -> Job.FORTRESS;
                 default -> null;
             };
             int tech = work.int32(68);
+            // Два ресурса, без которых работу не начать (железной дороге — железо и уголь); -1 — не нужен.
+            List<String> needs = new ArrayList<>();
+            for (int offset = 72; offset <= 76; offset += 4) {
+                int resource = work.int32(offset);
+                if (resource >= 0 && resource < resourceIds.length) {
+                    needs.add(resourceIds[resource]);
+                }
+            }
             if (job != null) {
-                jobs.add(new JobDef(job, work.int32(64), tech >= 0 && tech < techIds.length ? techIds[tech] : null));
+                jobs.add(new JobDef(job, work.int32(64), tech >= 0 && tech < techIds.length ? techIds[tech] : null,
+                        needs));
             }
         }
         // Колонии среди работ в файле нет: в оригинале рабочий ставит её сразу, технология не нужна.
@@ -637,7 +656,60 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
-                .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY);
+                .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY)
+                .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq));
+    }
+
+    /** Железная дорога прибавляет единицу еды орошению и единицу щитов шахте: в файле этого нет, зашито в игру. */
+    private static final int RAILROAD_BONUS = 1;
+
+    /** Флаги условий победы и правил в GAME по номеру бита; остальные биты {@code core} пока не понимает. */
+    private static final VictoryParams.Mode[] VICTORY_FLAGS = new VictoryParams.Mode[14];
+
+    static {
+        VICTORY_FLAGS[0] = VictoryParams.Mode.DOMINATION;
+        VICTORY_FLAGS[3] = VictoryParams.Mode.CONQUEST;
+        VICTORY_FLAGS[4] = VictoryParams.Mode.CULTURE;
+        VICTORY_FLAGS[10] = VictoryParams.Mode.ELIMINATION;
+        VICTORY_FLAGS[11] = VictoryParams.Mode.REGICIDE;
+        VICTORY_FLAGS[12] = VictoryParams.Mode.MASS_REGICIDE;
+        VICTORY_FLAGS[13] = VictoryParams.Mode.VICTORY_POINTS;
+    }
+
+    /**
+     * Условия победы из секции GAME. После списка играбельных цивилизаций — флаги условий (бит 0 —
+     * господство, 1 — космос, 2 — дипломатия, 3 — завоевание, 4 — культура, 10 — выбывание, 11 и 12 —
+     * цареубийство и массовое, 13 — очки победы, 14 — «захват принцессы», 16 — победа чудесами, 17 —
+     * «реликвии»), одиннадцатым числом после них — предел ходов. За списком союзов — пределы и цены
+     * очков победы: предел очков, число городов для выбывания, культура города и державы, доли суши и
+     * населения для господства, очки за чудо, юнита, технологию, город и точку победы. После таблицы
+     * войн союзов — признак коалиционной победы. Космос, дипломатия, победа чудесами, принцессы и
+     * реликвии не читаются: в {@code core} их нет.
+     */
+    public static VictoryParams victory(BiqFile biq) {
+        if (biq.section("GAME").isEmpty()) {
+            return VictoryParams.NONE;
+        }
+        BiqFile.Record game = biq.section("GAME").get(0);
+        int flags = game.int32(12 + 4 * game.int32(8));
+        int modes = 0;
+        for (int bit = 0; bit < VICTORY_FLAGS.length; bit++) {
+            if (VICTORY_FLAGS[bit] != null && (flags >>> bit & 1) != 0) {
+                modes |= VICTORY_FLAGS[bit].bit();
+            }
+        }
+        int turnLimit = game.int32(12 + 4 * game.int32(8) + 4 * 11);
+        int limits = gameAlliances(game) + 4 * game.int32(8);
+        boolean coalition = game.int32(limits + 53 + 256 * ALLIANCES + 4 * ALLIANCES * ALLIANCES) == 1;
+        return new VictoryParams(modes, Math.max(0, turnLimit), Math.max(0, game.int32(limits)),
+                Math.max(0, game.int32(limits + 4)), Math.max(0, game.int32(limits + 8)),
+                Math.max(0, game.int32(limits + 12)), percent(game.int32(limits + 16)),
+                percent(game.int32(limits + 20)), game.int32(limits + 24), game.int32(limits + 28),
+                game.int32(limits + 32), game.int32(limits + 36), game.int32(limits + 40), coalition);
+    }
+
+    private static int percent(int value) {
+        return Math.max(0, Math.min(100, value));
     }
 
     /**
@@ -851,6 +923,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             world.setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
         }
         lockAlliances(biq, world, playerCiv);
+        improveTiles(biq, world);
         for (int i = 0; i < cities.size(); i++) {
             BiqFile.Record city = cities.get(i);
             int tail = 34 + 4 * city.int32(30);
@@ -885,6 +958,38 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         return world;
     }
+
+    /**
+     * Улучшения клеток и точки победы сценария. Улучшения — биты числа с 29-го байта записи клетки:
+     * 1 — дорога, 2 — железная дорога, 4 — шахта, 8 — орошение, 16 — крепость; хижины, загрязнение,
+     * лагеря, баррикады, аэродромы и радары не читаются — в {@code core} их нет. Точка победы — ноль
+     * в коротком числе с 23-го байта (у остальных клеток там -1).
+     */
+    private static void improveTiles(BiqFile biq, World world) {
+        List<BiqFile.Record> tiles = biq.section("TILE");
+        for (int tile = 0; tile < tiles.size(); tile++) {
+            BiqFile.Record record = tiles.get(tile);
+            if (world.map().isWater(tile)) {
+                continue;
+            }
+            int overlays = record.int32(29);
+            int improvements = 0;
+            for (int bit = 0; bit < TILE_OVERLAYS.length; bit++) {
+                if ((overlays >>> bit & 1) != 0) {
+                    improvements = TILE_OVERLAYS[bit].addTo(improvements);
+                }
+            }
+            if (improvements != 0) {
+                world.setTileImprovements(tile, improvements);
+            }
+            if (record.u8(23) == 0 && record.u8(24) == 0) {
+                world.addVictoryLocation(tile);
+            }
+        }
+    }
+
+    /** Улучшения клетки по номеру бита; дорога раньше железной, чтобы та её перекрыла. */
+    private static final Job[] TILE_OVERLAYS = {Job.ROAD, Job.RAILROAD, Job.MINE, Job.IRRIGATION, Job.FORTRESS};
 
     /** Союзов в сценарии пять, нулевой — «ни в каком». */
     private static final int ALLIANCES = 5;

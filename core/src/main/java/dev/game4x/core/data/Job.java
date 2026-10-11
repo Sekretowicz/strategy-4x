@@ -8,7 +8,7 @@ package dev.game4x.core.data;
  * (шахта и орошение), улучшения разных полей уживаются (дорога, шахта и крепость на одной клетке).
  *
  * <pre>
- * биты  0–1   транспорт: 0 нет, 1 дорога, 2 и 3 — в запасе (железная дорога)
+ * биты  0–1   транспорт: 0 нет, 1 дорога, 2 железная дорога, 3 — в запасе
  * биты  2–6   поле: 1 шахта, 2 орошение, до 31
  * биты  7–11  сооружение: 1 крепость, 2 колония, до 31
  * биты 12–15  свободны (порча клетки: загрязнение, воронки)
@@ -29,7 +29,12 @@ public enum Job {
      * Колония: ставится на ресурс вне чьих-либо границ и отдаёт его в торговую сеть владельца;
      * рабочий уходит в неё. Чья колония, хранит мир ({@code World.colonyAt}).
      */
-    COLONY("work_colony", Yield.NONE, Layer.STRUCTURE, 2);
+    COLONY("work_colony", Yield.NONE, Layer.STRUCTURE, 2),
+    /**
+     * Железная дорога: кладётся поверх дороги и считается за неё. Шаг по ней ничего не стоит, шахте и
+     * орошению на той же клетке она прибавляет урожай ({@code GameRules.railroadBonus}).
+     */
+    RAILROAD("work_railroad", Yield.NONE, Layer.TRANSPORT, 2);
 
     /** Какой урожай клетки улучшение прибавляет; сколько — записано у рельефа. */
     public enum Yield {
@@ -133,12 +138,15 @@ public enum Job {
 
     /**
      * Запись улучшений клетки после разорения: пропадает одно улучшение — из старшего непустого поля,
-     * то есть сначала сооружение, потом возделанное поле, последней дорога.
+     * то есть сначала сооружение, потом возделанное поле, последней дорога. В поле с уровнями пропадает
+     * один уровень: от железной дороги остаётся дорога.
      */
     public static int pillaged(int improvements) {
         for (int i = Layer.VALUES.length - 1; i >= 0; i--) {
-            if (Layer.VALUES[i].of(improvements) != 0) {
-                return Layer.VALUES[i].clear(improvements);
+            Layer layer = Layer.VALUES[i];
+            int found = layer.of(improvements);
+            if (found != 0) {
+                return layer.clear(improvements) | (layer.levels ? found - 1 << layer.shift : 0);
             }
         }
         return improvements;

@@ -378,6 +378,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'D' -> openGovernor(openCity);
                 case 'S' -> hurryProduction(openCity);
                 case '7' -> showUnhappiness(openCity);
+                case '9' -> showVictoryStatus();
                 case 'K' -> fightCorruption(openCity);
                 case 'F' -> fundCity(openCity);
                 case 'T' -> popups.nextTab();
@@ -1550,6 +1551,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             handleAdvisorInput();
             return;
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) {
+            showVictoryStatus();
+            return;
+        }
         for (int advisor = 0; advisor < 6; advisor++) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.F1 + advisor)) {
                 openAdvisor(advisor);
@@ -1614,7 +1619,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             if (shift) {
-                panel.showNote("Railroads are not in the game yet");
+                runCommand(ctrl ? Civ3Hud.COMMAND_RAILROAD_TO : Civ3Hud.COMMAND_RAILROAD);
             } else {
                 runCommand(ctrl ? Civ3Hud.COMMAND_ROAD_TO : Civ3Hud.COMMAND_ROAD);
             }
@@ -1896,7 +1901,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Путь пересчитается, как только курсор окажется над клеткой.
         hovered = null;
         path = new int[0];
-        panel.showNote((kind == TARGET_GOTO ? "Go to" : "Build road to") + ": click the destination, Esc cancels");
+        panel.showNote((kind == TARGET_GOTO ? "Go to" : job == Job.RAILROAD ? "Build railroad to" : "Build road to")
+                + ": click the destination, Esc cancels");
     }
 
     /**
@@ -2069,7 +2075,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         int unit = selectedUnit;
         // Повторное нажатие команды, которая ждёт цель на карте, отменяет её.
         boolean again = command == Civ3Hud.COMMAND_GOTO && targeting == TARGET_GOTO
-                || command == Civ3Hud.COMMAND_ROAD_TO && targeting == TARGET_ROUTE;
+                || command == Civ3Hud.COMMAND_ROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.ROAD
+                || command == Civ3Hud.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD;
         if (again) {
             cancelTargeting();
             return;
@@ -2087,6 +2094,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
             case Civ3Hud.COMMAND_GOTO -> beginTargeting(TARGET_GOTO, null);
             case Civ3Hud.COMMAND_ROAD_TO -> beginTargeting(TARGET_ROUTE, Job.ROAD);
+            case Civ3Hud.COMMAND_RAILROAD -> startJob(Job.RAILROAD);
+            case Civ3Hud.COMMAND_RAILROAD_TO -> beginTargeting(TARGET_ROUTE, Job.RAILROAD);
             case Civ3Hud.COMMAND_FORTIFY -> {
                 UnitRules.fortify(world, unit);
                 sounds.play(unitSprites.sound(type, Civ3UnitArt.FORTIFY));
@@ -2164,6 +2173,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 | (canWork(unit, Job.IRRIGATION) ? Civ3Hud.CAN_IRRIGATE : 0)
                 | (canWork(unit, Job.FORTRESS) ? Civ3Hud.CAN_FORTRESS : 0)
                 | (WorkRules.able(world, unit, Job.ROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_ROAD_TO : 0)
+                | (canWork(unit, Job.RAILROAD) ? Civ3Hud.CAN_RAILROAD : 0)
+                | (WorkRules.able(world, unit, Job.RAILROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_RAILROAD_TO : 0)
                 | (UnitRules.canPillage(world, unit) == UnitRules.Pillage.OK ? Civ3Hud.CAN_PILLAGE : 0)
                 | (UnitRules.canJoinCity(world, unit) == UnitRules.Join.OK ? Civ3Hud.CAN_JOIN_CITY : 0)
                 | (moves ? Civ3Hud.CAN_SKIP : 0)
@@ -2204,6 +2215,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case TERRAIN -> "That cannot be built on this terrain";
             case DONE -> "It is already here";
             case NO_WATER -> "No water nearby: irrigation needs a river, a lake or an irrigated tile next to it";
+            case NO_RESOURCE -> "None of our cities has the resources this needs";
+            case NO_ROAD -> "A railroad needs a road under it";
             default -> "Nothing to do";
         };
     }
@@ -2211,7 +2224,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Ролик и звук юнита за работой. */
     private static String jobArt(Job job) {
         return switch (job) {
-            case ROAD -> Civ3UnitArt.ROAD;
+            case ROAD, RAILROAD -> Civ3UnitArt.ROAD;
             case MINE -> Civ3UnitArt.MINE;
             case IRRIGATION -> Civ3UnitArt.IRRIGATE;
             case FORTRESS, COLONY -> Civ3UnitArt.FORTRESS;
@@ -2225,6 +2238,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case IRRIGATION -> "Irrigating";
             case FORTRESS -> "Building a fortress";
             case COLONY -> "Founding a colony";
+            case RAILROAD -> "Building a railroad";
         };
     }
 
@@ -2236,7 +2250,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case FORTIFY -> "Fortified (+" + world.rules().fortifyDefensePercent() + "% defence)";
             case SENTRY -> "On sentry";
             case GO_TO -> "Going to" + where;
-            case ROUTE -> "Building a road to" + where;
+            case ROUTE -> (world.unitOrderJob(unit) == Job.RAILROAD.stored() ? "Building a railroad to" : "Building a road to")
+                    + where;
             case RAID -> "Raiding";
             case ASSAULT -> "Attacking" + where;
             case FERRY -> "Ferrying troops to" + where;
@@ -2293,12 +2308,17 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        boolean points = map.victory().has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
+        if (points && world.playerCount() > 0 && lines.size() < 4) {
+            lines.add("Victory points: " + map.playerPoints(activePlayer) + "/" + map.victory().pointLimit());
+        }
         while (lines.size() < 4) {
             lines.add("");
         }
         lines.add(world.playerCount() == 0 ? "turn " + world.turn()
-                : map.playerName(activePlayer) + "  ·  turn " + world.turn() + "  ·  " + map.playerGold(activePlayer)
-                        + " gold (+" + map.playerIncome(activePlayer) + ")");
+                : map.playerName(activePlayer) + "  ·  turn " + world.turn()
+                        + (map.turnsLeft() >= 0 ? "/" + map.victory().turnLimit() : "") + "  ·  "
+                        + map.playerGold(activePlayer) + " gold (+" + map.playerIncome(activePlayer) + ")");
         return lines.toArray(new String[0]);
     }
 
@@ -2762,6 +2782,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         int researched = world.playerResearch(activePlayer);
+        long defeatedBefore = 0;
+        for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
+            defeatedBefore |= world.playerDefeated(player) ? 1L << player : 0;
+        }
+        boolean decided = world.winner() != World.NONE;
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
         for (int other = 0; other < world.cityCount(); other++) {
@@ -2834,6 +2859,97 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
             openResearchMenu();
         }
+        reportVictory(defeatedBefore, decided);
+    }
+
+    /** Как называется победа в текстах оригинала ({@code labels.txt}). */
+    private static String winName(dev.game4x.core.rules.VictoryRules.Win win) {
+        return switch (win) {
+            case DOMINATION -> "a Domination Victory";
+            case CONQUEST -> "a Conquest Victory";
+            case CULTURE -> "a Cultural Victory";
+            case POINTS -> "a Victory Point Victory";
+            case TIME, NONE -> "victory";
+        };
+    }
+
+    /**
+     * Что случилось с победой за ход: кто выбыл и не кончилась ли партия. Окна — по текстам оригинала
+     * ({@code #CIV_DESTROYED_BY_PLAYER}, {@code #END_GAME_WIN}, {@code #END_GAME_WIN2}); после победы
+     * игру можно продолжать, как в оригинале, — судить её ядро больше не будет.
+     *
+     * @param defeatedBefore кто выбыл ещё до этого хода: бит на игрока
+     * @param decided        была ли партия выиграна до этого хода
+     */
+    private void reportVictory(long defeatedBefore, boolean decided) {
+        for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
+            if (world.playerDefeated(player) && (defeatedBefore >>> player & 1) == 0) {
+                popups.show(player == activePlayer
+                        ? Popup.text("Our civilization has been destroyed.").title("We are disgraced!")
+                        : Popup.text("The " + map.playerName(player) + " have been destroyed.")
+                                .advisor(Popup.MILITARY, Popup.HAPPY));
+            }
+        }
+        if (decided || world.winner() == World.NONE) {
+            return;
+        }
+        dev.game4x.core.rules.VictoryRules.Win win = map.win();
+        boolean timeUp = win == dev.game4x.core.rules.VictoryRules.Win.TIME;
+        String who = map.playerName(world.winner());
+        if (map.playerWon(activePlayer)) {
+            popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.playerName(activePlayer) + "!"
+                    : "Congratulations " + map.playerName(activePlayer) + "!  You have achieved " + winName(win) + ".")
+                    .title(timeUp ? "Congratulations!" : "You Win!!"));
+        } else {
+            popups.show(Popup.text(timeUp ? "Time has run out. " + who + " is the victor."
+                    : who + " has achieved " + winName(win) + ".").title("We are disgraced!"));
+        }
+    }
+
+    /**
+     * Окно «Victory Status» (F8, как в оригинале): какие условия победы включены, сколько осталось до
+     * каждого и как идут дела у всех, кто ещё в партии. Экрана оригинала с его раскладкой нет — это
+     * обычное всплывающее окно.
+     */
+    private void showVictoryStatus() {
+        dev.game4x.core.data.VictoryParams victory = map.victory();
+        List<String> lines = new ArrayList<>();
+        if (!victory.enabled()) {
+            lines.add("This game has no victory conditions.");
+        }
+        for (dev.game4x.core.data.VictoryParams.Mode mode : dev.game4x.core.data.VictoryParams.Mode.values()) {
+            if (!victory.has(mode)) {
+                continue;
+            }
+            lines.add(switch (mode) {
+                case DOMINATION -> "Domination: " + victory.dominationLandPercent() + "% of world area, "
+                        + victory.dominationPopulationPercent() + "% of world population";
+                case CONQUEST -> "Conquest: eliminate all rivals";
+                case CULTURE -> "Cultural: one city " + victory.cityCulture() + ", entire civilization "
+                        + victory.civCulture();
+                case VICTORY_POINTS -> "Victory Points: limit " + victory.pointLimit() + ", "
+                        + map.victoryLocationCount() + " victory locations";
+                case ELIMINATION -> "Elimination: lose cities: " + victory.citiesLost();
+                case REGICIDE -> "Regicide: lose kings: 1";
+                case MASS_REGICIDE -> "Regicide: lose kings: all";
+            });
+        }
+        if (map.turnsLeft() >= 0) {
+            lines.add("Turns in game: " + victory.turnLimit() + ", turns left: " + map.turnsLeft());
+        }
+        if (victory.coalition()) {
+            lines.add("Coalition victory: locked allies win together");
+        }
+        lines.add("");
+        boolean points = victory.has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (map.playerInGame(player) || map.playerDefeated(player)) {
+                lines.add(map.playerName(player) + ": " + (map.playerDefeated(player) ? "destroyed"
+                        : map.playerWon(player) ? "victorious"
+                        : points ? map.playerPoints(player) + " victory points" : "score " + map.playerScore(player)));
+            }
+        }
+        popups.show(Popup.text(lines.toArray(new String[0])).title("Victory Status").width(460));
     }
 
     /** Строка о клетке под курсором: координаты, слои рельефа, урожай, ресурс, защита. */
