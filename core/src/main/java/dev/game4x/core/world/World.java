@@ -2209,11 +2209,11 @@ public final class World {
                     if (unitType[unit] == NONE) {
                         continue;
                     }
-                    hash = mix(hash, (long) unit << 32 | (unitType[unit] & 0xFFFF) << 16 | (unitOwner[unit] & 0xFF) << 8
+                    hash = mix(hash, (long) unit << 32 | (long) (unitType[unit] & 0xFFFF) << 16 | (unitOwner[unit] & 0xFF) << 8
                             | unitNation[unit] & 0xFF);
                     hash = mix(hash, (long) unitTile[unit] << 32 | (long) (unitHitPoints[unit] & 0xFFFF) << 16
                             | unitMoves[unit] & 0xFFFF);
-                    hash = mix(hash, (unitLevel[unit] & 0xFF) << 24 | (unitJob[unit] & 0xFF) << 16
+                    hash = mix(hash, (long) (unitLevel[unit] & 0xFF) << 24 | (unitJob[unit] & 0xFF) << 16
                             | (unitOrder[unit] & 0xFF) << 8 | unitOrderJob[unit] & 0xFF);
                     hash = mix(hash, (long) unitGoal[unit] << 32 | unitNext[unit] & 0xFFFFFFFFL);
                     hash = mix(hash, unitCarrier[unit]);

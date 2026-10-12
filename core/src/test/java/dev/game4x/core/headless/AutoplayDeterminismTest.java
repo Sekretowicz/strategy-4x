@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.fail;
  * Партия без окна на карте из генератора: два прогона с одним seed совпадают отпечатком мира на каждом ходу,
  * а инварианты мира ({@link WorldCheck}) держатся после каждого хода.
  *
- * <p>Длинный режим — не по умолчанию: {@code ./mvnw -pl core test -Dtest=AutoplayDeterminismTest
+ * <p>Длинный режим — не по умолчанию: {@code ./mvnw -pl core test -Dtest=AutoplayDeterminismTest#soak
  * -Ds4x.soak=200} гоняет столько seed (с {@code s4x.soakFrom}, по умолчанию 1) на картах трёх размеров по
  * {@code s4x.soakTurns} ходов (по умолчанию 300) и печатает итог каждой партии.
  */
