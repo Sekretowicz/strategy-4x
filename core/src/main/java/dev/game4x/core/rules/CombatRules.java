@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.combat.CombatCalculator;
 import dev.game4x.core.combat.CombatContext;
 import dev.game4x.core.data.CivDef;

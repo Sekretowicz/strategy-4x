@@ -12,7 +12,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.UnitRules;

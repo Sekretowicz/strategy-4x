@@ -1,6 +1,6 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.rules.DealRules.Kind;
+import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -46,5 +46,18 @@ class DiplomacySnapshotTest {
         assertThat(snapshot.dealCount()).isEqualTo(2);
         assertThat(MapSnapshot.of(world).dealCount()).isEqualTo(1);
         assertThat(MapSnapshot.of(world).brokeDeal(1, 0)).isTrue();
+    }
+
+    @Test
+    void snapshotShowsLockedRelations() {
+        World world = fixture.acquainted();
+        DiplomacyRules.lock(world, 0, 1, true);
+
+        MapSnapshot snapshot = MapSnapshot.of(world);
+
+        assertThat(snapshot.relationLocked(0, 1)).isTrue();
+        assertThat(snapshot.relationLocked(1, 0)).isTrue();
+        assertThat(snapshot.atWar(1, 0)).isTrue();
+        assertThat(snapshot.relationLocked(0, 2)).isFalse();
     }
 }

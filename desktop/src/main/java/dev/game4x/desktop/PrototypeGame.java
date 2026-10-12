@@ -167,6 +167,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3ImprovementRenderer improvements;
     private Civ3FogRenderer fog;
     private AdvisorScreen advisors;
+    /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
+    private LeaderArt leaderArt;
+    private DiplomacyScreen diplomacy;
     /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
     private PopupWindow popups;
     private Civ3Script script;
@@ -307,7 +310,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
         citizenHeads = new CitizenHeads(civ3);
-        advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
+        leaderArt = new LeaderArt(civ3);
+        advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads, leaderArt);
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
@@ -316,6 +320,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         animator.setScreen(tile -> scripted || onScreen(tile)
                 && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
         popups = new PopupWindow(civ3, panel.font(), sounds);
+        diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
+                dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())));
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         pathOverlay = new PathOverlay(civ3, iso);
@@ -345,6 +351,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
             civWords = loaded.civWords();
+            civPediaKeys = loaded.civPediaKeys();
+            civNumbers = loaded.civNumbers();
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors(), loaded.civCultures());
             lookAt(centerTile());
@@ -598,6 +606,50 @@ public final class PrototypeGame extends ApplicationAdapter {
                 advisors.setRival(Integer.getInteger("s4x.rival"));
             }
         }
+        // s4x.leaders=N+M у внешнего советника — выделить ещё и этих игроков; s4x.treaty=N+M — переключить
+        // показ этих видов соглашений (номера строк панели с нуля).
+        if ("foreign".equals(advisor)) {
+            // s4x.foreigntab=trades — закладка торговли.
+            if ("trades".equals(System.getProperty("s4x.foreigntab"))) {
+                advisors.foreign().setTab(ForeignAdvisor.TRADES);
+            }
+            for (String chosen : System.getProperty("s4x.leaders", "").split("\\+")) {
+                if (!chosen.isBlank()) {
+                    advisors.foreign().select(Integer.parseInt(chosen.trim()));
+                }
+            }
+            for (String treaty : System.getProperty("s4x.treaty", "").split("\\+")) {
+                if (!treaty.isBlank()) {
+                    advisors.foreign().toggle(Integer.parseInt(treaty.trim()));
+                }
+            }
+        }
+        // s4x.talk=N — переговоры с игроком N; s4x.table=on — сразу стол торга; s4x.offer=сторона:раздел+... —
+        // раскрыть разделы списков (сторона 0 — левый список, собеседника, 1 — правый, свой); s4x.dealitem=сторона:номер+... — положить на
+        // стол пункты по их номерам среди предлагаемого стороной; s4x.say=N+... — выбрать ответы по счёту сверху.
+        if (Integer.getInteger("s4x.talk") != null) {
+            openDiplomacy(Integer.getInteger("s4x.talk"));
+            if ("on".equals(System.getProperty("s4x.table"))) {
+                diplomacy.openTable();
+            }
+            for (String offer : System.getProperty("s4x.offer", "").split("\\+")) {
+                String[] parts = offer.trim().split(":");
+                if (parts.length == 2) {
+                    diplomacy.expand(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                }
+            }
+            for (String item : System.getProperty("s4x.dealitem", "").split("\\+")) {
+                String[] parts = item.trim().split(":");
+                if (parts.length == 2) {
+                    diplomacy.placeOffer(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                }
+            }
+            for (String answer : System.getProperty("s4x.say", "").split("\\+")) {
+                if (!answer.isBlank()) {
+                    diplomacy.choose(Integer.parseInt(answer.trim()));
+                }
+            }
+        }
         String popup = System.getProperty("s4x.popup");
         if (popup != null) {
             showSamplePopup(popup, System.getProperty("s4x.popupargs", "").split("\\|"));
@@ -627,6 +679,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             @Override
             public boolean scrolled(float amountX, float amountY) {
                 if (popups.isOpen()) {
+                    return true;
+                }
+                if (diplomacy.isOpen()) {
+                    diplomacy.scroll((int) Math.signum(amountY), Gdx.input.getX());
                     return true;
                 }
                 if (advisors.kind() != AdvisorScreen.NONE) {
@@ -1013,6 +1069,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     generatedMaps.techBuildings());
             unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
             civWords = generatedMaps.civWords();
+            civPediaKeys = generatedMaps.civPediaKeys();
+            civNumbers = generatedMaps.civNumbers();
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                     generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
             Gdx.graphics.setTitle("strategy-4x — generated map, seed " + panel.seed.value);
@@ -1126,6 +1184,21 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         citizenHeads.setPlayerCultures(cultures);
         citizenHeads.setPlayerColors(palettes);
+        String[] leaderKeys = new String[shown.playerCount()];
+        String[] leaderTitles = new String[shown.playerCount()];
+        int[] raceNumbers = new int[shown.playerCount()];
+        String[] peoples = new String[shown.playerCount()];
+        for (int player = 0; player < leaderKeys.length; player++) {
+            String[] words = shown.playerCiv(player) == null ? null : civWords.get(shown.playerCiv(player).id());
+            leaderKeys[player] = shown.playerCiv(player) == null ? null : civPediaKeys.get(shown.playerCiv(player).id());
+            leaderTitles[player] = words == null ? "" : words[1];
+            peoples[player] = words == null ? "" : words[0];
+            raceNumbers[player] = shown.playerCiv(player) == null ? 0
+                    : civNumbers.getOrDefault(shown.playerCiv(player).id(), 0);
+        }
+        leaderArt.setPlayers(leaderKeys, leaderTitles);
+        diplomacy.setPlayers(raceNumbers, peoples);
+        diplomacy.close();
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
@@ -1248,8 +1321,35 @@ public final class PrototypeGame extends ApplicationAdapter {
                 ResearchRules.setResearch(world, activePlayer, value);
                 refresh();
             }
+            case AdvisorScreen.ACT_TALK -> openDiplomacy(value);
             default -> {
             }
+        }
+    }
+
+    /** Начинает переговоры активного игрока с другим: экран поверх карты, советник закрывается. */
+    private void openDiplomacy(int other) {
+        if (!diplomacy.available() || other == activePlayer || other < 0 || other >= world.playerCount()) {
+            return;
+        }
+        sounds.ui(SoundPlayer.CLICK);
+        advisors.close();
+        openCity = World.NONE;
+        hud.closeMenu();
+        diplomacy.open(world, activePlayer, other);
+    }
+
+    /** Ввод при открытых переговорах: щелчки — по самому экрану, Esc — шаг назад. */
+    private void handleDiplomacyInput() {
+        hovered = null;
+        path = new int[0];
+        diplomacy.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            sounds.ui(SoundPlayer.CANCEL);
+            diplomacy.back();
+        } else if (leftJustDown) {
+            sounds.ui(SoundPlayer.CLICK);
+            diplomacy.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
         }
     }
 
@@ -1816,6 +1916,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
                     (float) (Math.sin(time * 6) + 1) / 2);
         }
+        if (diplomacy.isOpen()) {
+            // Переговоры идут поверх карты и панелей, как в оригинале.
+            diplomacy.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, PLAYER_COLORS,
+                    Gdx.input.getX(), Gdx.input.getY());
+        }
 
         finishFrame();
     }
@@ -1884,6 +1989,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                 // Отпущенная после сцен кнопка — конец протяжки, а не щелчок: меню клетки не откроется.
                 rightDragged = RIGHT_CLICK_SLACK;
             }
+            return;
+        }
+        if (diplomacy.isOpen()) {
+            handleDiplomacyInput();
             return;
         }
         if (advisors.kind() != AdvisorScreen.NONE) {
@@ -3300,6 +3409,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Слова цивилизаций для сообщений советников (народ, титул правителя) по id: знание клиента, из правил Civ3. */
     private Map<String, String[]> civWords = Map.of();
+    /** Ключ записи цивилопедии по id цивилизации: по нему находятся портреты правителя. */
+    private Map<String, String> civPediaKeys = Map.of();
+    /** Номер записи цивилизации в правилах по её id: блок её реплик в {@code Text/diplomacy.txt}. */
+    private Map<String, Integer> civNumbers = Map.of();
 
     private String civWord(int player, int index, String fallback) {
         dev.game4x.core.data.CivDef civ = player < world.playerCount() ? world.playerCiv(player) : null;
@@ -4024,6 +4137,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.dispose();
         fog.dispose();
         advisors.dispose();
+        diplomacy.dispose();
+        leaderArt.dispose();
         popups.dispose();
         citizenHeads.dispose();
         sounds.dispose();

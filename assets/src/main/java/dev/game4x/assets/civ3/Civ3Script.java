@@ -252,7 +252,7 @@ public final class Civ3Script {
     }
 
     /** Имя на диске и в коде расходится регистром. */
-    private static Optional<Path> child(Path directory, String name) {
+    static Optional<Path> child(Path directory, String name) {
         if (!Files.isDirectory(directory)) {
             return Optional.empty();
         }

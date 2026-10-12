@@ -26,7 +26,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BombardRules;
 import dev.game4x.core.rules.TransportRules;
@@ -76,13 +76,17 @@ import java.util.TreeSet;
  * @param buildingPediaKeys ключ записи цивилопедии по id постройки (например {@code BLDG_Granary})
  * @param civWords      слова для сообщений советников по id цивилизации: {@code {народ во множественном
  *                      числе («Romans»), титул правителя («Caesar»)}}
+ * @param civPediaKeys  ключ записи цивилопедии по id цивилизации (например {@code RACE_Americans}): по нему
+ *                      в {@code PediaIcons.txt} находятся портреты правителя
+ * @param civNumbers    номер записи RACE по id цивилизации: блок её реплик в {@code Text/diplomacy.txt}
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
                            Map<String, Integer> civCultures, Map<String, int[]> techPositions,
                            Map<String, String> techPediaKeys, Map<String, String> unitPediaKeys,
                            Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys,
-                           List<String> eraPediaKeys, Map<String, String[]> civWords) {
+                           List<String> eraPediaKeys, Map<String, String[]> civWords,
+                           Map<String, String> civPediaKeys, Map<String, Integer> civNumbers) {
 
     /** Бит умений типа юнита (поле 132 PRTO): возит только авиацию. */
     private static final int CARRIES_AIR = 1 << 8;
@@ -217,7 +221,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
-                Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq), civWords(biq));
+                Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq), civWords(biq), civPediaKeys(biq),
+                civNumbers(biq));
     }
 
     /**
@@ -627,6 +632,33 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     records.get(i).string(text + 32, 24).trim()});
         }
         return words;
+    }
+
+    /**
+     * Ключ записи цивилопедии каждой цивилизации ({@code RACE_Americans}): по нему клиент находит портреты
+     * её правителя в {@code PediaIcons.txt}. Знание о картинке, в {@code core} не попадает.
+     */
+    public static Map<String, String> civPediaKeys(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        Map<String, String> keys = new TreeMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            keys.put(ids[i], records.get(i).string(raceText(records.get(i)) + 56, 32).trim());
+        }
+        return keys;
+    }
+
+    /**
+     * Номер записи RACE каждой цивилизации: по нему клиент берёт её блок реплик в {@code Text/diplomacy.txt}.
+     */
+    public static Map<String, Integer> civNumbers(BiqFile biq) {
+        List<BiqFile.Record> records = biq.section("RACE");
+        String[] ids = ids(records, RACE_NAME, 40, "civ_", biq);
+        Map<String, Integer> numbers = new TreeMap<>();
+        for (int i = 0; i < ids.length; i++) {
+            numbers.put(ids[i], i);
+        }
+        return numbers;
     }
 
     /** id цивилизаций: как {@link #ids(List, int, int, String)}, но имя лежит по смещению от блока строк записи. */

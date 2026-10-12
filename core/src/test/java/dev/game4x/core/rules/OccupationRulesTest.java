@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.GovernmentDef;

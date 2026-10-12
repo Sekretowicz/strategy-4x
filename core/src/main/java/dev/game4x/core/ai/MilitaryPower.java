@@ -4,7 +4,7 @@ import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 

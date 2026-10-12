@@ -1,4 +1,4 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.grid.GridTopology;

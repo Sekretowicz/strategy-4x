@@ -65,6 +65,8 @@ final class AdvisorScreen implements Disposable {
     static final int ACT_UNIT = 4;
     /** Щелчок по строке «Government»: игрок хочет революции (или выбирает форму правления после неё). */
     static final int ACT_GOVERNMENT = 5;
+    /** Щелчок по правителю у внешнего советника: начать с ним переговоры. */
+    static final int ACT_TALK = 6;
 
     private static final int WIDTH = 1024;
     private static final int HEIGHT = 768;
@@ -270,6 +272,8 @@ final class AdvisorScreen implements Disposable {
     private final Optional<Texture> meter;
     private final Optional<Texture> arrow;
     private final CitizenHeads heads;
+    /** Страница внешнего советника: круг правителей и линии соглашений. */
+    private final ForeignAdvisor foreign;
     private final Optional<Texture>[] portraits;
     private final BitmapFont font;
     private final BitmapFont smallFont;
@@ -324,9 +328,11 @@ final class AdvisorScreen implements Disposable {
     private float scale = 1;
 
     @SuppressWarnings("unchecked")
-    AdvisorScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont, CitizenHeads heads) {
+    AdvisorScreen(Optional<Civ3Install> civ3, BitmapFont font, BitmapFont smallFont, CitizenHeads heads,
+                  LeaderArt leaders) {
         this.font = font;
         this.smallFont = smallFont;
+        foreign = new ForeignAdvisor(civ3, leaders, font, smallFont);
         String[] files = {"domestic", "trade", "military", "foreign", "culture"};
         backgrounds = new Optional[files.length];
         for (int i = 0; i < files.length; i++) {
@@ -461,6 +467,7 @@ final class AdvisorScreen implements Disposable {
     /** Открывает советника; научный встаёт на эпоху технологии, которую игрок изучает или может изучать. */
     void open(int advisor, MapSnapshot map, int player) {
         kind = advisor;
+        foreign.open(player);
         scroll = 0;
         cultureCity = cityInRow(map, player, 0);
         rivalMenu = false;
@@ -487,6 +494,11 @@ final class AdvisorScreen implements Disposable {
     /** Какой советник открыт или {@link #NONE}. */
     int kind() {
         return kind;
+    }
+
+    /** Страница внешнего советника: проверке по кадру — выделить игрока и переключить вид соглашений. */
+    ForeignAdvisor foreign() {
+        return foreign;
     }
 
     /** Военный советник: показывать обе армии по типам юнитов ({@code true}) или по городам. */
@@ -739,6 +751,14 @@ final class AdvisorScreen implements Disposable {
                 actionValue = city;
                 return ACT_CITY;
             }
+        } else if (kind == FOREIGN) {
+            boolean shift = Gdx.input.isKeyPressed(com.badlogic.gdx.Input.Keys.SHIFT_LEFT)
+                    || Gdx.input.isKeyPressed(com.badlogic.gdx.Input.Keys.SHIFT_RIGHT);
+            int other = foreign.click(map, player, fx, fy, shift);
+            if (other != MapSnapshot.NONE) {
+                actionValue = other;
+                return ACT_TALK;
+            }
         } else if (kind == CULTURE) {
             // Щелчок по имени города открывает сам город, по остальной строке — его страницу справа.
             int city = cultureCityAt(map, player, fx, fy);
@@ -814,7 +834,9 @@ final class AdvisorScreen implements Disposable {
             case DOMESTIC -> drawDomestic(batch, map, player, units, fx, fy);
             case TRADE -> drawTrade(batch, map, player);
             case MILITARY -> drawMilitary(batch, map, player, units, minimap);
-            case FOREIGN -> drawForeign(batch, map, player);
+            case FOREIGN -> {
+                // Страница рисуется после: её линии лежат под головами правителей.
+            }
             case CULTURE -> drawCulture(batch, map, player, minimap, fx, fy);
             default -> drawScience(batch, map, player, units, fx, fy);
         }
@@ -831,11 +853,6 @@ final class AdvisorScreen implements Disposable {
                     && cityInRow(map, player, row + scroll) != MapSnapshot.NONE) {
                 shapes.setColor(ROW_HOVER);
                 shapes.rect(sx(78), sy(ROW_Y + (row + 1) * ROW_H - 2), 892 * scale, (ROW_H - 2) * scale);
-            }
-        } else if (kind == FOREIGN) {
-            for (int other = 0; other < map.playerCount(); other++) {
-                shapes.setColor(playerColors[other % playerColors.length]);
-                shapes.rect(sx(96), sy(140 + other * 30 + 16), 16 * scale, 16 * scale);
             }
         } else if (kind == MILITARY) {
             drawArmyShapes(shapes, map, player, playerColors);
@@ -887,6 +904,9 @@ final class AdvisorScreen implements Disposable {
                         MENU_Y + row * MENU_ROW + 3, MENU_W - 16, Align.left, Color.BLACK);
             }
             batch.end();
+        }
+        if (kind == FOREIGN) {
+            foreign.draw(shapes, batch, originX, originY, scale, map, player, playerColors, fx, fy);
         }
     }
 
@@ -940,8 +960,8 @@ final class AdvisorScreen implements Disposable {
                         : "Compared to these guys, we have an average military.";
             }
             case FOREIGN -> {
-                mood = SAD;
-                remark = "We are at war with everyone we know.";
+                mood = foreign.worried(map, player) ? SAD : HAPPY;
+                remark = foreign.remark(map, player);
             }
             case CULTURE -> remark = cultureGain > 0 ? "Our culture grows by " + cultureGain + " every turn."
                     : culture == 0 ? "Our people have no culture to boast of yet. Build temples and libraries!"
@@ -1470,30 +1490,6 @@ final class AdvisorScreen implements Disposable {
         smallFont.setColor(Color.WHITE);
     }
 
-    private void drawForeign(SpriteBatch batch, MapSnapshot map, int player) {
-        text(font, batch, "Known civilizations", 96, 100, 600, Align.left, INK);
-        for (int other = 0; other < map.playerCount(); other++) {
-            int cities = 0;
-            int units = 0;
-            for (int city = 0; city < map.cityCount(); city++) {
-                cities += map.cityOwner(city) == other ? 1 : 0;
-            }
-            for (int unit = 0; unit < map.unitSlots(); unit++) {
-                units += map.unitExists(unit) && map.unitOwner(unit) == other ? 1 : 0;
-            }
-            float y = 140 + other * 30;
-            String leader = map.playerLeader(other);
-            text(font, batch, map.playerName(other) + (leader.isEmpty() ? "" : "  (" + leader + ")"), 124, y, 330, Align.left,
-                    other == player ? HOT_INK : INK);
-            text(smallFont, batch, cities + (cities == 1 ? " city" : " cities") + ",  " + units
-                            + (units == 1 ? " unit" : " units"), 470, y + 2, 220, Align.left, INK);
-            text(smallFont, batch, other == player ? "this is us" : "at war", 700, y + 2, 200, Align.left,
-                    other == player ? FAINT_INK : HOT_INK);
-        }
-        text(smallFont, batch, "Diplomacy is not in the game yet: every other civilization is an enemy.", 96, 680, 800,
-                Align.left, FAINT_INK);
-    }
-
     /** Город, по строке которого в списке культурного советника пришлась точка фона, или {@link MapSnapshot#NONE}. */
     private int cultureCityAt(MapSnapshot map, int player, float fx, float fy) {
         int row = (int) Math.floor((fy - CULTURE_ROW_Y + 24) / CULTURE_ROW_H);
@@ -1744,6 +1740,7 @@ final class AdvisorScreen implements Disposable {
         resources.ifPresent(Texture::dispose);
         meter.ifPresent(Texture::dispose);
         arrow.ifPresent(Texture::dispose);
+        foreign.dispose();
         for (Optional<Texture> texture : portraits) {
             texture.ifPresent(Texture::dispose);
         }

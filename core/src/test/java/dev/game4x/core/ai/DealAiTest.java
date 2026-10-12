@@ -1,10 +1,10 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.ai.DealAi.Verdict;
-import dev.game4x.core.rules.DealRules;
-import dev.game4x.core.rules.DealRules.Kind;
-import dev.game4x.core.rules.DiplomacyFixture;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.diplomacy.DealRules.Kind;
+import dev.game4x.core.diplomacy.DiplomacyFixture;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;

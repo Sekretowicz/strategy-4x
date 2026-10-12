@@ -15,7 +15,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.rules.UnitRules;

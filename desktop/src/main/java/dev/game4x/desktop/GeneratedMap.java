@@ -52,6 +52,8 @@ final class GeneratedMap {
     private final Map<String, List<String>> techBuildings;
     private final Map<String, Integer> civCultures;
     private final Map<String, String[]> civWords;
+    private final Map<String, String> civPediaKeys;
+    private final Map<String, Integer> civNumbers;
     private final List<BuildingDef> buildings;
     private final Map<String, String> buildingPediaKeys;
 
@@ -79,6 +81,8 @@ final class GeneratedMap {
         this.techBuildings = rules.map(Civ3Scenario::techBuildings).orElse(Map.of());
         this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
         this.civWords = rules.map(Civ3Scenario::civWords).orElse(Map.of());
+        this.civPediaKeys = rules.map(Civ3Scenario::civPediaKeys).orElse(Map.of());
+        this.civNumbers = rules.map(Civ3Scenario::civNumbers).orElse(Map.of());
         // Без Civ3 построек нет: брать их описания пока больше неоткуда.
         this.buildings = rules.map(Civ3Buildings::defs).orElse(List.of());
         this.buildingPediaKeys = rules.map(Civ3Buildings::pediaKeys).orElse(Map.of());
@@ -122,6 +126,16 @@ final class GeneratedMap {
     /** Культурная группа цивилизации по её id. */
     Map<String, String[]> civWords() {
         return civWords;
+    }
+
+    /** Ключ записи цивилопедии по id цивилизации: по нему находятся портреты правителя. */
+    Map<String, String> civPediaKeys() {
+        return civPediaKeys;
+    }
+
+    /** Номер записи цивилизации в правилах по её id: блок её реплик на переговорах. */
+    Map<String, Integer> civNumbers() {
+        return civNumbers;
     }
 
     Map<String, Integer> civCultures() {

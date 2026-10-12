@@ -1,5 +1,7 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;

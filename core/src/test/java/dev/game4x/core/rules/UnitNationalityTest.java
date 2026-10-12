@@ -1,5 +1,7 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.DiplomacyFixture;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
