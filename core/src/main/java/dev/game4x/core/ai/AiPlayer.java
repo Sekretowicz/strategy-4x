@@ -10,6 +10,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -71,7 +72,21 @@ public final class AiPlayer {
                 settle(world, unit, sites, pathfinder, scratch, reach);
             }
         }
-        WorkerPlanner works = new WorkerPlanner(world, player, pathfinder, scratch);
+        // Рабочий, до которого дойдёт враг, бросает работу и уходит в безопасное место: рабочего варвары
+        // убивают, а новый стоит жителя.
+        long[] danger = WorkerPlanner.danger(world, player, reach);
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
+                    && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && !ownCityAt(world, player, world.unitTile(unit))
+                    && Bits.get(danger, world.unitTile(unit))) {
+                int refuge = refuge(world, unit, danger, reach);
+                if (refuge != world.unitTile(unit)) {
+                    walk(world, unit, refuge, null, pathfinder, scratch);
+                }
+            }
+        }
+        WorkerPlanner works = new WorkerPlanner(world, player, danger, pathfinder, scratch);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!mine(world, player, unit) || world.unitOrder(unit) != UnitOrder.NONE.ordinal()
                     || world.unitJob(unit) != 0) {
@@ -224,6 +239,72 @@ public final class AiPlayer {
                 && UnitRole.garrison(world.unitTypes().get(build));
     }
 
+    /**
+     * Рабочий идёт к клетке, сколько хватит хода, но не ступает на опасную клетку ({@code danger}; {@code null} —
+     * идёт напролом), и приказа не держит: недошедшего ведёт планировщик в следующем ходу. Приказ «идти»
+     * исполнялся бы в конце хода — после варваров и вслепую: рабочий шёл бы под удар, а в свой ход ИИ застал бы
+     * его без очков движения.
+     */
+    private static void walk(World world, int unit, int goal, long[] danger, Pathfinder pathfinder,
+                             Pathfinder.Scratch scratch) {
+        int[] path = UnitRules.path(world, unit, goal, pathfinder, scratch);
+        for (int i = 1; i < path.length && (danger == null || !Bits.get(danger, path[i]))
+                && UnitRules.move(world, unit, path[i]) == UnitRules.Move.OK; i++) {
+            // Шаги идут, пока не кончатся очки движения.
+        }
+    }
+
+    /**
+     * Куда уйти рабочему от врага: из клеток, куда он дойдёт в этот ход, — свой город, иначе ближайшая
+     * безопасная клетка, иначе клетка со своим защитником, иначе самая далёкая от врагов. Бежать к городу
+     * издалека опасно: набег идёт как раз к нему, и рабочего ловят под стенами.
+     */
+    private static int refuge(World world, int unit, long[] danger, Reach reach) {
+        int player = world.unitOwner(unit);
+        reach.flood(world, unit, world.unitMoves(unit));
+        int safe = World.NONE;
+        int guarded = World.NONE;
+        // Клетки разлива — от ближних к дальним: первая подходящая и есть ближайшая.
+        for (int i = 1; i < reach.count(); i++) {
+            int tile = reach.tile(i);
+            if (ownCityAt(world, player, tile)) {
+                return tile;
+            }
+            if (safe == World.NONE && !Bits.get(danger, tile)) {
+                safe = tile;
+            }
+            if (guarded == World.NONE && defended(world, player, tile)) {
+                guarded = tile;
+            }
+        }
+        if (safe != World.NONE) {
+            return safe;
+        }
+        if (guarded != World.NONE) {
+            return guarded;
+        }
+        int farthest = world.unitTile(unit);
+        int best = -1;
+        for (int i = 0; i < reach.count(); i++) {
+            int away = WorkerPlanner.hostileDistance(world, player, reach.tile(i));
+            if (away > best) {
+                best = away;
+                farthest = reach.tile(i);
+            }
+        }
+        return farthest;
+    }
+
+    /** Стоит ли на клетке свой юнит, способный защищаться. */
+    private static boolean defended(World world, int player, int tile) {
+        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+            if (world.unitOwner(other) == player && world.unitDef(other).defense() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static int nearestCity(World world, int player, int tile) {
         GridTopology grid = world.map().grid();
         int nearest = World.NONE;
@@ -245,7 +326,7 @@ public final class AiPlayer {
         }
         works.reserve(task.tile());
         if (task.tile() != world.unitTile(unit)) {
-            UnitRules.goTo(world, unit, task.tile(), pathfinder, scratch);
+            walk(world, unit, task.tile(), works.danger(), pathfinder, scratch);
         }
         // Дошёл в этом же ходу и ход ещё остался — за работу сразу; иначе возьмётся в следующем.
         if (world.unitTile(unit) == task.tile()) {

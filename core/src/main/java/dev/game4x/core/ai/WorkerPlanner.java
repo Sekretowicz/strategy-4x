@@ -24,6 +24,9 @@ import java.util.Arrays;
  *
  * <p>Сверх урожая ценятся дороги между своими городами и к ресурсам: по ним ходят юниты.
  *
+ * <p>Рабочие берегутся: клетки рядом с враждебными бойцами не берутся, а когда на материках игрока много
+ * варваров ({@link WorkerNeed#barbariansMany}), рабочие не выходят за его границы.
+ *
  * <p>Один экземпляр — на один ход одного игрока: он помнит, какие клетки уже заняты другими
  * рабочими ({@link #reserve}).
  */
@@ -69,12 +72,21 @@ public final class WorkerPlanner {
     private final long[] supplied;
     /** Клетки, которыми уже занят или к которым идёт другой рабочий. */
     private final long[] taken;
+    /** Клетки, куда рабочих не посылать: {@link #danger}. */
+    private final long[] danger;
+    /** Варваров на материках игрока много: за свои границы рабочие не выходят ({@link WorkerNeed}). */
+    private final boolean stayInside;
 
     public WorkerPlanner(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        this(world, player, Weights.DEFAULT, pathfinder, scratch);
+        this(world, player, Weights.DEFAULT, danger(world, player, new Reach(world.map().grid())), pathfinder, scratch);
     }
 
-    public WorkerPlanner(World world, int player, Weights weights, Pathfinder pathfinder,
+    /** @param danger клетки, куда рабочих не посылать, — {@link #danger} */
+    public WorkerPlanner(World world, int player, long[] danger, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        this(world, player, Weights.DEFAULT, danger, pathfinder, scratch);
+    }
+
+    public WorkerPlanner(World world, int player, Weights weights, long[] danger, Pathfinder pathfinder,
                          Pathfinder.Scratch scratch) {
         this.world = world;
         this.player = player;
@@ -110,6 +122,9 @@ public final class WorkerPlanner {
                 }
             }
         }
+        WorkerNeed.Weights need = WorkerNeed.Weights.DEFAULT;
+        this.stayInside = WorkerNeed.barbariansMany(world, player, need);
+        this.danger = danger;
         planRoads(pathfinder, scratch);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
@@ -153,6 +168,72 @@ public final class WorkerPlanner {
             }
         }
         return false;
+    }
+
+    /** Враждебный рабочим юнит: сухопутный боец того, с кем игрок воюет (варвары — всегда). */
+    static boolean hostile(World world, int player, int unit) {
+        return world.unitExists(unit) && world.unitOwner(unit) != player && world.unitLand(unit)
+                && world.unitDef(unit).attack() > 0
+                && dev.game4x.core.rules.DiplomacyRules.atWar(world, player, world.unitOwner(unit));
+    }
+
+    /**
+     * Клетки, опасные для рабочих игрока: не дальше {@code WorkerNeed.Weights.dangerRadius} шагов от враждебного
+     * бойца, а для бойцов, которые до рабочих игрока могут дотянуться за ход, — всё, куда они за ход дойдут и
+     * ударят, с учётом дорог (по дороге варвар проходит втрое дальше). Разлив ({@link Reach}) — только от таких
+     * бойцов: иначе тысячи юнитов войны стоили бы по разливу каждый.
+     */
+    public static long[] danger(World world, int player, Reach reach) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        long[] danger = Bits.create(grid.tileCount());
+        int radius = WorkerNeed.Weights.DEFAULT.dangerRadius();
+        int[] around = new int[(2 * radius + 1) * (2 * radius + 1)];
+        int[] workers = new int[16];
+        int workerCount = 0;
+        // Сколько клеток рабочий пройдёт за ход по дорогам: враг опасен и там, куда рабочий только собирается.
+        int stride = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && isWorker(world, unit)) {
+                if (workerCount == workers.length) {
+                    workers = Arrays.copyOf(workers, workerCount * 2);
+                }
+                workers[workerCount++] = world.unitTile(unit);
+                stride = Math.max(stride, world.unitDef(unit).moves() * world.moveScale());
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!hostile(world, player, unit)) {
+                continue;
+            }
+            int tile = world.unitTile(unit);
+            int count = grid.area(tile, radius, around);
+            for (int i = 0; i < count; i++) {
+                Bits.set(danger, around[i]);
+            }
+            int full = world.unitDef(unit).moves() * world.moveScale();
+            boolean near = false;
+            for (int i = 0; i < workerCount && !near; i++) {
+                near = grid.distance(tile, workers[i]) <= full + 1 + stride;
+            }
+            if (!near) {
+                continue;
+            }
+            // С остатком очков шаг делается всё равно: опасна клетка, достигнутая хоть с одним мелким очком, и соседи её.
+            reach.flood(world, unit, full - 1);
+            for (int i = 0; i < reach.count(); i++) {
+                int reached = reach.tile(i);
+                Bits.set(danger, reached);
+                for (int d = 0; d < directions; d++) {
+                    int next = neighbors[reached * directions + d];
+                    if (next != GridTopology.NO_TILE) {
+                        Bits.set(danger, next);
+                    }
+                }
+            }
+        }
+        return danger;
     }
 
     /** Клетка занята рабочим: остальным она больше не предлагается. */
@@ -266,9 +347,33 @@ public final class WorkerPlanner {
         return bestJob == null ? null : new Task(bestTile, bestJob);
     }
 
+    /**
+     * Сколько шагов от клетки до ближайшего враждебного бойца ({@link #hostile}); {@link Integer#MAX_VALUE} — их нет.
+     * Перебор всех юнитов: звать только для немногих клеток.
+     */
+    public static int hostileDistance(World world, int player, int tile) {
+        GridTopology grid = world.map().grid();
+        int nearest = Integer.MAX_VALUE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (hostile(world, player, unit)) {
+                nearest = Math.min(nearest, grid.distance(tile, world.unitTile(unit)));
+            }
+        }
+        return nearest;
+    }
+
+    /** Клетки, куда рабочих не посылать ({@link #danger}); общие с планировщиком, не менять. */
+    public long[] danger() {
+        return danger;
+    }
+
     /** Можно ли сделать работу на клетке — то же, что спросит {@link WorkRules#canWork}, но без юнита на ней. */
     private boolean doable(int tile, Job job) {
         int owner = world.tileOwner(tile);
+        // Рядом враг — не туда; при многих варварах — ничего за своими границами, даже колоний и дорог к роскоши.
+        if (Bits.get(danger, tile) || stayInside && owner != player) {
+            return false;
+        }
         if (job == Job.COLONY) {
             // Колония — на ничьём ресурсе, какого у игрока нет, не слишком далеко от своих городов.
             // Ближайший город ищется перебором городов, поэтому спрашивается последним: клеток с нужным ресурсом мало.

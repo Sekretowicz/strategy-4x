@@ -102,7 +102,7 @@ public final class ProductionPlanner {
      * @param offense          очки лучшему из доступных нападающих с одним ходом при полной нехватке атаки;
      *                         слабейшему — меньше так же, быстрому — больше в {@code (ходы + 1) / 2} раз
      * @param settle           очки поселенцу
-     * @param worker           очки рабочему за каждый город, у которого рабочего нет
+     * @param worker           очки рабочему за каждого недостающего рабочего ({@link WorkerNeed})
      * @param garrisonPerSize  сколько сотых бойца прибавляет нужному гарнизону каждая ступень размера города
      * @param garrisonCapital  сколько сотых бойца прибавляет столица
      * @param garrisonThreat   сколько сотых бойца прибавляет полная нехватка защиты города против чужой атаки
@@ -360,7 +360,10 @@ public final class ProductionPlanner {
         // Поселенец нужен, когда есть куда селиться и город может отдать жителей, не пересохнув.
         boolean settle = settler != World.NONE && settlers < 1 + cities / 2
                 && sites.anyNear(tile, weights.settleRadius()) && GrowthPlan.ready(world, city, settler);
-        boolean work = worker != World.NONE && defenders > 0 && workers < cities
+        // Рабочих — сколько нужно городам по их размеру, меньше во время расселения и при многих варварах
+        // ({@link WorkerNeed}): каждый стоит жителя.
+        int wantedWorkers = sites.workersWanted();
+        boolean work = worker != World.NONE && defenders > 0 && workers < wantedWorkers
                 && GrowthPlan.ready(world, city, worker);
 
         long[] terms = new long[Term.COUNT];
@@ -422,7 +425,8 @@ public final class ProductionPlanner {
                 add(terms, Term.SETTLE, weights.settle(), BuildFocus.SETTLERS, civ, weights);
             }
             if (type == worker && work) {
-                add(terms, Term.WORK, (long) weights.worker() * (cities - workers), BuildFocus.WORKERS, civ, weights);
+                add(terms, Term.WORK, (long) weights.worker() * (wantedWorkers - workers), BuildFocus.WORKERS, civ,
+                        weights);
             }
             int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
             long score = score(terms, turns, weights);

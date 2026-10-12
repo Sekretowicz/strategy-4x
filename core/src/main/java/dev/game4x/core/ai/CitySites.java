@@ -295,6 +295,19 @@ public final class CitySites {
     }
 
     /**
+     * Сколько рабочих игроку держать ({@link WorkerNeed}): считается один раз — места под города и рабочие
+     * зависят от одного и того же, сколько у игрока свободной земли.
+     */
+    public int workersWanted() {
+        if (workersWanted < 0) {
+            workersWanted = WorkerNeed.wanted(world, player, WorkerNeed.Weights.DEFAULT);
+        }
+        return workersWanted;
+    }
+
+    private int workersWanted = -1;
+
+    /**
      * Есть ли рядом с клеткой место, которое стоит города, — чтобы решить, нужен ли городу поселенец.
      * Дойдёт ли туда поселенец, здесь не проверяется.
      *

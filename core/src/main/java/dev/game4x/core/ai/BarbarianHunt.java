@@ -18,12 +18,14 @@ import java.util.random.RandomGenerator;
  * восполняет производство ({@link MilitaryPower} считает их соперником).
  *
  * <p>Цель — лагерь на материке своего города, не дальше {@link Weights#range} клеток от ближайшего своего
- * города, до которого можно дойти посуху ({@link LandReach}); лучший — ближний и слабый. Отряд собирается в
+ * города, до которого можно дойти посуху ({@link LandReach}); лучший — ближний к своим границам, ближний к
+ * месту сбора и слабый. Лагерь у самых границ ({@link Weights#urgentBorder}) — угроза своей земле: на него идут и
+ * во время войны и замыслов, если есть кем. Отряд собирается в
  * ближайшем к лагерю своём городе, выступает, набрав {@code launchPercent} нужной атаки, идёт стопкой
  * ({@link StackAssault#march}) и бьёт по лагерю, пока шансы хорошие; опустевший лагерь занимает первый,
  * кто может войти, — лагерь разорён, игрок получает золото. Поход бросается, когда началась война, когда
- * у выступившего отряда осталось меньше {@code abortPercent} нужной атаки и когда у стен ни у кого нет
- * шанса. Замысел помнят приказы {@link UnitOrder#HUNT} с клеткой лагеря; своего состояния нет. Варваров,
+ * у выступившего отряда осталось меньше {@code abortPercent} нужной атаки (у собирающегося — {@link Weights#holdPercent})
+ * и когда у стен ни у кого нет шанса. Замысел помнят приказы {@link UnitOrder#HUNT} с клеткой лагеря; своего состояния нет. Варваров,
  * подошедших к самому городу, бьют и без похода — вылазкой ({@link #sally}).
  */
 final class BarbarianHunt {
@@ -34,9 +36,16 @@ final class BarbarianHunt {
      * @param range      лагерь не дальше стольких клеток от своего города
      * @param campValue  во сколько атаки ценится разорённый лагерь при выборе цели: чем больше, тем меньше
      *                   значат путь и сила лагеря
+     * @param borderReach  лагерь ближе стольких шагов к своим границам ценится выше — тем выше, чем ближе:
+     *                   вплотную к границам — в {@code borderReach + 1} раз
+     * @param urgentBorder лагерь не дальше стольких шагов от своих границ — угроза своей земле: поход на него не
+     *                   ждёт ни мира, ни конца военных замыслов
+     * @param holdPercent  задуманный, но не выступивший отряд не распускается, пока у него не меньше такой доли
+     *                   нужной атаки (выступает он всё равно с {@code launchPercent}): лагерь крепнет, бойцов забирают,
+     *                   и без запаса поход бросался бы и задумывался снова каждые несколько ходов
      */
-    record Weights(int range, int campValue) {
-        static final Weights DEFAULT = new Weights(10, 40);
+    record Weights(int range, int campValue, int borderReach, int urgentBorder, int holdPercent) {
+        static final Weights DEFAULT = new Weights(10, 40, 6, 2, 60);
     }
 
     private final MilitaryAi.Weights military;
@@ -61,8 +70,8 @@ final class BarbarianHunt {
     /**
      * Ведёт замысел до приказов производства: конченый снимается, идущий добирает бойцов, новый выбирается.
      *
-     * @param allowed нет дел важнее: ни войны, ни выступившего военного замысла; иначе новый поход не начинается, а
-     *                ещё не выступивший отряд распускается
+     * @param allowed нет дел важнее: ни войны, ни выступившего военного замысла; иначе поход идёт только на лагерь у
+     *                самых границ ({@link Weights#urgentBorder}), а ещё не выступивший отряд на другой лагерь распускается
      */
     void prepare(World world, int player, boolean allowed, MilitaryTrace trace) {
         int target = current(world, player);
@@ -75,10 +84,11 @@ final class BarbarianHunt {
                 // Ещё не выступивший отряд сначала добирает бойцов, потом сверяется с силой лагеря: лагерь
                 // крепнет, пока отряд собирается, и иначе поход бросался бы и тут же задумывался снова.
                 int muster = muster(world, player, target);
-                if (allowed && !launched(world, player, target) && muster != World.NONE) {
+                boolean allowedHere = allowed || urgent(world, player, target);
+                if (allowedHere && !launched(world, player, target) && muster != World.NONE) {
                     recruit(world, player, target, muster, need(world, target));
                 }
-                if (alive(world, player, target, allowed)) {
+                if (alive(world, player, target, allowedHere)) {
                     return;
                 }
                 release(world, player, target);
@@ -86,10 +96,7 @@ final class BarbarianHunt {
                 target = World.NONE;
             }
         }
-        if (!allowed) {
-            return;
-        }
-        int camp = choose(world, player);
+        int camp = choose(world, player, allowed);
         if (camp == World.NONE) {
             return;
         }
@@ -166,7 +173,7 @@ final class BarbarianHunt {
     // ---- Выбор цели
 
     /** Лучший лагерь: ценность разорения делится на нужную атаку плюс путь. */
-    private int choose(World world, int player) {
+    private int choose(World world, int player, boolean calm) {
         GridTopology grid = world.map().grid();
         long bestAttacker = Forces.bestAttacker(world, player);
         int best = World.NONE;
@@ -177,18 +184,46 @@ final class BarbarianHunt {
             if (muster == World.NONE || grid.distance(muster, tile) > weights.range()) {
                 continue;
             }
+            int border = borderDistance(world, player, tile);
+            if (!calm && border > weights.urgentBorder()) {
+                continue;
+            }
             long need = need(world, tile);
             if (need > bestAttacker * military.attackerSlots()) {
                 continue;
             }
-            long score = weights.campValue() * 1_000_000L
-                    / (need + (long) grid.distance(muster, tile) * military.distanceCost() + 1);
+            // Чем ближе лагерь к своим границам, тем он опаснее и тем выше его цена.
+            long score = weights.campValue() * 1_000_000L * (weights.borderReach() + 1 - Math.min(border,
+                    weights.borderReach())) / (need + (long) grid.distance(muster, tile) * military.distanceCost() + 1);
             if (score > bestScore && new LandReach(world, player, muster).nextTo(tile)) {
                 bestScore = score;
                 best = tile;
             }
         }
         return best;
+    }
+
+    /**
+     * Сколько шагов от лагеря до ближайшей клетки в границах игрока; дальше {@code borderReach} не ищется —
+     * тогда {@code borderReach + 1}.
+     */
+    private int borderDistance(World world, int player, int camp) {
+        GridTopology grid = world.map().grid();
+        int reach = weights.borderReach();
+        int[] around = new int[(2 * reach + 1) * (2 * reach + 1)];
+        int count = grid.area(camp, reach, around);
+        int best = reach + 1;
+        for (int i = 0; i < count; i++) {
+            if (world.tileOwner(around[i]) == player) {
+                best = Math.min(best, grid.distance(camp, around[i]));
+            }
+        }
+        return best;
+    }
+
+    /** Угрожает ли лагерь своей земле: стоит не дальше {@code urgentBorder} шагов от границ. */
+    private boolean urgent(World world, int player, int camp) {
+        return borderDistance(world, player, camp) <= weights.urgentBorder();
     }
 
     /** Сколько атаки нужно отряду: доля от обороны лагеря, как у штурма города. */
@@ -371,7 +406,7 @@ final class BarbarianHunt {
         }
         long need = need(world, camp);
         long power = Forces.power(world, player, UnitOrder.HUNT, camp);
-        if (power * 100 < need * (launched ? military.abortPercent() : military.launchPercent())) {
+        if (power * 100 < need * (launched ? military.abortPercent() : weights.holdPercent())) {
             return false;
         }
         // Весь отряд у лагеря, цел, с ходом — и ни у кого нет шанса даже измотать сторожей: стоять незачем.

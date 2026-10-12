@@ -148,7 +148,8 @@ class SeaCampaignTest {
 
         assertThat(log.sailed).isPositive();
         assertThat(log.sailedAlone).isZero();
-        assertThat(log.captured).isEqualTo(1);
+        // Хотя бы один город взят; бывает, что успевают и второй — его у игрока 1 к тому времени основал поселенец.
+        assertThat(log.captured).isPositive();
     }
 
     @Test
@@ -222,7 +223,8 @@ class SeaCampaignTest {
         }
         assertThat(fleet || log.captured > 0).isTrue();
         assertThat(log.sailedAlone).isZero();
-        assertThat(log.captured).isEqualTo(1);
+        // Хотя бы один город взят; бывает, что успевают и второй — его у игрока 1 к тому времени основал поселенец.
+        assertThat(log.captured).isPositive();
     }
 
     @Test

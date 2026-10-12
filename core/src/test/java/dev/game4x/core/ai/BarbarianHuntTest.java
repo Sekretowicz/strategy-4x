@@ -107,6 +107,23 @@ class BarbarianHuntTest {
     }
 
     @Test
+    void campAtTheBordersIsHuntedEvenDuringAWar() {
+        Log log = new Log();
+        World world = world(log);
+        world.setWar(0, 1, true);
+        // Второй лагерь — у самых границ: угроза своей земле, на него идут и в войну.
+        int near = fixture.at(15, 31);
+        world.addCamp(near);
+        UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), near));
+
+        fixture.play(world, 15, new SplittableRandom(3), log);
+
+        assertThat(log.planned).isPositive();
+        assertThat(world.campAt(near)).isEqualTo(World.NONE);
+        assertThat(world.campAt(camp)).isNotEqualTo(World.NONE);
+    }
+
+    @Test
     void cityStrikesBarbariansAtItsWalls() {
         Log log = new Log();
         World world = world(log);

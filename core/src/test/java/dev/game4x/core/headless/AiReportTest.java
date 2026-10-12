@@ -70,6 +70,9 @@ class AiReportTest {
         int campsGone;
         /** Сколько рабочих игрок потерял: было в начале хода плюс построено минус осталось. */
         final int[] workersLost;
+        /** Из потерянных рабочих: ушли в колонии и взяты в плен (тот же номер юнита у другого владельца). */
+        final int[] workersToColonies;
+        final int[] workersCaptured;
 
         Game(long seed, int side, int players, int turns, int every, boolean high) {
             this.seed = seed;
@@ -90,6 +93,8 @@ class AiReportTest {
             citiesTaken = new int[owners];
             citiesLost = new int[owners];
             workersLost = new int[owners];
+            workersToColonies = new int[owners];
+            workersCaptured = new int[owners];
             System.out.printf("%n######## seed %d, %dx%d, %d players, %s barbarians (limit %d), land %d tiles%n", seed,
                     side, side, this.players, high ? "high" : "normal", BarbarianRules.maxUnits(world),
                     world.landTiles());
@@ -117,7 +122,19 @@ class AiReportTest {
                 }
                 int[] workersBefore = workers();
                 int[] builtBefore = workersBuilt();
+                int[] coloniesBefore = colonies();
                 autoplay.playTurn();
+                int[] coloniesAfter = colonies();
+                for (int player = 0; player < players; player++) {
+                    workersToColonies[player] += Math.max(0, coloniesAfter[player] - coloniesBefore[player]);
+                }
+                for (int unit = 0; unit < typeBefore.length; unit++) {
+                    if (world.unitExists(unit) && ownerBefore[unit] >= 0 && ownerBefore[unit] < players
+                            && ownerBefore[unit] != world.unitOwner(unit) && typeBefore[unit] == world.unitTypeIndex(unit)
+                            && CombatRules.capturable(world.unitDef(unit))) {
+                        workersCaptured[ownerBefore[unit]]++;
+                    }
+                }
                 // Новые юниты в своих городах — построены (захваченных и пришедших так не спутать: они не новые).
                 for (int unit = 0; unit < world.unitSlots(); unit++) {
                     if (!world.unitExists(unit) || unit < typeBefore.length && typeBefore[unit] == world.unitTypeIndex(unit)
@@ -155,6 +172,15 @@ class AiReportTest {
                 }
             }
             end();
+        }
+
+        /** Колоний у каждого игрока сейчас. */
+        private int[] colonies() {
+            int[] count = new int[players + 1];
+            for (int colony = 0; colony < world.colonyCount(); colony++) {
+                count[world.colonyOwner(colony)]++;
+            }
+            return count;
         }
 
         /** Рабочих у каждого владельца сейчас. */
@@ -363,10 +389,10 @@ class AiReportTest {
                     attacks += battles[player][other];
                     won += battlesWon[player][other];
                 }
-                System.out.printf("  %-7s built %d units:%s, workers lost %d%n          buildings:%s%n          vs barbarians: attacked %d (won %d),"
+                System.out.printf("  %-7s built %d units:%s, workers lost %d (to colonies %d, captured %d)%n          buildings:%s%n          vs barbarians: attacked %d (won %d),"
                                 + " attacked by them %d (they won %d), hunts %d (cleared %d, dropped %d); vs players:"
                                 + " attacked %d (won %d), campaigns %d, cities taken %d, lost %d%n",
-                        civ(player), total, built, workersLost[player], raised, battles[player][barbarian], battlesWon[player][barbarian],
+                        civ(player), total, built, workersLost[player], workersToColonies[player], workersCaptured[player], raised, battles[player][barbarian], battlesWon[player][barbarian],
                         battles[barbarian][player], battlesWon[barbarian][player], huntsPlanned[player],
                         huntsCleared[player], huntsDropped[player], attacks, won, campaignsPlanned[player],
                         citiesTaken[player], citiesLost[player]);

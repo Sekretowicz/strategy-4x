@@ -214,8 +214,15 @@ final class Barrage {
                 }
             }
             int from = world.unitTile(unit);
+            int order = world.unitOrder(unit);
+            int goal = world.unitGoal(unit);
+            int stage = world.unitOrderJob(unit);
             if (best != World.NONE
                     && BombardRules.bombard(world, unit, best, random, result) == BombardRules.Bombard.OK) {
+                // Выстрел будит стрелка, а приказ замысла или похода — его место в отряде: возвращаем.
+                if (world.unitExists(unit) && (order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.HUNT.ordinal())) {
+                    world.setUnitOrder(unit, order, goal, stage);
+                }
                 trace.volley(unit, type, player, from, best, world.unitExists(unit));
                 trace.bombarded(player, type, best, result.unitHits, result.unitsKilled);
             }
