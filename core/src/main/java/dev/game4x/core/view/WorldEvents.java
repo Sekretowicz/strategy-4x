@@ -18,4 +18,19 @@ public interface WorldEvents {
      */
     default void unitMoved(int unit, int from, int to) {
     }
+
+    /** Юнит заведён в мире (построен, появился у варваров, расставлен до партии); его уже можно читать. */
+    default void unitAdded(int unit) {
+    }
+
+    /**
+     * Юнит сейчас пропадёт (погиб, основал город, влился в него, ушёл в колонию или аэродром, распущен);
+     * его ещё можно читать. Груз корабля, пропадающий вместе с ним, сообщается следом.
+     */
+    default void unitRemoved(int unit) {
+    }
+
+    /** Юнит сейчас сменит владельца (взят в плен); в мире владелец ещё прежний. */
+    default void unitOwnerChanged(int unit, int from, int to) {
+    }
 }

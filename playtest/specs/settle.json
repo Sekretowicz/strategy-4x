@@ -1,0 +1,18 @@
+// Расселение одного игрока: небольшая карта с двумя материками, варваров нет. Насколько быстро он занимает
+// землю, где ставит города, как ими управляет. Партия кончается, когда 60 ходов нет новых городов и поселенцев.
+{
+  "name": "settle",
+  "seeds": [1],
+  "size": 50,
+  "civs": ["Rome"],
+  "startUnits": ["Settler", "Worker"],
+  "turns": 300,
+  "every": 10,
+  "barbarians": 0,
+  "victory": false,
+  "untilSettled": 60,
+  "map": {"continents": 2},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

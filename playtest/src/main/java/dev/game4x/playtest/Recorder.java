@@ -1,0 +1,705 @@
+package dev.game4x.playtest;
+
+import dev.game4x.core.ai.Campaign;
+import dev.game4x.core.ai.CitySites;
+import dev.game4x.core.ai.MilitaryPower;
+import dev.game4x.core.ai.MilitaryTrace;
+import dev.game4x.core.ai.ProductionPlanner;
+import dev.game4x.core.ai.WorkerNeed;
+import dev.game4x.core.ai.WorkerPlanner;
+import dev.game4x.core.ai.Reach;
+import dev.game4x.core.ai.UnitRole;
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.VictoryRules;
+import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.World;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Всё, что плейтест собирает о партии: замеры метрик раз в несколько ходов, число юнитов каждого типа в те же
+ * моменты, ряды по городам, итоги по типам, журнал событий и журнал решений (что построено и почему город
+ * взялся за это). Читает мир и планировщики напрямую — это инструмент, а не клиент границы ядра. Слушает события
+ * мира и трассу военного ИИ; в мире ничего не меняет.
+ */
+final class Recorder implements MilitaryTrace, WorldEvents {
+
+    /** Доли занятой суши, у которых запоминается ход: «когда заселено». */
+    static final int[] CLAIM_MARKS = {25, 50, 75, 90, 95, 100};
+    /** Сколько лучших вариантов производства остаётся в записи о решении. */
+    private static final int ALTERNATIVES = 3;
+
+    final World world;
+    final int players;
+    /** Владельцев с варварами: их номер — {@code players}. */
+    final int owners;
+    private final GridTopology grid;
+    /** Род каждого типа юнита: одна из метрик от SETTLERS до OTHER_UNITS. */
+    private final Metric[] kind;
+    final int land;
+
+    /** Накопительные метрики по игроку. */
+    private final int[][] counters;
+    /** По владельцу и типу: появилось и пропало; бои — напал, из них победил, защищался, из них выстоял. */
+    final int[][] built;
+    final int[][] gone;
+    final int[][] attacks;
+    final int[][] attacksWon;
+    final int[][] defenses;
+    final int[][] defensesHeld;
+    /** Те же бои, но только с варварами. */
+    final int[][] barbarianAttacks;
+    final int[][] barbarianAttacksWon;
+    final int[][] barbarianDefenses;
+    final int[][] barbarianDefensesHeld;
+    int campsAppeared;
+    int campsGone;
+    int violations;
+    final List<String> firstViolations = new ArrayList<>();
+    /** Ход, который сейчас играется (с единицы); после партии — последний сыгранный. */
+    int turn;
+    /** Ход последнего основанного города: всего и по игроку; ход, на котором занята такая доля суши. */
+    int lastCityTurn;
+    final int[] lastCityTurnOf;
+    final int[] claimTurn = new int[CLAIM_MARKS.length];
+
+    final List<Integer> sampleTurns = new ArrayList<>();
+    /** Замеры: [игрок][метрика], [метрика мира], [игрок][тип юнита] — живых и построенных с начала партии. */
+    final List<int[][]> samples = new ArrayList<>();
+    final List<int[]> globalSamples = new ArrayList<>();
+    final List<int[][]> typeSamples = new ArrayList<>();
+    final List<int[][]> builtSamples = new ArrayList<>();
+    /** Что строят города игрока в момент замера: id → число городов. */
+    final List<List<Map<String, Integer>>> producingSamples = new ArrayList<>();
+    /** Ряды города по его клетке: каждый замер — {жители, излишек еды, щиты, торговля} и что строит. */
+    final Map<Integer, List<Object[]>> citySamples = new TreeMap<>();
+    final List<Map<String, Object>> events = new ArrayList<>();
+    /** Журнал решений: достроенные юниты и постройки и выбор производства с его слагаемыми. */
+    final List<Map<String, Object>> decisions = new ArrayList<>();
+
+    /** Состояние на конец прошлого хода — по нему видно, что случилось за ход. */
+    private int[] cityTiles = new int[0];
+    private int[] cityOwners = new int[0];
+    private String[] cityNames = new String[0];
+    private int[] cityProduction = new int[0];
+    private boolean[][] cityBuildings = new boolean[0][];
+    private int[] campTiles = new int[0];
+    private final boolean[][] knew;
+    private final boolean[][] war;
+    private final boolean[] defeated;
+
+    Recorder(World world) {
+        this.world = world;
+        this.players = world.playerCount();
+        this.owners = players + 1;
+        this.grid = world.map().grid();
+        int types = world.unitTypes().size();
+        kind = new Metric[types];
+        for (int type = 0; type < types; type++) {
+            kind[type] = kind(world.unitTypes().get(type));
+        }
+        int landTiles = 0;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            landTiles += world.map().isWater(tile) ? 0 : 1;
+        }
+        land = landTiles;
+        counters = new int[owners][Metric.values().length];
+        built = new int[owners][types];
+        gone = new int[owners][types];
+        attacks = new int[owners][types];
+        attacksWon = new int[owners][types];
+        defenses = new int[owners][types];
+        defensesHeld = new int[owners][types];
+        barbarianAttacks = new int[owners][types];
+        barbarianAttacksWon = new int[owners][types];
+        barbarianDefenses = new int[owners][types];
+        barbarianDefensesHeld = new int[owners][types];
+        lastCityTurnOf = new int[players];
+        knew = new boolean[players][world.techs().size()];
+        war = new boolean[players][players];
+        defeated = new boolean[players];
+        remember();
+    }
+
+    private static Metric kind(UnitDef def) {
+        if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            return Metric.SETTLERS;
+        }
+        if (UnitRole.TERRAFORM.of(def)) {
+            return Metric.WORKERS;
+        }
+        if (def.tags().contains(UnitDef.TAG_SEA)) {
+            return Metric.NAVAL;
+        }
+        if (def.tags().contains(UnitDef.TAG_AIR)) {
+            return Metric.OTHER_UNITS;
+        }
+        if (UnitRole.ARTILLERY.of(def)) {
+            return Metric.ARTILLERY;
+        }
+        boolean offense = UnitRole.OFFENSE.of(def);
+        boolean defense = UnitRole.DEFENSE.of(def);
+        if (offense && defense) {
+            return def.attack() > def.defense() ? Metric.OFFENSE : Metric.DEFENSE;
+        }
+        return offense ? Metric.OFFENSE : defense ? Metric.DEFENSE : Metric.OTHER_UNITS;
+    }
+
+    String kindOf(int type) {
+        return kind[type].key();
+    }
+
+    // ---- После каждого хода
+
+    /** Сравнивает мир с концом прошлого хода и пишет случившееся в журналы. */
+    void turnPlayed() {
+        boolean[] still = new boolean[cityTiles.length];
+        MilitaryPower forces = null;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int tile = world.cityTile(city);
+            int owner = world.cityOwner(city);
+            int old = -1;
+            for (int i = 0; i < cityTiles.length; i++) {
+                old = cityTiles[i] == tile ? i : old;
+            }
+            if (old < 0) {
+                count(owner, Metric.CITIES_FOUNDED);
+                lastCityTurn = turn;
+                if (owner < players) {
+                    lastCityTurnOf[owner] = turn;
+                }
+                founded(city);
+            } else {
+                still[old] = true;
+                if (cityOwners[old] != owner) {
+                    count(owner, Metric.CITIES_TAKEN);
+                    count(cityOwners[old], Metric.CITIES_LOST);
+                    event("city_taken", "player", label(owner), "from", label(cityOwners[old]), "city",
+                            world.cityName(city));
+                }
+                for (int building = 0; building < world.buildings().size(); building++) {
+                    if (world.hasBuilding(city, building) && !cityBuildings[old][building]) {
+                        count(owner, Metric.BUILDINGS_BUILT);
+                        decision("built", owner, city, "building", world.buildings().get(building).id());
+                    }
+                }
+            }
+            if (owner < players && (old < 0 || cityProduction[old] != production(city))
+                    && production(city) != World.NONE) {
+                forces = forces == null ? ProductionPlanner.Weights.DEFAULT.forces(world) : forces;
+                chose(city, forces);
+            }
+        }
+        for (int old = 0; old < cityTiles.length; old++) {
+            if (!still[old]) {
+                count(cityOwners[old], Metric.CITIES_LOST);
+                event("city_destroyed", "from", label(cityOwners[old]), "city", cityNames[old]);
+            }
+        }
+        for (int camp = 0; camp < world.campCount(); camp++) {
+            campsAppeared += contains(campTiles, world.campTile(camp)) ? 0 : 1;
+        }
+        for (int tile : campTiles) {
+            boolean left = false;
+            for (int camp = 0; camp < world.campCount(); camp++) {
+                left |= world.campTile(camp) == tile;
+            }
+            campsGone += left ? 0 : 1;
+        }
+        for (int player = 0; player < players; player++) {
+            for (int tech = 0; tech < knew[player].length; tech++) {
+                if (!knew[player][tech] && world.knows(player, tech)) {
+                    event("tech", "player", label(player), "tech", world.techs().get(tech).id());
+                }
+            }
+            for (int other = player + 1; other < players; other++) {
+                if (war[player][other] != world.atWar(player, other)) {
+                    event(world.atWar(player, other) ? "war" : "peace", "player", label(player), "with",
+                            label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land));
+                }
+            }
+            if (!defeated[player] && world.playerDefeated(player)) {
+                event("defeated", "player", label(player));
+            }
+        }
+        int claimed = (land - freeLand()) * 100 / Math.max(1, land);
+        for (int mark = 0; mark < CLAIM_MARKS.length; mark++) {
+            if (claimTurn[mark] == 0 && claimed >= CLAIM_MARKS[mark]) {
+                claimTurn[mark] = turn;
+            }
+        }
+        remember();
+    }
+
+    private static boolean contains(int[] tiles, int tile) {
+        for (int each : tiles) {
+            if (each == tile) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Что город строит одним числом: постройки — за типами юнитов; {@code World.NONE} — ничего. */
+    private int production(int city) {
+        return world.cityConstruction(city) != World.NONE ? world.unitTypes().size() + world.cityConstruction(city)
+                : world.cityBuild(city);
+    }
+
+    private String productionName(int city) {
+        return world.cityConstruction(city) != World.NONE ? world.buildings().get(world.cityConstruction(city)).id()
+                : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-";
+    }
+
+    int freeLand() {
+        int free = 0;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            free += !world.map().isWater(tile) && world.tileOwner(tile) == World.NONE ? 1 : 0;
+        }
+        return free;
+    }
+
+    /** Новый город: где, чем богата округа, далеко ли от своих. */
+    private void founded(int city) {
+        int tile = world.cityTile(city);
+        int owner = world.cityOwner(city);
+        int[] area = new int[64];
+        int count = grid.area(tile, 2, area);
+        int food = 0;
+        int shields = 0;
+        int commerce = 0;
+        int water = 0;
+        int resources = 0;
+        for (int i = 0; i < count; i++) {
+            food += CityRules.food(world, area[i]);
+            shields += CityRules.shields(world, area[i]);
+            commerce += CityRules.commerce(world, area[i]);
+            water += world.map().isWater(area[i]) ? 1 : 0;
+            resources += world.map().resourceAt(area[i]) != null ? 1 : 0;
+        }
+        int nearest = -1;
+        for (int other = 0; other < world.cityCount(); other++) {
+            if (other != city && world.cityOwner(other) == owner) {
+                int distance = grid.distance(tile, world.cityTile(other));
+                nearest = nearest < 0 ? distance : Math.min(nearest, distance);
+            }
+        }
+        event("city_founded", "player", label(owner), "city", world.cityName(city), "x", grid.x(tile), "y",
+                grid.y(tile), "terrain", world.map().terrainAt(tile).id(), "areaTiles", count, "areaFood", food,
+                "areaShields", shields, "areaCommerce", commerce, "areaWater", water, "areaResources", resources,
+                "river", world.map().rivers().borders(tile), "nearestOwnCity", nearest);
+    }
+
+    /**
+     * Город взялся за новое производство: спрашиваем планировщик о том же городе и пишем, из чего сложилась оценка
+     * выбранного и что было рядом. Спрашиваем после хода и без нужд военного замысла, поэтому планировщик может
+     * назвать лучшим другое ({@code plannerTop}) — тогда выбор сделан замыслом или в других обстоятельствах.
+     */
+    private void chose(int city, MilitaryPower forces) {
+        int owner = world.cityOwner(city);
+        boolean building = world.cityConstruction(city) != World.NONE;
+        int index = building ? world.cityConstruction(city) : world.cityBuild(city);
+        List<Object[]> options = new ArrayList<>();
+        ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
+        ProductionPlanner.choose(world, city, new CitySites(world, owner), forces, weights,
+                (isBuilding, option, turns, terms, score) -> {
+                    if (score > 0) {
+                        options.add(new Object[] {isBuilding, option, turns, score, terms.clone()});
+                    }
+                });
+        options.sort((a, b) -> Long.compare((long) b[3], (long) a[3]));
+        Map<String, Object> entry = decision("production", owner, city, building ? "building" : "unit",
+                productionName(city));
+        entry.put("cityPopulation", world.cityPopulation(city));
+        entry.put("cityShields", CityRules.cityShields(world, city));
+        List<Map<String, Object>> alternatives = new ArrayList<>();
+        for (int i = 0; i < options.size(); i++) {
+            Object[] option = options.get(i);
+            boolean chosen = (boolean) option[0] == building && (int) option[1] == index;
+            if (chosen) {
+                entry.put("rank", i + 1);
+                entry.put("turns", option[2]);
+                entry.put("score", option[3]);
+                entry.put("why", terms((long[]) option[4]));
+            }
+            if (i < ALTERNATIVES && !chosen) {
+                Map<String, Object> other = new LinkedHashMap<>();
+                other.put("id", (boolean) option[0] ? world.buildings().get((int) option[1]).id()
+                        : world.unitTypes().get((int) option[1]).id());
+                other.put("turns", option[2]);
+                other.put("score", option[3]);
+                other.put("why", terms((long[]) option[4]));
+                alternatives.add(other);
+            }
+        }
+        entry.put("options", options.size());
+        entry.put("alternatives", alternatives);
+    }
+
+    /** Ненулевые слагаемые оценки по именам {@code ProductionPlanner.Term}. */
+    private static Map<String, Long> terms(long[] terms) {
+        Map<String, Long> named = new LinkedHashMap<>();
+        ProductionPlanner.Term[] names = ProductionPlanner.Term.values();
+        for (int i = 0; i < names.length && i < terms.length; i++) {
+            if (terms[i] != 0) {
+                named.put(names[i].name().toLowerCase(java.util.Locale.ROOT), terms[i]);
+            }
+        }
+        return named;
+    }
+
+    private void remember() {
+        int cities = world.cityCount();
+        cityTiles = new int[cities];
+        cityOwners = new int[cities];
+        cityNames = new String[cities];
+        cityProduction = new int[cities];
+        cityBuildings = new boolean[cities][world.buildings().size()];
+        for (int city = 0; city < cities; city++) {
+            cityTiles[city] = world.cityTile(city);
+            cityOwners[city] = world.cityOwner(city);
+            cityNames[city] = world.cityName(city);
+            cityProduction[city] = production(city);
+            for (int building = 0; building < cityBuildings[city].length; building++) {
+                cityBuildings[city][building] = world.hasBuilding(city, building);
+            }
+        }
+        campTiles = new int[world.campCount()];
+        for (int camp = 0; camp < campTiles.length; camp++) {
+            campTiles[camp] = world.campTile(camp);
+        }
+        for (int player = 0; player < players; player++) {
+            for (int tech = 0; tech < knew[player].length; tech++) {
+                knew[player][tech] = world.knows(player, tech);
+            }
+            for (int other = 0; other < players; other++) {
+                war[player][other] = other != player && world.atWar(player, other);
+            }
+            defeated[player] = world.playerDefeated(player);
+        }
+    }
+
+    void violation(String kind, String detail) {
+        violations++;
+        if (firstViolations.size() < 20) {
+            firstViolations.add("turn " + turn + " " + kind + ": " + detail);
+        }
+    }
+
+    /** Замер всех метрик на текущий ход. */
+    void sample() {
+        int[][] now = new int[players][Metric.values().length];
+        int[][] byType = new int[players][world.unitTypes().size()];
+        int[][] builtNow = new int[players][];
+        List<Map<String, Integer>> producing = new ArrayList<>();
+        for (int player = 0; player < players; player++) {
+            producing.add(new TreeMap<>());
+            builtNow[player] = built[player].clone();
+        }
+        int index = sampleTurns.size();
+        int[] workArea = new int[CityRules.MAX_WORK_AREA];
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner >= players) {
+                continue;
+            }
+            long mood = MoodRules.mood(world, city);
+            int surplus = CityRules.cityFoodSurplus(world, city);
+            int shields = CityRules.cityShields(world, city);
+            int commerce = CityRules.cityCommerce(world, city);
+            now[owner][Metric.CITIES.ordinal()]++;
+            now[owner][Metric.CITIZENS.ordinal()] += world.cityPopulation(city);
+            now[owner][Metric.CULTURE.ordinal()] += world.cityCulture(city);
+            now[owner][Metric.DISORDER.ordinal()] += MoodRules.disorder(world, city) ? 1 : 0;
+            now[owner][Metric.FOOD_SURPLUS.ordinal()] += surplus;
+            now[owner][Metric.SHIELDS.ordinal()] += shields;
+            now[owner][Metric.COMMERCE.ordinal()] += commerce;
+            now[owner][Metric.SCIENCE.ordinal()] += CityRules.cityScience(world, city);
+            now[owner][Metric.TAXES.ordinal()] += CityRules.cityTaxes(world, city);
+            now[owner][Metric.STARVING.ordinal()] += surplus < 0 ? 1 : 0;
+            now[owner][Metric.ENTERTAINERS.ordinal()] += MoodRules.entertainers(mood);
+            int areaCount = CityRules.workArea(world, world.cityTile(city), workArea);
+            for (int i = 0; i < areaCount; i++) {
+                now[owner][Metric.WORKED_TILES.ordinal()] += workArea[i] != world.cityTile(city)
+                        && world.tileWorker(workArea[i]) == city ? 1 : 0;
+            }
+            now[owner][Metric.RAW_TILES.ordinal()] += WorkerNeed.rawWorked(world, city);
+            for (int building = 0; building < world.buildings().size(); building++) {
+                now[owner][Metric.BUILDINGS.ordinal()] += world.hasBuilding(city, building) ? 1 : 0;
+            }
+            producing.get(owner).merge(productionName(city), 1, Integer::sum);
+            List<Object[]> series = citySamples.computeIfAbsent(world.cityTile(city), tile -> new ArrayList<>());
+            while (series.size() < index) {
+                series.add(null);
+            }
+            series.add(new Object[] {world.cityPopulation(city), surplus, shields, commerce, productionName(city)});
+        }
+        int free = 0;
+        int sites = 0;
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            int owner = world.tileOwner(tile);
+            if (owner >= 0 && owner < players) {
+                now[owner][Metric.TERRITORY.ordinal()]++;
+            }
+            if (world.map().isWater(tile)) {
+                continue;
+            }
+            free += owner == World.NONE ? 1 : 0;
+            boolean site = false;
+            for (int player = 0; player < players && !site; player++) {
+                site = CityRules.canFound(world, player, tile) == CityRules.FoundCity.OK;
+            }
+            sites += site ? 1 : 0;
+        }
+        for (int player = 0; player < players; player++) {
+            now[player][Metric.RAW_PERCENT.ordinal()] = now[player][Metric.RAW_TILES.ordinal()] * 100
+                    / Math.max(1, now[player][Metric.WORKED_TILES.ordinal()]);
+            now[player][Metric.WORKERS_WANTED.ordinal()] = WorkerNeed.wanted(world, player,
+                    WorkerPlanner.danger(world, player, new Reach(grid)));
+        }
+        for (int colony = 0; colony < world.colonyCount(); colony++) {
+            if (world.colonyOwner(colony) < players) {
+                now[world.colonyOwner(colony)][Metric.COLONIES.ordinal()]++;
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) >= players) {
+                continue;
+            }
+            int owner = world.unitOwner(unit);
+            int type = world.unitTypeIndex(unit);
+            now[owner][Metric.UNITS.ordinal()]++;
+            now[owner][kind[type].ordinal()]++;
+            now[owner][Metric.ON_CAMPAIGN.ordinal()] += world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal() ? 1 : 0;
+            now[owner][Metric.ON_HUNT.ordinal()] += world.unitOrder(unit) == UnitOrder.HUNT.ordinal() ? 1 : 0;
+            byType[owner][type]++;
+        }
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        for (int player = 0; player < players; player++) {
+            now[player][Metric.GOLD.ordinal()] = world.playerGold(player);
+            now[player][Metric.INCOME.ordinal()] = ResearchRules.income(world, player);
+            now[player][Metric.ERA.ordinal()] = ResearchRules.era(world, player);
+            now[player][Metric.SCORE.ordinal()] = VictoryRules.score(world, player);
+            now[player][Metric.ARMY_ATTACK.ordinal()] = (int) (forces.attack(player) / MilitaryPower.SCALE);
+            now[player][Metric.ARMY_DEFENSE.ordinal()] = (int) (forces.defense(player) / MilitaryPower.SCALE);
+            now[player][Metric.THREAT.ordinal()] = (int) (forces.threat(player) / MilitaryPower.SCALE);
+            now[player][Metric.RESISTANCE.ordinal()] = (int) (forces.resistance(player) / MilitaryPower.SCALE);
+            for (int tech = 0; tech < world.techs().size(); tech++) {
+                now[player][Metric.TECHS.ordinal()] += world.knows(player, tech) ? 1 : 0;
+            }
+            for (int other = 0; other < players; other++) {
+                now[player][Metric.WARS.ordinal()] += other != player && world.atWar(player, other) ? 1 : 0;
+            }
+            for (int metric = Metric.FIRST_COUNTER.ordinal(); metric < Metric.values().length; metric++) {
+                now[player][metric] = counters[player][metric];
+            }
+        }
+        int[] global = new int[Metric.Global.values().length];
+        int barbarian = world.barbarianPlayer();
+        global[Metric.Global.CAMPS.ordinal()] = world.campCount();
+        global[Metric.Global.BARBARIANS.ordinal()] = world.unitCountOf(barbarian);
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            global[Metric.Global.BARBARIANS_SPAWNED.ordinal()] += built[barbarian][type];
+            global[Metric.Global.BARBARIANS_GONE.ordinal()] += gone[barbarian][type];
+        }
+        global[Metric.Global.CAMPS_APPEARED.ordinal()] = campsAppeared;
+        global[Metric.Global.CAMPS_GONE.ordinal()] = campsGone;
+        global[Metric.Global.LAND.ordinal()] = land;
+        global[Metric.Global.FREE_LAND.ordinal()] = free;
+        global[Metric.Global.CITY_SITES.ordinal()] = sites;
+        global[Metric.Global.CITIES.ordinal()] = world.cityCount();
+        global[Metric.Global.RUINS.ordinal()] = world.ruinCount();
+        global[Metric.Global.VIOLATIONS.ordinal()] = violations;
+        sampleTurns.add(turn);
+        samples.add(now);
+        globalSamples.add(global);
+        typeSamples.add(byType);
+        builtSamples.add(builtNow);
+        producingSamples.add(producing);
+    }
+
+    /** Есть ли у кого-нибудь из игроков поселенец. */
+    boolean settlersLeft() {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) < players
+                    && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Имя владельца в отчёте: цивилизация игрока или «barbarians». */
+    String label(int owner) {
+        if (owner < 0 || owner >= players) {
+            return "barbarians";
+        }
+        String id = world.playerCiv(owner).id();
+        for (int other = 0; other < players; other++) {
+            if (other != owner && world.playerCiv(other).id().equals(id)) {
+                return id + "_" + owner;
+            }
+        }
+        return id;
+    }
+
+    private void count(int owner, Metric metric) {
+        if (owner >= 0 && owner < owners) {
+            counters[owner][metric.ordinal()]++;
+        }
+    }
+
+    private void event(String type, Object... pairs) {
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("turn", turn);
+        event.put("type", type);
+        for (int i = 0; i < pairs.length; i += 2) {
+            event.put((String) pairs[i], pairs[i + 1]);
+        }
+        events.add(event);
+    }
+
+    private Map<String, Object> decision(String kind, int owner, int city, String what, String id) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("turn", turn);
+        entry.put("kind", kind);
+        entry.put("player", label(owner));
+        entry.put("city", city == World.NONE ? "-" : world.cityName(city));
+        entry.put(what, id);
+        decisions.add(entry);
+        return entry;
+    }
+
+    // ---- События мира
+
+    @Override
+    public void unitAdded(int unit) {
+        int owner = world.unitOwner(unit);
+        int type = world.unitTypeIndex(unit);
+        built[owner][type]++;
+        count(owner, Metric.UNITS_BUILT);
+        int city = world.cityAt(world.unitTile(unit));
+        if (owner < players && city != World.NONE && world.cityOwner(city) == owner) {
+            // Юнит появляется раньше, чем город отдаёт за него жителей: это размер города до постройки.
+            Map<String, Object> entry = decision("built", owner, city, "unit", world.unitTypes().get(type).id());
+            entry.put("cityPopulation", world.cityPopulation(city));
+            entry.put("playerCities", world.cityCountOf(owner));
+        }
+    }
+
+    @Override
+    public void unitRemoved(int unit) {
+        int owner = world.unitOwner(unit);
+        gone[owner][world.unitTypeIndex(unit)]++;
+        count(owner, Metric.UNITS_GONE);
+        if (owner < players) {
+            // Куда делся юнит, видно по месту: в своём городе — влился или распущен, в поле — погиб, основал
+            // город или ушёл в колонию (события city_founded и бои — рядом по ходу).
+            int tile = world.unitTile(unit);
+            Map<String, Object> entry = decision("gone", owner, world.cityAt(tile), "unit", world.unitDef(unit).id());
+            entry.put("x", grid.x(tile));
+            entry.put("y", grid.y(tile));
+        }
+    }
+
+    @Override
+    public void unitOwnerChanged(int unit, int from, int to) {
+        count(from, Metric.UNITS_CAPTURED);
+        event("unit_captured", "player", label(to), "from", label(from), "unit", world.unitDef(unit).id());
+    }
+
+    // ---- Трасса военного ИИ
+
+    @Override
+    public void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
+                       int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
+                       int defenderHp, int defenderFullHp, CombatRules.Rounds rounds, boolean won, boolean advanced) {
+        fought(attackerOwner, defenderOwner, won);
+        fought(defenderOwner, attackerOwner, !won);
+        attacks[attackerOwner][attackerType]++;
+        attacksWon[attackerOwner][attackerType] += won ? 1 : 0;
+        defenses[defenderOwner][defenderType]++;
+        defensesHeld[defenderOwner][defenderType] += won ? 0 : 1;
+        if (defenderOwner >= players) {
+            barbarianAttacks[attackerOwner][attackerType]++;
+            barbarianAttacksWon[attackerOwner][attackerType] += won ? 1 : 0;
+        }
+        if (attackerOwner >= players) {
+            barbarianDefenses[defenderOwner][defenderType]++;
+            barbarianDefensesHeld[defenderOwner][defenderType] += won ? 0 : 1;
+        }
+    }
+
+    private void fought(int owner, int against, boolean won) {
+        if (owner >= players) {
+            return;
+        }
+        boolean barbarian = against >= players;
+        count(owner, barbarian ? Metric.BARBARIAN_BATTLES : Metric.PLAYER_BATTLES);
+        if (won) {
+            count(owner, barbarian ? Metric.BARBARIAN_BATTLES_WON : Metric.PLAYER_BATTLES_WON);
+        }
+    }
+
+    /** Замысел с тем, как игрок в этот момент видит свои и чужие силы. */
+    private void campaign(String type, Campaign campaign) {
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        int player = campaign.player();
+        int enemy = campaign.enemy();
+        int city = world.cityAt(campaign.targetTile());
+        event(type, "player", label(player), "against", label(enemy), "target",
+                city == World.NONE ? "-" : world.cityName(city), "overseas", campaign.overseas(), "need",
+                campaign.need(), "ownAttack", forces.attack(player) / MilitaryPower.SCALE,
+                "ownDefense", forces.defense(player) / MilitaryPower.SCALE, "enemyAttack",
+                enemy < players ? forces.attack(enemy) / MilitaryPower.SCALE : 0, "enemyDefense",
+                enemy < players ? forces.defense(enemy) / MilitaryPower.SCALE : 0, "atWar",
+                enemy < players && world.atWar(player, enemy), "freeLandPercent",
+                freeLand() * 100 / Math.max(1, land));
+    }
+
+    @Override
+    public void planned(Campaign campaign) {
+        count(campaign.player(), Metric.CAMPAIGNS);
+        campaign("campaign_planned", campaign);
+    }
+
+    @Override
+    public void launched(Campaign campaign, int units) {
+        campaign("campaign_launched", campaign);
+        events.get(events.size() - 1).put("units", units);
+    }
+
+    @Override
+    public void captured(Campaign campaign) {
+        campaign("campaign_won", campaign);
+    }
+
+    @Override
+    public void abandoned(Campaign campaign) {
+        campaign("campaign_abandoned", campaign);
+    }
+
+    @Override
+    public void huntPlanned(int player, int camp, int units) {
+        count(player, Metric.HUNTS);
+        event("hunt_planned", "player", label(player), "x", grid.x(camp), "y", grid.y(camp), "units", units);
+    }
+
+    @Override
+    public void huntEnded(int player, int camp, boolean cleared) {
+        count(player, cleared ? Metric.CAMPS_CLEARED : Metric.HUNTS_DROPPED);
+        event(cleared ? "camp_cleared" : "hunt_dropped", "player", label(player), "x", grid.x(camp), "y",
+                grid.y(camp));
+    }
+}

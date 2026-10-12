@@ -1,0 +1,144 @@
+package dev.game4x.playtest;
+
+import java.util.Locale;
+
+/**
+ * Метрики игрока: число на игрока на каждый замер. В JSON и критериях метрика называется строчными буквами
+ * ({@code units_built}). Накопительные считаются с первого хода партии; стартовые юниты в них не входят.
+ */
+public enum Metric {
+    /** Городов. */
+    CITIES,
+    /** Жителей во всех городах. */
+    CITIZENS,
+    /** Клеток в своих границах. */
+    TERRITORY,
+    /** Городов в беспорядках. */
+    DISORDER,
+    /** Построек во всех городах. */
+    BUILDINGS,
+    /** Культура всех городов. */
+    CULTURE,
+    /** Урожай всех городов за ход: излишек еды, щиты, торговля, из неё наука и налоги. */
+    FOOD_SURPLUS,
+    SHIELDS,
+    COMMERCE,
+    SCIENCE,
+    TAXES,
+    /** Городов, где еды не хватает, и жителей-развлекателей. */
+    STARVING,
+    ENTERTAINERS,
+    COLONIES,
+    /**
+     * Клеток, на которых стоят жители; из них неулучшенных — где рабочий игрока ещё может прибавить урожай
+     * ({@code WorkerNeed.rawWorked}); их доля в процентах; сколько рабочих ИИ хочет держать ({@code WorkerNeed.wanted}).
+     */
+    WORKED_TILES,
+    RAW_TILES,
+    RAW_PERCENT,
+    WORKERS_WANTED,
+    GOLD,
+    /** Прирост казны за ход. */
+    INCOME,
+    /** Известных технологий. */
+    TECHS,
+    ERA,
+    SCORE,
+    /** С кем из игроков сейчас война. */
+    WARS,
+    /** Юнитов всего и по родам: каждый тип входит ровно в один род. */
+    UNITS,
+    SETTLERS,
+    WORKERS,
+    OFFENSE,
+    DEFENSE,
+    ARTILLERY,
+    NAVAL,
+    OTHER_UNITS,
+    /** Юнитов с приказом военного замысла и похода на лагерь. */
+    ON_CAMPAIGN,
+    ON_HUNT,
+    /**
+     * Армии глазами ИИ ({@code MilitaryPower} с числами планировщика производства): своя атака и защита, от какой
+     * чужой атаки защищаться и какую чужую защиту пробивать.
+     */
+    ARMY_ATTACK,
+    ARMY_DEFENSE,
+    THREAT,
+    RESISTANCE,
+    /** Накопительно: юнитов появилось (построено). */
+    UNITS_BUILT,
+    /** Накопительно: юнитов пропало — погибли, основали город, влились в него, ушли в колонию. */
+    UNITS_GONE,
+    /** Накопительно: юнитов взято у игрока в плен. */
+    UNITS_CAPTURED,
+    /** Накопительно: построек достроено. */
+    BUILDINGS_BUILT,
+    /** Накопительно: городов основано, взято, потеряно (взяты или разрушены). */
+    CITIES_FOUNDED,
+    CITIES_TAKEN,
+    CITIES_LOST,
+    /** Накопительно: боёв с варварами и между игроками, всего и выигранных (напал и победил или выстоял). */
+    BARBARIAN_BATTLES,
+    BARBARIAN_BATTLES_WON,
+    PLAYER_BATTLES,
+    PLAYER_BATTLES_WON,
+    /** Накопительно: военных замыслов, походов на лагеря, разорённых походами лагерей. */
+    CAMPAIGNS,
+    HUNTS,
+    HUNTS_DROPPED,
+    CAMPS_CLEARED;
+
+    /** Первая накопительная метрика: всё до неё читается из мира в момент замера. */
+    static final Metric FIRST_COUNTER = UNITS_BUILT;
+
+    public String key() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Метрика по имени из критерия; {@code null} — такой нет. */
+    static Metric of(String key) {
+        for (Metric metric : values()) {
+            if (metric.key().equals(key)) {
+                return metric;
+            }
+        }
+        return null;
+    }
+
+    /** Метрики мира: число на замер. В критериях — с приставкой {@code world.}. */
+    public enum Global {
+        /** Лагерей варваров. */
+        CAMPS,
+        /** Юнитов варваров. */
+        BARBARIANS,
+        /** Накопительно: юнитов варваров появилось и пропало. */
+        BARBARIANS_SPAWNED,
+        BARBARIANS_GONE,
+        /** Накопительно: лагерей появилось и пропало (разорены или ушли под чьи-то границы). */
+        CAMPS_APPEARED,
+        CAMPS_GONE,
+        /** Клеток суши всего, из них ничьих, и клеток, где хоть кто-то из игроков может основать город. */
+        LAND,
+        FREE_LAND,
+        CITY_SITES,
+        /** Городов на карте и руин. */
+        CITIES,
+        RUINS,
+        /** Накопительно: нарушений инвариантов мира. */
+        VIOLATIONS;
+
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        static Global of(String key) {
+            for (Global metric : values()) {
+                if (metric.key().equals(key)) {
+                    return metric;
+                }
+            }
+            return null;
+        }
+    }
+}

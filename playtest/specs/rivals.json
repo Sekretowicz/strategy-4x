@@ -1,0 +1,18 @@
+// Два игрока на одном материке, варвары — параметр прогона (barbarians:50, 100, 150, 200). Расселение,
+// производство, борьба с варварами, оценка сил друг друга и замыслы войны. Мир между игроками не закреплён:
+// по событиям war и campaign_* видно, начали ли они враждовать, пока земля свободна (поле freeLandPercent).
+{
+  "name": "rivals",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Rome", "Persia"],
+  "startUnits": ["Settler", "Worker"],
+  "turns": 250,
+  "every": 10,
+  "barbarians": 100,
+  "victory": false,
+  "map": {"continents": 1},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

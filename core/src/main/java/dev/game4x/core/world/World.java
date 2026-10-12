@@ -1817,6 +1817,7 @@ public final class World {
         playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
         link(unit, tile);
         unitSight(unit, owner, tile, 1);
+        events.unitAdded(unit);
         return unit;
     }
 
@@ -1825,6 +1826,7 @@ public final class World {
      * с ним (на воде без корабля сухопутному стоять негде), а в городе сходит на берег.
      */
     public void removeUnit(int unit) {
+        events.unitRemoved(unit);
         int tile = unitTile[unit];
         boolean water = map.isWater(tile);
         for (int other = tileFirstUnit[tile]; other != NONE; ) {
@@ -1897,6 +1899,7 @@ public final class World {
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
+        events.unitOwnerChanged(unit, unitOwner[unit], owner);
         if (Bits.get(unitTypeKing, unitType[unit])) {
             playerKings[unitOwner[unit]]--;
             playerKingsLost[unitOwner[unit]]++;

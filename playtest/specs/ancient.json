@@ -1,0 +1,18 @@
+// Древняя партия: четыре державы с уникальными юнитами на одном материке, варвары злее обычных,
+// между игроками мир навсегда. Проверяет расселение и войну с варварами.
+{
+  "name": "ancient",
+  "seeds": [31],
+  "size": 80,
+  "civs": ["Rome", "Babylon", "Persia", "Greece"],
+  "startUnits": ["Settler", "Worker", "Warrior"],
+  "turns": 200,
+  "every": 10,
+  "barbarians": 150,
+  "peace": true,
+  "victory": false,
+  "criteria": [
+    {"metric": "cities", "turn": 100, "min": 3},
+    {"metric": "world.violations", "max": 0}
+  ]
+}

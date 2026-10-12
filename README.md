@@ -19,11 +19,13 @@
 1. `cp local.properties.example local.properties` и укажите путь к своей установке Civ3.
 2. `cp assets/civ3-mapping.properties.example config/local.civ3-mapping.properties` и заполните маппинг.
 
-Файлы Civ3 не копируются в репозиторий и не распространяются. У каждого разработчика — своя копия игры.
+Графика и звук Civ3 не копируются в репозиторий и не распространяются: у каждого разработчика — своя копия игры.
+Из файлов игры в репозитории лежит только `biq/conquests.biq` — стандартные правила, на которых идут плейтесты.
 
 ## Документация
 
-- `CLAUDE.md` — краткий контекст и правила (его автоматически читает Claude Code)
+- `CLAUDE.md` — краткий контекст и правила (его автоматически читает Claude Code);
+  `core/CLAUDE.md`, `desktop/CLAUDE.md`, `assets/CLAUDE.md`, `civ3-import/CLAUDE.md`, `playtest/CLAUDE.md` — что есть в каждом модуле
 - `docs/DESIGN.md` — решения по геймдизайну и открытые вопросы
 - `docs/ARCHITECTURE.md` — устройство кода
 - `docs/ROADMAP.md` — этапы разработки

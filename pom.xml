@@ -14,6 +14,7 @@
         <module>assets</module>
         <module>civ3-import</module>
         <module>desktop</module>
+        <module>playtest</module>
     </modules>
 
     <properties>
