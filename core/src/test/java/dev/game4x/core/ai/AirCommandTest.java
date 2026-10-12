@@ -67,11 +67,11 @@ class AirCommandTest {
         World world = AirMissionsTest.world(grid);
         int bomber = world.addUnit(AirMissionsTest.BOMBER, 0, home);
         world.addUnit(AirMissionsTest.SPEARMAN, 1, field);
-        dev.game4x.core.rules.DiplomacyRules.makePeace(world, 0, 1);
+        dev.game4x.core.diplomacy.DiplomacyRules.makePeace(world, 0, 1);
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
         assertThat(world.unitMoves(bomber)).isPositive();
-        assertThat(dev.game4x.core.rules.DiplomacyRules.atWar(world, 0, 1)).isFalse();
+        assertThat(dev.game4x.core.diplomacy.DiplomacyRules.atWar(world, 0, 1)).isFalse();
     }
 }

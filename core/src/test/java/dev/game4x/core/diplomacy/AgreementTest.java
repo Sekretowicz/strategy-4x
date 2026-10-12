@@ -1,7 +1,8 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.rules.DealRules.Kind;
-import dev.game4x.core.rules.DealRules.Offer;
+import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.diplomacy.DealRules.Kind;
+import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

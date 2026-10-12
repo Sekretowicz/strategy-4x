@@ -2,7 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;

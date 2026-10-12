@@ -15,7 +15,7 @@ import dev.game4x.core.headless.Autoplay;
 import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 

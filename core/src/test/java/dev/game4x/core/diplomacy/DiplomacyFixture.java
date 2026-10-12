@@ -1,5 +1,8 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
+import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.DiplomacyParams;

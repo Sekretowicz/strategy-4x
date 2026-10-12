@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.data.VictoryParams.Mode;
 import dev.game4x.core.rules.VictoryRules.Win;

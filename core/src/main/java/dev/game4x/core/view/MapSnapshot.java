@@ -12,8 +12,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.DealRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.OccupationRules;
@@ -173,6 +173,8 @@ public final class MapSnapshot {
     private static final int REL_PROTECTION = 16;
     /** Игрок срывал сделку с другим (направленное). */
     private static final int REL_BROKE = 32;
+    /** Война или мир пары заданы сценарием навсегда. */
+    private static final int REL_LOCKED = 64;
 
     /** Обзор: есть ли туман; бит на пару (игрок, клетка) — разведана, видна сейчас. */
     private final boolean fog;
@@ -266,7 +268,8 @@ public final class MapSnapshot {
                             | (world.hasEmbassy(player, other) ? REL_EMBASSY : 0)
                             | (DiplomacyRules.rightOfPassage(world, player, other) ? REL_PASSAGE : 0)
                             | (DiplomacyRules.mutualProtection(world, player, other) ? REL_PROTECTION : 0)
-                            | (world.brokeDeal(player, other) ? REL_BROKE : 0));
+                            | (world.brokeDeal(player, other) ? REL_BROKE : 0)
+                            | (world.relationLocked(player, other) ? REL_LOCKED : 0));
                 }
             }
         }
@@ -562,6 +565,11 @@ public final class MapSnapshot {
     /** Срывал ли игрок сделку с другим до её срока. */
     public boolean brokeDeal(int player, int other) {
         return relation(player, other, REL_BROKE);
+    }
+
+    /** Заданы ли отношения пары сценарием навсегда: ни войны объявить, ни помириться. */
+    public boolean relationLocked(int player, int other) {
+        return relation(player, other, REL_LOCKED);
     }
 
     /** Союзники ли двое против цели. */

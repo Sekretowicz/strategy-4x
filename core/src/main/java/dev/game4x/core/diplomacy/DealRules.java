@@ -1,10 +1,12 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;
@@ -106,6 +108,8 @@ public final class DealRules {
         BAD_TARGET,
         /** У получателя нет столицы, куда прийти рабочему или ресурсу. */
         NO_CAPITAL,
+        /** Рабочего отдают только из своей столицы, как в Civ3. */
+        NOT_IN_CAPITAL,
         /** Такого вида пункта в игре пока нет (карты — тумана войны нет; города). */
         UNSUPPORTED,
         /** Пункт собран неправильно: дающий не тот, количество не положительное, аргумента нет. */
@@ -359,6 +363,10 @@ public final class DealRules {
         if (!world.unitExists(unit) || world.unitOwner(unit) != giver || world.unitCarrier(unit) != World.NONE
                 || !worker(world, unit)) {
             return Offer.NOT_OWNED;
+        }
+        int home = DiplomacyRules.capital(world, giver);
+        if (home == World.NONE || world.unitTile(unit) != world.cityTile(home)) {
+            return Offer.NOT_IN_CAPITAL;
         }
         return DiplomacyRules.capital(world, taker) == World.NONE ? Offer.NO_CAPITAL : Offer.OK;
     }

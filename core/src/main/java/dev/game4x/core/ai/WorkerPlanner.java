@@ -182,7 +182,7 @@ public final class WorkerPlanner {
     static boolean hostile(World world, int player, int unit) {
         return world.unitExists(unit) && world.unitOwner(unit) != player && world.unitLand(unit)
                 && world.unitDef(unit).attack() > 0
-                && dev.game4x.core.rules.DiplomacyRules.atWar(world, player, world.unitOwner(unit));
+                && dev.game4x.core.diplomacy.DiplomacyRules.atWar(world, player, world.unitOwner(unit));
     }
 
     /**

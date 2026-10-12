@@ -1,7 +1,9 @@
-package dev.game4x.core.rules;
+package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.rules.DealRules.Kind;
-import dev.game4x.core.rules.DealRules.Offer;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.diplomacy.DealRules.Kind;
+import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -213,8 +215,8 @@ class DealRulesTest {
     @Test
     void workerMovesToTheNewOwnersCapital() {
         World world = fixture.acquainted();
-        int worker = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(10, 10));
-        int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 10));
+        int worker = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(8, 8));
+        int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
 
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.WORKER, 0, warrior, 0)))
                 .isEqualTo(Offer.NOT_OWNED);
@@ -227,11 +229,21 @@ class DealRulesTest {
     }
 
     @Test
+    void workerIsTradedOnlyFromTheCapital() {
+        World world = fixture.acquainted();
+        int away = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(12, 10));
+
+        assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.WORKER, 0, away, 0)))
+                .isEqualTo(Offer.NOT_IN_CAPITAL);
+        assertThat(DealRules.offerable(world, 0, 1)).doesNotContain(DealRules.item(Kind.WORKER, 0, away, 0));
+    }
+
+    @Test
     void offerableListsWhatCanBeGiven() {
         World world = fixture.acquainted();
         world.learn(0, DiplomacyFixture.BRONZE);
         world.learn(0, DiplomacyFixture.IRON_WORKING);
-        int worker = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(10, 10));
+        int worker = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(8, 8));
 
         long[] items = DealRules.offerable(world, 0, 1);
 

@@ -24,7 +24,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.rules.BombardRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.World;

@@ -5,7 +5,7 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BombardRules;
 import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.DiplomacyRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
