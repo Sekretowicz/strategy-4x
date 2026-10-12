@@ -3,6 +3,7 @@ package dev.game4x.core.headless;
 import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.data.BarbarianParams;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BarbarianRules;
@@ -11,6 +12,7 @@ import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.DiplomacyRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -42,7 +44,29 @@ class AiReportTest {
         int every = Integer.getInteger("s4x.reportEvery", 50);
         boolean high = "high".equals(System.getProperty("s4x.reportBarbarians"));
         for (String seed : seeds.split(",")) {
-            new Game(Long.parseLong(seed.trim()), side, players, turns, every, high).play();
+            long value = Long.parseLong(seed.trim());
+            new Game(value, HeadlessFixture.world(value, side, players, 1,
+                    high ? HIGH_BARBARIANS : HeadlessFixture.RULES), high ? "high" : "normal", turns, every, false)
+                    .play();
+        }
+    }
+
+    /**
+     * Древняя партия ({@code -Ds4x.report=ancient}): Рим, Вавилон, Персия, Греция с уникальными юнитами, карта Civ3
+     * «small» (80×80 — на четырёх просторно), варвары злее обычных, между игроками мир навсегда. Идёт, пока игроки
+     * расселяются и варвары живы ({@code s4x.reportTurns} — предел, по умолчанию 500).
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "s4x.report", matches = "ancient")
+    void ancient() {
+        String seeds = System.getProperty("s4x.reportSeeds", "31");
+        int side = Integer.getInteger("s4x.reportSide", 80);
+        int turns = Integer.getInteger("s4x.reportTurns", 500);
+        int every = Integer.getInteger("s4x.reportEvery", 50);
+        for (String seed : seeds.split(",")) {
+            long value = Long.parseLong(seed.trim());
+            new Game(value, HeadlessFixture.ancientWorld(value, side), "restless, peace between players", turns,
+                    every, true).play();
         }
     }
 
@@ -67,6 +91,7 @@ class AiReportTest {
         final int[] citiesTaken;
         final int[] citiesLost;
         int campsAppeared;
+        /** Лагерей пропало (разорены походом, случайным юнитом или ушли под чужие границы). */
         int campsGone;
         /** Сколько рабочих игрок потерял: было в начале хода плюс построено минус осталось. */
         final int[] workersLost;
@@ -74,11 +99,29 @@ class AiReportTest {
         final int[] workersToColonies;
         final int[] workersCaptured;
 
-        Game(long seed, int side, int players, int turns, int every, boolean high) {
+        /** Остановиться, когда расселение кончилось и варваров не осталось. */
+        final boolean untilSettled;
+        /** Юниты по игроку и типу: сколько пропало (погибли, взяты в плен, ушли в город или колонию). */
+        final int[][] unitsGone;
+        /** Построено за текущий отрезок отчёта: юниты по игроку и типу. */
+        final int[][] unitsBuiltNow;
+        /** Бои с варварами по игроку и типу своего юнита: напал / из них выиграл, защищался / из них выстоял. */
+        final int[][] barbarianAttacks;
+        final int[][] barbarianAttacksWon;
+        final int[][] barbarianDefenses;
+        final int[][] barbarianDefensesHeld;
+        int lastCityTurn;
+        int barbariansGoneTurn = -1;
+        int peakCamps;
+        int peakBarbarians;
+
+        Game(long seed, World world, String barbarians, int turns, int every, boolean untilSettled) {
             this.seed = seed;
             this.turns = turns;
             this.every = every;
-            this.world = HeadlessFixture.world(seed, side, players, 1, high ? HIGH_BARBARIANS : HeadlessFixture.RULES);
+            this.untilSettled = untilSettled;
+            this.world = world;
+            int side = world.map().grid().width();
             this.grid = world.map().grid();
             this.players = world.playerCount();
             int owners = players + 1;
@@ -95,8 +138,15 @@ class AiReportTest {
             workersLost = new int[owners];
             workersToColonies = new int[owners];
             workersCaptured = new int[owners];
+            int types = world.unitTypes().size();
+            unitsGone = new int[owners][types];
+            unitsBuiltNow = new int[owners][types];
+            barbarianAttacks = new int[owners][types];
+            barbarianAttacksWon = new int[owners][types];
+            barbarianDefenses = new int[owners][types];
+            barbarianDefensesHeld = new int[owners][types];
             System.out.printf("%n######## seed %d, %dx%d, %d players, %s barbarians (limit %d), land %d tiles%n", seed,
-                    side, side, this.players, high ? "high" : "normal", BarbarianRules.maxUnits(world),
+                    side, world.map().grid().height(), this.players, barbarians, BarbarianRules.maxUnits(world),
                     world.landTiles());
         }
 
@@ -105,7 +155,7 @@ class AiReportTest {
             int knownCities = 0;
             int[] cityOwners = new int[0];
             for (int turn = 1; turn <= turns && world.winner() == World.NONE; turn++) {
-                int camps = world.campCount();
+                int[] campsBefore = campTiles();
                 int[] typeBefore = new int[world.unitSlots()];
                 int[] ownerBefore = new int[world.unitSlots()];
                 for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -124,6 +174,12 @@ class AiReportTest {
                 int[] builtBefore = workersBuilt();
                 int[] coloniesBefore = colonies();
                 autoplay.playTurn();
+                for (int unit = 0; unit < typeBefore.length; unit++) {
+                    if (typeBefore[unit] >= 0 && ownerBefore[unit] < players && (!world.unitExists(unit)
+                            || world.unitOwner(unit) != ownerBefore[unit] || world.unitTypeIndex(unit) != typeBefore[unit])) {
+                        unitsGone[ownerBefore[unit]][typeBefore[unit]]++;
+                    }
+                }
                 int[] coloniesAfter = colonies();
                 for (int player = 0; player < players; player++) {
                     workersToColonies[player] += Math.max(0, coloniesAfter[player] - coloniesBefore[player]);
@@ -144,6 +200,7 @@ class AiReportTest {
                     int city = world.cityAt(world.unitTile(unit));
                     if (city != World.NONE && world.cityOwner(city) == world.unitOwner(unit)) {
                         unitsBuilt[world.unitOwner(unit)][world.unitTypeIndex(unit)]++;
+                        unitsBuiltNow[world.unitOwner(unit)][world.unitTypeIndex(unit)]++;
                     }
                 }
                 for (int city = 0; city < world.cityCount(); city++) {
@@ -163,15 +220,68 @@ class AiReportTest {
                     workersLost[player] += Math.max(0, workersBefore[player] + builtAfter[player] - builtBefore[player]
                             - workersAfter[player]);
                 }
-                campsAppeared += Math.max(0, world.campCount() - camps);
+                int[] campsAfter = campTiles();
+                campsAppeared += missing(campsAfter, campsBefore);
+                campsGone += missing(campsBefore, campsAfter);
                 for (; knownCities < world.cityCount(); knownCities++) {
                     founded(knownCities);
+                    lastCityTurn = world.turn();
+                }
+                int barbarians = world.unitCountOf(world.barbarianPlayer());
+                peakCamps = Math.max(peakCamps, world.campCount());
+                peakBarbarians = Math.max(peakBarbarians, barbarians);
+                boolean gone = barbarians == 0 && world.campCount() == 0;
+                if (gone && barbariansGoneTurn < 0 && peakCamps > 0) {
+                    barbariansGoneTurn = world.turn();
+                    System.out.printf("  turn %d: no barbarians and no camps left%n", world.turn());
+                } else if (!gone && barbariansGoneTurn >= 0) {
+                    System.out.printf("  turn %d: barbarians are back (%d units, %d camps)%n", world.turn(),
+                            barbarians, world.campCount());
+                    barbariansGoneTurn = -1;
                 }
                 if (turn % every == 0) {
                     table();
                 }
+                if (untilSettled && barbariansGoneTurn >= 0 && world.turn() - lastCityTurn >= 30 && !settlersLeft()) {
+                    System.out.printf("%n  ==== settled and clean: last city on turn %d, barbarians gone since turn %d%n",
+                            lastCityTurn, barbariansGoneTurn);
+                    break;
+                }
             }
             end();
+        }
+
+        /** Клетки лагерей сейчас. */
+        private int[] campTiles() {
+            int[] tiles = new int[world.campCount()];
+            for (int camp = 0; camp < tiles.length; camp++) {
+                tiles[camp] = world.campTile(camp);
+            }
+            return tiles;
+        }
+
+        /** Сколько клеток из {@code of} нет в {@code in}. */
+        private static int missing(int[] of, int[] in) {
+            int count = 0;
+            for (int tile : of) {
+                boolean found = false;
+                for (int other : in) {
+                    found |= other == tile;
+                }
+                count += found ? 0 : 1;
+            }
+            return count;
+        }
+
+        /** Есть ли у кого-нибудь поселенец. */
+        private boolean settlersLeft() {
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (world.unitExists(unit) && world.unitOwner(unit) < players
+                        && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Колоний у каждого игрока сейчас. */
@@ -228,8 +338,6 @@ class AiReportTest {
         @Override
         public void huntEnded(int player, int camp, boolean cleared) {
             (cleared ? huntsCleared : huntsDropped)[player]++;
-
-            campsGone += cleared ? 1 : 0;
         }
 
         @Override
@@ -239,6 +347,14 @@ class AiReportTest {
                            boolean advanced) {
             battles[attackerOwner][defenderOwner]++;
             battlesWon[attackerOwner][defenderOwner] += won ? 1 : 0;
+            int barbarian = world.barbarianPlayer();
+            if (defenderOwner == barbarian && attackerOwner < players) {
+                barbarianAttacks[attackerOwner][attackerType]++;
+                barbarianAttacksWon[attackerOwner][attackerType] += won ? 1 : 0;
+            } else if (attackerOwner == barbarian && defenderOwner < players) {
+                barbarianDefenses[defenderOwner][defenderType]++;
+                barbarianDefensesHeld[defenderOwner][defenderType] += won ? 0 : 1;
+            }
         }
 
         // ---- Отчёт
@@ -358,8 +474,17 @@ class AiReportTest {
                         shields, trade, science, taxes, world.playerGold(player), ResearchRules.income(world, player),
                         techs, world.techs().size(), government, disorder, entertainers, VictoryRules.score(world, player),
                         wars.length() == 0 ? "" : ", at war with" + wars);
-                System.out.printf("          producing %s%n          buildings %s%n          units %s%n", producing,
-                        buildings, units);
+                StringBuilder recent = new StringBuilder();
+                for (int type = 0; type < world.unitTypes().size(); type++) {
+                    if (unitsBuiltNow[player][type] > 0) {
+                        recent.append(' ').append(world.unitTypes().get(type).id()).append('=')
+                                .append(unitsBuiltNow[player][type]);
+                    }
+                    unitsBuiltNow[player][type] = 0;
+                }
+                System.out.printf("          producing %s%n          buildings %s%n          units %s%n"
+                                + "          built since last table:%s%n", producing, buildings, units,
+                        recent.length() == 0 ? " none" : recent);
             }
         }
 
@@ -397,11 +522,107 @@ class AiReportTest {
                         huntsCleared[player], huntsDropped[player], attacks, won, campaignsPlanned[player],
                         citiesTaken[player], citiesLost[player]);
             }
-            System.out.printf("  barbarian camps appeared %d, cleared by hunts %d; ruins:%n", campsAppeared, campsGone);
+            unitTable();
+            cityTable();
+            leftovers();
+            System.out.printf("  barbarians: peak %d units, %d camps; last city founded on turn %d; barbarians gone %s%n",
+                    peakBarbarians, peakCamps, lastCityTurn,
+                    barbariansGoneTurn < 0 ? "never" : "since turn " + barbariansGoneTurn);
+            System.out.printf("  barbarian camps appeared %d, gone %d (hunts cleared counts per player above); ruins:%n",
+                    campsAppeared, campsGone);
             for (int ruin = 0; ruin < world.ruinCount(); ruin++) {
                 System.out.printf("    turn %d %s (%s) by %s, kind %d%n", world.ruinTurn(ruin), world.ruinName(ruin),
                         civ(world.ruinVictim(ruin)), world.ruinBy(ruin) < 0 ? "-" : civ(world.ruinBy(ruin)),
                         world.ruinKind(ruin));
+            }
+        }
+
+        /** По каждому типу юнита: построено, пропало, живо, бои с варварами. */
+        private void unitTable() {
+            System.out.printf("%n  ==== units by type: built / gone / alive; vs barbarians attacked (won), defended"
+                    + " (held)%n");
+            for (int player = 0; player < players; player++) {
+                int[] alive = new int[world.unitTypes().size()];
+                for (int unit = 0; unit < world.unitSlots(); unit++) {
+                    if (world.unitExists(unit) && world.unitOwner(unit) == player) {
+                        alive[world.unitTypeIndex(unit)]++;
+                    }
+                }
+                System.out.printf("  %s%n", civ(player));
+                for (int type = 0; type < alive.length; type++) {
+                    if (unitsBuilt[player][type] + unitsGone[player][type] + alive[type] == 0) {
+                        continue;
+                    }
+                    UnitDef def = world.unitTypes().get(type);
+                    System.out.printf("    %-10s %d.%d.%d %3d built %3d gone %3d alive; attacked %3d (won %3d),"
+                                    + " defended %3d (held %3d)%s%n", def.id(), def.attack(), def.defense(),
+                            def.moves(), unitsBuilt[player][type], unitsGone[player][type], alive[type],
+                            barbarianAttacks[player][type], barbarianAttacksWon[player][type],
+                            barbarianDefenses[player][type], barbarianDefensesHeld[player][type],
+                            def.civs().size() == 1 ? "  (unique)" : "");
+                }
+            }
+        }
+
+        /** Что осталось к концу: лагеря (где, сколько при них, ближайшие города) и поселенцы без дела. */
+        private void leftovers() {
+            System.out.printf("%n  ==== camps left%n");
+            for (int camp = 0; camp < world.campCount(); camp++) {
+                int tile = world.campTile(camp);
+                int guards = 0;
+                int stack = world.firstUnitAt(tile);
+                for (int unit = stack; unit != World.NONE; unit = world.nextUnit(unit)) {
+                    guards++;
+                }
+                StringBuilder near = new StringBuilder();
+                for (int player = 0; player < players; player++) {
+                    int best = Integer.MAX_VALUE;
+                    for (int city = 0; city < world.cityCount(); city++) {
+                        if (world.cityOwner(city) == player
+                                && world.continentOf(world.cityTile(city)) == world.continentOf(tile)) {
+                            best = Math.min(best, grid.distance(tile, world.cityTile(city)));
+                        }
+                    }
+                    near.append(' ').append(civ(player)).append('=').append(best == Integer.MAX_VALUE ? "-" : best);
+                }
+                System.out.printf("    camp at %-6s %-10s %d units, nearest city of the same land:%s%n", at(tile),
+                        world.map().terrainAt(tile).id(), guards, near);
+            }
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (world.unitExists(unit) && world.unitOwner(unit) < players
+                        && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                    int tile = world.unitTile(unit);
+                    System.out.printf("    %s settler at %s (%s), order %s%n", civ(world.unitOwner(unit)), at(tile),
+                            world.cityAt(tile) == World.NONE ? "field" : world.cityName(world.cityAt(tile)),
+                            UnitOrder.values()[world.unitOrder(unit)]);
+                }
+            }
+        }
+
+        /** Каждый город: размер, урожай, постройки, что строит. */
+        private void cityTable() {
+            System.out.printf("%n  ==== cities: size, food surplus, shields, trade, founded, buildings, producing%n");
+            for (int player = 0; player < players; player++) {
+                for (int city = 0; city < world.cityCount(); city++) {
+                    if (world.cityOwner(city) != player) {
+                        continue;
+                    }
+                    StringBuilder raised = new StringBuilder();
+                    for (int b = 0; b < world.buildings().size(); b++) {
+                        if (world.hasBuilding(city, b)) {
+                            raised.append(raised.length() == 0 ? "" : ",").append(world.buildings().get(b).id());
+                        }
+                    }
+                    String what = world.cityConstruction(city) != World.NONE
+                            ? world.buildings().get(world.cityConstruction(city)).id()
+                            : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id()
+                            : "-";
+                    System.out.printf("  %-7s %-11s size %2d food %+3d shields %3d trade %3d turn %3d%s  [%s] -> %s%n",
+                            civ(player), world.cityName(city), world.cityPopulation(city),
+                            CityRules.cityFoodSurplus(world, city), CityRules.cityShields(world, city),
+                            CityRules.cityCommerce(world, city), world.cityFoundedTurn(city),
+                            MoodRules.disorder(world, city) ? " DISORDER" : "", raised, what);
+                }
             }
         }
     }

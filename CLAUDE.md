@@ -30,6 +30,10 @@ Civ3; `docs/REFERENCE_CIV3_MECHANICS.md` — формулы механик ор�
 - Отчёт о партиях ИИ для глаз (не по умолчанию): `./mvnw -pl core test -Dtest=AiReportTest -Ds4x.report=on`
   (`s4x.reportSeeds=11,12`, `s4x.reportTurns`, `s4x.reportBarbarians=high`): где и какие города, что строят, юниты
   и потери рабочих (из них — в колонии и в плен), бои с варварами и между игроками, походы, кто впереди
+  Древняя партия — `-Ds4x.report=ancient` (`-Dtest=AiReportTest#ancient`): Рим, Вавилон, Персия, Греция с уникальными
+  юнитами (`HeadlessFixture.ancientWorld`), 80×80, варвары злее обычных, между игроками мир навсегда; идёт, пока
+  игроки расселяются и варвары живы; в конце — юниты по типам (построено, пропало, бои с варварами), города,
+  оставшиеся лагеря и поселенцы без дела
 - Один класс / один метод:
   `./mvnw -pl core test -Dtest=PathfinderTest`,
   `./mvnw -pl core test -Dtest=CombatCalculatorTest#someMethod`
