@@ -27,6 +27,9 @@ Civ3; `docs/REFERENCE_CIV3_MECHANICS.md` — формулы механик ор�
 - Долгий прогон партий без окна (не по умолчанию): `./mvnw -pl core test -Dtest=AutoplayDeterminismTest#soak -Ds4x.soak=50`
 - Замер хода с тысячами юнитов (не по умолчанию): `./mvnw -pl core test -Dtest=AutoplayBenchmarkTest -Ds4x.bench=on`
   (`s4x.benchUnits`, `s4x.benchScatter=on`, `s4x.benchWar=on` — см. javadoc теста)
+- Отчёт о партиях ИИ для глаз (не по умолчанию): `./mvnw -pl core test -Dtest=AiReportTest -Ds4x.report=on`
+  (`s4x.reportSeeds=11,12`, `s4x.reportTurns`, `s4x.reportBarbarians=high`): где и какие города, что строят, юниты
+  и потери рабочих, бои с варварами и между игроками, походы, кто впереди
 - Один класс / один метод:
   `./mvnw -pl core test -Dtest=PathfinderTest`,
   `./mvnw -pl core test -Dtest=CombatCalculatorTest#someMethod`

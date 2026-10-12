@@ -71,16 +71,19 @@ final class BarbarianHunt {
                 release(world, player, target);
                 trace.huntEnded(player, target, true);
                 target = World.NONE;
-            } else if (!alive(world, player, target, allowed)) {
+            } else {
+                // Ещё не выступивший отряд сначала добирает бойцов, потом сверяется с силой лагеря: лагерь
+                // крепнет, пока отряд собирается, и иначе поход бросался бы и тут же задумывался снова.
+                int muster = muster(world, player, target);
+                if (allowed && !launched(world, player, target) && muster != World.NONE) {
+                    recruit(world, player, target, muster, need(world, target));
+                }
+                if (alive(world, player, target, allowed)) {
+                    return;
+                }
                 release(world, player, target);
                 trace.huntEnded(player, target, false);
                 target = World.NONE;
-            } else {
-                int muster = muster(world, player, target);
-                if (!launched(world, player, target) && muster != World.NONE) {
-                    recruit(world, player, target, muster, need(world, target));
-                }
-                return;
             }
         }
         if (!allowed) {

@@ -203,12 +203,17 @@ final class HeadlessFixture {
      * рабочий и воин.
      */
     static World world(long seed, int side, int players, int continents) {
+        return world(seed, side, players, continents, RULES);
+    }
+
+    /** То же с другими правилами (например, с усиленными варварами). */
+    static World world(long seed, int side, int players, int continents, GameRules rules) {
         MapGenParams params = MapGenParams.builder(seed).continents(continents).landPercent(40).islandsPercent(100)
                 .waterBodiesPercent(125).hillsPercent(14).mountainsPercent(6).wetness(20).temperature(-20)
                 .bonusResourcesPercent(100).players(players).build();
         WorldMap map = MapGenerator.generate(new DiamondGrid(side, side, true, false), params, TERRAINS, RESOURCES,
                 false);
-        World world = new World(map, RULES, UNITS, TECHS, civs(map.startCount()), BUILDINGS);
+        World world = new World(map, rules, UNITS, TECHS, civs(map.startCount()), BUILDINGS);
         for (int player = 0; player < map.startCount(); player++) {
             for (int type = 0; type < 3; type++) {
                 world.addUnit(type, player, map.startTile(player));
