@@ -29,12 +29,17 @@ public final class DataRegistry {
             .build();
 
     private final Map<String, UnitDef> units = new LinkedHashMap<>();
+    private BarbarianScale barbarianScale;
 
     /** @param dataRoots например [data, mods/my-mod] — порядок важен */
     public static DataRegistry load(List<Path> dataRoots) {
         DataRegistry registry = new DataRegistry();
         for (Path root : dataRoots) {
             registry.loadUnits(root.resolve("units"));
+            Path barbarians = root.resolve("rules").resolve("barbarians.json");
+            if (Files.isRegularFile(barbarians)) {
+                registry.barbarianScale = BarbarianScale.load(barbarians);
+            }
         }
         registry.validate();
         return registry;
@@ -76,6 +81,11 @@ public final class DataRegistry {
 
     public Optional<UnitDef> unit(String id) {
         return Optional.ofNullable(units.get(id));
+    }
+
+    /** Шкала агрессивности варваров из последнего каталога, где она есть ({@code rules/barbarians.json}). */
+    public Optional<BarbarianScale> barbarianScale() {
+        return Optional.ofNullable(barbarianScale);
     }
 
     public Map<String, UnitDef> units() {

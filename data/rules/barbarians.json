@@ -1,0 +1,21 @@
+{
+  "campsPercent":    { "base": 150, "exponent": 1.0 },
+  "campGold":        { "base": 25,  "exponent": 0.0 },
+  "campSpacing":     { "base": 6,   "exponent": 0.0 },
+  "firstCampTurn":   { "base": 10,  "exponent": -1.0 },
+  "campTurns":       { "base": 8,   "exponent": -1.0, "min": 1 },
+  "unitTurns":       { "base": 5,   "exponent": -1.0, "min": 1 },
+  "raidSize":        { "base": 3,   "exponent": 1.0 },
+  "raidRange":       { "base": 12,  "exponent": 0.5 },
+  "advancedPercent": { "base": 35,  "exponent": 0.5, "max": 100 },
+  "uprisingPercent": { "base": 35,  "exponent": 1.0, "max": 100 },
+  "uprisingSize":    { "base": 6,   "exponent": 1.0 },
+  "uprisingDelay":   { "base": 8,   "exponent": -0.5 },
+  "sackGoldPercent": { "base": 10,  "exponent": 0.5, "max": 100 },
+  "shipTurns":       { "base": 12,  "exponent": -1.0, "min": 1 },
+  "shipsPercent":    { "base": 100, "exponent": 1.5 },
+  "unitsPerPlayer":  { "base": 6,   "exponent": 1.3 },
+  "landTilesPerUnit": { "base": 50, "exponent": -1.0, "min": 1 },
+  "attackPercent":   { "base": 40,  "exponent": -0.5, "min": 1, "max": 100 },
+  "targetJitter":    { "base": 50,  "exponent": 0.0 }
+}

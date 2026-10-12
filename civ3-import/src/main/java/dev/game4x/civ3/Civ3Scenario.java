@@ -2,6 +2,7 @@ package dev.game4x.civ3;
 
 import dev.game4x.core.ai.UnitRole;
 import dev.game4x.core.data.BarbarianParams;
+import dev.game4x.core.data.BarbarianScale;
 import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.BuildFocus;
@@ -940,29 +941,65 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return new OccupationParams(culture, resist, keep, quelled, true, FLIP_DISTANCE, FLIP_SPREAD);
     }
 
+    // Прежние числа варваров. Теперь их выводит из агрессивности BarbarianScale (data/rules/barbarians.json);
+    // на уровне Roaming шкала даёт ровно их — это проверяет тест. Оставлены для сверки.
     /** Золото за разорённый лагерь: в оригинале зашито в игру (и в текст сообщения). */
-    private static final int CAMP_GOLD = 25;
+    @Deprecated
+    static final int CAMP_GOLD = 25;
     // Остальные числа варваров — наши: в оригинале их механика другая, см. DESIGN.md.
-    private static final int CAMPS_PERCENT = 150;
-    private static final int CAMP_SPACING = 6;
-    private static final int FIRST_CAMP_TURN = 10;
-    private static final int CAMP_TURNS = 8;
-    private static final int CAMP_UNIT_TURNS = 5;
-    private static final int RAID_SIZE = 3;
-    private static final int RAID_RANGE = 12;
-    private static final int ADVANCED_PERCENT = 35;
-    private static final int UPRISING_PERCENT = 35;
-    private static final int UPRISING_SIZE = 6;
-    private static final int UPRISING_DELAY = 8;
-    private static final int SACK_GOLD_PERCENT = 10;
-    private static final int SHIP_TURNS = 12;
-    private static final int SHIPS_PERCENT = 100;
+    @Deprecated
+    static final int CAMPS_PERCENT = 150;
+    @Deprecated
+    static final int CAMP_SPACING = 6;
+    @Deprecated
+    static final int FIRST_CAMP_TURN = 10;
+    @Deprecated
+    static final int CAMP_TURNS = 8;
+    @Deprecated
+    static final int CAMP_UNIT_TURNS = 5;
+    @Deprecated
+    static final int RAID_SIZE = 3;
+    @Deprecated
+    static final int RAID_RANGE = 12;
+    @Deprecated
+    static final int ADVANCED_PERCENT = 35;
+    @Deprecated
+    static final int UPRISING_PERCENT = 35;
+    @Deprecated
+    static final int UPRISING_SIZE = 6;
+    @Deprecated
+    static final int UPRISING_DELAY = 8;
+    @Deprecated
+    static final int SACK_GOLD_PERCENT = 10;
+    @Deprecated
+    static final int SHIP_TURNS = 12;
+    @Deprecated
+    static final int SHIPS_PERCENT = 100;
     /** Предел числа варваров: столько на игрока и ещё по одному на столько клеток суши (наши числа). */
-    private static final int UNITS_PER_PLAYER = 6;
-    private static final int LAND_TILES_PER_UNIT = 50;
+    @Deprecated
+    static final int UNITS_PER_PLAYER = 6;
+    @Deprecated
+    static final int LAND_TILES_PER_UNIT = 50;
+
+    /** Ступени активности варваров в WCHR по порядку, начиная с нуля, — точки шкалы агрессивности. */
+    private static final int[] BARBARIAN_LEVELS = {BarbarianScale.SEDENTARY, BarbarianScale.ROAMING,
+            BarbarianScale.RESTLESS, BarbarianScale.RAGING};
 
     /**
-     * Числа о варварах. Из файла берутся только начальные типы двух линий: сухопутные типы, которые
+     * Агрессивность варваров ({@link BarbarianScale}) по ступени активности из WCHR: отрицательная —
+     * «No Barbarians» ({@link BarbarianScale#NONE}), 0..3 — Sedentary, Roaming, Restless, Raging. Больших
+     * значений в сценариях не встречалось; они считаются Raging.
+     */
+    static int barbarianAggression(int activity) {
+        if (activity < 0) {
+            return BarbarianScale.NONE;
+        }
+        return BARBARIAN_LEVELS[Math.min(activity, BARBARIAN_LEVELS.length - 1)];
+    }
+
+    /**
+     * Числа о варварах. Из файла берутся ступень активности (WCHR) — по ней агрессивность, из которой
+     * числа выводит {@link BarbarianScale#standard()}, — и начальные типы двух линий: сухопутные типы, которые
      * правила отдают варварам (нулевой бит доступности), — самый дешёвый и следующий по цене; в
      * стандартных правилах это воин и всадник. Начальный корабль — самый дешёвый морской тип,
      * умеющий нападать: отданный варварам, а если такого нет (в стандартных правилах бит стоит только
@@ -972,8 +1009,11 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         // Активность варваров — в секции WCHR, четвёртым числом (после климата и «выбранной» активности):
         // -1 — «No Barbarians», дальше Sedentary, Roaming, Restless, Raging. Сверено на сценариях Conquests:
         // у «WWII in the Pacific» и «New Alliances» -1, у остальных 1 или 2.
+        // Без WCHR — опорный уровень Roaming, как было до шкалы.
         List<BiqFile.Record> world = biq.section("WCHR");
-        if (!world.isEmpty() && world.get(0).length() >= 16 && world.get(0).int32(12) < 0) {
+        int aggression = !world.isEmpty() && world.get(0).length() >= 16
+                ? barbarianAggression(world.get(0).int32(12)) : BarbarianScale.ROAMING;
+        if (aggression == BarbarianScale.NONE) {
             return BarbarianParams.NONE;
         }
         List<BiqFile.Record> types = biq.section("PRTO");
@@ -1004,10 +1044,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         if (basic < 0) {
             return BarbarianParams.NONE;
         }
-        return new BarbarianParams(ids[basic], advanced < 0 ? null : ids[advanced], CAMPS_PERCENT, CAMP_GOLD,
-                CAMP_SPACING, FIRST_CAMP_TURN, CAMP_TURNS, CAMP_UNIT_TURNS, RAID_SIZE, RAID_RANGE, ADVANCED_PERCENT,
-                UPRISING_PERCENT, UPRISING_SIZE, UPRISING_DELAY, SACK_GOLD_PERCENT, naval < 0 ? null : ids[naval],
-                SHIP_TURNS, SHIPS_PERCENT, UNITS_PER_PLAYER, LAND_TILES_PER_UNIT);
+        return BarbarianScale.standard().params(aggression, ids[basic], advanced < 0 ? null : ids[advanced],
+                naval < 0 ? null : ids[naval]);
     }
 
     /**

@@ -26,9 +26,19 @@ import java.util.random.RandomGenerator;
  */
 public final class BarbarianAi {
 
-    /** Варвар нападает, если шанс победить не меньше этого; восставшие шансов не считают. */
+    /**
+     * Прежний порог нападения.
+     *
+     * @deprecated число переехало в правила: {@link BarbarianParams#attackPercent()}, выводится из агрессивности
+     */
+    @Deprecated
     private static final double ATTACK_CHANCE = 0.4;
-    /** На сколько процентов, самое большее, случайность завышает оценку защиты города при выборе цели. */
+    /**
+     * Прежний разброс оценки цели.
+     *
+     * @deprecated число переехало в правила: {@link BarbarianParams#targetJitter()}
+     */
+    @Deprecated
     private static final int TARGET_JITTER = 50;
     /** Метка приказа «набег»: юнит из восставшего лагеря нападает, не считая шансов. */
     private static final int RECKLESS = 1;
@@ -76,7 +86,7 @@ public final class BarbarianAi {
 
     /**
      * Корабль варваров охотится на корабли игроков: нападает на соседний, если шансы не хуже
-     * {@link #ATTACK_CHANCE}, иначе идёт к ближайшему в досягаемости набега, а когда никого нет (или
+     * {@link BarbarianParams#attackPercent()}, иначе идёт к ближайшему в досягаемости набега, а когда никого нет (или
      * ближайший не по зубам) — плывёт куда придётся. К лагерю не привязан, приказа у него нет.
      */
     private static void cruise(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
@@ -97,7 +107,7 @@ public final class BarbarianAi {
                     prey = next;
                 }
             }
-            if (chance >= ATTACK_CHANCE) {
+            if (chance >= world.rules().barbarians().attackPercent() / 100.0) {
                 Forces.fight(world, unit, prey, random, new CombatRules.Rounds(), trace);
                 continue;
             }
@@ -160,7 +170,8 @@ public final class BarbarianAi {
             if (world.cityOwner(city) == world.barbarianPlayer() || grid.distance(tile, at) > params.raidRange()) {
                 continue;
             }
-            long score = (CombatRules.defensePower(world, at) + 1L) * (100 + random.nextInt(TARGET_JITTER + 1));
+            long score = (CombatRules.defensePower(world, at) + 1L)
+                    * (100 + random.nextInt(params.targetJitter() + 1));
             if (score < best && approach(world, world.nextUnit(guard), at, pathfinder, scratch).length > 0) {
                 best = score;
                 target = at;
@@ -208,7 +219,8 @@ public final class BarbarianAi {
                     prey = next;
                 }
             }
-            if (prey != GridTopology.NO_TILE && ((flags & RECKLESS) != 0 || chance >= ATTACK_CHANCE)) {
+            if (prey != GridTopology.NO_TILE && ((flags & RECKLESS) != 0
+                    || chance >= world.rules().barbarians().attackPercent() / 100.0)) {
                 Forces.fight(world, unit, prey, random, new CombatRules.Rounds(), trace);
                 // Нападение снимает приказ: набег продолжается.
                 if (world.unitExists(unit)) {

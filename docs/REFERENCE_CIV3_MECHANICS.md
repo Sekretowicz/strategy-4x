@@ -705,6 +705,19 @@ PC = (C * 6 * CE) / OCN      // округление вниз до сотни
 - Вошедшая в город орда забирает золото («от 1 до 7» при малой казне) и идёт дальше; города не
   уничтожает и не удерживает.
 
+### Уровни активности (поиск 2026-10-11)
+
+Поиск по уровням дал только пересказы форумных веток без чисел от разработчиков:
+- Один пост пишет, что предел числа варваров — 2, 3 или 4 × число игроков для Roaming, Restless и Raging;
+  версия игры в посте не ясна. Другой называет пределом лагерей число игроков. Не проверено.
+- Будут ли лагеря чаще на высоких уровнях или только орды больше — вопрос в ветке остался без ответа.
+  Дальность обзора варваров на Sedentary и Raging, по одной проверке, одинакова.
+- «Barbarian Paper» с CivFanatics — про Civ2 (уровни Villages Only ... Barbarian Wrath), к Civ3 не относится.
+
+Ветки: [where do you set barbarians](https://apolyton.net/forum/miscellaneous/archives/civ3-general-archive/78140-where-do-you-set-barbarians),
+[Barbarian information](https://forums.civfanatics.com/threads/barbarian-information.267101),
+[barbarian encampment frequency](https://forums.civfanatics.com/threads/barbarian-encampement-frequency.693503).
+
 ### Чего не нашлось
 
 Периода появления юнитов по уровням активности; вероятности и периода появления лагерей; формулы
@@ -911,6 +924,19 @@ P(сбит) = 1 - (D / (D + A/10)) ^ min(N, 4)      // D — защита сам
   стопке стреляет так же.
 - Не убивает (в C3X летальность — настройка `special_defensive_bombard_rules`); авиация защитного
   обстрела не ведёт.
+
+### Уровни активности (поиск 2026-10-11)
+
+Поиск по уровням дал только пересказы форумных веток без чисел от разработчиков:
+- Один пост пишет, что предел числа варваров — 2, 3 или 4 × число игроков для Roaming, Restless и Raging;
+  версия игры в посте не ясна. Другой называет пределом лагерей число игроков. Не проверено.
+- Будут ли лагеря чаще на высоких уровнях или только орды больше — вопрос в ветке остался без ответа.
+  Дальность обзора варваров на Sedentary и Raging, по одной проверке, одинакова.
+- «Barbarian Paper» с CivFanatics — про Civ2 (уровни Villages Only ... Barbarian Wrath), к Civ3 не относится.
+
+Ветки: [where do you set barbarians](https://apolyton.net/forum/miscellaneous/archives/civ3-general-archive/78140-where-do-you-set-barbarians),
+[Barbarian information](https://forums.civfanatics.com/threads/barbarian-information.267101),
+[barbarian encampment frequency](https://forums.civfanatics.com/threads/barbarian-encampement-frequency.693503).
 
 ### Чего не нашлось
 
