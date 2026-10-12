@@ -46,6 +46,7 @@ public final class Convoy implements Commander {
         int player = campaign.player();
         int target = campaign.targetTile();
         int port = campaign.muster();
+        SharedPaths paths = new SharedPaths();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitTile(unit) == port) {
                 continue;
@@ -57,7 +58,7 @@ public final class Convoy implements Commander {
                     || Forces.member(world, player, unit, UnitOrder.ESCORT, target)
                     && world.unitOrderJob(unit) == Forces.GATHERING;
             if (troop || ship) {
-                UnitRules.moveToward(world, unit, port, pathfinder, scratch);
+                paths.moveToward(world, unit, port, pathfinder, scratch);
             }
         }
     }

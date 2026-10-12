@@ -47,6 +47,8 @@ public final class StackAssault implements Commander {
         boolean launched = false;
         long ready = 0;
         int present = 0;
+        // Бойцы с одной клетки идут к месту сбора по одному пути: он ищется раз на клетку.
+        SharedPaths paths = new SharedPaths();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)) {
                 continue;
@@ -56,7 +58,7 @@ public final class StackAssault implements Commander {
                 continue;
             }
             if (world.unitTile(unit) != campaign.muster()) {
-                UnitRules.moveToward(world, unit, campaign.muster(), pathfinder, scratch);
+                paths.moveToward(world, unit, campaign.muster(), pathfinder, scratch);
             }
             if (world.unitTile(unit) == campaign.muster()) {
                 present++;
@@ -112,7 +114,10 @@ public final class StackAssault implements Commander {
             if (stage == World.NONE) {
                 continue;
             }
-            UnitRules.moveToward(world, leader, stage, pathfinder, scratch);
+            // Путь ищется один раз — для вожака; остальные идут за ним по тем же клеткам до того места, где он
+            // остановился: вожак самый медленный, так что дойдут все.
+            int[] path = UnitRules.path(world, leader, stage, pathfinder, scratch);
+            int steps = UnitRules.moveAlong(world, leader, path, path.length - 1);
             int reached = world.unitTile(leader);
             if (reached == tile) {
                 continue;
@@ -120,7 +125,10 @@ public final class StackAssault implements Commander {
             for (int other = world.firstUnitAt(tile); other != World.NONE; ) {
                 int next = world.nextUnit(other);
                 if (marching(world, player, order, other, target)) {
-                    UnitRules.moveToward(world, other, reached, pathfinder, scratch);
+                    UnitRules.moveAlong(world, other, path, steps);
+                    if (world.unitExists(other) && world.unitTile(other) != reached) {
+                        UnitRules.moveToward(world, other, reached, pathfinder, scratch);
+                    }
                 }
                 other = next;
             }

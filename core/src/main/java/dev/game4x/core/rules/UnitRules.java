@@ -472,6 +472,23 @@ public final class UnitRules {
     }
 
     /**
+     * Юнит идёт по готовому пути: клетка с номером 0 — та, где он стоит, — и дальше по порядку, пока шаги удаются,
+     * но не дальше клетки с номером {@code last}. Так стопка идёт по пути, найденному один раз для всех.
+     *
+     * @return сколько шагов сделано
+     */
+    public static int moveAlong(World world, int unit, int[] path, int last) {
+        if (!world.unitExists(unit) || path.length == 0 || path[0] != world.unitTile(unit)) {
+            return 0;
+        }
+        int steps = 0;
+        for (int i = 1; i <= last && i < path.length && move(world, unit, path[i]) == Move.OK; i++) {
+            steps++;
+        }
+        return steps;
+    }
+
+    /**
      * Ведёт юнита к цели кратчайшим путём, пока в этом ходу хватает очков движения.
      *
      * @param scratch рабочая память поиска пути этого потока

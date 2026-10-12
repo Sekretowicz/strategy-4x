@@ -60,6 +60,8 @@ public final class BarbarianAi {
             launch(world, camp, pathfinder, scratch, random);
         }
         int barbarians = world.barbarianPlayer();
+        // Отряд из лагеря идёт к одной цели: путь ищется раз на клетку, остальные берут готовый.
+        SharedPaths paths = new SharedPaths();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != barbarians) {
                 continue;
@@ -67,7 +69,7 @@ public final class BarbarianAi {
             if (world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)) {
                 cruise(world, unit, pathfinder, scratch, random, trace);
             } else if (world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
-                raid(world, unit, pathfinder, scratch, random, trace);
+                raid(world, unit, paths, pathfinder, scratch, random, trace);
             }
         }
     }
@@ -175,13 +177,17 @@ public final class BarbarianAi {
     }
 
     /** Юнит в набеге действует, пока есть чем ходить: грабит, нападает, идёт к цели, разоряет. */
-    private static void raid(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch,
-                             RandomGenerator random, MilitaryTrace trace) {
+    private static void raid(World world, int unit, SharedPaths paths, Pathfinder pathfinder,
+                             Pathfinder.Scratch scratch, RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int goal = world.unitGoal(unit);
         int flags = world.unitOrderJob(unit);
+        // Путь, по которому юнит идёт в этом ходу, и номер клетки в нём, где он стоит: ищется заново, только
+        // когда юнит с него сошёл (бой, грабёж) или очередной шаг не удался.
+        int[] route = null;
+        int at = 0;
         for (int action = 0; action < MAX_ACTIONS && world.unitExists(unit) && world.unitMoves(unit) > 0; action++) {
             int tile = world.unitTile(unit);
             // Беззащитный город рядом — грабим и уходим; иначе ищем, на кого рядом выгоднее напасть.
@@ -216,10 +222,19 @@ public final class BarbarianAi {
                 world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
             }
             if (goal != World.NONE) {
-                int[] path = approach(world, unit, goal, pathfinder, scratch);
-                if (path.length < 2 || UnitRules.move(world, unit, path[1]) != UnitRules.Move.OK) {
+                if (route == null || at + 1 >= route.length || route[at] != tile) {
+                    route = paths.known(world, unit, goal);
+                    if (route == null) {
+                        route = paths.remember(world, unit, goal, approach(world, unit, goal, pathfinder, scratch));
+                    }
+                    at = 0;
+                }
+                if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
                     goal = World.NONE;
                     world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                    route = null;
+                } else {
+                    at++;
                 }
                 continue;
             }
@@ -227,10 +242,16 @@ public final class BarbarianAi {
                 world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                 continue;
             }
-            int[] path = pathToSpoils(world, unit, pathfinder, scratch);
-            if (path.length < 2 || UnitRules.move(world, unit, path[1]) != UnitRules.Move.OK) {
+            // К ближайшей добыче — по пути, пока она там есть: искать её заново значит обойти всю округу.
+            if (route == null || at + 1 >= route.length || route[at] != tile
+                    || world.tileImprovements(route[route.length - 1]) == 0) {
+                route = pathToSpoils(world, unit, pathfinder, scratch);
+                at = 0;
+            }
+            if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
                 return;
             }
+            at++;
         }
     }
 

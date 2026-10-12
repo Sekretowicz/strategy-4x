@@ -281,6 +281,7 @@ final class BarbarianHunt {
         boolean launched = false;
         long ready = 0;
         int present = 0;
+        SharedPaths paths = new SharedPaths();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
                 continue;
@@ -290,7 +291,7 @@ final class BarbarianHunt {
                 continue;
             }
             if (world.unitTile(unit) != muster) {
-                UnitRules.moveToward(world, unit, muster, pathfinder, scratch);
+                paths.moveToward(world, unit, muster, pathfinder, scratch);
             }
             if (world.unitTile(unit) == muster) {
                 present++;
