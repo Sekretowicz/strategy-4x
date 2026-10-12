@@ -19,9 +19,6 @@ class WorkerNeedTest {
 
     final AiFixture fixture = new AiFixture();
     final int home = fixture.at(10, 30);
-    /** Рабочий на три клетки, чтобы числа в тестах были круглыми. */
-    static final WorkerNeed.Weights PLAIN = new WorkerNeed.Weights(3, 50, 50, 2);
-
     /** Мир с городом игрока 0 в столько жителей; оптимум городов — {@link #optimal} (ноль — не задан). */
     World world(int population) {
         World world = optimal == 0 ? fixture.world() : new World(fixture.world().map(),
@@ -48,32 +45,40 @@ class WorkerNeedTest {
 
     @Test
     void workersFollowUnimprovedWorkedLand() {
-        // Оптимум не задан — держава зрелая с первого города. Луг без улучшений: каждая клетка с жителем —
-        // работа, рабочий на три таких, неполная тройка — тоже рабочий.
+        // Луг без улучшений: каждая клетка с жителем — работа, на каждую — рабочий.
         assertThat(WorkerNeed.rawWorked(world(6), 0)).isEqualTo(6);
-        assertThat(WorkerNeed.wanted(world(1), 0, PLAIN)).isEqualTo(1);
-        assertThat(WorkerNeed.wanted(world(6), 0, PLAIN)).isEqualTo(2);
-        assertThat(WorkerNeed.wanted(world(7), 0, PLAIN)).isEqualTo(3);
+        assertThat(WorkerNeed.wanted(world(1), 0, null)).isEqualTo(1);
+        assertThat(WorkerNeed.wanted(world(6), 0, null)).isEqualTo(6);
         // Вся земля улучшена — рабочие не нужны.
         World done = world(6);
         improve(done, 0);
         assertThat(WorkerNeed.rawWorked(done, 0)).isZero();
-        assertThat(WorkerNeed.wanted(done, 0, PLAIN)).isZero();
+        assertThat(WorkerNeed.wanted(done, 0, null)).isZero();
     }
 
     @Test
-    void youngEmpireKeepsFewWorkers() {
-        // Один город из двадцати оптимальных: двенадцать клеток работы — всё равно один рабочий.
-        optimal = 20;
-        World world = world(12);
-        assertThat(WorkerNeed.wanted(world, 0, PLAIN)).isEqualTo(1);
-        optimal = 2;
-        assertThat(WorkerNeed.wanted(world(12), 0, PLAIN)).isEqualTo(2);
-        // Варваров много — вдвое меньше, но один рабочий остаётся.
-        World raided = world(12);
-        raided.addUnit(WARRIOR, raided.barbarianPlayer(), fixture.at(30, 30));
-        assertThat(WorkerNeed.barbariansMany(raided, 0, PLAIN)).isTrue();
-        assertThat(WorkerNeed.wanted(raided, 0, PLAIN)).isEqualTo(1);
+    void minedTileIsNotLeftForIrrigation() {
+        // Шахта вместо орошения — тоже возделанная клетка: с дорогой на ней работы больше нет.
+        World world = world(6);
+        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int count = CityRules.workArea(world, world.cityTile(0), area);
+        for (int i = 0; i < count; i++) {
+            world.setTileImprovements(area[i], Job.MINE.addTo(Job.ROAD.addTo(0)));
+        }
+        CityRules.assignWorkers(world, 0);
+        assertThat(WorkerNeed.rawWorked(world, 0)).isZero();
+    }
+
+    @Test
+    void landWorkersCannotReachAsksForNoWorkers() {
+        World raided = world(7);
+        int raw = WorkerNeed.rawWorked(raided, 0);
+        Reach reach = new Reach(fixture.grid);
+        assertThat(WorkerNeed.wanted(raided, 0, WorkerPlanner.danger(raided, 0, reach))).isEqualTo(raw);
+        // Варвар у стен: клетки вокруг него опасны, рабочих под них не нужно.
+        raided.addUnit(WARRIOR, raided.barbarianPlayer(), fixture.at(11, 31));
+        assertThat(WorkerNeed.wanted(raided, 0, WorkerPlanner.danger(raided, 0, reach))).isLessThan(raw);
+        assertThat(WorkerNeed.rawWorked(raided, 0)).isEqualTo(raw);
     }
 
     @Test

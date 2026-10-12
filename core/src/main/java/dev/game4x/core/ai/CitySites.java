@@ -300,7 +300,8 @@ public final class CitySites {
      */
     public int workersWanted() {
         if (workersWanted < 0) {
-            workersWanted = WorkerNeed.wanted(world, player, WorkerNeed.Weights.DEFAULT);
+            workersWanted = WorkerNeed.wanted(world, player,
+                    WorkerPlanner.danger(world, player, new Reach(world.map().grid())));
         }
         return workersWanted;
     }

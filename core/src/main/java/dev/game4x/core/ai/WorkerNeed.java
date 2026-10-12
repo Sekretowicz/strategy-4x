@@ -15,24 +15,21 @@ import dev.game4x.core.world.World;
  * ({@code GameRules.townMaxSize}), зрелость — число городов в долях оптимального для этого мира
  * ({@code GameRules.optimalCities}, OCN в Civ3).
  *
- * <p><b>Сколько держать</b> ({@link #wanted}):
- * <pre>
- * рабочих = ⌈ клетки × зрелость / tilesPerWorker ⌉,   зрелость = города / OCN
- * </pre>
- * «Клетки» — те, на которых стоят жители и которые рабочий игрока ещё может улучшить ({@link #rawWorked}), по
- * всем городам. Молодой державе рабочих почти не нужно — силы идут в рост; перевалив за оптимум, она держит их
- * больше, чем просит земля. Пока улучшать есть что, один рабочий нужен всегда (округление вверх). При многих
- * варварах рабочие гибнут — их меньше ({@link Weights#dangerPercent}).
+ * <p><b>Сколько держать</b> ({@link #wanted}): по рабочему на каждую клетку, на которой стоит житель и которую
+ * рабочий игрока ещё может улучшить ({@link #rawWorked}), по всем городам. Клетки, куда рабочим сейчас нельзя
+ * ({@link WorkerPlanner#danger}), не в счёт: рабочий, которому негде работать, — зря отданный житель. Это
+ * потолок, а не план: сколько рабочих появится на деле, решает приоритет городов.
  *
  * <p><b>Кому строить</b> ({@link #priority}):
  * <pre>
  * приоритет = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость) × доля жителей на неулучшенных клетках
+ * зрелость = города / OCN
  * </pre>
  * Размер считается в жителях сверх первого — первого город отдать не может, — в долях пути до предела посёлка.
  * Город в одного жителя рабочего не строит никогда, в два — почти никогда: его доля мала и возводится в
- * степень (у державы с оптимальным числом городов — во вторую). Чем моложе держава, тем степень круче — у неё рабочего строит только город, доросший до предела посёлка; у
- * зрелой кривая спрямляется. Город крупнее посёлка получает приоритет больше единицы. Город, где все жители
- * стоят на улучшенных клетках, рабочего не строит вовсе.
+ * степень (у державы с оптимальным числом городов — во вторую). Чем моложе держава, тем степень круче — у неё
+ * рабочего строит только город, доросший до предела посёлка; у зрелой кривая спрямляется. Город крупнее посёлка
+ * получает приоритет больше единицы. Город, где все жители стоят на улучшенных клетках, рабочего не строит вовсе.
  *
  * <p>«Много варваров» — на материках игрока их сухопутных юнитов не меньше {@link Weights#barbariansPerCity} на
  * его город (в процентах). Тогда рабочие не выходят за свои границы ({@link WorkerPlanner}).
@@ -42,15 +39,12 @@ public final class WorkerNeed {
     /**
      * Числа.
      *
-     * @param tilesPerWorker    на столько обрабатываемых неулучшенных клеток — один рабочий у державы с
-     *                          оптимальным числом городов
      * @param barbariansPerCity варваров на материках игрока на каждый его город, в процентах, при которых их «много»
-     * @param dangerPercent     при многих варварах рабочих держится столько процентов от нужного
      * @param dangerRadius      рабочий не берётся за клетку, до которой враждебному бойцу столько шагов или меньше
      */
-    public record Weights(int tilesPerWorker, int barbariansPerCity, int dangerPercent, int dangerRadius) {
+    public record Weights(int barbariansPerCity, int dangerRadius) {
 
-        public static final Weights DEFAULT = new Weights(6, 50, 50, 2);
+        public static final Weights DEFAULT = new Weights(50, 2);
     }
 
     /** Работы, которые прибавляют клетке урожай: по ним клетка считается неулучшенной. */
@@ -59,21 +53,21 @@ public final class WorkerNeed {
     private WorkerNeed() {
     }
 
-    /** Сколько рабочих игроку держать сейчас. */
-    public static int wanted(World world, int player, Weights weights) {
+    /**
+     * Сколько рабочих игроку держать сейчас.
+     *
+     * @param danger клетки, куда рабочих не посылать ({@link WorkerPlanner#danger}); {@code null} — таких нет
+     */
+    public static int wanted(World world, int player, long[] danger) {
         int jobs = jobs(world, player);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int cities = 0;
-        long raw = 0;
+        int raw = 0;
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
-                cities++;
-                raw += rawWorked(world, city, jobs, area);
+                raw += rawWorked(world, city, jobs, area, danger);
             }
         }
-        int danger = barbariansMany(world, player, weights) ? weights.dangerPercent() : 100;
-        long full = 100L * optimalCities(world) * Math.max(1, weights.tilesPerWorker());
-        return (int) ((raw * cities * danger + full - 1) / full);
+        return raw;
     }
 
     /**
@@ -98,20 +92,22 @@ public final class WorkerNeed {
 
     /** На скольких клетках города стоят его жители, а рабочий игрока ещё может прибавить урожай. */
     public static int rawWorked(World world, int city) {
-        return rawWorked(world, city, jobs(world, world.cityOwner(city)), new int[CityRules.MAX_WORK_AREA]);
+        return rawWorked(world, city, jobs(world, world.cityOwner(city)), new int[CityRules.MAX_WORK_AREA], null);
     }
 
     /**
-     * @param jobs работы, доступные игроку, — {@link #jobs}
-     * @param area рабочая память под округу города
+     * @param jobs   работы, доступные игроку, — {@link #jobs}
+     * @param area   рабочая память под округу города
+     * @param danger клетки не в счёт; {@code null} — считать все
      */
-    private static int rawWorked(World world, int city, int jobs, int[] area) {
+    private static int rawWorked(World world, int city, int jobs, int[] area, long[] danger) {
         int center = world.cityTile(city);
         int count = CityRules.workArea(world, center, area);
         int raw = 0;
         for (int i = 0; i < count; i++) {
             int tile = area[i];
-            raw += tile != center && world.tileWorker(tile) == city && improvable(world, tile, jobs) ? 1 : 0;
+            raw += tile != center && world.tileWorker(tile) == city && (danger == null || !Bits.get(danger, tile))
+                    && improvable(world, tile, jobs) ? 1 : 0;
         }
         return raw;
     }
@@ -137,7 +133,9 @@ public final class WorkerNeed {
         int before = world.tileImprovements(tile);
         for (int i = 0; i < YIELD_JOBS.length; i++) {
             Job job = YIELD_JOBS[i];
+            // Возделанная клетка (шахта или орошение) улучшена: заменять одно другим — не работа.
             if ((jobs >>> i & 1) == 0 || !WorkRules.suits(world, tile, job) || WorkRules.has(world, tile, job)
+                    || job.layer() == Job.Layer.FIELD && Job.Layer.FIELD.of(before) != 0
                     || job == Job.IRRIGATION && !WorkRules.hasWaterSource(world, tile)
                     || job == Job.RAILROAD && !WorkRules.has(world, tile, Job.ROAD)) {
                 continue;

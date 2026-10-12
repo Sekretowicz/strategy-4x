@@ -199,13 +199,13 @@ class CityPlannersTest {
         fixture.buildings = AiFixture.BUILDINGS;
         tundraWithMeadowAround(fixture.at(20, 20));
         World plain = fixture.world();
-        // Город дорос до предела посёлка, жители стоят на неулучшенном лугу: приоритет рабочего полный.
-        int city = CityRules.place(plain, 0, fixture.at(20, 20), 6, "Capital", false);
+        // Город в четыре жителя на неулучшенном лугу: рабочий ему нужен, но не любой ценой (WorkerNeed.priority).
+        int city = CityRules.place(plain, 0, fixture.at(20, 20), 4, "Capital", false);
         CityRules.assignWorkers(plain, city);
         plain.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.WORKERS)), AiFixture.civ("second"));
         World biased = fixture.world();
-        CityRules.assignWorkers(biased, CityRules.place(biased, 0, fixture.at(20, 20), 6, "Capital", false));
+        CityRules.assignWorkers(biased, CityRules.place(biased, 0, fixture.at(20, 20), 4, "Capital", false));
         biased.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         int culture = ProductionPlanner.Term.CULTURE.ordinal();

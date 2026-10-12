@@ -151,7 +151,7 @@ public final class ProductionPlanner {
                           int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent,
                           int shipyardReach) {
 
-        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 150, 100, 100,
+        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300, 100, 100,
                 200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300, 45);
 
         /** Оценка армий с поправками из этих чисел. */
