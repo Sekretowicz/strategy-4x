@@ -60,6 +60,13 @@ final class Civ3UnitRenderer implements Disposable {
     /** Выбранного юнита отмечает курсор оригинала ({@link PathOverlay}), а не овал, который рисует код. */
     private boolean cursorSprite;
 
+    /** Чьими глазами рисуются юниты: вне его обзора их не видно; {@link MapSnapshot#NONE} — видно всех. */
+    private int viewer = MapSnapshot.NONE;
+
+    void setViewer(int viewer) {
+        this.viewer = viewer;
+    }
+
     void setCursorSprite(boolean cursorSprite) {
         this.cursorSprite = cursorSprite;
     }
@@ -101,8 +108,8 @@ final class Civ3UnitRenderer implements Disposable {
      * сценах рисует {@link UnitAnimator} — за клетку отвечает первый из остальных; с клетки, где бьётся один
      * из стопки, не рисуется никто.
      */
-    private static int shownUnit(MapSnapshot map, int tile, int selected, UnitAnimator animator) {
-        if (animator.clears(tile)) {
+    private int shownUnit(MapSnapshot map, int tile, int selected, UnitAnimator animator) {
+        if (animator.clears(tile) || !map.visible(viewer, tile)) {
             return MapSnapshot.NONE;
         }
         if (map.unitExists(selected) && map.unitTile(selected) == tile && !animator.hides(selected)) {

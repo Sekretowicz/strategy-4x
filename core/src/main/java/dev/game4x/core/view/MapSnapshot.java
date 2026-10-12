@@ -185,6 +185,7 @@ public final class MapSnapshot {
     private final int[] memoryKey;
     private final byte[] memoryOwner;
     private final short[] memorySize;
+    private final byte[] memorySizeLevel;
     private final String[] memoryName;
 
     private MapSnapshot(WorldMap map, World world) {
@@ -218,12 +219,15 @@ public final class MapSnapshot {
         this.memoryKey = new int[memories];
         this.memoryOwner = new byte[memories];
         this.memorySize = new short[memories];
+        this.memorySizeLevel = new byte[memories];
         this.memoryName = new String[memories];
         for (int n = 0; n < memories; n++) {
             int memory = (int) order[n];
             memoryKey[n] = (int) (order[n] >>> 32);
             memoryOwner[n] = (byte) world.cityMemoryOwner(memory);
             memorySize[n] = (short) world.cityMemorySize(memory);
+            memorySizeLevel[n] = (byte) (memorySize[n] <= world.rules().townMaxSize() ? 0
+                    : memorySize[n] <= world.rules().cityMaxSize() ? 1 : 2);
             memoryName[n] = world.cityMemoryName(memory);
         }
         this.campTile = new int[world == null ? 0 : world.campCount()];
@@ -870,6 +874,11 @@ public final class MapSnapshot {
     /** Размер города, когда игрок видел его последний раз. */
     public int rememberedCitySize(int memory) {
         return memorySize[memory];
+    }
+
+    /** Ступень размера запомненного города, как {@link #citySizeLevel}: посёлок, город, мегаполис. */
+    public int rememberedCitySizeLevel(int memory) {
+        return memorySizeLevel[memory];
     }
 
     public String rememberedCityName(int memory) {

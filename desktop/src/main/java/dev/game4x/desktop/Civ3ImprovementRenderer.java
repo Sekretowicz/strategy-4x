@@ -99,8 +99,13 @@ final class Civ3ImprovementRenderer implements Disposable {
         sourceY[count++] = (short) fromY;
     }
 
-    /** Пересобирает спрайты по новому снимку мира; вызывать, когда мир изменился. */
-    void update(MapSnapshot map) {
+    /**
+     * Пересобирает спрайты по новому снимку мира; вызывать, когда мир изменился.
+     *
+     * @param viewer игрок, чьими глазами смотреть сквозь туман войны: улучшения — какими он их знает, лагеря
+     *               варваров — только в обзоре; {@link MapSnapshot#NONE} — всё как есть
+     */
+    void update(MapSnapshot map, int viewer) {
         count = 0;
         GridTopology grid = map.grid();
         // Орошение лежит под дорогой, шахта — поверх: три прохода дают нужный порядок.
@@ -108,40 +113,43 @@ final class Civ3ImprovementRenderer implements Disposable {
             for (int tile = 0; tile < grid.tileCount(); tile++) {
                 float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
                 float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
-                if (pass == 0 && map.hasImprovement(tile, Job.IRRIGATION)) {
+                if (pass == 0 && map.knowsImprovement(viewer, tile, Job.IRRIGATION)) {
                     Optional<Texture> texture = irrigation[switch (map.groundAt(tile).id()) {
                         case "desert" -> 1;
                         case "plains" -> 2;
                         case "tundra" -> 3;
                         default -> 0;
                     }];
-                    int mask = mask(map, grid, tile, IRRIGATION_STEPS, Job.IRRIGATION, false);
+                    int mask = mask(map, viewer, grid, tile, IRRIGATION_STEPS, Job.IRRIGATION, false);
                     texture.or(() -> irrigation[0]).ifPresent(t -> add(left, bottom, t, mask % 4 * W, mask / 4 * H));
-                } else if (pass == 1 && map.hasImprovement(tile, Job.RAILROAD) && railroads.isPresent()) {
-                    int rails = mask(map, grid, tile, ROAD_STEPS, Job.RAILROAD, true);
-                    int plain = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true) & ~rails;
+                } else if (pass == 1 && map.knowsImprovement(viewer, tile, Job.RAILROAD) && railroads.isPresent()) {
+                    int rails = mask(map, viewer, grid, tile, ROAD_STEPS, Job.RAILROAD, true);
+                    int plain = mask(map, viewer, grid, tile, ROAD_STEPS, Job.ROAD, true) & ~rails;
                     if (plain != 0) {
                         roads.ifPresent(t -> add(left, bottom, t, (plain & 0xF) * W, (plain >> 4) * H));
                     }
                     add(left, bottom, railroads.get(), (rails & 0xF) * W, (rails >> 4) * H);
-                } else if (pass == 1 && map.hasImprovement(tile, Job.ROAD)) {
-                    int mask = mask(map, grid, tile, ROAD_STEPS, Job.ROAD, true);
+                } else if (pass == 1 && map.knowsImprovement(viewer, tile, Job.ROAD)) {
+                    int mask = mask(map, viewer, grid, tile, ROAD_STEPS, Job.ROAD, true);
                     roads.ifPresent(t -> add(left, bottom, t, (mask & 0xF) * W, (mask >> 4) * H));
-                } else if (pass == 2 && map.hasImprovement(tile, Job.AIRFIELD)) {
+                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.AIRFIELD)) {
                     // Современная полоса — с четвёртой эпохи владельца земли; на ничьей клетке — индустриальная.
-                    int owner = map.tileOwner(tile);
+                    int owner = map.knownOwner(viewer, tile);
                     int modern = owner != MapSnapshot.NONE && map.playerEra(owner) >= 3 ? W : 0;
                     airfields.ifPresent(t -> add(left, bottom, t, modern, 0));
-                } else if (pass == 2 && map.hasImprovement(tile, Job.FORTRESS)) {
+                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.FORTRESS)) {
                     // Крепость заслоняет шахту: на одной клетке рисуется что-то одно.
                     buildings.ifPresent(t -> add(left, bottom, t, FORTRESS_X, FORTRESS_Y));
-                } else if (pass == 2 && map.hasImprovement(tile, Job.MINE)) {
+                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.MINE)) {
                     buildings.ifPresent(t -> add(left, bottom, t, MINE_X, MINE_Y));
                 }
             }
         }
         for (int colony = 0; colony < map.colonyCount(); colony++) {
             int tile = map.colonyTile(colony);
+            if (!map.explored(viewer, tile)) {
+                continue;
+            }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
             int era = Math.max(0, Math.min(3, map.playerEra(map.colonyOwner(colony))));
@@ -149,12 +157,18 @@ final class Civ3ImprovementRenderer implements Disposable {
         }
         for (int location = 0; location < map.victoryLocationCount(); location++) {
             int tile = map.victoryLocationTile(location);
+            if (!map.explored(viewer, tile)) {
+                continue;
+            }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
             victory.ifPresent(t -> add(left, bottom, t, 0, 0));
         }
         for (int camp = 0; camp < map.campCount(); camp++) {
             int tile = map.campTile(camp);
+            if (!map.visible(viewer, tile)) {
+                continue;
+            }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
             buildings.filter(t -> t.getWidth() >= CAMP_X + W).ifPresent(t -> add(left, bottom, t, CAMP_X, CAMP_Y));
@@ -162,13 +176,16 @@ final class Civ3ImprovementRenderer implements Disposable {
     }
 
     /** Маска соседей клетки с таким же улучшением; {@code cities} — считать ли город за улучшение. */
-    private static int mask(MapSnapshot map, GridTopology grid, int tile, int[][] steps, Job job, boolean cities) {
+    private static int mask(MapSnapshot map, int viewer, GridTopology grid, int tile, int[][] steps, Job job,
+                            boolean cities) {
         int mask = 0;
         for (int bit = 0; bit < steps.length; bit++) {
             TilePos pos = new TilePos(grid.x(tile) + steps[bit][0], grid.y(tile) + steps[bit][1]);
             int next = grid.contains(pos) ? grid.indexOf(pos) : GridTopology.NO_TILE;
             if (next != GridTopology.NO_TILE
-                    && (map.hasImprovement(next, job) || cities && map.cityAt(next) != MapSnapshot.NONE)) {
+                    && (map.knowsImprovement(viewer, next, job) || cities && (map.visible(viewer, next)
+                    ? map.cityAt(next) != MapSnapshot.NONE
+                    : map.rememberedCityAt(viewer, next) != MapSnapshot.NONE))) {
                 mask |= 1 << bit;
             }
         }

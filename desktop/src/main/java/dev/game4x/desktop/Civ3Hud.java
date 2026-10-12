@@ -189,8 +189,11 @@ final class Civ3Hud implements Disposable {
     /**
      * Перерисовывает мини-карту по новому снимку мира: точка на клетку, цвет — по рельефу,
      * территория подкрашена цветом владельца, города — белые.
+     *
+     * @param viewer игрок, чьими глазами смотреть сквозь туман войны: неразведанное — чёрное, владельцы и
+     *               города — какими он их знает; {@link MapSnapshot#NONE} — всё как есть
      */
-    void setMap(MapSnapshot map, Color[] playerColors, float mapPixelWidth, float mapPixelHeight) {
+    void setMap(MapSnapshot map, Color[] playerColors, float mapPixelWidth, float mapPixelHeight, int viewer) {
         this.mapPixelWidth = mapPixelWidth;
         this.mapPixelHeight = mapPixelHeight;
         GridTopology grid = map.grid();
@@ -201,12 +204,16 @@ final class Civ3Hud implements Disposable {
         int span = Math.max(1, grid.width() * grid.height() / Math.max(1, grid.tileCount()));
         Color color = new Color();
         for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (!map.explored(viewer, tile)) {
+                continue;
+            }
             terrainColor(map, tile, color);
-            int owner = map.tileOwner(tile);
+            int owner = map.knownOwner(viewer, tile);
             if (owner != MapSnapshot.NONE) {
                 color.lerp(playerColors[owner % playerColors.length], 0.55f);
             }
-            if (map.cityAt(tile) != MapSnapshot.NONE) {
+            if (map.visible(viewer, tile) ? map.cityAt(tile) != MapSnapshot.NONE
+                    : map.rememberedCityAt(viewer, tile) != MapSnapshot.NONE) {
                 color.set(Color.WHITE);
             }
             pixmap.setColor(color);

@@ -24,6 +24,7 @@ import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
@@ -96,6 +97,8 @@ import java.util.zip.Deflater;
  *       {@code s4x.popupchoice=N} раскрывает её N-й выпадающий список;</li>
  *   <li>{@code -Ds4x.ai=on|all} — в конце хода за остальных игроков (all — и за активного) ходит ИИ:
  *       поселенцы, рабочие, жители и производство городов;</li>
+ *   <li>{@code -Ds4x.fog=on|off} — туман войны на экране (в игре — F7): без параметра он есть, когда за
+ *       остальных ходит ИИ ({@code s4x.ai=on}), и карту видно глазами активного игрока;</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
  *   <li>{@code -Ds4x.zoom=4} — начальный масштаб; {@code -Ds4x.window=1920x1080} — размер окна;</li>
  *   <li>{@code -Ds4x.center=20,30} — клетка, на которую смотрит камера при запуске;</li>
@@ -106,6 +109,11 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private static final String DEFAULT_SCENARIO = "9 MP WWII in the Pacific.biq";
     private static final Color BACKGROUND = new Color(0.08f, 0.1f, 0.14f, 1);
+    /** Насколько темнее под туманом разведанная клетка, которую игрок сейчас не видит. */
+    private static final float FOG_SHADE = 0.45f;
+    /** Углы клетки по кругу в долях её полуширины и полувысоты: верхний, правый, нижний, левый; сторона k — от угла k к k + 1. */
+    private static final int[] FOG_CORNER_X = {0, 1, 0, -1};
+    private static final int[] FOG_CORNER_Y = {1, 0, -1, 0};
     /** Цвета игроков без цивилизаций; у игрока с цивилизацией цвет её палитры, см. {@link #applyCivColors}. */
     private static final Color[] DEFAULT_COLORS = {
             Color.RED, Color.BLUE, Color.GOLD, Color.PURPLE, Color.ORANGE, Color.CYAN, Color.MAGENTA, Color.BROWN,
@@ -132,6 +140,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     private GeneratedMap generatedMaps;
     private GeneratorPanel panel;
     private boolean panelVisible;
+    /**
+     * Рисовать ли туман войны: карта глазами активного игрока. По умолчанию — в партии против ИИ
+     * ({@code s4x.ai=on}); в песочнице без ИИ и в автоигре всё видно. {@code s4x.fog=on|off}, в игре — F7.
+     */
+    private boolean fogShown = "on".equals(System.getProperty("s4x.fog", System.getProperty("s4x.ai", "off")));
     /** Карта пришла из генератора: только тогда панель генератора вообще можно открыть. */
     private boolean generatorAvailable;
 
@@ -152,6 +165,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Optional<Civ3RiverRenderer> civ3Rivers = Optional.empty();
     private Optional<Civ3ResourceRenderer> civ3Resources = Optional.empty();
     private Civ3ImprovementRenderer improvements;
+    private Civ3FogRenderer fog;
     private AdvisorScreen advisors;
     /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
     private PopupWindow popups;
@@ -291,13 +305,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         tileNotes = new TileNotes(panel.smallFont());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
+        fog = new Civ3FogRenderer(civ3, iso);
         citizenHeads = new CitizenHeads(civ3);
         advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
         animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
-        animator.setScreen(tile -> scripted || onScreen(tile));
+        // Сцену, которая игрока не задевает, он видит, только если её клетка в окне и в его обзоре.
+        animator.setScreen(tile -> scripted || onScreen(tile)
+                && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
         popups = new PopupWindow(civ3, panel.font(), sounds);
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
@@ -334,6 +351,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else {
             regenerate();
             fitCamera();
+            if (viewer() != MapSnapshot.NONE && activePlayer < map.startCount()) {
+                // Под туманом вся карта чёрная: смотреть туда, где стоят свои.
+                lookAt(grid.posAt(map.startTile(activePlayer)));
+                camera.zoom = 1;
+            }
         }
         // Для проверки беспорядков: s4x.governor=off — наместники новых городов за настроением не следят.
         if ("off".equals(System.getProperty("s4x.governor"))) {
@@ -1125,6 +1147,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             cities.dispose();
         }
         cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS, citizenHeads);
+        cities.update(map, viewer());
+        units.setViewer(viewer());
         pathfinder = new Pathfinder(grid);
         pathScratch = pathfinder.newScratch();
         civ3Terrain = civ3.flatMap(install -> Civ3TerrainRenderer.create(install, iso, map));
@@ -1135,8 +1159,9 @@ public final class PrototypeGame extends ApplicationAdapter {
 
         hovered = null;
         path = new int[0];
-        improvements.update(map);
-        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
+        improvements.update(map, viewer());
+        fog.update(map, viewer());
+        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels(), viewer());
         animator.reset(grid, mapWidthPixels(), mapHeightPixels(), rangedUnits);
     }
 
@@ -1289,9 +1314,76 @@ public final class PrototypeGame extends ApplicationAdapter {
         snapshotStale = false;
         map = MapSnapshot.of(world);
         unitSprites.setEras(map);
-        improvements.update(map);
-        cities.update(map);
-        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels());
+        int viewer = viewer();
+        units.setViewer(viewer);
+        improvements.update(map, viewer);
+        fog.update(map, viewer);
+        cities.update(map, viewer);
+        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels(), viewer);
+    }
+
+    /**
+     * Чьими глазами рисуется карта: активного игрока, если туман войны есть в партии и показан на экране;
+     * иначе {@link MapSnapshot#NONE} — видно всё. В автоигре ({@code s4x.ai=all}) зрителя нет.
+     */
+    private int viewer() {
+        return fogShown && map.fog() && !"all".equals(System.getProperty("s4x.ai")) ? activePlayer : MapSnapshot.NONE;
+    }
+
+    /**
+     * Туман войны простыми ромбами: неразведанная клетка чёрная, разведанная вне обзора — затемнена.
+     * Так он рисуется без листа тумана оригинала; с листом ({@link Civ3FogRenderer}) здесь остаётся только
+     * сплошная чернота вдали от разведанного — она закрывает швы между ромбами листа при дробном масштабе.
+     * Вызывать между {@code shapes.begin(Filled)} и {@code end()} при включённом смешивании.
+     */
+    private void drawFog(float dx, float dy) {
+        int viewer = viewer();
+        if (viewer == MapSnapshot.NONE) {
+            return;
+        }
+        float hw = iso.halfW();
+        float hh = iso.halfH();
+        float halfViewW = camera.viewportWidth * camera.zoom / 2 + hw;
+        float halfViewH = camera.viewportHeight * camera.zoom / 2 + hh;
+        CornerTopology corners = grid instanceof CornerTopology topology ? topology : null;
+        boolean sheet = civ3Terrain.isPresent() && fog.available(map);
+        int[] near = grid.neighborTable();
+        int directions = grid.directions();
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            if (map.visible(viewer, tile)) {
+                continue;
+            }
+            boolean deep = !map.explored(viewer, tile);
+            for (int d = 0; deep && d < directions; d++) {
+                int other = near[tile * directions + d];
+                deep = other == GridTopology.NO_TILE || !map.explored(viewer, other);
+            }
+            if (sheet && !deep) {
+                continue;
+            }
+            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+            float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
+            if (Math.abs(cx - camera.position.x) > halfViewW || Math.abs(cy - camera.position.y) > halfViewH) {
+                continue;
+            }
+            // Чёрные ромбы чуть шире клетки, чтобы между ними не светились швы; затемнение — ровно по клетке,
+            // иначе внахлёст оно ложится полосами.
+            boolean explored = map.explored(viewer, tile);
+            float grow = explored ? 0 : camera.zoom;
+            shapes.setColor(0, 0, 0, explored ? FOG_SHADE : 1);
+            shapes.triangle(cx - hw - grow, cy, cx, cy + hh + grow, cx + hw + grow, cy);
+            shapes.triangle(cx - hw - grow, cy, cx, cy - hh - grow, cx + hw + grow, cy);
+            // У края карты рельеф торчит за крайние клетки зубцами до ровной линии края: закрыть и их.
+            for (int side = 0; corners != null && side < CornerTopology.SIDES; side++) {
+                if (corners.sideNeighbor(tile, side) == GridTopology.NO_TILE) {
+                    int next = (side + 1) % CornerTopology.SIDES;
+                    shapes.triangle(cx + FOG_CORNER_X[side] * hw, cy + FOG_CORNER_Y[side] * hh,
+                            cx + FOG_CORNER_X[next] * hw, cy + FOG_CORNER_Y[next] * hh,
+                            cx + (FOG_CORNER_X[side] + FOG_CORNER_X[next]) * hw,
+                            cy + (FOG_CORNER_Y[side] + FOG_CORNER_Y[next]) * hh);
+                }
+            }
+        }
     }
 
     /**
@@ -1449,6 +1541,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                     cities.drawEffects(batch, dx, dy, time);
                 }
             }
+            // Туман затемняет рельеф и города; юниты и таблички рисуются поверх него.
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    fog.draw(batch, camera, dx, dy);
+                }
+            }
             batch.end();
         } else {
             for (float dy : shiftsY) {
@@ -1462,6 +1560,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.setProjectionMatrix(camera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                drawFog(dx, dy);
+            }
+        }
         // Край карты без заворота — ровная линия по углам крайних клеток, как в Civ3:
         // всё, что торчит за неё зубцами, закрашивается фоном.
         shapes.setColor(BACKGROUND);
@@ -1479,7 +1582,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             for (float dx : shiftsX) {
                 for (int player = 0; player < map.startCount(); player++) {
                     if (map.cityAt(map.startTile(player)) != MapSnapshot.NONE
-                            || map.firstUnitAt(map.startTile(player)) != MapSnapshot.NONE) {
+                            || map.firstUnitAt(map.startTile(player)) != MapSnapshot.NONE
+                            || !map.explored(viewer(), map.startTile(player))) {
                         continue; // на старте уже стоит город или кто-то из юнитов
                     }
                     TilePos start = grid.posAt(map.startTile(player));
@@ -1521,7 +1625,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
                 if (!fullCity) {
-                    cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, dx, dy);
+                    cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, viewer(), dx, dy);
                     tileNotes.drawBoxes(shapes, camera, iso, grid, dx, dy);
                 }
             }
@@ -1541,7 +1645,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     units.drawIcons(batch, panel.font(), camera, map, PLAYER_COLORS, selectedUnit, time, dx, dy,
                             animator);
                     animator.draw(batch, dx, dy);
-                    cityLabels.drawText(batch, camera, iso, map, dx, dy);
+                    cityLabels.drawText(batch, camera, iso, map, viewer(), dx, dy);
                     tileNotes.drawText(batch, camera, iso, grid, dx, dy);
                 }
                 if (openCity != World.NONE) {
@@ -1721,6 +1825,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         tileNotes.update(dt);
         if (Gdx.input.isKeyJustPressed(Input.Keys.F9)) {
             debug.toggle();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F7)) {
+            fogShown = !fogShown;
+            refresh();
         }
         animator.frame(dt);
         if (!animator.busy()) {
@@ -2724,7 +2832,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void setActivePlayer(int player) {
         activePlayer = player;
         selectedUnit = World.NONE;
-        path = new int[0];
+        // Туман у каждого игрока свой.
+        refresh();
     }
 
     private void cycleUnitType(int step) {
@@ -2764,7 +2873,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             return;
         }
-        if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE) {
+        if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE
+                && map.visible(viewer(), tile)) {
             if (pendingCityClick == tile) {
                 pendingCityClick = World.NONE;
                 sounds.ui(SoundPlayer.CITY);
@@ -3685,6 +3795,9 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Строка о клетке под курсором: координаты, слои рельефа, урожай, ресурс, защита. */
     private String tileInfo(int tile) {
+        if (!map.explored(viewer(), tile)) {
+            return "(" + grid.x(tile) + ", " + grid.y(tile) + ") Unexplored";
+        }
         boolean russian = panel.isRussian();
         StringBuilder text = new StringBuilder("(" + grid.x(tile) + ", " + grid.y(tile) + ") ")
                 .append(map.groundAt(tile).name());
@@ -3909,6 +4022,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         strikeOverlay.dispose();
         unitSprites.dispose();
         improvements.dispose();
+        fog.dispose();
         advisors.dispose();
         popups.dispose();
         citizenHeads.dispose();

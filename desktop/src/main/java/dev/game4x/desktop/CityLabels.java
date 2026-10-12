@@ -91,13 +91,13 @@ final class CityLabels implements Disposable {
     }
 
     /** Ширина плашки с именем в экранных пикселях. */
-    private float nameWidth(MapSnapshot map, int city) {
+    private float nameWidth(String title, String yields) {
         // Мерить в исходном размере шрифта: при рисовании текста он уже растянут под масштаб карты.
         float scale = nameFont.getData().scaleX;
         nameFont.getData().setScale(1);
-        layout.setText(nameFont, title(map, city));
+        layout.setText(nameFont, title);
         float name = layout.width;
-        layout.setText(nameFont, yields(map, city));
+        layout.setText(nameFont, yields);
         float width = Math.max(MIN_NAME_WIDTH, Math.max(name, layout.width) + 2 * NAME_PADDING);
         nameFont.getData().setScale(scale);
         return width;
@@ -135,45 +135,62 @@ final class CityLabels implements Disposable {
         return MathUtils.round(value / zoom) * zoom;
     }
 
-    /** Плашки без текста; вызывать между {@code shapes.begin(Filled)} и {@code end()} при включённом смешивании. */
+    /**
+     * Плашки без текста; вызывать между {@code shapes.begin(Filled)} и {@code end()} при включённом смешивании.
+     *
+     * @param viewer чьими глазами смотреть сквозь туман войны ({@link MapSnapshot#NONE} — без тумана): у города
+     *               под туманом табличка по памяти — размер и имя, какими игрок видел их последний раз
+     */
     void drawBoxes(ShapeRenderer shapes, OrthographicCamera camera, IsoProjection iso, MapSnapshot map,
-                   Color[] playerColors, float dx, float dy) {
-        float z = camera.zoom;
-        if (z > MAX_ZOOM) {
+                   Color[] playerColors, int viewer, float dx, float dy) {
+        if (camera.zoom > MAX_ZOOM) {
             return;
         }
-        GridTopology grid = map.grid();
         for (int city = 0; city < map.cityCount(); city++) {
-            int tile = map.cityTile(city);
-            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
-            float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
-            if (!visible(camera, cx, top)) {
-                continue;
+            if (map.visible(viewer, map.cityTile(city))) {
+                box(shapes, camera, iso, map.grid(), map.cityTile(city),
+                        playerColors[map.cityOwner(city) % playerColors.length], title(map, city), yields(map, city),
+                        map.isCapital(city), dx, dy);
             }
-            float nameW = nameWidth(map, city);
-            boolean capital = map.isCapital(city);
-            float total = SIDE_BOX + nameW + (capital ? SIDE_BOX : 0);
-            float left = snap(cx - total / 2 * z, z);
-            float bottom = snap(top - HEIGHT * z, z);
-            Color owner = playerColors[map.cityOwner(city) % playerColors.length];
-            boxColor.set(owner.r, owner.g, owner.b, ALPHA);
+        }
+        for (int memory = 0; memory < map.rememberedCityCount(); memory++) {
+            if (map.rememberedCityPlayer(memory) == viewer) {
+                box(shapes, camera, iso, map.grid(), map.rememberedCityTile(memory),
+                        playerColors[map.rememberedCityOwner(memory) % playerColors.length],
+                        map.rememberedCityName(memory), "", false, dx, dy);
+            }
+        }
+    }
 
-            shapes.setColor(FRAME);
-            shapes.rect(left - z, bottom - z, (total + 2) * z, (HEIGHT + 2) * z);
+    private void box(ShapeRenderer shapes, OrthographicCamera camera, IsoProjection iso, GridTopology grid, int tile,
+                     Color owner, String title, String yields, boolean capital, float dx, float dy) {
+        float z = camera.zoom;
+        float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+        float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
+        if (!visible(camera, cx, top)) {
+            return;
+        }
+        float nameW = nameWidth(title, yields);
+        float total = SIDE_BOX + nameW + (capital ? SIDE_BOX : 0);
+        float left = snap(cx - total / 2 * z, z);
+        float bottom = snap(top - HEIGHT * z, z);
+        boxColor.set(owner.r, owner.g, owner.b, ALPHA);
+
+        shapes.setColor(FRAME);
+        shapes.rect(left - z, bottom - z, (total + 2) * z, (HEIGHT + 2) * z);
+        shapes.setColor(boxColor);
+        shapes.rect(left, bottom, SIDE_BOX * z, HEIGHT * z);
+        float nameLeft = left + SIDE_BOX * z;
+        shapes.setColor(NAME_ROW);
+        shapes.rect(nameLeft, bottom + HEIGHT / 2f * z, nameW * z, HEIGHT / 2f * z);
+        shapes.setColor(YIELD_ROW);
+        shapes.rect(nameLeft, bottom, nameW * z, HEIGHT / 2f * z);
+        if (capital) {
+            float boxLeft = nameLeft + nameW * z;
             shapes.setColor(boxColor);
-            shapes.rect(left, bottom, SIDE_BOX * z, HEIGHT * z);
-            float nameLeft = left + SIDE_BOX * z;
-            shapes.setColor(NAME_ROW);
-            shapes.rect(nameLeft, bottom + HEIGHT / 2f * z, nameW * z, HEIGHT / 2f * z);
-            shapes.setColor(YIELD_ROW);
-            shapes.rect(nameLeft, bottom, nameW * z, HEIGHT / 2f * z);
-            if (capital) {
-                float boxLeft = nameLeft + nameW * z;
-                shapes.setColor(boxColor);
-                shapes.rect(boxLeft, bottom, SIDE_BOX * z, HEIGHT * z);
-                shapes.setColor(Color.WHITE);
-                star(shapes, boxLeft + SIDE_BOX / 2f * z, bottom + HEIGHT / 2f * z, 8 * z);
-            }
+            shapes.rect(boxLeft, bottom, SIDE_BOX * z, HEIGHT * z);
+            shapes.setColor(Color.WHITE);
+            star(shapes, boxLeft + SIDE_BOX / 2f * z, bottom + HEIGHT / 2f * z, 8 * z);
         }
     }
 
@@ -193,7 +210,7 @@ final class CityLabels implements Disposable {
 
     /** Текст табличек поверх плашек; вызывать между {@code batch.begin()} и {@code end()}. */
     void drawText(SpriteBatch batch, OrthographicCamera camera, IsoProjection iso, MapSnapshot map,
-                  float dx, float dy) {
+                  int viewer, float dx, float dy) {
         float z = camera.zoom;
         if (z > MAX_ZOOM) {
             return;
@@ -202,39 +219,50 @@ final class CityLabels implements Disposable {
         populationFont.getData().setScale(z);
         nameFont.setColor(Color.WHITE);
         populationFont.setColor(Color.WHITE);
-        GridTopology grid = map.grid();
         for (int city = 0; city < map.cityCount(); city++) {
-            int tile = map.cityTile(city);
-            float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
-            float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
-            if (!visible(camera, cx, top)) {
-                continue;
+            if (map.visible(viewer, map.cityTile(city))) {
+                text(batch, camera, iso, map.grid(), map.cityTile(city), map.cityPopulation(city), title(map, city),
+                        yields(map, city), map.isCapital(city), map.cityDisorder(city), dx, dy);
             }
-            float nameW = nameWidth(map, city);
-            float total = SIDE_BOX + nameW + (map.isCapital(city) ? SIDE_BOX : 0);
-            float left = snap(cx - total / 2 * z, z);
-            float bottom = snap(top - HEIGHT * z, z);
-
-            String population = Integer.toString(map.cityPopulation(city));
-            layout.setText(populationFont, population);
-            populationFont.draw(batch, population, snap(left + (SIDE_BOX * z - layout.width) / 2, z),
-                    snap(bottom + (HEIGHT * z + layout.height) / 2, z));
-
-            float nameLeft = left + SIDE_BOX * z;
-            String name = title(map, city);
-            // Имя города в беспорядках — красным: иначе на карте их не видно.
-            nameFont.setColor(map.cityDisorder(city) ? DISORDER : Color.WHITE);
-            layout.setText(nameFont, name);
-            nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, z),
-                    snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, z));
-            nameFont.setColor(Color.WHITE);
-            String yields = yields(map, city);
-            layout.setText(nameFont, yields);
-            nameFont.draw(batch, yields, snap(nameLeft + (nameW * z - layout.width) / 2, z),
-                    snap(bottom + HEIGHT * 0.25f * z + layout.height / 2, z));
+        }
+        for (int memory = 0; memory < map.rememberedCityCount(); memory++) {
+            if (map.rememberedCityPlayer(memory) == viewer) {
+                text(batch, camera, iso, map.grid(), map.rememberedCityTile(memory), map.rememberedCitySize(memory),
+                        map.rememberedCityName(memory), "", false, false, dx, dy);
+            }
         }
         nameFont.getData().setScale(1);
         populationFont.getData().setScale(1);
+    }
+
+    private void text(SpriteBatch batch, OrthographicCamera camera, IsoProjection iso, GridTopology grid, int tile,
+                      int size, String name, String yields, boolean capital, boolean disorder, float dx, float dy) {
+        float z = camera.zoom;
+        float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+        float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
+        if (!visible(camera, cx, top)) {
+            return;
+        }
+        float nameW = nameWidth(name, yields);
+        float total = SIDE_BOX + nameW + (capital ? SIDE_BOX : 0);
+        float left = snap(cx - total / 2 * z, z);
+        float bottom = snap(top - HEIGHT * z, z);
+
+        String population = Integer.toString(size);
+        layout.setText(populationFont, population);
+        populationFont.draw(batch, population, snap(left + (SIDE_BOX * z - layout.width) / 2, z),
+                snap(bottom + (HEIGHT * z + layout.height) / 2, z));
+
+        float nameLeft = left + SIDE_BOX * z;
+        // Имя города в беспорядках — красным: иначе на карте их не видно.
+        nameFont.setColor(disorder ? DISORDER : Color.WHITE);
+        layout.setText(nameFont, name);
+        nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, z),
+                snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, z));
+        nameFont.setColor(Color.WHITE);
+        layout.setText(nameFont, yields);
+        nameFont.draw(batch, yields, snap(nameLeft + (nameW * z - layout.width) / 2, z),
+                snap(bottom + HEIGHT * 0.25f * z + layout.height / 2, z));
     }
 
     @Override

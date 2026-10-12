@@ -246,6 +246,8 @@ class VisionRulesTest {
         assertThat(snapshot.fog()).isTrue();
         int remembered = snapshot.rememberedCityAt(0, at(20, 20));
         assertThat(snapshot.rememberedCitySize(remembered)).isEqualTo(2);
+        // Ступень размера — по запомненному размеру (посёлок), а не по нынешнему.
+        assertThat(snapshot.rememberedCitySizeLevel(remembered)).isZero();
         assertThat(snapshot.rememberedCityName(remembered)).isEqualTo("Carthage");
         assertThat(snapshot.rememberedCityOwner(remembered)).isEqualTo(1);
         assertThat(snapshot.rememberedCityPlayer(remembered)).isZero();
