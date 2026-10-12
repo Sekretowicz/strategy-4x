@@ -44,10 +44,14 @@ public final class WorkerPlanner {
      *                     какого у игрока ещё нет: для роскоши это довольные жители во всех городах сети
      * @param colony       цена колонии на таком ресурсе вне границ
      * @param colonyRange  дальше стольких шагов от своих городов колоний не ставят
+     * @param colonyCitiesPercent колонии ставит только держава, у которой городов больше стольких процентов от
+     *                     оптимального числа ({@code GameRules.optimalCities}): раньше рабочий, ушедший в
+     *                     колонию, — потеря, которую маленькие города не возместят ({@link WorkerNeed#priority})
      */
-    public record Weights(int idlePercent, int link, int searchTurns, int luxuryLink, int colony, int colonyRange) {
+    public record Weights(int idlePercent, int link, int searchTurns, int luxuryLink, int colony, int colonyRange,
+                          int colonyCitiesPercent) {
 
-        public static final Weights DEFAULT = new Weights(40, 5, 6, 16, 20, 6);
+        public static final Weights DEFAULT = new Weights(40, 5, 6, 16, 20, 6, 25);
     }
 
     /** Что рабочему делать: работа и клетка, на которой её делать. */
@@ -76,6 +80,8 @@ public final class WorkerPlanner {
     private final long[] danger;
     /** Варваров на материках игрока много: за свои границы рабочие не выходят ({@link WorkerNeed}). */
     private final boolean stayInside;
+    /** Городов у игрока уже достаточно, чтобы отдавать рабочих в колонии ({@link Weights#colonyCitiesPercent}). */
+    private final boolean colonies;
 
     public WorkerPlanner(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         this(world, player, Weights.DEFAULT, danger(world, player, new Reach(world.map().grid())), pathfinder, scratch);
@@ -124,6 +130,8 @@ public final class WorkerPlanner {
         }
         WorkerNeed.Weights need = WorkerNeed.Weights.DEFAULT;
         this.stayInside = WorkerNeed.barbariansMany(world, player, need);
+        this.colonies = 100L * world.cityCountOf(player)
+                > (long) world.rules().optimalCities() * weights.colonyCitiesPercent();
         this.danger = danger;
         planRoads(pathfinder, scratch);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -377,7 +385,8 @@ public final class WorkerPlanner {
         if (job == Job.COLONY) {
             // Колония — на ничьём ресурсе, какого у игрока нет, не слишком далеко от своих городов.
             // Ближайший город ищется перебором городов, поэтому спрашивается последним: клеток с нужным ресурсом мало.
-            if (!missing(tile) || !WorkRules.suits(world, tile, job) || WorkRules.has(world, tile, job)) {
+            if (!colonies || !missing(tile) || !WorkRules.suits(world, tile, job)
+                    || WorkRules.has(world, tile, job)) {
                 return false;
             }
             int city = nearestCity(tile);

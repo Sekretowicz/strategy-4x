@@ -171,11 +171,22 @@ class CityPlannersTest {
         assertThat(world.unitTile(settler)).isNotEqualTo(fixture.at(20, 20));
     }
 
+    /** Тундра, где селиться негде, и луг вплотную к городу: жителям есть где стоять, рабочему — что улучшать. */
+    private void tundraWithMeadowAround(int tile) {
+        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        int[] around = new int[9];
+        int count = fixture.grid.area(tile, 1, around);
+        for (int i = 0; i < count; i++) {
+            fixture.ground[around[i]] = AiFixture.GRASSLAND;
+        }
+    }
+
     @Test
     void cityWithoutWorkersBuildsWorkerWhenNowhereToSettle() {
-        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        tundraWithMeadowAround(fixture.at(20, 20));
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
+        CityRules.assignWorkers(world, city);
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
 
@@ -186,13 +197,15 @@ class CityPlannersTest {
     @Test
     void civBiasScalesItsOwnTerm() {
         fixture.buildings = AiFixture.BUILDINGS;
-        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        tundraWithMeadowAround(fixture.at(20, 20));
         World plain = fixture.world();
-        int city = CityRules.place(plain, 0, fixture.at(20, 20), 3, "Capital", false);
+        // Город дорос до предела посёлка, жители стоят на неулучшенном лугу: приоритет рабочего полный.
+        int city = CityRules.place(plain, 0, fixture.at(20, 20), 6, "Capital", false);
+        CityRules.assignWorkers(plain, city);
         plain.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.WORKERS)), AiFixture.civ("second"));
         World biased = fixture.world();
-        CityRules.place(biased, 0, fixture.at(20, 20), 3, "Capital", false);
+        CityRules.assignWorkers(biased, CityRules.place(biased, 0, fixture.at(20, 20), 6, "Capital", false));
         biased.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         int culture = ProductionPlanner.Term.CULTURE.ordinal();

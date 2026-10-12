@@ -1,20 +1,38 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 
 /**
- * Сколько рабочих держать игроку и опасно ли им ходить за границы. Рабочий стоит жителя, а убитого
- * варварами ИИ возмещал без конца, — поэтому их число считается от того, сколько земли у городов есть что
- * улучшать, а не «по одному на город».
+ * Сколько рабочих держать игроку, насколько городу стоит строить рабочего и опасно ли им ходить за границы.
+ * Рабочий стоит жителя, поэтому всё считается от трёх вещей: размера города, земли, на которой стоят его жители,
+ * и зрелости державы. Мерки берутся из правил, а не из чисел ИИ: размер города — в долях посёлка
+ * ({@code GameRules.townMaxSize}), зрелость — число городов в долях оптимального для этого мира
+ * ({@code GameRules.optimalCities}, OCN в Civ3).
  *
- * <p>Каждому городу — по {@link Weights#perCity} рабочего на {@link Weights#citizensPerWorker} жителей, но не
- * меньше одного и не больше {@link Weights#maxPerCity}: маленький город делает только самое нужное в
- * округе. Пока на материках игрока много ничьей земли, жители нужнее поселенцам — рабочих меньше
- * ({@link Weights#expansionPercent}); при многих варварах рабочие гибнут — их тоже меньше
- * ({@link Weights#dangerPercent}). Совсем без рабочих игрок не остаётся: хотя бы один на
- * {@link Weights#citiesPerMinimum} городов.
+ * <p><b>Сколько держать</b> ({@link #wanted}):
+ * <pre>
+ * рабочих = ⌈ клетки × зрелость / tilesPerWorker ⌉,   зрелость = города / OCN
+ * </pre>
+ * «Клетки» — те, на которых стоят жители и которые рабочий игрока ещё может улучшить ({@link #rawWorked}), по
+ * всем городам. Молодой державе рабочих почти не нужно — силы идут в рост; перевалив за оптимум, она держит их
+ * больше, чем просит земля. Пока улучшать есть что, один рабочий нужен всегда (округление вверх). При многих
+ * варварах рабочие гибнут — их меньше ({@link Weights#dangerPercent}).
+ *
+ * <p><b>Кому строить</b> ({@link #priority}):
+ * <pre>
+ * приоритет = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость) × доля жителей на неулучшенных клетках
+ * </pre>
+ * Размер считается в жителях сверх первого — первого город отдать не может, — в долях пути до предела посёлка.
+ * Город в одного жителя рабочего не строит никогда, в два — почти никогда: его доля мала и возводится в
+ * степень (у державы с оптимальным числом городов — во вторую). Чем моложе держава, тем степень круче — у неё рабочего строит только город, доросший до предела посёлка; у
+ * зрелой кривая спрямляется. Город крупнее посёлка получает приоритет больше единицы. Город, где все жители
+ * стоят на улучшенных клетках, рабочего не строит вовсе.
  *
  * <p>«Много варваров» — на материках игрока их сухопутных юнитов не меньше {@link Weights#barbariansPerCity} на
  * его город (в процентах). Тогда рабочие не выходят за свои границы ({@link WorkerPlanner}).
@@ -24,47 +42,115 @@ public final class WorkerNeed {
     /**
      * Числа.
      *
-     * @param citizensPerWorker  на столько жителей города — один рабочий
-     * @param maxPerCity         больше стольких рабочих на город не бывает
-     * @param freeLandPercent    ничьей земли на материках игрока не меньше такой доли — время расселяться
-     * @param expansionPercent   во время расселения рабочих держится столько процентов от нужного
-     * @param barbariansPerCity  варваров на материках игрока на каждый его город, в процентах, при которых их «много»
-     * @param dangerPercent      при многих варварах рабочих держится столько процентов от нужного
-     * @param citiesPerMinimum   хотя бы один рабочий на столько городов
-     * @param dangerRadius       рабочий не берётся за клетку, до которой враждебному бойцу столько шагов или меньше
+     * @param tilesPerWorker    на столько обрабатываемых неулучшенных клеток — один рабочий у державы с
+     *                          оптимальным числом городов
+     * @param barbariansPerCity варваров на материках игрока на каждый его город, в процентах, при которых их «много»
+     * @param dangerPercent     при многих варварах рабочих держится столько процентов от нужного
+     * @param dangerRadius      рабочий не берётся за клетку, до которой враждебному бойцу столько шагов или меньше
      */
-    public record Weights(int citizensPerWorker, int maxPerCity, int freeLandPercent, int expansionPercent,
-                          int barbariansPerCity, int dangerPercent, int citiesPerMinimum, int dangerRadius) {
+    public record Weights(int tilesPerWorker, int barbariansPerCity, int dangerPercent, int dangerRadius) {
 
-        public static final Weights DEFAULT = new Weights(4, 3, 40, 60, 50, 50, 3, 2);
+        public static final Weights DEFAULT = new Weights(6, 50, 50, 2);
     }
+
+    /** Работы, которые прибавляют клетке урожай: по ним клетка считается неулучшенной. */
+    private static final Job[] YIELD_JOBS = {Job.IRRIGATION, Job.MINE, Job.ROAD, Job.RAILROAD};
 
     private WorkerNeed() {
     }
 
     /** Сколько рабочих игроку держать сейчас. */
     public static int wanted(World world, int player, Weights weights) {
+        int jobs = jobs(world, player);
+        int[] area = new int[CityRules.MAX_WORK_AREA];
         int cities = 0;
-        int base = 0;
+        long raw = 0;
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
                 cities++;
-                base += Math.min(weights.maxPerCity(),
-                        1 + (world.cityPopulation(city) - 1) / Math.max(1, weights.citizensPerWorker()));
+                raw += rawWorked(world, city, jobs, area);
             }
         }
-        if (cities == 0) {
-            return 0;
+        int danger = barbariansMany(world, player, weights) ? weights.dangerPercent() : 100;
+        long full = 100L * optimalCities(world) * Math.max(1, weights.tilesPerWorker());
+        return (int) ((raw * cities * danger + full - 1) / full);
+    }
+
+    /**
+     * Насколько городу стоит строить рабочего, в процентах; у города крупнее посёлка — больше ста. Ноль — город
+     * жителя не отдаёт.
+     */
+    public static int priority(World world, int city) {
+        int population = world.cityPopulation(city);
+        int cities = world.cityCountOf(world.cityOwner(city));
+        // Жители сверх первого: его город отдать не может.
+        double size = (population - 1.0) / Math.max(1, world.rules().townMaxSize() - 1);
+        double steepness = 1 + (double) optimalCities(world) / Math.max(1, cities);
+        // StrictMath: степень обязана совпадать на любой машине, от неё зависит выбор производства.
+        return (int) Math.round(100 * StrictMath.pow(size, steepness) * rawWorked(world, city)
+                / Math.max(1, population));
+    }
+
+    /** Оптимальное число городов мира; правила без него считают державу зрелой с первого города. */
+    private static int optimalCities(World world) {
+        return Math.max(1, world.rules().optimalCities());
+    }
+
+    /** На скольких клетках города стоят его жители, а рабочий игрока ещё может прибавить урожай. */
+    public static int rawWorked(World world, int city) {
+        return rawWorked(world, city, jobs(world, world.cityOwner(city)), new int[CityRules.MAX_WORK_AREA]);
+    }
+
+    /**
+     * @param jobs работы, доступные игроку, — {@link #jobs}
+     * @param area рабочая память под округу города
+     */
+    private static int rawWorked(World world, int city, int jobs, int[] area) {
+        int center = world.cityTile(city);
+        int count = CityRules.workArea(world, center, area);
+        int raw = 0;
+        for (int i = 0; i < count; i++) {
+            int tile = area[i];
+            raw += tile != center && world.tileWorker(tile) == city && improvable(world, tile, jobs) ? 1 : 0;
         }
-        long wanted = base * 100L;
-        if (freeLandPercent(world, player) >= weights.freeLandPercent()) {
-            wanted = wanted * weights.expansionPercent() / 100;
+        return raw;
+    }
+
+    /** Работы из {@link #YIELD_JOBS}, которые игрок может делать: бит на номер в списке. */
+    private static int jobs(World world, int player) {
+        int jobs = 0;
+        for (int i = 0; i < YIELD_JOBS.length; i++) {
+            JobDef def = world.rules().job(YIELD_JOBS[i]);
+            if (def == null) {
+                continue;
+            }
+            int tech = world.techIndex(def.requiresTech());
+            if ((tech == World.NONE || world.knows(player, tech)) && WorkRules.supplied(world, player, YIELD_JOBS[i])) {
+                jobs |= 1 << i;
+            }
         }
-        if (barbariansMany(world, player, weights)) {
-            wanted = wanted * weights.dangerPercent() / 100;
+        return jobs;
+    }
+
+    /** Прибавит ли клетке урожай хоть одна из доступных работ. */
+    private static boolean improvable(World world, int tile, int jobs) {
+        int before = world.tileImprovements(tile);
+        for (int i = 0; i < YIELD_JOBS.length; i++) {
+            Job job = YIELD_JOBS[i];
+            if ((jobs >>> i & 1) == 0 || !WorkRules.suits(world, tile, job) || WorkRules.has(world, tile, job)
+                    || job == Job.IRRIGATION && !WorkRules.hasWaterSource(world, tile)
+                    || job == Job.RAILROAD && !WorkRules.has(world, tile, Job.ROAD)) {
+                continue;
+            }
+            int after = job.addTo(before);
+            if (YieldWeights.value(YieldWeights.BALANCED,
+                    CityRules.food(world, tile, after) - CityRules.food(world, tile, before),
+                    CityRules.shields(world, tile, after) - CityRules.shields(world, tile, before),
+                    CityRules.commerce(world, tile, after) - CityRules.commerce(world, tile, before)) > 0) {
+                return true;
+            }
         }
-        int minimum = Math.max(1, (cities + weights.citiesPerMinimum() - 1) / weights.citiesPerMinimum());
-        return (int) Math.max(minimum, (wanted + 50) / 100);
+        return false;
     }
 
     /** Много ли варваров на материках игрока: не меньше {@link Weights#barbariansPerCity} процентов на его город. */
@@ -83,21 +169,6 @@ public final class WorkerNeed {
             }
         }
         return cities > 0 && barbarians * 100 >= (long) cities * weights.barbariansPerCity();
-    }
-
-    /** Доля ничьей суши на материках, где у игрока есть города, в процентах. */
-    static int freeLandPercent(World world, int player) {
-        long[] home = continents(world, player);
-        GridTopology grid = world.map().grid();
-        int land = 0;
-        int free = 0;
-        for (int tile = 0; tile < grid.tileCount(); tile++) {
-            if (!world.map().isWater(tile) && onContinent(world, home, tile)) {
-                land++;
-                free += world.tileOwner(tile) == World.NONE ? 1 : 0;
-            }
-        }
-        return land == 0 ? 0 : free * 100 / land;
     }
 
     /** Материки, где у игрока есть города: бит на номер материка. */

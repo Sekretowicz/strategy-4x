@@ -777,7 +777,29 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY)
                 .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
-                .withVision(VISION);
+                .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0));
+    }
+
+    /**
+     * Оптимальное число городов (OCN) для мира такого размера: из записи размеров мира (WSIZ), ближайшей по
+     * площади; нулевой размер — «обычный» мир, как цена технологий. Ноль — в файле размеров нет.
+     */
+    public static int optimalCities(BiqFile biq, int width, int height) {
+        List<BiqFile.Record> sizes = biq.section("WSIZ");
+        if (width <= 0 || height <= 0) {
+            return sizes.size() > STANDARD_WORLD_SIZE ? Math.max(0, sizes.get(STANDARD_WORLD_SIZE).int32(0)) : 0;
+        }
+        int best = 0;
+        long bestGap = Long.MAX_VALUE;
+        for (BiqFile.Record size : sizes) {
+            // Высота и ширина мира — в конце записи, после названия.
+            long gap = Math.abs((long) size.int32(76) * size.int32(64) - (long) width * height);
+            if (gap < bestGap) {
+                bestGap = gap;
+                best = Math.max(0, size.int32(0));
+            }
+        }
+        return best;
     }
 
     /**

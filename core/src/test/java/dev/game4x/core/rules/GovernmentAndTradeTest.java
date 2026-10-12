@@ -332,6 +332,23 @@ class GovernmentAndTradeTest {
     }
 
     @Test
+    void aiSendsNoWorkerToColonyWhileCitiesAreFew() {
+        resources[at(20, 26)] = 1;
+        // Один город из восьми оптимальных — меньше четверти: колонию не ставим; из двух — уже можно.
+        for (int optimal : new int[] {8, 2}) {
+            World world = new World(world().map(), RULES.withOptimalCities(optimal), UNITS, TECHS,
+                    Arrays.asList(new CivDef[2]), BUILDINGS);
+            int city = CityRules.found(world, 0, at(20, 20), "Town");
+            int worker = world.addUnit(WORKER, 0, world.cityTile(city));
+            world.setUnitMoves(worker, world.moveScale());
+
+            WorkerPlanner.Task task = new WorkerPlanner(world, 0, pathfinder, scratch).choose(worker, reach);
+
+            assertThat(task != null && task.job() == Job.COLONY).isEqualTo(optimal == 2);
+        }
+    }
+
+    @Test
     void aiWorkerRoadsLuxuryInBordersAndColonizesOneOutside() {
         resources[at(21, 21)] = 0;
         resources[at(20, 26)] = 1;
