@@ -73,6 +73,8 @@ public record UnitDef(
     public static final String TAG_SEA = "sea";
     /** Летающий: рельеф ему не важен. */
     public static final String TAG_AIR = "air";
+    /** Радар: юнит видит на {@code VisionParams.radarRadius} шагов, и рельеф обзору не мешает. */
+    public static final String TAG_RADAR = "radar";
 
     /** Юнит, который никого не перевозит. */
     public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,

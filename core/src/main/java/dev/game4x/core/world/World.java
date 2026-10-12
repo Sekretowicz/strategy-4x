@@ -8,7 +8,10 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.TechDef;
+import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VisionParams;
+import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.mapgen.Regions;
@@ -303,6 +306,33 @@ public final class World {
     /** Стоит ли на клетке лагерь: бит на клетку. */
     private final long[] campTiles;
 
+    // ---- Обзор (туман войны). Без тумана ({@code VisionParams.NONE}) массивы пустые и не ведутся.
+    private final VisionParams vision;
+    /** Высота клетки для обзора: наибольшая из высот её грунта, высоты и покрова. */
+    private final byte[] tileHeight;
+    /**
+     * Сколько смотрящих игрока (юнитов, городов, клеток территории) видят клетку: {@code [player * tiles + tile]}.
+     * Счётчик, а не бит: со снятием одного смотрящего клетка видна, пока её видит другой.
+     */
+    private final short[] sight;
+    /** Разведанные клетки: бит на пару (игрок, клетка); раз разведанная, клетка остаётся разведанной. */
+    private final long[] explored;
+    /** Что игрок помнит о клетке, которую сейчас не видит: улучшения и чья она. Записывается, когда клетка скрылась. */
+    private final short[] seenImprovements;
+    private final byte[] seenOwner;
+    /** Есть ли у игрока память о городе на клетке: бит на пару (игрок, клетка). */
+    private final long[] cityMemoryBits;
+    /** Помнимые города — параллельные массивы; номер непостоянен (удалённую запись заменяет последняя). */
+    private int cityMemoryCount;
+    private byte[] cityMemoryPlayer = new byte[4];
+    private int[] cityMemoryTile = new int[4];
+    private byte[] cityMemoryOwner = new byte[4];
+    private short[] cityMemorySize = new short[4];
+    private String[] cityMemoryName = new String[4];
+    private final long[] unitTypeRadar;
+    /** Рабочая память обзора: клетки области вокруг смотрящего. */
+    private final int[] sightArea;
+
     public World(WorldMap map, GameRules rules, int playerCount) {
         this(map, rules, List.of(), playerCount);
     }
@@ -458,6 +488,28 @@ public final class World {
         }
         this.victoryTiles = Bits.create(tiles);
         this.campTiles = Bits.create(tiles);
+        this.vision = rules.vision();
+        boolean fog = vision.fog();
+        this.tileHeight = new byte[fog ? tiles : 0];
+        for (int tile = 0; fog && tile < tiles; tile++) {
+            tileHeight[tile] = (byte) Math.max(height(map.groundAt(tile)),
+                    Math.max(height(map.reliefAt(tile)), height(map.coverAt(tile))));
+        }
+        int known = fog ? playerCount * tiles : 0;
+        this.sight = new short[known];
+        this.explored = Bits.create(known);
+        this.seenImprovements = new short[known];
+        this.seenOwner = new byte[known];
+        Arrays.fill(seenOwner, (byte) NONE);
+        this.cityMemoryBits = Bits.create(known);
+        int reach = fog ? vision.maxReach() : 0;
+        this.sightArea = new int[(2 * reach + 1) * (2 * reach + 1)];
+        this.unitTypeRadar = Bits.create(Math.max(1, unitTypes.size()));
+        for (int type = 0; type < unitTypes.size(); type++) {
+            if (unitTypes.get(type).tags().contains(UnitDef.TAG_RADAR)) {
+                Bits.set(unitTypeRadar, type);
+            }
+        }
 
         if (buildings.size() > Short.MAX_VALUE) {
             throw new IllegalArgumentException("Too many buildings");
@@ -538,6 +590,10 @@ public final class World {
         this.cityNationals = new short[cityTile.length * (playerCount + 1)];
         this.wonderBuilder = new byte[count];
         Arrays.fill(wonderBuilder, (byte) NONE);
+    }
+
+    private int height(TerrainDef type) {
+        return type == null ? 0 : vision.heights().getOrDefault(type.id(), 0);
     }
 
     private static int unitTypeIndex(List<UnitDef> unitTypes, String id) {
@@ -1760,6 +1816,7 @@ public final class World {
         Bits.set(playerSeen, owner);
         playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
         link(unit, tile);
+        unitSight(unit, owner, tile, 1);
         return unit;
     }
 
@@ -1781,6 +1838,7 @@ public final class World {
             other = next;
         }
         unlink(unit);
+        unitSight(unit, unitOwner[unit], tile, -1);
         unitCarrier[unit] = NONE;
         if (Bits.get(unitTypeKing, unitType[unit])) {
             playerKings[unitOwner[unit]]--;
@@ -1823,6 +1881,9 @@ public final class World {
         unlink(unit);
         link(unit, tile);
         if (from != tile) {
+            // Сперва новый обзор, потом снять старый: общие клетки не мигают «скрылась — показалась».
+            unitSight(unit, unitOwner[unit], tile, 1);
+            unitSight(unit, unitOwner[unit], from, -1);
             events.unitMoved(unit, from, tile);
         }
     }
@@ -1844,7 +1905,12 @@ public final class World {
         Bits.set(playerSeen, owner);
         playerUnits[unitOwner[unit]]--;
         playerUnits[owner]++;
+        int previous = unitOwner[unit];
         unitOwner[unit] = (byte) owner;
+        if (previous != owner) {
+            unitSight(unit, owner, unitTile[unit], 1);
+            unitSight(unit, previous, unitTile[unit], -1);
+        }
     }
 
     /** Путь юнита по приказу идти: клетки от начала до цели; {@code null} — не проложен. Массив не менять. */
@@ -1989,6 +2055,7 @@ public final class World {
             cityCapital[city >>> 6] |= 1L << city;
         }
         tileCity[tile] = (short) city;
+        look(owner, tile, vision.cityRadius(), false, 1);
         return city;
     }
 
@@ -2003,12 +2070,16 @@ public final class World {
         int owners = playerCount + 1;
         int count = buildings.size();
         tileCity[cityTile[city]] = (short) NONE;
+        // Обзор снимается, когда города уже нет: владелец запомнит пустую клетку.
+        look(cityOwner[city], cityTile[city], vision.cityRadius(), false, -1);
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
+                int owner = tileOwner[tile];
                 tileBorderCity[tile] = (short) NONE;
                 tileOwner[tile] = (byte) NONE;
                 // Клетку в его границах мог обрабатывать и соседний город того же владельца: ничью — не может.
                 tileWorker[tile] = (short) NONE;
+                look(owner, tile, vision.radius(), false, -1);
             }
             if (tileWorker[tile] == city) {
                 tileWorker[tile] = (short) NONE;
@@ -2070,7 +2141,12 @@ public final class World {
 
     /** Отдаёт клетку в территорию города (и его владельца). */
     public void claimTile(int tile, int city) {
+        int previous = tileOwner[tile];
         tileOwner[tile] = cityOwner[city];
+        if (previous != cityOwner[city]) {
+            look(cityOwner[city], tile, vision.radius(), false, 1);
+            look(previous, tile, vision.radius(), false, -1);
+        }
         tileBorderCity[tile] = (short) city;
         tradeStale = true;
     }
@@ -2082,13 +2158,25 @@ public final class World {
 
     /** Передаёт город другому игроку вместе с клетками его территории. Столицей он быть перестаёт. */
     public void setCityOwner(int city, int owner) {
+        int previous = cityOwner[city];
         cityOwner[city] = (byte) owner;
         cityCapital[city >>> 6] &= ~(1L << city);
         tradeStale = true;
+        if (previous != owner) {
+            look(owner, cityTile[city], vision.cityRadius(), false, 1);
+        }
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
+                int was = tileOwner[tile];
                 tileOwner[tile] = (byte) owner;
+                if (was != owner) {
+                    look(owner, tile, vision.radius(), false, 1);
+                    look(was, tile, vision.radius(), false, -1);
+                }
             }
+        }
+        if (previous != owner) {
+            look(previous, cityTile[city], vision.cityRadius(), false, -1);
         }
     }
 
@@ -2342,5 +2430,253 @@ public final class World {
             hash = mix(hash, value);
         }
         return hash;
+    }
+
+    // ---- Обзор: туман войны
+
+    /** Есть ли в партии туман войны ({@code GameRules.vision}); без него каждый видит всю карту. */
+    public boolean fog() {
+        return sight.length > 0;
+    }
+
+    /** Видит ли игрок клетку сейчас. Без тумана и для варваров — всегда. */
+    public boolean visible(int player, int tile) {
+        return !tracked(player) || sight[player * tileCount() + tile] > 0;
+    }
+
+    /** Разведал ли игрок клетку: хоть раз видел её или получил её на карте. Без тумана и для варваров — всегда. */
+    public boolean explored(int player, int tile) {
+        return !tracked(player) || Bits.get(explored, player * tileCount() + tile);
+    }
+
+    /** Сколько смотрящих игрока видят клетку сейчас; без тумана — ноль. Для проверок и отладки. */
+    public int sightCount(int player, int tile) {
+        return tracked(player) ? sight[player * tileCount() + tile] : 0;
+    }
+
+    /**
+     * Улучшения клетки, какими игрок их знает: видимой — настоящие, разведанной и скрытой — запомненные, когда
+     * она скрылась; неразведанной — ноль.
+     */
+    public int knownImprovements(int player, int tile) {
+        if (visible(player, tile)) {
+            return tileImprovements[tile];
+        }
+        return explored(player, tile) ? seenImprovements[player * tileCount() + tile] : 0;
+    }
+
+    /** Чья клетка, насколько это знает игрок (как {@link #knownImprovements}); не знает — {@link #NONE}. */
+    public int knownOwner(int player, int tile) {
+        if (visible(player, tile)) {
+            return tileOwner[tile];
+        }
+        return explored(player, tile) ? seenOwner[player * tileCount() + tile] : NONE;
+    }
+
+    /** Сколько записей о запомненных городах у всех игроков; номер записи непостоянен. */
+    public int cityMemoryCount() {
+        return cityMemoryCount;
+    }
+
+    /** Чья это память о городе. */
+    public int cityMemoryPlayer(int memory) {
+        return cityMemoryPlayer[memory];
+    }
+
+    public int cityMemoryTile(int memory) {
+        return cityMemoryTile[memory];
+    }
+
+    /** Чьим был город, когда игрок видел его последний раз. */
+    public int cityMemoryOwner(int memory) {
+        return cityMemoryOwner[memory];
+    }
+
+    public int cityMemorySize(int memory) {
+        return cityMemorySize[memory];
+    }
+
+    public String cityMemoryName(int memory) {
+        return cityMemoryName[memory];
+    }
+
+    /**
+     * Запись о городе, который игрок помнит на клетке, или {@link #NONE}. Память есть только о скрытых клетках:
+     * город на видимой клетке игрок видит сам.
+     */
+    public int cityMemoryAt(int player, int tile) {
+        if (!tracked(player) || !Bits.get(cityMemoryBits, player * tileCount() + tile)) {
+            return NONE;
+        }
+        for (int memory = 0; memory < cityMemoryCount; memory++) {
+            if (cityMemoryPlayer[memory] == player && cityMemoryTile[memory] == tile) {
+                return memory;
+            }
+        }
+        return NONE;
+    }
+
+    /**
+     * Игрок узнаёт клетку от другого (обмен картами): она становится разведанной, а память о ней — тем, что
+     * знает {@code source}: видит он её — настоящим, нет — его памятью. Клетку, которую игрок видит сам, не трогает.
+     */
+    public void learnTile(int player, int tile, int source) {
+        if (!tracked(player) || visible(player, tile) || !explored(source, tile)) {
+            return;
+        }
+        int at = player * tileCount() + tile;
+        Bits.set(explored, at);
+        forgetCity(player, tile);
+        if (visible(source, tile) || !tracked(source)) {
+            remember(player, tile);
+            return;
+        }
+        int from = source * tileCount() + tile;
+        seenImprovements[at] = seenImprovements[from];
+        seenOwner[at] = seenOwner[from];
+        int memory = cityMemoryAt(source, tile);
+        if (memory != NONE) {
+            addCityMemory(player, tile, cityMemoryOwner[memory], cityMemorySize[memory], cityMemoryName[memory]);
+        }
+    }
+
+    /**
+     * Пересчитывает, кто что видит, с нуля по юнитам, городам и территории. Обзор ведётся по ходу дела
+     * (шаг юнита, город, граница), поэтому нужен только для проверки: итог должен совпасть с тем, что был.
+     * Клетки, которые скрылись или показались при пересчёте, разведываются и запоминаются как обычно.
+     */
+    public void rebuildVision() {
+        if (!fog()) {
+            return;
+        }
+        short[] before = sight.clone();
+        Arrays.fill(sight, (short) 0);
+        // Пересчёт без побочных действий: разведку и память правим ниже по разнице.
+        rebuilding = true;
+        for (int unit = 0; unit < unitSlots; unit++) {
+            if (unitExists(unit)) {
+                unitSight(unit, unitOwner[unit], unitTile[unit], 1);
+            }
+        }
+        for (int city = 0; city < cityCount; city++) {
+            look(cityOwner[city], cityTile[city], vision.cityRadius(), false, 1);
+        }
+        for (int tile = 0; tile < tileOwner.length; tile++) {
+            look(tileOwner[tile], tile, vision.radius(), false, 1);
+        }
+        rebuilding = false;
+        int tiles = tileCount();
+        for (int at = 0; at < sight.length; at++) {
+            if (before[at] > 0 && sight[at] == 0) {
+                remember(at / tiles, at % tiles);
+            } else if (before[at] == 0 && sight[at] > 0) {
+                Bits.set(explored, at);
+                forgetCity(at / tiles, at % tiles);
+            }
+        }
+    }
+
+    private boolean rebuilding;
+
+    private int tileCount() {
+        return tileOwner.length;
+    }
+
+    /** Ведётся ли обзор игрока: есть туман и это игрок, а не варвары и не «никто». */
+    private boolean tracked(int player) {
+        return sight.length > 0 && player >= 0 && player < playerCount;
+    }
+
+    /** Обзор юнита на клетке: прибавить ({@code delta} = 1) или снять (-1). */
+    private void unitSight(int unit, int owner, int tile, int delta) {
+        look(owner, tile, vision.radius(), Bits.get(unitTypeRadar, unitType[unit]), delta);
+    }
+
+    /**
+     * Смотрящий игрока на клетке {@code at} видит клетки в {@code radius} шагов; с возвышенности — ещё кольцо,
+     * если между ними есть клетка ниже; с радаром — на {@code radarRadius}, сквозь рельеф. Снятие ({@code delta}
+     * = -1) обходит ровно те же клетки, что прибавление: карта неизменна.
+     */
+    private void look(int player, int at, int radius, boolean radar, int delta) {
+        if (!tracked(player)) {
+            return;
+        }
+        GridTopology grid = map.grid();
+        int height = tileHeight[at];
+        int radarRadius = radar ? vision.radarRadius() : 0;
+        int reach = Math.max(height > 0 ? radius + 1 : radius, radarRadius);
+        int count = grid.area(at, reach, sightArea);
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int row = player * tileCount();
+        for (int i = 0; i < count; i++) {
+            int tile = sightArea[i];
+            int distance = grid.distance(at, tile);
+            boolean seen = distance <= radius || distance <= radarRadius;
+            for (int d = 0; !seen && height > 0 && distance == radius + 1 && d < directions; d++) {
+                int between = neighbors[tile * directions + d];
+                seen = between == at || between != GridTopology.NO_TILE && tileHeight[between] < height
+                        && grid.distance(at, between) == radius;
+            }
+            if (seen) {
+                touch(row + tile, player, tile, delta);
+            }
+        }
+    }
+
+    private void touch(int index, int player, int tile, int delta) {
+        if (delta > 0) {
+            if (sight[index]++ == 0 && !rebuilding) {
+                Bits.set(explored, index);
+                forgetCity(player, tile);
+            }
+        } else if (--sight[index] == 0 && !rebuilding) {
+            remember(player, tile);
+        }
+    }
+
+    /** Клетка скрылась от игрока: он запоминает её такой, какой видел последней. */
+    private void remember(int player, int tile) {
+        int at = player * tileCount() + tile;
+        seenImprovements[at] = tileImprovements[tile];
+        seenOwner[at] = tileOwner[tile];
+        forgetCity(player, tile);
+        int city = tileCity[tile];
+        if (city != NONE) {
+            addCityMemory(player, tile, cityOwner[city], cityPopulation[city], cityName[city]);
+        }
+    }
+
+    private void addCityMemory(int player, int tile, int owner, int size, String name) {
+        if (cityMemoryCount == cityMemoryTile.length) {
+            int length = cityMemoryCount * 2;
+            cityMemoryPlayer = Arrays.copyOf(cityMemoryPlayer, length);
+            cityMemoryTile = Arrays.copyOf(cityMemoryTile, length);
+            cityMemoryOwner = Arrays.copyOf(cityMemoryOwner, length);
+            cityMemorySize = Arrays.copyOf(cityMemorySize, length);
+            cityMemoryName = Arrays.copyOf(cityMemoryName, length);
+        }
+        int memory = cityMemoryCount++;
+        cityMemoryPlayer[memory] = (byte) player;
+        cityMemoryTile[memory] = tile;
+        cityMemoryOwner[memory] = (byte) owner;
+        cityMemorySize[memory] = (short) size;
+        cityMemoryName[memory] = name;
+        Bits.set(cityMemoryBits, player * tileCount() + tile);
+    }
+
+    private void forgetCity(int player, int tile) {
+        int memory = cityMemoryAt(player, tile);
+        if (memory == NONE) {
+            return;
+        }
+        Bits.clear(cityMemoryBits, player * tileCount() + tile);
+        int last = --cityMemoryCount;
+        cityMemoryPlayer[memory] = cityMemoryPlayer[last];
+        cityMemoryTile[memory] = cityMemoryTile[last];
+        cityMemoryOwner[memory] = cityMemoryOwner[last];
+        cityMemorySize[memory] = cityMemorySize[last];
+        cityMemoryName[memory] = cityMemoryName[last];
+        cityMemoryName[last] = null;
     }
 }
