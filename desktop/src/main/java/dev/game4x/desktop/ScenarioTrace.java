@@ -266,7 +266,8 @@ public final class ScenarioTrace {
 
     private static boolean marching(int order) {
         return order == UnitOrder.GO_TO.ordinal() || order == UnitOrder.ASSAULT.ordinal()
-                || order == UnitOrder.FERRY.ordinal() || order == UnitOrder.ESCORT.ordinal();
+                || order == UnitOrder.FERRY.ordinal() || order == UnitOrder.ESCORT.ordinal()
+                || order == UnitOrder.HUNT.ordinal();
     }
 
     /** Трасса, которая считает решения по игрокам и передаёт их дальше. */

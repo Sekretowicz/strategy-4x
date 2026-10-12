@@ -72,6 +72,20 @@ final class MilitaryLog implements MilitaryTrace {
     }
 
     @Override
+    public void huntPlanned(int player, int camp, int units) {
+        var civ = world.playerCiv(player);
+        System.out.printf("turn %d: %s goes for the barbarian camp at %s with %d units%n", world.turn(),
+                civ == null ? "player " + player : civ.id(), at(camp), units);
+    }
+
+    @Override
+    public void huntEnded(int player, int camp, boolean cleared) {
+        var civ = world.playerCiv(player);
+        System.out.printf("turn %d: %s %s the barbarian camp at %s%n", world.turn(),
+                civ == null ? "player " + player : civ.id(), cleared ? "cleared" : "gives up on", at(camp));
+    }
+
+    @Override
     public void bombarded(int player, int type, int tile, int hits, int kills) {
         var civ = world.playerCiv(player);
         System.out.printf("turn %d: %s %s bombards %s: %d hits, %d killed%n", world.turn(), civ == null

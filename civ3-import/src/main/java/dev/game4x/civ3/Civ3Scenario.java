@@ -957,6 +957,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int SACK_GOLD_PERCENT = 10;
     private static final int SHIP_TURNS = 12;
     private static final int SHIPS_PERCENT = 100;
+    /** Предел числа варваров: столько на игрока и ещё по одному на столько клеток суши (наши числа). */
+    private static final int UNITS_PER_PLAYER = 6;
+    private static final int LAND_TILES_PER_UNIT = 50;
 
     /**
      * Числа о варварах. Из файла берутся только начальные типы двух линий: сухопутные типы, которые
@@ -1004,7 +1007,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return new BarbarianParams(ids[basic], advanced < 0 ? null : ids[advanced], CAMPS_PERCENT, CAMP_GOLD,
                 CAMP_SPACING, FIRST_CAMP_TURN, CAMP_TURNS, CAMP_UNIT_TURNS, RAID_SIZE, RAID_RANGE, ADVANCED_PERCENT,
                 UPRISING_PERCENT, UPRISING_SIZE, UPRISING_DELAY, SACK_GOLD_PERCENT, naval < 0 ? null : ids[naval],
-                SHIP_TURNS, SHIPS_PERCENT);
+                SHIP_TURNS, SHIPS_PERCENT, UNITS_PER_PLAYER, LAND_TILES_PER_UNIT);
     }
 
     /**

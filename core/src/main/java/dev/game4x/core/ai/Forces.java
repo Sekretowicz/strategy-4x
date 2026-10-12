@@ -92,9 +92,14 @@ final class Forces {
 
     /** Сумма атаки нападающих замысла. */
     static long power(World world, int player, int targetTile) {
+        return power(world, player, UnitOrder.ASSAULT, targetTile);
+    }
+
+    /** Сумма атаки нападающих с этим приказом и этой целью. */
+    static long power(World world, int player, UnitOrder order, int targetTile) {
         long power = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (member(world, player, unit, UnitOrder.ASSAULT, targetTile) && attacker(world.unitDef(unit))) {
+            if (member(world, player, unit, order, targetTile) && attacker(world.unitDef(unit))) {
                 power += CombatRules.attackPower(world, unit);
             }
         }

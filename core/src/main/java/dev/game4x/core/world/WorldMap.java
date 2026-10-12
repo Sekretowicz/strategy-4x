@@ -45,6 +45,9 @@ public final class WorldMap {
     /** Бит на тип рельефа: непроходим ли он и запрещает ли город. */
     private final long[] impassableTypes;
     private final long[] noCityTypes;
+    /** Вода и непроходимость по клетке, бит на клетку: их спрашивают в каждом шаге поиска пути. */
+    private final long[] waterTiles;
+    private final long[] impassableTiles;
     private final List<ResourceDef> resourceTypes;
     /** Номер ресурса клетки в {@link #resourceTypes} или {@link #NONE}. */
     private final byte[] resource;
@@ -123,6 +126,8 @@ public final class WorldMap {
                 Bits.set(noCityTypes, type);
             }
         }
+        this.waterTiles = Bits.create(tiles);
+        this.impassableTiles = Bits.create(tiles);
         for (int tile = 0; tile < tiles; tile++) {
             if (ground[tile] == NONE) {
                 throw new IllegalArgumentException("Tile " + grid.posAt(tile) + " has no ground");
@@ -130,6 +135,14 @@ public final class WorldMap {
             checkType(ground[tile], TerrainAxis.GROUND, tile);
             checkType(relief[tile], TerrainAxis.RELIEF, tile);
             checkType(cover[tile], TerrainAxis.COVER, tile);
+            if (Bits.get(waterTypes, ground[tile] & 0xFF)) {
+                Bits.set(waterTiles, tile);
+            }
+            if (Bits.get(impassableTypes, ground[tile] & 0xFF)
+                    || relief[tile] != NONE && Bits.get(impassableTypes, relief[tile] & 0xFF)
+                    || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF)) {
+                Bits.set(impassableTiles, tile);
+            }
         }
     }
 
@@ -145,6 +158,8 @@ public final class WorldMap {
         this.waterTypes = base.waterTypes;
         this.impassableTypes = base.impassableTypes;
         this.noCityTypes = base.noCityTypes;
+        this.waterTiles = base.waterTiles;
+        this.impassableTiles = base.impassableTiles;
         this.resourceTypes = resourceTypes;
         this.resource = resource;
         this.starts = starts;
@@ -279,7 +294,7 @@ public final class WorldMap {
     }
 
     public boolean isWater(int tile) {
-        return Bits.get(waterTypes, ground[tile] & 0xFF);
+        return Bits.get(waterTiles, tile);
     }
 
     /** Стоимость входа на клетку: самая большая из стоимостей её грунта, высоты и покрова. */
@@ -296,9 +311,7 @@ public final class WorldMap {
 
     /** Непроходима ли клетка сама по себе: хватит, чтобы непроходимым был любой из её слоёв. */
     public boolean impassable(int tile) {
-        return Bits.get(impassableTypes, ground[tile] & 0xFF)
-                || relief[tile] != NONE && Bits.get(impassableTypes, relief[tile] & 0xFF)
-                || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF);
+        return Bits.get(impassableTiles, tile);
     }
 
     /**

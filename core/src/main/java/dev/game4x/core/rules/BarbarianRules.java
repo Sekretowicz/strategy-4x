@@ -73,14 +73,15 @@ public final class BarbarianRules {
             int uprising = world.campUprising(camp);
             if (uprising == 1) {
                 int type = lineType(world, 1) != World.NONE ? lineType(world, 1) : lineType(world, 0);
-                for (int n = 0; n < params.uprisingSize(); n++) {
+                // Орда восстания тоже не выходит за предел числа варваров.
+                for (int n = 0; n < params.uprisingSize() && room(world) > 0; n++) {
                     spawn(world, tile, type);
                 }
                 world.setCampUprising(camp, World.CAMP_RISEN);
             } else if (uprising > 1) {
                 world.setCampUprising(camp, uprising - 1);
             }
-            if (params.unitTurns() > 0 && squad(world, tile) <= params.raidSize()) {
+            if (params.unitTurns() > 0 && squad(world, tile) <= params.raidSize() && room(world) > 0) {
                 int stock = world.campStock(camp) + 1;
                 if (stock >= params.unitTurns()) {
                     stock = 0;
@@ -93,7 +94,7 @@ public final class BarbarianRules {
         }
         launchShips(world);
         if (params.campTurns() > 0 && world.turn() >= params.firstCampTurn() && world.campCount() < maxCamps(world)
-                && random.nextInt(params.campTurns()) == 0) {
+                && room(world) > 0 && random.nextInt(params.campTurns()) == 0) {
             int tiles = world.map().grid().tileCount();
             for (int n = 0; n < CAMP_TRIES; n++) {
                 if (placeCamp(world, random.nextInt(tiles)) == Camp.OK) {
@@ -116,7 +117,7 @@ public final class BarbarianRules {
         }
         int ships = ships(world);
         int limit = maxShips(world);
-        for (int camp = 0; camp < world.campCount() && ships < limit; camp++) {
+        for (int camp = 0; camp < world.campCount() && ships < limit && room(world) > 0; camp++) {
             int tile = world.campTile(camp);
             if ((world.turn() + tile) % params.shipTurns() != 0) {
                 continue;
@@ -127,6 +128,28 @@ public final class BarbarianRules {
                 ships++;
             }
         }
+    }
+
+    /**
+     * Сколько юнитов варваров может быть в мире разом: на каждого игрока партии и на клетки суши карты
+     * ({@code BarbarianParams.unitsPerPlayer}, {@code landTilesPerUnit}). Сверх предела лагеря не копят отряд, не
+     * восстают, не спускают корабли, и новых лагерей не появляется; уже живые юниты не пропадают.
+     *
+     * @return предел; {@link Integer#MAX_VALUE} — предела нет
+     */
+    public static int maxUnits(World world) {
+        BarbarianParams params = world.rules().barbarians();
+        if (params.unitsPerPlayer() == 0 && params.landTilesPerUnit() == 0) {
+            return Integer.MAX_VALUE;
+        }
+        return world.playerCount() * params.unitsPerPlayer()
+                + (params.landTilesPerUnit() == 0 ? 0 : world.landTiles() / params.landTilesPerUnit());
+    }
+
+    /** Сколько ещё юнитов варваров может появиться до предела. */
+    public static int room(World world) {
+        int max = maxUnits(world);
+        return max == Integer.MAX_VALUE ? max : max - world.unitCountOf(world.barbarianPlayer());
     }
 
     /** Сколько кораблей варваров может быть в мире разом: доля от числа игроков партии. */

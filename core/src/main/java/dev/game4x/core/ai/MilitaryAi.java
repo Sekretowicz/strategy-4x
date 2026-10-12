@@ -8,8 +8,8 @@ import dev.game4x.core.world.World;
 import java.util.random.RandomGenerator;
 
 /**
- * Военный ИИ игрока: до {@code maxCampaigns} замыслов разом — взять чужой город посуху или морем — и береговая охрана
- * ({@link Fleet}). Состоит из сменных
+ * Военный ИИ игрока: до {@code maxCampaigns} замыслов разом — взять чужой город посуху или морем, — береговая охрана
+ * ({@link Fleet}) и, когда воевать не с кем, походы на лагеря варваров ({@link BarbarianHunt}). Состоит из сменных
  * частей за узкими интерфейсами: {@link WarPlanner} выбирает цель, {@link Recruiter} набирает войска
  * и говорит, чего не хватает (это строит {@link ProductionPlanner}), командиры ведут перевозку морем
  * ({@link Convoy}) и сухопутную группу ({@link StackAssault}). Своего состояния нет: замысел помнят
@@ -78,6 +78,7 @@ public final class MilitaryAi {
     private final Commander sea;
     private final Commander land;
     private final Fleet fleet;
+    private final BarbarianHunt hunt;
 
     /** @param weights числа, по которым бросается поход ({@link Weights#abortPercent}) */
     public MilitaryAi(Weights weights, WarPlanner planner, Recruiter recruiter, Commander sea, Commander land,
@@ -88,6 +89,7 @@ public final class MilitaryAi {
         this.recruiter = recruiter;
         this.sea = sea;
         this.land = land;
+        this.hunt = new BarbarianHunt(weights, BarbarianHunt.Weights.DEFAULT);
     }
 
     /** Части по умолчанию с этими числами. */
@@ -103,7 +105,23 @@ public final class MilitaryAi {
      * @return что замыслу и береговой охране нужно построить
      */
     public MilitaryDemand prepare(World world, int player, MilitaryTrace trace) {
-        return campaignDemand(world, player, trace).withPatrols(missingPatrols(world, player));
+        MilitaryDemand demand = campaignDemand(world, player, trace);
+        // Поход на варваров — только когда важнее дел нет: ни войны, ни выступившего замысла. Собирающийся
+        // замысел набирает войска раньше, поэтому походу достаются лишь те, кто ему не понадобился.
+        hunt.prepare(world, player, BarbarianHunt.peaceful(world, player) && !underWay(world, player), trace);
+        return demand.withPatrols(missingPatrols(world, player));
+    }
+
+    /** Выступил ли хоть один военный замысел игрока: его группа идёт к цели или плывёт. */
+    private static boolean underWay(World world, int player) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitOrderJob(unit) == Forces.UNDER_WAY
+                    && (world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal()
+                    || world.unitOrder(unit) == UnitOrder.FERRY.ordinal())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Сколько боевых кораблей не хватает береговой охране: нужные минус свободные. */
@@ -175,6 +193,8 @@ public final class MilitaryAi {
         Barrage.fly(world, player, random, trace);
         Barrage.fire(world, player, false, random, trace);
         commandCampaign(world, player, pathfinder, scratch, random, trace);
+        hunt.command(world, player, pathfinder, scratch, random, trace);
+        hunt.sally(world, player, random, trace);
         fleet.command(world, player, pathfinder, scratch, random, trace);
         Garrison.reinforce(world, player, weights.occupationGarrison(), pathfinder, scratch);
         Barrage.fire(world, player, true, random, trace);

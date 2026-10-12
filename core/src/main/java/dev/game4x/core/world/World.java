@@ -274,6 +274,10 @@ public final class World {
     private int[] unitNext = new int[16];
     /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке корабля, в той же стопке. */
     private int[] unitCarrier = new int[16];
+    /** Сколько юнитов у владельца (варвары — под своим номером): считается при каждом появлении и уходе юнита. */
+    private final int[] playerUnits;
+    /** Сколько клеток суши на карте. */
+    private final int landTiles;
     /** Свободные номера юнитов: стек. */
     private int[] freeUnits = new int[16];
     private int freeUnitCount;
@@ -387,6 +391,12 @@ public final class World {
             }
         }
         this.land = Regions.label(map.grid(), tile -> !map.isWater(tile));
+        int dry = 0;
+        for (int tile = 0; tile < tiles; tile++) {
+            dry += map.isWater(tile) ? 0 : 1;
+        }
+        this.landTiles = dry;
+        this.playerUnits = new int[owners];
         this.playerGovernment = new byte[owners];
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
@@ -1724,6 +1734,7 @@ public final class World {
         UnitDef def = unitTypes.get(type);
         unitType[unit] = (short) type;
         unitOwner[unit] = (byte) owner;
+        playerUnits[owner]++;
         unitNation[unit] = (byte) owner;
         // Варвары — всегда низший уровень опыта.
         unitLevel[unit] = (byte) (owner == playerCount ? 0 : rules.startExperience());
@@ -1763,6 +1774,7 @@ public final class World {
             playerKings[unitOwner[unit]]--;
             playerKingsLost[unitOwner[unit]]++;
         }
+        playerUnits[unitOwner[unit]]--;
         unitType[unit] = (short) NONE;
         if (freeUnitCount == freeUnits.length) {
             freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
@@ -1817,7 +1829,19 @@ public final class World {
             playerKings[owner]++;
         }
         Bits.set(playerSeen, owner);
+        playerUnits[unitOwner[unit]]--;
+        playerUnits[owner]++;
         unitOwner[unit] = (byte) owner;
+    }
+
+    /** Сколько юнитов у владельца; номер варваров — {@link #barbarianPlayer()}. */
+    public int unitCountOf(int owner) {
+        return playerUnits[owner];
+    }
+
+    /** Сколько клеток суши на карте. */
+    public int landTiles() {
+        return landTiles;
     }
 
     /** Национальность юнита: держава, в которой он появился. У захваченного рабочего она не владельца. */

@@ -112,6 +112,14 @@ public interface MilitaryTrace {
     }
 
     /** Город-цель взят. */
+    /** Игрок задумал поход на лагерь варваров на клетке и набрал в него столько юнитов. */
+    default void huntPlanned(int player, int camp, int units) {
+    }
+
+    /** Поход на лагерь окончен: лагерь разорён ({@code cleared}) или поход брошен. */
+    default void huntEnded(int player, int camp, boolean cleared) {
+    }
+
     default void captured(Campaign campaign) {
     }
 

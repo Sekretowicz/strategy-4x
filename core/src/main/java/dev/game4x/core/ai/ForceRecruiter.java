@@ -169,25 +169,38 @@ public final class ForceRecruiter implements Recruiter {
             }
             UnitDef def = world.unitDef(unit);
             int tile = world.unitTile(unit);
-            if ((attacker ? !Forces.attacker(def) : !Forces.cover(def)) || !reach.covers(tile)
-                    || world.cityAt(tile) != World.NONE && (spareGuards(world, player, tile) < 2
-                    || !Garrison.spareForCampaign(world, world.cityAt(tile), occupationGarrison))) {
+            if ((attacker ? !Forces.attacker(def) : !Forces.cover(def)) || !reach.covers(tile)) {
                 continue;
             }
             int power = attacker ? CombatRules.attackPower(world, unit) : 0;
-            if (best == World.NONE || power > bestPower || power == bestPower
-                    && grid.distance(tile, campaign.muster()) < grid.distance(world.unitTile(best), campaign.muster())) {
-                best = unit;
-                bestPower = power;
+            if (best != World.NONE && (power < bestPower || power == bestPower
+                    && grid.distance(tile, campaign.muster()) >= grid.distance(world.unitTile(best), campaign.muster()))) {
+                continue;
             }
+            // Гарнизон города проверяется последним: это обход всей стопки, а нужен он только лучшему кандидату.
+            if (!spare(world, player, unit, occupationGarrison)) {
+                continue;
+            }
+            best = unit;
+            bestPower = power;
         }
         return best;
     }
 
-    /** Сколько свободных бойцов гарнизона стоит на клетке. */
+    /**
+     * Может ли свободный юнит уйти из своей клетки: вне города — всегда, из города — если там останется хотя бы
+     * один свободный боец гарнизона и город отпускает бойцов в поход ({@link Garrison#spareForCampaign}).
+     */
+    static boolean spare(World world, int player, int unit, int occupationGarrison) {
+        int tile = world.unitTile(unit);
+        return world.cityAt(tile) == World.NONE || spareGuards(world, player, tile) >= 2
+                && Garrison.spareForCampaign(world, world.cityAt(tile), occupationGarrison);
+    }
+
+    /** Сколько свободных бойцов гарнизона стоит на клетке; больше двух не считает — больше и не спрашивают. */
     private static int spareGuards(World world, int player, int tile) {
         int count = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE && count < 2; unit = world.nextUnit(unit)) {
             count += Forces.free(world, player, unit) && UnitRole.garrison(world.unitDef(unit)) ? 1 : 0;
         }
         return count;

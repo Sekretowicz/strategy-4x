@@ -165,7 +165,7 @@ final class DebugOverlay {
             }
             Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
             switch (order) {
-                case ASSAULT, RAID -> shapes.setColor(1f, 0.15f, 0.1f, 0.9f);
+                case ASSAULT, RAID, HUNT -> shapes.setColor(1f, 0.15f, 0.1f, 0.9f);
                 case FERRY, ESCORT -> shapes.setColor(0.2f, 0.9f, 1f, 0.9f);
                 default -> shapes.setColor(owner.r, owner.g, owner.b, 0.9f);
             }

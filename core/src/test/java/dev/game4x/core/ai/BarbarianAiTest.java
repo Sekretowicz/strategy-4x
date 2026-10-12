@@ -115,6 +115,35 @@ class BarbarianAiTest {
         }
     }
 
+    /**
+     * Предел числа варваров: по одному на игрока и по одному на 400 клеток суши — на этой карте из 800 клеток
+     * луга четверо. Лагерь копит отряд и восстаёт только до предела, новых лагерей сверх него не появляется.
+     */
+    @Test
+    void barbariansStopAtTheUnitLimit() {
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, new byte[grid.tileCount()], none, none.clone(),
+                new byte[grid.tileCount()], Rivers.none(grid));
+        GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1)
+                .withBarbarians(new BarbarianParams("warrior", "horseman", 200, 25, 4, 3, 1, 1, 10, 12,
+                        50, 100, 6, 0, 20, null, 0, 0, 1, 400));
+        World world = new World(map, rules, UNITS, TECHS, List.of(PLAIN, PLAIN));
+        assertThat(BarbarianRules.maxUnits(world)).isEqualTo(2 + grid.tileCount() / 400);
+        RandomGenerator random = new SplittableRandom(3);
+        camp(world, at(20, 20), 0);
+
+        for (int n = 0; n < 12; n++) {
+            turn(world, random);
+            assertThat(world.unitCountOf(world.barbarianPlayer())).isEqualTo(barbarians(world))
+                    .isLessThanOrEqualTo(BarbarianRules.maxUnits(world));
+        }
+        assertThat(barbarians(world)).isEqualTo(BarbarianRules.maxUnits(world));
+        assertThat(BarbarianRules.room(world)).isZero();
+        // Без предела тот же лагерь копил бы дальше.
+        assertThat(BarbarianRules.maxUnits(world(0, 1, 0))).isEqualTo(Integer.MAX_VALUE);
+    }
+
     @Test
     void campsAppearFromTheFirstCampTurnUpToTheLimit() {
         World world = world(1, 0, 0);

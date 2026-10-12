@@ -24,11 +24,15 @@ package dev.game4x.core.data;
  * @param navalUnit       id типа, с которого начинаются корабли варваров; {@code null} — на море их нет
  * @param shipTurns       раз во столько ходов лагерь у моря спускает на воду корабль; ноль — не спускает
  * @param shipsPercent    предел числа кораблей варваров в мире в процентах от числа игроков партии
+ * @param unitsPerPlayer  предел числа юнитов варваров в мире (лагерные, бродячие и корабли вместе) — столько на
+ *                        игрока партии плюс {@code landTilesPerUnit}; оба нуля — предела нет
+ * @param landTilesPerUnit к пределу прибавляется по юниту на столько клеток суши карты; ноль — суша не в счёт
  */
 public record BarbarianParams(String basicUnit, String advancedUnit, int campsPercent, int campGold, int campSpacing,
                               int firstCampTurn, int campTurns, int unitTurns, int raidSize, int raidRange,
                               int advancedPercent, int uprisingPercent, int uprisingSize, int uprisingDelay,
-                              int sackGoldPercent, String navalUnit, int shipTurns, int shipsPercent) {
+                              int sackGoldPercent, String navalUnit, int shipTurns, int shipsPercent,
+                              int unitsPerPlayer, int landTilesPerUnit) {
 
     /** Правила без варваров. */
     public static final BarbarianParams NONE = new BarbarianParams(null, null, 0, 0, 0);
@@ -48,8 +52,18 @@ public record BarbarianParams(String basicUnit, String advancedUnit, int campsPe
                 null, 0, 0);
     }
 
+    /** Варвары без предела числа юнитов. */
+    public BarbarianParams(String basicUnit, String advancedUnit, int campsPercent, int campGold, int campSpacing,
+                           int firstCampTurn, int campTurns, int unitTurns, int raidSize, int raidRange,
+                           int advancedPercent, int uprisingPercent, int uprisingSize, int uprisingDelay,
+                           int sackGoldPercent, String navalUnit, int shipTurns, int shipsPercent) {
+        this(basicUnit, advancedUnit, campsPercent, campGold, campSpacing, firstCampTurn, campTurns, unitTurns,
+                raidSize, raidRange, advancedPercent, uprisingPercent, uprisingSize, uprisingDelay, sackGoldPercent,
+                navalUnit, shipTurns, shipsPercent, 0, 0);
+    }
+
     public BarbarianParams {
-        if (shipTurns < 0 || shipsPercent < 0 ||campsPercent < 0 || campGold < 0 || campSpacing < 0 || firstCampTurn < 0 || campTurns < 0 || unitTurns < 0
+        if (unitsPerPlayer < 0 || landTilesPerUnit < 0 || shipTurns < 0 || shipsPercent < 0 || campsPercent < 0 || campGold < 0 || campSpacing < 0 || firstCampTurn < 0 || campTurns < 0 || unitTurns < 0
                 || raidSize < 0 || raidRange < 0 || uprisingSize < 0 || uprisingDelay < 0) {
             throw new IllegalArgumentException("Barbarian numbers must not be negative");
         }

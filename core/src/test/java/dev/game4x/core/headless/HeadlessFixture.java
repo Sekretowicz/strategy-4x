@@ -159,7 +159,7 @@ final class HeadlessFixture {
             .withMood(new MoodParams(4, 2, 2, 6, 20, 20, 2).withOccupation(OCCUPATION))
             .withGovernments(GOVERNMENTS, 2)
             .withBarbarians(new BarbarianParams("warrior", "horseman", 150, 25, 6, 10, 8, 5, 3, 12, 35, 35, 6, 8,
-                    10, "galley", 12, 100))
+                    10, "galley", 12, 100, 6, 50))
             .withDiplomacy(new DiplomacyParams(20, 50, 100, 20, 30, 150, 200, 100, 150, 50, 50, 60, 75, 40))
             .withRailroadBonus(1)
             .withVictory(new VictoryParams(VictoryParams.modes(VictoryParams.Mode.DOMINATION,

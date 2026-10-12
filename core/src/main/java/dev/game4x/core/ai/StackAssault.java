@@ -81,18 +81,25 @@ public final class StackAssault implements Commander {
 
     /** Выступившие идут к городу стопками. */
     private void march(World world, Campaign campaign, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        int player = campaign.player();
-        int target = campaign.targetTile();
+        march(world, campaign.player(), UnitOrder.ASSAULT, campaign.targetTile(), pathfinder, scratch);
+    }
+
+    /**
+     * Выступившие с этим приказом и этой целью идут к ней стопками и встают на соседнюю клетку. Общий для
+     * штурма города и похода на лагерь варваров ({@link BarbarianHunt}).
+     */
+    static void march(World world, int player, UnitOrder order, int target, Pathfinder pathfinder,
+                      Pathfinder.Scratch scratch) {
         GridTopology grid = world.map().grid();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!marching(world, player, unit, target) || grid.distance(world.unitTile(unit), target) <= 1) {
+            if (!marching(world, player, order, unit, target) || grid.distance(world.unitTile(unit), target) <= 1) {
                 continue;
             }
             // Вожак стопки — самый медленный из выступивших на этой клетке; при равенстве — меньший номер.
             int tile = world.unitTile(unit);
             int leader = unit;
             for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
-                if (marching(world, player, other, target)
+                if (marching(world, player, order, other, target)
                         && (world.unitDef(other).moves() < world.unitDef(leader).moves()
                         || world.unitDef(other).moves() == world.unitDef(leader).moves() && other < leader)) {
                     leader = other;
@@ -112,7 +119,7 @@ public final class StackAssault implements Commander {
             }
             for (int other = world.firstUnitAt(tile); other != World.NONE; ) {
                 int next = world.nextUnit(other);
-                if (marching(world, player, other, target)) {
+                if (marching(world, player, order, other, target)) {
                     UnitRules.moveToward(world, other, reached, pathfinder, scratch);
                 }
                 other = next;
@@ -121,7 +128,11 @@ public final class StackAssault implements Commander {
     }
 
     private static boolean marching(World world, int player, int unit, int target) {
-        return Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
+        return marching(world, player, UnitOrder.ASSAULT, unit, target);
+    }
+
+    static boolean marching(World world, int player, UnitOrder order, int unit, int target) {
+        return Forces.member(world, player, unit, order, target)
                 && world.unitOrderJob(unit) == Forces.UNDER_WAY && world.unitCarrier(unit) == World.NONE;
     }
 
@@ -129,7 +140,7 @@ public final class StackAssault implements Commander {
      * Клетка стоянки у города: соседняя с ним, куда юнит может встать, с наибольшей прибавкой к защите;
      * при равной — ближайшая к юниту.
      */
-    private static int stage(World world, int unit, int target) {
+    static int stage(World world, int unit, int target) {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
