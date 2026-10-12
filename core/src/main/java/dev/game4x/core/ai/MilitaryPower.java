@@ -49,10 +49,10 @@ public final class MilitaryPower {
             if (!world.unitExists(unit)) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            if (def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
+            if (world.unitSea(unit) || world.unitAir(unit)) {
                 continue;
             }
+            UnitDef def = world.unitDef(unit);
             long factor = factor(world, unit);
             attack[world.unitOwner(unit)] += def.attack() * factor;
             defense[world.unitOwner(unit)] += def.defense() * factor;

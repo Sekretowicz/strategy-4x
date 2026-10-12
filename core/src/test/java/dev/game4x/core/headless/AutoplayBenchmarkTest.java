@@ -18,7 +18,9 @@ import java.util.SplittableRandom;
  * Замер хода с большим числом юнитов — не по умолчанию: {@code ./mvnw -pl core test
  * -Dtest=AutoplayBenchmarkTest -Ds4x.bench=on}. Партия на карте {@code s4x.benchSide} (160) с {@code s4x.benchPlayers}
  * (8) игроками играет {@code s4x.benchWarmup} (80) ходов, потом каждый игрок получает по {@code s4x.benchUnits} (250)
- * бойцов в своих городах, и {@code s4x.benchTurns} (20) ходов замеряются по стадиям.
+ * бойцов в своих городах, и {@code s4x.benchTurns} (20) ходов замеряются по стадиям. С {@code s4x.benchScatter=on}
+ * бойцы встают на случайную свою или ничью сушу и идут домой своим ходом, с {@code s4x.benchWar=on} все воюют со
+ * всеми — так замеряется ход, в котором движутся тысячи юнитов.
  */
 class AutoplayBenchmarkTest {
 
@@ -38,14 +40,36 @@ class AutoplayBenchmarkTest {
         autoplay.play(warmup);
         System.out.printf("bench warmup %d turns: %.0f ms, %d cities, %d units%n", warmup,
                 (System.nanoTime() - started) / 1e6, world.cityCount(), units(world, World.NONE));
-        // Бойцы разных типов по кругу — в города владельца.
+        // Бойцы разных типов по кругу — в города владельца, а с s4x.benchScatter=on — на случайную ничью или
+        // свою сушу: тогда они идут домой своим ходом. С s4x.benchWar=on все игроки воюют со всеми.
         int[] types = {2, 3, 4, 5};
+        boolean scatter = "on".equals(System.getProperty("s4x.benchScatter"));
+        SplittableRandom places = new SplittableRandom(seed + 1);
         for (int player = 0; player < world.playerCount(); player++) {
             int added = 0;
             for (int city = 0; added < extra && world.cityCountOf(player) > 0; city = (city + 1) % world.cityCount()) {
-                if (world.cityOwner(city) == player) {
-                    world.addUnit(types[added % types.length], player, world.cityTile(city));
-                    added++;
+                if (world.cityOwner(city) != player) {
+                    continue;
+                }
+                int tile = world.cityTile(city);
+                for (int tries = 0; scatter && tries < 100; tries++) {
+                    int next = places.nextInt(world.map().grid().tileCount());
+                    if (!world.map().isWater(next) && !world.map().impassable(next) && world.cityAt(next) == World.NONE
+                            && world.continentOf(next) == world.continentOf(tile)
+                            && (world.tileOwner(next) == World.NONE || world.tileOwner(next) == player)
+                            && (world.firstUnitAt(next) == World.NONE || world.unitOwner(world.firstUnitAt(next)) == player)) {
+                        tile = next;
+                        break;
+                    }
+                }
+                world.addUnit(types[added % types.length], player, tile);
+                added++;
+            }
+        }
+        if ("on".equals(System.getProperty("s4x.benchWar"))) {
+            for (int player = 0; player < world.playerCount(); player++) {
+                for (int other = player + 1; other < world.playerCount(); other++) {
+                    world.setWar(player, other, true);
                 }
             }
         }

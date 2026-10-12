@@ -150,6 +150,42 @@ class UnitOrdersTest {
         assertThat(world.unitGoal(warrior)).isEqualTo(World.NONE);
     }
 
+    /**
+     * Юнит с приказом идти держится пути, проложенного при отдаче приказа, и не ищет его каждый ход; перекрытый
+     * шаг — повод проложить путь заново, и юнит обходит преграду.
+     */
+    @Test
+    void goToFollowsItsPathAndReroutesWhenBlocked() {
+        World world = world();
+        int warrior = world.addUnit(WARRIOR, 0, at(10, 20));
+        int goal = at(20, 20);
+
+        UnitRules.goTo(world, warrior, goal, pathfinder, scratch);
+        int[] path = world.unitPath(warrior);
+        assertThat(path).isNotNull();
+        assertThat(path[0]).isEqualTo(at(10, 20));
+        assertThat(path[path.length - 1]).isEqualTo(goal);
+        assertThat(path[world.unitPathAt(warrior)]).isEqualTo(world.unitTile(warrior));
+        // Следующий ход — по тому же пути, без нового поиска: массив тот же.
+        UnitRules.endTurn(world, pathfinder, scratch);
+        assertThat(world.unitPath(warrior)).isSameAs(path);
+        assertThat(path[world.unitPathAt(warrior)]).isEqualTo(world.unitTile(warrior));
+
+        // Чужой встал на следующую клетку пути: путь прокладывается заново, в обход.
+        int blocked = path[world.unitPathAt(warrior) + 1];
+        world.addUnit(WARRIOR, 1, blocked);
+        UnitRules.endTurn(world, pathfinder, scratch);
+        assertThat(world.unitPath(warrior)).isNotSameAs(path);
+        assertThat(world.unitTile(warrior)).isNotEqualTo(blocked);
+        for (int turn = 0; turn < 12 && world.unitOrder(warrior) == UnitOrder.GO_TO.ordinal(); turn++) {
+            UnitRules.endTurn(world, pathfinder, scratch);
+        }
+        assertThat(world.unitTile(warrior)).isEqualTo(goal);
+        // Дошёл — приказа нет, и путь забыт.
+        assertThat(world.unitOrder(warrior)).isZero();
+        assertThat(world.unitPath(warrior)).isNull();
+    }
+
     @Test
     void goToWithNoWayIsDroppedAtOnce() {
         for (int tile = 0; tile < grid.tileCount(); tile++) {

@@ -48,6 +48,8 @@ public final class WorldMap {
     /** Вода и непроходимость по клетке, бит на клетку: их спрашивают в каждом шаге поиска пути. */
     private final long[] waterTiles;
     private final long[] impassableTiles;
+    /** Стоимость входа на клетку, посчитанная заранее; больше {@link Short#MAX_VALUE} не бывает. */
+    private final short[] moveCosts;
     private final List<ResourceDef> resourceTypes;
     /** Номер ресурса клетки в {@link #resourceTypes} или {@link #NONE}. */
     private final byte[] resource;
@@ -128,6 +130,7 @@ public final class WorldMap {
         }
         this.waterTiles = Bits.create(tiles);
         this.impassableTiles = Bits.create(tiles);
+        this.moveCosts = new short[tiles];
         for (int tile = 0; tile < tiles; tile++) {
             if (ground[tile] == NONE) {
                 throw new IllegalArgumentException("Tile " + grid.posAt(tile) + " has no ground");
@@ -143,6 +146,14 @@ public final class WorldMap {
                     || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF)) {
                 Bits.set(impassableTiles, tile);
             }
+            int cost = this.terrainTypes.get(ground[tile] & 0xFF).moveCost();
+            if (relief[tile] != NONE) {
+                cost = Math.max(cost, this.terrainTypes.get(relief[tile] & 0xFF).moveCost());
+            }
+            if (cover[tile] != NONE) {
+                cost = Math.max(cost, this.terrainTypes.get(cover[tile] & 0xFF).moveCost());
+            }
+            moveCosts[tile] = (short) Math.min(cost, Short.MAX_VALUE);
         }
     }
 
@@ -160,6 +171,7 @@ public final class WorldMap {
         this.noCityTypes = base.noCityTypes;
         this.waterTiles = base.waterTiles;
         this.impassableTiles = base.impassableTiles;
+        this.moveCosts = base.moveCosts;
         this.resourceTypes = resourceTypes;
         this.resource = resource;
         this.starts = starts;
@@ -299,14 +311,7 @@ public final class WorldMap {
 
     /** Стоимость входа на клетку: самая большая из стоимостей её грунта, высоты и покрова. */
     public int moveCost(int tile) {
-        int cost = terrainTypes.get(ground[tile] & 0xFF).moveCost();
-        if (relief[tile] != NONE) {
-            cost = Math.max(cost, terrainTypes.get(relief[tile] & 0xFF).moveCost());
-        }
-        if (cover[tile] != NONE) {
-            cost = Math.max(cost, terrainTypes.get(cover[tile] & 0xFF).moveCost());
-        }
-        return cost;
+        return moveCosts[tile];
     }
 
     /** Непроходима ли клетка сама по себе: хватит, чтобы непроходимым был любой из её слоёв. */

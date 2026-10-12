@@ -274,6 +274,12 @@ public final class World {
     private int[] unitNext = new int[16];
     /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке корабля, в той же стопке. */
     private int[] unitCarrier = new int[16];
+    /**
+     * Путь, проложенный юниту по приказу идти ({@code UnitRules}), и номер клетки в нём, где юнит стоит;
+     * {@code null} — пути нет. Смена приказа или цели его стирает.
+     */
+    private int[][] unitPath = new int[16][];
+    private int[] unitPathAt = new int[16];
     /** Сколько юнитов у владельца (варвары — под своим номером): считается при каждом появлении и уходе юнита. */
     private final int[] playerUnits;
     /** Сколько клеток суши на карте. */
@@ -1674,6 +1680,9 @@ public final class World {
      * @param job   работа, которую юнит тянет до цели: номер {@code Job} плюс один, или ноль
      */
     public void setUnitOrder(int unit, int order, int goal, int job) {
+        if (unitOrder[unit] != order || unitGoal[unit] != goal) {
+            unitPath[unit] = null;
+        }
         unitOrder[unit] = (byte) order;
         unitGoal[unit] = goal;
         unitOrderJob[unit] = (byte) job;
@@ -1728,6 +1737,8 @@ public final class World {
                 unitGoal = Arrays.copyOf(unitGoal, size);
                 unitNext = Arrays.copyOf(unitNext, size);
                 unitCarrier = Arrays.copyOf(unitCarrier, size);
+                unitPath = Arrays.copyOf(unitPath, size);
+                unitPathAt = Arrays.copyOf(unitPathAt, size);
             }
             unit = unitSlots++;
         }
@@ -1745,6 +1756,7 @@ public final class World {
         unitOrderJob[unit] = 0;
         unitGoal[unit] = NONE;
         unitCarrier[unit] = NONE;
+        unitPath[unit] = null;
         Bits.set(playerSeen, owner);
         playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
         link(unit, tile);
@@ -1775,6 +1787,7 @@ public final class World {
             playerKingsLost[unitOwner[unit]]++;
         }
         playerUnits[unitOwner[unit]]--;
+        unitPath[unit] = null;
         unitType[unit] = (short) NONE;
         if (freeUnitCount == freeUnits.length) {
             freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
@@ -1832,6 +1845,22 @@ public final class World {
         playerUnits[unitOwner[unit]]--;
         playerUnits[owner]++;
         unitOwner[unit] = (byte) owner;
+    }
+
+    /** Путь юнита по приказу идти: клетки от начала до цели; {@code null} — не проложен. Массив не менять. */
+    public int[] unitPath(int unit) {
+        return unitPath[unit];
+    }
+
+    /** Номер клетки пути, на которой юнит стоял, когда путь записывали. */
+    public int unitPathAt(int unit) {
+        return unitPathAt[unit];
+    }
+
+    /** Запоминает путь юнита; {@code null} — забыть. Массив хранится как есть: после передачи его не менять. */
+    public void setUnitPath(int unit, int[] path, int at) {
+        unitPath[unit] = path;
+        unitPathAt[unit] = at;
     }
 
     /** Сколько юнитов у владельца; номер варваров — {@link #barbarianPlayer()}. */
@@ -2241,6 +2270,10 @@ public final class World {
                             | (unitOrder[unit] & 0xFF) << 8 | unitOrderJob[unit] & 0xFF);
                     hash = mix(hash, (long) unitGoal[unit] << 32 | unitNext[unit] & 0xFFFFFFFFL);
                     hash = mix(hash, unitCarrier[unit]);
+                    if (unitPath[unit] != null) {
+                        hash = mix(hash, unitPathAt[unit]);
+                        hash = mix(hash, unitPath[unit]);
+                    }
                 }
                 for (int i = 0; i < freeUnitCount; i++) {
                     hash = mix(hash, freeUnits[i]);

@@ -92,38 +92,41 @@ public final class DiplomacyRules {
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int tiles = grid.tileCount();
+        // Юниты одной клетки — всегда одного владельца (чужие в стопку не встают), поэтому за всю стопку говорит
+        // первый: так обход не растёт квадратом от размера стопок.
         for (int tile = 0; tile < tiles; tile++) {
             int owner = world.tileOwner(tile);
-            if (owner == World.NONE && world.firstUnitAt(tile) == World.NONE) {
+            int units = stackOwner(world, tile);
+            if (owner == World.NONE && units == World.NONE) {
                 continue;
             }
             // Сама клетка: граница одного и юнит другого на ней.
             meetTile(world, owner, tile);
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                meetTile(world, world.unitOwner(unit), tile);
-            }
+            meetTile(world, units, tile);
             for (int d = 0; d < directions; d++) {
                 int next = neighbors[tile * directions + d];
                 if (next == GridTopology.NO_TILE) {
                     continue;
                 }
                 meetTile(world, owner, next);
-                for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                    meetTile(world, world.unitOwner(unit), next);
-                }
+                meetTile(world, units, next);
             }
         }
     }
 
-    /** Знакомит игрока со всеми, кто есть на клетке: её владельцем и хозяевами юнитов на ней. */
+    /** Владелец юнитов на клетке или {@link World#NONE}, если их нет. */
+    private static int stackOwner(World world, int tile) {
+        int first = world.firstUnitAt(tile);
+        return first == World.NONE ? World.NONE : world.unitOwner(first);
+    }
+
+    /** Знакомит игрока со всеми, кто есть на клетке: её владельцем и хозяином юнитов на ней. */
     private static void meetTile(World world, int player, int tile) {
         if (player == World.NONE || player >= world.playerCount()) {
             return;
         }
         meet(world, player, world.tileOwner(tile));
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            meet(world, player, world.unitOwner(unit));
-        }
+        meet(world, player, stackOwner(world, tile));
     }
 
     private static void meet(World world, int player, int other) {

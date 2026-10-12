@@ -92,6 +92,12 @@ public final class AiPlayer {
                     if (home != World.NONE) {
                         UnitRules.goTo(world, unit, world.cityTile(home), pathfinder, scratch);
                     }
+                    // Пути домой нет (его перекрыли чужие): боец укрепляется, где стоит, а не ищет путь
+                    // каждый ход заново. Укрепившийся остаётся свободным — его возьмут в поход или гарнизон.
+                    if (world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.NONE.ordinal()
+                            && !ownCityAt(world, player, world.unitTile(unit))) {
+                        UnitRules.fortify(world, unit);
+                    }
                 }
             }
         }

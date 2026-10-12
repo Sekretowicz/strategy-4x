@@ -261,7 +261,7 @@ public final class UnitRules {
         int order = world.unitOrder(unit);
         int goal = world.unitGoal(unit);
         if (order == UnitOrder.GO_TO.ordinal()) {
-            int steps = moveToward(world, unit, goal, pathfinder, scratch);
+            int steps = follow(world, unit, goal, pathfinder, scratch);
             // Дошёл — приказ выполнен; не сделал ни шага, хотя ход есть, — пути нет.
             if (world.unitTile(unit) == goal || steps == 0 && world.unitMoves(unit) > 0) {
                 wake(world, unit);
@@ -432,6 +432,46 @@ public final class UnitRules {
     }
 
     /**
+     * Ведёт юнита по приказу идти: по пути, проложенному раньше, а заново — когда пути нет, он ведёт не
+     * отсюда или не туда, или когда очередной шаг перекрыт (тогда — один раз за ход). Так юнит не ищет путь
+     * каждый ход, но и не замечает новых дорог, пока идёт: как в Civ3.
+     *
+     * @return сколько шагов сделано
+     */
+    private static int follow(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (world.unitTile(unit) == goal) {
+            return 0;
+        }
+        int[] path = world.unitPath(unit);
+        int at = world.unitPathAt(unit);
+        boolean fresh = false;
+        if (path == null || at >= path.length || path[at] != world.unitTile(unit) || path[path.length - 1] != goal) {
+            path = path(world, unit, goal, pathfinder, scratch);
+            at = 0;
+            fresh = true;
+        }
+        int steps = 0;
+        while (at + 1 < path.length) {
+            Move result = move(world, unit, path[at + 1]);
+            if (result == Move.OK) {
+                at++;
+                steps++;
+            } else if (result == Move.NO_MOVES || fresh || !world.unitExists(unit)) {
+                break;
+            } else {
+                // С тех пор как путь проложили, его перекрыли: ищем заново отсюда.
+                path = path(world, unit, goal, pathfinder, scratch);
+                at = 0;
+                fresh = true;
+            }
+        }
+        if (world.unitExists(unit)) {
+            world.setUnitPath(unit, path.length == 0 ? null : path, at);
+        }
+        return steps;
+    }
+
+    /**
      * Ведёт юнита к цели кратчайшим путём, пока в этом ходу хватает очков движения.
      *
      * @param scratch рабочая память поиска пути этого потока
@@ -450,8 +490,14 @@ public final class UnitRules {
         return steps;
     }
 
+    private static final int[] NO_PATH = new int[0];
+
     /** Кратчайший путь юнита до цели, включая клетку, где он стоит; пустой — пути нет. */
     public static int[] path(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        // На саму цель не встать — пути нет; поиск понял бы это, лишь обойдя всё, куда можно дойти.
+        if (goal != world.unitTile(unit) && canStand(world, unit, goal) != Move.OK) {
+            return NO_PATH;
+        }
         MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK ? stepCost(world, unit, from, to)
                 : MoveCost.IMPASSABLE;
         // Шаг по железной дороге бесплатный: с ней оценка «не меньше очка за шаг» уже неверна.
