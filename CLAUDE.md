@@ -19,11 +19,15 @@
 Java 21, Maven (wrapper в репозитории), многомодульный проект; версии библиотек — в корневом `pom.xml`.
 LibGDX (LWJGL3) только в `desktop`; Jackson; JUnit 5 + AssertJ. Lua — запланирован. Линтера нет.
 
-- Сборка и тесты: `./mvnw verify`; тесты ядра: `./mvnw -pl core test`; один тест: `-Dtest=PathfinderTest#method`
-- В PowerShell аргументы с `-D` брать в кавычки: `"-Dtest=PathfinderTest"`. Тесты `core` идут из каталога
-  `core/`, данные в тестах — `Path.of("../data")`.
-- Не по умолчанию: soak `-Dtest=AutoplayDeterminismTest#soak -Ds4x.soak=50`; бенчмарк
-  `-Dtest=AutoplayBenchmarkTest -Ds4x.bench=on` (параметры — javadoc теста).
+- Сборка и тесты — через `./check.cmd`: вместо лога Maven печатает строку «OK: N tests» или упавшие тесты
+  с сообщением и кадрами своего кода (полный лог — `target/check.log`). Брать самый узкий прогон, полный —
+  перед коммитом:
+  `./check.cmd` (все модули, `verify`), `./check.cmd module:core`,
+  `./check.cmd module:core test:PathfinderTest+CombatCalculatorTest#method` (классы через `+`).
+  Прочие `имя:значение` = `-Ds4x.имя=значение`: soak `test:AutoplayDeterminismTest#soak soak:50`, бенчмарк
+  `test:AutoplayBenchmarkTest bench:on` (параметры — javadoc теста). Напрямую — `./mvnw -q`; в PowerShell
+  аргументы с `-D` в кавычках.
+- Тесты `core` идут из каталога `core/`, данные в тестах — `Path.of("../data")`.
 - Плейтест: `./playtest.cmd spec:ancient seeds:31,32` — подробности в скилле `/playtest`.
 - Прототип: `./run.cmd advisor:military army:unit` — аргумент `имя:значение` = `-Ds4x.имя=значение`,
   только строчные.

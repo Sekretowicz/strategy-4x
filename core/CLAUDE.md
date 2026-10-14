@@ -26,7 +26,7 @@
   `World.fingerprint()` (всё, что влияет на игру; без объектов) и по частям `fingerprint(World.PRINT_*)` — видно,
   где разошлись два мира. Тест — `AutoplayDeterminismTest` (карта из генератора, правила со всеми механиками —
   `HeadlessFixture`): два прогона с одним seed совпадают на каждом ходу, инварианты держатся; длинный режим —
-  `./mvnw -pl core test -Dtest=AutoplayDeterminismTest#soak -Ds4x.soak=N` (`s4x.soakFrom`, `s4x.soakTurns`).
+  `./check.cmd module:core test:AutoplayDeterminismTest#soak soak:N` (`soakFrom:N`, `soakTurns:N` — имя свойства с учётом регистра).
   Загрузки сценария и выгрузки состояния в `core` нет: сценарий — `ScenarioTrace` в `desktop`.
 - `core.mapgen` — генератор карты (свой `CLAUDE.md`). `core.path`, `core.combat`, `core.effect` — с этапа 0.
 
