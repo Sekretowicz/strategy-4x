@@ -51,6 +51,19 @@ public final class TradeRules {
         return world.cityResourceCount(city, resource);
     }
 
+    /**
+     * Связан ли город торговой сетью со столицей владельца: только такие города получают ресурсы по
+     * сделкам и участвуют в торговле с другими игроками. Столица связана сама с собой; без столицы — никто.
+     */
+    public static boolean connected(World world, int city) {
+        int capital = DiplomacyRules.capital(world, world.cityOwner(city));
+        if (capital == World.NONE) {
+            return false;
+        }
+        refresh(world);
+        return world.cityNetwork(city) == world.cityNetwork(capital);
+    }
+
     /** Сколько видов роскоши дошло до города. */
     public static int luxuries(World world, int city) {
         refresh(world);
@@ -260,7 +273,7 @@ public final class TradeRules {
                         && map.resourceTypes().get(resource).kind() == ResourceDef.Kind.LUXURY ? 1 : 0;
             }
         }
-        world.setTrade(resources, luxuries);
+        world.setTrade(resources, luxuries, network);
     }
 
     /**

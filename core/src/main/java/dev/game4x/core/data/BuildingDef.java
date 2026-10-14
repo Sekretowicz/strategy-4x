@@ -81,6 +81,15 @@ public record BuildingDef(
     /** Довольные лица другим городам владельца постройка даёт только на своём материке. */
     public static final String TAG_CONTINENTAL = "continental";
 
+    /**
+     * Постройка торговых (рынок, банк): группа для скидок цивилизаций, см. {@code Stat.BUILDING_COST}. У великого
+     * чуда (Колосс) метка значит другое: оно может начать золотой век цивилизации с этой чертой (в ядре его
+     * ещё нет), а скидки не даёт.
+     */
+    public static final String TAG_COMMERCIAL = "commercial";
+    /** То же для трудолюбивых (у чудес — пирамиды, Великая стена). */
+    public static final String TAG_INDUSTRIOUS = "industrious";
+
     /** Постройка, никого не радующая. */
     public BuildingDef(String id, String name, Kind kind, int cost, int maintenance, int culture, String requiresTech,
                        String obsoleteTech, String requiresBuilding, int requiredCount,

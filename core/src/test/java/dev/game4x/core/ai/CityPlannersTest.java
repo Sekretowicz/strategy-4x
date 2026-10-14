@@ -203,10 +203,13 @@ class CityPlannersTest {
         int city = CityRules.place(plain, 0, fixture.at(20, 20), 4, "Capital", false);
         CityRules.assignWorkers(plain, city);
         plain.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        // Один рабочий уже есть: без рабочих вовсе нехватка перевесила бы любое пристрастие.
+        plain.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.WORKERS)), AiFixture.civ("second"));
         World biased = fixture.world();
         CityRules.assignWorkers(biased, CityRules.place(biased, 0, fixture.at(20, 20), 4, "Capital", false));
         biased.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        biased.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         int culture = ProductionPlanner.Term.CULTURE.ordinal();
         int work = ProductionPlanner.Term.WORK.ordinal();

@@ -81,12 +81,13 @@ class BuildingRulesTest {
             new BuildingDef("epic", "Heroic Epic", Kind.SMALL_WONDER, 20, 0, 4, null, null, null, 0, null, PLAIN,
                     List.of()),
             new BuildingDef("ship_part", 16, 0, 0, Set.of(), List.of()),
-            // «Богатство»: золотой за каждые 8 щитов.
-            new BuildingDef("wealth", 10, 0, 0, PLAIN, List.of(new Modifier(Stat.WEALTH, null, 0, 8))));
+            // «Богатство»: золотой за каждые 8 щитов; цены, как в .biq, нет.
+            new BuildingDef("wealth", 0, 0, 0, PLAIN, List.of(new Modifier(Stat.WEALTH, null, 0, 8))));
     private static final int WEALTH = 14;
 
     private final DiamondGrid grid = new DiamondGrid(40, 40, false);
     private final byte[] ground = new byte[grid.tileCount()];
+    private final CivDef[] civs = new CivDef[2];
 
     private int at(int x, int y) {
         return grid.indexOf(x, y);
@@ -97,7 +98,55 @@ class BuildingRulesTest {
         Arrays.fill(none, WorldMap.NONE);
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
                 Rivers.none(grid));
-        return new World(map, RULES, UNITS, TECHS, Arrays.asList(new CivDef[2]), BUILDINGS);
+        return new World(map, RULES, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);
+    }
+
+    /** Цена постройки и пороги культуры — свои у цивилизации с модификаторами; сосед платит и ждёт как обычно. */
+    @Test
+    void civilizationModifiersCheapenItsBuildingsAndBorders() {
+        civs[0] = new CivDef("traders", "Traders", "Trader", "Somebody", Set.of(), List.of(), List.of(), null, null,
+                List.of(new Modifier(Stat.BUILDING_COST, TagQuery.any("marketplace", "pyramids"), -50),
+                        new Modifier(Stat.BORDER_CULTURE, null, -20)));
+        World world = world();
+        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int foreign = CityRules.found(world, 1, at(30, 30), "Foreign");
+
+        assertThat(BuildingRules.cost(world, city, MARKET)).isEqualTo(5);
+        // Великому чуду скидки нет, даже когда условие модификатора к нему подходит.
+        assertThat(BuildingRules.cost(world, city, PYRAMIDS)).isEqualTo(40);
+        assertThat(BuildingRules.cost(world, city, TEMPLE)).isEqualTo(6);
+        assertThat(BuildingRules.cost(world, foreign, MARKET)).isEqualTo(10);
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.cityBuildingCost(city, MARKET)).isEqualTo(5);
+        assertThat(snapshot.cityBuildingCost(foreign, MARKET)).isEqualTo(10);
+
+        // Город даёт два щита за ход: рынок за пять готов на третий ход, а не на пятый.
+        assertThat(BuildingRules.setConstruction(world, city, MARKET)).isTrue();
+        assertThat(CityRules.buildCost(world, city)).isEqualTo(5);
+        assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(3);
+        CityRules.endTurn(world, city);
+        CityRules.endTurn(world, city);
+        assertThat(world.hasBuilding(city, MARKET)).isFalse();
+        CityRules.endTurn(world, city);
+        assertThat(world.hasBuilding(city, MARKET)).isTrue();
+        assertThat(world.cityShieldStock(city)).isEqualTo(1);
+
+        // Пороги 8 и 80 вместо 10 и 100.
+        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(8);
+        assertThat(CityRules.nextBorderCulture(world, foreign)).isEqualTo(10);
+        int radius = CityRules.borderRadius(world, city);
+        CityRules.setCulture(world, city, 7);
+        CityRules.setCulture(world, foreign, 8);
+        assertThat(CityRules.borderLevel(world, city)).isZero();
+        CityRules.setCulture(world, city, 8);
+        assertThat(CityRules.borderLevel(world, city)).isEqualTo(1);
+        assertThat(CityRules.borderRadius(world, city)).isEqualTo(radius + 1);
+        assertThat(CityRules.borderLevel(world, foreign)).isZero();
+        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(80);
+        CityRules.setCulture(world, city, 80);
+        assertThat(CityRules.borderLevel(world, city)).isEqualTo(2);
+        assertThat(CityRules.borderLevel(RULES, 80, 799)).isEqualTo(2);
+        assertThat(CityRules.borderLevel(RULES, 80, 800)).isEqualTo(3);
     }
 
     @Test
@@ -137,6 +186,26 @@ class BuildingRulesTest {
         assertThat(BuildingRules.canConstruct(world, foreign, PYRAMIDS)).isEqualTo(Construct.WONDER_BUILT);
         assertThat(BuildingRules.canConstruct(world, second, EPIC)).isEqualTo(Construct.WONDER_BUILT);
         assertThat(BuildingRules.canConstruct(world, foreign, EPIC)).isEqualTo(Construct.OK);
+    }
+
+    @Test
+    void wonderIsBuiltInOneCityOfAPlayerAtATime() {
+        World world = world();
+        int first = CityRules.found(world, 0, at(10, 10), "First");
+        int second = CityRules.found(world, 0, at(20, 20), "Second");
+        int foreign = CityRules.found(world, 1, at(30, 30), "Foreign");
+        assertThat(BuildingRules.setConstruction(world, first, PYRAMIDS)).isTrue();
+        assertThat(BuildingRules.setConstruction(world, second, EPIC)).isTrue();
+
+        assertThat(BuildingRules.canConstruct(world, first, PYRAMIDS)).isEqualTo(Construct.OK);
+        assertThat(BuildingRules.canConstruct(world, second, PYRAMIDS)).isEqualTo(Construct.WONDER_IN_PROGRESS);
+        assertThat(BuildingRules.setConstruction(world, second, PYRAMIDS)).isFalse();
+        assertThat(BuildingRules.canConstruct(world, first, EPIC)).isEqualTo(Construct.WONDER_IN_PROGRESS);
+        // Другая держава строит то же великое чудо наперегонки, как в Civ3.
+        assertThat(BuildingRules.canConstruct(world, foreign, PYRAMIDS)).isEqualTo(Construct.OK);
+        // Город взялся за другое — чудо свободно для второго.
+        assertThat(BuildingRules.setConstruction(world, first, TEMPLE)).isTrue();
+        assertThat(BuildingRules.canConstruct(world, second, PYRAMIDS)).isEqualTo(Construct.OK);
     }
 
     @Test

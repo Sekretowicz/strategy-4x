@@ -1,5 +1,7 @@
 package dev.game4x.core.data;
 
+import dev.game4x.core.effect.Modifier;
+
 import java.util.List;
 import java.util.Set;
 
@@ -14,21 +16,34 @@ import java.util.Set;
  * @param startTechs id технологий, известных с начала игры
  * @param buildOften на что цивилизация под управлением ИИ налегает в производстве
  * @param buildNever чего ИИ этой цивилизации не строит, пока есть что строить ещё
+ * @param modifiers  что цивилизация меняет в правилах числом: {@code Stat.BUILDING_COST}, {@code Stat.BORDER_CULTURE}
  */
 public record CivDef(String id, String name, String adjective, String leader, Set<String> traits,
                      List<String> cityNames, List<String> startTechs, Set<BuildFocus> buildOften,
-                     Set<BuildFocus> buildNever) {
+                     Set<BuildFocus> buildNever, List<Modifier> modifiers) {
+
+    /** Цивилизация, ничего не меняющая в правилах числом. */
+    public CivDef(String id, String name, String adjective, String leader, Set<String> traits,
+                  List<String> cityNames, List<String> startTechs, Set<BuildFocus> buildOften,
+                  Set<BuildFocus> buildNever) {
+        this(id, name, adjective, leader, traits, cityNames, startTechs, buildOften, buildNever, null);
+    }
 
     /** Цивилизация без пристрастий в производстве. */
     public CivDef(String id, String name, String adjective, String leader, Set<String> traits,
                   List<String> cityNames, List<String> startTechs) {
-        this(id, name, adjective, leader, traits, cityNames, startTechs, null, null);
+        this(id, name, adjective, leader, traits, cityNames, startTechs, null, null, null);
     }
 
     /** Воинственные: юниты вдвое чаще поднимаются в опыте. */
     public static final String MILITARISTIC = "militaristic";
-    /** Экспансионисты вдвое быстрее делают чужих жителей своими ({@code OccupationRules}). */
+    /**
+     * Экспансионисты вдвое быстрее делают чужих жителей своими ({@code OccupationRules}); границы у них
+     * растут раньше — через {@link #modifiers}.
+     */
     public static final String EXPANSIONIST = "expansionist";
+    /** Торговые: прибавок в правилах нет, скидку на постройки даёт {@link #modifiers}. */
+    public static final String COMMERCIAL = "commercial";
     /** Религиозные быстрее переживают революцию. */
     public static final String RELIGIOUS = "religious";
     /** Трудолюбивые: рабочие работают в полтора раза быстрее. */
@@ -45,5 +60,6 @@ public record CivDef(String id, String name, String adjective, String leader, Se
         startTechs = startTechs == null ? List.of() : List.copyOf(startTechs);
         buildOften = buildOften == null ? Set.of() : Set.copyOf(buildOften);
         buildNever = buildNever == null ? Set.of() : Set.copyOf(buildNever);
+        modifiers = modifiers == null ? List.of() : List.copyOf(modifiers);
     }
 }

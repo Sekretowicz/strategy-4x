@@ -160,7 +160,7 @@ public final class BiqRules {
         return rules;
     }
 
-    /** Оптимальное число городов (OCN) из записи размеров мира файла, ближайшей к карте такого размера. */
+    /** Оптимальное число городов (OCN) карты такого размера: из записи размеров мира файла, а без записи — оценка. */
     public int optimalCities(int width, int height) {
         return Civ3Scenario.optimalCities(biq, width, height);
     }

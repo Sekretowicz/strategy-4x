@@ -29,7 +29,8 @@ import java.util.Arrays;
  *
  * <p>Юниты. Пустому городу любой сухопутный боец ценен одинаково и сильно — поэтому побеждает тот, кто
  * готов раньше, а при равном сроке сильнейший. Защитник — нехватка гарнизона (нужный гарнизон — от
- * размера города, столицы, чужой атаки и предела военной полиции) на квадрат отношения его защиты к
+ * чужой атаки рядом с городом и предела военной полиции; размер города и столица его не прибавляют) на
+ * квадрат отношения его защиты к
  * лучшей из доступных городу; нападающий — так же по атаке, на скорость и на нехватку своей атаки
  * против чужой защиты ({@link MilitaryPower}). Сила берётся относительно лучшего доступного, а не сама:
  * иначе с каждой эпохой юниты перевешивали бы постройки. Квадрат — потому что в правилах Civ3 сила на
@@ -103,10 +104,7 @@ public final class ProductionPlanner {
      *                         слабейшему — меньше так же, быстрому — больше в {@code (ходы + 1) / 2} раз
      * @param settle           очки поселенцу
      * @param worker           очки рабочему, пока рабочих не хватает, при полном приоритете города
-     *                         ({@link WorkerNeed#priority}); на размер нехватки не умножаются: иначе при
-     *                         большой нехватке рабочего строил бы и город в два жителя
-     * @param garrisonPerSize  сколько сотых бойца прибавляет нужному гарнизону каждая ступень размера города
-     * @param garrisonCapital  сколько сотых бойца прибавляет столица
+     *                         ({@link WorkerNeed#priority}: размер города, его земля и нехватка рабочих на город)
      * @param garrisonThreat   сколько сотых бойца прибавляет полная нехватка защиты города против чужой атаки
      *                         рядом с ним ({@code threatRadius})
      * @param guardPercent     какая доля чужой атаки рядом с городом — нужная ему защита
@@ -143,7 +141,7 @@ public final class ProductionPlanner {
      *                         транспорт издалека до порта не доходит
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
-                          int offense, int settle, int worker, int garrisonPerSize, int garrisonCapital,
+                          int offense, int settle, int worker,
                           int garrisonThreat, int guardPercent, int siegePercent, int overseasPercent,
                           int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
@@ -151,7 +149,7 @@ public final class ProductionPlanner {
                           int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent,
                           int shipyardReach) {
 
-        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300, 100, 100,
+        public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
                 200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300, 45);
 
         /** Оценка армий с поправками из этих чисел. */
@@ -251,7 +249,6 @@ public final class ProductionPlanner {
         CivDef civ = world.playerCiv(owner);
         int stock = world.cityShieldStock(city);
         int shields = CityRules.cityShields(world, city);
-        int population = world.cityPopulation(city);
 
         // Что у игрока уже есть и что уже строится в других городах.
         int tile = world.cityTile(city);
@@ -328,11 +325,8 @@ public final class ProductionPlanner {
                 : shortage(forces.attack(owner), forces.resistance(owner) * weights.siegePercent() / 100);
 
         // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
-        GameRules rules = world.rules();
-        int sizeLevel = population > rules.cityMaxSize() ? 2 : population > rules.townMaxSize() ? 1 : 0;
-        int wanted = 100 + sizeLevel * weights.garrisonPerSize()
-                + (world.isCapital(city) ? weights.garrisonCapital() : 0)
-                + weights.garrisonThreat() * localShort / 100;
+        // Ни размер города, ни столица его не прибавляют: большому городу помогает прибавка защиты за размер.
+        int wanted = 100 + weights.garrisonThreat() * localShort / 100;
         // Порядок: полиция до предела формы правления, усмирение, защита от перехода города (Garrison).
         wanted = Math.max(wanted, 100 * Garrison.wanted(world, city, MilitaryAi.Weights.DEFAULT.occupationGarrison()));
         int deficit = Math.max(0, wanted - 100 * defenders);
@@ -363,10 +357,11 @@ public final class ProductionPlanner {
         boolean settle = settler != World.NONE && settlers < 1 + cities / 2
                 && sites.anyNear(tile, weights.settleRadius()) && GrowthPlan.ready(world, city, settler);
         // Рабочих — сколько нужно земле городов, меньше у молодой державы и при многих варварах; строит их
-        // город, доросший до предела посёлка, чьи жители стоят на неулучшенных клетках ({@link WorkerNeed}).
+        // город, доросший до предела посёлка, чьи жители стоят на неулучшенных клетках, и тем охотнее, чем
+        // меньше рабочих приходится на город ({@link WorkerNeed}).
         int wantedWorkers = sites.workersWanted();
         int workPercent = worker != World.NONE && defenders > 0 && workers < wantedWorkers
-                ? WorkerNeed.priority(world, city) : 0;
+                ? WorkerNeed.priority(world, city, workers, WorkerNeed.Weights.DEFAULT) : 0;
         boolean work = workPercent > 0 && GrowthPlan.ready(world, city, worker);
 
         long[] terms = new long[Term.COUNT];
@@ -456,7 +451,7 @@ public final class ProductionPlanner {
                     || def.kind() == BuildingDef.Kind.SMALL_WONDER && (governor & CityGovernor.NO_SMALL_WONDERS) != 0) {
                 continue;
             }
-            int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
+            int turns = CityRules.turnsToBuild(BuildingRules.cost(world, city, building), stock, shields);
             Arrays.fill(terms, 0);
             buildingTerms(world, city, building, turns, localShort, attackShort, weights, terms);
             long score = score(terms, turns, weights);
@@ -541,7 +536,7 @@ public final class ProductionPlanner {
         int population = world.cityPopulation(city);
         int limit = BuildingRules.maxPopulation(world, city);
         if (def.culture() > 0) {
-            boolean cramped = CityRules.borderLevel(rules, world.cityCulture(city)) == 0
+            boolean cramped = CityRules.borderLevel(world, city) == 0
                     && BuildingRules.cultureGain(world, city) == 0;
             add(terms, Term.CULTURE, (long) weights.culture() * def.culture()
                     * (cramped ? weights.crampedPercent() : 100) / 100, BuildFocus.CULTURE, civ, weights);

@@ -136,6 +136,10 @@ public final class World {
     private final int[][] buildingResources;
     /** Сумма процентов постройки по параметру: {@code [stat.ordinal() * buildings + building]}. */
     private final short[] buildingPercent;
+    /** Цена постройки для игрока со скидками его цивилизации: [игрок * построек + постройка]. */
+    private final int[] playerBuildingCost;
+    /** Пороги культуры для границ у игрока, в процентах от обычных. */
+    private final short[] playerBorderPercent;
     /** Постройки, прибавляющие урожай клеткам, и сами прибавки: {@code [(n * terrains + terrain) * 3 + kind]}. */
     /** Постройки, дающие довольные лица другим городам владельца, и по числу лиц на каждую. */
     private final int[] contentEmpireBuildings;
@@ -178,6 +182,8 @@ public final class World {
      */
     private byte[] cityResources = new byte[0];
     private short[] cityLuxuries = new short[16];
+    /** Торговая сеть города по последнему пересчёту: номер города, с которого начался её разлив. */
+    private int[] cityNetworks = new int[0];
     private boolean tradeStale = true;
     /** Сколько раз менялся список городов: растёт, когда город появляется или стирается. */
     private int cityVersion;
@@ -522,6 +528,15 @@ public final class World {
         this.buildingRequires = new short[count];
         this.buildingResources = new int[count][];
         this.buildingPercent = new short[Stat.values().length * count];
+        this.playerBuildingCost = new int[owners * count];
+        this.playerBorderPercent = new short[owners];
+        for (int player = 0; player < owners; player++) {
+            int percent = 100;
+            for (Modifier modifier : playerCiv[player] == null ? List.<Modifier>of() : playerCiv[player].modifiers()) {
+                percent += modifier.stat() == Stat.BORDER_CULTURE ? modifier.percent() : 0;
+            }
+            playerBorderPercent[player] = (short) Math.max(10, percent);
+        }
         int[] withTileBonus = new int[count];
         int withTileBonusCount = 0;
         this.contentEmpire = new short[count];
@@ -544,6 +559,21 @@ public final class World {
                 }
             }
             buildingResources[building] = Arrays.copyOf(resources, found);
+            Set<String> costNames = new HashSet<>(def.tags());
+            costNames.add(def.id());
+            for (int player = 0; player < owners; player++) {
+                int percent = 100;
+                // Великим чудесам скидок не бывает: метка черты у чуда значит другое (золотой век).
+                for (Modifier modifier : playerCiv[player] == null || def.kind() == BuildingDef.Kind.WONDER
+                        ? List.<Modifier>of() : playerCiv[player].modifiers()) {
+                    if (modifier.stat() == Stat.BUILDING_COST && modifier.vs().matches(costNames)) {
+                        percent += modifier.percent();
+                    }
+                }
+                // Скидки сложены и приложены один раз; дешевле десятой доли постройка не бывает.
+                playerBuildingCost[player * count + building] = def.cost() <= 0 ? def.cost()
+                        : Math.max(1, def.cost() * Math.max(10, percent) / 100);
+            }
             boolean tileBonuses = false;
             for (Modifier modifier : def.modifiers()) {
                 buildingPercent[modifier.stat().ordinal() * count + building] += (short) modifier.percent();
@@ -654,6 +684,16 @@ public final class World {
     /** Сумма процентов, которые постройка даёт параметру. */
     public int buildingPercent(int building, Stat stat) {
         return buildingPercent[stat.ordinal() * buildings.size() + building];
+    }
+
+    /** Цена постройки в щитах для игрока: со скидками его цивилизации ({@link Stat#BUILDING_COST}). */
+    public int buildingCost(int player, int building) {
+        return playerBuildingCost[player * buildings.size() + building];
+    }
+
+    /** Пороги культуры, раздвигающие границы городов игрока, в процентах от обычных ({@link Stat#BORDER_CULTURE}). */
+    public int borderCulturePercent(int player) {
+        return playerBorderPercent[player];
     }
 
     /** Постройки, дающие довольные лица другим городам владельца; массив не менять. */
@@ -1314,10 +1354,12 @@ public final class World {
      * @param resources источников ресурса в сети города: {@code [city * число видов ресурсов + ресурс]};
      *                  с обменом между игроками может быть меньше нуля
      * @param luxuries  сколько видов роскоши дошло до каждого города
+     * @param networks  сеть каждого города: номер города, с которого начался её разлив
      */
-    public void setTrade(byte[] resources, short[] luxuries) {
+    public void setTrade(byte[] resources, short[] luxuries, int[] networks) {
         cityResources = resources;
         cityLuxuries = luxuries;
+        cityNetworks = networks;
         tradeStale = false;
     }
 
@@ -1337,6 +1379,11 @@ public final class World {
      */
     public int cityResourceBalance(int city, int resource) {
         return cityResources[city * map.resourceTypes().size() + resource];
+    }
+
+    /** Торговая сеть города, по последнему пересчёту: у городов одной сети номер одинаков. */
+    public int cityNetwork(int city) {
+        return cityNetworks[city];
     }
 
     /** Сколько видов роскоши дошло до города, по последнему пересчёту. */

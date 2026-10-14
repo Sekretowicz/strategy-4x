@@ -1,0 +1,19 @@
+// Самая маленькая карта стандартных правил (60 × 60, «Tiny») и два игрока: расселение и война с варварами без
+// войн между игроками (мир закреплён). Партия кончается, когда на суше не осталось ничьих клеток.
+{
+  "name": "tiny",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Rome", "Persia"],
+  "startUnits": ["Settler", "Worker"],
+  "turns": 500,
+  "every": 5,
+  "barbarians": 100,
+  "peace": true,
+  "victory": false,
+  "untilClaimed": 100,
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

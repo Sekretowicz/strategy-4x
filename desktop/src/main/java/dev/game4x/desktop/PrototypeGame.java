@@ -211,6 +211,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int contextHovered = ContextMenu.NONE;
     /** Строка меню «под курсором» для проверки по кадру ({@code s4x.menuhover}) или -1. */
     private int forcedMenuHover = ContextMenu.NONE;
+    /** Курсор над экраном советника для проверки по кадру ({@code s4x.mouse=x,y}, точки окна) или {@code null}. */
+    private final int[] forcedMouse = System.getProperty("s4x.mouse") == null ? null
+            : java.util.Arrays.stream(System.getProperty("s4x.mouse").split(",")).mapToInt(Integer::parseInt).toArray();
     /** Клетка «под курсором» для проверки по кадру ({@code s4x.hover}) или {@code null}. */
     private Integer forcedHover;
     /** Сдвиг на экране для клавиш цифрового блока 1–9: вправо и вверх. */
@@ -320,6 +323,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         animator.setScreen(tile -> scripted || onScreen(tile)
                 && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
         popups = new PopupWindow(civ3, panel.font(), sounds);
+        advisors.setTradeDesk(this::tradeGoods);
         diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())));
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
@@ -629,7 +633,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // стол пункты по их номерам среди предлагаемого стороной; s4x.say=N+... — выбрать ответы по счёту сверху.
         if (Integer.getInteger("s4x.talk") != null) {
             openDiplomacy(Integer.getInteger("s4x.talk"));
-            if ("on".equals(System.getProperty("s4x.table"))) {
+            if (System.getProperty("s4x.table") != null) {
                 diplomacy.openTable();
             }
             for (String offer : System.getProperty("s4x.offer", "").split("\\+")) {
@@ -648,6 +652,17 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (!answer.isBlank()) {
                     diplomacy.choose(Integer.parseInt(answer.trim()));
                 }
+            }
+            // s4x.table=active — показать действующие сделки; s4x.after=trade|foreign|... — после переговоров
+            // открыть советника (посмотреть, как он показывает заключённую сделку).
+            if ("active".equals(System.getProperty("s4x.table"))) {
+                diplomacy.showActive();
+            }
+            int after = java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
+                    .indexOf(System.getProperty("s4x.after", ""));
+            if (after >= 0) {
+                diplomacy.close();
+                openAdvisor(after);
             }
         }
         String popup = System.getProperty("s4x.popup");
@@ -1327,6 +1342,25 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
+    /**
+     * Что другой игрок может сейчас продать активному: номера ресурсов; {@code null} — между столицами нет
+     * торгового пути (или идёт война). Для торгового советника.
+     */
+    private int[] tradeGoods(int other) {
+        if (!dev.game4x.core.rules.TradeRules.linked(world, activePlayer, other)) {
+            return null;
+        }
+        long[] items = dev.game4x.core.diplomacy.DealRules.offerable(world, other, activePlayer);
+        int[] goods = new int[items.length];
+        int count = 0;
+        for (long item : items) {
+            if (dev.game4x.core.diplomacy.DealRules.kind(item) == dev.game4x.core.diplomacy.DealRules.Kind.RESOURCE) {
+                goods[count++] = dev.game4x.core.diplomacy.DealRules.arg(item);
+            }
+        }
+        return java.util.Arrays.copyOf(goods, count);
+    }
+
     /** Начинает переговоры активного игрока с другим: экран поверх карты, советник закрывается. */
     private void openDiplomacy(int other) {
         if (!diplomacy.available() || other == activePlayer || other < 0 || other >= world.playerCount()) {
@@ -1762,7 +1796,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Как в оригинале: над годной клеткой — бомба (удар) или прицел (перелёт), над негодной — знак запрета.
         boolean valid = aimed != World.NONE && (aiming ? canStrike(selectedUnit, aimed)
                 : AirRules.canRebase(world, selectedUnit, aimed) == AirRules.Rebase.OK);
-        int pointer = !pointing ? StrikeOverlay.ARROW : !valid ? StrikeOverlay.FORBIDDEN
+        int pointer = advisors.kind() != AdvisorScreen.NONE ? (advisors.pediaHover() ? StrikeOverlay.PEDIA
+                : StrikeOverlay.ARROW) : !pointing ? StrikeOverlay.ARROW : !valid ? StrikeOverlay.FORBIDDEN
                 : aiming ? StrikeOverlay.BOMB : StrikeOverlay.CROSSHAIR;
         strikeOverlay.point(pointer);
         if (pointing && !aiming && strikeOverlay.available() && (valid || forcedHover != null && aimed != World.NONE)) {
@@ -1880,7 +1915,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (advisors.kind() != AdvisorScreen.NONE) {
             // Экран советника закрывает всё.
             advisors.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer,
-                    PLAYER_COLORS, units, civ3Hud.minimap(), Gdx.input.getX(), Gdx.input.getY());
+                    PLAYER_COLORS, units, civ3Hud.minimap(), forcedMouse == null ? Gdx.input.getX() : forcedMouse[0],
+                    forcedMouse == null ? Gdx.input.getY() : forcedMouse[1]);
             finishFrame();
             return;
         }

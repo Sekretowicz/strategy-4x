@@ -81,28 +81,50 @@ class WorkerNeedTest {
         assertThat(WorkerNeed.rawWorked(raided, 0)).isEqualTo(raw);
     }
 
+    /** Штат — рабочий на город: с одним рабочим у одного города множитель нехватки равен единице. */
+    static final WorkerNeed.Weights STAFFED = new WorkerNeed.Weights(50, 2, 100, 900);
+
     @Test
     void smallTownAlmostNeverGivesCitizenToWorker() {
         // Зрелая держава (оптимум не задан): квадрат доли пути до предела посёлка — 0, 1/25, 4/25... от ста процентов.
-        assertThat(WorkerNeed.priority(world(1), 0)).isZero();
-        assertThat(WorkerNeed.priority(world(2), 0)).isEqualTo(4);
-        assertThat(WorkerNeed.priority(world(3), 0)).isEqualTo(16);
-        assertThat(WorkerNeed.priority(world(6), 0)).isEqualTo(100);
+        assertThat(WorkerNeed.priority(world(1), 0, 1, STAFFED)).isZero();
+        assertThat(WorkerNeed.priority(world(2), 0, 1, STAFFED)).isEqualTo(4);
+        assertThat(WorkerNeed.priority(world(3), 0, 1, STAFFED)).isEqualTo(16);
+        assertThat(WorkerNeed.priority(world(6), 0, 1, STAFFED)).isEqualTo(100);
         // Город крупнее посёлка рабочих строит охотнее.
-        assertThat(WorkerNeed.priority(world(12), 0)).isGreaterThan(100);
+        assertThat(WorkerNeed.priority(world(12), 0, 1, STAFFED)).isGreaterThan(100);
         // Молодая держава: один город из восьми оптимальных — рабочего строит только доросший до предела посёлка.
         optimal = 8;
-        assertThat(WorkerNeed.priority(world(2), 0)).isZero();
-        assertThat(WorkerNeed.priority(world(4), 0)).isLessThan(5);
-        assertThat(WorkerNeed.priority(world(5), 0)).isBetween(10, 30);
-        assertThat(WorkerNeed.priority(world(6), 0)).isEqualTo(100);
+        assertThat(WorkerNeed.priority(world(2), 0, 1, STAFFED)).isZero();
+        assertThat(WorkerNeed.priority(world(4), 0, 1, STAFFED)).isLessThan(5);
+        assertThat(WorkerNeed.priority(world(5), 0, 1, STAFFED)).isBetween(10, 30);
+        assertThat(WorkerNeed.priority(world(6), 0, 1, STAFFED)).isEqualTo(100);
+    }
+
+    @Test
+    void fewerWorkersPerCityRaiseThePriority() {
+        // Нехватка — (1 + k) / (1 + k × штат) при k = 9: без рабочих вдесятеро, при полном штате единица,
+        // при двойном — 10/19.
+        World world = world(3);
+        assertThat(WorkerNeed.priority(world, 0, 0, STAFFED)).isEqualTo(160);
+        assertThat(WorkerNeed.priority(world, 0, 1, STAFFED)).isEqualTo(16);
+        assertThat(WorkerNeed.priority(world, 0, 2, STAFFED)).isEqualTo(8);
+        // Числа по умолчанию: приоритет падает с каждым рабочим, но до нуля не доходит.
+        int none = WorkerNeed.priority(world, 0, 0, WorkerNeed.Weights.DEFAULT);
+        int one = WorkerNeed.priority(world, 0, 1, WorkerNeed.Weights.DEFAULT);
+        int many = WorkerNeed.priority(world, 0, 6, WorkerNeed.Weights.DEFAULT);
+        assertThat(none).isEqualTo(160);
+        assertThat(one).isLessThan(none);
+        assertThat(many).isBetween(1, one - 1);
+        // Город в одного жителя рабочего не строит и при полной нехватке.
+        assertThat(WorkerNeed.priority(world(1), 0, 0, WorkerNeed.Weights.DEFAULT)).isZero();
     }
 
     @Test
     void cityOnImprovedLandBuildsNoWorker() {
         World done = world(6);
         improve(done, 0);
-        assertThat(WorkerNeed.priority(done, 0)).isZero();
+        assertThat(WorkerNeed.priority(done, 0, 0, WorkerNeed.Weights.DEFAULT)).isZero();
     }
 
     @Test

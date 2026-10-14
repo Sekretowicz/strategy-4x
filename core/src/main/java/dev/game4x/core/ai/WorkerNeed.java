@@ -22,14 +22,24 @@ import dev.game4x.core.world.World;
  *
  * <p><b>Кому строить</b> ({@link #priority}):
  * <pre>
- * приоритет = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость) × доля жителей на неулучшенных клетках
+ * приоритет = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость)
+ *             × доля жителей на неулучшенных клетках × нехватка
  * зрелость = города / OCN
+ * нехватка = (1 + k) / (1 + k × штат),  штат = рабочие / (города × workersPerCityPercent / 100),
+ *            k = shortagePercent / 100
  * </pre>
  * Размер считается в жителях сверх первого — первого город отдать не может, — в долях пути до предела посёлка.
  * Город в одного жителя рабочего не строит никогда, в два — почти никогда: его доля мала и возводится в
  * степень (у державы с оптимальным числом городов — во вторую). Чем моложе держава, тем степень круче — у неё
  * рабочего строит только город, доросший до предела посёлка; у зрелой кривая спрямляется. Город крупнее посёлка
  * получает приоритет больше единицы. Город, где все жители стоят на улучшенных клетках, рабочего не строит вовсе.
+ *
+ * <p>Нехватка — множитель от того, сколько рабочих у державы уже есть (живые и строящиеся в других городах) на
+ * её города: без рабочих — {@code 1 + k} (вдесятеро при k = 9), при полном штате
+ * ({@link Weights#workersPerCityPercent} рабочих на сто городов) — единица, сверх штата — плавно меньше. Без
+ * него держава до конца расселения держала одного-двух рабочих на шесть-восемь городов. Числа подогнаны
+ * плейтестом {@code tiny} (две державы, 16 seed): крутизну по зрелости смягчать нельзя — рабочие из городов в
+ * два-три жителя задерживают расселение сильнее, чем окупаются.
  *
  * <p>«Много варваров» — на материках игрока их сухопутных юнитов не меньше {@link Weights#barbariansPerCity} на
  * его город (в процентах). Тогда рабочие не выходят за свои границы ({@link WorkerPlanner}).
@@ -39,12 +49,17 @@ public final class WorkerNeed {
     /**
      * Числа.
      *
-     * @param barbariansPerCity варваров на материках игрока на каждый его город, в процентах, при которых их «много»
-     * @param dangerRadius      рабочий не берётся за клетку, до которой враждебному бойцу столько шагов или меньше
+     * @param barbariansPerCity     варваров на материках игрока на каждый его город, в процентах, при которых их «много»
+     * @param dangerRadius          рабочий не берётся за клетку, до которой враждебному бойцу столько шагов или меньше
+     * @param workersPerCityPercent штат: сколько рабочих на город, в процентах, держава считает полным; при полном
+     *                              штате множитель нехватки в {@link #priority} равен единице, сверх штата — меньше
+     * @param shortagePercent       на сколько процентов приоритет выше у державы совсем без рабочих, чем при полном
+     *                              штате: 900 — вдесятеро. Больше — первые рабочие выходят раньше и из городов
+     *                              поменьше, но города основываются позже
      */
-    public record Weights(int barbariansPerCity, int dangerRadius) {
+    public record Weights(int barbariansPerCity, int dangerRadius, int workersPerCityPercent, int shortagePercent) {
 
-        public static final Weights DEFAULT = new Weights(50, 2);
+        public static final Weights DEFAULT = new Weights(50, 2, 150, 900);
     }
 
     /** Работы, которые прибавляют клетке урожай: по ним клетка считается неулучшенной. */
@@ -71,17 +86,23 @@ public final class WorkerNeed {
     }
 
     /**
-     * Насколько городу стоит строить рабочего, в процентах; у города крупнее посёлка — больше ста. Ноль — город
-     * жителя не отдаёт.
+     * Насколько городу стоит строить рабочего, в процентах; у города крупнее посёлка и у державы без рабочих —
+     * больше ста. Ноль — город жителя не отдаёт.
+     *
+     * @param workers сколько рабочих у игрока уже есть, считая тех, что строятся в других городах
      */
-    public static int priority(World world, int city) {
+    public static int priority(World world, int city, int workers, Weights weights) {
         int population = world.cityPopulation(city);
-        int cities = world.cityCountOf(world.cityOwner(city));
+        int cities = Math.max(1, world.cityCountOf(world.cityOwner(city)));
         // Жители сверх первого: его город отдать не может.
         double size = (population - 1.0) / Math.max(1, world.rules().townMaxSize() - 1);
-        double steepness = 1 + (double) optimalCities(world) / Math.max(1, cities);
+        double steepness = 1 + (double) optimalCities(world) / cities;
+        // Штат: доля рабочих от полного числа; нехватка — гипербола от него, без порогов.
+        double staffed = 100.0 * workers / ((double) cities * Math.max(1, weights.workersPerCityPercent()));
+        double boost = weights.shortagePercent() / 100.0;
+        double shortage = (1 + boost) / (1 + boost * staffed);
         // StrictMath: степень обязана совпадать на любой машине, от неё зависит выбор производства.
-        return (int) Math.round(100 * StrictMath.pow(size, steepness) * rawWorked(world, city)
+        return (int) Math.round(100 * StrictMath.pow(size, steepness) * shortage * rawWorked(world, city)
                 / Math.max(1, population));
     }
 

@@ -234,20 +234,33 @@ public final class CityRules {
      * {@code maxBorderLevel}.
      */
     public static int borderLevel(GameRules rules, int culture) {
+        return borderLevel(rules, 100, culture);
+    }
+
+    /**
+     * То же при порогах в {@code percent} процентов от обычных ({@link World#borderCulturePercent}):
+     * при 80 — 8, 80, 800.
+     */
+    public static int borderLevel(GameRules rules, int percent, int culture) {
         int level = 0;
         if (rules.borderFactor() < 2) {
             return level;
         }
-        for (long threshold = rules.borderFactor(); level < rules.maxBorderLevel() && culture >= threshold;
-                threshold *= rules.borderFactor()) {
+        for (long threshold = rules.borderFactor(); level < rules.maxBorderLevel()
+                && culture * 100L >= threshold * percent; threshold *= rules.borderFactor()) {
             level++;
         }
         return level;
     }
 
+    /** Сколько раз культура города раздвинула его границы: пороги — владельца города. */
+    public static int borderLevel(World world, int city) {
+        return borderLevel(world.rules(), world.borderCulturePercent(world.cityOwner(city)), world.cityCulture(city));
+    }
+
     /** На сколько шагов от города сейчас простираются его границы: начальный радиус плюс уровень культуры. */
     public static int borderRadius(World world, int city) {
-        return world.rules().borderRadius() + borderLevel(world.rules(), world.cityCulture(city));
+        return world.rules().borderRadius() + borderLevel(world, city);
     }
 
     /**
@@ -257,7 +270,7 @@ public final class CityRules {
      */
     public static int nextBorderCulture(World world, int city) {
         GameRules rules = world.rules();
-        int level = borderLevel(rules, world.cityCulture(city));
+        int level = borderLevel(world, city);
         if (rules.borderFactor() < 2 || level >= rules.maxBorderLevel()) {
             return 0;
         }
@@ -265,6 +278,8 @@ public final class CityRules {
         for (int i = 0; i < level; i++) {
             threshold *= rules.borderFactor();
         }
+        // Вверх: культура с дробным порогом раздвигает границы, только перейдя его.
+        threshold = (threshold * world.borderCulturePercent(world.cityOwner(city)) + 99) / 100;
         return (int) Math.min(threshold, Integer.MAX_VALUE);
     }
 
@@ -889,7 +904,7 @@ public final class CityRules {
     public static int buildCost(World world, int city) {
         int construction = world.cityConstruction(city);
         if (construction != World.NONE) {
-            return world.buildings().get(construction).cost();
+            return BuildingRules.cost(world, city, construction);
         }
         int build = world.cityBuild(city);
         return build == World.NONE ? -1 : world.unitTypes().get(build).cost();
@@ -951,7 +966,7 @@ public final class CityRules {
             return;
         }
         boolean allowed = BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK;
-        int cost = world.buildings().get(construction).cost();
+        int cost = BuildingRules.cost(world, city, construction);
         if (allowed && stock < cost) {
             world.setCityShieldStock(city, stock);
             return;

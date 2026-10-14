@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3PediaIcons;
+import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.BuildingDef;
@@ -186,6 +187,12 @@ final class AdvisorScreen implements Disposable {
     private static final int TRADE_ICON_X = 137;
     private static final int TRADE_ICON_STEP = 36;
     private static final int TRADE_ICON_SPAN = 600;
+    /** Списки под строками ресурсов лежат на линейках фона: первая строка и шаг; сколько строк входит. */
+    private static final int TRADE_LIST_Y = 384;
+    private static final int TRADE_LIST_STEP = 44;
+    private static final int TRADE_LIST_ROWS = 8;
+    private static final int UNCONNECTED_X = 285;
+    private static final int PARTNER_X = 589;
     /**
      * Военный советник по снимку оригинала: слева своя армия, справа — выбранной чужой цивилизации.
      * Строки лежат на линейках фона; правая страница сдвинута на {@link #ARMY_SHIFT}.
@@ -300,6 +307,28 @@ final class AdvisorScreen implements Disposable {
     /** Значки технологий по id; грузятся, когда рамку впервые рисуют. Пусто — значка нет. */
     private final Map<String, Optional<Texture>> techIcons = new HashMap<>();
     private Map<String, Integer> resourceIcons = Map.of();
+    /**
+     * Торговый советник: что другой игрок может сейчас продать нашему (номера ресурсов) или {@code null},
+     * если торгового пути между столицами нет. Спрашивается один раз, когда советника открывают.
+     */
+    private java.util.function.IntFunction<int[]> tradeDesk = other -> null;
+    private int[][] tradeGoods = new int[0][];
+    /** Рабочее место: клетки своих источников ресурсов для строки «Local». */
+    private final int[] localTiles = new int[256];
+    /**
+     * Места с подписью под курсором, собранные за кадр: по четыре числа (левый край, верх, ширина, высота в
+     * точках фона) и текст. Подпись рисуется последней, поверх всего.
+     */
+    private final float[] tipBox = new float[4 * 96];
+    private final String[] tipText = new String[96];
+    private int tips;
+    /** Стоял ли курсор в прошлом кадре над местом с подписью: там указатель — стрелка с книгой. */
+    private boolean pediaHover;
+    /** Над каким местом сейчас стоит подпись (номер за кадр, -1 — ни над каким) и где курсор вошёл в него. */
+    private int tipShown = -1;
+    private float tipAtX;
+    private float tipAtY;
+    private final com.badlogic.gdx.graphics.g2d.GlyphLayout tipLayout = new com.badlogic.gdx.graphics.g2d.GlyphLayout();
 
     private int kind = NONE;
     /** На сколько строк прокручен список городов внутреннего или культурного советника. */
@@ -460,6 +489,63 @@ final class AdvisorScreen implements Disposable {
     }
 
     /** @param icons номер значка в листе {@code resources.pcx} по id ресурса */
+    /** @param desk что игрок с этим номером может продать активному: номера ресурсов; {@code null} — пути нет */
+    void setTradeDesk(java.util.function.IntFunction<int[]> desk) {
+        tradeDesk = desk;
+    }
+
+    /** Над значком ли ресурса курсор: клиент ставит указатель цивилопедии. */
+    boolean pediaHover() {
+        return kind != NONE && pediaHover;
+    }
+
+    private void tip(float x, float yFromTop, float width, float height, String text) {
+        if (tips < tipText.length) {
+            tipBox[tips * 4] = x;
+            tipBox[tips * 4 + 1] = yFromTop;
+            tipBox[tips * 4 + 2] = width;
+            tipBox[tips * 4 + 3] = height;
+            tipText[tips++] = text;
+        }
+    }
+
+    /**
+     * Подпись места под курсором — белая табличка в тонкой рамке, как в оригинале: встаёт чуть выше и левее
+     * точки, где курсор вошёл в это место, и стоит там, пока он его не покинет.
+     */
+    private void drawTip(ShapeRenderer shapes, SpriteBatch batch, float fx, float fy) {
+        int found = -1;
+        for (int i = 0; i < tips; i++) {
+            if (inside(fx, fy, tipBox[i * 4], tipBox[i * 4 + 1], tipBox[i * 4 + 2], tipBox[i * 4 + 3])) {
+                found = i;
+            }
+        }
+        if (found != tipShown) {
+            tipShown = found;
+            tipAtX = fx;
+            tipAtY = fy;
+        }
+        pediaHover = found >= 0;
+        if (found < 0) {
+            return;
+        }
+        String text = tipText[found];
+        tipLayout.setText(smallFont, text);
+        float width = tipLayout.width / scale + 8;
+        float left = Math.max(70, Math.min(WIDTH - 70 - width, tipAtX - 45));
+        float top = tipAtY - 22;
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(Color.BLACK);
+        shapes.rect(sx(left - 1), sy(top + 16), (width + 2) * scale, 17 * scale);
+        shapes.setColor(Color.WHITE);
+        shapes.rect(sx(left), sy(top + 15), width * scale, 15 * scale);
+        shapes.end();
+        batch.begin();
+        text(smallFont, batch, text, left + 4, top + 2, width, Align.left, Color.BLACK);
+        batch.end();
+    }
+
     void setResourceIcons(Map<String, Integer> icons) {
         resourceIcons = icons;
     }
@@ -467,7 +553,12 @@ final class AdvisorScreen implements Disposable {
     /** Открывает советника; научный встаёт на эпоху технологии, которую игрок изучает или может изучать. */
     void open(int advisor, MapSnapshot map, int player) {
         kind = advisor;
+        tipShown = -1;
         foreign.open(player);
+        tradeGoods = new int[advisor == TRADE ? map.playerCount() : 0][];
+        for (int other = 0; other < tradeGoods.length; other++) {
+            tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
+        }
         scroll = 0;
         cultureCity = cityInRow(map, player, 0);
         rivalMenu = false;
@@ -796,6 +887,7 @@ final class AdvisorScreen implements Disposable {
         colors = playerColors;
         hoverUnit = kind == MILITARY && !rivalMenu ? armyUnitAt(map, player, fx, fy) : MapSnapshot.NONE;
         hoverTech = kind == SCIENCE && player < map.playerCount() ? techAt(map, player, fx, fy) : MapSnapshot.NONE;
+        tips = 0;
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -908,6 +1000,7 @@ final class AdvisorScreen implements Disposable {
         if (kind == FOREIGN) {
             foreign.draw(shapes, batch, originX, originY, scale, map, player, playerColors, fx, fy);
         }
+        drawTip(shapes, batch, fx, fy);
     }
 
     /** Эпоха игрока: эпоха того, что он изучает или может изучать; по ней одет советник. */
@@ -947,7 +1040,14 @@ final class AdvisorScreen implements Disposable {
                         : starving > 0 ? starving + (starving == 1 ? " of our cities is" : " of our cities are") + " starving!"
                         : "Our cities are doing well.";
             }
-            case TRADE -> remark = "We have no one to trade with yet.";
+            case TRADE -> {
+                int partners = 0;
+                for (int[] goods : tradeGoods) {
+                    partners += goods != null ? 1 : 0;
+                }
+                remark = partners == 0 ? "We have no one to trade with yet."
+                        : "We can trade with " + partners + (partners == 1 ? " nation." : " nations.");
+            }
             case MILITARY -> {
                 // Сравнение с армией выбранной цивилизации; разница меньше трети считается равенством.
                 int ours = armyStrength(map, player);
@@ -1137,42 +1237,124 @@ final class AdvisorScreen implements Disposable {
         for (int row = 0; row < rows.length; row++) {
             text(smallFont, batch, rows[row], 99, TRADE_ROW_Y[row] - 6, 60, Align.left, Color.BLACK);
         }
-        int[] counts = new int[map.resourceTypes().size()];
         int sources = 0;
-        for (int tile = 0; tile < map.grid().tileCount(); tile++) {
+        for (int tile = 0; tile < map.grid().tileCount() && sources < localTiles.length; tile++) {
             int type = map.tileOwner(tile) == player ? map.resourceIndex(tile) : MapSnapshot.NO_TYPE;
             // Бонусные ресурсы не торгуются: оригинал их здесь не показывает.
             if (type != MapSnapshot.NO_TYPE && map.resourceTypes().get(type).kind() != ResourceDef.Kind.BONUS) {
-                counts[type]++;
-                sources++;
+                localTiles[sources++] = tile;
             }
         }
-        // Значки идут вплотную, а когда не помещаются — внахлёст.
+        // Значки идут вплотную, а когда не помещаются — внахлёст; под курсором — у какого города источник.
         float step = Math.min(TRADE_ICON_STEP, TRADE_ICON_SPAN / (float) Math.max(1, sources));
         int shown = 0;
-        for (int type = 0; type < counts.length; type++) {
+        for (int type = 0; type < map.resourceTypes().size(); type++) {
             Integer icon = resourceIcons.get(map.resourceTypes().get(type).id());
-            for (int source = 0; source < counts[type]; source++) {
-                resourceIcon(batch, icon, TRADE_ICON_X + shown++ * step, TRADE_ROW_Y[0] - RESOURCE_ICON / 2f);
+            for (int source = 0; source < sources; source++) {
+                if (map.resourceIndex(localTiles[source]) != type) {
+                    continue;
+                }
+                float x = TRADE_ICON_X + shown++ * step;
+                resourceIcon(batch, icon, x, TRADE_ROW_Y[0] - RESOURCE_ICON / 2f);
+                int near = nearestCity(map, player, localTiles[source]);
+                if (near != MapSnapshot.NONE) {
+                    tip(x + 7, TRADE_ROW_Y[0] - 16, Math.min(36, step), 32, "Near " + map.cityName(near));
+                }
             }
         }
 
+        // Ввоз и вывоз — ресурсы действующих сделок игрока: значок на источник.
+        int[] traded = new int[3];
+        for (int deal = 0; deal < map.dealCount(); deal++) {
+            if (map.dealFirst(deal) != player && map.dealSecond(deal) != player) {
+                continue;
+            }
+            for (int i = 0; i < map.dealItemCount(deal); i++) {
+                long item = map.dealItem(deal, i);
+                if (DealRules.kind(item) == DealRules.Kind.RESOURCE) {
+                    int line = DealRules.giver(item) == player ? 2 : 1;
+                    ResourceDef resource = map.resourceTypes().get(DealRules.arg(item));
+                    float x = TRADE_ICON_X + traded[line]++ * TRADE_ICON_STEP;
+                    resourceIcon(batch, resourceIcons.get(resource.id()), x, TRADE_ROW_Y[line] - RESOURCE_ICON / 2f);
+                    int partner = map.dealFirst(deal) == player ? map.dealSecond(deal) : map.dealFirst(deal);
+                    tip(x + 7, TRADE_ROW_Y[line] - 16, 36, 32, "Fine " + resource.name() + " ("
+                            + map.playerName(partner) + ")");
+                }
+            }
+        }
+
+        // Города в сети столицы — торгующие; остальные — со значками того, что до них всё же дошло.
         text(smallFont, batch, "Trading Cities", 96, 335, 150, Align.left, GREEN_INK);
         text(smallFont, batch, "Unconnected Cities", 295, 335, 200, Align.left, RED_INK);
+        int trading = 0;
+        int unconnected = 0;
+        int capital = MapSnapshot.NONE;
+        for (int city = 0; city < map.cityCount(); city++) {
+            capital = map.cityOwner(city) == player && map.isCapital(city) ? city : capital;
+        }
+        for (int city = 0; city < map.cityCount(); city++) {
+            if (map.cityOwner(city) != player) {
+                continue;
+            }
+            if (map.cityConnected(city)) {
+                if (trading < 20) {
+                    text(smallFont, batch, map.cityName(city), 96, 365 + trading++ * 16, 150, Align.left, GREEN_INK);
+                }
+            } else if (unconnected < TRADE_LIST_ROWS) {
+                float y = TRADE_LIST_Y + unconnected++ * TRADE_LIST_STEP;
+                label(batch, map.cityName(city), UNCONNECTED_X, y - 6, 76, Align.left, RED_INK);
+                // Чего городу не хватает до столицы: на одном с ней материке — дороги, иначе — пути по морю.
+                tip(UNCONNECTED_X, y - 16, 230, 32, "We need a " + (capital != MapSnapshot.NONE
+                        && map.cityContinent(city) == map.cityContinent(capital) ? "Land Route" : "Sea Route") + " to "
+                        + map.cityName(city));
+                int icons = 0;
+                for (int type = 0; type < map.resourceTypes().size() && icons < 4; type++) {
+                    if (map.resourceTypes().get(type).kind() != ResourceDef.Kind.BONUS && map.cityHasResource(city, type)) {
+                        resourceIcon(batch, resourceIcons.get(map.resourceTypes().get(type).id()),
+                                UNCONNECTED_X + 80 + icons++ * TRADE_ICON_STEP, y - RESOURCE_ICON / 2f);
+                    }
+                }
+            }
+        }
+
+        // Знакомые игроки одним списком: сначала те, с чьей столицей есть торговый путь, — со значками того,
+        // что они могут нам продать; затем заголовок и остальные.
+        text(smallFont, batch, "Can trade with", PARTNER_X, 334, 300, Align.left, RED_INK);
         int row = 0;
-        for (int city = 0; city < map.cityCount() && row < 20; city++) {
-            if (map.cityOwner(city) == player) {
-                text(smallFont, batch, map.cityName(city), 96, 365 + row++ * 16, 150, Align.left, GREEN_INK);
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1 && row < TRADE_LIST_ROWS) {
+                text(smallFont, batch, "Cannot Trade With", PARTNER_X, TRADE_LIST_Y - 6 + row++ * TRADE_LIST_STEP, 300,
+                        Align.left, RED_INK);
+            }
+            for (int other = 0; other < map.playerCount() && row < TRADE_LIST_ROWS; other++) {
+                int[] goods = other < tradeGoods.length ? tradeGoods[other] : null;
+                if (other == player || !map.hasContact(player, other) || map.playerDefeated(other)
+                        || (goods != null) != (pass == 0)) {
+                    continue;
+                }
+                float y = TRADE_LIST_Y + row++ * TRADE_LIST_STEP;
+                label(batch, map.playerName(other), PARTNER_X, y - 6, 82, Align.left, Color.BLACK);
+                for (int i = 0; goods != null && i < goods.length && i < 6; i++) {
+                    resourceIcon(batch, resourceIcons.get(map.resourceTypes().get(goods[i]).id()),
+                            PARTNER_X + 90 + i * TRADE_ICON_STEP, y - RESOURCE_ICON / 2f);
+                    tip(PARTNER_X + 97 + i * TRADE_ICON_STEP, y - 16, 36, 32, map.resourceTypes().get(goods[i]).name());
+                }
             }
         }
-        text(smallFont, batch, "Can trade with", 589, 334, 300, Align.left, RED_INK);
-        text(smallFont, batch, "Cannot Trade With", 589, 379, 300, Align.left, RED_INK);
-        row = 1;
-        for (int other = 0; other < map.playerCount() && row < 8; other++) {
-            if (other != player) {
-                text(smallFont, batch, map.playerName(other), 589, 379 + row++ * 44, 300, Align.left, Color.BLACK);
+    }
+
+    /** Ближайший к клетке город игрока или {@link MapSnapshot#NONE}. */
+    private static int nearestCity(MapSnapshot map, int player, int tile) {
+        int best = MapSnapshot.NONE;
+        int least = Integer.MAX_VALUE;
+        for (int city = 0; city < map.cityCount(); city++) {
+            int distance = map.cityOwner(city) == player ? map.grid().distance(tile, map.cityTile(city)) : least;
+            if (distance < least) {
+                least = distance;
+                best = city;
             }
         }
+        return best;
     }
 
     /** Значок ресурса в свою величину; ресурс без значка в листе не рисуется. */

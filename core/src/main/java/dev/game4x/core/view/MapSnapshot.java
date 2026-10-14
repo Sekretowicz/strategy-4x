@@ -95,6 +95,8 @@ public final class MapSnapshot {
     /** По два числа на игрока: доля развлечений и сколько торговли на них уходит за ход. */
     private final int[] playerLuxury;
     private final int[] cityLuxury;
+    /** Материк клетки каждого города: по нему клиент говорит, какого пути городу не хватает до столицы. */
+    private final short[] cityContinent;
     /**
      * По восемь чисел на город: счастливые, довольные, недовольные, развлекатели; довольные лица от
      * построек и от войск, счастливые лица от роскоши; признаки (бит 0 — беспорядки, бит 1 — праздник).
@@ -124,6 +126,8 @@ public final class MapSnapshot {
      * строит, культура за ход и содержание построек за ход.
      */
     private final int[] cityWorks;
+    /** Цена построек для игрока со скидками его цивилизации: [игрок * построек + постройка]. */
+    private final int[] playerBuildingCost;
     private final int[] playerMaintenance;
     private final List<UnitDef> unitTypes;
     /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
@@ -394,6 +398,7 @@ public final class MapSnapshot {
         this.cityGrowth = new int[cities * 3];
         this.cityMoney = new int[cities * 2];
         this.cityLuxury = new int[cities];
+        this.cityContinent = new short[cities];
         this.cityMood = new short[cities * 8];
         this.cityResources = new byte[cities * map.resourceTypes().size()];
         this.cityCauses = new short[cities * 7];
@@ -431,6 +436,10 @@ public final class MapSnapshot {
         this.cityBuildings = Bits.create(Math.max(1, cities * buildings.size()));
         this.cityCanConstruct = Bits.create(Math.max(1, cities * buildings.size()));
         this.cityWorks = new int[cities * 4];
+        this.playerBuildingCost = new int[(playerCount + 1) * buildings.size()];
+        for (int i = 0; i < playerBuildingCost.length; i++) {
+            playerBuildingCost[i] = world.buildingCost(i / buildings.size(), i % buildings.size());
+        }
         this.playerMaintenance = new int[playerCount];
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
@@ -469,6 +478,7 @@ public final class MapSnapshot {
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
             cityLuxury[city] = CityRules.cityLuxury(world, city);
+            cityContinent[city] = (short) world.continentOf(world.cityTile(city));
             long mood = MoodRules.mood(world, city);
             cityMood[city * 8] = (short) MoodRules.happy(mood);
             cityMood[city * 8 + 1] = (short) MoodRules.content(mood);
@@ -478,12 +488,13 @@ public final class MapSnapshot {
             cityMood[city * 8 + 5] = (short) MoodRules.policeFaces(world, city);
             cityMood[city * 8 + 6] = (short) MoodRules.luxuryFaces(world, city);
             cityMood[city * 8 + 7] = (short) ((MoodRules.disorder(world, city) ? 1 : 0)
+                    | (TradeRules.connected(world, city) ? 4 : 0)
                     | (MoodRules.celebrating(world, city) ? 2 : 0));
             playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
             cityCulture[city * 3] = world.cityCulture(city);
-            cityCulture[city * 3 + 1] = CityRules.borderLevel(world.rules(), world.cityCulture(city));
+            cityCulture[city * 3 + 1] = CityRules.borderLevel(world, city);
             cityCulture[city * 3 + 2] = CityRules.nextBorderCulture(world, city);
             cityOrigin[city * 2] = world.cityFounder(city);
             cityOrigin[city * 2 + 1] = world.cityFoundedTurn(city);
@@ -1029,6 +1040,16 @@ public final class MapSnapshot {
         return (cityMood[city * 8 + 7] & 2) != 0;
     }
 
+    /** Материк, на котором стоит город: номер, общий у городов, между которыми можно пройти посуху. */
+    public int cityContinent(int city) {
+        return cityContinent[city];
+    }
+
+    /** Связан ли город торговой сетью со столицей владельца. */
+    public boolean cityConnected(int city) {
+        return (cityMood[city * 8 + 7] & 4) != 0;
+    }
+
     /** Дошёл ли ресурс (номер в {@link #resourceTypes()}) до города по торговой сети. */
     public boolean cityHasResource(int city, int resource) {
         return cityResources[city * map.resourceTypes().size() + resource] != 0;
@@ -1262,9 +1283,14 @@ public final class MapSnapshot {
         return cityWorks[city * 4 + 1];
     }
 
+    /** Сколько щитов постройка стоит городу: со скидками цивилизации его владельца. */
+    public int cityBuildingCost(int city, int building) {
+        return playerBuildingCost[cityOwner(city) * buildings.size() + building];
+    }
+
     /** Через сколько ходов город достроил бы постройку, начни он сейчас; -1 — никогда. */
     public int cityConstructionTurns(int city, int building) {
-        return CityRules.turnsToBuild(buildings.get(building).cost(), cityShieldStock(city), cityShields(city));
+        return CityRules.turnsToBuild(cityBuildingCost(city, building), cityShieldStock(city), cityShields(city));
     }
 
     /** Сколько культуры за ход дают городу его постройки. */

@@ -9,17 +9,23 @@ import dev.game4x.core.ai.WorkerNeed;
 import dev.game4x.core.ai.WorkerPlanner;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.ai.UnitRole;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.OccupationRules;
+import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
+import dev.game4x.core.world.WorldMap;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -80,6 +86,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     final List<int[]> globalSamples = new ArrayList<>();
     final List<int[][]> typeSamples = new ArrayList<>();
     final List<int[][]> builtSamples = new ArrayList<>();
+    /** Ресурсы: [игрок][ресурс] — клеток с ним в границах игрока и городов, до которых он дошёл по сети. */
+    final List<int[][]> resourceTileSamples = new ArrayList<>();
+    final List<int[][]> resourceCitySamples = new ArrayList<>();
     /** Что строят города игрока в момент замера: id → число городов. */
     final List<List<Map<String, Integer>>> producingSamples = new ArrayList<>();
     /** Ряды города по его клетке: каждый замер — {жители, излишек еды, щиты, торговля} и что строит. */
@@ -93,9 +102,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     private int[] cityOwners = new int[0];
     private String[] cityNames = new String[0];
     private int[] cityProduction = new int[0];
+    /** Гарнизон города на конец прошлого хода: при переходе города он пропадает раньше, чем это видно. */
+    private int[] cityGarrison = new int[0];
     private boolean[][] cityBuildings = new boolean[0][];
     private int[] campTiles = new int[0];
     private final boolean[][] knew;
+    /** Эпоха каждого игрока на прошлом ходу: смена пишется событием {@code era}. */
+    private final int[] eraOf;
     private final boolean[][] war;
     private final boolean[] defeated;
 
@@ -127,6 +140,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         barbarianDefensesHeld = new int[owners][types];
         lastCityTurnOf = new int[players];
         knew = new boolean[players][world.techs().size()];
+        eraOf = new int[players];
+        for (int player = 0; player < players; player++) {
+            eraOf[player] = ResearchRules.era(world, player);
+        }
         war = new boolean[players][players];
         defeated = new boolean[players];
         remember();
@@ -186,7 +203,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     count(owner, Metric.CITIES_TAKEN);
                     count(cityOwners[old], Metric.CITIES_LOST);
                     event("city_taken", "player", label(owner), "from", label(cityOwners[old]), "city",
-                            world.cityName(city));
+                            world.cityName(city), "how", world.cityConquered(city) ? "captured" : "defected",
+                            "population", world.cityPopulation(city), "garrison", cityGarrison[old]);
                 }
                 for (int building = 0; building < world.buildings().size(); building++) {
                     if (world.hasBuilding(city, building) && !cityBuildings[old][building]) {
@@ -220,8 +238,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         for (int player = 0; player < players; player++) {
             for (int tech = 0; tech < knew[player].length; tech++) {
                 if (!knew[player][tech] && world.knows(player, tech)) {
-                    event("tech", "player", label(player), "tech", world.techs().get(tech).id());
+                    event("tech", "player", label(player), "tech", world.techs().get(tech).id(), "era",
+                            world.techs().get(tech).era());
                 }
+            }
+            int era = ResearchRules.era(world, player);
+            if (era != eraOf[player]) {
+                event("era", "player", label(player), "era", era);
+                eraOf[player] = era;
             }
             for (int other = player + 1; other < players; other++) {
                 if (war[player][other] != world.atWar(player, other)) {
@@ -365,12 +389,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         cityOwners = new int[cities];
         cityNames = new String[cities];
         cityProduction = new int[cities];
+        cityGarrison = new int[cities];
         cityBuildings = new boolean[cities][world.buildings().size()];
         for (int city = 0; city < cities; city++) {
             cityTiles[city] = world.cityTile(city);
             cityOwners[city] = world.cityOwner(city);
             cityNames[city] = world.cityName(city);
             cityProduction[city] = production(city);
+            cityGarrison[city] = OccupationRules.garrison(world, city);
             for (int building = 0; building < cityBuildings[city].length; building++) {
                 cityBuildings[city][building] = world.hasBuilding(city, building);
             }
@@ -408,12 +434,20 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             builtNow[player] = built[player].clone();
         }
         int index = sampleTurns.size();
+        int resourceTypes = world.map().resourceTypes().size();
+        int[][] resourceTiles = new int[players][resourceTypes];
+        int[][] resourceCities = new int[players][resourceTypes];
         int[] workArea = new int[CityRules.MAX_WORK_AREA];
+        long[][] danger = new long[players][];
+        for (int player = 0; player < players; player++) {
+            danger[player] = WorkerPlanner.danger(world, player, new Reach(grid));
+        }
         for (int city = 0; city < world.cityCount(); city++) {
             int owner = world.cityOwner(city);
             if (owner >= players) {
                 continue;
             }
+            now[owner][Metric.FLIP_RISK.ordinal()] += OccupationRules.flipRisk(world, city) > 0 ? 1 : 0;
             long mood = MoodRules.mood(world, city);
             int surplus = CityRules.cityFoodSurplus(world, city);
             int shields = CityRules.cityShields(world, city);
@@ -431,14 +465,18 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             now[owner][Metric.ENTERTAINERS.ordinal()] += MoodRules.entertainers(mood);
             int areaCount = CityRules.workArea(world, world.cityTile(city), workArea);
             for (int i = 0; i < areaCount; i++) {
-                now[owner][Metric.WORKED_TILES.ordinal()] += workArea[i] != world.cityTile(city)
-                        && world.tileWorker(workArea[i]) == city ? 1 : 0;
+                boolean worked = workArea[i] != world.cityTile(city) && world.tileWorker(workArea[i]) == city;
+                now[owner][Metric.WORKED_TILES.ordinal()] += worked ? 1 : 0;
+                now[owner][Metric.DANGER_TILES.ordinal()] += worked && Bits.get(danger[owner], workArea[i]) ? 1 : 0;
             }
             now[owner][Metric.RAW_TILES.ordinal()] += WorkerNeed.rawWorked(world, city);
             for (int building = 0; building < world.buildings().size(); building++) {
                 now[owner][Metric.BUILDINGS.ordinal()] += world.hasBuilding(city, building) ? 1 : 0;
             }
             producing.get(owner).merge(productionName(city), 1, Integer::sum);
+            for (int resource = 0; resource < resourceTypes; resource++) {
+                resourceCities[owner][resource] += TradeRules.has(world, city, resource) ? 1 : 0;
+            }
             List<Object[]> series = citySamples.computeIfAbsent(world.cityTile(city), tile -> new ArrayList<>());
             while (series.size() < index) {
                 series.add(null);
@@ -451,6 +489,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             int owner = world.tileOwner(tile);
             if (owner >= 0 && owner < players) {
                 now[owner][Metric.TERRITORY.ordinal()]++;
+                if (world.map().resourceIndex(tile) != WorldMap.NO_TYPE) {
+                    resourceTiles[owner][world.map().resourceIndex(tile)]++;
+                }
             }
             if (world.map().isWater(tile)) {
                 continue;
@@ -465,8 +506,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         for (int player = 0; player < players; player++) {
             now[player][Metric.RAW_PERCENT.ordinal()] = now[player][Metric.RAW_TILES.ordinal()] * 100
                     / Math.max(1, now[player][Metric.WORKED_TILES.ordinal()]);
-            now[player][Metric.WORKERS_WANTED.ordinal()] = WorkerNeed.wanted(world, player,
-                    WorkerPlanner.danger(world, player, new Reach(grid)));
+            now[player][Metric.WORKERS_WANTED.ordinal()] = WorkerNeed.wanted(world, player, danger[player]);
         }
         for (int colony = 0; colony < world.colonyCount(); colony++) {
             if (world.colonyOwner(colony) < players) {
@@ -484,10 +524,42 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             now[owner][Metric.ON_CAMPAIGN.ordinal()] += world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal() ? 1 : 0;
             now[owner][Metric.ON_HUNT.ordinal()] += world.unitOrder(unit) == UnitOrder.HUNT.ordinal() ? 1 : 0;
             byType[owner][type]++;
+            if (kind[type] == Metric.WORKERS && world.unitJob(unit) == 0) {
+                int at = world.cityAt(world.unitTile(unit));
+                now[owner][Metric.WORKERS_IDLE.ordinal()]++;
+                now[owner][Metric.WORKERS_IN_CITY.ordinal()] += at != World.NONE ? 1 : 0;
+            }
+        }
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (!world.dealExists(deal)) {
+                continue;
+            }
+            int resources = 0;
+            for (long item : world.dealItems(deal)) {
+                resources += DealRules.kind(item) == DealRules.Kind.RESOURCE ? 1 : 0;
+            }
+            for (int side : new int[] {world.dealFirst(deal), world.dealSecond(deal)}) {
+                if (side >= 0 && side < players) {
+                    now[side][Metric.DEALS.ordinal()]++;
+                    now[side][Metric.RESOURCE_DEALS.ordinal()] += resources;
+                }
+            }
         }
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int player = 0; player < players; player++) {
             now[player][Metric.GOLD.ordinal()] = world.playerGold(player);
+            now[player][Metric.GOVERNMENT.ordinal()] = world.playerGovernment(player);
+            now[player][Metric.SCIENCE_RATE.ordinal()] = world.playerScienceRate(player);
+            for (int type = 0; type < kind.length; type++) {
+                now[player][Metric.SETTLERS_LOST.ordinal()] += kind[type] == Metric.SETTLERS ? gone[player][type] : 0;
+            }
+            now[player][Metric.SETTLERS_LOST.ordinal()] -= counters[player][Metric.CITIES_FOUNDED.ordinal()];
+            for (int resource = 0; resource < resourceTypes; resource++) {
+                ResourceDef.Kind role = world.map().resourceTypes().get(resource).kind();
+                if (resourceCities[player][resource] > 0 && role != ResourceDef.Kind.BONUS) {
+                    now[player][(role == ResourceDef.Kind.LUXURY ? Metric.LUXURIES : Metric.STRATEGIC).ordinal()]++;
+                }
+            }
             now[player][Metric.INCOME.ordinal()] = ResearchRules.income(world, player);
             now[player][Metric.ERA.ordinal()] = ResearchRules.era(world, player);
             now[player][Metric.SCORE.ordinal()] = VictoryRules.score(world, player);
@@ -526,6 +598,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         globalSamples.add(global);
         typeSamples.add(byType);
         builtSamples.add(builtNow);
+        resourceTileSamples.add(resourceTiles);
+        resourceCitySamples.add(resourceCities);
         producingSamples.add(producing);
     }
 

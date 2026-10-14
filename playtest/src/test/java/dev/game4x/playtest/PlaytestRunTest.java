@@ -22,7 +22,7 @@ class PlaytestRunTest {
     private final BiqRules biq = BiqRules.conquests();
 
     private static PlaytestSpec spec(List<String> civs, List<String> startUnits, List<PlaytestSpec.Criterion> criteria) {
-        return new PlaytestSpec("smoke", new long[] {7}, 60, civs, startUnits, 30, 10, 150, true, false, null, null,
+        return new PlaytestSpec("smoke", new long[] {7}, 60, civs, startUnits, 30, 10, 150, true, false, null, null, null,
                 criteria);
     }
 
@@ -66,7 +66,7 @@ class PlaytestRunTest {
     @Test
     void singlePlayerGameExplainsItsProduction() {
         PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome"), List.of("Settler", "Worker"),
-                40, 10, 0, false, false, null, null, List.of());
+                40, 10, 0, false, false, null, null, null, List.of());
         PlaytestRun run = PlaytestRun.play(spec, 1, biq);
         JsonNode result = run.result();
 

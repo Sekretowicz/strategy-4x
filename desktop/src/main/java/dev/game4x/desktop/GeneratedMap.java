@@ -38,6 +38,8 @@ final class GeneratedMap {
     private final List<ResourceDef> resourceTypes;
     private final Map<String, Integer> resourceIcons;
     private final GameRules rules;
+    /** Правила Civ3, из которых взяты числа; {@code null} — Civ3 нет. */
+    private final BiqFile biq;
     private final List<UnitDef> unitTypes;
     private final Map<String, Integer> unitIcons;
     private final Set<String> rangedUnits;
@@ -61,6 +63,7 @@ final class GeneratedMap {
         Optional<BiqFile> rules = civ3.map(install -> install.root().resolve("Conquests").resolve("conquests.biq"))
                 .filter(Files::isRegularFile)
                 .map(BiqFile::read);
+        this.biq = rules.orElse(null);
         this.terrainTypes = rules.map(Civ3Scenario::terrainTypes).orElseGet(GeneratedMap::stubTerrain);
         // Без Civ3 ресурсов нет: брать их описания пока больше неоткуда.
         this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
@@ -158,6 +161,12 @@ final class GeneratedMap {
      */
     World createWorld(WorldMap map, long seed) {
         int players = map.startCount();
+        // Оптимальное число городов — по размеру этой карты: стандартный размер берёт число из правил Civ3,
+        // любой другой (и карта без Civ3) — оценку по площади.
+        int width = map.grid().width();
+        int height = map.grid().height();
+        GameRules rules = this.rules.withOptimalCities(biq != null
+                ? Civ3Scenario.optimalCities(biq, width, height) : Civ3Scenario.estimateOptimalCities(width, height));
         if (civs.size() < 2) {
             return new World(map, rules, unitTypes, players);
         }

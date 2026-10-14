@@ -83,6 +83,9 @@ public final class Civ3Buildings {
     private static final int CONTINENTAL_MOOD = 0x10;
     private static final int WONDER = 0x4;
     private static final int IS_SMALL_WONDER = 0x8;
+    /** «Trade installation» и «construction installation»: постройки торговых и трудолюбивых цивилизаций. */
+    private static final int TRADE = 0x40;
+    private static final int CONSTRUCTION = 0x200;
     /** Бит поля {@link #SMALL_WONDER}: нужна армия, выигравшая бой. */
     private static final int NEEDS_VICTORIOUS_ARMY = 0x400;
 
@@ -137,6 +140,10 @@ public final class Civ3Buildings {
             tag(tags, improvements, LOCAL_RESOURCES, BuildingDef.TAG_LOCAL_RESOURCES);
             tag(tags, characteristics, COASTAL, BuildingDef.TAG_COASTAL);
             tag(tags, characteristics, CONTINENTAL_MOOD, BuildingDef.TAG_CONTINENTAL);
+            // Группы для скидок цивилизаций; у великого чуда тот же бит — «начинает золотой век этой черте»,
+            // скидки ядро чудесам не даёт (в стандартных правилах «construction» стоит только на чудесах).
+            tag(tags, characteristics, TRADE, BuildingDef.TAG_COMMERCIAL);
+            tag(tags, characteristics, CONSTRUCTION, BuildingDef.TAG_INDUSTRIOUS);
             tag(tags, improvements, LUXURY_TRADE, BuildingDef.TAG_LUXURY_TRADE);
             tag(tags, improvements, WATER_TRADE, BuildingDef.TAG_WATER_TRADE);
             tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
@@ -144,7 +151,8 @@ public final class Civ3Buildings {
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
                     || record.int32(ARMIES) > 0
                     || (record.int32(SMALL_WONDER) & NEEDS_VICTORIOUS_ARMY) != 0;
-            if (!unsupported && record.int32(COST) > 0) {
+            // «Богатство» цены не имеет: оно не достраивается, щиты уходят в казну (CityRules).
+            if (!unsupported && (record.int32(COST) > 0 || (improvements & CAPITALIZATION) != 0)) {
                 tags.add(BuildingDef.TAG_BUILDABLE);
             }
 

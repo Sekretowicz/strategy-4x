@@ -1,10 +1,14 @@
 package dev.game4x.playtest;
 
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Правила плейтеста действительно читаются из {@code biq/conquests.biq}: файл на месте, он тот самый, и числа в
@@ -13,6 +17,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BiqRulesTest {
 
     private final BiqRules biq = BiqRules.conquests();
+
+    /** Карта стандартного размера берёт OCN из своей записи файла, любая другая — оценку по площади. */
+    @Test
+    void optimalCitiesComeFromTheFileOnStandardSizesAndFromTheEstimateOtherwise() {
+        assertThat(biq.optimalCities(60, 60)).isEqualTo(14);
+        assertThat(biq.optimalCities(80, 80)).isEqualTo(17);
+        assertThat(biq.optimalCities(100, 100)).isEqualTo(20);
+        assertThat(biq.optimalCities(130, 130)).isEqualTo(28);
+        assertThat(biq.optimalCities(160, 160)).isEqualTo(36);
+        assertThat(biq.optimalCities(50, 50)).isEqualTo(13);
+        assertThat(biq.optimalCities(140, 100)).isEqualTo(25);
+        assertThat(biq.rules().optimalCities()).isEqualTo(20);
+    }
 
     @Test
     void loadsTheStockRulesFile() {
@@ -52,6 +69,25 @@ class BiqRulesTest {
         assertThat(biq.uniqueUnits(biq.civ("Rome"))).extracting(UnitDef::id).containsExactly("legionary");
         assertThat(biq.uniqueUnits(biq.civ("Greece"))).extracting(UnitDef::id).containsExactly("hoplite");
         assertThat(biq.unit("Legionary").civs()).containsExactly(biq.civ("Rome").id());
+    }
+
+    /** Флаги построек «для черты» и то, что черты меняют числом: скидки и пороги культуры. */
+    @Test
+    void traitsDiscountTheirBuildingsAndWidenBorders() {
+        assertThat(biq.building("Marketplace").tags()).contains(BuildingDef.TAG_COMMERCIAL);
+        assertThat(biq.building("Harbor").tags()).contains(BuildingDef.TAG_COMMERCIAL);
+        assertThat(biq.building("The Pyramids").tags()).contains(BuildingDef.TAG_INDUSTRIOUS);
+        assertThat(biq.building("Factory").tags())
+                .doesNotContain(BuildingDef.TAG_COMMERCIAL, BuildingDef.TAG_INDUSTRIOUS);
+        assertThat(biq.building("Temple").tags()).doesNotContain(BuildingDef.TAG_COMMERCIAL);
+
+        assertThat(biq.civ("Rome").modifiers()).extracting(Modifier::stat, Modifier::percent)
+                .containsExactly(tuple(Stat.BUILDING_COST, -50));
+        assertThat(biq.civ("France").modifiers()).extracting(Modifier::stat).containsExactly(Stat.BUILDING_COST,
+                Stat.BUILDING_COST);
+        assertThat(biq.civ("Mongols").modifiers()).extracting(Modifier::stat, Modifier::percent)
+                .containsExactly(tuple(Stat.BORDER_CULTURE, -20));
+        assertThat(biq.civ("Aztecs").modifiers()).isEmpty();
     }
 
     @Test

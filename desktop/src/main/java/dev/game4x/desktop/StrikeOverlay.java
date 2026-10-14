@@ -51,6 +51,9 @@ final class StrikeOverlay implements Disposable {
     static final int BOMB = 1;
     static final int FORBIDDEN = 2;
     static final int CROSSHAIR = 3;
+    /** Стрелка с книгой: под курсором то, о чём есть статья цивилопедии (самой цивилопедии пока нет). */
+    static final int PEDIA = 4;
+    private static final int PEDIA_X = 430;
 
     /** Какой указатель мыши сейчас стоит: 0 — обычный, 1 — бомба, 2 — запрет. */
     private int shown;
@@ -58,19 +61,23 @@ final class StrikeOverlay implements Disposable {
     private Cursor bomb;
     private Cursor forbidden;
     private Cursor crosshair;
+    private Cursor pedia;
 
     StrikeOverlay(Optional<Civ3Install> civ3) {
         Optional<RgbaImage> image = civ3.flatMap(install -> install.art(SHEET));
         if (image.isPresent() && image.get().width() >= HOVER_X + DIAMOND_WIDTH
                 && image.get().height() >= DIAMOND_Y + DIAMOND_HEIGHT) {
             sheet = Civ3TerrainRenderer.toTexture(image.get());
-            bomb = pointer(image.get(), BOMB_X);
-            forbidden = pointer(image.get(), FORBIDDEN_X);
-            crosshair = pointer(image.get(), CROSSHAIR_X);
+            bomb = pointer(image.get(), BOMB_X, POINTER / 2);
+            forbidden = pointer(image.get(), FORBIDDEN_X, POINTER / 2);
+            crosshair = pointer(image.get(), CROSSHAIR_X, POINTER / 2);
+            // У стрелки острие в левом верхнем углу ячейки.
+            pedia = pointer(image.get(), PEDIA_X, 1);
         }
     }
 
-    private static Cursor pointer(RgbaImage image, int left) {
+    /** @param hot точка указателя от левого верхнего угла ячейки, по обеим осям */
+    private static Cursor pointer(RgbaImage image, int left, int hot) {
         Pixmap pixmap = new Pixmap(POINTER, POINTER, Pixmap.Format.RGBA8888);
         ByteBuffer pixels = pixmap.getPixels();
         for (int y = 0; y < POINTER; y++) {
@@ -81,7 +88,7 @@ final class StrikeOverlay implements Disposable {
         }
         pixels.flip();
         try {
-            return Gdx.graphics.newCursor(pixmap, POINTER / 2, POINTER / 2);
+            return Gdx.graphics.newCursor(pixmap, hot, hot);
         } catch (RuntimeException e) {
             // Без своего указателя останется системный: рамки клеток всё равно видны.
             return null;
@@ -145,7 +152,7 @@ final class StrikeOverlay implements Disposable {
         }
         shown = wanted;
         Cursor cursor = wanted == BOMB ? bomb : wanted == FORBIDDEN ? forbidden : wanted == CROSSHAIR ? crosshair
-                : null;
+                : wanted == PEDIA ? pedia : null;
         if (cursor != null) {
             Gdx.graphics.setCursor(cursor);
         } else {

@@ -6,6 +6,7 @@ import dev.game4x.core.data.BarbarianScale;
 import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.BuildFocus;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
@@ -21,6 +22,9 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.data.VisionParams;
+import dev.game4x.core.effect.Modifier;
+import dev.game4x.core.effect.Stat;
+import dev.game4x.core.effect.TagQuery;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
@@ -218,7 +222,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         }
         List<TerrainDef> terrains = terrainTypes(biq);
         WorldMap map = map(biq, terrains, resourceTypes(biq));
-        return new Civ3Scenario(biq.title(), world(biq, map, gameRules(biq), unitTypes(biq), techs(biq), civs(biq)),
+        // Оптимальное число городов — по размеру карты сценария, а не «обычного» мира.
+        GameRules rules = gameRules(biq);
+        rules = rules.withOptimalCities(optimalCities(biq, map.grid().width(), map.grid().height()));
+        return new Civ3Scenario(biq.title(), world(biq, map, rules, unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
                 Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq), civWords(biq), civPediaKeys(biq),
@@ -525,8 +532,30 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     /** Смещение имени цивилизации в записи RACE зависит от числа её городов и лидеров, см. {@link #raceText}. */
     private static final int RACE_NAME = 128;
-    private static final String[] TRAITS = {CivDef.MILITARISTIC, "commercial", CivDef.EXPANSIONIST, "scientific",
-            "religious", "industrious", "agricultural", "seafaring"};
+    private static final String[] TRAITS = {CivDef.MILITARISTIC, CivDef.COMMERCIAL, CivDef.EXPANSIONIST, "scientific",
+            "religious", CivDef.INDUSTRIOUS, "agricultural", "seafaring"};
+    /**
+     * Что черты меняют числом — наши правила, не оригинала: торговые и трудолюбивые строят «свои» постройки
+     * за полцены, границы экспансионистов раздвигаются на 0,8 обычной культуры (8, 80, 800).
+     */
+    private static final int TRAIT_BUILDING_COST_PERCENT = -50;
+    private static final int EXPANSIONIST_BORDER_PERCENT = -20;
+
+    private static List<Modifier> traitModifiers(Set<String> traits) {
+        List<Modifier> modifiers = new ArrayList<>();
+        if (traits.contains(CivDef.COMMERCIAL)) {
+            modifiers.add(new Modifier(Stat.BUILDING_COST, TagQuery.any(BuildingDef.TAG_COMMERCIAL),
+                    TRAIT_BUILDING_COST_PERCENT));
+        }
+        if (traits.contains(CivDef.INDUSTRIOUS)) {
+            modifiers.add(new Modifier(Stat.BUILDING_COST, TagQuery.any(BuildingDef.TAG_INDUSTRIOUS),
+                    TRAIT_BUILDING_COST_PERCENT));
+        }
+        if (traits.contains(CivDef.EXPANSIONIST)) {
+            modifiers.add(new Modifier(Stat.BORDER_CULTURE, null, EXPANSIONIST_BORDER_PERCENT));
+        }
+        return modifiers;
+    }
 
     /** Где в записи RACE начинается блок строк: после списков названий городов и имён лидеров. */
     private static int raceText(BiqFile.Record race) {
@@ -572,7 +601,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             // «Build never» и «build often» — два набора флагов подряд, биты в порядке BuildFocus.
             result.add(new CivDef(ids[i], race.string(text + 128, 40).trim(), race.string(text + 88, 40).trim(),
                     race.string(text, 32).trim(), traits, cities, startTechs, buildFocus(race.int32(numbers + 64)),
-                    buildFocus(race.int32(numbers + 60))));
+                    buildFocus(race.int32(numbers + 60)), traitModifiers(traits)));
         }
         return result;
     }
@@ -813,33 +842,29 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     }
 
     /**
-     * Оптимальное число городов (OCN) для мира такого размера: из записи размеров мира (WSIZ), ближайшей по
-     * площади; нулевой размер — «обычный» мир, как цена технологий. Ноль — в файле размеров нет.
+     * Оптимальное число городов (OCN) для мира такого размера: карта размера, записанного в файле (WSIZ), берёт
+     * число своей записи, любая другая — оценку {@link #estimateOptimalCities}. Нулевой размер — «обычный» мир,
+     * как цена технологий (ноль — в файле размеров нет).
      */
     public static int optimalCities(BiqFile biq, int width, int height) {
         List<BiqFile.Record> sizes = biq.section("WSIZ");
         if (width <= 0 || height <= 0) {
             return sizes.size() > STANDARD_WORLD_SIZE ? Math.max(0, sizes.get(STANDARD_WORLD_SIZE).int32(0)) : 0;
         }
-        int best = 0;
-        long bestGap = Long.MAX_VALUE;
         for (BiqFile.Record size : sizes) {
             // Высота и ширина мира — в конце записи, после названия.
-            long gap = Math.abs((long) size.int32(76) * size.int32(64) - (long) width * height);
-            if (gap < bestGap) {
-                bestGap = gap;
-                best = Math.max(0, size.int32(0));
+            if (size.int32(76) == width && size.int32(64) == height) {
+                return Math.max(0, size.int32(0));
             }
         }
-        return best;
+        return estimateOptimalCities(width, height);
     }
 
     /**
      * Оценка оптимального числа городов (OCN) для мира нестандартного размера. Эвристика, а не механика
      * оригинала: прямая по площади {@code ширина * высота}, подобранная так, чтобы пять размеров стандартных
      * правил совпали точно — 60x60 → 14, 80x80 → 17, 100x100 → 20, 130x130 → 28, 160x160 → 36. Запас подбора мал
-     * (100x100 даёт 20,98, 130x130 — 28,02), поэтому числа не округлять. Пока нигде не используется:
-     * {@link #optimalCities} берёт число ближайшей записи WSIZ.
+     * (100x100 даёт 20,98, 130x130 — 28,02), поэтому числа не округлять.
      */
     public static int estimateOptimalCities(int width, int height) {
         return (int) (((long) width * height + 10560) / 980);

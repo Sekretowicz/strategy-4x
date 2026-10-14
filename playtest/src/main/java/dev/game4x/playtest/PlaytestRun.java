@@ -135,8 +135,14 @@ public final class PlaytestRun {
             boolean won = world.winner() != World.NONE;
             boolean settled = spec.untilSettled() != null && recorder.lastCityTurn > 0
                     && played - recorder.lastCityTurn >= spec.untilSettled() && !recorder.settlersLeft();
-            if (played % spec.every() == 0 || won || settled || played == spec.turns()) {
+            boolean claimed = spec.untilClaimed() != null
+                    && (long) (recorder.land - recorder.freeLand()) * 100 >= (long) spec.untilClaimed() * recorder.land;
+            if (played % spec.every() == 0 || won || settled || claimed || played == spec.turns()) {
                 recorder.sample();
+            }
+            if (claimed && !won) {
+                end = "claimed";
+                break;
             }
             if (settled && !won) {
                 end = "settled";
@@ -162,6 +168,7 @@ public final class PlaytestRun {
         totals(recorder);
         cities(world, recorder);
         leftovers();
+        science();
         result.set("events", JSON.valueToTree(recorder.events));
         criteria(recorder);
         result.put("passed", passed);
@@ -188,11 +195,12 @@ public final class PlaytestRun {
         if (spec.peace()) {
             overrides.put("diplomacy", "locked peace between all players");
         }
-        // Оптимальное число городов — из записи размеров мира файла, ближайшей к карте спеки, а не «обычной».
+        // Оптимальное число городов — по размеру карты спеки, а не «обычного» мира: размер, записанный в файле,
+        // берёт число своей записи, любой другой — оценку по площади.
         int optimal = biq.optimalCities(spec.size(), spec.size());
         if (optimal != rules.optimalCities()) {
             rules = rules.withOptimalCities(optimal);
-            overrides.put("optimalCities", optimal + " (world size record nearest to the map)");
+            overrides.put("optimalCities", optimal + " (world size of the map: file record or area estimate)");
         }
         return rules;
     }
@@ -326,6 +334,28 @@ public final class PlaytestRun {
                 }
             }
         }
+        ObjectNode resources = result.putObject("resources");
+        for (int player = 0; player < recorder.players; player++) {
+            ObjectNode node = resources.putObject(recorder.label(player));
+            for (int resource = 0; resource < recorder.world.map().resourceTypes().size(); resource++) {
+                boolean seen = false;
+                for (int sample = 0; sample < count; sample++) {
+                    seen |= recorder.resourceTileSamples.get(sample)[player][resource] > 0
+                            || recorder.resourceCitySamples.get(sample)[player][resource] > 0;
+                }
+                if (!seen) {
+                    continue;
+                }
+                ObjectNode entry = node.putObject(recorder.world.map().resourceTypes().get(resource).id());
+                entry.put("kind", recorder.world.map().resourceTypes().get(resource).kind().name().toLowerCase(java.util.Locale.ROOT));
+                ArrayNode tiles = entry.putArray("tiles");
+                ArrayNode cities = entry.putArray("cities");
+                for (int sample = 0; sample < count; sample++) {
+                    tiles.add(recorder.resourceTileSamples.get(sample)[player][resource]);
+                    cities.add(recorder.resourceCitySamples.get(sample)[player][resource]);
+                }
+            }
+        }
         ObjectNode builtByType = result.putObject("unitsBuiltByType");
         ObjectNode producing = result.putObject("producing");
         for (int player = 0; player < recorder.players; player++) {
@@ -435,6 +465,41 @@ public final class PlaytestRun {
         }
         node.put("landTiles", recorder.land);
         node.put("freeLandAtEnd", recorder.freeLand());
+    }
+
+    /**
+     * Наука по игрокам: все технологии по порядку изучения с ходом и эпохой, ход перехода в каждую эпоху и
+     * сколько ходов ушло на каждую технологию — из событий {@code tech} и {@code era} журнала.
+     */
+    private void science() {
+        ObjectNode science = result.putObject("science");
+        for (int player = 0; player < recorder.players; player++) {
+            String label = recorder.label(player);
+            ObjectNode node = science.putObject(label);
+            ObjectNode eras = JSON.createObjectNode();
+            ArrayNode techs = JSON.createArrayNode();
+            int previous = 0;
+            for (java.util.Map<String, Object> event : recorder.events) {
+                if (!label.equals(event.get("player"))) {
+                    continue;
+                }
+                int turn = (Integer) event.get("turn");
+                if ("era".equals(event.get("type"))) {
+                    eras.put(String.valueOf(event.get("era")), turn);
+                } else if ("tech".equals(event.get("type"))) {
+                    ObjectNode tech = techs.addObject();
+                    tech.put("turn", turn);
+                    tech.put("tech", (String) event.get("tech"));
+                    tech.put("era", (Integer) event.get("era"));
+                    tech.put("turns", turn - previous);
+                    previous = turn;
+                }
+            }
+            node.put("learned", techs.size());
+            node.put("era", dev.game4x.core.rules.ResearchRules.era(world, player));
+            node.set("eraOnTurn", eras);
+            node.set("techs", techs);
+        }
     }
 
     /** Что осталось к концу: лагеря варваров, поселенцы без города, руины. */

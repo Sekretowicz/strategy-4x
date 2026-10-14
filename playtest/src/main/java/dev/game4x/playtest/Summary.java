@@ -13,7 +13,7 @@ final class Summary {
 
     /** Метрики таблицы: по строке на игрока и метрику, по столбцу на контрольный ход. */
     private static final Metric[] TABLE = {Metric.CITIES, Metric.CITIZENS, Metric.WORKERS, Metric.RAW_PERCENT,
-            Metric.UNITS, Metric.TECHS, Metric.GOLD,
+            Metric.UNITS, Metric.LUXURIES, Metric.STRATEGIC, Metric.TECHS, Metric.GOLD,
             Metric.UNITS_BUILT, Metric.UNITS_GONE, Metric.BARBARIAN_BATTLES, Metric.BARBARIAN_BATTLES_WON,
             Metric.PLAYER_BATTLES, Metric.PLAYER_BATTLES_WON, Metric.CITIES_TAKEN, Metric.CITIES_LOST};
     private static final int COLUMNS = 8;
@@ -73,6 +73,10 @@ final class Summary {
                 milestones.get("freeLandAtEnd").asInt(), milestones.get("landTiles").asInt()));
         out.append(String.format("left: %d camps, %d settlers, %d ruins%n", result.get("campsLeft").size(),
                 result.get("settlersLeft").size(), result.get("ruins").size()));
+        result.get("science").fields().forEachRemaining(player -> out.append(String.format(
+                "science %s: %d techs learned, era %d, eras on turn %s%n", player.getKey(),
+                player.getValue().get("learned").asInt(), player.getValue().get("era").asInt(),
+                player.getValue().get("eraOnTurn"))));
         JsonNode turns = result.get("sampleTurns");
         int[] columns = columns(turns.size());
         out.append(String.format("%n%-32s", "turn"));

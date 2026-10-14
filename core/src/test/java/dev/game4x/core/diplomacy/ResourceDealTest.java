@@ -35,6 +35,11 @@ class ResourceDealTest {
         assertThat(TradeRules.linked(world, 0, 1)).isTrue();
         assertThat(TradeRules.linked(world, 1, 0)).isTrue();
         assertThat(TradeRules.linked(world, 0, 2)).isFalse();
+        // Столица связана сама с собой; это же видно в снимке.
+        assertThat(TradeRules.connected(world, capital(world, 0))).isTrue();
+        assertThat(dev.game4x.core.view.MapSnapshot.of(world).cityConnected(capital(world, 0))).isTrue();
+        assertThat(dev.game4x.core.view.MapSnapshot.of(world).cityContinent(capital(world, 0)))
+                .isEqualTo(world.continentOf(world.cityTile(capital(world, 0))));
 
         // Город третьего игрока на дороге: через его землю путь не идёт.
         CityRules.place(world, 2, fixture.at(20, 10), 1, "Toll", false);

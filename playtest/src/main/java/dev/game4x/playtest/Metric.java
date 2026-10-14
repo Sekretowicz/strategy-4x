@@ -37,6 +37,27 @@ public enum Metric {
     RAW_TILES,
     RAW_PERCENT,
     WORKERS_WANTED,
+    /** Рабочих без работы в момент замера ({@code World.unitJob} пуст); из них стоящих в своём городе. */
+    WORKERS_IDLE,
+    WORKERS_IN_CITY,
+    /** Клеток с жителями, закрытых для рабочих опасностью ({@code WorkerPlanner.danger}). */
+    DANGER_TILES,
+    /** Городов с ненулевым шансом перехода к другой державе ({@code OccupationRules.flipRisk}). */
+    FLIP_RISK,
+    /** Действующих сделок игрока и пунктов «ресурс» в них. */
+    DEALS,
+    RESOURCE_DEALS,
+    /** Номер формы правления и доля науки в процентах. */
+    GOVERNMENT,
+    SCIENCE_RATE,
+    /** Поселенцев пропало сверх основанных городов (погибли, взяты, влились в город). */
+    SETTLERS_LOST,
+    /**
+     * Видов роскоши и стратегических ресурсов, дошедших по торговой сети хотя бы до одного города
+     * ({@code TradeRules.has}); какие именно и сколько клеток с ними в границах — раздел {@code resources}.
+     */
+    LUXURIES,
+    STRATEGIC,
     GOLD,
     /** Прирост казны за ход. */
     INCOME,

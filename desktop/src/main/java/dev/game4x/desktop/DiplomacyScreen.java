@@ -152,6 +152,10 @@ final class DiplomacyScreen implements Disposable {
     private final int[] scroll = new int[2];
     /** Рабочее место под строки списка: раздел — {@code -1 - номер}, пункт — номер в {@link #offers}. */
     private final int[] rows = new int[256];
+    /** Строки действующих сделок на столе: номер сделки, пункт и сторона (0 — собеседник, 1 — игрок). */
+    private final int[] activeDeal = new int[16];
+    private final long[] activeItem = new long[16];
+    private final int[] activeSide = new int[16];
     private final int[] says = new int[5];
     private final String[] lines = new String[5];
     private float originX;
@@ -287,6 +291,13 @@ final class DiplomacyScreen implements Disposable {
     void openTable() {
         if (mode != CLOSED) {
             say(world.atWar(me, other) ? SAY_PEACE : SAY_DEAL);
+        }
+    }
+
+    /** Со стола торга — к действующим сделкам пары, как щелчок по «Active»: для проверки по кадру. */
+    void showActive() {
+        if (mode == TABLE) {
+            mode = ACTIVE;
         }
     }
 
@@ -701,6 +712,13 @@ final class DiplomacyScreen implements Disposable {
             }
             return;
         }
+        if (mode == ACTIVE) {
+            int row = activeRowAt(fx, fy);
+            if (row >= 0 && DealRules.turnsLeft(world, activeDeal[row]) == 0) {
+                renegotiate(activeDeal[row]);
+            }
+            return;
+        }
         if (mode != TABLE) {
             return;
         }
@@ -800,30 +818,34 @@ final class DiplomacyScreen implements Disposable {
                 : overBar && fx >= NEW_X - 8 && fx < NEW_X + 44 ? INK : Color.BLACK);
         text(font, batch, "Active", ACTIVE_X, BAR_Y, 50, Align.left, mode == ACTIVE ? HOVER_INK
                 : overBar && fx >= ACTIVE_X - 8 && fx < ACTIVE_X + 56 ? INK : Color.BLACK);
-        // Что игрок получает — слева, что отдаёт — справа: подписи стоят всегда.
-        text(font, batch, "We Want", DEAL_X + 6, DEAL_Y + 5, DEAL_W / 2f - 12, Align.left, HOVER_INK);
-        text(font, batch, "We Offer", DEAL_X + DEAL_W / 2f + 6, DEAL_Y + 5, DEAL_W / 2f - 12, Align.right, HOVER_INK);
-        if (mode == ACTIVE) {
-            drawActive(batch);
-            return;
-        }
-        text(font, batch, "Clear Table", CLEAR_X, BAR_Y, 90, Align.left,
-                overBar && fx >= CLEAR_X - 8 && fx < CLEAR_X + 84 ? INK : Color.BLACK);
+        // Что игрок получает — слева, что отдаёт — справа: подписи стоят всегда; у действующих сделок они другие.
+        boolean active = mode == ACTIVE;
+        text(font, batch, active ? leaderName() + " Gives" : "We Want", DEAL_X + 6, DEAL_Y + 5, DEAL_W / 2f - 12,
+                Align.left, HOVER_INK);
+        text(font, batch, active ? "We Give" : "We Offer", DEAL_X + DEAL_W / 2f + 6, DEAL_Y + 5, DEAL_W / 2f - 12,
+                Align.right, HOVER_INK);
         boolean lasting = false;
         for (long item : deal) {
             lasting |= DealRules.kind(item).lasting();
         }
-        if (lasting) {
+        if (active) {
+            drawActive(batch, fx, fy);
+        } else {
+            text(font, batch, "Clear Table", CLEAR_X, BAR_Y, 90, Align.left,
+                    overBar && fx >= CLEAR_X - 8 && fx < CLEAR_X + 84 ? INK : Color.BLACK);
+        }
+        if (lasting && !active) {
             text(font, batch, "This deal may be canceled peacefully after " + world.rules().diplomacy().dealTurns()
                     + " turns.", TALK_X, DEAL_Y + DEAL_H + 22, TALK_W, Align.center, NOTE_INK);
         }
         for (int side = 0; side < 2; side++) {
-            int hover = popups.isOpen() ? -1 : listRowAt(side, fx, fy);
+            // При действующих сделках списки сторон серые: класть на стол нечего.
+            int hover = active || popups.isOpen() ? -1 : listRowAt(side, fx, fy);
             int count = listRows(side);
             for (int shown = 0; shown < SIDE_ROWS && shown + scroll[side] < count; shown++) {
                 int row = shown + scroll[side];
                 float y = SIDE_Y + shown * LINE;
-                Color ink = row == hover ? HOVER_INK : Color.BLACK;
+                Color ink = active ? FAINT_INK : row == hover ? HOVER_INK : Color.BLACK;
                 if (rows[row] < 0) {
                     int section = -1 - rows[row];
                     String heading = listed("HEADINGS", SECTIONS.length, section, SECTIONS[section]);
@@ -857,6 +879,9 @@ final class DiplomacyScreen implements Disposable {
                         ARROW_W * scale, ARROW_H * scale));
             }
         }
+        if (active) {
+            return;
+        }
         int hover = popups.isOpen() ? -1 : dealItemAt(fx, fy);
         int[] row = new int[2];
         for (int i = 0; i < deal.size(); i++) {
@@ -867,27 +892,96 @@ final class DiplomacyScreen implements Disposable {
         }
     }
 
-    /** Действующие сделки пары: слева то, что даёт собеседник, справа — игрок; в скобках — сколько ходов обязательна. */
-    private void drawActive(SpriteBatch batch) {
-        int[] row = new int[2];
+    /**
+     * Строки действующих сделок пары в {@link #activeDeal}, {@link #activeItem}, {@link #activeSide}: слева то,
+     * что даёт собеседник, справа — игрок; обоюдное соглашение стоит с обеих сторон.
+     *
+     * @return сколько строк
+     */
+    private int activeRows() {
+        int count = 0;
+        int[] used = new int[2];
+        int fits = (DEAL_H - 5) / DEAL_ROW - 1;
         for (int number = 0; number < world.dealSlots(); number++) {
             if (!world.dealExists(number) || !DealRules.party(world, number, me)
                     || !DealRules.party(world, number, other)) {
                 continue;
             }
-            int left = DealRules.turnsLeft(world, number);
             for (long item : world.dealItems(number)) {
-                int side = DealRules.giver(item) == me ? 1 : 0;
-                if ((row[side] + 2) * DEAL_ROW < DEAL_H) {
-                    text(font, batch, tableLabel(item) + (left > 0 ? " (" + left + ")" : ""),
-                            DEAL_X + 6 + side * DEAL_W / 2f, DEAL_Y + 5 + ++row[side] * DEAL_ROW, DEAL_W / 2f - 12,
-                            side == 0 ? Align.left : Align.right, Color.BLACK);
+                for (int side = 0; side < 2; side++) {
+                    if ((DealRules.kind(item).mutual() || DealRules.giver(item) == giverOf(side)) && used[side] < fits
+                            && count < activeDeal.length) {
+                        used[side]++;
+                        activeDeal[count] = number;
+                        activeItem[count] = item;
+                        activeSide[count++] = side;
+                    }
                 }
             }
         }
-        if (row[0] + row[1] == 0) {
-            text(font, batch, "No active deals.", DEAL_X, DEAL_Y + 48, DEAL_W, Align.center, FAINT_INK);
+        return count;
+    }
+
+    /** Строка действующих сделок под точкой фона (номер в {@link #activeDeal}) или -1. */
+    private int activeRowAt(float fx, float fy) {
+        int row = (int) Math.floor((fy - DEAL_Y - 5) / DEAL_ROW) - 1;
+        if (row < 0 || fx < DEAL_X || fx >= DEAL_X + DEAL_W) {
+            return -1;
         }
+        int side = fx < DEAL_X + DEAL_W / 2f ? 0 : 1;
+        int count = activeRows();
+        for (int i = 0; i < count; i++) {
+            if (activeSide[i] == side && row-- == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Действующие сделки пары. Пока сделка обязательна, перед пунктом в скобках — сколько ходов осталось, и
+     * он серый; отслужившую срок можно щёлкнуть — отменить и перезаключить.
+     */
+    private void drawActive(SpriteBatch batch, float fx, float fy) {
+        int count = activeRows();
+        int hover = popups.isOpen() ? -1 : activeRowAt(fx, fy);
+        int[] row = new int[2];
+        for (int i = 0; i < count; i++) {
+            int left = DealRules.turnsLeft(world, activeDeal[i]);
+            int side = activeSide[i];
+            text(font, batch, (left > 0 ? "(" + left + ") " : "") + tableLabel(activeItem[i]),
+                    DEAL_X + 6 + side * DEAL_W / 2f, DEAL_Y + 5 + ++row[side] * DEAL_ROW, DEAL_W / 2f - 12,
+                    side == 0 ? Align.left : Align.right, left > 0 ? FAINT_INK : i == hover ? HOVER_INK : Color.BLACK);
+        }
+    }
+
+    /**
+     * Игрок перезаключает отслужившую срок сделку: после подтверждения она отменяется (мирно), а её пункты,
+     * которые ещё можно предложить, ложатся на стол новой.
+     */
+    private void renegotiate(int number) {
+        popups.show(Popup.text("Shall we end this agreement with " + playerName(other) + " and renegotiate it?")
+                .advisor(Popup.FOREIGN, Popup.HAPPY).cancellable(), (closed, ok) -> {
+            if (!ok || mode != ACTIVE || !world.dealExists(number)) {
+                return;
+            }
+            long[] items = world.dealItems(number).clone();
+            if (DealRules.cancel(world, number, me) != DealRules.Cancel.OK) {
+                return;
+            }
+            changed.run();
+            mode = TABLE;
+            deal.clear();
+            refreshOffers();
+            for (long item : items) {
+                int giver = DealRules.giver(item);
+                if (!onTable(item) && DealRules.canOffer(world, giver, giver == me ? other : me, item)
+                        == DealRules.Offer.OK) {
+                    deal.add(item);
+                }
+            }
+            reply = speak("AICOUNTERRESPONSE", "Do you have a better idea?");
+        });
     }
 
     private void text(BitmapFont with, SpriteBatch batch, String value, float x, float yFromTop, float width, int align,

@@ -31,6 +31,8 @@ public final class BuildingRules {
         ALREADY_BUILT,
         /** Чудо уже построено: великое — кем-то в мире, малое — этим игроком. */
         WONDER_BUILT,
+        /** Это чудо (великое или малое) уже строит другой город того же владельца: держава строит его в одном. */
+        WONDER_IN_PROGRESS,
         /** Владелец города не знает нужной технологии. */
         NO_TECH,
         /** Владелец знает технологию, после которой постройку уже не начинают. */
@@ -61,7 +63,8 @@ public final class BuildingRules {
             return Construct.UNKNOWN_BUILDING;
         }
         BuildingDef def = world.buildings().get(building);
-        if (def.cost() <= 0 || !def.tags().contains(BuildingDef.TAG_BUILDABLE)) {
+        // У «богатства» цены нет: оно не достраивается, а переводит щиты в казну.
+        if (def.cost() <= 0 && shieldsPerGold(world, building) == 0 || !def.tags().contains(BuildingDef.TAG_BUILDABLE)) {
             return Construct.NOT_BUILDABLE;
         }
         if (world.hasBuilding(city, building)) {
@@ -73,6 +76,12 @@ public final class BuildingRules {
                 if (world.hasBuilding(other, building)
                         && (def.kind() == BuildingDef.Kind.WONDER || world.cityOwner(other) == owner)) {
                     return Construct.WONDER_BUILT;
+                }
+            }
+            // Чудо держава строит в одном городе: второй город за то же чудо не берётся (отличие от Civ3).
+            for (int other = 0; other < world.cityCount(); other++) {
+                if (other != city && world.cityOwner(other) == owner && world.cityConstruction(other) == building) {
+                    return Construct.WONDER_IN_PROGRESS;
                 }
             }
         }
@@ -114,6 +123,14 @@ public final class BuildingRules {
             }
         }
         return Construct.OK;
+    }
+
+    /**
+     * Сколько щитов постройка стоит городу: цена из определения со скидками цивилизации владельца
+     * ({@link Stat#BUILDING_COST}).
+     */
+    public static int cost(World world, int city, int building) {
+        return world.buildingCost(world.cityOwner(city), building);
     }
 
     static boolean atWater(World world, int tile) {

@@ -109,7 +109,6 @@ class DiplomacyTest {
         World world = twoCities();
         int city = world.cityAt(fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
-        world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 1, fixture.at(40, 40));
         // Лучники соседа у самого города: в мире их атака считается вполовину, на войне — целиком.
         for (int i = 0; i < 6; i++) {
