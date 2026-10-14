@@ -46,7 +46,7 @@ desktop ──► core ◄── civ3-import ◄── playtest
 (`docs/ARCHITECTURE.md`): клиент не читает `core.world` напрямую; игровое знание считает `core`, знание
 о картинке — клиент. Приказов как объектов нет; все игроки ходят одновременно.
 
-Обвязка `.claude/`: скилл `/playtest`, субагент `playtester`, правила по путям, хук `no_invented_data.py`.
+Обвязка `.claude/`: скиллы `/playtest` и `/render-check` (проверка `desktop` по кадру), субагент `playtester`, правила по путям, хук `no_invented_data.py`.
 Удалённый репозиторий — приватный `github.com/Sekretowicz/strategy-4x`; из файлов игры там только
 `biq/conquests.biq`, сценариев с картами нет — проверка на них только на машине пользователя.
 
