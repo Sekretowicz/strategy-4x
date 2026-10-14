@@ -9,7 +9,7 @@ paths:
 Общее о правилах — `core/src/main/java/dev/game4x/core/rules/CLAUDE.md`.
 
 Туман войны по Civ3 (`GameRules.vision`, `VisionParams`; `NONE` — тумана нет, все видят всё; правила оригинала —
-`REFERENCE_CIV3_MECHANICS.md`, «Обзор и туман войны», решения — `DESIGN.md`, «Обзор и туман войны»): ведёт сам
+`REFERENCE_CIV3_MECHANICS.md`, «Обзор и туман войны», решения — `docs/design/vision.md`): ведёт сам
 `World` — смотрящие (юнит, город, каждая клетка территории игрока) видят на `radius` шагов, город — на
 `cityRadius`, с возвышенности (`heights` по id рельефа, у клетки — наибольшая из трёх осей) ещё кольцо, если между
 ними есть клетка ниже смотрящего, юнит с меткой `UnitDef.TAG_RADAR` — на `radarRadius` сквозь рельеф. Видимость —

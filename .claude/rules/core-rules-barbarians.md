@@ -34,4 +34,4 @@ paths:
 иначе плывут в случайную сторону. Предел числа варваров — `BarbarianRules.maxUnits`/`room`
 (`BarbarianParams.unitsPerPlayer`, `landTilesPerUnit`: на игрока и на клетки суши; на пределе лагеря не копят, не
 восстают, не спускают корабли, новых лагерей нет; счёт юнитов по владельцу — `World.unitCountOf`, суша — `landTiles`).
-ИИ игроков против варваров — `core.ai.BarbarianHunt` (см. ниже). Решения и их причины — `DESIGN.md`, «Варвары».
+ИИ игроков против варваров — `core.ai.BarbarianHunt` (см. ниже). Решения и их причины — `docs/design/barbarians.md`.

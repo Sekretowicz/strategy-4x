@@ -20,7 +20,7 @@
 длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются), `find`, `turnsLeft`,
 `canCancel`/`cancel` (до срока — срыв, `World.brokeDeal`), `endTurn` (в `UnitRules.endTurn`: золото за ход, обрыв
 без платы, пути или источника). Ресурс по сделке — источник в сети столицы получателя (`TradeRules.linked`,
-`exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`). Решения и отличия — `DESIGN.md`,
+`exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`). Решения и отличия — `docs/design/open-questions.md`,
 «Дипломатия, ядро». `core.ai.DealAi` — заглушка ИИ на столе торга: `worth`, `judge` (`Verdict` из пяти ступеней),
 `counter`, `bid`, `negotiate` (из `AiPlayer.playTurn`: мир и обмен роскошью только с компьютерными игроками —
 `World.playerHuman`, прототип отмечает так активного игрока). В снимке — `hasContact`, `atWar`, `hasEmbassy`,

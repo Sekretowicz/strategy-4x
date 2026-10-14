@@ -17,4 +17,4 @@ paths:
 `disorder` — недовольных больше, чем счастливых: `cityShields`, `cityCommerce`, наука и налоги города — ноль,
 еда не копится. `World.continentOf` — материк клетки. В снимке — `cityHappy/Content/Unhappy/Entertainers`,
 `cityDisorder`, `cityCelebrating`, `cityHasResource`, `cityCrowded`/`cityResentful` (причины недовольства),
-`cityGovernor`, колонии. Решения и отличия от оригинала — `DESIGN.md`, «Города».
+`cityGovernor`, колонии. Решения и отличия от оригинала — `docs/design/cities-mood.md`.

@@ -18,4 +18,4 @@ paths:
 городов); король — `UnitDef.TAG_KING`, счёт королей ведёт `World`; коалиция — `allied` (зафиксированный мир при
 `VictoryParams.coalition`), `points`, `score`, `won`. В снимке — `victory`, `victoryLocation*`, `playerPoints`,
 `playerScore`, `playerDefeated`, `playerInGame`, `playerWon`, `win`, `winner`, `turnsLeft`. Цены очков за юнита,
-город, технологию и чудо — догадка, не оригинал; решения — `DESIGN.md`, «Победа и режимы партии». ИИ о победе не знает.
+город, технологию и чудо — догадка, не оригинал; решения — `docs/design/victory.md`. ИИ о победе не знает.
