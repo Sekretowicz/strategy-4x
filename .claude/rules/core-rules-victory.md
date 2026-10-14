@@ -1,0 +1,21 @@
+---
+paths:
+  - "core/src/main/java/dev/game4x/core/rules/VictoryRules.java"
+  - "core/src/test/java/dev/game4x/core/rules/VictoryRulesTest.java"
+  - "core/src/test/java/dev/game4x/core/rules/VictoryFixture.java"
+---
+
+# core.rules: победа и выбывание
+
+Общее о правилах — `core/src/main/java/dev/game4x/core/rules/CLAUDE.md`.
+
+`core.rules.VictoryRules` — победа и выбывание (`GameRules.victory`, `VictoryParams`: режимы `Mode`, предел ходов,
+пределы и цены очков; `NONE` — победы нет): `endTurn` (последним в `UnitRules.endTurn`) начисляет очки за точки
+победы (`World.victoryLocations`, `holder`), ведёт счёт, стирает выбывших (`defeat`: юниты и колонии пропадают,
+города сносятся — `CityRules.raze`, `World.removeCity`, после него номера городов непостоянны) и ищет победителя
+(`World.winner`, `Win`: господство, завоевание, культура, очки, время); события сообщают правила сами —
+`unitDefeated`, `cityTaken`, `techLearned`, `wonderBuilt` (всегда последним действием: выбывание меняет номера
+городов); король — `UnitDef.TAG_KING`, счёт королей ведёт `World`; коалиция — `allied` (зафиксированный мир при
+`VictoryParams.coalition`), `points`, `score`, `won`. В снимке — `victory`, `victoryLocation*`, `playerPoints`,
+`playerScore`, `playerDefeated`, `playerInGame`, `playerWon`, `win`, `winner`, `turnsLeft`. Цены очков за юнита,
+город, технологию и чудо — догадка, не оригинал; решения — `DESIGN.md`, «Победа и режимы партии». ИИ о победе не знает.

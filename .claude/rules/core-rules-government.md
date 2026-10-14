@@ -1,0 +1,22 @@
+---
+paths:
+  - "core/src/main/java/dev/game4x/core/rules/GovernmentRules.java"
+  - "core/src/test/java/dev/game4x/core/rules/GovernmentAndTradeTest.java"
+---
+
+# core.rules: наместник, ускорение, формы правления
+
+Общее о правилах — `core/src/main/java/dev/game4x/core/rules/CLAUDE.md`.
+
+Наместник — биты `CityGovernor` на город (`World.cityGovernor`, образец новых городов —
+`playerGovernor`, по умолчанию `MOODS`): `CityRules.keepOrder` усмиряет город и возвращает жителей на
+клетки (зовётся из `assignWorkers`, после роста и в `endTurn`), поручения «налегать» меняют веса
+расстановки, `AiPlayer.govern` ведёт производство городов с `PRODUCTION`. Поэтому тест, которому нужны
+беспорядки, снимает поручение (`world.setPlayerGovernor(player, 0)` до основания города).
+Ускорение — `CityRules.canHurry` (причина отказа), `hurryCitizens`/`hurryGold`, `hurry`: способ — от формы
+правления (`GovernmentRules.hurry`): жители за щиты (`MoodParams.hurryShields`), память о них —
+`World.cityResentment` в ходах, `MoodRules.resentful`; или золото (`MoodParams.hurryGold` за щит, вдвое с
+пустым ящиком). `core.rules.GovernmentRules` — формы правления (`GovernmentDef` в `GameRules.governments`,
+у игрока — `World.playerGovernment`, без них действуют числа `MoodParams`): `revolt` уводит в переходную форму
+(анархию) на `GameRules.anarchyTurns` ходов, после неё `adopt` принимает выбранную; от формы зависят только
+способ ускорения и предел военной полиции (`militaryPolice`).

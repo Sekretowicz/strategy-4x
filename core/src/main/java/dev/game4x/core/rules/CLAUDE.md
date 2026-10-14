@@ -3,6 +3,23 @@
 Правила игры: только эти функции меняют `World`. Здесь же — что из состояния партии хранит `World` для каждой
 механики. Общие правила — в корневом `CLAUDE.md`, устройство карты и сетки — в `core/CLAUDE.md`.
 
+Подробности по механикам — в правилах `.claude/rules/core-rules-*.md`: каждое подгружается само, когда читаешь
+класс механики или его тест; берясь за механику из теста или из другого пакета, прочитай нужное правило сам.
+- `MoodRules` — настроение жителей, роскошь, беспорядки и праздник — `.claude/rules/core-rules-mood.md`
+- `OccupationRules` — захват: сопротивление, ассимиляция, переход города; черты цивилизаций (`CivDef.modifiers`); грабёж — `.claude/rules/core-rules-occupation.md`
+- `AirRules` — авиация: базы, аэродромы, авианосцы, задания, перехват, ПВО — `.claude/rules/core-rules-air.md`
+- `BombardRules` — обстрел и ракеты; руины разрушенных городов — `.claude/rules/core-rules-bombard.md`
+- `TradeRules` — торговая сеть по дорогам, воде и воздуху; колонии — `.claude/rules/core-rules-trade.md`
+- наместник (`CityGovernor`, `keepOrder`), ускорение (`hurry`), `GovernmentRules` — формы правления и анархия — `.claude/rules/core-rules-government.md`
+- `TransportRules` — корабли с грузом, посадка, высадка — `.claude/rules/core-rules-transport.md`
+- `WorkRules` — работы (`Job`), поля улучшений клетки, железная дорога — `.claude/rules/core-rules-work.md`
+- `VictoryRules` — режимы победы, очки, выбывание — `.claude/rules/core-rules-victory.md`
+- `VisionRules` — обзор, разведанное, память игрока о скрытых клетках — `.claude/rules/core-rules-vision.md`
+- `BarbarianRules`, `BarbarianAi` — лагеря, набеги, корабли, шкала агрессивности — `.claude/rules/core-rules-barbarians.md`
+- Дипломатия — пакет `core.diplomacy` со своим `CLAUDE.md`.
+
+## Города, юниты, бой, наука, постройки
+
 `core.rules.CityRules` — правила городов по Civ3: где можно основать (`canFound` возвращает
 причину отказа), территория, культура города и границы по ней (`borderLevel` — степени
 `GameRules.borderFactor`: 10, 100, 1000; `borderArea` — форма Civ3, шаг через угол за полтора;
@@ -34,142 +51,10 @@
 амбар, предел роста без акведука и больницы, стены, ветераны из казарм, дворец как признак
 столицы, «богатство» (`Stat.WEALTH`, `shieldsPerGold`: не достраивается, щиты уходят в казну). В `World` постройки — бит на пару (город, постройка); город строит либо юнита
 (`cityBuild`), либо постройку (`cityConstruction`).
-`core.rules.MoodRules` — настроение жителей по Civ3 (числа — `GameRules.mood`, `MoodParams`; без них
-все довольны): `mood` — счастливые, довольные, недовольные и развлекатели (жители не на клетках) одним
-`long`; довольные лица — постройки (`BuildingDef.happy`, `Stat.CONTENT_EMPIRE` — другим городам владельца,
-`Stat.CONTENT_OF` — процент к лицам чужой постройки, метка `continental`) и войска в городе, счастливые —
-виды роскоши, дошедшие до города по торговой сети (`TradeRules.luxuries`, метка рынка `luxury_trade`), и
-`CityRules.cityLuxury` (доля торговли плюс развлекатели). Настроение не хранится — считается из мира.
-`disorder` — недовольных больше, чем счастливых: `cityShields`, `cityCommerce`, наука и налоги города — ноль,
-еда не копится. `World.continentOf` — материк клетки. В снимке — `cityHappy/Content/Unhappy/Entertainers`,
-`cityDisorder`, `cityCelebrating`, `cityHasResource`, `cityCrowded`/`cityResentful` (причины недовольства),
-`cityGovernor`, колонии. Решения и отличия от оригинала — `DESIGN.md`, «Города».
-`core.rules.OccupationRules` — захваченные города по Civ3 (числа — `MoodParams.occupation`, `OccupationParams`;
-`NONE` — захват без последствий): взятый город помечен (`World.cityUnsettled`), в конце хода жители прежнего
-владельца решают, сопротивляться ли (`resistChance`: отношение культур держав и формы правления —
-`GovernmentDef.resistance`); сопротивляющиеся (`World.cityResisters`, `cityResistNation`) не работают, не едят,
-в `MoodRules.mood` не входят (`CityRules.citizens` — жители без них), стройку не ускорить (`Hurry.RESISTANCE`);
-гарнизон (`garrison`: сухопутные с атакой или защитой) усмиряет по одному на юнита за ход; `aggrieved` — жители,
-с чьей державой владелец воюет (рождённые довольными недовольны); ассимиляция — `GovernmentDef.assimilation`;
-переход города — `flipPressure`, `flipDivisor`, `flipChance`, `safeGarrison`, `garrisonFor`, сам переход —
-`CityRules.defect` (гарнизон пропадает). Всё случайное — `OccupationRules.endTurn(world, random)`: звать после
-`UnitRules.endTurn`, как `BarbarianRules.endTurn`; `settle` решает о сопротивлении сразу (клиенту для окна
-советника). У экспансионистов (`CivDef.EXPANSIONIST`) ассимиляция вдвое быстрее. Что цивилизация меняет числом —
-`CivDef.modifiers` (та же система эффектов): `Stat.BUILDING_COST` — цена построек по меткам и id, кроме великих чудес
-(`BuildingRules.cost(мир, город, постройка)`, кэш на игрока — `World.buildingCost`; цену постройки брать только
-так, не из `BuildingDef.cost`), `Stat.BORDER_CULTURE` — пороги культуры для границ (`World.borderCulturePercent`,
-`CityRules.borderLevel(мир, город)`); сама черта-строка этого не даёт — модификаторы кладёт импортёр. Взявший город силой забирает
-долю казны (`CityRules.plunder`); город помнит это — `World.cityConquered`, `cityLoot`. В снимке —
-`cityResisters`, `cityAggrieved`, `cityFlipRisk`.
-`core.rules.AirRules` — авиация: самолёт (`TAG_AIR`) по карте не ходит, стоит на базе (`base`: свой город или
-аэродром `Job.AIRFIELD` на своей или ничьей клетке без чужих юнитов) или на своём авианосце с местом
-(`canLand`; авианосец — корабль с меткой `TransportRules.TAG_CARRIES_AIR`, `isCarrier`, `hangarSpace`,
-`carrierFor`; сухопутных он не возит) и раз в ход перелетает (`rebase`) не дальше `UnitDef.rebase` клеток.
-Аэродром строит рабочий с меткой `work_airfield` на своей или ничьей суше (`Work.FOREIGN`) и уходит в него.
-Задания — одно за ход в радиусе `UnitDef.range`: бомбёжка (`canBomb`, `bomb`, итог — `Sortie`; метка
-`air_bombing`) — обстрел `BombardRules.volley`, до которого три преграды: дежурный истребитель (`interceptor`;
-шанс — `BombardParams.interceptPercent`, по невидимке `stealth` — свой; бой насмерть, перехваченный не бомбит),
-зенитная батарея города (`battery`, `Stat.AIR_DEFENSE`), юниты ПВО клетки (`UnitDef.airDefense`,
-`flakPermille`); дежурство (`patrol`, `patrolling`, метка `air_intercept`) — приказ `UnitOrder.INTERCEPT`,
-перехват в половине радиуса раз за ход. Точной бомбёжки и разведки нет. ИИ — `Barrage.fly`.
-`core.rules.BombardRules` — обстрел по Civ3 и ракеты: стрелок (`shooter`: сухопутный или корабль с
-`UnitDef.bombard` и `bombardRange`) бьёт по клетке в дальности (`canBombard` — причина отказа, `bombard` — итог в
-`Result`), `rateOfFire` выстрелов с шансом `B / (B + D)`; цель — юнит, которого можно ранить (`victim`; не убивает
-без меток `lethal_land`/`lethal_sea`), иначе жители и постройки города или улучшения клетки; цель — клетка с чужими юнитами с атакой или защитой, городом
-или любым улучшением в чужих границах (`targetOwner`) (`GameRules.bombard`,
-`BombardParams`; `Job.bombed`); ракета (`one_shot`) пропадает; тактическую (`TransportRules.TAG_TACTICAL`) возит
-ракетоносец (`TAG_CARRIES_MISSILES`), и она стреляет с борта. `TransportRules.accepts`/`room` — кто кого возит.
-Ядерных ракет и защитного обстрела нет. Город в одного жителя при взятии разрушается
-(`CityRules.capture`); разрушенные города — руины в `World` (`ruinCount`, `ruinVictim`, `ruinBy`, `ruinKind`...).
-`core.rules.TradeRules` — торговая сеть: ресурс доходит до города по дорогам через свою и ничью землю от
-клетки в границах игрока или под его колонией (на клетке ресурса нужна дорога); города с гаванью
-(`TAG_WATER_TRADE`) связаны, когда между ними можно проплыть по доступной игроку воде: побережье — сразу, клетки
-с метками `TerrainDef.TAG_SEA`/`TAG_OCEAN` — с технологией с меткой `TechDef.TAG_SEA_TRADE`/`TAG_OCEAN_TRADE`
-(`TechDef.tags`, из `.biq` — биты 13 и 14 флагов TECH); города с аэропортом (`TAG_AIR_TRADE`) связаны между собой;
-`connected` — в сети ли город столицы владельца (сеть города — `World.cityNetwork`, в снимке `cityConnected`);
-пересчёт целиком, когда `World.tradeStale()` (менялись дороги, границы, города, постройки, колонии, изучена технология), итог
-хранит `World` (`setTrade`). Колония — работа `Job.COLONY` (метка `work_colony`, сооружение 2): только на ничьей клетке с
-небонусным ресурсом, рабочий уходит в неё; чья она — список в `World` (`colonyAt`, номер непостоянен);
-пропадает в чьих-либо границах, от чужого юнита и от разорения (`WorkRules.dropColony`).
-Наместник — биты `CityGovernor` на город (`World.cityGovernor`, образец новых городов —
-`playerGovernor`, по умолчанию `MOODS`): `CityRules.keepOrder` усмиряет город и возвращает жителей на
-клетки (зовётся из `assignWorkers`, после роста и в `endTurn`), поручения «налегать» меняют веса
-расстановки, `AiPlayer.govern` ведёт производство городов с `PRODUCTION`. Поэтому тест, которому нужны
-беспорядки, снимает поручение (`world.setPlayerGovernor(player, 0)` до основания города).
-Ускорение — `CityRules.canHurry` (причина отказа), `hurryCitizens`/`hurryGold`, `hurry`: способ — от формы
-правления (`GovernmentRules.hurry`): жители за щиты (`MoodParams.hurryShields`), память о них —
-`World.cityResentment` в ходах, `MoodRules.resentful`; или золото (`MoodParams.hurryGold` за щит, вдвое с
-пустым ящиком). `core.rules.GovernmentRules` — формы правления (`GovernmentDef` в `GameRules.governments`,
-у игрока — `World.playerGovernment`, без них действуют числа `MoodParams`): `revolt` уводит в переходную форму
-(анархию) на `GameRules.anarchyTurns` ходов, после неё `adopt` принимает выбранную; от формы зависят только
-способ ускорения и предел военной полиции (`militaryPolice`).
 Дипломатия (война и мир, знакомство, посольства, сделки) — отдельный пакет `core.diplomacy` со своим `CLAUDE.md`; правила отсюда зовут его (`DiplomacyRules.provoke` из боя и захвата, `DealRules.endTurn` из `UnitRules.endTurn`).
-`core.rules.TransportRules` — перевозка по морю: корабль (`TAG_SEA`) с `UnitDef.capacity` > 0 везёт столько
-сухопутных юнитов владельца; груз стоит в стопке клетки корабля, его корабль — `World.unitCarrier` (в снимке
-`MapSnapshot.unitCarrier`), `World.cargoCount`. Посадка — шаг сухопутного на воду со своим кораблём с местом
-(`canStand` → `transportFor`; севший без приказа — часовой) или `board` в порту; высадка — шаг на сушу или
-`unload` в порту; `relocate` переносит корабль с грузом (зовут `UnitRules.move` и бой). В море груз не
-защищается (`CombatRules.defender`, `defensePower`) и пропадает с кораблём (`World.removeUnit`; в городе —
-сходит на берег); с борта нападает только `UnitRules.TAG_AMPHIBIOUS` (иначе `Attack.FROM_SHIP`). Варвары не
-садятся. Пути «через море» для сухопутного нет (свой корабль — только мост): перевозку ведёт ИИ (`Convoy`).
-`core.rules.WorkRules` — работы рабочих (`Job`: дорога, шахта, орошение, крепость; свойства работы —
-метка юнита, урожай, поле записи улучшений и номер в нём — в самом `Job`, в мире работа хранится как `Job.stored()`): улучшения клетки —
-`short` в `World`, разбитый на поля (`Job.Layer`: биты 0–1 транспорт — уровни, дорога 1, под железную дорогу 2; биты 2–6 поле — шахта 1,
-орошение 2; биты 7–11 сооружение — крепость 1, колония 2; биты 12–15 свободны под порчу клетки): в поле одно улучшение, поэтому улучшения одного поля
-вытесняют друг друга сами, а разных — уживаются; проверка — `job.in(запись)`, добавление — `job.addTo`, запись одного улучшения — `job.code()`.
-Железная дорога — `Job.RAILROAD` (метка `work_railroad`, транспорт 2: считается и за дорогу, разорение оставляет
-дорогу): только поверх дороги (`Work.NO_ROAD`; приказ «тянуть до клетки» сначала кладёт дорогу), нужны технология и
-ресурсы работы (`JobDef.requiresResources`, `WorkRules.supplied` — дошли хотя бы до одного города владельца, иначе
-`Work.NO_RESOURCE`); шаг между клетками с ней стоит ноль (`UnitRules.stepCost`; `World.hasRailroads` выключает оценку
-поиска пути), шахте и орошению прибавляет `GameRules.railroadBonus`; под городом появляется сама (`WorkRules.endTurn`).
-`core.rules.VictoryRules` — победа и выбывание (`GameRules.victory`, `VictoryParams`: режимы `Mode`, предел ходов,
-пределы и цены очков; `NONE` — победы нет): `endTurn` (последним в `UnitRules.endTurn`) начисляет очки за точки
-победы (`World.victoryLocations`, `holder`), ведёт счёт, стирает выбывших (`defeat`: юниты и колонии пропадают,
-города сносятся — `CityRules.raze`, `World.removeCity`, после него номера городов непостоянны) и ищет победителя
-(`World.winner`, `Win`: господство, завоевание, культура, очки, время); события сообщают правила сами —
-`unitDefeated`, `cityTaken`, `techLearned`, `wonderBuilt` (всегда последним действием: выбывание меняет номера
-городов); король — `UnitDef.TAG_KING`, счёт королей ведёт `World`; коалиция — `allied` (зафиксированный мир при
-`VictoryParams.coalition`), `points`, `score`, `won`. В снимке — `victory`, `victoryLocation*`, `playerPoints`,
-`playerScore`, `playerDefeated`, `playerInGame`, `playerWon`, `win`, `winner`, `turnsLeft`. Цены очков за юнита,
-город, технологию и чудо — догадка, не оригинал; решения — `DESIGN.md`, «Победа и режимы партии». ИИ о победе не знает.
-Туман войны по Civ3 (`GameRules.vision`, `VisionParams`; `NONE` — тумана нет, все видят всё; правила оригинала —
-`REFERENCE_CIV3_MECHANICS.md`, «Обзор и туман войны», решения — `DESIGN.md`, «Обзор и туман войны»): ведёт сам
-`World` — смотрящие (юнит, город, каждая клетка территории игрока) видят на `radius` шагов, город — на
-`cityRadius`, с возвышенности (`heights` по id рельефа, у клетки — наибольшая из трёх осей) ещё кольцо, если между
-ними есть клетка ниже смотрящего, юнит с меткой `UnitDef.TAG_RADAR` — на `radarRadius` сквозь рельеф. Видимость —
-счётчик смотрящих на пару (игрок, клетка) (`sightCount`, `visible`), разведанное — `Bits` (`explored`); правится
-по ходу дела в `addUnit`, `removeUnit`, `setUnitTile` (сначала новая округа, потом снять старую), `setUnitOwner`,
-`addCity`, `removeCity`, `setCityOwner`, `claimTile` — менять владельца клетки или юнита в обход них нельзя.
-Скрывшуюся клетку игрок запоминает (`knownImprovements`, `knownOwner`, города — `cityMemoryAt`, `cityMemory*`, номер
-записи непостоянен); `rebuildVision` — сверка с нуля для тестов; варвары видят всё. `core.rules.VisionRules` —
-`giveMap` (обмен картами действием, пунктом сделки не стал), `exploredCount`. В снимке — `fog`, `explored`,
-`visible`, `knownImprovements`, `knowsImprovement`, `knownOwner`, `rememberedCityAt`, `rememberedCity*`; правду
-снимок несёт по-прежнему — прятать скрытое должен клиент (в `desktop` прячет: `desktop/CLAUDE.md`, «Туман войны»). ИИ тумана не учитывает (видит всё).
-`core.rules.BarbarianRules` — варвары: их юнитами владеет номер `World.barbarianPlayer()`
-(сразу за последним игроком: перебор `player < playerCount()` варваров не задевает, а данные игрока под
-этим номером есть), лагеря — параллельные массивы в `World` (клетка, счётчик до следующего юнита, восстание;
-номер лагеря непостоянен), `canPlaceCamp` возвращает причину отказа, `placeCamp` ставит лагерь со сторожем,
-вошедший в пустой лагерь юнит игрока разоряет его за золото (`UnitRules.move` и победитель в `CombatRules.attack`),
-`unitType`/`lineType` — каким типом варвары сейчас воюют (догоняют игроков: технологию должно знать больше
-половины живых), `endTurn(world, random)` — лагеря появляются, копят отряд и восстают (звать после
-`UnitRules.endTurn`), `sack` — варвар грабит беззащитный город по соседству и исчезает с добычей. Числа —
-`GameRules.barbarians` (`BarbarianParams`); без них варваров нет. Обычно числа выводятся из одного —
-агрессивности варваров: `BarbarianScale.params(агрессивность, типы юнитов)` (0 — нет варваров, уровни Civ3 —
-константы `SEDENTARY` 50, `ROAMING` 100 — прежние числа, `RESTLESS` 150, `RAGING` 200; каждое число — степенная
-кривая `base × (a/100)^exponent`, коэффициенты — `data/rules/barbarians.json`, сборка `core` кладёт `data/rules`
-в classpath под `rules/`: `BarbarianScale.standard()`; мод — `DataRegistry.barbarianScale`); явные числа —
-для тестов. Порог нападения и разброс цели ИИ варваров — тоже там (`attackPercent`, `targetJitter`). `CombatRules.attackPower`/`defensePower` —
-грубые оценки силы для ИИ. `core.ai.BarbarianAi.playTurn(world, ..., random)` — ход варваров (после игроков,
-перед концом хода): полный отряд выходит в набег на слабейший город в досягаемости или, если тот не по
-силам, разорять улучшения; намерение юнита — приказ `UnitOrder.RAID` (цель — клетка города, без цели —
-разорять; работа приказа 1 — «из восставшего лагеря, шансов не считает»). Морские варвары: лагерь у моря
-(`BarbarianRules.harbor` — соседняя вода, не озеро) раз в `shipTurns` ходов спускает корабль типа
-`shipType` (сильнейший в атаке морской тип, известный большинству; начальный — `BarbarianParams.navalUnit`),
-пока кораблей меньше `maxShips`; корабли ходит `BarbarianAi` без приказа — охотятся на корабли игроков,
-иначе плывут в случайную сторону. Предел числа варваров — `BarbarianRules.maxUnits`/`room`
-(`BarbarianParams.unitsPerPlayer`, `landTilesPerUnit`: на игрока и на клетки суши; на пределе лагеря не копят, не
-восстают, не спускают корабли, новых лагерей нет; счёт юнитов по владельцу — `World.unitCountOf`, суша — `landTiles`).
-ИИ игроков против варваров — `core.ai.BarbarianHunt` (см. ниже). Решения и их причины — `DESIGN.md`, «Варвары».
+
+## Общее
+
 Идущая работа и её накопленный объём — по клетке, занятость — по юниту. Очки
 движения в `World` мелкие: одно очко из `UnitDef` — это `World.moveScale()` мелких, шаг по дороге
 стоит одно. Под городом дорога ставится при основании (`CityRules.place`). Город без имени
