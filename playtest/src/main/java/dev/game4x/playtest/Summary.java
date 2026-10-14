@@ -12,7 +12,7 @@ import java.util.List;
 final class Summary {
 
     /** Метрики таблицы: по строке на игрока и метрику, по столбцу на контрольный ход. */
-    private static final Metric[] TABLE = {Metric.CITIES, Metric.CITIZENS, Metric.WORKERS, Metric.RAW_PERCENT,
+    static final Metric[] TABLE = {Metric.CITIES, Metric.CITIZENS, Metric.WORKERS, Metric.RAW_PERCENT,
             Metric.UNITS, Metric.LUXURIES, Metric.STRATEGIC, Metric.TECHS, Metric.GOLD,
             Metric.UNITS_BUILT, Metric.UNITS_GONE, Metric.BARBARIAN_BATTLES, Metric.BARBARIAN_BATTLES_WON,
             Metric.PLAYER_BATTLES, Metric.PLAYER_BATTLES_WON, Metric.CITIES_TAKEN, Metric.CITIES_LOST};
