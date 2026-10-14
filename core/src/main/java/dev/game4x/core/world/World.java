@@ -559,7 +559,7 @@ public final class World {
                 }
             }
             buildingResources[building] = Arrays.copyOf(resources, found);
-            Set<String> costNames = new HashSet<>(def.tags());
+            Set<String> costNames = new HashSet<>(def.tags()); // order-free: only matched against
             costNames.add(def.id());
             for (int player = 0; player < owners; player++) {
                 int percent = 100;
@@ -584,7 +584,7 @@ public final class World {
                 withContentEmpire[withContentEmpireCount++] = building;
             }
             // Кто прибавляет лицам этой постройки: условие сверяется с её метками и id.
-            Set<String> names = new HashSet<>(def.tags());
+            Set<String> names = new HashSet<>(def.tags()); // order-free: only matched against
             names.add(def.id());
             int[] boosters = new int[0];
             for (int other = 0; def.happy() > 0 && other < count; other++) {
