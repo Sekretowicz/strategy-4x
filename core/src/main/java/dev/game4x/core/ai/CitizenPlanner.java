@@ -1,5 +1,8 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.world.World;
 
@@ -9,6 +12,10 @@ import dev.game4x.core.world.World;
  * пробуем веса по порядку и смотрим, что вышло с едой, — так в расчёт попадает настоящий урожай
  * со всеми прибавками, а не его пересказ. Расставив, ИИ усмиряет город: пока в нём беспорядки,
  * снимает жителя с худшей клетки в развлекатели ({@link CityRules#calm}).
+ *
+ * <p>Город, который строит юнита, забирающего жителей (поселенца), ждёт двух вещей: щитов на юнита и жителей,
+ * чтобы его отдать ({@link GrowthPlan#keepSize} плюс цена юнита в жителях). Ему жители встают так, чтобы юнит был
+ * готов раньше: из наборов весов берётся тот, при котором позже из двух наступает раньше всего.
  */
 public final class CitizenPlanner {
 
@@ -29,6 +36,13 @@ public final class CitizenPlanner {
     }
 
     private static int place(World world, int city) {
+        int unit = world.cityConstruction(city) == World.NONE ? world.cityBuild(city) : World.NONE;
+        if (unit != World.NONE && world.unitTypes().get(unit).populationCost() > 0) {
+            int weights = forUnit(world, city, unit);
+            if (weights != 0) {
+                return weights;
+            }
+        }
         if (YieldWeights.capped(world, city) && fed(world, city, YieldWeights.WORK)) {
             return YieldWeights.WORK;
         }
@@ -44,6 +58,58 @@ public final class CitizenPlanner {
         }
         assign(world, city, YieldWeights.BALANCED);
         return YieldWeights.BALANCED;
+    }
+
+    /**
+     * Веса, при которых юнит, забирающий жителей, будет готов раньше всего ({@link #turnsToUnit}).
+     *
+     * @return веса, по которым жители уже стоят, или 0 — ни при каких юнит не выйдет (нет щитов, голод)
+     */
+    private static int forUnit(World world, int city, int unitType) {
+        UnitDef def = world.unitTypes().get(unitType);
+        // Больше предела размера город не вырастет: тогда ждёт столько, сколько может вместить.
+        int need = Math.min(GrowthPlan.keepSize(world, city, unitType) + def.populationCost(),
+                BuildingRules.maxPopulation(world, city));
+        int best = 0;
+        long bestTurns = Long.MAX_VALUE;
+        for (int weights : YieldWeights.FOR_UNIT) {
+            assign(world, city, weights);
+            long turns = turnsToUnit(world, city, def, need);
+            if (turns < bestTurns) {
+                bestTurns = turns;
+                best = weights;
+            }
+        }
+        if (best != 0) {
+            assign(world, city, best);
+        }
+        return best;
+    }
+
+    /**
+     * Через сколько ходов юнит будет готов при нынешней расстановке: позже из двух — щиты на него и рост до
+     * {@code need} жителей при нынешнем излишке еды. {@link Long#MAX_VALUE} — никогда или город голодает.
+     */
+    private static long turnsToUnit(World world, int city, UnitDef def, int need) {
+        int surplus = CityRules.cityFoodSurplus(world, city);
+        int shields = CityRules.turnsToBuild(def.cost(), world.cityShieldStock(city), CityRules.cityShields(world, city));
+        if (surplus < 0 || shields < 0) {
+            return Long.MAX_VALUE;
+        }
+        int population = world.cityPopulation(city);
+        if (population >= need) {
+            return shields;
+        }
+        if (surplus == 0) {
+            return Long.MAX_VALUE;
+        }
+        GameRules rules = world.rules();
+        long food = -world.cityFoodStock(city);
+        for (int size = population; size < need; size++) {
+            food += size <= rules.townMaxSize() ? rules.growthFoodTown()
+                    : size <= rules.cityMaxSize() ? rules.growthFoodCity() : rules.growthFoodMetropolis();
+        }
+        return Math.max(shields, (food + surplus - 1) / surplus);
     }
 
     private static boolean fed(World world, int city, int weights) {

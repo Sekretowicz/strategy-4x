@@ -19,6 +19,13 @@ public final class YieldWeights {
     public static final int BALANCED = pack(4, 3, 2);
     /** Еды хватает или расти некуда: городу нужны щиты и торговля. */
     public static final int WORK = pack(2, 3, 2);
+    /** Щиты впереди всего: город копит на юнита, а жителей на него ему уже хватает. */
+    public static final int BUILD = pack(1, 4, 1);
+    /**
+     * Из чего выбирает город, который растит жителей и копит щиты на юнита с жителями ({@link CitizenPlanner});
+     * при равенстве — первый.
+     */
+    static final int[] FOR_UNIT = {BALANCED, FEED, WORK, BUILD};
 
     /** При таком излишке еды на ход город растёт достаточно быстро, чтобы заняться щитами. */
     private static final int AMPLE_SURPLUS = 4;
