@@ -28,23 +28,27 @@ LibGDX (LWJGL3) только в `desktop`; Jackson; JUnit 5 + AssertJ. Lua — �
   `test:AutoplayBenchmarkTest bench:on` (параметры — javadoc теста). Напрямую — `./mvnw -q`; в PowerShell
   аргументы с `-D` в кавычках.
 - Тесты `core` идут из каталога `core/`, данные в тестах — `Path.of("../data")`.
-- Плейтест: `./playtest.cmd spec:ancient seeds:31,32` — подробности в скилле `/playtest`.
+- Плейтест: `./playtest.cmd spec:ancient seeds:31,32` — подробности в скилле `/playtest`. Партия человека с записью:
+  `./run.cmd spec:settle seed:31` (F10 — комментарий к ходу), затем `./playtest.cmd versus:<файл .json>` — ИИ на том
+  же мире и сравнение.
 - Прототип: `./run.cmd advisor:military army:unit` — аргумент `имя:значение` = `-Ds4x.имя=значение`,
   только строчные.
 - Новый модуль = `<module>` в корневом `pom.xml` + запись в `dependencyManagement`; `exec:java` пропускается
-  везде, кроме `desktop` (`exec.skip`).
+  везде, кроме `desktop` (`exec.skip`; `playtest` — только с `-Dplaytest.skip=false`, его ставит `playtest.cmd`).
 
 ## Модули
 ```
 desktop ──► core ◄── civ3-import ◄── playtest
-   ├──────► assets
-   └──────► civ3-import
+   ├──────► assets                       ▲
+   ├──────► civ3-import                  │
+   └─────────────────────────────────────┘
 ```
 - `core` — чистая симуляция, единственный долгоживущий модуль; зависит только от Jackson.
 - `assets` — абстракция графики и загрузчик Civ3; AWT только здесь, наружу — `RgbaImage`.
 - `desktop` — рендер LibGDX; `IsoProjection` — единственное место изометрии, логика в координатах сетки.
 - `civ3-import` — `.biq` → определения и состояние `core` (каталог `civ3/` закрыт в `.gitignore`).
-- `playtest` — партии ИИ без окна на `biq/conquests.biq`: метрики, критерии, JSON.
+- `playtest` — партии ИИ без окна на `biq/conquests.biq`: метрики, критерии, JSON; запись партии человека из
+  `desktop` (`s4x.spec`) в тот же отчёт и сравнение с ИИ.
 
 `desktop`, `assets`, `civ3-import` черновые и будут выброшены. Устойчивый контракт — граница ядра
 (`docs/ARCHITECTURE.md`): клиент не читает `core.world` напрямую; игровое знание считает `core`, знание

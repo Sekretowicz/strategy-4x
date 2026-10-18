@@ -1,6 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.world.World;
@@ -208,5 +209,17 @@ class CitySitesTest {
 
         assertThat(new CitySites(first, 0).best(settler, new Reach(fixture.grid)))
                 .isEqualTo(new CitySites(second, 0).best(settler, new Reach(fixture.grid)));
+    }
+
+    @Test
+    void goalOfSettlerIsClosedUnlessUnreserved() {
+        World world = fixture.world();
+        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
+        int goal = fixture.at(28, 20);
+        world.setUnitOrder(settler, UnitOrder.GO_TO.ordinal(), goal, 0);
+
+        assertThat(new CitySites(world, 0).score(goal)).isEqualTo(CitySites.NO_SITE);
+        assertThat(CitySites.unreserved(world, 0).score(goal)).isGreaterThan(0);
     }
 }

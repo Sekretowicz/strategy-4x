@@ -14,7 +14,10 @@
     <artifactId>playtest</artifactId>
 
     <properties>
-        <exec.skip>false</exec.skip>
+        <!-- Запуск только по просьбе (playtest.cmd): прототип зависит от модуля, и exec:java прототипа иначе
+             запустил бы и плейтест. -->
+        <exec.skip>${playtest.skip}</exec.skip>
+        <playtest.skip>true</playtest.skip>
         <exec.mainClass>dev.game4x.playtest.Playtest</exec.mainClass>
     </properties>
 

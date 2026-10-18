@@ -18,7 +18,20 @@
 
 Проверка по кадру (`-Ds4x.screenshot` и все параметры состояния) — скилл `/render-check`.
 Другие классы: `IsoProjection` (единственное место изометрии), `GeneratorPanel`, `GeneratedMap`,
-`ScenarioTrace`, `AiTrace`, `MilitaryLog`, `DebugOverlay`, `TileNotes`, `DesktopLauncher`.
+`ScenarioTrace`, `AiTrace`, `MilitaryLog`, `DebugOverlay`, `TileNotes`, `DesktopLauncher`, `GameRecord`.
+
+## Партия по спеке с записью
+
+`-Ds4x.spec=settle` (`./run.cmd spec:settle seed:31`) — партия по спеке плейтеста (`GameRecord`): мир строит
+`playtest.PlaytestRun.start` из `biq/conquests.biq` (не из установки: от неё только картинки, имена и значки, как у
+карты из генератора), seed — `s4x.seed` или первый из спеки; он же задаёт кубики. Человек — игрок 0, за остальных
+ходит ИИ (`s4x.ai` по умолчанию `on`), туман есть, панели генератора нет. События мира и трассу военного ИИ слышат и
+сцены, и запись (`events(свой)`, `militaryTrace()`); бой человека передаётся записи из `attackWithSelected`. После
+каждого конца хода — `GameRecord.turnPlayed()`: файлы в `playtest/recorded` (`s4x.recorded` — другой каталог, запуск
+со снимком — `playtest/target/recorded`), заголовок окна — ход и имя файла; где партия ИИ остановилась бы
+(`settled`...), говорит строка внизу, запись идёт дальше. F10 (в `s4x.keys` — `#`) — окно «Turn Note» с полем, текст —
+событие `note`; `s4x.note=текст` — то же без окна. С `s4x.ai=all` за человека ходит ИИ, и запись совпадает с партией
+плейтеста до бита (проверено на `settle` 31 и 32, 40 и 80 ходов, `versus` пишет «the same game»).
 
 ## Общее для всех экранов
 

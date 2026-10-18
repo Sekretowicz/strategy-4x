@@ -16,9 +16,15 @@ import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.ai.MilitaryTrace;
+import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -26,6 +32,10 @@ import java.util.SplittableRandom;
 /**
  * Одна партия плейтеста: мир из {@link BiqRules} и генератора карты, ходы ИИ, замеры, вердикты по критериям.
  * Итог — дерево JSON ({@link #result()}): в нём всё, что нужно для разбора партии без повторного прогона.
+ * <p>
+ * Партию играет либо ИИ целиком ({@link #play}), либо человек в прототипе ({@link #start} с номером игрока):
+ * клиент сам ходит и доигрывает конец хода, а запись зовёт по шагам — {@link #turnStarting()} в начале хода,
+ * {@link #turnPlayed()} после конца хода, {@link #note} для комментария. Мир тот же, что у ИИ с тем же seed.
  */
 public final class PlaytestRun {
 
@@ -34,10 +44,15 @@ public final class PlaytestRun {
     private final PlaytestSpec spec;
     private final long seed;
     private final BiqRules biq;
-    private final ObjectNode result = JSON.createObjectNode();
+    /** Всё, что известно до первого хода: откуда правила, кто играет, подмены. */
+    private final ObjectNode header = JSON.createObjectNode();
+    private ObjectNode result;
     private boolean passed = true;
     private World world;
     private Recorder recorder;
+    private int played;
+    private String end = "turn limit";
+    private ObjectNode crash;
 
     private PlaytestRun(PlaytestSpec spec, long seed, BiqRules biq) {
         this.spec = spec;
@@ -48,16 +63,100 @@ public final class PlaytestRun {
     /** Играет партию спеки с этим seed. */
     public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq) {
         PlaytestRun run = new PlaytestRun(spec, seed, biq);
+        run.setUp(World.NONE);
         run.play();
         return run;
     }
 
+    /**
+     * Партия спеки с этим seed, которую играет человек за игрока {@code human}: тот же мир, что у {@link #play},
+     * замер после каждого хода. Ходит клиент; он же зовёт {@link #turnStarting()} и {@link #turnPlayed()} и слушает
+     * мир вместе с записью ({@link #events()}, {@link #trace()}). Первый ход уже начат: {@link #turnStarting()} —
+     * после каждого {@link #turnPlayed()}.
+     */
+    public static PlaytestRun start(PlaytestSpec spec, long seed, BiqRules biq, int human) {
+        PlaytestRun run = new PlaytestRun(spec.with("every", "1"), seed, biq);
+        run.setUp(human);
+        run.turnStarting();
+        return run;
+    }
+
+    /** Дерево отчёта на этот момент: собирается заново после каждого хода и комментария. */
     public ObjectNode result() {
+        if (result == null) {
+            result = report();
+        }
         return result;
+    }
+
+    public PlaytestSpec spec() {
+        return spec;
+    }
+
+    /** Ход, который сейчас играется (с единицы). */
+    public int turn() {
+        return played + 1;
+    }
+
+    /** Сколько ходов сыграно. */
+    public int played() {
+        return played;
+    }
+
+    /** Чем кончилась бы партия ИИ к этому ходу: {@code turn limit}, {@code settled}, {@code claimed}, {@code victory}. */
+    public String end() {
+        return end;
+    }
+
+    /** Слушатель событий мира, через который пишется партия; клиент ставит его вместе со своим. */
+    public WorldEvents events() {
+        return recorder;
+    }
+
+    /** Трасса военного ИИ, через которую пишутся бои и замыслы. */
+    public MilitaryTrace trace() {
+        return recorder;
+    }
+
+    /** Комментарий к ходу, который сейчас играется: событие {@code note} в журнале. */
+    public void note(String text) {
+        recorder.turn = turn();
+        recorder.note(text);
+        result = null;
+    }
+
+    /** Начало хода: что предложил бы ИИ до того, как игрок пошёл. */
+    public void turnStarting() {
+        recorder.turn = turn();
+        recorder.turnStarting();
+    }
+
+    /**
+     * Ход доигран (и конец хода тоже): инварианты, журнал, замер.
+     *
+     * @return кончилась бы партия ИИ на этом ходу (победа, расселение, занятая суша или предел ходов)
+     */
+    public boolean turnPlayed() {
+        recorder.turn = turn();
+        played++;
+        WorldCheck.check(world, recorder::violation);
+        recorder.turnPlayed();
+        boolean won = world.winner() != World.NONE;
+        boolean settled = spec.untilSettled() != null && recorder.lastCityTurn > 0
+                && played - recorder.lastCityTurn >= spec.untilSettled() && !recorder.settlersLeft();
+        boolean claimed = spec.untilClaimed() != null
+                && (long) (recorder.land - recorder.freeLand()) * 100 >= (long) spec.untilClaimed() * recorder.land;
+        if (played % spec.every() == 0 || won || settled || claimed || played == spec.turns()) {
+            recorder.sample();
+        }
+        result = null;
+        end = won ? "victory" : claimed ? "claimed" : settled ? "settled" : "turn limit";
+        return won || claimed || settled || played >= spec.turns();
     }
 
     /** Критерии выполнены, партия не упала и инварианты мира держались. */
     public boolean passed() {
+        result();
         return passed;
     }
 
@@ -79,7 +178,8 @@ public final class PlaytestRun {
         return recorder.decisions;
     }
 
-    private void play() {
+    /** Мир, заголовок отчёта и запись до первого хода. */
+    private void setUp(int human) {
         // Все имена спеки — из файла правил: неизвестное имя здесь же и откажет.
         List<CivDef> civs = new ArrayList<>();
         for (String name : spec.civs()) {
@@ -105,19 +205,26 @@ public final class PlaytestRun {
         header(world, civs, rules);
 
         recorder = new Recorder(world);
+        if (human != World.NONE) {
+            recorder.human = human;
+            header.put("human", recorder.label(human));
+        }
+        recorder.sample();
+    }
+
+    /** Ходы ИИ до конца партии. */
+    private void play() {
         world.setEvents(recorder);
         Autoplay autoplay = new Autoplay(world, new SplittableRandom(seed), recorder, true);
-        recorder.sample();
-        String end = "turn limit";
-        int played = 0;
-        while (played < spec.turns()) {
-            recorder.turn = played + 1;
+        boolean over = played >= spec.turns();
+        while (!over) {
+            turnStarting();
             try {
                 autoplay.playTurn();
             } catch (RuntimeException e) {
                 end = "crash";
-                ObjectNode crash = result.putObject("crash");
-                crash.put("turn", recorder.turn);
+                crash = JSON.createObjectNode();
+                crash.put("turn", turn());
                 crash.put("stage", autoplay.stage().name());
                 if (autoplay.stagePlayer() != World.NONE) {
                     crash.put("player", recorder.label(autoplay.stagePlayer()));
@@ -129,32 +236,21 @@ public final class PlaytestRun {
                 }
                 break;
             }
-            played++;
-            WorldCheck.check(world, recorder::violation);
-            recorder.turnPlayed();
-            boolean won = world.winner() != World.NONE;
-            boolean settled = spec.untilSettled() != null && recorder.lastCityTurn > 0
-                    && played - recorder.lastCityTurn >= spec.untilSettled() && !recorder.settlersLeft();
-            boolean claimed = spec.untilClaimed() != null
-                    && (long) (recorder.land - recorder.freeLand()) * 100 >= (long) spec.untilClaimed() * recorder.land;
-            if (played % spec.every() == 0 || won || settled || claimed || played == spec.turns()) {
-                recorder.sample();
-            }
-            if (claimed && !won) {
-                end = "claimed";
-                break;
-            }
-            if (settled && !won) {
-                end = "settled";
-                break;
-            }
-            if (won) {
-                end = "victory";
-                result.put("winner", recorder.label(world.winner()));
-                break;
-            }
+            over = turnPlayed();
         }
         world.setEvents(null);
+    }
+
+    /** Отчёт о партии на этот момент: заголовок, итог, ряды, журнал, вердикты. */
+    private ObjectNode report() {
+        ObjectNode result = header.deepCopy();
+        this.result = result;
+        if (crash != null) {
+            result.set("crash", crash);
+        }
+        if (world.winner() != World.NONE) {
+            result.put("winner", recorder.label(world.winner()));
+        }
         result.put("end", end);
         result.put("turnsPlayed", played);
         result.put("fingerprint", Long.toHexString(world.fingerprint()));
@@ -169,15 +265,37 @@ public final class PlaytestRun {
         cities(world, recorder);
         leftovers();
         science();
+        result.set("choices", JSON.valueToTree(recorder.choices()));
         result.set("events", JSON.valueToTree(recorder.events));
         criteria(recorder);
         result.put("passed", passed);
+        return result;
+    }
+
+    /**
+     * Файлы партии в каталоге: {@code <base>.json} (отчёт), {@code .txt} (выжимка), {@code .decisions.jsonl} (журнал
+     * решений, строка JSON на запись — его ищут grep'ом по городу, игроку или ходу) и {@code .png} (карта сейчас).
+     *
+     * @return выжимка
+     */
+    public String write(Path dir, String base) throws IOException {
+        Files.createDirectories(dir);
+        JSON.writerWithDefaultPrettyPrinter().writeValue(dir.resolve(base + ".json").toFile(), result());
+        String summary = Summary.of(result());
+        Files.writeString(dir.resolve(base + ".txt"), summary, StandardCharsets.UTF_8);
+        StringBuilder lines = new StringBuilder();
+        for (java.util.Map<String, Object> decision : decisions()) {
+            lines.append(JSON.writeValueAsString(decision)).append('\n');
+        }
+        Files.writeString(dir.resolve(base + ".decisions.jsonl"), lines, StandardCharsets.UTF_8);
+        MapImage.write(world, dir.resolve(base + ".png"));
+        return summary;
     }
 
     /** Правила файла с подменами, которые назвала спека; подмены записаны в отчёте. */
     private GameRules rules() {
         GameRules rules = biq.rules();
-        ObjectNode overrides = result.putObject("ruleOverrides");
+        ObjectNode overrides = header.putObject("ruleOverrides");
         if (spec.barbarians() != null) {
             BarbarianParams stock = rules.barbarians();
             if (stock.basicUnit() == null) {
@@ -231,11 +349,11 @@ public final class PlaytestRun {
 
     /** Откуда взяты данные партии: файл правил, его сумма, что в нём, кто играет и чем. */
     private void header(World world, List<CivDef> civs, GameRules rules) {
-        result.put("spec", spec.name());
-        result.put("seed", seed);
-        result.put("commit", commit());
-        result.set("specification", JSON.valueToTree(spec));
-        ObjectNode source = result.putObject("biq");
+        header.put("spec", spec.name());
+        header.put("seed", seed);
+        header.put("commit", commit());
+        header.set("specification", JSON.valueToTree(spec));
+        ObjectNode source = header.putObject("biq");
         source.put("file", BiqRules.FILE);
         source.put("sha256", biq.sha256());
         source.set("sections", JSON.valueToTree(biq.sections()));
@@ -247,7 +365,7 @@ public final class PlaytestRun {
         source.put("resources", biq.resources().size());
         source.put("verified", true);
         GridTopology grid = world.map().grid();
-        ArrayNode players = result.putArray("players");
+        ArrayNode players = header.putArray("players");
         for (int player = 0; player < civs.size(); player++) {
             CivDef civ = civs.get(player);
             ObjectNode node = players.addObject();
@@ -264,11 +382,11 @@ public final class PlaytestRun {
             node.put("startX", grid.x(start));
             node.put("startY", grid.y(start));
         }
-        ArrayNode start = result.putArray("startUnits");
+        ArrayNode start = header.putArray("startUnits");
         for (String name : spec.startUnits()) {
             start.add(unit(biq.unit(name)));
         }
-        ObjectNode barbarians = result.putObject("barbarians");
+        ObjectNode barbarians = header.putObject("barbarians");
         barbarians.put("active", rules.barbarians().basicUnit() != null);
         barbarians.put("basicUnit", rules.barbarians().basicUnit());
         barbarians.put("advancedUnit", rules.barbarians().advancedUnit());

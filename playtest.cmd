@@ -22,4 +22,4 @@ for /f "tokens=1* delims=:" %%a in ("%ARG%") do set PROPS=%PROPS% "-Ds4x.%%a=%%b
 shift
 goto parse
 :run
-call "%ROOT%mvnw.cmd" -q -pl playtest -am compile exec:java %PROPS%
+call "%ROOT%mvnw.cmd" -q -pl playtest -am compile exec:java -Dplaytest.skip=false %PROPS%

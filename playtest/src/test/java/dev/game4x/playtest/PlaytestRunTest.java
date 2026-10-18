@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.grid.DiamondGrid;
+import dev.game4x.core.headless.Autoplay;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.world.World;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -86,6 +88,65 @@ class PlaytestRunTest {
                 && decision.containsKey("unit")).count();
         JsonNode series = result.get("series").get("rome").get("units_built");
         assertThat(series.get(series.size() - 1).asLong()).isEqualTo(built);
+    }
+
+    /**
+     * Партия «человека» по шагам, как её пишет прототип; ходит за него тот же Autoplay. Мир тот же, что у партии ИИ
+     * с этим seed, — до последнего бита; отчёт знает человека, его комментарии и сверяет решения с выбором ИИ.
+     */
+    @Test
+    void humanGameIsTheSameWorldAndComparesWithAi() throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome"), List.of("Settler", "Worker"),
+                20, 10, 0, false, false, null, null, null, List.of());
+        PlaytestRun human = PlaytestRun.start(spec, 1, biq, 0);
+        World world = human.world();
+        world.setEvents(human.events());
+        Autoplay autoplay = new Autoplay(world, new SplittableRandom(1), human.trace(), true);
+        for (int turn = 1; turn <= 20; turn++) {
+            if (turn == 3) {
+                human.note("worker goes north");
+            }
+            autoplay.playTurn();
+            human.turnPlayed();
+            human.turnStarting();
+        }
+        JsonNode result = human.result();
+
+        assertThat(human.passed()).as(Summary.of(result)).isTrue();
+        assertThat(result.get("human").asText()).isEqualTo("rome");
+        assertThat(result.get("sampleTurns")).hasSize(21);
+        assertThat(result.get("events")).anySatisfy(event -> {
+            assertThat(event.get("type").asText()).isEqualTo("note");
+            assertThat(event.get("turn").asInt()).isEqualTo(3);
+            assertThat(event.get("text").asText()).isEqualTo("worker goes north");
+        });
+        // Первый город — там, где его поставил бы ИИ: «человек» здесь и есть ИИ.
+        JsonNode founded = null;
+        for (JsonNode event : result.get("events")) {
+            founded = founded == null && "city_founded".equals(event.get("type").asText()) ? event : founded;
+        }
+        assertThat(founded).isNotNull();
+        assertThat(founded.get("aiSiteDistance").asInt()).isZero();
+        assertThat(founded.get("siteRank").asInt()).isEqualTo(1);
+        JsonNode choices = result.get("choices").get("rome");
+        assertThat(choices.get("citiesFounded").asInt()).isPositive();
+        assertThat(choices.get("work").asInt()).isPositive();
+        assertThat(choices.get("workAsAi").asInt()).isPositive();
+        assertThat(human.decisions()).anySatisfy(decision -> {
+            assertThat(decision.get("kind")).isEqualTo("work");
+            assertThat(decision).containsKeys("did", "ai", "same");
+        });
+        PlaytestSpec saved = PlaytestRun.JSON.treeToValue(result.get("specification"), PlaytestSpec.class);
+        assertThat(saved.name()).isEqualTo("alone");
+        assertThat(saved.every()).isEqualTo(1);
+
+        PlaytestRun ai = PlaytestRun.play(saved.with("settled", "off"), 1, biq);
+        assertThat(ai.result().get("fingerprint")).isEqualTo(result.get("fingerprint"));
+        assertThat(ai.result().has("human")).isFalse();
+        String versus = Compare.versus(result, ai.result());
+        assertThat(versus).contains("== versus alone seed 1: human rome 20 turns").contains("human choices")
+                .contains("AI choices").contains("turn   3: worker goes north");
+        assertThat(Summary.of(result)).contains("played by a human: rome").contains("note on turn 3");
     }
 
     @Test

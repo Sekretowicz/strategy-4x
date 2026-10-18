@@ -9,10 +9,12 @@ import dev.game4x.core.ai.WorkerNeed;
 import dev.game4x.core.ai.WorkerPlanner;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.ai.UnitRole;
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
@@ -112,6 +114,42 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     private final boolean[][] war;
     private final boolean[] defeated;
 
+    /** Игрок-человек в партии из прототипа; {@code World.NONE} — за всех ходит ИИ. */
+    int human = World.NONE;
+    private final Pathfinder pathfinder;
+    private final Pathfinder.Scratch scratch;
+    private final Reach reach;
+    /**
+     * Места под город глазами ИИ в начале хода ({@link CitySites#unreserved}): оценка каждой клетки по игроку,
+     * {@code null} — у игрока не было поселенцев. Ею сравниваются место города и место, предложенное ИИ.
+     */
+    private int[][] siteScores = new int[0][];
+    /**
+     * Что ИИ предложил поселенцу в первое начало хода, когда тот был (по номеру юнита): место ({@code NO_TILE} —
+     * никакого), откуда, на каком ходу, и клетки в досягаемости с ценой места по мерке {@link CitySites#best}
+     * (оценка минус путь; {@link CitySites#NO_SITE} — не место). {@code null} в клетках — предложения ещё не было.
+     * ИИ сам выбирает место один раз и идёт к нему, поэтому и сравнивается это первое предложение.
+     */
+    private int[] proposedSite = new int[0];
+    private int[] proposedFrom = new int[0];
+    private int[] proposedTurn = new int[0];
+    private int[][] proposedTiles = new int[0][];
+    private int[][] proposedValues = new int[0][];
+    /** Поселенцы, пропавшие за ход: номер юнита в момент пропажи, владелец, клетка и номер записи предложения. */
+    private int goneCount;
+    private int[] goneOwner = new int[4];
+    private int[] goneTile = new int[4];
+    private int[] goneSite = new int[4];
+    private int[] goneFrom = new int[4];
+    private int[] goneTurn = new int[4];
+    private int[][] goneTiles = new int[4][];
+    private int[][] goneValues = new int[4][];
+    /** Свободные рабочие человека в начале хода, их клетка и работа, которую им дал бы ИИ (клетка, номер Job). */
+    private int[] workers = new int[0];
+    private int[] workerFrom = new int[0];
+    private int[] workerTaskTile = new int[0];
+    private int[] workerTaskJob = new int[0];
+
     Recorder(World world) {
         this.world = world;
         this.players = world.playerCount();
@@ -146,6 +184,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         war = new boolean[players][players];
         defeated = new boolean[players];
+        pathfinder = new Pathfinder(grid);
+        scratch = pathfinder.newScratch();
+        reach = new Reach(grid);
         remember();
     }
 
@@ -175,6 +216,162 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     String kindOf(int type) {
         return kind[type].key();
+    }
+
+    // ---- В начале хода
+
+    /**
+     * Что предложил бы ИИ до того, как игрок пошёл: место каждому поселенцу и работу каждому свободному рабочему
+     * человека. После хода с этим сравнивается сделанное: основанный город ({@code city_founded}) и решения
+     * {@code work}. Планировщики спрашиваются заново, в мире ничего не меняется.
+     */
+    void turnStarting() {
+        goneCount = 0;
+        siteScores = new int[players][];
+        if (proposedSite.length < world.unitSlots()) {
+            int slots = world.unitSlots();
+            proposedSite = java.util.Arrays.copyOf(proposedSite, slots);
+            proposedFrom = java.util.Arrays.copyOf(proposedFrom, slots);
+            proposedTurn = java.util.Arrays.copyOf(proposedTurn, slots);
+            proposedTiles = java.util.Arrays.copyOf(proposedTiles, slots);
+            proposedValues = java.util.Arrays.copyOf(proposedValues, slots);
+        }
+        // Новым поселенцам — место, как его выбрал бы AiPlayer: с местами, обещанными другим, по порядку номеров.
+        CitySites[] sites = new CitySites[players];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!settler(unit)) {
+                continue;
+            }
+            int owner = world.unitOwner(unit);
+            if (siteScores[owner] == null) {
+                CitySites fair = CitySites.unreserved(world, owner);
+                int[] scores = new int[grid.tileCount()];
+                for (int tile = 0; tile < scores.length; tile++) {
+                    scores[tile] = world.map().isWater(tile) ? CitySites.NO_SITE : fair.score(tile);
+                }
+                siteScores[owner] = scores;
+            }
+            if (proposedTiles[unit] != null) {
+                continue;
+            }
+            sites[owner] = sites[owner] == null ? new CitySites(world, owner) : sites[owner];
+            int best = sites[owner].best(unit, reach);
+            CitySites.Weights weights = CitySites.Weights.DEFAULT;
+            int turnCost = world.cityCountOf(owner) == 0 ? weights.firstCityTurn() : weights.turn();
+            int[] tiles = new int[reach.count()];
+            int[] values = new int[tiles.length];
+            for (int i = 0; i < tiles.length; i++) {
+                tiles[i] = reach.tile(i);
+                int score = sites[owner].score(tiles[i]);
+                values[i] = score == CitySites.NO_SITE || score < weights.minScore() ? CitySites.NO_SITE
+                        : score - turnCost * Reach.turns(world, unit, reach.cost(tiles[i]));
+            }
+            proposedSite[unit] = best;
+            proposedFrom[unit] = world.unitTile(unit);
+            proposedTurn[unit] = turn;
+            proposedTiles[unit] = tiles;
+            proposedValues[unit] = values;
+            if (best != GridTopology.NO_TILE) {
+                sites[owner].reserve(best);
+            }
+        }
+        workers = new int[0];
+        if (human == World.NONE) {
+            return;
+        }
+        // Рабочие — по порядку номеров и с бронью клеток, как их раздаёт AiPlayer.
+        WorkerPlanner works = new WorkerPlanner(world, human, WorkerPlanner.danger(world, human, reach), pathfinder,
+                scratch);
+        int count = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            count += idleWorker(unit) ? 1 : 0;
+        }
+        workers = new int[count];
+        workerFrom = new int[count];
+        workerTaskTile = new int[count];
+        workerTaskJob = new int[count];
+        int next = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!idleWorker(unit)) {
+                continue;
+            }
+            WorkerPlanner.Task task = works.choose(unit, reach);
+            if (task != null) {
+                works.reserve(task.tile());
+            }
+            workers[next] = unit;
+            workerFrom[next] = world.unitTile(unit);
+            workerTaskTile[next] = task == null ? GridTopology.NO_TILE : task.tile();
+            workerTaskJob[next] = task == null ? 0 : task.job().stored();
+            next++;
+        }
+    }
+
+    private boolean settler(int unit) {
+        return world.unitExists(unit) && world.unitOwner(unit) < players
+                && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY);
+    }
+
+    /** Рабочий человека без приказа и без работы: такому ИИ сам выбрал бы дело. */
+    private boolean idleWorker(int unit) {
+        return world.unitExists(unit) && world.unitOwner(unit) == human && WorkerPlanner.isWorker(world, unit)
+                && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                && world.unitOrder(unit) == UnitOrder.NONE.ordinal() && world.unitJob(unit) == 0;
+    }
+
+    /** Чем за ход занялись свободные рабочие человека — рядом с тем, что им предлагал ИИ. */
+    private void worked() {
+        for (int i = 0; i < workers.length; i++) {
+            int unit = workers[i];
+            if (!world.unitExists(unit) || world.unitOwner(unit) != human) {
+                continue;
+            }
+            int tile = world.unitTile(unit);
+            int order = world.unitOrder(unit);
+            String did;
+            int at = tile;
+            int job = 0;
+            if (world.unitJob(unit) != 0) {
+                job = world.unitJob(unit);
+                did = name(Job.of(job));
+            } else if (world.unitOrderJob(unit) != 0) {
+                job = world.unitOrderJob(unit);
+                at = world.unitGoal(unit);
+                did = name(Job.of(job)) + "_to";
+            } else if (order == UnitOrder.GO_TO.ordinal()) {
+                at = world.unitGoal(unit);
+                did = "go_to";
+            } else if (order != UnitOrder.NONE.ordinal()) {
+                did = UnitOrder.values()[order].name().toLowerCase(java.util.Locale.ROOT);
+            } else {
+                did = tile == workerFrom[i] ? "idle" : "moved";
+            }
+            Map<String, Object> entry = decision("work", human, World.NONE, "unit", world.unitDef(unit).id());
+            entry.put("x", grid.x(workerFrom[i]));
+            entry.put("y", grid.y(workerFrom[i]));
+            entry.put("did", did);
+            entry.put("atX", grid.x(at));
+            entry.put("atY", grid.y(at));
+            int task = workerTaskTile[i];
+            if (task == GridTopology.NO_TILE) {
+                entry.put("ai", "nothing");
+            } else {
+                entry.put("ai", name(Job.of(workerTaskJob[i])));
+                entry.put("aiX", grid.x(task));
+                entry.put("aiY", grid.y(task));
+            }
+            // Тот же выбор: та же работа на той же клетке — начатая или та, к которой рабочий идёт или уже дошёл
+            // (возьмётся на следующем ходу); или оба без дела.
+            boolean same = task == GridTopology.NO_TILE ? job == 0 && order == UnitOrder.NONE.ordinal()
+                    && tile == workerFrom[i] : at == task && (job == workerTaskJob[i] || job == 0
+                    && (order == UnitOrder.GO_TO.ordinal() || order == UnitOrder.NONE.ordinal()));
+            entry.put("same", same);
+        }
+        workers = new int[0];
+    }
+
+    private static String name(Job job) {
+        return job == null ? "-" : job.name().toLowerCase(java.util.Locale.ROOT);
     }
 
     // ---- После каждого хода
@@ -263,6 +460,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 claimTurn[mark] = turn;
             }
         }
+        worked();
         remember();
     }
 
@@ -323,6 +521,60 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 grid.y(tile), "terrain", world.map().terrainAt(tile).id(), "areaTiles", count, "areaFood", food,
                 "areaShields", shields, "areaCommerce", commerce, "areaWater", water, "areaResources", resources,
                 "river", world.map().rivers().borders(tile), "nearestOwnCity", nearest);
+        site(events.get(events.size() - 1), owner, tile);
+    }
+
+    /**
+     * Место нового города против того, что ИИ предложил поселенцу, который его основал, в его первый ход: оценка
+     * места и предложенного сейчас, в начале хода основания ({@link CitySites#score} без обещанных мест; места,
+     * которое с тех пор заняли, нет — {@code aiSiteTaken}), и место основанного по мерке ИИ (оценка минус путь,
+     * {@link CitySites#best}) среди мест, до которых поселенец мог дойти в тот ход ({@code siteRank} из
+     * {@code sitesInReach}, 1 — предложенное; места дальше досягаемости ранга нет).
+     */
+    private void site(Map<String, Object> event, int owner, int tile) {
+        int gone = -1;
+        for (int i = 0; i < goneCount; i++) {
+            gone = goneTile[i] == tile && goneOwner[i] == owner ? i : gone;
+        }
+        if (gone < 0 || owner >= siteScores.length || siteScores[owner] == null) {
+            return;
+        }
+        int[] scores = siteScores[owner];
+        event.put("settlerX", grid.x(goneFrom[gone]));
+        event.put("settlerY", grid.y(goneFrom[gone]));
+        event.put("settlerTurn", goneTurn[gone]);
+        if (scores[tile] != CitySites.NO_SITE) {
+            event.put("siteScore", scores[tile]);
+        }
+        int[] tiles = goneTiles[gone];
+        int[] values = goneValues[gone];
+        int value = CitySites.NO_SITE;
+        int sites = 0;
+        for (int i = 0; i < tiles.length; i++) {
+            value = tiles[i] == tile ? values[i] : value;
+            sites += values[i] != CitySites.NO_SITE ? 1 : 0;
+        }
+        if (value != CitySites.NO_SITE) {
+            int rank = 1;
+            for (int each : values) {
+                rank += each != CitySites.NO_SITE && each > value ? 1 : 0;
+            }
+            event.put("siteRank", rank);
+            event.put("sitesInReach", sites);
+        }
+        int best = goneSite[gone];
+        if (best == GridTopology.NO_TILE) {
+            event.put("aiSite", "none");
+            return;
+        }
+        event.put("aiSiteX", grid.x(best));
+        event.put("aiSiteY", grid.y(best));
+        event.put("aiSiteDistance", grid.distance(tile, best));
+        if (best == tile || scores[best] != CitySites.NO_SITE) {
+            event.put("aiSiteScore", best == tile ? scores[tile] : scores[best]);
+        } else {
+            event.put("aiSiteTaken", true);
+        }
     }
 
     /**
@@ -614,6 +866,73 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         return false;
     }
 
+    /** Комментарий человека к ходу, который сейчас играется: событие {@code note}. */
+    void note(String text) {
+        event("note", "player", human == World.NONE ? "-" : label(human), "text", text);
+    }
+
+    /**
+     * Решения игроков рядом с выбором ИИ — по игроку: производство (сколько выборов, сколько совпали с лучшим
+     * вариантом планировщика, медиана места выбранного), места городов (сколько основано там, где предлагал ИИ,
+     * и средняя оценка места в процентах от предложенного) и работы свободных рабочих человека.
+     */
+    Map<String, Map<String, Object>> choices() {
+        Map<String, Map<String, Object>> choices = new LinkedHashMap<>();
+        for (int player = 0; player < players; player++) {
+            String label = label(player);
+            List<Integer> ranks = new ArrayList<>();
+            int production = 0;
+            int works = 0;
+            int sameWork = 0;
+            for (Map<String, Object> entry : decisions) {
+                if (!label.equals(entry.get("player"))) {
+                    continue;
+                }
+                if ("production".equals(entry.get("kind"))) {
+                    production++;
+                    if (entry.get("rank") != null) {
+                        ranks.add((Integer) entry.get("rank"));
+                    }
+                } else if ("work".equals(entry.get("kind"))) {
+                    works++;
+                    sameWork += Boolean.TRUE.equals(entry.get("same")) ? 1 : 0;
+                }
+            }
+            int founded = 0;
+            int compared = 0;
+            int sameSite = 0;
+            long percent = 0;
+            for (Map<String, Object> event : events) {
+                if (!"city_founded".equals(event.get("type")) || !label.equals(event.get("player"))) {
+                    continue;
+                }
+                founded++;
+                if (event.get("siteScore") != null && event.get("aiSiteScore") != null) {
+                    compared++;
+                    sameSite += (Integer) event.get("aiSiteDistance") == 0 ? 1 : 0;
+                    percent += (long) (Integer) event.get("siteScore") * 100
+                            / Math.max(1, (Integer) event.get("aiSiteScore"));
+                }
+            }
+            ranks.sort(null);
+            Map<String, Object> node = new LinkedHashMap<>();
+            node.put("production", production);
+            node.put("productionTopPick", (int) ranks.stream().filter(rank -> rank == 1).count());
+            node.put("productionUnranked", production - ranks.size());
+            node.put("productionMedianRank", ranks.isEmpty() ? 0 : ranks.get(ranks.size() / 2));
+            node.put("citiesFounded", founded);
+            node.put("sitesCompared", compared);
+            node.put("sitesAsAi", sameSite);
+            node.put("siteScorePercentOfAi", compared == 0 ? 0 : (int) (percent / compared));
+            if (player == human) {
+                node.put("work", works);
+                node.put("workAsAi", sameWork);
+            }
+            choices.put(label, node);
+        }
+        return choices;
+    }
+
     /** Имя владельца в отчёте: цивилизация игрока или «barbarians». */
     String label(int owner) {
         if (owner < 0 || owner >= players) {
@@ -660,6 +979,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     @Override
     public void unitAdded(int unit) {
         int owner = world.unitOwner(unit);
+        if (unit < proposedTiles.length) {
+            proposedTiles[unit] = null;
+            proposedValues[unit] = null;
+        }
         int type = world.unitTypeIndex(unit);
         built[owner][type]++;
         count(owner, Metric.UNITS_BUILT);
@@ -675,6 +998,29 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     @Override
     public void unitRemoved(int unit) {
         int owner = world.unitOwner(unit);
+        if (unit < proposedTiles.length && proposedTiles[unit] != null) {
+            // Предложение уходит с поселенцем: номер юнита может достаться новому.
+            if (goneCount == goneTile.length) {
+                int size = goneCount * 2;
+                goneOwner = java.util.Arrays.copyOf(goneOwner, size);
+                goneTile = java.util.Arrays.copyOf(goneTile, size);
+                goneSite = java.util.Arrays.copyOf(goneSite, size);
+                goneFrom = java.util.Arrays.copyOf(goneFrom, size);
+                goneTurn = java.util.Arrays.copyOf(goneTurn, size);
+                goneTiles = java.util.Arrays.copyOf(goneTiles, size);
+                goneValues = java.util.Arrays.copyOf(goneValues, size);
+            }
+            goneOwner[goneCount] = owner;
+            goneTile[goneCount] = world.unitTile(unit);
+            goneSite[goneCount] = proposedSite[unit];
+            goneFrom[goneCount] = proposedFrom[unit];
+            goneTurn[goneCount] = proposedTurn[unit];
+            goneTiles[goneCount] = proposedTiles[unit];
+            goneValues[goneCount] = proposedValues[unit];
+            goneCount++;
+            proposedTiles[unit] = null;
+            proposedValues[unit] = null;
+        }
         gone[owner][world.unitTypeIndex(unit)]++;
         count(owner, Metric.UNITS_GONE);
         if (owner < players) {

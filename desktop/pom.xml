@@ -29,6 +29,11 @@
             <groupId>dev.game4x</groupId>
             <artifactId>civ3-import</artifactId>
         </dependency>
+        <!-- Партия по спеке плейтеста и её запись (s4x.spec): тот же мир и тот же отчёт, что у партии ИИ. -->
+        <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>playtest</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.badlogicgames.gdx</groupId>
             <artifactId>gdx</artifactId>

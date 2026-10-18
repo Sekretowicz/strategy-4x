@@ -95,6 +95,19 @@ public final class CitySites {
     }
 
     public CitySites(World world, int player, Weights weights) {
+        this(world, player, weights, true);
+    }
+
+    /**
+     * Оценка мест без мест, обещанных поселенцам: каждое место — как если бы туда никто не шёл. Для разбора партии:
+     * сравнить место, где поселенец основал город, с тем, что ему предлагалось, — своё обещанное место иначе
+     * закрыто и для самого поселенца.
+     */
+    public static CitySites unreserved(World world, int player) {
+        return new CitySites(world, player, Weights.DEFAULT, false);
+    }
+
+    private CitySites(World world, int player, Weights weights, boolean holdGoals) {
         this.world = world;
         this.player = player;
         this.weights = weights;
@@ -117,7 +130,7 @@ public final class CitySites {
             }
         }
         // Поселенцы, которые уже идут основывать город, своё место держат.
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; holdGoals && unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit) && world.unitOwner(unit) == player
                     && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
                     && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)

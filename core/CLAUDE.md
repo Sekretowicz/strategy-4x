@@ -11,7 +11,8 @@
 - `core.util` — `Bits` (флаги битами в `long[]`), `DoubleKeyHeap`/`LongKeyHeap` (очереди
   с приоритетом на массивах), `IndexSort` (устойчивая сортировка номеров по оценкам).
 - `core.world` — `WorldMap` (неизменяемая), `TileFeature`, `Rivers`. `core.view.MapSnapshot` — то,
-  через что клиент читает карту. `core.data.TerrainDef` (из JSON пока не грузится).
+  через что клиент читает карту. Слушатель событий мира у `World` один; двоих (сцены клиента и запись партии)
+  складывает `WorldEvents.both`, трассы военного ИИ — `MilitaryTrace.both`. `core.data.TerrainDef` (из JSON пока не грузится).
 - `core.world.World` — изменяемое состояние партии: города и территория параллельными массивами.
   Состояние партии по механикам (города, юниты, дипломатия, туман войны, варвары...) и правила, которые его
   меняют, описаны в `src/main/java/dev/game4x/core/rules/CLAUDE.md`.

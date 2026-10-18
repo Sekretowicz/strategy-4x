@@ -10,6 +10,117 @@ public interface MilitaryTrace {
     MilitaryTrace NONE = new MilitaryTrace() {
     };
 
+    /** Трасса, которая пересказывает всё двум слушателям по порядку: сначала первому, потом второму. */
+    static MilitaryTrace both(MilitaryTrace first, MilitaryTrace second) {
+        return new MilitaryTrace() {
+            @Override
+            public void planned(Campaign campaign) {
+                first.planned(campaign);
+                second.planned(campaign);
+            }
+
+            @Override
+            public void launched(Campaign campaign, int units) {
+                first.launched(campaign, units);
+                second.launched(campaign, units);
+            }
+
+            @Override
+            public void departed(Campaign campaign, int transports, int escorts, boolean selfEscorting) {
+                first.departed(campaign, transports, escorts, selfEscorting);
+                second.departed(campaign, transports, escorts, selfEscorting);
+            }
+
+            @Override
+            public void sailed(Campaign campaign, int transport, int cargo, int escorts, boolean alone) {
+                first.sailed(campaign, transport, cargo, escorts, alone);
+                second.sailed(campaign, transport, cargo, escorts, alone);
+            }
+
+            @Override
+            public void landed(Campaign campaign, int unit, int tile) {
+                first.landed(campaign, unit, tile);
+                second.landed(campaign, unit, tile);
+            }
+
+            @Override
+            public void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
+                first.attacked(campaign, unit, tile, fromShip, won);
+                second.attacked(campaign, unit, tile, fromShip, won);
+            }
+
+            @Override
+            public void hunted(int player, int ship, int tile, boolean won) {
+                first.hunted(player, ship, tile, won);
+                second.hunted(player, ship, tile, won);
+            }
+
+            @Override
+            public void bombarded(int player, int type, int tile, int hits, int kills) {
+                first.bombarded(player, type, tile, hits, kills);
+                second.bombarded(player, type, tile, hits, kills);
+            }
+
+            @Override
+            public void bombed(int player, int type, int tile, int stopped, boolean shotDown,
+                               boolean interceptorLost, int hits, int kills) {
+                first.bombed(player, type, tile, stopped, shotDown, interceptorLost, hits, kills);
+                second.bombed(player, type, tile, stopped, shotDown, interceptorLost, hits, kills);
+            }
+
+            @Override
+            public void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
+                               int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
+                               int defenderHp, int defenderFullHp, dev.game4x.core.rules.CombatRules.Rounds rounds,
+                               boolean won, boolean advanced) {
+                first.battle(attacker, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender,
+                        defenderType, defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, advanced);
+                second.battle(attacker, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender,
+                        defenderType, defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, advanced);
+            }
+
+            @Override
+            public void sortie(int plane, int type, int owner, int base, int target, int fullHp,
+                               dev.game4x.core.rules.AirRules.Sortie sortie, boolean returns, int fighterType,
+                               int fighterOwner, int fighterFullHp) {
+                first.sortie(plane, type, owner, base, target, fullHp, sortie, returns, fighterType, fighterOwner,
+                        fighterFullHp);
+                second.sortie(plane, type, owner, base, target, fullHp, sortie, returns, fighterType, fighterOwner,
+                        fighterFullHp);
+            }
+
+            @Override
+            public void volley(int unit, int type, int owner, int from, int tile, boolean survives) {
+                first.volley(unit, type, owner, from, tile, survives);
+                second.volley(unit, type, owner, from, tile, survives);
+            }
+
+            @Override
+            public void huntPlanned(int player, int camp, int units) {
+                first.huntPlanned(player, camp, units);
+                second.huntPlanned(player, camp, units);
+            }
+
+            @Override
+            public void huntEnded(int player, int camp, boolean cleared) {
+                first.huntEnded(player, camp, cleared);
+                second.huntEnded(player, camp, cleared);
+            }
+
+            @Override
+            public void captured(Campaign campaign) {
+                first.captured(campaign);
+                second.captured(campaign);
+            }
+
+            @Override
+            public void abandoned(Campaign campaign) {
+                first.abandoned(campaign);
+                second.abandoned(campaign);
+            }
+        };
+    }
+
     /** Игрок выбрал новую цель. */
     default void planned(Campaign campaign) {
     }

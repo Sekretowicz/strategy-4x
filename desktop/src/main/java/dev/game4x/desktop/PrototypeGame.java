@@ -91,6 +91,11 @@ import java.util.zip.Deflater;
  *       {@code s4x.target=goto|road} и {@code s4x.hover=x,y} — игрок указывает цель приказа, курсор над этой
  *       клеткой (линия пути и овал с числом ходов), {@code s4x.hills}, {@code s4x.mountains},
  *       {@code s4x.wet}, {@code s4x.temp};</li>
+ *   <li>{@code -Ds4x.spec=settle} — партия по спеке плейтеста с записью для разбора ({@link GameRecord}): мир из
+ *       {@code biq/conquests.biq} тот же, что у партии ИИ с этим seed ({@code s4x.seed}, иначе первый seed спеки),
+ *       человек — игрок 0, за остальных ходит ИИ (как {@code s4x.ai=on}); после каждого хода отчёт пишется в
+ *       {@code playtest/recorded}. F10 (в {@code s4x.keys} — {@code #}) — комментарий к ходу, {@code s4x.note=текст} —
+ *       то же без окна;</li>
  *   <li>{@code -Ds4x.popup=ИМЯ} — показать всплывающее окно: запись {@code Text/script.txt} оригинала
  *       (например {@code hurry_cannot}, {@code changemobilization}; подстановки —
  *       {@code s4x.popupargs=первая|вторая}) или {@code governor} — образец формы с закладками;
@@ -138,6 +143,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private Optional<Civ3Install> civ3 = Optional.empty();
     private GeneratedMap generatedMaps;
+    /** Запись партии по спеке плейтеста ({@code s4x.spec}); {@code null} — партия не пишется. */
+    private GameRecord record;
+    /** Партия ИИ кончилась бы на этом ходу: о том сказано один раз. */
+    private boolean recordEndShown;
     private GeneratorPanel panel;
     private boolean panelVisible;
     /**
@@ -298,8 +307,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void create() {
         civ3 = findCiv3();
+        // Партия по спеке: мир из файла правил плейтеста, сценария нет.
+        record = GameRecord.fromProperties().orElse(null);
+        // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
+        fogShown |= record != null && System.getProperty("s4x.fog") == null;
         // Графика сценария подключается до того, как кто-нибудь начнёт читать картинки.
-        if (!"generated".equals(System.getProperty("s4x.map"))) {
+        if (record == null && !"generated".equals(System.getProperty("s4x.map"))) {
             scenarioFile(System.getProperty("s4x.biq", DEFAULT_SCENARIO))
                     .ifPresent(file -> civ3.ifPresent(install -> install.useScenario(file)));
         }
@@ -341,11 +354,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        Optional<Path> scenario = "generated".equals(System.getProperty("s4x.map"))
+        Optional<Path> scenario = record != null || "generated".equals(System.getProperty("s4x.map"))
                 ? Optional.empty()
                 : scenarioFile(System.getProperty("s4x.biq", DEFAULT_SCENARIO));
         // В сценарии новый мир не строят: панели генератора там нет вовсе.
-        generatorAvailable = scenario.isEmpty();
+        // В партии по спеке тоже: новая карта выбросила бы запись.
+        generatorAvailable = scenario.isEmpty() && record == null;
         panelVisible = generatorAvailable && !"off".equals(System.getProperty("s4x.panel"));
         if (scenario.isPresent()) {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
@@ -360,6 +374,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
                     loaded.civColors(), loaded.civCultures());
             lookAt(centerTile());
+        } else if (record != null) {
+            showRecorded();
+            fitCamera();
+            if (viewer() != MapSnapshot.NONE && activePlayer < map.startCount()) {
+                lookAt(grid.posAt(map.startTile(activePlayer)));
+                camera.zoom = 1;
+            }
         } else {
             regenerate();
             fitCamera();
@@ -443,6 +464,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'F' -> fundCity(openCity);
                 case 'T' -> popups.nextTab();
                 case 'X' -> popups.focus(0);
+                case '#' -> openNote();
                 case '1', '2', '3', '4' -> popups.choose(action - '1');
                 case 'U' -> openUnitMenu();
                 case 'L' -> openPlayerMenu();
@@ -567,6 +589,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         for (int i = Integer.getInteger("s4x.turnsafter", 0); i > 0; i--) {
             endTurn();
+        }
+        // s4x.note=текст — комментарий к ходу в записи партии, как из окна F10.
+        if (record != null && System.getProperty("s4x.note") != null) {
+            record.note(System.getProperty("s4x.note"));
         }
         // s4x.target=goto|road и s4x.hover=x,y — игрок указывает цель приказа, курсор над этой клеткой.
         String target = System.getProperty("s4x.target");
@@ -1052,6 +1078,60 @@ public final class PrototypeGame extends ApplicationAdapter {
                     + " Conquests/Scenarios of the Civ3 install); showing a generated map instead");
         }
         return Optional.empty();
+    }
+
+    /**
+     * Мир партии по спеке ({@link GameRecord}): картинки, имена и значки — из установки Civ3, как у карты из
+     * генератора; кубики — от seed партии; события мира слышит и запись.
+     */
+    private void showRecorded() {
+        advisors.setTechPositions(generatedMaps.techPositions());
+        buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
+        advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
+                generatedMaps.techBuildings());
+        unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
+        civWords = generatedMaps.civWords();
+        civPediaKeys = generatedMaps.civPediaKeys();
+        civNumbers = generatedMaps.civNumbers();
+        showMap(record.world(), generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
+                generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
+        combatRandom = new SplittableRandom(record.seed());
+        world.setEvents(record.events());
+        recordTitle();
+    }
+
+    private void recordTitle() {
+        Gdx.graphics.setTitle("strategy-4x — spec " + record.specName() + ", seed " + record.seed() + ", turn "
+                + record.turn() + ", recording to " + record.file().getFileName());
+    }
+
+    /** Слушатель событий мира: свой ({@code null} — никакого) и запись партии, если она идёт. */
+    private dev.game4x.core.view.WorldEvents events(dev.game4x.core.view.WorldEvents own) {
+        if (record == null) {
+            return own;
+        }
+        return own == null ? record.events() : dev.game4x.core.view.WorldEvents.both(own, record.events());
+    }
+
+    /** Трасса военного ИИ: удары по игроку на экране и запись партии, если она идёт. */
+    private dev.game4x.core.ai.MilitaryTrace militaryTrace() {
+        return record == null ? strikesOnUs : dev.game4x.core.ai.MilitaryTrace.both(strikesOnUs, record.trace());
+    }
+
+    /** Окно комментария к ходу (F10): текст идёт в запись партии событием {@code note}. */
+    private void openNote() {
+        if (record == null) {
+            panel.showNote("Notes go to a game record: start with -Ds4x.spec=<name>");
+            return;
+        }
+        popups.show(Popup.text("What happened on turn " + record.turn() + "?").title("Turn Note").width(560)
+                .cancellable().row("Note").field("", 120), (closed, ok) -> {
+                    if (ok && !closed.field(0).isBlank()) {
+                        record.note(closed.field(0));
+                        panel.showNote("Note saved to " + record.file().getFileName());
+                    }
+                });
+        popups.focus(0);
     }
 
     /** Строит карту по текущим значениям панели; при невыполнимых параметрах оставляет прежнюю. */
@@ -2037,6 +2117,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) {
             showVictoryStatus();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F10)) {
+            openNote();
             return;
         }
         for (int advisor = 0; advisor < 6; advisor++) {
@@ -3614,6 +3698,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         int chance = (int) Math.round(100 * CombatRules.winChance(world, unit, tile));
         String attackerType = world.unitDef(unit).id();
         String defenderType = world.unitDef(defender).id();
+        int attackerTypeIndex = world.unitTypeIndex(unit);
+        int defenderTypeIndex = world.unitTypeIndex(defender);
         int attackerOwner = world.unitOwner(unit);
         int defenderOwner = world.unitOwner(defender);
         int from = world.unitTile(unit);
@@ -3633,6 +3719,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
         boolean nobodyDied = rounds.retreated() != CombatRules.Rounds.NOBODY;
+        if (record != null) {
+            // Бой человека — в запись наравне с боями ИИ: счётчики боёв и потерь по типам.
+            record.trace().battle(unit, attackerTypeIndex, attackerOwner, from, attackerHp, attackerFullHp, defender,
+                    defenderTypeIndex, defenderOwner, tile, defenderHp, defenderFullHp, rounds, won,
+                    won && world.unitTile(unit) == tile);
+        }
         animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
                 defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile,
                 nobodyDied, world.unitExists(unit) ? world.unitTile(unit) : -1,
@@ -3771,20 +3863,20 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         targeting = TARGET_NONE;
         // s4x.ai=on — за остальных игроков ходит ИИ; s4x.ai=all — и за активного тоже (автоигра).
-        String ai = System.getProperty("s4x.ai", "off");
+        String ai = System.getProperty("s4x.ai", record != null ? "on" : "off");
         // Человек — активный игрок, если за него не ходит ИИ: с ним ИИ сам не договаривается.
         for (int player = 0; player < world.playerCount(); player++) {
             world.setPlayerHuman(player, player == activePlayer && !"all".equals(ai));
         }
         // Всё, что двигается до конца хода, игрок увидит сценами; в автоигре (s4x.ai=all) сцен нет.
-        world.setEvents("all".equals(ai) ? null : unitMoves);
+        world.setEvents(events("all".equals(ai) ? null : unitMoves));
         if (!"off".equals(ai)) {
             dev.game4x.core.ai.Reach reach = new dev.game4x.core.ai.Reach(grid);
             for (int player = 0; player < world.playerCount(); player++) {
                 if (player != activePlayer || "all".equals(ai)) {
                     // Военный ИИ бросает кубики тем же генератором, что и бои игрока (s4x.combatseed).
                     dev.game4x.core.ai.AiPlayer.playTurn(world, player, pathfinder, pathScratch, reach, combatRandom,
-                            strikesOnUs);
+                            militaryTrace());
                 }
             }
         }
@@ -3795,7 +3887,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Варвары ходят после игроков; s4x.barbarians=off — их нет: лагеря не появляются.
         boolean barbarians = !"off".equals(System.getProperty("s4x.barbarians", "on"));
         if (barbarians) {
-            dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom, strikesOnUs);
+            dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom, militaryTrace());
         }
         UnitRules.endTurn(world, pathfinder, pathScratch);
         if (barbarians) {
@@ -3803,7 +3895,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // Захваченные города: сопротивление, ассимиляция, переход к сопернику — теми же кубиками.
         dev.game4x.core.rules.OccupationRules.endTurn(world, combatRandom);
-        world.setEvents(null);
+        world.setEvents(events(null));
+        if (record != null) {
+            // Ход доигран: запись хода и начало следующего, файлы — сразу, чтобы закрытое окно ничего не теряло.
+            Optional<String> over = record.turnPlayed();
+            recordTitle();
+            if (over.isPresent() && !recordEndShown) {
+                recordEndShown = true;
+                String reason = over.get();
+                whenShown(() -> panel.showNote("The AI game of this spec would end here (" + reason
+                        + "); the record goes on"));
+            }
+        }
         if (cityScreenOpen() || advisors.kind() != AdvisorScreen.NONE) {
             // Карты игрок не видит: сцены показывать некому.
             animator.skip();

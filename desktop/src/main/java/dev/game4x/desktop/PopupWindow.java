@@ -639,7 +639,12 @@ final class PopupWindow implements Disposable {
                 } else if (cell.kind == Popup.FIELD) {
                     // Набор отмечает мигающая черта после текста.
                     boolean caret = shown.fields.indexOf(cell) == focus && System.currentTimeMillis() / 500 % 2 == 0;
-                    text(batch, cell.text + (caret ? "|" : ""), left + 6, top + 6, 0, Align.left, INK);
+                    // Длинный текст не лезет за рамку поля: видно его конец, как в поле ввода с прокруткой.
+                    String typed = cell.text;
+                    while (!typed.isEmpty() && width(font, typed + "|") > COMBO_W - 12) {
+                        typed = typed.substring(1);
+                    }
+                    text(batch, typed + (caret ? "|" : ""), left + 6, top + 6, 0, Align.left, INK);
                 } else if (cell.kind == Popup.SLIDER) {
                     text(batch, Integer.toString(cell.selected), left + SLIDER_TRACK + KNOB_W, top + 6,
                             COMBO_W - SLIDER_TRACK - KNOB_W, Align.center, INK);

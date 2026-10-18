@@ -9,11 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Запуск плейтеста: {@code ./playtest.cmd spec:ancient seeds:31,32 turns:300} или
- * {@code ./mvnw -q -pl playtest -am compile exec:java -Ds4x.spec=ancient}. Спека — имя файла из
+ * {@code ./mvnw -q -pl playtest -am compile exec:java -Dplaytest.skip=false -Ds4x.spec=ancient}. Спека — имя файла из
  * {@code playtest/specs} или путь; остальные параметры ({@link PlaytestSpec#OVERRIDES}) подменяют её поля.
  * На каждый seed пишутся {@code <спека>-<seed>.json} (всё о партии), {@code .txt} (выжимка),
  * {@code .decisions.jsonl} (что построено и почему город взялся за это) и {@code .png} (карта в конце) в
@@ -23,6 +22,11 @@ import java.util.Map;
  * Несколько seed: на экран — первая строка выжимки каждой партии и её провалы, затем разброс метрик по seed
  * ({@code <спека>-series.txt}). {@code s4x.compare=каталог} — сравнить с прогоном «до» из этого каталога
  * ({@code <спека>-diff.txt}); {@code s4x.play=off} — не играть, а взять готовые JSON из каталога вывода.
+ * <p>
+ * {@code s4x.versus=файл.json} — партия человека из прототипа ({@code ./run.cmd spec:settle seed:31}): ИИ играет тот же
+ * мир (спека и seed — из файла) столько же ходов, без остановки по расселению, а на экран и в
+ * {@code <спека>-<seed>-versus.txt} рядом с файлом человека идёт {@link Compare#versus}; партия ИИ — там же,
+ * {@code <спека>-<seed>-ai.*}.
  */
 public final class Playtest {
 
@@ -33,6 +37,11 @@ public final class Playtest {
         // Правила грузятся первыми: без файла правил плейтест не начинается вовсе.
         BiqRules biq = BiqRules.conquests();
         Path root = biq.file().getParent().getParent();
+        String versus = System.getProperty("s4x.versus");
+        if (versus != null) {
+            versus(Path.of(versus), biq);
+            return;
+        }
         String name = System.getProperty("s4x.spec");
         if (name == null) {
             System.err.println("Name a spec: -Ds4x.spec=<name from playtest/specs or a path>");
@@ -71,18 +80,9 @@ public final class Playtest {
             PlaytestRun run = PlaytestRun.play(spec, seed, biq);
             passed &= run.passed();
             results.add(run.result());
-            PlaytestRun.JSON.writerWithDefaultPrettyPrinter().writeValue(json.toFile(), run.result());
-            String summary = Summary.of(run.result());
-            Files.writeString(dir.resolve(base + ".txt"), summary, StandardCharsets.UTF_8);
-            // Журнал решений — по строке JSON на запись: его ищут grep'ом по городу, игроку или ходу.
-            StringBuilder lines = new StringBuilder();
-            for (Map<String, Object> decision : run.decisions()) {
-                lines.append(PlaytestRun.JSON.writeValueAsString(decision)).append('\n');
-            }
+            String summary = run.write(dir, base);
             Path decisions = dir.resolve(base + ".decisions.jsonl");
-            Files.writeString(decisions, lines, StandardCharsets.UTF_8);
             Path map = dir.resolve(base + ".png");
-            MapImage.write(run.world(), map);
             if (several) {
                 // Несколько seed: выжимки — в файлах, на экран — их первая строка и провалы, ниже — разброс.
                 summary.lines().filter(line -> line.startsWith("==") || line.startsWith("FAIL")
@@ -115,5 +115,28 @@ public final class Playtest {
             System.out.println(diff);
         }
         System.exit(passed ? 0 : 1);
+    }
+
+    /** ИИ на мире партии человека и сравнение двух партий. */
+    private static void versus(Path file, BiqRules biq) throws IOException {
+        JsonNode human = PlaytestRun.JSON.readTree(file.toFile());
+        if (!human.has("human")) {
+            System.err.println("Not a game played by a human: " + file);
+            System.exit(2);
+        }
+        PlaytestSpec spec = PlaytestRun.JSON.treeToValue(human.get("specification"), PlaytestSpec.class)
+                .with("seeds", human.get("seed").asText())
+                .with("turns", String.valueOf(Math.max(1, human.get("turnsPlayed").asInt())))
+                .with("settled", "off").with("claimed", "off");
+        long seed = human.get("seed").asLong();
+        PlaytestRun run = PlaytestRun.play(spec, seed, biq);
+        Path dir = file.toAbsolutePath().getParent();
+        String base = spec.name() + "-" + seed;
+        run.write(dir, base + "-ai");
+        String report = Compare.versus(human, run.result());
+        Files.writeString(dir.resolve(base + "-versus.txt"), report, StandardCharsets.UTF_8);
+        System.out.println(report);
+        System.out.println("AI game: " + dir.resolve(base + "-ai.json"));
+        System.exit(run.passed() ? 0 : 1);
     }
 }

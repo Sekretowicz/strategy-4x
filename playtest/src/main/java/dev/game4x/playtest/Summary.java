@@ -43,6 +43,9 @@ final class Summary {
             out.append(String.format("player %d: %s (%s), unique: %s%n", player.get("index").asInt(),
                     player.get("name").asText(), player.get("leader").asText(), String.join(", ", unique)));
         }
+        if (result.has("human")) {
+            out.append("played by a human: ").append(result.get("human").asText()).append('\n');
+        }
         if (result.has("winner")) {
             out.append("winner: ").append(result.get("winner").asText()).append('\n');
         }
@@ -77,6 +80,13 @@ final class Summary {
                 "science %s: %d techs learned, era %d, eras on turn %s%n", player.getKey(),
                 player.getValue().get("learned").asInt(), player.getValue().get("era").asInt(),
                 player.getValue().get("eraOnTurn"))));
+        result.get("choices").fields().forEachRemaining(player -> out.append(Compare.choices(player.getKey(),
+                player.getValue())));
+        for (JsonNode event : result.get("events")) {
+            if ("note".equals(event.get("type").asText())) {
+                out.append(String.format("note on turn %d: %s%n", event.get("turn").asInt(), event.get("text").asText()));
+            }
+        }
         JsonNode turns = result.get("sampleTurns");
         int[] columns = columns(turns.size());
         out.append(String.format("%n%-32s", "turn"));

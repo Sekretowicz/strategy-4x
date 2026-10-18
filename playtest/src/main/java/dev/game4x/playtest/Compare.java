@@ -13,8 +13,8 @@ import java.util.Map;
 /**
  * Выжимки по нескольким партиям одной спеки — чтобы вывод о правке делать по таблице в пару десятков строк,
  * а не читать N выжимок или два JSON. {@link #series} — разброс метрик по seed; {@link #diff} — что изменилось
- * между прогоном «до» и «после» (партии сопоставляются по seed). Работают на дереве {@link PlaytestRun#result()}
- * и на том же дереве, прочитанном из файла.
+ * между прогоном «до» и «после» (партии сопоставляются по seed); {@link #versus} — партия человека против партии
+ * ИИ на том же seed. Работают на дереве {@link PlaytestRun#result()} и на том же дереве, прочитанном из файла.
  */
 final class Compare {
 
@@ -22,6 +22,8 @@ final class Compare {
     static final int DIFF_ROWS = 25;
     /** До стольких seed в строке перечисляются значения каждого. */
     private static final int LIST_SEEDS = 10;
+    /** Столбцов ходов в {@link #versus}. */
+    private static final int VERSUS_COLUMNS = 8;
 
     private Compare() {
     }
@@ -174,6 +176,121 @@ final class Compare {
         out.append("players rows: sum over players (mean for percents); same - seeds that moved like the median;"
                 + " sorted by shift against seed spread; per player - the JSON series\n");
         return out.toString();
+    }
+
+    /**
+     * Партия человека против партии ИИ того же мира: метрики таблицы выжимки у игрока человека на общих ходах замера
+     * («человек/ИИ»), вехи расселения, решения рядом с выбором ИИ, города человека с оценкой места и комментарии.
+     */
+    static String versus(JsonNode human, JsonNode ai) {
+        StringBuilder out = new StringBuilder();
+        String player = human.get("human").asText();
+        out.append(String.format("== versus %s seed %d: human %s %d turns (commit %s) vs AI %d turns (commit %s)%n",
+                human.get("spec").asText(), human.get("seed").asLong(), player, human.get("turnsPlayed").asInt(),
+                human.get("commit").asText(), ai.get("turnsPlayed").asInt(), ai.get("commit").asText()));
+        if (human.get("seed").asLong() != ai.get("seed").asLong()) {
+            out.append("WARNING: different seeds, different worlds\n");
+        } else if (human.get("fingerprint").asText().equals(ai.get("fingerprint").asText())) {
+            out.append("the same game: the worlds are identical at the end\n");
+        }
+        List<Integer> turns = new ArrayList<>();
+        List<int[]> at = new ArrayList<>();
+        JsonNode aiTurns = ai.get("sampleTurns");
+        JsonNode humanTurns = human.get("sampleTurns");
+        for (int a = 0; a < aiTurns.size(); a++) {
+            for (int h = 0; h < humanTurns.size(); h++) {
+                if (humanTurns.get(h).asInt() == aiTurns.get(a).asInt()) {
+                    turns.add(aiTurns.get(a).asInt());
+                    at.add(new int[] {h, a});
+                }
+            }
+        }
+        int count = Math.min(VERSUS_COLUMNS, turns.size());
+        int[] columns = new int[count];
+        for (int i = 0; i < count; i++) {
+            columns[i] = count == 1 ? 0 : (int) Math.round(i * (turns.size() - 1) / (double) (count - 1));
+        }
+        out.append(String.format("%-20s", "turn (human/ai)"));
+        for (int column : columns) {
+            out.append(String.format("%10d", turns.get(column)));
+        }
+        out.append('\n');
+        JsonNode humanSeries = human.get("series").get(player);
+        JsonNode aiSeries = ai.get("series").path(player);
+        for (Metric metric : Summary.TABLE) {
+            JsonNode h = humanSeries.get(metric.key());
+            JsonNode a = aiSeries.path(metric.key());
+            boolean any = false;
+            StringBuilder row = new StringBuilder(String.format("%-20s", metric.key()));
+            for (int column : columns) {
+                int hv = h.path(at.get(column)[0]).asInt();
+                int av = a.path(at.get(column)[1]).asInt();
+                any |= hv != 0 || av != 0;
+                row.append(String.format("%10s", hv + "/" + av));
+            }
+            if (any) {
+                out.append(row).append('\n');
+            }
+        }
+        JsonNode hm = human.get("milestones");
+        JsonNode am = ai.get("milestones");
+        out.append(String.format("last city: human turn %d, AI turn %d; land claimed %% on turn: human %s, AI %s%n",
+                hm.get("lastCityFoundedBy").path(player).asInt(), am.get("lastCityFoundedBy").path(player).asInt(),
+                hm.get("landClaimedPercentOnTurn"), am.get("landClaimedPercentOnTurn")));
+        out.append(choices("human", human.get("choices").get(player)));
+        out.append(choices("AI", ai.get("choices").path(player)));
+        out.append("human cities (site score now; rank by AI's measure, score minus the walk, among sites the settler"
+                + " could reach on its first turn; the site AI offered it then):\n");
+        for (JsonNode event : human.get("events")) {
+            if (!"city_founded".equals(event.get("type").asText()) || !player.equals(event.get("player").asText())) {
+                continue;
+            }
+            out.append(String.format("  turn %3d %-14s %3d,%-3d", event.get("turn").asInt(), event.get("city").asText(),
+                    event.get("x").asInt(), event.get("y").asInt()));
+            if (event.has("siteScore")) {
+                out.append(String.format(" score %4d", event.get("siteScore").asInt()));
+            }
+            if (event.has("siteRank")) {
+                out.append(String.format(" rank %d/%d", event.get("siteRank").asInt(), event.get("sitesInReach").asInt()));
+            }
+            if (event.has("aiSiteX")) {
+                out.append(String.format("; AI on turn %d: %d,%d %s, %d away", event.get("settlerTurn").asInt(),
+                        event.get("aiSiteX").asInt(), event.get("aiSiteY").asInt(), event.has("aiSiteScore")
+                                ? "score " + event.get("aiSiteScore").asInt() : "taken since",
+                        event.get("aiSiteDistance").asInt()));
+            } else if (event.has("aiSite")) {
+                out.append("; AI: no site");
+            }
+            out.append('\n');
+        }
+        boolean notes = false;
+        for (JsonNode event : human.get("events")) {
+            if ("note".equals(event.get("type").asText())) {
+                if (!notes) {
+                    out.append("notes:\n");
+                    notes = true;
+                }
+                out.append(String.format("  turn %3d: %s%n", event.get("turn").asInt(), event.get("text").asText()));
+            }
+        }
+        return out.toString();
+    }
+
+    /** Строка решений игрока рядом с выбором ИИ (раздел {@code choices} отчёта). */
+    static String choices(String who, JsonNode choices) {
+        if (choices.isMissingNode()) {
+            return who + " choices: no such player\n";
+        }
+        String line = String.format("%s choices: production %d (AI's top pick %d, median rank %d, unranked %d);"
+                        + " cities %d (%d at AI's site, site score %d%% of AI's)", who,
+                choices.get("production").asInt(), choices.get("productionTopPick").asInt(),
+                choices.get("productionMedianRank").asInt(), choices.get("productionUnranked").asInt(),
+                choices.get("citiesFounded").asInt(), choices.get("sitesAsAi").asInt(),
+                choices.get("siteScorePercentOfAi").asInt());
+        if (choices.has("work")) {
+            line += String.format("; workers %d (%d as AI)", choices.get("work").asInt(), choices.get("workAsAi").asInt());
+        }
+        return line + "\n";
     }
 
     /** Строка разброса; метрика, которая во всех партиях была нулём, строки не получает. */

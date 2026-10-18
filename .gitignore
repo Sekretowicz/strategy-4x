@@ -17,3 +17,6 @@ config/local.*
 **/*.flc
 **/*.PCX
 **/*.FLC
+
+# Записанные партии человека (./run.cmd spec:...) — у каждого свои
+playtest/recorded/
