@@ -73,7 +73,10 @@ public final class CitizenPlanner {
         int best = 0;
         long bestTurns = Long.MAX_VALUE;
         for (int weights : YieldWeights.FOR_UNIT) {
+            // С усмирением: в беспорядках город щитов не даёт, и без развлекателей ни одни веса не годились бы.
             assign(world, city, weights);
+            CityRules.calm(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
+                    YieldWeights.commerce(weights));
             long turns = turnsToUnit(world, city, def, need);
             if (turns < bestTurns) {
                 bestTurns = turns;

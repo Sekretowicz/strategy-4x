@@ -5,6 +5,7 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.ResourceDef;
@@ -95,6 +96,8 @@ final class AiFixture {
     int startLevel;
     /** Числа о дипломатии; по умолчанию сделок нет. */
     DiplomacyParams diplomacy = DiplomacyParams.NONE;
+    /** Настроение жителей; по умолчанию его нет, и города не бунтуют. */
+    MoodParams mood = MoodParams.NONE;
 
     AiFixture() {
         Arrays.fill(relief, WorldMap.NONE);
@@ -119,7 +122,7 @@ final class AiFixture {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
                 Rivers.of(grid, rivers)).withResources(RESOURCES, resource);
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
-                levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6).withDiplomacy(diplomacy);
+                levels, startLevel, 240, 4, 50, 50, JOBS, 2, 3, 20, 10, 6).withDiplomacy(diplomacy).withMood(mood);
         return new World(map, rules, units, techs, civs, buildings);
     }
 

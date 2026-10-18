@@ -3,9 +3,11 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -99,6 +101,23 @@ class CityPlannersTest {
     }
 
     @Test
+    void unrulyCityStillWorksForSettler() {
+        // Довольны только двое: город в семь жителей без развлекателей бунтует и щитов не даёт ни при каких весах.
+        fixture.mood = new MoodParams(2, 2, 2, 6, 20, 20, 2);
+        World world = wheatAndForest();
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 7, "Capital", true);
+        CitizenPlanner.assign(world, city);
+        int shields = CityRules.cityShields(world, city);
+
+        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CitizenPlanner.assign(world, city);
+
+        // Веса для поселенца сравниваются уже с развлекателями: жители, что остались на клетках, идут в лес.
+        assertThat(MoodRules.disorder(world, city)).isFalse();
+        assertThat(CityRules.cityShields(world, city)).isGreaterThan(shields);
+    }
+
+    @Test
     void smallCityGrowsForSettlerFirst() {
         World world = wheatAndForest();
         int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
@@ -178,6 +197,29 @@ class CityPlannersTest {
         // Город, который строит другое, поселенца не начинает.
         CityRules.setProduction(world, city, AiFixture.WARRIOR);
         assertThat(GrowthPlan.underway(world, city, AiFixture.SETTLER)).isFalse();
+    }
+
+    @Test
+    void smallCityKeepsFewerCitizensThanGrownOne() {
+        ironAroundTwoWheat();
+        World small = fixture.world();
+        int young = CityRules.place(small, 0, fixture.at(20, 20), 1, "Capital", true);
+        World grown = fixture.world();
+        int old = CityRules.place(grown, 0, fixture.at(20, 20), 5, "Capital", true);
+
+        // Та же земля. Городу в пять жителей до семи расти недолго, а щиты на поселенца он копит, уже работая
+        // на железе, — он оставляет себе пятерых. Городу в один житель до семи далеко: он отдаёт поселенца
+        // раньше, с шести, — первый выходит скорее, а новый город окупает спешку.
+        assertThat(GrowthPlan.keepSize(small, young, AiFixture.SETTLER))
+                .isLessThan(GrowthPlan.keepSize(grown, old, AiFixture.SETTLER));
+    }
+
+    /** Две клетки пшеницы и железо на остальных: жители сверх первых двух приносят щиты, а еды хватает. */
+    private void ironAroundTwoWheat() {
+        int[][] around = {{21, 21}, {19, 19}, {21, 19}, {19, 21}, {22, 20}, {18, 20}, {20, 22}, {20, 18}};
+        for (int i = 0; i < around.length; i++) {
+            fixture.resource[fixture.at(around[i][0], around[i][1])] = i < 2 ? AiFixture.WHEAT : AiFixture.IRON;
+        }
     }
 
     @Test

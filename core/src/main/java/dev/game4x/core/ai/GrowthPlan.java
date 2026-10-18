@@ -11,25 +11,27 @@ import dev.game4x.core.world.World;
  * Когда городу строить юнита, который забирает жителей (поселенца, рабочего), чтобы не «высушить»
  * себя. Город ходит по кругу: вырос — отдал жителей — растёт снова. Круг длится столько, сколько
  * дольше: вырастить отданных жителей или накопить щиты на юнита. Чем больше жителей город
- * оставляет себе, тем больше у него щитов, но и расти ему обычно дольше; лучший остаток — тот, при
- * котором круг короче всего ({@link #keepSize}). Строить юнита пора, когда к его готовности город
- * дорастёт до остатка плюс цена юнита в жителях ({@link #ready}).
+ * оставляет себе, тем больше у него щитов, но и расти ему обычно дольше, а до первого юнита — дорасти
+ * от нынешнего размера до остатка плюс цена. Лучший остаток ({@link #keepSize}) — тот, при котором
+ * юниты, первый и все за ним, в сумме выходят раньше всего; ранний юнит ценнее, потому что новый город
+ * сам начинает строить. Строить юнита пора, когда к его готовности город дорастёт до остатка плюс цена
+ * юнита в жителях ({@link #ready}).
  *
  * <p>Все числа берутся из мира: урожай клеток округи города по правилам, цена юнита в щитах и
  * жителях, ёмкость запаса еды и предел размера города.
  */
 public final class GrowthPlan {
 
-    /** Круг длиннее лучшего не больше чем на столько процентов считается не хуже лучшего. */
-    private static final int NEAR_BEST_PERCENT = 10;
-
     private GrowthPlan() {
     }
 
     /**
-     * Сколько жителей городу оставлять себе, отдавая юнита такого типа: наименьший остаток, при
-     * котором круг «вырасти и построить» почти самый короткий. Наименьший — потому что первый юнит
-     * тогда выходит раньше, а новый город окупает эту спешку.
+     * Сколько жителей городу оставлять себе, отдавая юнита такого типа. Каждому остатку — ход первого
+     * юнита (дорасти от нынешнего размера до остатка плюс цена и накопить щиты, {@link #first}) и длина
+     * круга за ним ({@link #cycle}); юниты складываются со скидкой {@code e^(-ход / τ)}. {@code τ} — за
+     * сколько первого такого юнита дал бы новый город в один житель на этой же земле: столько новый город
+     * не окупается, и юнит, вышедший на {@code τ} ходов позже, стоит в {@code e} раз меньше. Выбирается
+     * остаток с наибольшей суммой {@code e^(-первый / τ) / (1 - e^(-круг / τ))}; при равных — меньший.
      *
      * @return остаток, не меньше одного
      */
@@ -37,21 +39,48 @@ public final class GrowthPlan {
         UnitDef def = world.unitTypes().get(unitType);
         int taken = def.populationCost();
         int limit = Math.min(BuildingRules.maxPopulation(world, city), CityRules.MAX_WORK_AREA) - taken;
-        int[] food = new int[CityRules.MAX_WORK_AREA + 1];
-        int[] shields = new int[CityRules.MAX_WORK_AREA + 1];
-        int known = yields(world, city, food, shields);
-        int sizes = Math.max(1, limit);
-        long bestCycle = Long.MAX_VALUE;
-        for (int keep = 1; keep <= sizes; keep++) {
-            bestCycle = Math.min(bestCycle, cycle(world, city, keep, taken, def.cost(), food, shields, known));
+        int sets = YieldWeights.FOR_UNIT.length;
+        int[][] food = new int[sets][CityRules.MAX_WORK_AREA + 1];
+        int[][] shields = new int[sets][CityRules.MAX_WORK_AREA + 1];
+        int[] known = new int[sets];
+        for (int w = 0; w < sets; w++) {
+            known[w] = yields(world, city, YieldWeights.FOR_UNIT[w], food[w], shields[w]);
         }
-        for (int keep = 1; keep <= sizes && bestCycle != Long.MAX_VALUE; keep++) {
-            if (cycle(world, city, keep, taken, def.cost(), food, shields, known)
-                    <= bestCycle * (100 + NEAR_BEST_PERCENT) / 100) {
-                return keep;
+        int sizes = Math.max(1, limit);
+        long fresh = Long.MAX_VALUE;
+        for (int w = 0; w < sets; w++) {
+            for (int keep = 1; keep <= sizes; keep++) {
+                fresh = Math.min(fresh, first(world, city, keep, taken, def.cost(), food[w], shields[w], known[w],
+                        1, 0, 0));
             }
         }
-        return 1;
+        if (fresh == Long.MAX_VALUE) {
+            return 1;
+        }
+        double payback = Math.max(1, fresh);
+        int population = world.cityPopulation(city);
+        int foodStock = world.cityFoodStock(city);
+        int shieldStock = world.cityShieldStock(city);
+        int best = 1;
+        double bestValue = Double.NEGATIVE_INFINITY;
+        for (int keep = 1; keep <= sizes; keep++) {
+            for (int w = 0; w < sets; w++) {
+                long start = first(world, city, keep, taken, def.cost(), food[w], shields[w], known[w], population,
+                        foodStock, shieldStock);
+                if (start == Long.MAX_VALUE) {
+                    continue;
+                }
+                long round = cycle(world, city, keep, taken, def.cost(), food[w], shields[w], known[w]);
+                // Логарифм суммы: первый юнит и ряд следующих через круг (круг не замыкается — юнит один).
+                double value = -start / payback
+                        - (round == Long.MAX_VALUE ? 0 : StrictMath.log(-StrictMath.expm1(-round / payback)));
+                if (value > bestValue) {
+                    bestValue = value;
+                    best = keep;
+                }
+            }
+        }
+        return best;
     }
 
     /**
@@ -103,9 +132,7 @@ public final class GrowthPlan {
             if (surplus <= 0) {
                 return Long.MAX_VALUE;
             }
-            int box = size <= rules.townMaxSize() ? rules.growthFoodTown()
-                    : size <= rules.cityMaxSize() ? rules.growthFoodCity() : rules.growthFoodMetropolis();
-            grow += 100L * box / surplus;
+            grow += 100L * box(rules, size) / surplus;
             shieldSum += shields[at];
         }
         if (taken == 0) {
@@ -119,20 +146,57 @@ public final class GrowthPlan {
     }
 
     /**
-     * Урожай города при каждом числе работающих жителей: клетка под городом плюс лучшие клетки округи
-     * по порядку, в каком их заняли бы жители растущего города.
+     * Когда в сотых хода выйдет первый юнит при таком остатке: город растёт от нынешнего размера до остатка
+     * плюс цена юнита в жителях, по пути копит щиты (с нынешним запасом), а дорос раньше, чем накопил, —
+     * докапливает в этом размере. Уже больший город не растёт и строит своими щитами.
+     */
+    private static long first(World world, int city, int keep, int taken, int cost, int[] food, int[] shields,
+                              int known, int population, int foodStock, int shieldStock) {
+        GameRules rules = world.rules();
+        int percent = 100 + BuildingRules.percent(world, city, Stat.SHIELDS);
+        int target = keep + taken;
+        long time = 0;
+        long gathered = 0;
+        long need = 100L * (cost - shieldStock);
+        int stock = foodStock;
+        for (int size = population; size < target; size++) {
+            int at = Math.min(size, known);
+            int surplus = food[at] - size * rules.foodPerCitizen();
+            if (surplus <= 0) {
+                return Long.MAX_VALUE;
+            }
+            long turns = 100L * Math.max(0, box(rules, size) - stock) / surplus;
+            stock = 0;
+            time += turns;
+            gathered += (long) shields[at] * percent * turns / 100;
+        }
+        if (gathered >= need) {
+            return time;
+        }
+        long perTurn = (long) shields[Math.min(Math.max(population, target), known)] * percent;
+        return perTurn <= 0 ? Long.MAX_VALUE : time + 100 * (need - gathered) / perTurn;
+    }
+
+    /** Сколько еды нужно городу этого размера, чтобы вырасти на жителя. */
+    private static int box(GameRules rules, int size) {
+        return size <= rules.townMaxSize() ? rules.growthFoodTown()
+                : size <= rules.cityMaxSize() ? rules.growthFoodCity() : rules.growthFoodMetropolis();
+    }
+
+    /**
+     * Урожай города при каждом числе работающих жителей: клетка под городом плюс лучшие по этим весам
+     * клетки округи по порядку, в каком их заняли бы жители растущего города.
      *
      * @param food    сюда — еда города при {@code i} работающих жителях; так же щиты
      * @return при скольких жителях округа кончается: дальше урожай не растёт
      */
-    private static int yields(World world, int city, int[] food, int[] shields) {
+    private static int yields(World world, int city, int weights, int[] food, int[] shields) {
         int[] area = new int[CityRules.MAX_WORK_AREA];
         int count = CityRules.workArea(world, world.cityTile(city), area);
         int owner = world.cityOwner(city);
         int center = world.cityTile(city);
         food[0] = CityRules.food(world, center);
         shields[0] = CityRules.shields(world, center);
-        int weights = YieldWeights.BALANCED;
         long taken = 0;
         int known = 0;
         while (true) {
