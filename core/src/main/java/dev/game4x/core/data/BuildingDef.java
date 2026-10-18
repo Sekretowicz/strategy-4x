@@ -54,6 +54,12 @@ public record BuildingDef(
     public static final String TAG_BUILDABLE = "buildable";
     /** Дворец: город с ним — столица; у игрока он один и переезжает, когда его строят в другом городе. */
     public static final String TAG_CAPITAL = "capital";
+    /**
+     * Второй дворец против коррупции (Forbidden Palace, Secret Police HQ; в .biq — флаг малого чуда «reduces
+     * corruption»). Пока коррупции в ядре нет, все постройки с этой меткой отключены
+     * ({@code BuildingRules.Construct.DISABLED}); включить вместе с механикой коррупции.
+     */
+    public static final String TAG_SECOND_PALACE = "second_palace";
     /** Строится только в городе у воды. */
     public static final String TAG_COASTAL = "coastal";
     /** Строится только в городе у реки. */

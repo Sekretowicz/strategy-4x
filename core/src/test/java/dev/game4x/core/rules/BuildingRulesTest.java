@@ -82,8 +82,14 @@ class BuildingRulesTest {
                     List.of()),
             new BuildingDef("ship_part", 16, 0, 0, Set.of(), List.of()),
             // «Богатство»: золотой за каждые 8 щитов; цены, как в .biq, нет.
-            new BuildingDef("wealth", 0, 0, 0, PLAIN, List.of(new Modifier(Stat.WEALTH, null, 0, 8))));
+            new BuildingDef("wealth", 0, 0, 0, PLAIN, List.of(new Modifier(Stat.WEALTH, null, 0, 8))),
+            new BuildingDef("forbidden_palace", "Forbidden Palace", Kind.SMALL_WONDER, 30, 0, 2, null, null, null, 0,
+                    null, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_SECOND_PALACE), List.of()),
+            new BuildingDef("secret_police", "Secret Police HQ", Kind.SMALL_WONDER, 30, 0, 0, null, null, null, 0,
+                    null, Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_SECOND_PALACE), List.of()));
     private static final int WEALTH = 14;
+    private static final int FORBIDDEN = 15;
+    private static final int SECRET_POLICE = 16;
 
     private final DiamondGrid grid = new DiamondGrid(40, 40, false);
     private final byte[] ground = new byte[grid.tileCount()];
@@ -94,11 +100,15 @@ class BuildingRulesTest {
     }
 
     private World world() {
+        return world(RULES);
+    }
+
+    private World world(GameRules rules) {
         byte[] none = new byte[grid.tileCount()];
         Arrays.fill(none, WorldMap.NONE);
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
                 Rivers.none(grid));
-        return new World(map, RULES, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);
+        return new World(map, rules, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);
     }
 
     /** Цена постройки и пороги культуры — свои у цивилизации с модификаторами; сосед платит и ждёт как обычно. */
@@ -186,6 +196,25 @@ class BuildingRulesTest {
         assertThat(BuildingRules.canConstruct(world, foreign, PYRAMIDS)).isEqualTo(Construct.WONDER_BUILT);
         assertThat(BuildingRules.canConstruct(world, second, EPIC)).isEqualTo(Construct.WONDER_BUILT);
         assertThat(BuildingRules.canConstruct(world, foreign, EPIC)).isEqualTo(Construct.OK);
+    }
+
+    /**
+     * Второй дворец отключён, пока нет коррупции: ни Forbidden Palace, ни Secret Police HQ не строятся нигде — ни в
+     * столице, ни в другом городе большой державы. Иначе единственный город строил его без пользы десятки ходов.
+     */
+    @Test
+    void secondPalaceIsDisabledUntilCorruption() {
+        World world = world(RULES.withOptimalCities(2));
+        int capital = CityRules.found(world, 0, at(10, 10), "Capital");
+        world.addBuilding(capital, PALACE);
+        BuildingRules.makeCapital(world, capital);
+        int second = CityRules.found(world, 0, at(20, 10), "Second");
+        CityRules.found(world, 0, at(30, 10), "Third");
+
+        for (int city : new int[] {capital, second}) {
+            assertThat(BuildingRules.canConstruct(world, city, FORBIDDEN)).isEqualTo(Construct.DISABLED);
+            assertThat(BuildingRules.canConstruct(world, city, SECRET_POLICE)).isEqualTo(Construct.DISABLED);
+        }
     }
 
     @Test

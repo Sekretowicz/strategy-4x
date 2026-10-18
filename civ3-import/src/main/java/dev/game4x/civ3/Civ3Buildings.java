@@ -86,6 +86,8 @@ public final class Civ3Buildings {
     /** «Trade installation» и «construction installation»: постройки торговых и трудолюбивых цивилизаций. */
     private static final int TRADE = 0x40;
     private static final int CONSTRUCTION = 0x200;
+    /** Бит поля {@link #SMALL_WONDER}: «reduces corruption» — второй дворец (Forbidden Palace, Secret Police HQ). */
+    private static final int REDUCES_CORRUPTION = 0x20;
     /** Бит поля {@link #SMALL_WONDER}: нужна армия, выигравшая бой. */
     private static final int NEEDS_VICTORIOUS_ARMY = 0x400;
 
@@ -147,6 +149,7 @@ public final class Civ3Buildings {
             tag(tags, improvements, LUXURY_TRADE, BuildingDef.TAG_LUXURY_TRADE);
             tag(tags, improvements, WATER_TRADE, BuildingDef.TAG_WATER_TRADE);
             tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
+            tag(tags, record.int32(SMALL_WONDER), REDUCES_CORRUPTION, BuildingDef.TAG_SECOND_PALACE);
             // Чего в ядре нет, то и построить нельзя: корабль, строй, армии.
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
                     || record.int32(ARMIES) > 0

@@ -46,7 +46,12 @@ public final class BuildingRules {
         /** Строится только в городе у реки или у воды. */
         NEEDS_WATER,
         /** В округе города нет нужного ресурса. */
-        NEEDS_RESOURCE
+        NEEDS_RESOURCE,
+        /**
+         * Второй дворец ({@link BuildingDef#TAG_SECOND_PALACE}) временно не строится нигде: он нужен против
+         * коррупции, а её в ядре нет. Вернуть вместе с механикой коррупции.
+         */
+        DISABLED
     }
 
     private BuildingRules() {
@@ -84,6 +89,13 @@ public final class BuildingRules {
                     return Construct.WONDER_IN_PROGRESS;
                 }
             }
+        }
+        if (def.tags().contains(BuildingDef.TAG_SECOND_PALACE)) {
+            // TODO(коррупция): все чудеса с меткой второго дворца отключены, пока в ядре нет коррупции, — без неё они
+            // дают только культуру, а ИИ строил их в единственном городе десятки ходов и не расселялся. Когда займёмся
+            // коррупцией — включить по правилам C3C (docs/design/cities-buildings.md: не в городе с дворцом, не раньше
+            // половины оптимального числа городов).
+            return Construct.DISABLED;
         }
         int tech = world.buildingTech(building);
         if (tech != World.NONE && !world.knows(owner, tech)) {

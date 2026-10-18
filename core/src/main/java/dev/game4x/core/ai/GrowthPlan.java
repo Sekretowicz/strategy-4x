@@ -74,6 +74,21 @@ public final class GrowthPlan {
     }
 
     /**
+     * Город уже строит юнита, забирающего жителей, и тот выйдет: жителей хватает или город растёт. Начатого ИИ
+     * не бросает, даже когда {@link #ready} больше не выполняется: строя такого юнита, город ставит жителей ради
+     * скорого выхода ({@link CitizenPlanner}), часто на щиты в ущерб еде, — и {@code ready}, считающее рост при
+     * нынешнем излишке, гаснет. Без этого город каждый ход метался бы между юнитом и другой стройкой.
+     */
+    public static boolean underway(World world, int city, int unitType) {
+        if (world.cityConstruction(city) != World.NONE || world.cityBuild(city) != unitType) {
+            return false;
+        }
+        int need = Math.min(keepSize(world, city, unitType) + world.unitTypes().get(unitType).populationCost(),
+                BuildingRules.maxPopulation(world, city));
+        return world.cityPopulation(city) >= need || CityRules.cityFoodSurplus(world, city) > 0;
+    }
+
+    /**
      * Длина круга в сотых хода: сколько дольше — вырастить отданных жителей от остатка или накопить
      * щиты, работая в среднем размере круга. Круг, который не замыкается (еды или щитов нет), бесконечен.
      */

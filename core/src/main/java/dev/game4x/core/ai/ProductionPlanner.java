@@ -353,9 +353,11 @@ public final class ProductionPlanner {
             bestDefense = UnitRole.garrison(def) ? Math.max(bestDefense, def.defense()) : bestDefense;
             bestAttack = attacker(def) ? Math.max(bestAttack, def.attack()) : bestAttack;
         }
-        // Поселенец нужен, когда есть куда селиться и город может отдать жителей, не пересохнув.
+        // Поселенец нужен, когда есть куда селиться и город может отдать жителей, не пересохнув; начатого
+        // поселенца город не бросает, пока тот выйдет (GrowthPlan.underway).
         boolean settle = settler != World.NONE && settlers < 1 + cities / 2
-                && sites.anyNear(tile, weights.settleRadius()) && GrowthPlan.ready(world, city, settler);
+                && sites.anyNear(tile, weights.settleRadius())
+                && (GrowthPlan.ready(world, city, settler) || GrowthPlan.underway(world, city, settler));
         // Рабочих — сколько нужно земле городов, меньше у молодой державы и при многих варварах; строит их
         // город, доросший до предела посёлка, чьи жители стоят на неулучшенных клетках, и тем охотнее, чем
         // меньше рабочих приходится на город ({@link WorkerNeed}).
