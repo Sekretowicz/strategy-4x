@@ -30,14 +30,18 @@ class WorkRulesTest {
     private static final byte COAST = 1;
     private static final byte HILLS = 2;
     private static final byte FOREST = 3;
-    /** Как в Civ3: луг орошается и копается, холмы только копаются (+2), лес — только дорога. */
+    private static final byte MARSH = 4;
+    /** Как в Civ3: луг орошается и копается, холмы только копаются (+2), лес и болото — только дорога и расчистка. */
     private static final List<TerrainDef> TERRAINS = List.of(
             new TerrainDef("grassland", TerrainAxis.GROUND, "Grassland", 1, false, 2, 0, 0, 10, Set.of(), 1, 1, 1),
             new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER)),
             new TerrainDef("hills", TerrainAxis.RELIEF, "Hills", 2, false, 1, 0, 0, 50, Set.of(), 0, 2, 1),
-            new TerrainDef("forest", TerrainAxis.COVER, "Forest", 2, false, 1, 2, 0, 25, Set.of(), 0, 0, 1));
+            new TerrainDef("forest", TerrainAxis.COVER, "Forest", 2, false, 1, 2, 0, 25, Set.of(), 0, 0, 1,
+                    Job.CLEAR_FOREST),
+            new TerrainDef("marsh", TerrainAxis.COVER, "Marsh", 2, false, 1, 0, 0, 20, Set.of(), 0, 0, 1,
+                    Job.CLEAR_WETLANDS));
     private static final Set<String> WORKER_TAGS = Set.of(WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
-            WorkRules.TAG_IRRIGATION);
+            WorkRules.TAG_IRRIGATION, WorkRules.TAG_CLEAR_FOREST, WorkRules.TAG_CLEAR_WETLANDS);
     private static final int WORKER = 0;
     private static final int WARRIOR = 1;
     private static final int HORSEMAN = 2;
@@ -67,8 +71,15 @@ class WorkRulesTest {
     }
 
     private World world(List<JobDef> jobs, Edge... rivers) {
-        WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
+        return world(map(rivers), jobs);
+    }
+
+    private WorldMap map(Edge... rivers) {
+        return new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
                 Rivers.of(grid, List.of(rivers)));
+    }
+
+    private World world(WorldMap map, List<JobDef> jobs) {
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(), 0, 240, 4, 50, 50, jobs, 2, 3, 20);
         return new World(map, rules, UNITS, List.<TechDef>of(), List.of(PLAIN, BUSY));
@@ -84,8 +95,8 @@ class WorkRulesTest {
         assertThat(WorkRules.start(world, flat, Job.ROAD)).isEqualTo(Work.OK);
         assertThat(WorkRules.start(world, hill, Job.ROAD)).isEqualTo(Work.OK);
         assertThat(world.unitMoves(flat)).isZero();
-        assertThat(WorkRules.turnsLeft(world, at(20, 20))).isEqualTo(3);
-        assertThat(WorkRules.turnsLeft(world, at(24, 20))).isEqualTo(6);
+        assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.ROAD)).isEqualTo(3);
+        assertThat(WorkRules.turnsLeft(world, at(24, 20), Job.ROAD)).isEqualTo(6);
 
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
@@ -96,7 +107,7 @@ class WorkRulesTest {
 
         assertThat(WorkRules.has(world, at(20, 20), Job.ROAD)).isTrue();
         assertThat(world.unitJob(flat)).isZero();
-        assertThat(world.tileJob(at(20, 20))).isZero();
+        assertThat(world.tileJob(at(20, 20), Job.ROAD.slot())).isZero();
         assertThat(WorkRules.has(world, at(24, 20), Job.ROAD)).isFalse();
         assertThat(world.unitJob(hill)).isNotZero();
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(flat);
@@ -119,8 +130,8 @@ class WorkRulesTest {
         WorkRules.start(world, industrious, Job.MINE);
 
         // Шахта на лугу — 12: двое по 2 кончат за три хода, трудолюбивый с нормой 3 — за четыре.
-        assertThat(WorkRules.turnsLeft(world, at(20, 20))).isEqualTo(3);
-        assertThat(WorkRules.turnsLeft(world, at(30, 30))).isEqualTo(4);
+        assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.MINE)).isEqualTo(3);
+        assertThat(WorkRules.turnsLeft(world, at(30, 30), Job.MINE)).isEqualTo(4);
         for (int turn = 0; turn < 3; turn++) {
             UnitRules.endTurn(world);
         }
@@ -205,8 +216,8 @@ class WorkRulesTest {
         assertThat(world.unitJob(worker)).isZero();
         UnitRules.endTurn(world);
         // Никто не работает — работа стоит, но вложенное не пропало.
-        assertThat(world.tileJobProgress(at(20, 20))).isEqualTo(2);
-        assertThat(WorkRules.turnsLeft(world, at(20, 20))).isZero();
+        assertThat(WorkRules.progress(world, at(20, 20), Job.MINE)).isEqualTo(2);
+        assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.MINE)).isZero();
 
         UnitRules.move(world, worker, at(20, 20));
         UnitRules.endTurn(world);
@@ -255,5 +266,125 @@ class WorkRulesTest {
         CombatRules.attack(world, horseman, at(21, 21), new java.util.SplittableRandom(1));
 
         assertThat(world.unitMoves(horseman)).isEqualTo(3);
+    }
+
+    /** Числа Civ3: вырубка леса 4 базовых хода и 10 щитов, расчистка джунглей и болот 16. */
+    private static final List<JobDef> CLEARING = List.of(new JobDef(Job.ROAD, 6, null), new JobDef(Job.MINE, 12, null),
+            new JobDef(Job.IRRIGATION, 8, null), new JobDef(Job.CLEAR_FOREST, 4, null, List.of(), 10),
+            new JobDef(Job.CLEAR_WETLANDS, 16, null));
+
+    @Test
+    void differentWorkersBuildRoadAndMineOnOneTileAtOnce() {
+        World world = world(JOBS);
+        int tile = at(20, 20);
+        int roadWorker = world.addUnit(WORKER, 0, tile);
+        int mineWorker = world.addUnit(WORKER, 0, tile);
+
+        assertThat(WorkRules.start(world, roadWorker, Job.ROAD)).isEqualTo(Work.OK);
+        assertThat(WorkRules.start(world, mineWorker, Job.MINE)).isEqualTo(Work.OK);
+        for (int turn = 0; turn < 3; turn++) {
+            WorkRules.endTurn(world);
+        }
+        assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
+        assertThat(world.unitJob(roadWorker)).isZero();
+        assertThat(world.unitJob(mineWorker)).isEqualTo(Job.MINE.stored());
+        for (int turn = 0; turn < 3; turn++) {
+            WorkRules.endTurn(world);
+        }
+        assertThat(WorkRules.has(world, tile, Job.MINE)).isTrue();
+        assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
+    }
+
+    @Test
+    void turnsWithCountsThoseAlreadyAtTheSameJob() {
+        World world = world(JOBS);
+        int tile = at(20, 20);
+        int first = world.addUnit(WORKER, 0, tile);
+        int second = world.addUnit(WORKER, 0, tile);
+
+        // Шахта на лугу — 12, норма 2: одному шесть ходов.
+        assertThat(WorkRules.turnsWith(world, second, Job.MINE)).isEqualTo(6);
+        WorkRules.start(world, first, Job.MINE);
+        assertThat(WorkRules.turnsWith(world, second, Job.MINE)).isEqualTo(3);
+        // Дорога идёт на своём месте: чужая шахта её не ускоряет.
+        assertThat(WorkRules.turnsWith(world, second, Job.ROAD)).isEqualTo(3);
+        WorkRules.endTurn(world);
+        // Вложенное засчитано, а сам рабочий не считается дважды.
+        assertThat(WorkRules.turnsWith(world, first, Job.MINE)).isEqualTo(5);
+        assertThat(WorkRules.turnsWith(world, second, Job.MINE)).isEqualTo(3);
+        // Орошение вытеснило бы шахту: вложенное в неё не в счёт.
+        assertThat(WorkRules.turnsWith(world, second, Job.IRRIGATION)).isEqualTo(4);
+    }
+
+    @Test
+    void clearingForestRemovesItAndSendsShieldsToTheNearestOwnCity() {
+        int tile = at(20, 20);
+        cover[tile] = FOREST;
+        WorldMap map = map();
+        World world = world(map, CLEARING);
+        int far = world.addCity(at(26, 20), 0, 1, "Far", true);
+        int near = world.addCity(at(23, 21), 0, 1, "Near", false);
+        int foreign = world.addCity(at(21, 21), 1, 1, "Foreign", true);
+        int worker = world.addUnit(WORKER, 0, tile);
+        int[] seen = new int[4];
+        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+            @Override
+            public void coverCleared(int at, int player, int city, int shields) {
+                seen[0] = at;
+                seen[1] = player;
+                seen[2] = city;
+                seen[3] = shields;
+            }
+        });
+
+        // Под лесом мину не выкопать и не оросить; болото так не снять.
+        assertThat(WorkRules.canWork(world, worker, Job.MINE)).isEqualTo(Work.TERRAIN);
+        assertThat(WorkRules.canWork(world, worker, Job.CLEAR_WETLANDS)).isEqualTo(Work.TERRAIN);
+        assertThat(WorkRules.start(world, worker, Job.CLEAR_FOREST)).isEqualTo(Work.OK);
+        // Объём 4 на цену входа в лес 2: норма 2 — четыре хода.
+        assertThat(WorkRules.turnsLeft(world, tile, Job.CLEAR_FOREST)).isEqualTo(4);
+        for (int turn = 0; turn < 3; turn++) {
+            WorkRules.endTurn(world);
+        }
+        assertThat(world.map().coverAt(tile)).isNotNull();
+        WorkRules.endTurn(world);
+
+        assertThat(world.map().coverAt(tile)).isNull();
+        assertThat(world.map().moveCost(tile)).isEqualTo(1);
+        assertThat(world.unitJob(worker)).isZero();
+        assertThat(world.cityShieldStock(near)).isEqualTo(10);
+        assertThat(world.cityShieldStock(far)).isZero();
+        assertThat(world.cityShieldStock(foreign)).isZero();
+        assertThat(seen).containsExactly(tile, 0, near, 10);
+        // Исходная карта не тронута: по ней можно начать другую партию.
+        assertThat(map.coverAt(tile)).isNotNull();
+        // Теперь луг: можно копать.
+        assertThat(WorkRules.canWork(world, worker, Job.MINE)).isEqualTo(Work.NO_MOVES);
+    }
+
+    @Test
+    void marshIsClearedWithoutShieldsWhileARoadIsBuiltAlongside() {
+        int tile = at(20, 20);
+        cover[tile] = MARSH;
+        World world = world(CLEARING);
+        int city = world.addCity(at(22, 20), 0, 1, "Home", true);
+        int clearer = world.addUnit(WORKER, 0, tile);
+        int builder = world.addUnit(WORKER, 0, tile);
+
+        assertThat(WorkRules.canWork(world, clearer, Job.CLEAR_FOREST)).isEqualTo(Work.TERRAIN);
+        assertThat(WorkRules.start(world, clearer, Job.CLEAR_WETLANDS)).isEqualTo(Work.OK);
+        assertThat(WorkRules.start(world, builder, Job.ROAD)).isEqualTo(Work.OK);
+        // Дорога в болоте — 6 на 2: шесть ходов; расчистка — 16 на 2: шестнадцать.
+        for (int turn = 0; turn < 6; turn++) {
+            WorkRules.endTurn(world);
+        }
+        assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
+        assertThat(world.unitJob(clearer)).isEqualTo(Job.CLEAR_WETLANDS.stored());
+        for (int turn = 0; turn < 10; turn++) {
+            WorkRules.endTurn(world);
+        }
+        assertThat(world.map().coverAt(tile)).isNull();
+        assertThat(world.cityShieldStock(city)).isZero();
+        assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
     }
 }

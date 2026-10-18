@@ -34,6 +34,8 @@ public final class Civ3UnitArt {
     public static final String MINE = "MINE";
     public static final String IRRIGATE = "IRRIGATE";
     public static final String FORTRESS = "FORTRESS";
+    public static final String FOREST = "FOREST";
+    public static final String JUNGLE = "JUNGLE";
 
     /** Один звук действия: файл и через сколько секунд после начала действия он звучит. */
     public record Cue(Path file, float delaySeconds) {

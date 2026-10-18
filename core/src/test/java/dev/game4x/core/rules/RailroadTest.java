@@ -61,7 +61,7 @@ class RailroadTest {
         int worker = world.addUnit(WORKER, 0, tile);
 
         assertThat(WorkRules.start(world, worker, Job.RAILROAD)).isEqualTo(Work.OK);
-        assertThat(WorkRules.turnsLeft(world, tile)).isEqualTo(6);
+        assertThat(WorkRules.turnsLeft(world, tile, Job.RAILROAD)).isEqualTo(6);
         for (int turn = 0; turn < 6; turn++) {
             assertThat(WorkRules.has(world, tile, Job.RAILROAD)).isFalse();
             UnitRules.endTurn(world);

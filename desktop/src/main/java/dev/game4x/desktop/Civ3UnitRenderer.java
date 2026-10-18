@@ -220,6 +220,8 @@ final class Civ3UnitRenderer implements Disposable {
                 case MINE -> Civ3UnitArt.MINE;
                 case IRRIGATION -> Civ3UnitArt.IRRIGATE;
                 case FORTRESS, COLONY, AIRFIELD -> Civ3UnitArt.FORTRESS;
+            case CLEAR_FOREST -> Civ3UnitArt.FOREST;
+            case CLEAR_WETLANDS -> Civ3UnitArt.JUNGLE;
             });
             // Укрепившийся замер в последнем кадре своего ролика «укрепиться».
             Civ3UnitSprites.Clip fortified = clip == null || map.unitOrder(unit) != UnitOrder.FORTIFY ? null

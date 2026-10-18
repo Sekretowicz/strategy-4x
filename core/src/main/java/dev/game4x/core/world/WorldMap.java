@@ -23,7 +23,7 @@ import java.util.List;
  *
  * <p>Ещё у клетки бывает ресурс, а у карты — стартовые позиции игроков.
  *
- * <p>Пока неизменяема: улучшений ещё нет.
+ * <p>Неизменяема, кроме копии, которую держит партия ({@link #ownCopy}): с неё рабочие снимают покров.
  */
 public final class WorldMap {
 
@@ -141,40 +141,64 @@ public final class WorldMap {
             if (Bits.get(waterTypes, ground[tile] & 0xFF)) {
                 Bits.set(waterTiles, tile);
             }
-            if (Bits.get(impassableTypes, ground[tile] & 0xFF)
-                    || relief[tile] != NONE && Bits.get(impassableTypes, relief[tile] & 0xFF)
-                    || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF)) {
-                Bits.set(impassableTiles, tile);
-            }
-            int cost = this.terrainTypes.get(ground[tile] & 0xFF).moveCost();
-            if (relief[tile] != NONE) {
-                cost = Math.max(cost, this.terrainTypes.get(relief[tile] & 0xFF).moveCost());
-            }
-            if (cover[tile] != NONE) {
-                cost = Math.max(cost, this.terrainTypes.get(cover[tile] & 0xFF).moveCost());
-            }
-            moveCosts[tile] = (short) Math.min(cost, Short.MAX_VALUE);
+            layersChanged(tile);
         }
     }
 
-    /** Та же карта с другими ресурсами или стартами; массивы рельефа общие — они неизменяемы. */
-    private WorldMap(WorldMap base, List<ResourceDef> resourceTypes, byte[] resource, int[] starts) {
+    /** Пересчитывает то, что о клетке посчитано заранее из её слоёв: непроходимость и цену входа. */
+    private void layersChanged(int tile) {
+        if (Bits.get(impassableTypes, ground[tile] & 0xFF)
+                || relief[tile] != NONE && Bits.get(impassableTypes, relief[tile] & 0xFF)
+                || cover[tile] != NONE && Bits.get(impassableTypes, cover[tile] & 0xFF)) {
+            Bits.set(impassableTiles, tile);
+        } else {
+            Bits.clear(impassableTiles, tile);
+        }
+        int cost = terrainTypes.get(ground[tile] & 0xFF).moveCost();
+        if (relief[tile] != NONE) {
+            cost = Math.max(cost, terrainTypes.get(relief[tile] & 0xFF).moveCost());
+        }
+        if (cover[tile] != NONE) {
+            cost = Math.max(cost, terrainTypes.get(cover[tile] & 0xFF).moveCost());
+        }
+        moveCosts[tile] = (short) Math.min(cost, Short.MAX_VALUE);
+    }
+
+    /**
+     * Та же карта с другими ресурсами или стартами; массивы рельефа общие. С {@code ownCover} покров и то, что из
+     * него посчитано, — свои копии: такую карту держит партия и снимает с неё покров ({@link #clearCover}).
+     */
+    private WorldMap(WorldMap base, List<ResourceDef> resourceTypes, byte[] resource, int[] starts, boolean ownCover) {
         this.grid = base.grid;
         this.terrainTypes = base.terrainTypes;
         this.ground = base.ground;
         this.relief = base.relief;
-        this.cover = base.cover;
+        this.cover = ownCover ? base.cover.clone() : base.cover;
         this.features = base.features;
         this.rivers = base.rivers;
         this.waterTypes = base.waterTypes;
         this.impassableTypes = base.impassableTypes;
         this.noCityTypes = base.noCityTypes;
         this.waterTiles = base.waterTiles;
-        this.impassableTiles = base.impassableTiles;
-        this.moveCosts = base.moveCosts;
+        this.impassableTiles = ownCover ? base.impassableTiles.clone() : base.impassableTiles;
+        this.moveCosts = ownCover ? base.moveCosts.clone() : base.moveCosts;
         this.resourceTypes = resourceTypes;
         this.resource = resource;
         this.starts = starts;
+    }
+
+    /**
+     * Копия для партии: покров у неё свой, его снимают рабочие ({@link #clearCover}), а исходная карта остаётся
+     * как была — по ней можно начать другую партию.
+     */
+    WorldMap ownCopy() {
+        return new WorldMap(this, resourceTypes, resource, starts, true);
+    }
+
+    /** Снимает покров клетки (лес вырублен, болото осушено); зовёт только {@code World}, на своей копии карты. */
+    void clearCover(int tile) {
+        cover[tile] = NONE;
+        layersChanged(tile);
     }
 
     /**
@@ -195,7 +219,7 @@ public final class WorldMap {
                         + (resource[tile] & 0xFF));
             }
         }
-        return new WorldMap(this, List.copyOf(resourceTypes), resource.clone(), starts);
+        return new WorldMap(this, List.copyOf(resourceTypes), resource.clone(), starts, false);
     }
 
     /** Та же карта со стартовыми позициями игроков: номера клеток, по одной на игрока. */
@@ -205,7 +229,7 @@ public final class WorldMap {
                 throw new IllegalArgumentException("Start position is outside the map: " + tile);
             }
         }
-        return new WorldMap(this, resourceTypes, resource, startTiles.clone());
+        return new WorldMap(this, resourceTypes, resource, startTiles.clone(), false);
     }
 
     private void checkType(byte stored, TerrainAxis axis, int tile) {

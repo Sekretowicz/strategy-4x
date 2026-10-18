@@ -40,6 +40,12 @@ public interface WorldEvents {
                 first.unitOwnerChanged(unit, from, to);
                 second.unitOwnerChanged(unit, from, to);
             }
+
+            @Override
+            public void coverCleared(int tile, int player, int city, int shields) {
+                first.coverCleared(tile, player, city, shields);
+                second.coverCleared(tile, player, city, shields);
+            }
         };
     }
 
@@ -64,5 +70,13 @@ public interface WorldEvents {
 
     /** Юнит сейчас сменит владельца (взят в плен); в мире владелец ещё прежний. */
     default void unitOwnerChanged(int unit, int from, int to) {
+    }
+
+    /**
+     * Рабочие игрока {@code player} сняли покров клетки (вырубили лес, расчистили джунгли или болото); уже снят.
+     * Город {@code city} получил за это {@code shields} щитов; {@code city} — {@code World.NONE}, если щитов не было
+     * или отдать их некому.
+     */
+    default void coverCleared(int tile, int player, int city, int shields) {
     }
 }

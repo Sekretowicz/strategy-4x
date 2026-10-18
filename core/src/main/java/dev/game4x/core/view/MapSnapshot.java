@@ -49,9 +49,8 @@ public final class MapSnapshot {
     private final byte[] tileOwner;
     private final short[] tileCity;
     private final short[] tileWorker;
-    /** Улучшения клетки (запись в 16 бит, см. {@code Job}) и идущая на ней работа ({@code Job.stored()}). */
+    /** Улучшения клетки (запись в 16 бит, см. {@code Job}). */
     private final short[] tileImprovements;
-    private final byte[] tileJob;
     private final byte[] unitJob;
     /** Постоянный приказ юнита (номер {@code UnitOrder}) и клетка-цель приказа или {@link #NONE}. */
     private final byte[] unitOrder;
@@ -375,14 +374,12 @@ public final class MapSnapshot {
         this.tileCity = new short[tiles];
         this.tileWorker = new short[tiles];
         this.tileImprovements = new short[world == null ? 0 : tiles];
-        this.tileJob = new byte[world == null ? 0 : tiles];
         this.unitJob = new byte[units];
         this.unitOrder = new byte[units];
         this.unitGoal = new int[units];
         this.moveScale = world == null ? 1 : world.moveScale();
         for (int tile = 0; tile < tiles && world != null; tile++) {
             tileImprovements[tile] = (short) world.tileImprovements(tile);
-            tileJob[tile] = (byte) world.tileJob(tile);
         }
         for (int unit = 0; unit < units; unit++) {
             unitJob[unit] = (byte) (world.unitExists(unit) ? world.unitJob(unit) : 0);
@@ -771,11 +768,6 @@ public final class MapSnapshot {
     /** Есть ли на клетке улучшение. */
     public boolean hasImprovement(int tile, Job job) {
         return tileImprovements.length > 0 && job.in(tileImprovements[tile] & 0xFFFF);
-    }
-
-    /** Работа, которая идёт на клетке, или {@code null}. */
-    public Job tileJob(int tile) {
-        return tileJob.length == 0 ? null : Job.of(tileJob[tile]);
     }
 
     /** Во сколько раз очки из {@link #unitMoves} мельче очков движения из описания юнита. */

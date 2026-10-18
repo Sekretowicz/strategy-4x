@@ -13,6 +13,8 @@ import java.util.Set;
  * @param irrigationFood      сколько еды прибавляет орошение; 0 — орошать нельзя
  * @param mineShields         сколько щитов прибавляет шахта; 0 — шахту не построить
  * @param roadCommerce        сколько торговли прибавляет дорога; 0 — дорогу не проложить
+ * @param clearedBy           работа, которая снимает этот покров (лес — вырубка, джунгли и болото — расчистка);
+ *                            {@code null} — не снять. Только у покрова: грунт и высота не снимаются
  */
 public record TerrainDef(
         String id,
@@ -27,8 +29,17 @@ public record TerrainDef(
         Set<String> tags,
         int irrigationFood,
         int mineShields,
-        int roadCommerce
+        int roadCommerce,
+        Job clearedBy
 ) {
+    /** Рельеф, который рабочие не снимают. */
+    public TerrainDef(String id, TerrainAxis axis, String name, int moveCost, boolean impassable, int food,
+                      int shields, int commerce, int defenseBonusPercent, Set<String> tags, int irrigationFood,
+                      int mineShields, int roadCommerce) {
+        this(id, axis, name, moveCost, impassable, food, shields, commerce, defenseBonusPercent, tags, irrigationFood,
+                mineShields, roadCommerce, null);
+    }
+
     /** Рельеф, на котором рабочим делать нечего. */
     public TerrainDef(String id, TerrainAxis axis, String name, int moveCost, boolean impassable, int food,
                       int shields, int commerce, int defenseBonusPercent, Set<String> tags) {
@@ -54,6 +65,9 @@ public record TerrainDef(
         tags = tags == null ? Set.of() : Set.copyOf(tags);
         if (moveCost <= 0) {
             moveCost = 1;
+        }
+        if (clearedBy != null && (axis != TerrainAxis.COVER || clearedBy.layer() != null)) {
+            throw new IllegalArgumentException("Only cover is cleared, and by a clearing job: " + id);
         }
     }
 

@@ -197,6 +197,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static final int DEFAULT_CITY_MAX_SIZE = 12;
     private static final int DEFAULT_BORDER_FACTOR = 10;
     private static final int DEFAULT_BORDER_LEVELS = 6;
+    private static final int DEFAULT_FOREST_SHIELDS = 10;
 
     public WorldMap map() {
         return world.map();
@@ -300,6 +301,13 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
             if ((type.u8(172) & 0x08) != 0) {
                 tags.add(WorkRules.TAG_RAILROAD);
+            }
+            // Вырубить лес и расчистить джунгли (с болотами) — старший бит того же байта и младший следующего.
+            if ((type.u8(172) & 0x80) != 0) {
+                tags.add(WorkRules.TAG_CLEAR_FOREST);
+            }
+            if ((type.u8(173) & 0x01) != 0) {
+                tags.add(WorkRules.TAG_CLEAR_WETLANDS);
             }
             // «Построить аэродром» — шестой бит следующего байта приказов (за «влиться в город»).
             if ((type.u8(173) & 0x20) != 0) {
@@ -800,16 +808,11 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
         String[] resourceIds = ids(biq.section("GOOD"), 0, 24, "resource_");
         List<JobDef> jobs = new ArrayList<>();
+        // Сколько щитов даёт вырубка леса — число секции RULE («forest value in shields», в стандартных правилах 10).
+        int forestShields = rules.isEmpty() ? DEFAULT_FOREST_SHIELDS
+                : Math.max(0, rules.get(0).int32(100 + 4 * rules.get(0).int32(96) + 44));
         for (BiqFile.Record work : biq.section("TFRM")) {
-            Job job = switch (work.string(80, 32).trim()) {
-                case "Build Road" -> Job.ROAD;
-                case "Build Railroad" -> Job.RAILROAD;
-                case "Build Mine" -> Job.MINE;
-                case "Irrigate" -> Job.IRRIGATION;
-                case "Build Fortress" -> Job.FORTRESS;
-                case "Build Airfield" -> Job.AIRFIELD;
-                default -> null;
-            };
+            Job job = job(work);
             int tech = work.int32(68);
             // Два ресурса, без которых работу не начать (железной дороге — железо и уголь); -1 — не нужен.
             List<String> needs = new ArrayList<>();
@@ -821,7 +824,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
             if (job != null) {
                 jobs.add(new JobDef(job, work.int32(64), tech >= 0 && tech < techIds.length ? techIds[tech] : null,
-                        needs));
+                        needs, job == Job.CLEAR_FOREST ? forestShields : 0));
             }
         }
         // Колонии среди работ в файле нет: в оригинале рабочий ставит её сразу, технология не нужна.
@@ -1460,12 +1463,28 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return ids;
     }
 
+    /** Работа, которой у нас соответствует запись TFRM: узнаём по её приказу; {@code null} — такой работы нет. */
+    private static Job job(BiqFile.Record work) {
+        return switch (work.string(80, 32).trim()) {
+            case "Build Road" -> Job.ROAD;
+            case "Build Railroad" -> Job.RAILROAD;
+            case "Build Mine" -> Job.MINE;
+            case "Irrigate" -> Job.IRRIGATION;
+            case "Build Fortress" -> Job.FORTRESS;
+            case "Build Airfield" -> Job.AIRFIELD;
+            case "Clear Forest" -> Job.CLEAR_FOREST;
+            case "Clear Wetlands" -> Job.CLEAR_WETLANDS;
+            default -> null;
+        };
+    }
+
     /** Типы рельефа из правил файла; работает и для файлов без карты. */
     public static List<TerrainDef> terrainTypes(BiqFile biq) {
         List<BiqFile.Record> records = biq.section("TERR");
         if (records.isEmpty()) {
             throw new IllegalArgumentException("BIQ file has no terrain types (TERR)");
         }
+        List<BiqFile.Record> works = biq.section("TFRM");
         List<TerrainDef> result = new ArrayList<>(records.size());
         for (int i = 0; i < records.size(); i++) {
             BiqFile.Record r = records.get(i);
@@ -1474,9 +1493,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             int text = 4 + (resources + 7) / 8;
             int numbers = text + 64;
             String id = i < TERRAIN_IDS.length ? TERRAIN_IDS[i] : "terrain_" + i;
+            TerrainAxis axis = TerrainAxis.ofStandardId(id);
+            // Своя работа рельефа — номер записи TFRM (у леса — вырубка, у джунглей и болота — расчистка, у лугов —
+            // посадка леса). Нам из них нужны те, что снимают покров.
+            int work = r.int32(numbers + 32);
+            Job own = work >= 0 && work < works.size() ? job(works.get(work)) : null;
+            Job clearedBy = axis == TerrainAxis.COVER && own != null && own.layer() == null ? own : null;
             result.add(new TerrainDef(
                     id,
-                    TerrainAxis.ofStandardId(id),
+                    axis,
                     r.string(text, 32),
                     r.int32(numbers + 16),
                     r.u8(numbers + 42) != 0,
@@ -1488,7 +1513,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? waterTags(id)
                             : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of(),
                     // Прибавки от орошения, шахты и дороги; ноль — такую работу здесь не сделать.
-                    r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8)));
+                    r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8), clearedBy));
         }
         return result;
     }

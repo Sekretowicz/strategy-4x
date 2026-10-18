@@ -14,6 +14,10 @@ package dev.game4x.core.data;
  * биты 12–15  свободны (порча клетки: загрязнение, воронки)
  * </pre>
  *
+ * <p>Вырубка леса и расчистка джунглей и болот улучшения не оставляют: они снимают покров клетки
+ * ({@link TerrainDef#clearedBy} говорит, какая работа какой покров снимает). Поля в записи улучшений у них
+ * нет ({@link #layer()} — {@code null}), но место на клетке своё ({@link #slot()}).
+ *
  * <p>Что у работы своего, записано здесь же, а не разбросано по правилам: метка типа юнита,
  * который её умеет, какой урожай клетки улучшение прибавляет, в каком оно поле и под каким
  * номером. Новая работа — новая строка здесь, её числа в {@link JobDef} и, если у неё есть
@@ -39,7 +43,17 @@ public enum Job {
      * Аэродром: база авиации вне города ({@code AirRules}). Ставится на своей или ничьей суше; рабочий
      * уходит в него, как в колонию.
      */
-    AIRFIELD("work_airfield", Yield.NONE, Layer.STRUCTURE, 3);
+    AIRFIELD("work_airfield", Yield.NONE, Layer.STRUCTURE, 3),
+    /** Вырубка леса: покров уходит, ближайший город владельца получает щиты ({@link JobDef#shields}). */
+    CLEAR_FOREST("work_clear_forest", Yield.NONE, null, 0),
+    /** Расчистка джунглей и болот (в Civ3 — «Clear Wetlands»): покров уходит. */
+    CLEAR_WETLANDS("work_clear_wetlands", Yield.NONE, null, 0);
+
+    /**
+     * Сколько работ может идти на клетке разом: по одной на каждое поле записи улучшений и одна — снятие
+     * покрова. Дорогу и шахту строят одновременно, шахту и орошение — нет.
+     */
+    public static final int SLOTS = Layer.values().length + 1;
 
     /** Какой урожай клетки улучшение прибавляет; сколько — записано у рельефа. */
     public enum Yield {
@@ -117,9 +131,17 @@ public enum Job {
         return yield;
     }
 
-    /** Поле записи улучшений, в котором лежит это улучшение. */
+    /** Поле записи улучшений, в котором лежит это улучшение; {@code null} — работа улучшения не оставляет. */
     public Layer layer() {
         return layer;
+    }
+
+    /**
+     * Место работы на клетке, от нуля до {@link #SLOTS}: работы с одним местом друг друга вытесняют, с разными —
+     * идут одновременно.
+     */
+    public int slot() {
+        return layer == null ? SLOTS - 1 : layer.ordinal();
     }
 
     /**
@@ -127,18 +149,21 @@ public enum Job {
      * складывать через {@code |}.
      */
     public int code() {
-        return number << layer.shift;
+        return layer == null ? 0 : number << layer.shift;
     }
 
     /** Есть ли это улучшение в записи улучшений клетки. */
     public boolean in(int improvements) {
+        if (layer == null) {
+            return false;
+        }
         int found = layer.of(improvements);
         return layer.levels ? found >= number : found == number;
     }
 
     /** Запись улучшений клетки после того, как на ней появилось это: прежнее из того же поля вытеснено. */
     public int addTo(int improvements) {
-        return layer.clear(improvements) | code();
+        return layer == null ? improvements : layer.clear(improvements) | code();
     }
 
     /**

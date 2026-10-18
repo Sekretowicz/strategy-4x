@@ -24,6 +24,12 @@ import dev.game4x.core.world.WorldMap;
  * ничего не стоит ({@link UnitRules#stepCost}), шахте и орошению на той же клетке она прибавляет урожай.
  * Под городом владельца, до которого эти ресурсы дошли, она появляется сама. Что у работы своего (метка, урожай, поле
  * записи улучшений клетки — улучшения одного поля вытесняют друг друга), записано в {@link Job}.
+ *
+ * <p>Вырубка леса и расчистка джунглей и болот снимают покров клетки ({@link TerrainDef#clearedBy}: какая работа какой
+ * покров снимает); за вырубку ближайший город владельца рабочего получает щиты ({@link JobDef#shields}).
+ *
+ * <p>На клетке разом идёт до {@link Job#SLOTS} работ — по одной на место ({@link Job#slot}): разные рабочие строят
+ * дорогу и шахту одновременно, а шахта, начатая на месте орошения, его вытесняет — вложенное в орошение пропадает.
  */
 public final class WorkRules {
 
@@ -37,6 +43,8 @@ public final class WorkRules {
     public static final String TAG_COLONY = "work_colony";
     public static final String TAG_RAILROAD = "work_railroad";
     public static final String TAG_AIRFIELD = "work_airfield";
+    public static final String TAG_CLEAR_FOREST = "work_clear_forest";
+    public static final String TAG_CLEAR_WETLANDS = "work_clear_wetlands";
 
     /** Почему юнит не может взяться за работу; {@link #OK} — может. */
     public enum Work {
@@ -90,6 +98,11 @@ public final class WorkRules {
             ResourceDef resource = world.map().resourceAt(tile);
             return resource != null && resource.kind() != ResourceDef.Kind.BONUS
                     && world.tileOwner(tile) == World.NONE;
+        }
+        if (job.layer() == null) {
+            // Снять можно только покров, который эта работа снимает.
+            TerrainDef cover = world.map().coverAt(tile);
+            return cover != null && cover.clearedBy() == job;
         }
         return job.yield() == Job.Yield.NONE || bonus(world, tile, job) > 0;
     }
@@ -223,30 +236,50 @@ public final class WorkRules {
         return civ != null && civ.traits().contains(CivDef.INDUSTRIOUS) ? rate * 3 / 2 : rate;
     }
 
+    /** Сколько уже вложено в работу на клетке; 0 — она там не идёт. */
+    public static int progress(World world, int tile, Job job) {
+        return world.tileJob(tile, job.slot()) == job.stored() ? world.tileJobProgress(tile, job.slot()) : 0;
+    }
+
     /**
      * Через сколько ходов работа на клетке будет закончена теми, кто ею сейчас занят.
      *
-     * @return число ходов, не меньше одного; 0 — на клетке никто не работает
+     * @return число ходов, не меньше одного; 0 — этой работой на клетке никто не занят
      */
-    public static int turnsLeft(World world, int tile) {
-        int job = world.tileJob(tile);
-        if (job == 0) {
-            return 0;
-        }
+    public static int turnsLeft(World world, int tile, Job job) {
         int rate = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            rate += world.unitJob(unit) == job ? rate(world, unit) : 0;
+        if (world.tileJob(tile, job.slot()) == job.stored()) {
+            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+                rate += world.unitJob(unit) == job.stored() ? rate(world, unit) : 0;
+            }
         }
-        if (rate == 0) {
-            return 0;
+        return rate == 0 ? 0 : turns(bucket(world, tile, job) - progress(world, tile, job), rate);
+    }
+
+    /**
+     * Через сколько ходов работа на клетке юнита будет закончена, если он за неё возьмётся (или продолжит её):
+     * вместе с теми, кто ею там уже занят, и с тем, что в неё уже вложено.
+     *
+     * @return число ходов, не меньше одного
+     */
+    public static int turnsWith(World world, int unit, Job job) {
+        int tile = world.unitTile(unit);
+        int rate = rate(world, unit);
+        if (world.tileJob(tile, job.slot()) == job.stored()) {
+            for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+                rate += other != unit && world.unitJob(other) == job.stored() ? rate(world, other) : 0;
+            }
         }
-        int left = bucket(world, tile, Job.of(job)) - world.tileJobProgress(tile);
+        return turns(bucket(world, tile, job) - progress(world, tile, job), Math.max(1, rate));
+    }
+
+    private static int turns(int left, int rate) {
         return Math.max(1, (left + rate - 1) / rate);
     }
 
     /**
-     * Юнит берётся за работу на своей клетке и в этом ходу больше не ходит. Если на клетке шла
-     * другая работа, она брошена: вложенное пропадает.
+     * Юнит берётся за работу на своей клетке и в этом ходу больше не ходит. Если на том же месте клетки
+     * ({@link Job#slot}) шла другая работа, она брошена: вложенное пропадает. Работы на других местах идут дальше.
      *
      * @return {@link Work#OK} или причина отказа; при отказе ничего не меняется
      */
@@ -256,8 +289,8 @@ public final class WorkRules {
             return verdict;
         }
         int tile = world.unitTile(unit);
-        if (world.tileJob(tile) != job.stored()) {
-            world.setTileJob(tile, job.stored(), 0);
+        if (world.tileJob(tile, job.slot()) != job.stored()) {
+            world.setTileJob(tile, job.slot(), job.stored(), 0);
         }
         world.setUnitJob(unit, job.stored());
         world.setUnitMoves(unit, 0);
@@ -269,8 +302,8 @@ public final class WorkRules {
     }
 
     /**
-     * Конец хода: занятые рабочие вкладывают свою норму; законченные работы оставляют улучшения. Под
-     * городами, чей владелец уже умеет класть железную дорогу и чьи ресурсы для неё дошли до города,
+     * Конец хода: занятые рабочие вкладывают свою норму; законченные работы оставляют улучшения или снимают
+     * покров. Под городами, чей владелец уже умеет класть железную дорогу и чьи ресурсы для неё дошли до города,
      * дорога становится железной сама.
      */
     public static void endTurn(World world) {
@@ -289,8 +322,9 @@ public final class WorkRules {
                 continue;
             }
             int tile = world.unitTile(unit);
-            if (world.tileJob(tile) == world.unitJob(unit)) {
-                world.setTileJob(tile, world.tileJob(tile), world.tileJobProgress(tile) + rate(world, unit));
+            int slot = Job.of(world.unitJob(unit)).slot();
+            if (world.tileJob(tile, slot) == world.unitJob(unit)) {
+                world.setTileJob(tile, slot, world.unitJob(unit), world.tileJobProgress(tile, slot) + rate(world, unit));
             }
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -298,21 +332,26 @@ public final class WorkRules {
                 continue;
             }
             int tile = world.unitTile(unit);
-            int job = world.tileJob(tile);
-            if (job == world.unitJob(unit) && job == Job.COLONY.stored() && world.tileOwner(tile) != World.NONE) {
+            Job own = Job.of(world.unitJob(unit));
+            int slot = own.slot();
+            int job = world.tileJob(tile, slot);
+            if (job == world.unitJob(unit) && own == Job.COLONY && world.tileOwner(tile) != World.NONE) {
                 // Пока строилась колония, клетку забрали чьи-то границы, а в границах колонии не бывает
                 // (CityRules.claimBorders их сносит): работа пропадает, рабочий свободен.
-                world.setTileJob(tile, 0, 0);
-            } else if (job == world.unitJob(unit)
-                    && world.tileJobProgress(tile) >= bucket(world, tile, Job.of(job))) {
-                complete(world, tile, Job.of(job));
-                if (job == Job.COLONY.stored()) {
+                world.setTileJob(tile, slot, 0, 0);
+            } else if (job == world.unitJob(unit) && world.tileJobProgress(tile, slot) >= bucket(world, tile, own)) {
+                if (own.layer() == null) {
+                    clear(world, tile, own, world.unitOwner(unit));
+                } else {
+                    complete(world, tile, own);
+                }
+                if (own == Job.COLONY) {
                     // Колонию основал этот рабочий: он уходит в неё.
                     world.addColony(tile, world.unitOwner(unit));
                     world.removeUnit(unit);
                     continue;
                 }
-                if (job == Job.AIRFIELD.stored()) {
+                if (own == Job.AIRFIELD) {
                     // Аэродром тоже забирает рабочего; колония на той же клетке уступает ему место.
                     dropColony(world, tile);
                     complete(world, tile, Job.AIRFIELD);
@@ -321,10 +360,43 @@ public final class WorkRules {
                 }
             }
             // Работа на клетке кончилась или её сменили на другую — рабочий свободен.
-            if (world.tileJob(tile) != world.unitJob(unit)) {
+            if (world.tileJob(tile, slot) != world.unitJob(unit)) {
                 world.setUnitJob(unit, 0);
             }
         }
+    }
+
+    /**
+     * Покров клетки снят: щиты работы ({@link JobDef#shields}) уходят ближайшему городу игрока, слушатель мира
+     * узнаёт об этом.
+     */
+    private static void clear(World world, int tile, Job job, int player) {
+        world.clearCover(tile);
+        world.setTileJob(tile, job.slot(), 0, 0);
+        int shields = world.rules().job(job).shields();
+        int city = shields > 0 ? nearestCity(world, tile, player) : World.NONE;
+        if (city != World.NONE) {
+            world.setCityShieldStock(city, world.cityShieldStock(city) + shields);
+        }
+        world.events().coverCleared(tile, player, city, city == World.NONE ? 0 : shields);
+    }
+
+    /** Ближайший к клетке город игрока; из равноудалённых — с меньшим номером; {@link World#NONE} — городов нет. */
+    public static int nearestCity(World world, int tile, int player) {
+        GridTopology grid = world.map().grid();
+        int best = World.NONE;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player) {
+                continue;
+            }
+            int distance = grid.distance(tile, world.cityTile(city));
+            if (distance < bestDistance) {
+                best = city;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 
     /**
@@ -354,6 +426,6 @@ public final class WorkRules {
 
     private static void complete(World world, int tile, Job job) {
         world.setTileImprovements(tile, job.addTo(world.tileImprovements(tile)));
-        world.setTileJob(tile, 0, 0);
+        world.setTileJob(tile, job.slot(), 0, 0);
     }
 }

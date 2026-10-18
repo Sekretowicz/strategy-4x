@@ -314,7 +314,7 @@ class UnitOrdersTest {
 
         assertThat(WorkRules.bonus(world, tile, Job.FORTRESS)).isZero();
         assertThat(WorkRules.start(world, worker, Job.FORTRESS)).isEqualTo(Work.OK);
-        assertThat(WorkRules.turnsLeft(world, tile)).isEqualTo(8);
+        assertThat(WorkRules.turnsLeft(world, tile, Job.FORTRESS)).isEqualTo(8);
         for (int turn = 0; turn < 8; turn++) {
             UnitRules.endTurn(world);
         }

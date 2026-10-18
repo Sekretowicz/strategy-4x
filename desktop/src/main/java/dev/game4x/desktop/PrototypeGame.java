@@ -268,6 +268,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final String NOTE_SPENT = "This unit has already moved.";
     private static final String NOTE_DISORDER = "Civil disorder in %s!";
     private static final String NOTE_CELEBRATION = "'We love the King' day celebrated.";
+    /** Вырубили лес: щиты ушли ближайшему городу. */
+    private static final String NOTE_CLEARED = "Forest cleared: +%d shields for %s";
     /** Город, экран которого открыт, или {@link World#NONE}. */
     private int openCity = World.NONE;
     private float time;
@@ -1524,9 +1526,35 @@ public final class PrototypeGame extends ApplicationAdapter {
         takeSnapshot();
     }
 
+    /**
+     * Покров клеток, каким его нарисовали надстройки рельефа. Надстройки собираются один раз на карту, а рабочие
+     * вырубают лес и расчищают болота: тогда их приходится собрать заново (соседний лес тоже рисуется иначе).
+     */
+    private TerrainDef[] shownCover = new TerrainDef[0];
+
+    private void rebuildOverlaysIfCoverChanged() {
+        boolean changed = shownCover.length != grid.tileCount();
+        for (int tile = 0; !changed && tile < shownCover.length; tile++) {
+            changed = shownCover[tile] != map.coverAt(tile);
+        }
+        if (!changed) {
+            return;
+        }
+        boolean first = shownCover.length != grid.tileCount();
+        shownCover = new TerrainDef[grid.tileCount()];
+        for (int tile = 0; tile < shownCover.length; tile++) {
+            shownCover[tile] = map.coverAt(tile);
+        }
+        if (!first && civ3Overlays.isPresent()) {
+            civ3Overlays.get().dispose();
+            civ3Overlays = Optional.of(new Civ3OverlayRenderer(civ3.get(), iso, map));
+        }
+    }
+
     private void takeSnapshot() {
         snapshotStale = false;
         map = MapSnapshot.of(world);
+        rebuildOverlaysIfCoverChanged();
         unitSprites.setEras(map);
         int viewer = viewer();
         units.setViewer(viewer);
@@ -2028,7 +2056,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
-                    infoLines(tile), hoveredCommand, pressedCommand, unit, abilities(),
+                    infoLines(tile), hoveredCommand, commandTurns(hoveredCommand), pressedCommand, unit, abilities(),
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
                     (float) (Math.sin(time * 6) + 1) / 2);
         }
@@ -2213,7 +2241,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
         if (Gdx.input.isKeyJustPressed(Input.Keys.J)) runCommand(Civ3Hud.COMMAND_JOIN_CITY);
         if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Civ3Hud.COMMAND_DISBAND);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
+        if (shift && Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
+            // Shift+C — снять покров, как в оригинале: на клетке он один, и снимает его одна из двух работ.
+            runCommand(canWork(selectedUnit, Job.CLEAR_WETLANDS) ? Civ3Hud.COMMAND_CLEAR_WETLANDS
+                    : Civ3Hud.COMMAND_CLEAR_FOREST);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
             lookAt(grid.posAt(world.unitTile(selectedUnit)));
         }
         for (int key = 0; key < NUMPAD_STEP.length; key++) {
@@ -2681,6 +2713,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_ROAD -> startJob(Job.ROAD);
             case Civ3Hud.COMMAND_MINE -> startJob(Job.MINE);
             case Civ3Hud.COMMAND_IRRIGATE -> startJob(Job.IRRIGATION);
+            case Civ3Hud.COMMAND_CLEAR_FOREST -> startJob(Job.CLEAR_FOREST);
+            case Civ3Hud.COMMAND_CLEAR_WETLANDS -> startJob(Job.CLEAR_WETLANDS);
             case Civ3Hud.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
             case Civ3Hud.COMMAND_AIRFIELD -> startJob(Job.AIRFIELD);
             case Civ3Hud.COMMAND_GOTO, Civ3Hud.COMMAND_REBASE ->
@@ -2781,6 +2815,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 | (canWork(unit, Job.ROAD) ? Civ3Hud.CAN_ROAD : 0)
                 | (canWork(unit, Job.MINE) ? Civ3Hud.CAN_MINE : 0)
                 | (canWork(unit, Job.IRRIGATION) ? Civ3Hud.CAN_IRRIGATE : 0)
+                | (canWork(unit, Job.CLEAR_FOREST) ? Civ3Hud.CAN_CLEAR_FOREST : 0)
+                | (canWork(unit, Job.CLEAR_WETLANDS) ? Civ3Hud.CAN_CLEAR_WETLANDS : 0)
                 | (canWork(unit, Job.FORTRESS) ? Civ3Hud.CAN_FORTRESS : 0)
                 | (canWork(unit, Job.AIRFIELD) ? Civ3Hud.CAN_AIRFIELD : 0)
                 | (WorkRules.able(world, unit, Job.ROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_ROAD_TO : 0)
@@ -2805,6 +2841,27 @@ public final class PrototypeGame extends ApplicationAdapter {
         return WorkRules.canWork(world, unit, job) == WorkRules.Work.OK;
     }
 
+    /**
+     * За сколько ходов выбранный юнит сделает работу кнопки вместе с теми, кто уже занят ею на его клетке; 0 — кнопка не
+     * работа или юнит за неё не возьмётся. Число — для подсказки к кнопке.
+     */
+    private int commandTurns(int command) {
+        Job job = switch (command) {
+            case Civ3Hud.COMMAND_ROAD -> Job.ROAD;
+            case Civ3Hud.COMMAND_MINE -> Job.MINE;
+            case Civ3Hud.COMMAND_IRRIGATE -> Job.IRRIGATION;
+            case Civ3Hud.COMMAND_FORTRESS -> Job.FORTRESS;
+            case Civ3Hud.COMMAND_RAILROAD -> Job.RAILROAD;
+            case Civ3Hud.COMMAND_AIRFIELD -> Job.AIRFIELD;
+            case Civ3Hud.COMMAND_COLONY -> Job.COLONY;
+            case Civ3Hud.COMMAND_CLEAR_FOREST -> Job.CLEAR_FOREST;
+            case Civ3Hud.COMMAND_CLEAR_WETLANDS -> Job.CLEAR_WETLANDS;
+            default -> null;
+        };
+        return job == null || !world.unitExists(selectedUnit) || !canWork(selectedUnit, job) ? 0
+                : WorkRules.turnsWith(world, selectedUnit, job);
+    }
+
     /** Выбранный юнит берётся за работу на своей клетке; при отказе — объяснение. */
     private void startJob(Job job) {
         int unit = selectedUnit;
@@ -2819,7 +2876,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         sounds.play(unitSprites.sound(world.unitDef(unit).id(), jobArt(job)));
         refresh();
-        panel.showNote(jobName(job) + ": " + WorkRules.turnsLeft(world, world.unitTile(unit)) + " turns");
+        panel.showNote(jobName(job) + ": " + WorkRules.turnsLeft(world, world.unitTile(unit), job) + " turns");
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
@@ -2845,6 +2902,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case MINE -> Civ3UnitArt.MINE;
             case IRRIGATION -> Civ3UnitArt.IRRIGATE;
             case FORTRESS, COLONY, AIRFIELD -> Civ3UnitArt.FORTRESS;
+            case CLEAR_FOREST -> Civ3UnitArt.FOREST;
+            case CLEAR_WETLANDS -> Civ3UnitArt.JUNGLE;
         };
     }
 
@@ -2857,6 +2916,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             case COLONY -> "Founding a colony";
             case RAILROAD -> "Building a railroad";
             case AIRFIELD -> "Building an airfield";
+            case CLEAR_FOREST -> "Clearing the forest";
+            case CLEAR_WETLANDS -> "Clearing the wetlands";
         };
     }
 
@@ -2907,7 +2968,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             Job job = map.unitJob(selectedUnit);
             String order = orderName(selectedUnit);
             lines.add(chance >= 0 ? "Attack: " + Math.round(100 * chance) + "% to win"
-                    : job != null ? jobName(job) + " (" + WorkRules.turnsLeft(world, map.unitTile(selectedUnit)) + ")"
+                    : job != null ? jobName(job) + " (" + WorkRules.turnsLeft(world, map.unitTile(selectedUnit), job) + ")"
                     : order != null ? order
                     : map.terrainAt(map.unitTile(selectedUnit)).name());
             if (job != null && order != null) {
@@ -3481,6 +3542,15 @@ public final class PrototypeGame extends ApplicationAdapter {
      * каждом шаге, сцены из них складывает {@link UnitAnimator#step}.
      */
     private final dev.game4x.core.view.WorldEvents unitMoves = new dev.game4x.core.view.WorldEvents() {
+        // Щиты за вырубку леса — над клеткой, как в оригинале, когда сцены хода доиграны.
+        @Override
+        public void coverCleared(int tile, int player, int city, int shields) {
+            if (player == activePlayer && city != World.NONE) {
+                String note = String.format(NOTE_CLEARED, shields, world.cityName(city));
+                whenShown(() -> tileNotes.show(tile, note));
+            }
+        }
+
         @Override
         public void unitMoved(int unit, int from, int to) {
             String type = world.unitDef(unit).id();

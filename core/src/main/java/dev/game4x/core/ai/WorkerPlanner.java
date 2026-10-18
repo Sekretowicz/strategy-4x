@@ -341,7 +341,7 @@ public final class WorkerPlanner {
                 if (value <= 0) {
                     continue;
                 }
-                int done = world.tileJob(tile) == job.stored() ? world.tileJobProgress(tile) : 0;
+                int done = WorkRules.progress(world, tile, job);
                 int work = Math.max(1, (WorkRules.bucket(world, tile, job) - done + rate - 1) / rate);
                 long score = value * 100L / (Reach.turns(world, unit, reach.cost(tile)) + work);
                 // Работы и клетки перебираются в постоянном порядке: при равенстве остаётся первая.

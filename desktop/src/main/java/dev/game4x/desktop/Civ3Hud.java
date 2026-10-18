@@ -59,6 +59,9 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_INTERCEPT = 21;
     /** Перелёт самолёта на другую базу: кнопка с самолётом, как на снимке оригинала. */
     static final int COMMAND_REBASE = 22;
+    /** Вырубить лес (кнопка с топором) и расчистить джунгли или болото (с мачете), как в оригинале. */
+    static final int COMMAND_CLEAR_FOREST = 23;
+    static final int COMMAND_CLEAR_WETLANDS = 24;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
@@ -82,12 +85,15 @@ final class Civ3Hud implements Disposable {
     static final int CAN_BOMBING = 524288;
     static final int CAN_INTERCEPT = 1048576;
     static final int CAN_REBASE = 2097152;
+    static final int CAN_CLEAR_FOREST = 4194304;
+    static final int CAN_CLEAR_WETLANDS = 8388608;
     /**
      * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
      * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
      */
     private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3},
-            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}, {6, 4}, {5, 0}, {5, 4}, {7, 4}, {0, 5}};
+            {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}, {6, 4}, {5, 0}, {5, 4}, {7, 4}, {0, 5},
+            {3, 3}, {4, 3}};
     /**
      * Ряды кнопок: бит возможности и её команда, слева направо. Внизу обычные приказы, над ними
      * умения юнита.
@@ -101,6 +107,7 @@ final class Civ3Hud implements Disposable {
                     {CAN_ROAD, COMMAND_ROAD},
                     {CAN_ROAD_TO, COMMAND_ROAD_TO}, {CAN_RAILROAD, COMMAND_RAILROAD},
                     {CAN_RAILROAD_TO, COMMAND_RAILROAD_TO}, {CAN_MINE, COMMAND_MINE}, {CAN_IRRIGATE, COMMAND_IRRIGATE},
+                    {CAN_CLEAR_FOREST, COMMAND_CLEAR_FOREST}, {CAN_CLEAR_WETLANDS, COMMAND_CLEAR_WETLANDS},
                     {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_AIRFIELD, COMMAND_AIRFIELD},
                     {CAN_PILLAGE, COMMAND_PILLAGE}}};
 
@@ -379,6 +386,8 @@ final class Civ3Hud implements Disposable {
             case COMMAND_ROAD -> "Build road (R)";
             case COMMAND_MINE -> "Build mine (M)";
             case COMMAND_IRRIGATE -> "Irrigate (I)";
+            case COMMAND_CLEAR_FOREST -> "Clear forest (Shift+C)";
+            case COMMAND_CLEAR_WETLANDS -> "Clear wetlands (Shift+C)";
             default -> "";
         };
     }
@@ -386,13 +395,14 @@ final class Civ3Hud implements Disposable {
     /**
      * @param lines        строки для панели сведений; первая — заголовок
      * @param hover        команда под курсором или {@link #NO_COMMAND}
+     * @param hoverTurns   за сколько ходов будет сделана работа под курсором; 0 — не работа, число не пишется
      * @param pressed      команда, на которой сейчас зажата кнопка мыши, или {@link #NO_COMMAND}
      * @param turnReady    всем юнитам игрока уже нечем ходить: кнопка конца хода мигает
      * @param blink        доля от 0 до 1 для мигания
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, OrthographicCamera camera,
-              String[] lines, int hover, int pressed, boolean unitSelected, int abilities, boolean turnReady,
-              float blink) {
+              String[] lines, int hover, int hoverTurns, int pressed, boolean unitSelected, int abilities,
+              boolean turnReady, float blink) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -432,8 +442,9 @@ final class Civ3Hud implements Disposable {
             }
         }
         if (hover != NO_COMMAND) {
-            // Подсказка к кнопке под курсором: белым с тенью над рядами кнопок.
-            String name = commandName(hover, russian);
+            // Подсказка к кнопке под курсором: белым с тенью над рядами кнопок; у работы — за сколько ходов.
+            String name = commandName(hover, russian)
+                    + (hoverTurns <= 0 ? "" : hoverTurns == 1 ? " (1 turn)" : " (" + hoverTurns + " turns)");
             float y = rowBottom(1) + BUTTON + 24;
             font.setColor(Color.BLACK);
             font.draw(batch, name, 1, y - 1, screenWidth, Align.center, false);

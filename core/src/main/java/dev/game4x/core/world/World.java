@@ -88,9 +88,12 @@ public final class World {
     private final short[] tileWorker;
     /** Улучшения клетки: 16 бит, разбитых на поля, см. {@code Job}; ноль — улучшений нет. */
     private final short[] tileImprovements;
-    /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
+    /**
+     * Работы, которые идут на клетке, по месту ({@code Job.slot}, {@code Job.SLOTS} на клетку: номер
+     * {@code tile * SLOTS + slot}): номер {@code Job} плюс один; ноль — никакая.
+     */
     private final byte[] tileJob;
-    /** Сколько работы в «базовых ходах рабочего» уже вложено в работу на клетке. */
+    /** Сколько работы в «базовых ходах рабочего» уже вложено в каждую работу клетки; номера — как у {@link #tileJob}. */
     private final short[] tileJobProgress;
     /** Пресная вода — озёра: бит на клетку; от неё и от рек можно орошать. */
     private final long[] freshWater;
@@ -371,7 +374,8 @@ public final class World {
         if (unitTypes.size() > Short.MAX_VALUE) {
             throw new IllegalArgumentException("Too many unit types");
         }
-        this.map = map;
+        // Своя копия карты: рабочие снимают с неё покров, а исходная годится для другой партии.
+        this.map = map.ownCopy();
         this.rules = rules;
         this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
@@ -422,8 +426,8 @@ public final class World {
         Arrays.fill(tileCity, (short) NONE);
         Arrays.fill(tileWorker, (short) NONE);
         this.tileImprovements = new short[tiles];
-        this.tileJob = new byte[tiles];
-        this.tileJobProgress = new short[tiles];
+        this.tileJob = new byte[tiles * Job.SLOTS];
+        this.tileJobProgress = new short[tiles * Job.SLOTS];
         this.freshWater = Bits.create(tiles);
         this.water = Regions.label(map.grid(), map::isWater);
         for (int tile = 0; tile < tiles; tile++) {
@@ -1152,19 +1156,34 @@ public final class World {
         return jobResources[job.ordinal()];
     }
 
-    /** Работа, которая идёт на клетке: номер {@code Job} плюс один; ноль — никакая. */
-    public int tileJob(int tile) {
-        return tileJob[tile];
+    /** Работа, которая идёт на клетке на месте {@code slot} ({@code Job.slot}): номер {@code Job} плюс один; ноль — никакая. */
+    public int tileJob(int tile, int slot) {
+        return tileJob[tile * Job.SLOTS + slot];
     }
 
-    /** Сколько работы уже вложено в работу на клетке. */
-    public int tileJobProgress(int tile) {
-        return tileJobProgress[tile];
+    /** Сколько уже вложено в работу на месте {@code slot} клетки. */
+    public int tileJobProgress(int tile, int slot) {
+        return tileJobProgress[tile * Job.SLOTS + slot];
     }
 
-    public void setTileJob(int tile, int job, int progress) {
-        tileJob[tile] = (byte) job;
-        tileJobProgress[tile] = (short) progress;
+    public void setTileJob(int tile, int slot, int job, int progress) {
+        tileJob[tile * Job.SLOTS + slot] = (byte) job;
+        tileJobProgress[tile * Job.SLOTS + slot] = (short) progress;
+    }
+
+    /**
+     * Снимает покров клетки: лес вырублен, джунгли или болото расчищены. Если покров был выше остального рельефа
+     * клетки, обзор пересчитывается: с неё и через неё теперь видно иначе.
+     */
+    public void clearCover(int tile) {
+        map.clearCover(tile);
+        if (tileHeight.length > 0) {
+            int height = Math.max(height(map.groundAt(tile)), height(map.reliefAt(tile)));
+            if (height != tileHeight[tile]) {
+                tileHeight[tile] = (byte) height;
+                rebuildVision();
+            }
+        }
     }
 
     /** Материк клетки: номер, общий у клеток суши, между которыми можно пройти посуху; у воды — -1. */
@@ -1942,6 +1961,11 @@ public final class World {
         this.events = events == null ? WorldEvents.NONE : events;
     }
 
+    /** Слушатель событий мира: правила сообщают ему о том, что мир сам не замечает (снятый покров). */
+    public WorldEvents events() {
+        return events;
+    }
+
     private WorldEvents events = WorldEvents.NONE;
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
@@ -2351,8 +2375,10 @@ public final class World {
                 for (int tile = 0; tile < tileOwner.length; tile++) {
                     hash = mix(hash, (long) tileOwner[tile] << 48 | (long) (tileBorderCity[tile] & 0xFFFF) << 32
                             | (long) (tileCity[tile] & 0xFFFF) << 16 | tileWorker[tile] & 0xFFFF);
-                    hash = mix(hash, (long) tileImprovements[tile] << 32 | (tileJob[tile] & 0xFF) << 16
-                            | tileJobProgress[tile] & 0xFFFF);
+                    hash = mix(hash, (long) tileImprovements[tile] << 32 | map.coverIndex(tile) & 0xFFFF);
+                    for (int at = tile * Job.SLOTS; at < (tile + 1) * Job.SLOTS; at++) {
+                        hash = mix(hash, (tileJob[at] & 0xFF) << 16 | tileJobProgress[at] & 0xFFFF);
+                    }
                     hash = mix(hash, tileFirstUnit[tile]);
                 }
                 hash = mix(hash, railroadTiles);
