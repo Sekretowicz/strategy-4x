@@ -61,6 +61,15 @@ final class Civ3ResourceRenderer implements Disposable {
         count = n;
     }
 
+    /** Значок ресурса одной клетки (картинка в окне сведений о клетке). */
+    void drawTile(SpriteBatch batch, float worldX, float worldY) {
+        for (int i = 0; i < count; i++) {
+            if (x[i] == worldX - ICON / 2f && y[i] == worldY - ICON / 2f) {
+                batch.draw(regions[i], x[i], y[i]);
+            }
+        }
+    }
+
     /** @param dx сдвиг всей карты в мировых координатах: так рисуются её повторы на замкнутом мире */
     void draw(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
         float halfViewW = camera.viewportWidth * camera.zoom / 2;

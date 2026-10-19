@@ -325,4 +325,32 @@ class UnitOrdersTest {
         UnitRules.fortify(world, warrior);
         assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), tile, warrior)).isEqualTo(10 + 50 + 25);
     }
+
+    @Test
+    void stackOrderTakesOwnUnitsThatCanStillMoveAndSameTypeNarrowsIt() {
+        World world = world();
+        int tile = at(20, 20);
+        int warrior = world.addUnit(WARRIOR, 0, tile);
+        int horseman = world.addUnit(HORSEMAN, 0, tile);
+        int worker = world.addUnit(WORKER, 0, tile);
+        int spent = world.addUnit(WARRIOR, 0, tile);
+        int second = world.addUnit(WARRIOR, 0, tile);
+        world.addUnit(WARRIOR, 1, at(30, 30));
+        world.setUnitMoves(spent, 0);
+        UnitRules.fortify(world, second);
+
+        // Сам — первым; сходивший не идёт, укрепившийся идёт.
+        assertThat(UnitRules.stack(world, warrior, false)).containsExactly(warrior, horseman, worker, second);
+        assertThat(UnitRules.stack(world, warrior, true)).containsExactly(warrior, second);
+        assertThat(UnitRules.stack(world, spent, false)).isEmpty();
+        // Перебор назад — те же юниты в обратном порядке: укрепившийся и сходивший пропущены.
+        assertThat(UnitRules.previousUnitToMove(world, 0, worker)).isEqualTo(horseman);
+        assertThat(UnitRules.previousUnitToMove(world, 0, warrior)).isEqualTo(worker);
+
+        for (int unit : UnitRules.stack(world, horseman, true)) {
+            UnitRules.goTo(world, unit, at(24, 20), pathfinder, scratch);
+        }
+        assertThat(world.unitTile(horseman)).isNotEqualTo(tile);
+        assertThat(world.unitTile(warrior)).isEqualTo(tile);
+    }
 }

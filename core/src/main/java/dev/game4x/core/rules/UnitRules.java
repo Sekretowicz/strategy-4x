@@ -643,6 +643,41 @@ public final class UnitRules {
     }
 
     /**
+     * Кто пойдёт вместе с юнитом по приказу всей стопке («Move units in stack», а с {@code sameType} — «Move units of
+     * same type»): юниты того же игрока на его клетке, которым в этом ходу ещё есть чем ходить, той же стихии
+     * (суша, море, воздух) и с тем же носителем — груз корабля с сухопутными на берегу не идёт. Чем заняты,
+     * не важно: приказ идти снимает и укрепление, и работу. Сам юнит — первый, остальные — в порядке стопки.
+     *
+     * @return номера юнитов; пусто, если самому юниту ходить нечем
+     */
+    public static int[] stack(World world, int unit, boolean sameType) {
+        if (!world.unitExists(unit) || world.unitMoves(unit) <= 0) {
+            return new int[0];
+        }
+        int tile = world.unitTile(unit);
+        int count = 1;
+        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+            count += other != unit && joins(world, unit, other, sameType) ? 1 : 0;
+        }
+        int[] stack = new int[count];
+        stack[0] = unit;
+        int at = 1;
+        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+            if (other != unit && joins(world, unit, other, sameType)) {
+                stack[at++] = other;
+            }
+        }
+        return stack;
+    }
+
+    private static boolean joins(World world, int unit, int other, boolean sameType) {
+        return world.unitOwner(other) == world.unitOwner(unit) && world.unitMoves(other) > 0
+                && world.unitAir(other) == world.unitAir(unit) && world.unitSea(other) == world.unitSea(unit)
+                && world.unitCarrier(other) == world.unitCarrier(unit)
+                && (!sameType || world.unitTypeIndex(other) == world.unitTypeIndex(unit));
+    }
+
+    /**
      * Следующий после данного юнит игрока, которому в этом ходу ещё есть чем ходить и который
      * не занят ни работой, ни постоянным приказом.
      *
@@ -650,9 +685,18 @@ public final class UnitRules {
      * @return номер юнита или {@link World#NONE}, если все уже сходили
      */
     public static int nextUnitToMove(World world, int player, int after) {
+        return unitToMove(world, player, after, 1);
+    }
+
+    /** То же, что {@link #nextUnitToMove}, но в обратном порядке: юнит перед данным. */
+    public static int previousUnitToMove(World world, int player, int before) {
+        return unitToMove(world, player, before == World.NONE ? 0 : before, -1);
+    }
+
+    private static int unitToMove(World world, int player, int from, int step) {
         int slots = world.unitSlots();
         for (int i = 1; i <= slots; i++) {
-            int unit = Math.floorMod(after + i, Math.max(1, slots));
+            int unit = Math.floorMod(from + step * i, Math.max(1, slots));
             if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitMoves(unit) > 0
                     && world.unitJob(unit) == 0 && world.unitOrder(unit) == 0) {
                 return unit;

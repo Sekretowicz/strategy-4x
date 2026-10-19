@@ -192,6 +192,17 @@ final class Civ3ImprovementRenderer implements Disposable {
         return mask;
     }
 
+    /** Улучшения одной клетки (картинка в окне сведений о клетке): без соседей. */
+    void drawTile(SpriteBatch batch, int tileX, int tileY) {
+        float left = iso.worldX(tileX, tileY) - W / 2f;
+        float bottom = iso.worldY(tileX, tileY) - H / 2f;
+        for (int i = 0; i < count; i++) {
+            if (x[i] == left && y[i] == bottom) {
+                batch.draw(sheet[i], x[i], y[i], W, H, sourceX[i], sourceY[i], W, H, false, false);
+            }
+        }
+    }
+
     /** @param dx сдвиг всей карты в мировых координатах: так рисуются её повторы на замкнутом мире */
     void draw(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
         float halfViewW = camera.viewportWidth * camera.zoom / 2;

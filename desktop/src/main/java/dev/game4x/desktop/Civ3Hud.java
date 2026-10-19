@@ -62,6 +62,18 @@ final class Civ3Hud implements Disposable {
     /** Вырубить лес (кнопка с топором) и расчистить джунгли или болото (с мачете), как в оригинале. */
     static final int COMMAND_CLEAR_FOREST = 23;
     static final int COMMAND_CLEAR_WETLANDS = 24;
+    /**
+     * Кнопки над правой панелью, как в Play the World: перебор городов (стрелки и город посередине), приказ всей
+     * стопке и юнитам одного типа в ней, перебор юнитов (стрелки и юнит посередине).
+     */
+    static final int COMMAND_CITY_PREV = 25;
+    static final int COMMAND_CITY = 26;
+    static final int COMMAND_CITY_NEXT = 27;
+    static final int COMMAND_STACK_ALL = 28;
+    static final int COMMAND_STACK_TYPE = 29;
+    static final int COMMAND_UNIT_PREV = 30;
+    static final int COMMAND_UNIT = 31;
+    static final int COMMAND_UNIT_NEXT = 32;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
@@ -111,6 +123,18 @@ final class Civ3Hud implements Disposable {
                     {CAN_FORTRESS, COMMAND_FORTRESS}, {CAN_AIRFIELD, COMMAND_AIRFIELD},
                     {CAN_PILLAGE, COMMAND_PILLAGE}}};
 
+    /**
+     * Кнопки над правой панелью ({@link #COMMAND_CITY_PREV}..{@link #COMMAND_UNIT_NEXT}) по разметке, нарисованной в
+     * самом листе {@code x_cycle button normal.PCX}: левый край от левого края панели, верх — на сколько точек выше её
+     * верха, вырезка в листе (кнопки 29×28 — столбцы 0 и 29, ряды 0, 28 и 56; стрелки 15×28 — столбец 58: вправо в
+     * первом ряду, влево во втором).
+     */
+    private static final int[][] CYCLE_BUTTONS = {
+            {60, 19, 58, 28, 15}, {75, 20, 0, 28, 29}, {104, 19, 58, 0, 15},
+            {128, 20, 0, 0, 29}, {157, 20, 29, 0, 29},
+            {195, 19, 58, 28, 15}, {210, 20, 0, 56, 29}, {239, 19, 58, 0, 15}};
+    private static final int CYCLE_H = 28;
+
     /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
     static final int MENU_NONE = -1;
     static final int MENU_MENU = 0;
@@ -146,6 +170,8 @@ final class Civ3Hud implements Disposable {
     private final Optional<Texture> menuButtons;
     private final Optional<Texture> buttonsPressed;
     private final Optional<Texture> nextTurn;
+    /** Лист кнопок над правой панелью в трёх состояниях: обычном, под курсором, нажатом. */
+    private final Optional<Texture>[] cycle;
     private final BitmapFont font;
     private final boolean russian;
     private Texture minimap;
@@ -161,6 +187,12 @@ final class Civ3Hud implements Disposable {
         this.buttonsPressed = masked(civ3, "Art/interface/highlightedbuttons.PCX", null);
         this.nextTurn = masked(civ3, "Art/interface/nextturn states color.pcx",
                 "Art/interface/nextturn states alpha.pcx");
+        @SuppressWarnings("unchecked")
+        Optional<Texture>[] sheets = new Optional[] {
+                cycleSheet(civ3, "Art/interface/x_cycle button normal.PCX"),
+                cycleSheet(civ3, "Art/interface/x_cycle button rollover.PCX"),
+                cycleSheet(civ3, "Art/interface/x_cycle button select.PCX")};
+        this.cycle = sheets;
         this.font = font;
         this.russian = russian;
     }
@@ -186,6 +218,39 @@ final class Civ3Hud implements Disposable {
             pixels[i] = opacity << 24 | pixels[i] & 0xFFFFFF;
         }
         return Optional.of(Civ3TerrainRenderer.toTexture(new RgbaImage(image.width(), image.height(), pixels)));
+    }
+
+    /**
+     * Лист кнопок над правой панелью: прозрачность — из общей маски {@code x_cycle button alpha.PCX} (она 128×128, а
+     * обычный лист больше: на нём ещё нарисована разметка — за маской всё прозрачно).
+     */
+    private static Optional<Texture> cycleSheet(Optional<Civ3Install> civ3, String colorPath) {
+        Optional<RgbaImage> color = civ3.flatMap(install -> install.art(colorPath));
+        Optional<RgbaImage> alpha = civ3.flatMap(install -> install.art("Art/interface/x_cycle button alpha.PCX"));
+        if (color.isEmpty() || alpha.isEmpty()) {
+            return Optional.empty();
+        }
+        RgbaImage image = color.get();
+        RgbaImage mask = alpha.get();
+        int width = Math.min(image.width(), mask.width());
+        int height = Math.min(image.height(), mask.height());
+        int[] pixels = new int[width * height];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int bright = mask.argb()[y * mask.width() + x] >> 8 & 0xFF;
+                pixels[y * width + x] = bright << 24 | image.argb()[y * image.width() + x] & 0xFFFFFF;
+            }
+        }
+        return Optional.of(Civ3TerrainRenderer.toTexture(new RgbaImage(width, height, pixels)));
+    }
+
+    /** Левый край и низ кнопки над правой панелью (точки окна, низ — от нижнего края). */
+    private static float cycleLeft(int button, int screenWidth) {
+        return screenWidth - RIGHT_W + CYCLE_BUTTONS[button][0];
+    }
+
+    private static float cycleBottom(int button) {
+        return RIGHT_H + CYCLE_BUTTONS[button][1] - CYCLE_H;
     }
 
     /** Есть ли графика панелей; без неё сведения показывает простая панель {@link Hud}. */
@@ -328,6 +393,13 @@ final class Civ3Hud implements Disposable {
         if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H - 4 && y < RIGHT_H - 4) {
             return COMMAND_END_TURN;
         }
+        for (int button = 0; cycle[0].isPresent() && button < CYCLE_BUTTONS.length; button++) {
+            float left = cycleLeft(button, screenWidth);
+            float bottom = cycleBottom(button);
+            if (x >= left && x < left + CYCLE_BUTTONS[button][4] && y >= bottom && y < bottom + CYCLE_H) {
+                return COMMAND_CITY_PREV + button;
+            }
+        }
         for (int row = 0; row < 2; row++) {
             int[] shown = commands(unitSelected, abilities, row);
             for (int slot = 0; slot < shown.length; slot++) {
@@ -343,7 +415,10 @@ final class Civ3Hud implements Disposable {
     /** Закрывает ли панель точку экрана: щелчок здесь не должен доставаться карте. */
     boolean contains(int x, int yDown, int screenWidth, int screenHeight) {
         int y = screenHeight - yDown;
-        return x < LEFT_W && y < LEFT_H || x >= screenWidth - RIGHT_W && y < RIGHT_H;
+        return x < LEFT_W && y < LEFT_H || x >= screenWidth - RIGHT_W && y < RIGHT_H
+                || cycle[0].isPresent() && x >= cycleLeft(0, screenWidth)
+                && x < cycleLeft(CYCLE_BUTTONS.length - 1, screenWidth) + CYCLE_BUTTONS[CYCLE_BUTTONS.length - 1][4]
+                && y < RIGHT_H + CYCLE_BUTTONS[1][1];
     }
 
     /**
@@ -369,7 +444,7 @@ final class Civ3Hud implements Disposable {
             case COMMAND_SENTRY -> "Sentry (Y)";
             case COMMAND_GOTO -> "Go to (G)";
             case COMMAND_PILLAGE -> "Pillage (P)";
-            case COMMAND_JOIN_CITY -> "Join city (J)";
+            case COMMAND_JOIN_CITY -> "Join city (Shift+J)";
             case COMMAND_FORTRESS -> "Build fortress (Ctrl+F)";
             case COMMAND_AIRFIELD -> "Build airfield (Ctrl+A)";
             case COMMAND_BOMBARD -> "Bombard (B)";
@@ -388,6 +463,14 @@ final class Civ3Hud implements Disposable {
             case COMMAND_IRRIGATE -> "Irrigate (I)";
             case COMMAND_CLEAR_FOREST -> "Clear forest (Shift+C)";
             case COMMAND_CLEAR_WETLANDS -> "Clear wetlands (Shift+C)";
+            case COMMAND_CITY_PREV -> "Previous city";
+            case COMMAND_CITY -> "Center on city";
+            case COMMAND_CITY_NEXT -> "Next city";
+            case COMMAND_STACK_ALL -> "Move units in stack (X)";
+            case COMMAND_STACK_TYPE -> "Move units of same type in stack (Ctrl+X)";
+            case COMMAND_UNIT_PREV -> "Previous unit";
+            case COMMAND_UNIT -> "Center on unit (C)";
+            case COMMAND_UNIT_NEXT -> "Next unit (W)";
             default -> "";
         };
     }
@@ -425,6 +508,14 @@ final class Civ3Hud implements Disposable {
             batch.draw(texture, rightX + 4, RIGHT_H - TURN_H - 4, TURN_W, TURN_H,
                     state * TURN_W, 0, TURN_W, TURN_H, false, false);
         });
+        for (int button = 0; cycle[0].isPresent() && button < CYCLE_BUTTONS.length; button++) {
+            int command = COMMAND_CITY_PREV + button;
+            int state = hover != command ? 0 : pressed == command ? 2 : 1;
+            Texture sheet = cycle[state].orElse(cycle[0].get());
+            int[] cell = CYCLE_BUTTONS[button];
+            batch.draw(sheet, cycleLeft(button, screenWidth), cycleBottom(button), cell[4], CYCLE_H,
+                    cell[2], cell[3], cell[4], CYCLE_H, false, false);
+        }
         for (int i = 0; i < lines.length; i++) {
             font.setColor(INK);
             font.draw(batch, lines[i], rightX + 54, RIGHT_H - 26 - i * 19, RIGHT_W - 88, Align.left, false);
@@ -478,6 +569,9 @@ final class Civ3Hud implements Disposable {
         menuButtons.ifPresent(Texture::dispose);
         buttonsPressed.ifPresent(Texture::dispose);
         nextTurn.ifPresent(Texture::dispose);
+        for (Optional<Texture> sheet : cycle) {
+            sheet.ifPresent(Texture::dispose);
+        }
         if (minimap != null) {
             minimap.dispose();
         }

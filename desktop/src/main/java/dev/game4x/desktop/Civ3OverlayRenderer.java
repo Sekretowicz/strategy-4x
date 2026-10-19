@@ -25,7 +25,7 @@ import java.util.Optional;
 final class Civ3OverlayRenderer implements Disposable {
 
     /** Спрайт клетки и левый нижний угол, куда его рисовать. */
-    private record OverlaySprite(TextureRegion region, float x, float y) {
+    private record OverlaySprite(TextureRegion region, float x, float y, int tile) {
     }
 
     /** Пусто для файла, которого нет в установке: такие надстройки просто не рисуются. */
@@ -55,7 +55,8 @@ final class Civ3OverlayRenderer implements Disposable {
                     terrainId(map, pos.x() - 1, pos.y() + 1),
                     terrainId(map, pos.x() + 1, pos.y() + 1),
                     pos.x(), pos.y());
-            overlay.ifPresent(sprite -> add(civ3, iso, sprite, pos.x(), pos.y()));
+            int tile = i;
+            overlay.ifPresent(sprite -> add(civ3, iso, sprite, pos.x(), pos.y(), tile));
         }
         addIceBeyondEdge(civ3, iso, map, grid.height(), grid.height() - 1);
     }
@@ -81,12 +82,12 @@ final class Civ3OverlayRenderer implements Disposable {
             boolean ice = grid.contains(left) && map.hasFeature(left, TileFeature.SEA_ICE)
                     || grid.contains(right) && map.hasFeature(right, TileFeature.SEA_ICE);
             if (ice) {
-                add(civ3, iso, Civ3TerrainOverlay.seaIce(true, true, x, y), x, y);
+                add(civ3, iso, Civ3TerrainOverlay.seaIce(true, true, x, y), x, y, -1);
             }
         }
     }
 
-    private void add(Civ3Install civ3, IsoProjection iso, Civ3TerrainOverlay sprite, int tileX, int tileY) {
+    private void add(Civ3Install civ3, IsoProjection iso, Civ3TerrainOverlay sprite, int tileX, int tileY, int tile) {
         Optional<Texture> texture = textures.computeIfAbsent(sprite.file(),
                 file -> civ3.art(file).map(Civ3TerrainRenderer::toTexture));
         if (texture.isEmpty()) {
@@ -96,7 +97,7 @@ final class Civ3OverlayRenderer implements Disposable {
         // Низ спрайта совпадает с нижним углом клетки, лишняя высота уходит вверх.
         sprites.add(new OverlaySprite(region,
                 iso.worldX(tileX, tileY) - sprite.width() / 2f,
-                iso.worldY(tileX, tileY) - iso.halfH()));
+                iso.worldY(tileX, tileY) - iso.halfH(), tile));
     }
 
     /** За краем карты лёд продолжается: у самого полюса кромки нет. */
@@ -112,6 +113,15 @@ final class Civ3OverlayRenderer implements Disposable {
             return null;
         }
         return map.reliefAt(tile) != null ? map.reliefAt(tile).id() : map.terrainAt(tile).id();
+    }
+
+    /** Надстройка одной клетки (картинка в окне сведений о клетке): без соседей. */
+    void drawTile(SpriteBatch batch, int tile) {
+        for (OverlaySprite sprite : sprites) {
+            if (sprite.tile() == tile) {
+                batch.draw(sprite.region(), sprite.x(), sprite.y());
+            }
+        }
     }
 
     /** @param dx сдвиг всей карты в мировых координатах: так рисуются её повторы на замкнутом мире */

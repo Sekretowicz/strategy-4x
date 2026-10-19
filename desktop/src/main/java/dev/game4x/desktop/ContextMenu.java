@@ -100,6 +100,15 @@ final class ContextMenu {
         return open;
     }
 
+    /** Левый верхний угол последнего открытого меню, точки экрана (Y вниз): там встаёт окно, открытое из него. */
+    int left() {
+        return left;
+    }
+
+    int top() {
+        return top;
+    }
+
     void close() {
         open = false;
     }

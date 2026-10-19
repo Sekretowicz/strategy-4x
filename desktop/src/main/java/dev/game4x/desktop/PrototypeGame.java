@@ -217,6 +217,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final int MENU_FORTIFY_ALL = 1;
     private static final int MENU_ZOOM_CITY = 2;
     private static final int MENU_PRODUCTION = 3;
+    private static final int MENU_TILE_INFO = 4;
     private int contextHovered = ContextMenu.NONE;
     /** Строка меню «под курсором» для проверки по кадру ({@code s4x.menuhover}) или -1. */
     private int forcedMenuHover = ContextMenu.NONE;
@@ -265,6 +266,16 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int selectedUnit = World.NONE;
     /** Уведомления над клетками карты: юнит уже ходил, беспорядки, праздник. */
     private TileNotes tileNotes;
+    /** Сведения о клетке по правому щелчку. */
+    private TileInfoWindow tileInfo;
+    /** Камера картинки клетки в окне сведений: смотрит на одну клетку. */
+    private final OrthographicCamera tileInfoCamera = new OrthographicCamera();
+    /** Точка экрана, у которой открыли окно сведений: на замкнутой карте по ней выбирается повтор клетки. */
+    private float[] tileInfoNear = new float[2];
+    /** Юниты стопки, которым игрок сейчас указывает цель (X, J); пусто — цель для одного выбранного. */
+    private int[] targetStack = new int[0];
+    /** Город, на котором остановился перебор городов (кнопки над правой панелью); {@code World.NONE} — ещё ни на каком. */
+    private int cycledCity = World.NONE;
     private static final String NOTE_SPENT = "This unit has already moved.";
     private static final String NOTE_DISORDER = "Civil disorder in %s!";
     private static final String NOTE_CELEBRATION = "'We love the King' day celebrated.";
@@ -324,6 +335,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.isRussian() ? "Столица Город" : "Capital City");
         hud = new Hud(panel.font(), panel.isRussian());
         tileNotes = new TileNotes(panel.smallFont());
+        tileInfo = new TileInfoWindow(civ3, panel.smallFont());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
@@ -614,6 +626,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (menuAt != null) {
             openContextMenu(menuAt, Gdx.graphics.getWidth() / 2, Gdx.graphics.getHeight() / 3);
             forcedMenuHover = Integer.getInteger("s4x.menuhover", ContextMenu.NONE);
+        }
+        // s4x.tileinfo=x,y — окно сведений об этой клетке, как по правому щелчку, посреди окна.
+        Integer infoAt = tileProperty("s4x.tileinfo");
+        if (infoAt != null) {
+            openTileInfo(infoAt, Gdx.graphics.getWidth() / 2, Gdx.graphics.getHeight() / 3);
         }
         // Со снимком сцена последнего действия промотана на s4x.anim секунд (по умолчанию — до конца).
         if (System.getProperty("s4x.screenshot") != null) {
@@ -2060,6 +2077,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
                     (float) (Math.sin(time * 6) + 1) / 2);
         }
+        if (tileInfo.isOpen()) {
+            drawTileInfo();
+        }
         if (diplomacy.isOpen()) {
             // Переговоры идут поверх карты и панелей, как в оригинале.
             diplomacy.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, PLAYER_COLORS,
@@ -2067,6 +2087,118 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
 
         finishFrame();
+    }
+
+    /**
+     * Окно сведений о клетке ({@link TileInfoWindow}). Клетку рисуют те же листы, что и карту, отдельной камерой во
+     * вставке окна: базовый рельеф и реки — до листа окна (они захватывают соседей, лист закрывает их вокруг ромба),
+     * надстройка, улучшения и ресурс только этой клетки — после него, в пределах вставки.
+     */
+    private void drawTileInfo() {
+        int width = Gdx.graphics.getWidth();
+        int height = Gdx.graphics.getHeight();
+        int tile = tileInfo.tile();
+        if (!tileInfo.placed()) {
+            float[] at = tileOnScreen(tile, tileInfoNear[0], tileInfoNear[1]);
+            tileInfo.place(at[0], at[1], width, height);
+        }
+        float[] inset = tileInfo.inset(height);
+        float[] center = tileInfo.diamondCenter(height);
+        int x = grid.x(tile);
+        int y = grid.y(tile);
+        tileInfoCamera.setToOrtho(false, inset[2], inset[3]);
+        tileInfoCamera.position.set(iso.worldX(x, y) + inset[0] + inset[2] / 2 - center[0],
+                iso.worldY(x, y) + inset[1] + inset[3] / 2 - center[1], 0);
+        tileInfoCamera.update();
+        int backWidth = Gdx.graphics.getBackBufferWidth();
+        int backHeight = Gdx.graphics.getBackBufferHeight();
+        float scaleX = backWidth / (float) width;
+        float scaleY = backHeight / (float) height;
+        Runnable viewport = () -> Gdx.gl.glViewport(Math.round(inset[0] * scaleX), Math.round(inset[1] * scaleY),
+                Math.round(inset[2] * scaleX), Math.round(inset[3] * scaleY));
+        if (civ3Terrain.isPresent()) {
+            viewport.run();
+            batch.setProjectionMatrix(tileInfoCamera.combined);
+            batch.begin();
+            civ3Terrain.get().draw(batch, tileInfoCamera, 0, 0);
+            civ3Rivers.ifPresent(rivers -> rivers.draw(batch, tileInfoCamera, 0, 0));
+            batch.end();
+            Gdx.gl.glViewport(0, 0, backWidth, backHeight);
+        }
+        tileInfo.drawSheet(batch, width, height);
+        if (civ3Terrain.isPresent()) {
+            viewport.run();
+            batch.setProjectionMatrix(tileInfoCamera.combined);
+            batch.begin();
+            civ3Overlays.ifPresent(overlays -> overlays.drawTile(batch, tile));
+            improvements.drawTile(batch, x, y);
+            civ3Resources.ifPresent(resources -> resources.drawTile(batch, iso.worldX(x, y), iso.worldY(x, y)));
+            batch.end();
+            Gdx.gl.glViewport(0, 0, backWidth, backHeight);
+        }
+        int mouseX = Gdx.input.getX();
+        int mouseY = Gdx.input.getY();
+        boolean hover = tileInfo.closeHit(mouseX, mouseY);
+        tileInfo.drawText(batch, width, height, hover, hover && Gdx.input.isButtonPressed(Input.Buttons.LEFT));
+    }
+
+    /**
+     * Середина клетки на экране: точки окна, Y сверху вниз. На замкнутой карте клетка видна в нескольких повторах —
+     * берётся ближайший к точке {@code nearX, nearYDown}.
+     */
+    private float[] tileOnScreen(int tile, float nearX, float nearYDown) {
+        camera.update();
+        Vector3 near = camera.unproject(new Vector3(nearX, nearYDown, 0));
+        float worldX = iso.worldX(grid.x(tile), grid.y(tile));
+        float worldY = iso.worldY(grid.x(tile), grid.y(tile));
+        if (grid.wrapsX()) {
+            worldX += Math.round((near.x - worldX) / mapWidthPixels()) * mapWidthPixels();
+        }
+        if (grid.wrapsY()) {
+            worldY += Math.round((near.y - worldY) / mapHeightPixels()) * mapHeightPixels();
+        }
+        Vector3 screen = camera.project(new Vector3(worldX, worldY, 0));
+        return new float[] {screen.x, Gdx.graphics.getHeight() - screen.y};
+    }
+
+    /** Открывает сведения о клетке над ней самой; о неразведанной клетке сказать нечего. */
+    private void openTileInfo(int tile, float nearX, float nearYDown) {
+        if (!map.explored(viewer(), tile) || !tileInfo.available()) {
+            return;
+        }
+        String name = map.terrainAt(tile).name();
+        if (map.reliefAt(tile) != null && map.coverAt(tile) != null) {
+            name = map.coverAt(tile).name() + " (" + map.reliefAt(tile).name() + ")";
+        }
+        java.util.List<String> left = new java.util.ArrayList<>();
+        left.add(name);
+        if (map.resourceAt(tile) != null) {
+            left.add(map.resourceAt(tile).name());
+        }
+        String[] right = {"Food: " + map.tileFood(tile) + "   Gold: " + map.tileCommerce(tile),
+                "Shields: " + map.tileShields(tile)};
+        tileInfo.open(tile, left.toArray(new String[0]), right);
+        tileInfoNear = new float[] {nearX, nearYDown};
+        contextMenu.close();
+        targeting = TARGET_NONE;
+        path = new int[0];
+    }
+
+    /** Ввод при открытом окне сведений о клетке: крестик, Esc, Enter или щелчок мимо окна закрывают его. */
+    private void handleTileInfo() {
+        int x = Gdx.input.getX();
+        int y = Gdx.input.getY();
+        boolean rightJust = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
+        boolean onClose = leftReleased && tileInfo.closeHit(x, y);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || onClose
+                || (leftJustDown || rightJust) && !tileInfo.contains(x, y)) {
+            if (onClose) {
+                sounds.ui(SoundPlayer.CLICK);
+            }
+            tileInfo.close();
+            // Щелчок, закрывший окно, ни карте, ни меню не достаётся.
+            rightWasDown = false;
+        }
     }
 
     private void handleInput(float dt) {
@@ -2161,6 +2293,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             handleCityScreenInput();
             return;
         }
+        if (tileInfo.isOpen()) {
+            handleTileInfo();
+            return;
+        }
         if (contextMenu.isOpen()) {
             handleContextMenu();
             return;
@@ -2182,11 +2318,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else if (rightWasDown && rightDragged < RIGHT_CLICK_SLACK && targeting != TARGET_NONE) {
             cancelTargeting();
         } else if (rightWasDown && rightDragged < RIGHT_CLICK_SLACK && hovered != null) {
-            // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки;
-            // по любой другой клетке он ничего не значит.
+            // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки,
+            // по любой другой клетке — сведения о ней.
             int tile = grid.indexOf(hovered);
             if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy() && hasOwnThings(tile)) {
                 openContextMenu(tile, Gdx.input.getX(), Gdx.input.getY());
+            } else if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()) {
+                openTileInfo(tile, Gdx.input.getX(), Gdx.input.getY());
             }
         }
         rightWasDown = rightDown;
@@ -2200,7 +2338,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean ctrl = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT);
         boolean shift = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) endTurn();
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) runCommand(Civ3Hud.COMMAND_SKIP);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+            // Как в оригинале: когда ходить больше некому, пробел заканчивает ход.
+            if (mode == Hud.Mode.PLAY && world.playerCount() > 0
+                    && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE) {
+                endTurn();
+            } else {
+                runCommand(Civ3Hud.COMMAND_SKIP);
+            }
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.W)
                 || !generatorAvailable && Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
             runCommand(Civ3Hud.COMMAND_WAIT);
@@ -2239,7 +2385,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.G)) runCommand(Civ3Hud.COMMAND_GOTO);
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.J)) runCommand(Civ3Hud.COMMAND_JOIN_CITY);
+        // X и J — приказ идти всей стопке, с Ctrl — юнитам того же типа; влиться в город — Shift+J.
+        if (Gdx.input.isKeyJustPressed(Input.Keys.J) && shift) {
+            runCommand(Civ3Hud.COMMAND_JOIN_CITY);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.X) || Gdx.input.isKeyJustPressed(Input.Keys.J)) {
+            runCommand(ctrl ? Civ3Hud.COMMAND_STACK_TYPE : Civ3Hud.COMMAND_STACK_ALL);
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Civ3Hud.COMMAND_DISBAND);
         if (shift && Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
             // Shift+C — снять покров, как в оригинале: на клетке он один, и снимает его одна из двух работ.
@@ -2434,6 +2585,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             contextMenu.separator();
             contextMenu.add("Change Production", MENU_PRODUCTION, city);
         }
+        contextMenu.separator();
+        contextMenu.add("Tile Info", MENU_TILE_INFO, tile);
         contextMenu.open(x, yDown, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         contextHovered = ContextMenu.NONE;
         targeting = TARGET_NONE;
@@ -2463,14 +2616,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         int value = contextMenu.value(item);
         switch (contextMenu.action(item)) {
             case MENU_ACTIVATE -> {
-                if (world.unitExists(value)) {
+                if (world.unitExists(value) && world.unitMoves(value) <= 0) {
+                    // Сходившего не выбрать, как в оригинале: только уведомление.
+                    tileNotes.show(world.unitTile(value), NOTE_SPENT);
+                } else if (world.unitExists(value)) {
                     // Выбранный через меню юнит снова ждёт игрока: приказ, который он выполнял сам, снят.
                     UnitRules.wake(world, value);
                     refresh();
                     selectedUnit = value;
-                    noteIfSpent(value);
                 }
             }
+            case MENU_TILE_INFO -> openTileInfo(value, contextMenu.left(), contextMenu.top());
             case MENU_FORTIFY_ALL -> {
                 for (int unit = world.firstUnitAt(value); unit != World.NONE; unit = world.nextUnit(unit)) {
                     if (world.unitOwner(unit) == activePlayer) {
@@ -2497,8 +2653,121 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Игрок передумал указывать цель приказа. */
     private void cancelTargeting() {
         targeting = TARGET_NONE;
+        targetStack = new int[0];
         path = new int[0];
         panel.showNote("Order cancelled");
+    }
+
+    /**
+     * Приказ идти всей стопке выбранного юнита ({@code sameType} — только юнитам его типа): игрок указывает цель, как
+     * для «Go to», и каждый, кто в стопке ещё может ходить ({@code UnitRules.stack}), получает приказ идти туда.
+     */
+    private void beginStackTargeting(boolean sameType) {
+        int[] stack = UnitRules.stack(world, selectedUnit, sameType);
+        if (stack.length == 0) {
+            tileNotes.show(world.unitTile(selectedUnit), NOTE_SPENT);
+            return;
+        }
+        beginTargeting(world.unitAir(selectedUnit) ? TARGET_REBASE : TARGET_GOTO, null);
+        targetStack = stack;
+        panel.showNote((sameType ? "Move " + stack.length + " units of this type" : "Move " + stack.length
+                + (stack.length == 1 ? " unit" : " units") + " in stack") + ": click the destination, Esc cancels");
+    }
+
+    /**
+     * Стопка идёт к клетке: каждый юнит — своим путём и со своей скоростью, как по отдельному «Go to». На врага
+     * нападает только выбранный: бой — не общий приказ.
+     */
+    private void moveStack(int tile) {
+        int[] stack = targetStack;
+        targetStack = new int[0];
+        int lead = selectedUnit;
+        if (CombatRules.hasEnemy(world, world.unitOwner(lead), tile)) {
+            moveSelected(tile);
+            return;
+        }
+        int from = world.unitTile(lead);
+        int[] holders = cityHolders();
+        int ruins = world.ruinCount();
+        for (int unit : stack) {
+            if (world.unitExists(unit) && world.unitTile(unit) == from && world.unitMoves(unit) > 0) {
+                selectedUnit = unit;
+                moveSelectedUnit(tile);
+            }
+        }
+        whenShown(() -> {
+            announceCaptures(holders);
+            announceRuins(ruins);
+        });
+        selectedUnit = world.unitExists(lead) && world.unitMoves(lead) > 0
+                && world.unitOrder(lead) != UnitOrder.GO_TO.ordinal() ? lead
+                : UnitRules.nextUnitToMove(world, activePlayer, lead);
+    }
+
+    /**
+     * Кнопки перебора над правой панелью: города (стрелки — соседний свой город, середина — показать текущий) и юниты
+     * (стрелки — соседний юнит, которому есть чем ходить, середина — показать выбранного).
+     *
+     * @return была ли это кнопка перебора
+     */
+    private boolean cycle(int command) {
+        switch (command) {
+            case Civ3Hud.COMMAND_CITY_PREV, Civ3Hud.COMMAND_CITY_NEXT, Civ3Hud.COMMAND_CITY -> {
+                int step = command == Civ3Hud.COMMAND_CITY_PREV ? -1 : command == Civ3Hud.COMMAND_CITY_NEXT ? 1 : 0;
+                int city = nextOwnCity(cycledCity, step);
+                if (city == World.NONE) {
+                    panel.showNote("We have no cities");
+                } else {
+                    cycledCity = city;
+                    lookAt(grid.posAt(world.cityTile(city)));
+                    panel.showNote(world.cityName(city));
+                }
+            }
+            case Civ3Hud.COMMAND_UNIT_PREV, Civ3Hud.COMMAND_UNIT_NEXT -> {
+                int unit = command == Civ3Hud.COMMAND_UNIT_NEXT
+                        ? UnitRules.nextUnitToMove(world, activePlayer, selectedUnit)
+                        : UnitRules.previousUnitToMove(world, activePlayer, selectedUnit);
+                targeting = TARGET_NONE;
+                targetStack = new int[0];
+                path = new int[0];
+                if (unit == World.NONE) {
+                    panel.showNote("All units have moved: Space or Enter ends the turn");
+                } else {
+                    openCity = World.NONE;
+                    selectedUnit = unit;
+                    lookAt(grid.posAt(world.unitTile(unit)));
+                }
+            }
+            case Civ3Hud.COMMAND_UNIT -> {
+                if (world.unitExists(selectedUnit)) {
+                    lookAt(grid.posAt(world.unitTile(selectedUnit)));
+                }
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Свой город по номеру рядом с данным: {@code step} 1 — следующий, -1 — предыдущий, 0 — этот же, если он ещё свой
+     * (иначе следующий).
+     */
+    private int nextOwnCity(int from, int step) {
+        int count = world.cityCount();
+        if (step == 0 && from != World.NONE && from < count && world.cityOwner(from) == activePlayer) {
+            return from;
+        }
+        int direction = step < 0 ? -1 : 1;
+        int start = from == World.NONE ? (direction > 0 ? -1 : 0) : from;
+        for (int i = 1; i <= count; i++) {
+            int city = Math.floorMod(start + direction * i, Math.max(1, count));
+            if (world.cityOwner(city) == activePlayer) {
+                return city;
+            }
+        }
+        return World.NONE;
     }
 
     /** Выбранный юнит ждёт, пока игрок укажет на карте цель приказа: линия пути идёт за курсором. */
@@ -2688,12 +2957,16 @@ public final class PrototypeGame extends ApplicationAdapter {
             endTurn();
             return;
         }
+        if (mode == Hud.Mode.PLAY && cycle(command)) {
+            return;
+        }
         if (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit)) {
             return;
         }
         int unit = selectedUnit;
         // Повторное нажатие команды, которая ждёт цель на карте, отменяет её.
-        boolean again = (command == Civ3Hud.COMMAND_GOTO || command == Civ3Hud.COMMAND_REBASE)
+        boolean again = (command == Civ3Hud.COMMAND_GOTO || command == Civ3Hud.COMMAND_REBASE
+                || command == Civ3Hud.COMMAND_STACK_ALL || command == Civ3Hud.COMMAND_STACK_TYPE)
                 && (targeting == TARGET_GOTO || targeting == TARGET_REBASE)
                 || command == Civ3Hud.COMMAND_ROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.ROAD
                 || command == Civ3Hud.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD
@@ -2704,9 +2977,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         targeting = TARGET_NONE;
+        targetStack = new int[0];
         path = new int[0];
         String type = world.unitDef(unit).id();
         switch (command) {
+            case Civ3Hud.COMMAND_STACK_ALL, Civ3Hud.COMMAND_STACK_TYPE ->
+                    beginStackTargeting(command == Civ3Hud.COMMAND_STACK_TYPE);
             case Civ3Hud.COMMAND_FOUND_CITY -> foundCityWithSelected();
             case Civ3Hud.COMMAND_COLONY -> startJob(Job.COLONY);
             case Civ3Hud.COMMAND_WAIT -> selectNextUnit();
@@ -3154,7 +3430,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             pendingCityClick = World.NONE;
             if (world.unitTile(selectedUnit) == tile && kind == TARGET_GOTO) {
                 path = new int[0];
+                targetStack = new int[0];
+            } else if ((kind == TARGET_GOTO || kind == TARGET_REBASE) && targetStack.length > 1) {
+                moveStack(tile);
             } else if (kind == TARGET_GOTO || kind == TARGET_REBASE) {
+                targetStack = new int[0];
                 moveSelected(tile);
             } else if (kind == TARGET_BOMBARD) {
                 bombardWithSelected(tile);
@@ -3203,32 +3483,31 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
 
-    /** Выбирает юнита активного игрока на клетке; повторный щелчок перебирает стопку. */
+    /**
+     * Выбирает юнита активного игрока на клетке; повторный щелчок перебирает стопку. Сходивших, как в оригинале, не
+     * выбрать: если в стопке ходить больше некому, выбор остаётся прежним, а над клеткой — уведомление.
+     */
     private void selectUnitAt(int tile) {
         int start = world.unitExists(selectedUnit) && world.unitTile(selectedUnit) == tile
                 ? world.nextUnit(selectedUnit) : world.firstUnitAt(tile);
         int found = World.NONE;
         for (int pass = 0; pass < 2 && found == World.NONE; pass++) {
             for (int unit = pass == 0 ? start : world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                if (world.unitOwner(unit) == activePlayer) {
+                if (world.unitOwner(unit) == activePlayer && world.unitMoves(unit) > 0) {
                     found = unit;
                     break;
                 }
             }
         }
-        if (found != World.NONE && found != selectedUnit) {
+        if (found == World.NONE) {
+            tileNotes.show(tile, NOTE_SPENT);
+            return;
+        }
+        if (found != selectedUnit) {
             sounds.ui(SoundPlayer.SELECT);
         }
         selectedUnit = found;
         path = new int[0];
-        noteIfSpent(found);
-    }
-
-    /** Выбранный юнит в этом ходу уже не пойдёт — об этом говорит уведомление над ним. */
-    private void noteIfSpent(int unit) {
-        if (world.unitExists(unit) && world.unitMoves(unit) <= 0) {
-            tileNotes.show(world.unitTile(unit), NOTE_SPENT);
-        }
     }
 
     private void selectNextUnit() {
@@ -4334,6 +4613,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        tileInfo.dispose();
         civ3Terrain.ifPresent(Civ3TerrainRenderer::dispose);
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);
