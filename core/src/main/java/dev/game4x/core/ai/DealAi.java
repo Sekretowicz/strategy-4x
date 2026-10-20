@@ -231,7 +231,8 @@ public final class DealAi {
 
     /**
      * Переговоры ИИ {@code ai} с другими компьютерными игроками: мир, когда обе стороны на него согласны
-     * (сильнейший — за плату золотом), и обмен излишком роскоши — вид за вид, с доплатой, если надо.
+     * (сильнейший — за плату золотом) и обмен излишком роскоши — вид за вид, с доплатой, если надо.
+     * Обмена технологиями ({@link #tradeTechs}) здесь пока нет.
      * С людьми ({@link World#playerHuman}) ИИ сам не договаривается.
      */
     public static void negotiate(World world, int ai) {
@@ -246,6 +247,8 @@ public final class DealAi {
                 agree(world, ai, other, new long[] {DealRules.item(Kind.PEACE, ai)});
             }
             if (!world.atWar(ai, other)) {
+                // Обмен технологиями между ИИ (tradeTechs) пока выключен: технологии всех ИИ выравниваются, и
+                // варвары, берущие тип по большинству, получают сильные типы на 40–70 ходов раньше.
                 swapLuxuries(world, ai, other);
             }
         }
@@ -269,6 +272,43 @@ public final class DealAi {
                 }
             }
         }
+    }
+
+    /**
+     * Обмен технологиями: ИИ берёт у другого каждую технологию, которую тот может ему дать, — сначала в
+     * обмен на свою, которой нет у другого, а если такой обмен не сладился — за золото. Разницу в цене
+     * доплачивает золотом тот, кому мало. Из {@link #negotiate} пока не зовётся (см. там); обе стороны должны быть ИИ.
+     */
+    public static void tradeTechs(World world, int ai, int other) {
+        int[] wanted = techsOffered(world, other, ai);
+        int[] mine = techsOffered(world, ai, other);
+        for (int tech : wanted) {
+            long take = DealRules.item(Kind.TECH, other, tech, 0);
+            if (DealRules.canOffer(world, other, ai, take) != Offer.OK) {
+                continue;
+            }
+            boolean done = false;
+            for (int i = 0; i < mine.length && !done; i++) {
+                long give = DealRules.item(Kind.TECH, ai, mine[i], 0);
+                done = DealRules.canOffer(world, ai, other, give) == Offer.OK
+                        && agree(world, ai, other, new long[] {take, give});
+            }
+            if (!done) {
+                agree(world, ai, other, new long[] {take});
+            }
+        }
+    }
+
+    /** Технологии, которые {@code giver} сейчас может дать {@code taker}, по порядку номеров. */
+    private static int[] techsOffered(World world, int giver, int taker) {
+        int[] out = new int[world.techs().size()];
+        int count = 0;
+        for (int tech = 0; tech < out.length; tech++) {
+            if (DealRules.canOffer(world, giver, taker, DealRules.item(Kind.TECH, giver, tech, 0)) == Offer.OK) {
+                out[count++] = tech;
+            }
+        }
+        return Arrays.copyOf(out, count);
     }
 
     private static boolean luxury(World world, int resource) {

@@ -2,6 +2,7 @@ package dev.game4x.core.rules;
 
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.TechDef;
+import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 
 /**
@@ -20,23 +21,141 @@ public final class ResearchRules {
 
     /** Может ли игрок сейчас изучать технологию. */
     public static boolean canResearch(World world, int player, int tech) {
-        if (tech < 0 || tech >= world.techs().size() || world.knows(player, tech)) {
+        return tech >= 0 && tech < world.techs().size() && researchable(world, player, tech, null);
+    }
+
+    /**
+     * Открыта ли технология игроку, который знает свои технологии и ещё {@code extra} (бит на технологию;
+     * {@code null} — ничего сверх своих).
+     */
+    private static boolean researchable(World world, int player, int tech, long[] extra) {
+        if (known(world, player, tech, extra)) {
             return false;
         }
         TechDef def = world.techs().get(tech);
         for (String required : def.requires()) {
             int index = world.techIndex(required);
-            if (index != World.NONE && !world.knows(player, index)) {
+            if (index != World.NONE && !known(world, player, index, extra)) {
                 return false;
             }
         }
         for (int other = 0; other < world.techs().size(); other++) {
             TechDef earlier = world.techs().get(other);
-            if (earlier.era() < def.era() && !earlier.optional() && !world.knows(player, other)) {
+            if (earlier.era() < def.era() && !earlier.optional() && !known(world, player, other, extra)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean known(World world, int player, int tech, long[] extra) {
+        return world.knows(player, tech) || extra != null && Bits.get(extra, tech);
+    }
+
+    /**
+     * Путь к технологии: все неизвестные игроку технологии, без которых её не изучить (то, что она требует,
+     * и обязательные технологии прошлых эпох — вглубь), и она сама последней, в порядке, в каком их можно
+     * изучать. Из открытых на каждом шаге первой идёт самая дешёвая, при равенстве — с меньшим номером.
+     *
+     * @return номера технологий; пусто, если цель уже известна или её не достичь
+     */
+    public static int[] path(World world, int player, int goal) {
+        int techs = world.techs().size();
+        if (goal < 0 || goal >= techs || world.knows(player, goal)) {
+            return new int[0];
+        }
+        long[] needed = Bits.create(techs);
+        int[] stack = new int[techs];
+        Bits.set(needed, goal);
+        stack[0] = goal;
+        int top = 1;
+        int count = 1;
+        while (top > 0) {
+            TechDef def = world.techs().get(stack[--top]);
+            for (String required : def.requires()) {
+                int index = world.techIndex(required);
+                if (index != World.NONE && !world.knows(player, index) && !Bits.get(needed, index)) {
+                    Bits.set(needed, index);
+                    stack[top++] = index;
+                    count++;
+                }
+            }
+            for (int other = 0; other < techs; other++) {
+                TechDef earlier = world.techs().get(other);
+                if (earlier.era() < def.era() && !earlier.optional() && !world.knows(player, other)
+                        && !Bits.get(needed, other)) {
+                    Bits.set(needed, other);
+                    stack[top++] = other;
+                    count++;
+                }
+            }
+        }
+        long[] learned = Bits.create(techs);
+        int[] path = new int[count];
+        for (int step = 0; step < count; step++) {
+            int best = World.NONE;
+            for (int tech = 0; tech < techs; tech++) {
+                if (Bits.get(needed, tech) && researchable(world, player, tech, learned)
+                        && (best == World.NONE || world.techs().get(tech).cost() < world.techs().get(best).cost())) {
+                    best = tech;
+                }
+            }
+            if (best == World.NONE) {
+                return new int[0];
+            }
+            Bits.set(learned, best);
+            path[step] = best;
+        }
+        return path;
+    }
+
+    /**
+     * Игрок ставит цель: все технологии пути к ней ({@link #path}) встают в очередь исследований вместо
+     * прежней. Изучаемое не бросается: если оно на пути, из очереди оно выпадает, если нет — очередь
+     * начнётся после него. Кто ничего не изучает, сразу берётся за первую.
+     *
+     * @return {@code false}, если цель уже известна или недостижима; тогда ничего не меняется
+     */
+    public static boolean setGoal(World world, int player, int goal) {
+        int[] path = path(world, player, goal);
+        if (path.length == 0) {
+            return false;
+        }
+        int current = world.playerResearch(player);
+        int count = 0;
+        for (int tech : path) {
+            if (tech != current) {
+                path[count++] = tech;
+            }
+        }
+        world.setResearchQueue(player, path, count);
+        if (!canResearch(world, player, current)) {
+            researchNext(world, player);
+        }
+        return true;
+    }
+
+    /**
+     * Игрок берётся за первую технологию очереди, которую можно изучать; известные уже выпадают из очереди.
+     * Очередь пуста — не изучает ничего ({@link World#NONE}). Колбы начинаются с нуля.
+     */
+    public static void researchNext(World world, int player) {
+        int length = world.researchQueueLength(player);
+        int[] rest = new int[length];
+        int count = 0;
+        int next = World.NONE;
+        for (int i = 0; i < length; i++) {
+            int tech = world.researchQueued(player, i);
+            if (next == World.NONE && canResearch(world, player, tech)) {
+                next = tech;
+            } else if (!world.knows(player, tech)) {
+                rest[count++] = tech;
+            }
+        }
+        world.setResearchQueue(player, rest, count);
+        world.setPlayerResearch(player, next);
+        world.setPlayerBeakers(player, 0);
+        world.setPlayerResearchTurns(player, 0);
     }
 
     /**
@@ -104,7 +223,8 @@ public final class ResearchRules {
     }
 
     /**
-     * Игрок берётся за технологию. Если он бросает другую, начатую, накопленные колбы пропадают.
+     * Игрок берётся за технологию, очередь исследований пустеет. Если он бросает другую, начатую,
+     * накопленные колбы пропадают.
      *
      * @return {@code false}, если изучать её сейчас нельзя; тогда ничего не меняется
      */
@@ -112,6 +232,7 @@ public final class ResearchRules {
         if (!canResearch(world, player, tech)) {
             return false;
         }
+        world.setResearchQueue(player, new int[0], 0);
         if (world.playerResearch(player) != tech) {
             world.setPlayerResearch(player, tech);
             world.setPlayerBeakers(player, 0);
@@ -163,13 +284,17 @@ public final class ResearchRules {
 
     /**
      * Конец хода игрока: налоги за вычетом содержания построек идут в казну, колбы — на технологию; готовая технология становится
-     * известной. Кто ничего не выбрал, начинает изучать {@link #defaultResearch}.
+     * известной, и игрок берётся за следующую из очереди ({@link #researchNext}). Кто ничего не изучает,
+     * начинает следующую из очереди, а без очереди — {@link #defaultResearch}.
      *
      * @return номер технологии, изученной в этот ход, или {@link World#NONE}
      */
     public static int endTurn(World world, int player) {
         // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
         world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
+        if (world.playerResearch(player) == World.NONE) {
+            researchNext(world, player);
+        }
         if (world.playerResearch(player) == World.NONE) {
             world.setPlayerResearch(player, defaultResearch(world, player));
             world.setPlayerBeakers(player, 0);
@@ -185,9 +310,7 @@ public final class ResearchRules {
         if (beakers >= cost(world, tech) && turns >= rules.minResearchTurns() || turns >= rules.maxResearchTurns()) {
             world.learn(player, tech);
             VictoryRules.techLearned(world, player, tech);
-            world.setPlayerResearch(player, World.NONE);
-            world.setPlayerBeakers(player, 0);
-            world.setPlayerResearchTurns(player, 0);
+            researchNext(world, player);
             return tech;
         }
         world.setPlayerBeakers(player, beakers);

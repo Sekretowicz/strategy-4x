@@ -69,6 +69,9 @@ public final class World {
     /** Колбы, накопленные на изучаемую технологию, и сколько ходов она уже изучается. */
     private final int[] playerBeakers;
     private final short[] playerResearchTurns;
+    /** Очередь исследований игрока: по {@code techs.size()} мест на игрока, занято первых {@link #playerQueueLength}. */
+    private final short[] playerQueue;
+    private final short[] playerQueueLength;
     /** Известные технологии: бит на пару (игрок, технология). */
     private final long[] playerTechs;
     /** Сколько городов игрок уже основал: по этому счёту берётся имя следующего. */
@@ -391,6 +394,8 @@ public final class World {
         Arrays.fill(playerResearch, (short) NONE);
         this.playerBeakers = new int[owners];
         this.playerResearchTurns = new short[owners];
+        this.playerQueue = new short[owners * techs.size()];
+        this.playerQueueLength = new short[owners];
         this.playerTechs = Bits.create(Math.max(1, owners * techs.size()));
         this.playerCitiesFounded = new short[owners];
         this.barbarianBasicType = (short) unitTypeIndex(unitTypes, rules.barbarians().basicUnit());
@@ -1077,6 +1082,24 @@ public final class World {
 
     public void setPlayerResearchTurns(int player, int turns) {
         playerResearchTurns[player] = (short) turns;
+    }
+
+    /** Сколько технологий стоит в очереди исследований игрока после изучаемой. */
+    public int researchQueueLength(int player) {
+        return playerQueueLength[player];
+    }
+
+    /** Технология на месте {@code index} очереди исследований игрока (0 — следующая). */
+    public int researchQueued(int player, int index) {
+        return playerQueue[player * techs.size() + index];
+    }
+
+    /** Заменяет очередь исследований игрока первыми {@code count} технологиями из {@code queue}. */
+    public void setResearchQueue(int player, int[] queue, int count) {
+        for (int i = 0; i < count; i++) {
+            playerQueue[player * techs.size() + i] = (short) queue[i];
+        }
+        playerQueueLength[player] = (short) count;
     }
 
     public boolean knows(int player, int tech) {
@@ -2358,6 +2381,9 @@ public final class World {
                     hash = mix(hash, playerResearch[player]);
                     hash = mix(hash, playerBeakers[player]);
                     hash = mix(hash, playerResearchTurns[player]);
+                    for (int i = 0; i < playerQueueLength[player]; i++) {
+                        hash = mix(hash, playerQueue[player * techs.size() + i]);
+                    }
                     hash = mix(hash, playerCitiesFounded[player]);
                     hash = mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
                     hash = mix(hash, playerGovernor[player]);

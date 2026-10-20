@@ -157,4 +157,28 @@ class DealAiTest {
         assertThat(TradeRules.sources(world, first, DiplomacyFixture.WINE)).isEqualTo(1);
         assertThat(world.playerGold(0)).isEqualTo(1000);
     }
+
+    @Test
+    void aisSwapTechsAndBuyTheRestForGold() {
+        World world = bronzeAtFirst();
+        world.learn(1, DiplomacyFixture.MAP_MAKING);
+
+        // Сами по себе ИИ технологиями не меняются: обмен выключен.
+        DealAi.negotiate(world, 0);
+        assertThat(world.knows(0, DiplomacyFixture.MAP_MAKING)).isFalse();
+
+        // Бронза за картографию: обе редки одинаково (32 золотых), доплаты нет.
+        DealAi.tradeTechs(world, 0, 1);
+        assertThat(world.knows(0, DiplomacyFixture.MAP_MAKING)).isTrue();
+        assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.playerGold(0)).isEqualTo(1000);
+        assertThat(world.playerGold(1)).isEqualTo(1000);
+
+        // Третьему меняться нечем: обе технологии он покупает у первого, по 48 колб × 1/3 = 16 золотых.
+        DealAi.tradeTechs(world, 2, 0);
+        assertThat(world.knows(2, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.knows(2, DiplomacyFixture.MAP_MAKING)).isTrue();
+        assertThat(world.playerGold(2)).isEqualTo(968);
+        assertThat(world.playerGold(0)).isEqualTo(1032);
+    }
 }

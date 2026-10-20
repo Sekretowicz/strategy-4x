@@ -44,7 +44,9 @@
 `RandomGenerator`; пустой чужой город занимается шагом (`UnitRules.canCapture`,
 `CityRules.capture`). `core.data.GameRules` — числа правил. У игрока в `World` —
 цивилизация (`CivDef`), казна, доля науки, известные технологии (`TechDef`) и изучаемая;
-`core.rules.ResearchRules` — что можно изучать, цена, срок, конец хода игрока; доли науки и развлечений
+`core.rules.ResearchRules` — что можно изучать, цена, срок, конец хода игрока; очередь исследований (`World.researchQueued`:
+`path` к цели, `setGoal`, `researchNext` — в конце хода после изученной и при получении изучаемой по сделке;
+`setResearch` очередь очищает; в снимке — `techQueuePlace`); доли науки и развлечений
 (`setScienceRate`, `setLuxuryRate`) идут шагами по `RATE_STEP` = 5 %, а лишнее сверх ста уступает другая доля.
 `core.rules.BuildingRules` — постройки (`BuildingDef`: обычные, малые и великие чудеса): что город
 может строить (`canConstruct` возвращает причину отказа; чудо держава строит в одном городе за раз — `WONDER_IN_PROGRESS`;

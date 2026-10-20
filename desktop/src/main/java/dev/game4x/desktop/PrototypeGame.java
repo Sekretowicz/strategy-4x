@@ -641,6 +641,15 @@ public final class PrototypeGame extends ApplicationAdapter {
             showPendingNote();
         }
         // s4x.advisor=domestic|trade|military|foreign|culture|science — открыть экран советника; s4x.era=N — эпоха на научном.
+        // s4x.research=id — как щелчок по технологии на научном советнике: открытую изучать, закрытую — целью.
+        String research = System.getProperty("s4x.research");
+        if (research != null && world.techIndex(research) != World.NONE) {
+            int tech = world.techIndex(research);
+            if (!ResearchRules.setResearch(world, activePlayer, tech)) {
+                ResearchRules.setGoal(world, activePlayer, tech);
+            }
+            refresh();
+        }
         String advisor = System.getProperty("s4x.advisor");
         if (advisor != null) {
             openAdvisor(java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
@@ -1432,7 +1441,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             case AdvisorScreen.ACT_RESEARCH -> {
                 sounds.ui(SoundPlayer.CLICK);
-                ResearchRules.setResearch(world, activePlayer, value);
+                // Открытую технологию игрок берёт сразу, закрытую — целью: путь к ней встаёт в очередь.
+                if (!ResearchRules.setResearch(world, activePlayer, value)) {
+                    ResearchRules.setGoal(world, activePlayer, value);
+                }
                 refresh();
             }
             case AdvisorScreen.ACT_TALK -> openDiplomacy(value);
@@ -4292,8 +4304,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (GovernmentRules.awaitsChoice(world, activePlayer) && !"all".equals(ai)) {
                 chooseGovernment();
             }
-            if (learned && openCity == World.NONE) {
-                // Как в оригинале: изучив технологию, игрок сразу выбирает следующую.
+            if (learned && openCity == World.NONE && world.playerResearch(activePlayer) == World.NONE) {
+                // Как в оригинале: изучив технологию, игрок сразу выбирает следующую — если её не дала очередь.
                 openResearchMenu();
             }
             if (!"all".equals(ai)) {

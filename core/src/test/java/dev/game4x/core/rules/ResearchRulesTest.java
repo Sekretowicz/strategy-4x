@@ -235,6 +235,64 @@ class ResearchRulesTest {
     }
 
     @Test
+    void goalQueuesItsPathAndResearchFollowsIt() {
+        World world = world();
+        int egypt = 1;
+
+        // Феодализму нужны обязательные технологии прошлой эпохи: бронза, затем железо; литература
+        // необязательна, гончарное дело Египет знает.
+        assertThat(ResearchRules.path(world, egypt, FEUDALISM)).containsExactly(BRONZE, IRON, FEUDALISM);
+        assertThat(ResearchRules.path(world, egypt, POTTERY)).isEmpty();
+
+        assertThat(ResearchRules.setGoal(world, egypt, FEUDALISM)).isTrue();
+        assertThat(world.playerResearch(egypt)).isEqualTo(BRONZE);
+        assertThat(world.researchQueueLength(egypt)).isEqualTo(2);
+        MapSnapshot snapshot = MapSnapshot.of(world);
+        assertThat(snapshot.techQueuePlace(egypt, IRON)).isEqualTo(1);
+        assertThat(snapshot.techQueuePlace(egypt, FEUDALISM)).isEqualTo(2);
+        assertThat(snapshot.techQueuePlace(egypt, BRONZE)).isZero();
+
+        // Без городов науки нет: бронза придёт через шесть ходов, и сразу за ней — железо.
+        for (int turn = 0; turn < 6; turn++) {
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.knows(egypt, BRONZE)).isTrue();
+        assertThat(world.playerResearch(egypt)).isEqualTo(IRON);
+        assertThat(world.researchQueueLength(egypt)).isEqualTo(1);
+    }
+
+    @Test
+    void queueSkipsTechsLearnedMeanwhileAndKeepsCurrentResearch() {
+        World world = world();
+        int egypt = 1;
+        ResearchRules.setResearch(world, egypt, BRONZE);
+        UnitRules.endTurn(world);
+        int turns = world.playerResearchTurns(egypt);
+
+        // Начатое не бросается: цель лишь ставит остальное в очередь.
+        ResearchRules.setGoal(world, egypt, FEUDALISM);
+        assertThat(world.playerResearch(egypt)).isEqualTo(BRONZE);
+        assertThat(world.playerResearchTurns(egypt)).isEqualTo(turns);
+        assertThat(world.researchQueueLength(egypt)).isEqualTo(2);
+
+        // Железо получено со стороны — после бронзы очередь его пропускает.
+        world.learn(egypt, IRON);
+        for (int turn = 0; turn < 5; turn++) {
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.knows(egypt, BRONZE)).isTrue();
+        assertThat(world.playerResearch(egypt)).isEqualTo(FEUDALISM);
+        assertThat(world.researchQueueLength(egypt)).isZero();
+
+        // Выбор технологии вручную очищает очередь.
+        World fresh = world();
+        ResearchRules.setGoal(fresh, 0, FEUDALISM);
+        assertThat(fresh.researchQueueLength(0)).isPositive();
+        assertThat(ResearchRules.setResearch(fresh, 0, IRON)).isTrue();
+        assertThat(fresh.researchQueueLength(0)).isZero();
+    }
+
+    @Test
     void snapshotShowsResearch() {
         World world = world();
         CityRules.found(world, 0, at(10, 10), null);

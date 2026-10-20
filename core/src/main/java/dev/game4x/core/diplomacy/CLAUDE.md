@@ -22,7 +22,7 @@
 без платы, пути или источника). Ресурс по сделке — источник в сети столицы получателя (`TradeRules.linked`,
 `exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`). Решения и отличия — `docs/design/open-questions.md`,
 «Дипломатия, ядро». `core.ai.DealAi` — заглушка ИИ на столе торга: `worth`, `judge` (`Verdict` из пяти ступеней),
-`counter`, `bid`, `negotiate` (из `AiPlayer.playTurn`: мир и обмен роскошью только с компьютерными игроками —
+`counter`, `bid`, `negotiate` (из `AiPlayer.playTurn`: мир и обмен роскошью только с компьютерными игроками; обмен технологиями `tradeTechs` написан, но выключен —
 `World.playerHuman`, прототип отмечает так активного игрока). В снимке — `hasContact`, `atWar`, `hasEmbassy`,
 `rightOfPassage`, `mutualProtection`, `allied`, `brokeDeal`, сделки (`dealCount`, `dealItem`, `dealTurnsLeft`,
 `dealNumber`), `relationLocked`. Интерфейс — в `desktop`: страница внешнего советника и экран переговоров (`desktop/CLAUDE.md`).

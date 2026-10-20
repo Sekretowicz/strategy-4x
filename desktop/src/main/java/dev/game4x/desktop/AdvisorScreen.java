@@ -32,7 +32,7 @@ import java.util.Optional;
  *
  * <p>Научный экран — дерево технологий эпохи: фон со стрелками и рамки технологий
  * ({@code techboxes.pcx}) на местах, записанных в правилах игры. Щелчок по доступной технологии
- * выбирает её для изучения. Внутренний экран — казна, ползунок науки и список городов; щелчок по
+ * выбирает её для изучения, по закрытой — ставит в очередь её и всё, что для неё нужно. Внутренний экран — казна, ползунок науки и список городов; щелчок по
  * городу открывает его.
  *
  * <p>Как и экран города, рисуется по центру окна в своём размере; координаты ниже — в пикселях
@@ -865,7 +865,7 @@ final class AdvisorScreen implements Disposable {
                 shiftEra(1);
             } else {
                 int tech = techAt(map, player, fx, fy);
-                if (tech != MapSnapshot.NONE && map.playerCanResearch(player, tech)) {
+                if (tech != MapSnapshot.NONE && !map.playerKnows(player, tech)) {
                     actionValue = tech;
                     return ACT_RESEARCH;
                 }
@@ -1073,11 +1073,25 @@ final class AdvisorScreen implements Disposable {
                         && map.playerCanResearch(player, hoverTech);
                 int turns = asked ? map.techTurns(player, hoverTech) : map.playerResearchTurns(player);
                 String span = turns + (turns == 1 ? " turn." : " turns.");
+                // Цель — последняя в очереди исследований.
+                int goal = MapSnapshot.NONE;
+                int queued = 0;
+                for (int tech = 0; tech < map.techs().size(); tech++) {
+                    int place = map.techQueuePlace(player, tech);
+                    goal = place > queued ? tech : goal;
+                    queued = Math.max(queued, place);
+                }
+                boolean closed = hoverTech != MapSnapshot.NONE && !asked && hoverTech != research
+                        && !map.playerKnows(player, hoverTech);
                 remark = asked ? map.techs().get(hoverTech).name() + " would take our wise men " + span
+                        : closed ? map.techs().get(hoverTech).name()
+                        + " needs other advances first. Shall we make it our goal?"
                         : research == MapSnapshot.NONE ? "Our wise men await your orders. What shall we study?"
                         : map.techs().get(research).name() + " will be ours in " + span + " We have "
                         + map.playerBeakers(player) + " of " + map.techCost(research) + " beakers and add "
-                        + map.playerScience(player) + " a turn.";
+                        + map.playerScience(player) + " a turn."
+                        + (goal == MapSnapshot.NONE ? "" : " Then " + queued + " more toward "
+                        + map.techs().get(goal).name() + ".");
             }
         }
         int column = mood;
@@ -1831,7 +1845,7 @@ final class AdvisorScreen implements Disposable {
             int state = map.playerKnows(player, tech) ? 0 : tech == research ? 1 : possible ? 2 : 3;
             boxes.ifPresent(texture -> batch.draw(texture, sx(at[0]), sy(at[1] + box[3]), box[2] * scale, box[3] * scale,
                     box[0] + state * BOX_STEP, box[1], box[2], box[3], false, false));
-            smallFont.setColor(tech == hoverTech && possible ? HOT_INK : TECH_INK);
+            smallFont.setColor(tech == hoverTech && state != 0 ? HOT_INK : TECH_INK);
             smallFont.draw(batch, def.name(), sx(at[0] + TECH_NAME_X), sy(at[1] + TECH_NAME_Y), 0, def.name().length(),
                     (box[2] - TECH_NAME_X - 7) * scale, Align.left, false, "...");
             smallFont.setColor(Color.WHITE);
@@ -1857,6 +1871,12 @@ final class AdvisorScreen implements Disposable {
                     // Без записи в цивилопедии у юнита остаётся значок с карты.
                     units.drawIcon(batch, font, unitId, x, y, iconSize, owner);
                 }
+            }
+            int place = map.techQueuePlace(player, tech);
+            if (place > 0) {
+                // Место в очереди исследований — в правом нижнем углу рамки.
+                text(smallFont, batch, Integer.toString(place), at[0] + box[2] - 30, at[1] + box[3] - 16, 24,
+                        Align.right, HOT_INK);
             }
             if (def.optional()) {
                 optionalSign.ifPresent(texture -> batch.draw(texture, sx(at[0] + box[2] - 14),

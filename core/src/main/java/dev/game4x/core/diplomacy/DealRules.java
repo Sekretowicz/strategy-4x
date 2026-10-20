@@ -488,7 +488,7 @@ public final class DealRules {
                 case TECH -> {
                     world.learn(taker, arg(item));
                     if (world.playerResearch(taker) == arg(item)) {
-                        world.setPlayerResearch(taker, World.NONE);
+                        ResearchRules.researchNext(world, taker);
                     }
                 }
                 case CONTACT -> world.setContact(taker, arg(item));

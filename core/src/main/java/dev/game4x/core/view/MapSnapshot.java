@@ -88,6 +88,8 @@ public final class MapSnapshot {
     private final long[] playerTechs;
     /** Ходов до технологии, начни игрок изучать её сейчас: по числу на пару (игрок, технология). */
     private final short[] techTurns;
+    /** Место технологии в очереди исследований игрока, с единицы; 0 — не в очереди. */
+    private final short[] techQueue;
     private final int[] techCosts;
     private final int[] playerBeakers;
     private final byte[] playerEra;
@@ -301,6 +303,7 @@ public final class MapSnapshot {
         this.playerState = new int[playerCount * 6];
         this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size() * 2));
         this.techTurns = new short[playerCount * techs.size()];
+        this.techQueue = new short[playerCount * techs.size()];
         this.techCosts = new int[techs.size()];
         this.playerBeakers = new int[playerCount];
         this.playerEra = new byte[playerCount];
@@ -322,6 +325,12 @@ public final class MapSnapshot {
             playerState[player * 6 + 3] = world.playerScienceRate(player);
             playerState[player * 6 + 4] = research;
             playerState[player * 6 + 5] = research == NONE ? 0 : ResearchRules.turnsLeft(world, player, research);
+            for (int i = 0, place = 0; i < world.researchQueueLength(player); i++) {
+                int tech = world.researchQueued(player, i);
+                if (!world.knows(player, tech)) {
+                    techQueue[player * techs.size() + tech] = (short) ++place;
+                }
+            }
             for (int tech = 0; tech < techs.size(); tech++) {
                 int at = (player * techs.size() + tech) * 2;
                 if (world.knows(player, tech)) {
@@ -1219,6 +1228,13 @@ public final class MapSnapshot {
     /** Может ли игрок сейчас изучать технологию. */
     public boolean playerCanResearch(int player, int tech) {
         return Bits.get(playerTechs, (player * techs.size() + tech) * 2 + 1);
+    }
+
+    /**
+     * Место технологии в очереди исследований игрока: 1 — следующая после изучаемой; 0 — не в очереди.
+     */
+    public int techQueuePlace(int player, int tech) {
+        return techQueue[player * techs.size() + tech];
     }
 
     /** Через сколько ходов игрок изучил бы технологию, которую может изучать. */
