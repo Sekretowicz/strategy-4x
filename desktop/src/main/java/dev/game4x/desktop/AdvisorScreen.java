@@ -153,6 +153,8 @@ final class AdvisorScreen implements Disposable {
     private static final int NAV_ARROW_H = 9;
     private static final int NAV_ARROW_SHEET_Y = 103;
     private static final Color TECH_INK = new Color(0.06f, 0.12f, 0.40f, 1);
+    /** Название в зелёной рамке — изучаемая и стоящие в очереди: голубое, как в оригинале. */
+    private static final Color QUEUE_INK = new Color(0.00f, 0.66f, 0.84f, 1);
     private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
     private static final Color HOT_INK = new Color(0.60f, 0.12f, 0.05f, 1);
@@ -1831,6 +1833,10 @@ final class AdvisorScreen implements Disposable {
         int research = map.playerResearch(player);
         Color owner = colors[player % colors.length];
         int playerEra = Math.min(ERAS.length - 1, map.playerEra(player));
+        boolean queue = false;
+        for (int tech = 0; tech < map.techs().size() && !queue; tech++) {
+            queue = map.techQueuePlace(player, tech) > 0;
+        }
         for (int tech = 0; tech < map.techs().size(); tech++) {
             TechDef def = map.techs().get(tech);
             int[] at = techPositions.get(def.id());
@@ -1840,13 +1846,17 @@ final class AdvisorScreen implements Disposable {
             int count = unlocks(map, player, def);
             int size = boxSize(count);
             int[] box = BOXES[era][size];
-            // Столбцы листа: известна, изучается, можно изучать, пока закрыта.
+            // Столбцы листа: известна, изучается (и стоит в очереди), можно изучать, пока закрыта.
             boolean possible = map.playerCanResearch(player, tech);
-            int state = map.playerKnows(player, tech) ? 0 : tech == research ? 1 : possible ? 2 : 3;
+            int place = map.techQueuePlace(player, tech);
+            int state = map.playerKnows(player, tech) ? 0 : tech == research || place > 0 ? 1 : possible ? 2 : 3;
+            // Как в оригинале: при очереди перед названием — место, изучаемая первая.
+            String name = !queue ? def.name() : tech == research ? "1." + def.name()
+                    : place > 0 ? (place + 1) + "." + def.name() : def.name();
             boxes.ifPresent(texture -> batch.draw(texture, sx(at[0]), sy(at[1] + box[3]), box[2] * scale, box[3] * scale,
                     box[0] + state * BOX_STEP, box[1], box[2], box[3], false, false));
-            smallFont.setColor(tech == hoverTech && state != 0 ? HOT_INK : TECH_INK);
-            smallFont.draw(batch, def.name(), sx(at[0] + TECH_NAME_X), sy(at[1] + TECH_NAME_Y), 0, def.name().length(),
+            smallFont.setColor(tech == hoverTech && state != 0 ? HOT_INK : state == 1 ? QUEUE_INK : TECH_INK);
+            smallFont.draw(batch, name, sx(at[0] + TECH_NAME_X), sy(at[1] + TECH_NAME_Y), 0, name.length(),
                     (box[2] - TECH_NAME_X - 7) * scale, Align.left, false, "...");
             smallFont.setColor(Color.WHITE);
             float iconSize = TECH_ICON_SIZE * scale;
@@ -1871,12 +1881,6 @@ final class AdvisorScreen implements Disposable {
                     // Без записи в цивилопедии у юнита остаётся значок с карты.
                     units.drawIcon(batch, font, unitId, x, y, iconSize, owner);
                 }
-            }
-            int place = map.techQueuePlace(player, tech);
-            if (place > 0) {
-                // Место в очереди исследований — в правом нижнем углу рамки.
-                text(smallFont, batch, Integer.toString(place), at[0] + box[2] - 30, at[1] + box[3] - 16, 24,
-                        Align.right, HOT_INK);
             }
             if (def.optional()) {
                 optionalSign.ifPresent(texture -> batch.draw(texture, sx(at[0] + box[2] - 14),
