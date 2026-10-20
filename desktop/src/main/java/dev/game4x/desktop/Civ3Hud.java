@@ -389,8 +389,8 @@ final class Civ3Hud implements Disposable {
     /** Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}. */
     int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, int abilities) {
         int y = screenHeight - yDown;
-        float turnLeft = screenWidth - RIGHT_W + 4;
-        if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H - 4 && y < RIGHT_H - 4) {
+        float turnLeft = screenWidth - RIGHT_W;
+        if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H && y < RIGHT_H) {
             return COMMAND_END_TURN;
         }
         for (int button = 0; cycle[0].isPresent() && button < CYCLE_BUTTONS.length; button++) {
@@ -501,11 +501,12 @@ final class Civ3Hud implements Disposable {
         }
         batch.draw(rightBox.get(), rightX, 0);
         nextTurn.ifPresent(texture -> {
-            // Три состояния кнопки в листе: обычное, под курсором и нажатое. Когда всем юнитам
-            // уже нечем ходить, кнопка мигает, зовя закончить ход.
+            // Три состояния кнопки в листе: обычное, под курсором и нажатое. Обычная уже нарисована в левом
+            // верхнем углу листа панели — состояние кладётся точно на неё, иначе кнопка двоится. Когда всем
+            // юнитам уже нечем ходить, кнопка мигает, зовя закончить ход.
             int state = pressed == COMMAND_END_TURN && hover == COMMAND_END_TURN ? 2
                     : hover == COMMAND_END_TURN ? 1 : turnReady && blink > 0.5f ? 1 : 0;
-            batch.draw(texture, rightX + 4, RIGHT_H - TURN_H - 4, TURN_W, TURN_H,
+            batch.draw(texture, rightX, RIGHT_H - TURN_H, TURN_W, TURN_H,
                     state * TURN_W, 0, TURN_W, TURN_H, false, false);
         });
         for (int button = 0; cycle[0].isPresent() && button < CYCLE_BUTTONS.length; button++) {

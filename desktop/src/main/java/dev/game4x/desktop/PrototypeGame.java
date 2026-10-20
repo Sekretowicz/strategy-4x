@@ -102,6 +102,7 @@ import java.util.zip.Deflater;
  *       {@code s4x.popupchoice=N} раскрывает её N-й выпадающий список;</li>
  *   <li>{@code -Ds4x.ai=on|all} — в конце хода за остальных игроков (all — и за активного) ходит ИИ:
  *       поселенцы, рабочие, жители и производство городов;</li>
+ *   <li>{@code -Ds4x.grid=on} — сетка клеток (в игре — Ctrl+G);</li>
  *   <li>{@code -Ds4x.fog=on|off} — туман войны на экране (в игре — F7): без параметра он есть, когда за
  *       остальных ходит ИИ ({@code s4x.ai=on}), и карту видно глазами активного игрока;</li>
  *   <li>{@code -Ds4x.screenshot=файл.png} — сохранить кадр и закрыть окно;</li>
@@ -116,6 +117,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final Color BACKGROUND = new Color(0.08f, 0.1f, 0.14f, 1);
     /** Насколько темнее под туманом разведанная клетка, которую игрок сейчас не видит. */
     private static final float FOG_SHADE = 0.45f;
+    /** Сетка клеток (Ctrl+G): тёмные полупрозрачные линии, как в оригинале. */
+    private static final Color GRID_COLOR = new Color(0.1f, 0.1f, 0.05f, 0.45f);
     /** Углы клетки по кругу в долях её полуширины и полувысоты: верхний, правый, нижний, левый; сторона k — от угла k к k + 1. */
     private static final int[] FOG_CORNER_X = {0, 1, 0, -1};
     private static final int[] FOG_CORNER_Y = {1, 0, -1, 0};
@@ -154,6 +157,8 @@ public final class PrototypeGame extends ApplicationAdapter {
      * ({@code s4x.ai=on}); в песочнице без ИИ и в автоигре всё видно. {@code s4x.fog=on|off}, в игре — F7.
      */
     private boolean fogShown = "on".equals(System.getProperty("s4x.fog", System.getProperty("s4x.ai", "off")));
+    /** Сетка клеток на карте, как в оригинале, — Ctrl+G ({@code -Ds4x.grid=on}). */
+    private boolean gridShown = "on".equals(System.getProperty("s4x.grid"));
     /** Карта пришла из генератора: только тогда панель генератора вообще можно открыть. */
     private boolean generatorAvailable;
 
@@ -558,8 +563,15 @@ public final class PrototypeGame extends ApplicationAdapter {
                 System.out.println("start " + player + ": " + grid.x(start) + "," + grid.y(start));
             }
         }
-        // Щелчки ниже — новые приказы: сцены прежних действий к ним уже доиграны.
-        settle();
+        // Щелчки ниже — новые приказы: сцены прежних действий к ним уже доиграны. Без них сцена последней буквы
+        // s4x.keys остаётся — её момент для кадра задаёт s4x.anim.
+        for (String later : new String[] {"s4x.select", "s4x.job", "s4x.move", "s4x.goto", "s4x.bombard",
+                "s4x.roadto", "s4x.turnsafter"}) {
+            if (System.getProperty(later) != null) {
+                settle();
+                break;
+            }
+        }
         Integer selectAt = tileProperty("s4x.select");
         if (selectAt != null) {
             singleClick(selectAt);
@@ -1812,6 +1824,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                     cities.drawEffects(batch, dx, dy, time);
                 }
             }
+            if (gridShown) {
+                // Сетка — под туманом: на клетках в тумане она темнеет вместе с ними.
+                batch.end();
+                drawGrid(shiftsX, shiftsY);
+                batch.begin();
+            }
             // Туман затемняет рельеф и города; юниты и таблички рисуются поверх него.
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
@@ -1824,6 +1842,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 for (float dx : shiftsX) {
                     drawPlaceholderTerrain(dx, dy);
                 }
+            }
+            if (gridShown) {
+                drawGrid(shiftsX, shiftsY);
             }
         }
 
@@ -2023,6 +2044,22 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             shapes.end();
+        }
+
+        int foundingAt = foundingSquareTile();
+        if (foundingAt != World.NONE) {
+            // Поселенец: квадрат будущих границ города в цвет игрока — вокруг него, а при «Go to» — вокруг цели.
+            float side = 2 * world.rules().borderRadius() + 1;
+            shapes.begin(ShapeRenderer.ShapeType.Line);
+            Gdx.gl.glLineWidth(2);
+            shapes.setColor(PLAYER_COLORS[activePlayer % PLAYER_COLORS.length]);
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    outlineDiamond(grid.posAt(foundingAt), side, dx, dy);
+                }
+            }
+            shapes.end();
+            Gdx.gl.glLineWidth(1);
         }
 
         // Пока игрок указывает цель удара или базу, клетку под курсором отмечает рамка оригинала, а не эта.
@@ -2395,7 +2432,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 && AirRules.fighter(world.unitDef(selectedUnit))) {
             runCommand(Civ3Hud.COMMAND_INTERCEPT);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.G)) runCommand(Civ3Hud.COMMAND_GOTO);
+        if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.G)) {
+            gridShown = !gridShown;
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
+            runCommand(Civ3Hud.COMMAND_GOTO);
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
         // X и J — приказ идти всей стопке, с Ctrl — юнитам того же типа; влиться в город — Shift+J.
         if (Gdx.input.isKeyJustPressed(Input.Keys.J) && shift) {
@@ -2640,9 +2681,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             case MENU_TILE_INFO -> openTileInfo(value, contextMenu.left(), contextMenu.top());
             case MENU_FORTIFY_ALL -> {
+                boolean shown = false;
                 for (int unit = world.firstUnitAt(value); unit != World.NONE; unit = world.nextUnit(unit)) {
                     if (world.unitOwner(unit) == activePlayer) {
                         UnitRules.fortify(world, unit);
+                        // Ролик — у одного: стопка на клетке рисуется одним юнитом, остальные укрепятся разом.
+                        shown = shown || fortifyScene(unit);
                     }
                 }
                 refresh();
@@ -3030,7 +3074,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_RAILROAD_TO -> beginTargeting(TARGET_ROUTE, Job.RAILROAD);
             case Civ3Hud.COMMAND_FORTIFY -> {
                 UnitRules.fortify(world, unit);
-                sounds.play(unitSprites.sound(type, Civ3UnitArt.FORTIFY));
+                fortifyScene(unit);
                 refresh();
                 panel.showNote(Civ3UnitRenderer.displayName(type) + " fortified");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
@@ -4107,6 +4151,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         selectedUnit = world.unitExists(unit) && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
+    /** Укрепившийся играет ролик «укрепиться» со звуком; {@code false} — ролика нет, юнит укрепился без сцены. */
+    private boolean fortifyScene(int unit) {
+        return animator.perform(unit, world.unitDef(unit).id(), world.unitOwner(unit), world.unitTile(unit),
+                Civ3UnitArt.FORTIFY, true);
+    }
+
     private void foundCityWithSelected() {
         boolean russian = panel.isRussian();
         if (!world.unitExists(selectedUnit) || animator.busy()) {
@@ -4122,10 +4172,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         boolean first = world.cityCountOf(activePlayer) == 0;
-        sounds.play(unitSprites.sound(world.unitDef(selectedUnit).id(), Civ3UnitArt.BUILD));
+        // Поселенец играет ролик «строить» и исчезает; город появится, когда ролик доиграет.
+        animator.perform(selectedUnit, world.unitDef(selectedUnit).id(), activePlayer, tile, Civ3UnitArt.BUILD,
+                false);
         int city = UnitRules.foundCity(world, selectedUnit, null);
         refresh();
-        panel.showNote((russian ? "Основан город " : "Founded ") + world.cityName(city));
+        String name = world.cityName(city);
+        whenShown(() -> panel.showNote((russian ? "Основан город " : "Founded ") + name));
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
     }
 
@@ -4588,11 +4641,56 @@ public final class PrototypeGame extends ApplicationAdapter {
         shapes.triangle(cx - hw, cy, cx, cy - hh, cx + hw, cy);
     }
 
+    /**
+     * Клетка, вокруг которой стоит квадрат будущего города: клетка выбранного поселенца, а пока игрок указывает
+     * ему цель «Go to», — клетка под курсором; {@link World#NONE}, если квадрата нет.
+     */
+    private int foundingSquareTile() {
+        if (mode != Hud.Mode.PLAY || openCity != World.NONE || !map.unitExists(selectedUnit)
+                || animator.hides(selectedUnit)
+                || !world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            return World.NONE;
+        }
+        if (targeting == TARGET_NONE) {
+            return map.unitTile(selectedUnit);
+        }
+        return targeting == TARGET_GOTO && hovered != null ? grid.indexOf(hovered) : World.NONE;
+    }
+
+    /** Сетка клеток (Ctrl+G): контур каждой клетки в окне; неразведанное закроет туман, он рисуется позже. */
+    private void drawGrid(float[] shiftsX, float[] shiftsY) {
+        float halfViewW = camera.viewportWidth * camera.zoom / 2 + iso.halfW();
+        float halfViewH = camera.viewportHeight * camera.zoom / 2 + iso.halfH();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.setProjectionMatrix(camera.combined);
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+        shapes.setColor(GRID_COLOR);
+        for (float dy : shiftsY) {
+            for (float dx : shiftsX) {
+                for (int tile = 0; tile < grid.tileCount(); tile++) {
+                    float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
+                    float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
+                    if (Math.abs(cx - camera.position.x) > halfViewW || Math.abs(cy - camera.position.y) > halfViewH) {
+                        continue;
+                    }
+                    outlineDiamond(grid.posAt(tile), dx, dy);
+                }
+            }
+        }
+        shapes.end();
+    }
+
     private void outlineDiamond(TilePos pos, float dx, float dy) {
+        outlineDiamond(pos, 1, dx, dy);
+    }
+
+    /** Контур ромба с центром в клетке; {@code scale} — во сколько клеток он шириной. */
+    private void outlineDiamond(TilePos pos, float scale, float dx, float dy) {
         float cx = iso.worldX(pos.x(), pos.y()) + dx;
         float cy = iso.worldY(pos.x(), pos.y()) + dy;
-        float hw = iso.halfW();
-        float hh = iso.halfH();
+        float hw = iso.halfW() * scale;
+        float hh = iso.halfH() * scale;
         shapes.line(cx - hw, cy, cx, cy + hh);
         shapes.line(cx, cy + hh, cx + hw, cy);
         shapes.line(cx + hw, cy, cx, cy - hh);

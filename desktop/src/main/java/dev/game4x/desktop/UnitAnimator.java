@@ -38,6 +38,8 @@ final class UnitAnimator {
     private static final int SORTIE = 2;
     /** Обстрел: стрелок бьёт с места по далёкой клетке. */
     private static final int BOMBARD = 3;
+    /** Действие на месте: юнит играет ролик (укрепиться, основать город) и остаётся стоять или исчезает. */
+    private static final int ACTION = 4;
     /** Дольше этого путь юнита в общей сцене перемещений не длится: длинный путь идёт быстрее. */
     private static final float MAX_PATH_SECONDS = 1.2f;
     /** Что стало с юнитом в уже сыгранных сценах: ничего, стоит на другой клетке, его не видно. */
@@ -135,6 +137,8 @@ final class UnitAnimator {
         float strike;
         int stopped;
         boolean shotDown;
+        /** Действие на месте: название ролика, {@link Civ3UnitArt#FORTIFY} и прочие. */
+        String action;
         /** Вылет: сколько точек экрана самолёт летит до цели и за неё. */
         float lead;
         float trail;
@@ -536,6 +540,35 @@ final class UnitAnimator {
         return true;
     }
 
+    /**
+     * Юнит сделал что-то на своей клетке: играет ролик действия со звуком. Укрепившийся остаётся стоять, а
+     * поселенец, основавший город, исчезает — город появится, когда сцены доиграны.
+     *
+     * @param action название ролика, {@link Civ3UnitArt#FORTIFY}, {@link Civ3UnitArt#BUILD}
+     * @param stays  юнит остался в мире
+     * @return появилась ли сцена; нет ролика — нет и сцены, только звук
+     */
+    boolean perform(int unit, String type, int owner, int tile, String action, boolean stays) {
+        type = sprites.look(type, owner);
+        if (sprites.clip(type, Civ3UnitArt.DEFAULT) == null || sprites.clip(type, action) == null) {
+            sounds.play(sprites.sound(type, action));
+            return false;
+        }
+        Scene scene = new Scene();
+        scene.kind = ACTION;
+        scene.unit = unit;
+        scene.type = type;
+        scene.owner = owner;
+        scene.tile = tile;
+        scene.otherTile = tile;
+        scene.otherUnit = -1;
+        scene.action = action;
+        scene.endTile = stays ? tile : -1;
+        scene.round = duration(type, action);
+        scenes.add(scene);
+        return true;
+    }
+
     /** Сцена, добавленная последней, игрока не задевает: играется, только если её место на экране. */
     void background() {
         Scene scene = scenes.peekLast();
@@ -694,7 +727,7 @@ final class UnitAnimator {
             return;
         }
         float fightEnd = scene.approach + scene.rounds * scene.round;
-        scene.length = scene.kind == BOMBARD ? scene.round
+        scene.length = scene.kind == BOMBARD || scene.kind == ACTION ? scene.round
                 : scene.kind == SORTIE ? fightEnd + Math.max(scene.strike, Math.max(scene.death, scene.exit))
                 : fightEnd + scene.death + scene.exit;
     }
@@ -714,7 +747,7 @@ final class UnitAnimator {
             place(scene.unit, scene.type, scene.owner, scene.endTile);
             place(scene.otherUnit, scene.otherType, scene.otherOwner, scene.otherEndTile);
         } else if (scene.endTile < 0) {
-            // Сбитый самолёт, ракета: больше не появится. Уцелевший вернулся туда, где стоял.
+            // Сбитый самолёт, ракета, поселенец, ставший городом: больше не появится. Уцелевший — там, где стоял.
             place(scene.unit, scene.type, scene.owner, -1);
         }
         if (scene.kind == SORTIE && scene.otherUnit >= 0 && scene.otherEndTile < 0) {
@@ -751,6 +784,11 @@ final class UnitAnimator {
             phase = 0;
             if (scene.soundedPhase < 0) {
                 sounds.play(sprites.sound(scene.type, Civ3UnitArt.ATTACK));
+            }
+        } else if (scene.kind == ACTION) {
+            phase = 0;
+            if (scene.soundedPhase < 0) {
+                sounds.play(sprites.sound(scene.type, scene.action));
             }
         } else if (scene.kind == SORTIE) {
             // Фазы вылета: 0 — подлёт к цели, 1..rounds — раунды воздушного боя, затем разом — бомбы,
@@ -855,7 +893,7 @@ final class UnitAnimator {
      */
     void drawBars(ShapeRenderer shapes, float dx, float dy) {
         Scene scene = scenes.peek();
-        if (scene == null || !scene.shown || scene.kind == MOVE || scene.kind == BOMBARD) {
+        if (scene == null || !scene.shown || scene.kind == MOVE || scene.kind == BOMBARD || scene.kind == ACTION) {
             return;
         }
         if (scene.kind == SORTIE) {
@@ -944,6 +982,11 @@ final class UnitAnimator {
             Civ3UnitSprites.Clip attack = sprites.clip(scene.type, Civ3UnitArt.ATTACK);
             sprites.draw(batch, attack == null ? sprites.clip(scene.type, Civ3UnitArt.DEFAULT) : attack,
                     bearing(scene.tile, scene.otherTile), attack == null ? 0 : scene.time, false,
+                    centerX(scene.tile) + dx, centerY(scene.tile) + dy, owner, 1);
+            return;
+        }
+        if (scene.kind == ACTION) {
+            sprites.draw(batch, sprites.clip(scene.type, scene.action), facing(scene.unit), scene.time, false,
                     centerX(scene.tile) + dx, centerY(scene.tile) + dy, owner, 1);
             return;
         }

@@ -227,7 +227,8 @@ final class Civ3CityRenderer implements Disposable {
             int r = argb >> 16 & 0xFF;
             int g = argb >> 8 & 0xFF;
             int b = argb & 0xFF;
-            if ((argb & 0xFFFFFF) == backdrop) {
+            if ((argb & 0xFFFFFF) == backdrop || r > 200 && b > 200 && g < 230) {
+                // Подложка и розовые точки пунктира (255,163,255 и 255,218,255) — прозрачны.
                 pixels[i] = 0;
             } else if (r > 200 && g > 200 && b < 90) {
                 pixels[i] = argb & 0xFF000000 | main;
