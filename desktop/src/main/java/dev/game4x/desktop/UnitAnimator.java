@@ -248,7 +248,8 @@ final class UnitAnimator {
 
     /**
      * С этой клетки обычная отрисовка юнитов сейчас не рисует никого: на ней бьётся один юнит из стопки, и
-     * виден должен быть только он. Это клетка защитника и клетка того, кто бьёт с места (стрелок, обстрел).
+     * виден должен быть только он. Это клетка защитника, клетка того, кто бьёт с места (стрелок, обстрел), и
+     * клетка того, кто играет действие на месте (укрепиться, основать город).
      */
     boolean clears(int tile) {
         Scene scene = scenes.peek();
@@ -256,7 +257,7 @@ final class UnitAnimator {
             return false;
         }
         return scene.kind == FIGHT && (tile == scene.otherTile || !scene.melee && tile == scene.tile)
-                || scene.kind == BOMBARD && tile == scene.tile;
+                || (scene.kind == BOMBARD || scene.kind == ACTION) && tile == scene.tile;
     }
 
     /** Куда смотрит юнит. */
