@@ -1170,7 +1170,7 @@ public final class CityRules {
     }
 
     /** Насколько центр города крупнее посёлка: 0 — посёлок, 1 — город, 2 — мегаполис. */
-    private static int sizeLevel(World world, int city) {
+    public static int sizeLevel(World world, int city) {
         GameRules rules = world.rules();
         int population = world.cityPopulation(city);
         return population <= rules.townMaxSize() ? 0 : population <= rules.cityMaxSize() ? 1 : 2;

@@ -22,17 +22,19 @@ import java.util.List;
  * @param closePercent     получаю не меньше стольких процентов от отдаю — «почти» (отказ, но близко)
  * @param doubtfulPercent  не меньше стольких — просто отказ; меньше — «оскорбление»
  * @param missions         миссии дипломатов и шпионов в порядке экрана шпионажа; пустой список — шпионажа нет
+ * @param espionage        цены осторожности и шансы миссий
  */
 public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, int perTurnWorth, int luxuryPerCity,
                               int resourceWorth, int allianceWorth, int embargoWorth, int protectionWorth,
                               int passageWorth, int contactWorth, int workerWorth, int closePercent,
-                              int doubtfulPercent, List<MissionDef> missions) {
+                              int doubtfulPercent, List<MissionDef> missions, EspionageParams espionage) {
 
     /** Правила без дипломатии: ни сделок, ни посольств. */
     public static final DiplomacyParams NONE = new DiplomacyParams(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     public DiplomacyParams {
         missions = missions == null ? List.of() : List.copyOf(missions);
+        espionage = espionage == null ? EspionageParams.NONE : espionage;
         if (dealTurns < 0 || embassyCost < 0 || peaceWorth < 0 || perTurnWorth < 0 || luxuryPerCity < 0
                 || resourceWorth < 0 || allianceWorth < 0 || embargoWorth < 0 || protectionWorth < 0
                 || passageWorth < 0 || contactWorth < 0 || workerWorth < 0) {
@@ -51,14 +53,21 @@ public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, in
                            int doubtfulPercent) {
         this(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth, allianceWorth,
                 embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent, doubtfulPercent,
-                List.of());
+                List.of(), EspionageParams.NONE);
     }
 
     /** Те же числа с другими миссиями дипломатов и шпионов. */
     public DiplomacyParams withMissions(List<MissionDef> list) {
         return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
                 allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
-                doubtfulPercent, list);
+                doubtfulPercent, list, espionage);
+    }
+
+    /** Те же числа с другими ценами осторожности и шансами миссий. */
+    public DiplomacyParams withEspionage(EspionageParams params) {
+        return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
+                allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
+                doubtfulPercent, missions, params);
     }
 
     /** Номер миссии с таким id или -1, если её в правилах нет. */

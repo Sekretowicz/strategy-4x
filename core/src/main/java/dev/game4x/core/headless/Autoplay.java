@@ -4,6 +4,7 @@ import dev.game4x.core.ai.AiPlayer;
 import dev.game4x.core.ai.BarbarianAi;
 import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.Reach;
+import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.BarbarianRules;
 import dev.game4x.core.rules.OccupationRules;
@@ -18,7 +19,8 @@ import java.util.random.RandomGenerator;
  *
  * <p>Порядок хода — как в прототипе ({@code PrototypeGame.endTurn}): игроки по номерам ({@link AiPlayer} с
  * военным ИИ), варвары ({@link BarbarianAi}), конец хода ({@link UnitRules#endTurn}), лагеря варваров
- * ({@link BarbarianRules#endTurn}), захваченные города ({@link OccupationRules#endTurn}). Мир с одним и тем же
+ * ({@link BarbarianRules#endTurn}), захваченные города ({@link OccupationRules#endTurn}), запреты шпионажа
+ * ({@link EspionageRules#endTurn}). Мир с одним и тем же
  * состоянием и генератор с одним и тем же seed дают одну и ту же партию.
  */
 public final class Autoplay {
@@ -93,6 +95,7 @@ public final class Autoplay {
         }
         stage = Stage.OCCUPATION;
         OccupationRules.endTurn(world, random);
+        EspionageRules.endTurn(world, random);
         stage = Stage.DONE;
     }
 

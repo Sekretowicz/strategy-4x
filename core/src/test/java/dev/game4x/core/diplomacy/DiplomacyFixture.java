@@ -14,6 +14,7 @@ import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VisionParams;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -80,6 +81,8 @@ public final class DiplomacyFixture {
     public final byte[] ground = new byte[grid.tileCount()];
     public final byte[] resources = new byte[grid.tileCount()];
     public DiplomacyParams diplomacy = DIPLOMACY;
+    /** Туман войны; {@code null} — без тумана. */
+    public VisionParams vision;
     public int players = 3;
 
     public DiplomacyFixture() {
@@ -98,6 +101,9 @@ public final class DiplomacyFixture {
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(), 0, 240, 4, 50, 50, List.of(new JobDef(Job.ROAD, 6, null)), 2, 1, 20, 10, 6)
                 .withDiplomacy(diplomacy);
+        if (vision != null) {
+            rules = rules.withVision(vision);
+        }
         CivDef[] civs = new CivDef[players];
         return new World(map, rules, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);
     }

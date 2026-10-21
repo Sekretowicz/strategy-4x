@@ -171,6 +171,12 @@ public final class World {
     private final long[] embassies;
     /** Сорванные сделки: бит на направленную пару {@code [breaker * owners + victim]} — задел под репутацию. */
     private final long[] dealBreaks;
+    /** Внедрённые шпионы: бит на направленную пару {@code [player * owners + host]} — шпион игрока у host. */
+    private final long[] spies;
+    /** Провалил внедрение к host и пока не может пытаться снова: бит на направленную пару, как {@link #spies}. */
+    private final long[] spyBars;
+    /** Инциденты шпионажа: бит на направленную пару {@code [spy * owners + victim]} — пойман на шпионаже. */
+    private final long[] spyIncidents;
     /**
      * Действующие сделки по номеру: стороны, ход подписания и пункты, которые действуют, пока сделка жива
      * (см. {@code DealRules}). Сторона {@link #NONE} — номер свободен; свободный номер достаётся следующей сделке.
@@ -456,6 +462,9 @@ public final class World {
         this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
         this.dealBreaks = Bits.create(owners * owners);
+        this.spies = Bits.create(owners * owners);
+        this.spyBars = Bits.create(owners * owners);
+        this.spyIncidents = Bits.create(owners * owners);
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -1309,6 +1318,41 @@ public final class World {
 
     public void markDealBroken(int breaker, int victim) {
         Bits.set(dealBreaks, breaker * (playerCount + 1) + victim);
+    }
+
+    /** Внедрён ли у {@code host} шпион игрока. */
+    public boolean hasSpy(int player, int host) {
+        return Bits.get(spies, player * (playerCount + 1) + host);
+    }
+
+    public void setSpy(int player, int host, boolean planted) {
+        if (planted) {
+            Bits.set(spies, player * (playerCount + 1) + host);
+        } else {
+            Bits.clear(spies, player * (playerCount + 1) + host);
+        }
+    }
+
+    /** Закрыта ли игроку новая попытка внедрить шпиона к {@code host} после провала. */
+    public boolean spyBarred(int player, int host) {
+        return Bits.get(spyBars, player * (playerCount + 1) + host);
+    }
+
+    public void setSpyBarred(int player, int host, boolean barred) {
+        if (barred) {
+            Bits.set(spyBars, player * (playerCount + 1) + host);
+        } else {
+            Bits.clear(spyBars, player * (playerCount + 1) + host);
+        }
+    }
+
+    /** Ловил ли {@code victim} шпионов или дипломатов игрока на миссии. */
+    public boolean caughtSpying(int player, int victim) {
+        return Bits.get(spyIncidents, player * (playerCount + 1) + victim);
+    }
+
+    public void markCaughtSpying(int player, int victim) {
+        Bits.set(spyIncidents, player * (playerCount + 1) + victim);
     }
 
     /** Верхняя граница номеров сделок; среди номеров меньше неё бывают свободные, см. {@link #dealExists}. */
@@ -2475,6 +2519,9 @@ public final class World {
                 hash = mix(hash, contacts);
                 hash = mix(hash, embassies);
                 hash = mix(hash, dealBreaks);
+                hash = mix(hash, spies);
+                hash = mix(hash, spyBars);
+                hash = mix(hash, spyIncidents);
                 hash = mix(hash, dealSlots);
                 for (int deal = 0; deal < dealSlots; deal++) {
                     if (dealFirst[deal] == NONE) {

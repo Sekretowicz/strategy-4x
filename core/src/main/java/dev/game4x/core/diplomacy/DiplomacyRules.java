@@ -168,8 +168,13 @@ public final class DiplomacyRules {
         return world.hasEmbassy(player, other) || world.hasEmbassy(other, player);
     }
 
-    /** Может ли игрок учредить посольство в столице другого. */
+    /** Может ли игрок учредить посольство в столице другого за обычную цену ({@code DiplomacyParams.embassyCost}). */
     public static Embassy canEstablishEmbassy(World world, int player, int host) {
+        return canEstablishEmbassy(world, player, host, world.rules().diplomacy().embassyCost());
+    }
+
+    /** То же за другую цену: миссия экрана шпионажа считает её сама ({@code EspionageRules.cost}). */
+    public static Embassy canEstablishEmbassy(World world, int player, int host, int cost) {
         if (player == host) {
             return Embassy.SELF;
         }
@@ -197,7 +202,7 @@ public final class DiplomacyRules {
         if (capital(world, host) == World.NONE) {
             return Embassy.NO_CAPITAL;
         }
-        return world.playerGold(player) < world.rules().diplomacy().embassyCost() ? Embassy.NO_GOLD : Embassy.OK;
+        return world.playerGold(player) < cost ? Embassy.NO_GOLD : Embassy.OK;
     }
 
     /**

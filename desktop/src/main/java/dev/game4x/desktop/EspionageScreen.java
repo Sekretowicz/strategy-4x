@@ -18,13 +18,16 @@ import dev.game4x.core.world.World;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 /**
  * Экран шпионажа по снимку оригинала (Play the World, {@code civ3PTW/Art/Espionage}): слева знакомые державы
  * со значками посольства и шпиона, посередине вид миссии (дипломатическая или шпионская), сами миссии и
  * «активы» игрока, справа города выбранной державы, режим риска и «Execute». Миссии и их исполнителей
- * задают правила ({@link EspionageRules}, из .biq — секция ESPN); что недоступно, бледное. Исполняется пока
- * только посольство; о миссии, механики которой в ядре ещё нет, экран говорит строкой внизу.
+ * задают правила ({@link EspionageRules}, из .biq — секция ESPN); что недоступно, бледное. Цена миссии — в
+ * «Operational Costs» (у рискованной — по режиму риска), «Execute» проводит миссию броском переданного генератора,
+ * итог сообщает клиент. О миссии, механики которой в ядре ещё нет, экран говорит строкой внизу.
  *
  * <p>Части экрана — из листа {@code X_ESPIONAGE PARTS.PCX} (строки держав в трёх состояниях, значки, полосы,
  * флажки) и {@code X_ESPIONAGE PARTS2.PCX} (отмеченный флажок); места — по снимку оригинала.
@@ -33,7 +36,8 @@ final class EspionageScreen implements Disposable {
 
     /** Что проведено: клиент берёт новый снимок мира и сообщает итог. */
     interface Listener {
-        void performed(int target, int mission, int city);
+        /** @param result итог {@link EspionageRules#perform}: {@link EspionageRules#outcome}, украденная технология */
+        void performed(int target, int mission, int city, int result);
     }
 
     private static final int WIDTH = 1024;
@@ -128,6 +132,8 @@ final class EspionageScreen implements Disposable {
     private final LeaderArt leaders;
     private final BitmapFont font;
     private final Listener listener;
+    /** Кубики миссий — генератор клиента (тот же, что у боя). */
+    private final Supplier<RandomGenerator> dice;
     private final Optional<Texture> background;
     private final Optional<Texture> parts;
     private final Optional<Texture> checked;
@@ -153,9 +159,11 @@ final class EspionageScreen implements Disposable {
     private float originY;
     private float scale = 1;
 
-    EspionageScreen(Optional<Civ3Install> civ3, LeaderArt leaders, BitmapFont font, Listener listener) {
+    EspionageScreen(Optional<Civ3Install> civ3, LeaderArt leaders, BitmapFont font, Supplier<RandomGenerator> dice,
+                    Listener listener) {
         this.leaders = leaders;
         this.font = font;
+        this.dice = dice;
         this.listener = listener;
         background = load(civ3, "Art/Espionage/X_ESPIONAGEbkg.pcx");
         parts = load(civ3, "Art/Espionage/X_ESPIONAGE PARTS.PCX");
@@ -263,6 +271,13 @@ final class EspionageScreen implements Disposable {
         }
     }
 
+    /** Выбирает режим риска ({@link EspionageRules#IMMEDIATELY}...), если миссия рискованная. */
+    void chooseRisk(int level) {
+        if (isOpen() && risky() && level >= 0 && level < RISKS.length) {
+            risk = level;
+        }
+    }
+
     /** Жмёт «Execute», если можно. */
     void pressExecute() {
         if (isOpen() && ready()) {
@@ -309,22 +324,34 @@ final class EspionageScreen implements Disposable {
 
     private void execute() {
         int inCity = needsCity() ? city : World.NONE;
-        Mission verdict = EspionageRules.perform(world, me, target, mission, spy, inCity);
+        Mission verdict = EspionageRules.canPerform(world, me, target, mission, spy, inCity, risk);
         if (verdict == Mission.OK) {
+            int result = EspionageRules.perform(world, me, target, mission, spy, inCity, risk, dice.get());
             int done = mission;
             mission = -1;
             risk = -1;
             status = "";
-            listener.performed(target, done, inCity);
+            listener.performed(target, done, inCity, result);
         } else {
             status = reason(verdict);
         }
+    }
+
+    /** Цена выбранной миссии в режиме риска; -1 — не посчитать (нет города, нет механики). */
+    private int cost(int level) {
+        return mission < 0 || target == World.NONE ? -1
+                : EspionageRules.cost(world, me, target, mission, needsCity() ? city : World.NONE, level);
     }
 
     private String reason(Mission verdict) {
         return switch (verdict) {
             case NOT_IMPLEMENTED -> "This mission is not in the game yet.";
             case EMBASSY_REFUSED -> embassyReason();
+            case NO_GOLD -> "We need " + cost(risk) + " gold for this mission.";
+            case BARRED -> "Our last agent there was caught. We must wait before trying again.";
+            case NO_CAPITAL -> "They have no capital.";
+            case NO_CITY -> "Select a city first.";
+            case NO_RISK -> "Choose how carefully to act.";
             case ALREADY -> "Already done.";
             case NO_EMBASSY -> "Diplomatic missions need an embassy with them.";
             case NO_SPY -> "We have no spy there.";
@@ -338,7 +365,6 @@ final class EspionageScreen implements Disposable {
 
     private String embassyReason() {
         return switch (DiplomacyRules.canEstablishEmbassy(world, me, target)) {
-            case NO_GOLD -> "We need " + world.rules().diplomacy().embassyCost() + " gold for an embassy.";
             case AT_WAR -> "We are at war with them.";
             case NO_CAPITAL -> "They have no capital.";
             default -> "Diplomatic missions are currently unavailable.";
@@ -584,7 +610,7 @@ final class EspionageScreen implements Disposable {
         String[] lines = {"Diplomatic Advance: " + yes(EspionageRules.diplomaticAdvance(world, me)),
                 "Espionage Advance:  " + yes(EspionageRules.espionageAdvance(world, me)),
                 "Intelligence Center: " + yes(EspionageRules.intelligenceCenter(world, me)),
-                // Опыта у шпионов в ядре нет: все обычные.
+                // Опыта у шпионов в ядре нет: все обычные, и шансы у них — обычного шпиона.
                 "Spy Experience: Regular"};
         for (int i = 0; i < lines.length; i++) {
             text(batch, lines[i], MID_X + 8, ASSET_LINES_Y + i * ASSET_STEP, 0, Align.left, LIGHT_INK);
@@ -618,13 +644,18 @@ final class EspionageScreen implements Disposable {
     }
 
     private void drawActions(SpriteBatch batch, float fx, float fy) {
-        text(batch, "Operational Costs", RIGHT_X, COSTS_Y, 0, Align.left, INK);
         boolean risky = risky();
+        // У миссии без режима риска цена одна — в заголовке; у рискованной — у каждого режима.
+        int single = risky ? -1 : cost(World.NONE);
+        text(batch, "Operational Costs" + (single >= 0 ? ": " + single + " Gold" : ""), RIGHT_X, COSTS_Y, 0,
+                Align.left, INK);
         for (int level = 0; level < RISKS.length; level++) {
             float top = RISK_Y + level * RISK_STEP;
             box(batch, RISK_BOX_X, top, risky, risky && level == risk,
                     risky && inside(fx, fy, RISK_BOX_X, top, BOX_W + 160, BOX_H));
-            text(batch, RISKS[level], RISK_BOX_X + LABEL_X, top + 4, 0, Align.left, risky ? LIGHT_INK : FAINT_INK);
+            int price = risky ? cost(level) : -1;
+            text(batch, RISKS[level] + (price >= 0 ? " (" + price + " Gold)" : ""), RISK_BOX_X + LABEL_X, top + 4, 0,
+                    Align.left, risky ? LIGHT_INK : FAINT_INK);
         }
         String[] actions = {"Execute", "Cancel"};
         boolean[] open = {ready(), mission >= 0};

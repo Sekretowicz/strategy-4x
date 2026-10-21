@@ -215,6 +215,7 @@ public final class ScenarioTrace {
                 stage = "occupation";
                 int[] holders = cityOwners();
                 OccupationRules.endTurn(world, random);
+                dev.game4x.core.diplomacy.EspionageRules.endTurn(world, random);
                 noteFlips(holders);
                 long spent = System.nanoTime() - started;
                 total += spent;

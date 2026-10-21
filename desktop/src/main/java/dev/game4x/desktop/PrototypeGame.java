@@ -364,7 +364,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())));
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
-        espionage = new EspionageScreen(civ3, leaderArt, panel.font(), this::missionDone);
+        espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         pathOverlay = new PathOverlay(civ3, iso);
         strikeOverlay = new StrikeOverlay(civ3);
@@ -739,14 +739,21 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // s4x.espionage=N|on — экран шпионажа (держава N выбрана сразу); s4x.spy=on — шпионские миссии;
         // s4x.mission=N — выбрать миссию по номеру в правилах; s4x.spycity=N — город по счёту в списке;
-        // s4x.spyexec=on — нажать «Execute».
+        // s4x.spyrisk=N — режим риска (0 — сразу, 1 — осторожно, 2 — безопасно); s4x.spyexec=on — нажать «Execute»
+        // (кубики — s4x.combatseed); s4x.spyprep=on — заранее дать игроку посольство и шпиона у выбранной державы
+        // и разведуправление в столице.
         // s4x.pickwhom=on — окно выбора державы для переговоров, как по кнопке D.
         String spying = System.getProperty("s4x.espionage");
         if (spying != null) {
-            openEspionage(spying.equals("on") ? World.NONE : Integer.parseInt(spying));
+            int spied = spying.equals("on") ? World.NONE : Integer.parseInt(spying);
+            if ("on".equals(System.getProperty("s4x.spyprep")) && spied != World.NONE) {
+                prepareSpying(spied);
+            }
+            openEspionage(spied);
             espionage.chooseSpy("on".equals(System.getProperty("s4x.spy")));
             espionage.chooseMission(Integer.getInteger("s4x.mission", -1));
             espionage.chooseCity(Integer.getInteger("s4x.spycity", -1));
+            espionage.chooseRisk(Integer.getInteger("s4x.spyrisk", -1));
             if ("on".equals(System.getProperty("s4x.spyexec"))) {
                 espionage.pressExecute();
             }
@@ -1607,26 +1614,135 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /**
-     * Миссия с экрана шпионажа проведена: новый снимок мира и доклад внешнего советника. Пока исполняется только
-     * посольство — окно оригинала {@code #ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS}.
+     * Для проверки по кадру ({@code s4x.spyprep}): посольство и шпион активного игрока у {@code target},
+     * разведуправление в его столице и 5000 золотых — чтобы с экрана шпионажа были открыты все миссии.
      */
-    private void missionDone(int target, int mission, int city) {
-        refresh();
-        int capital = DiplomacyRules.capital(world, target);
-        if (!EspionageRules.MISSION_EMBASSY.equals(world.rules().diplomacy().missions().get(mission).id())
-                || capital == World.NONE) {
+    private void prepareSpying(int target) {
+        if (target < 0 || target >= world.playerCount() || target == activePlayer) {
             return;
         }
-        int size = world.cityPopulation(capital);
-        String kind = size <= world.rules().townMaxSize() ? "town"
-                : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
-        String adjective = world.playerCiv(target) == null ? map.playerName(target)
-                : world.playerCiv(target).adjective();
-        if (!showScriptPopup("ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS", (closed, ok) -> { },
-                "TITLE0=" + rulerTitle(), "CIVADJ1=" + adjective, "CITYSIZE2=" + kind,
-                "CITY3=" + world.cityName(capital))) {
-            popups.show(Popup.text("We have established an embassy in " + world.cityName(capital) + ".")
-                    .advisor(Popup.FOREIGN, Popup.HAPPY));
+        world.setContact(activePlayer, target);
+        world.setEmbassy(activePlayer, target);
+        world.setSpy(activePlayer, target, true);
+        world.setPlayerGold(activePlayer, Math.max(world.playerGold(activePlayer), 5000));
+        int capital = DiplomacyRules.capital(world, activePlayer);
+        for (int building = 0; building < world.buildings().size() && capital != World.NONE; building++) {
+            if (world.buildings().get(building).tags().contains(dev.game4x.core.data.BuildingDef.TAG_SPY_MISSIONS)
+                    && !EspionageRules.intelligenceCenter(world, activePlayer)) {
+                world.addBuilding(capital, building);
+            }
+        }
+        refresh();
+    }
+
+    /**
+     * Миссия с экрана шпионажа проведена: новый снимок мира и доклад — окно оригинала {@code #ESPIONAGE_MISSION_*}
+     * по миссии и итогу (без {@code script.txt} — строка от нас). После осмотра города открывается его экран.
+     */
+    private void missionDone(int target, int mission, int city, int result) {
+        refresh();
+        String id = world.rules().diplomacy().missions().get(mission).id();
+        EspionageRules.Outcome outcome = EspionageRules.outcome(result);
+        int capital = DiplomacyRules.capital(world, target);
+        String theirs = city != World.NONE ? world.cityName(city) : capital != World.NONE ? world.cityName(capital) : "";
+        String noun = civWord(target, 0, map.playerName(target));
+        String title = civWord(target, 1, "");
+        String leader = world.playerCiv(target) == null || world.playerCiv(target).leader().isEmpty()
+                ? map.playerName(target) : world.playerCiv(target).leader();
+        switch (id) {
+            case EspionageRules.MISSION_EMBASSY -> {
+                if (capital == World.NONE) {
+                    return;
+                }
+                int size = world.cityPopulation(capital);
+                String kind = size <= world.rules().townMaxSize() ? "town"
+                        : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
+                String adjective = world.playerCiv(target) == null ? map.playerName(target)
+                        : world.playerCiv(target).adjective();
+                missionReport("ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS", Popup.HAPPY,
+                        "We have established an embassy in " + theirs + ".", "TITLE0=" + rulerTitle(),
+                        "CIVADJ1=" + adjective, "CITYSIZE2=" + kind, "CITY3=" + theirs);
+            }
+            case EspionageRules.MISSION_INVESTIGATE_CITY -> {
+                Runnable open = () -> {
+                    if (city < world.cityCount() && world.cityOwner(city) == target) {
+                        openCity = city;
+                        selectedUnit = World.NONE;
+                    }
+                };
+                if (!showScriptPopup("ESPIONAGE_MISSION_INVESTIGATE_CITY_SUCCESS", (closed, ok) -> open.run(),
+                        "CITY0=" + theirs, "CITY1=" + theirs)) {
+                    open.run();
+                }
+            }
+            case EspionageRules.MISSION_STEAL_TECH -> {
+                switch (outcome) {
+                    case SUCCESS -> {
+                        String tech = world.techs().get(EspionageRules.stolenTech(result)).name();
+                        missionReport("ESPIONAGE_MISSION_STEAL_TECH_SUCCESS", Popup.HAPPY,
+                                "We have stolen " + tech + " from the " + noun + ".", "CITY0=" + theirs,
+                                "CIVNOUN1=" + noun);
+                        panel.showNote("Stolen technology: " + tech);
+                    }
+                    case UNABLE -> missionReport("ESPIONAGE_MISSION_STEAL_TECH_UNABLE", Popup.SAD,
+                            "The " + noun + " know nothing we could steal.", "CITY0=" + theirs, "CIVNOUN1=" + noun,
+                            "RULER_TITLE2=" + rulerTitle());
+                    case FAILED -> missionReport("ESPIONAGE_MISSION_STEAL_TECH_FAILURE", Popup.SAD,
+                            "Our agent in " + theirs + " failed to steal a technology.", "CITY0=" + theirs,
+                            "CITY1=" + theirs);
+                    default -> missionReport("ESPIONAGE_MISSION_STEAL_TECH_FAILURE_CAUGHT", Popup.ANGRY,
+                            "Our agent in " + theirs + " was caught.", "CITY0=" + theirs, "CITY1=" + theirs,
+                            "TITLE2=" + title, "LEADER3=" + leader);
+                }
+            }
+            case EspionageRules.MISSION_STEAL_MAP -> {
+                switch (outcome) {
+                    case SUCCESS -> missionReport("ESPIONAGE_MISSION_STEAL_WORLD_MAP_SUCCESS", Popup.HAPPY,
+                            "We have stolen the world map of the " + noun + ".", "CITY0=" + theirs,
+                            "CIVNOUN1=" + noun);
+                    case FAILED -> missionReport("ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE", Popup.SAD,
+                            "Our spy in " + theirs + " failed to steal the world map.", "CITY0=" + theirs,
+                            "CITY1=" + theirs);
+                    default -> missionReport("ESPIONAGE_MISSION_STEAL_WORLD_MAP_FAILURE_CAUGHT", Popup.ANGRY,
+                            "Our spy in " + theirs + " was caught.", "CITY0=" + theirs, "CITY1=" + theirs,
+                            "TITLE2=" + title, "LEADER3=" + leader);
+                }
+            }
+            case EspionageRules.MISSION_PLANT_SPY -> {
+                if (outcome == EspionageRules.Outcome.SUCCESS) {
+                    missionReport("ESPIONAGE_MISSION_PLANT_MOLE_SUCCESS", Popup.HAPPY,
+                            "We now have an agent in " + theirs + ".", "CITY0=" + theirs);
+                } else {
+                    missionReport("ESPIONAGE_MISSION_PLANT_MOLE_FAILURE", Popup.ANGRY,
+                            "Our agent in " + theirs + " was caught and killed.", "CITY0=" + theirs,
+                            "TITLE1=" + title, "LEADER2=" + leader);
+                }
+            }
+            case EspionageRules.MISSION_EXPOSE_SPY -> {
+                // Шпион цели сидел в нашей столице, наш — в её.
+                int home = DiplomacyRules.capital(world, activePlayer);
+                String ours = home == World.NONE ? "" : world.cityName(home);
+                switch (outcome) {
+                    case SUCCESS -> missionReport("ESPIONAGE_MISSION_EXPOSE_MOLE_SUCCESS", Popup.HAPPY,
+                            "We have exposed the spy of " + leader + " in " + ours + ".", "CITY0=" + ours,
+                            "TITLE1=" + title, "LEADER2=" + leader);
+                    // Своей строки у оригинала нет: наш агент ушёл непойманным, но никого не нашёл.
+                    case FAILED -> popups.show(Popup.text("Our agent in " + theirs + " found no spy of "
+                            + leader + " among us.").advisor(Popup.FOREIGN, Popup.SAD));
+                    default -> missionReport("ESPIONAGE_MISSION_EXPOSE_MOLE_FAILURE", Popup.ANGRY,
+                            "Our spy in " + theirs + " was caught.", "CITY0=" + theirs, "TITLE1=" + title,
+                            "LEADER2=" + leader);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Окно итога миссии из {@code script.txt}; без него — строка {@code fallback} у внешнего советника. */
+    private void missionReport(String name, int mood, String fallback, String... args) {
+        if (!showScriptPopup(name, (closed, ok) -> { }, args)) {
+            popups.show(Popup.text(fallback).advisor(Popup.FOREIGN, mood));
         }
     }
 
@@ -4462,6 +4578,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // Захваченные города: сопротивление, ассимиляция, переход к сопернику — теми же кубиками.
         dev.game4x.core.rules.OccupationRules.endTurn(world, combatRandom);
+        EspionageRules.endTurn(world, combatRandom);
         world.setEvents(events(null));
         if (record != null) {
             // Ход доигран: запись хода и начало следующего, файлы — сразу, чтобы закрытое окно ничего не теряло.
