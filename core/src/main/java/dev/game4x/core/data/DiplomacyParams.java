@@ -1,5 +1,7 @@
 package dev.game4x.core.data;
 
+import java.util.List;
+
 /**
  * Числа правил о дипломатии: сделки, посольства и цены-заглушки, по которым ИИ судит о сделке. Пока
  * приходят из импорта Civ3 (там их нет — числа импортёра наши), позже — из data/rules/*.json.
@@ -19,16 +21,18 @@ package dev.game4x.core.data;
  * @param workerWorth      цена рабочего
  * @param closePercent     получаю не меньше стольких процентов от отдаю — «почти» (отказ, но близко)
  * @param doubtfulPercent  не меньше стольких — просто отказ; меньше — «оскорбление»
+ * @param missions         миссии дипломатов и шпионов в порядке экрана шпионажа; пустой список — шпионажа нет
  */
 public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, int perTurnWorth, int luxuryPerCity,
                               int resourceWorth, int allianceWorth, int embargoWorth, int protectionWorth,
                               int passageWorth, int contactWorth, int workerWorth, int closePercent,
-                              int doubtfulPercent) {
+                              int doubtfulPercent, List<MissionDef> missions) {
 
     /** Правила без дипломатии: ни сделок, ни посольств. */
     public static final DiplomacyParams NONE = new DiplomacyParams(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     public DiplomacyParams {
+        missions = missions == null ? List.of() : List.copyOf(missions);
         if (dealTurns < 0 || embassyCost < 0 || peaceWorth < 0 || perTurnWorth < 0 || luxuryPerCity < 0
                 || resourceWorth < 0 || allianceWorth < 0 || embargoWorth < 0 || protectionWorth < 0
                 || passageWorth < 0 || contactWorth < 0 || workerWorth < 0) {
@@ -38,6 +42,33 @@ public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, in
             throw new IllegalArgumentException("Deal judgement thresholds must be 0 <= doubtful <= close <= 100: "
                     + doubtfulPercent + ", " + closePercent);
         }
+    }
+
+    /** Те же числа без миссий шпионажа. */
+    public DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, int perTurnWorth, int luxuryPerCity,
+                           int resourceWorth, int allianceWorth, int embargoWorth, int protectionWorth,
+                           int passageWorth, int contactWorth, int workerWorth, int closePercent,
+                           int doubtfulPercent) {
+        this(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth, allianceWorth,
+                embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent, doubtfulPercent,
+                List.of());
+    }
+
+    /** Те же числа с другими миссиями дипломатов и шпионов. */
+    public DiplomacyParams withMissions(List<MissionDef> list) {
+        return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
+                allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
+                doubtfulPercent, list);
+    }
+
+    /** Номер миссии с таким id или -1, если её в правилах нет. */
+    public int missionIndex(String id) {
+        for (int i = 0; i < missions.size(); i++) {
+            if (missions.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Есть ли в игре сделки и посольства. */

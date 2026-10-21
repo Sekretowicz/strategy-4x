@@ -5,6 +5,7 @@ import dev.game4x.core.data.BarbarianParams;
 import dev.game4x.core.data.BarbarianScale;
 import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.BuildFocus;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
@@ -31,6 +32,7 @@ import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BombardRules;
 import dev.game4x.core.rules.TransportRules;
@@ -839,7 +841,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 techRate > 0 ? techRate : DEFAULT_TECH_RATE, minResearch, maxResearch, SCIENCE_RATE_PERCENT,
                 jobs, WORKER_RATE, roadMoves, FRESH_WATER_MAX_TILES, borderFactor, borderLevels,
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
-                .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY)
+                .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY.withMissions(missions(biq)))
                 .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
                 .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0));
     }
@@ -939,6 +941,28 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      */
     static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 50, 100, 20, 30, 150, 200, 100, 150, 50, 50,
             60, 75, 40);
+
+    /** id миссий по порядку записей ESPN: в оригинале их ровно девять, и смысл записи задан её местом. */
+    private static final String[] MISSION_IDS = {EspionageRules.MISSION_EMBASSY,
+            EspionageRules.MISSION_INVESTIGATE_CITY, EspionageRules.MISSION_STEAL_TECH, EspionageRules.MISSION_STEAL_MAP,
+            EspionageRules.MISSION_PLANT_SPY, EspionageRules.MISSION_STEAL_PLANS, EspionageRules.MISSION_PROPAGANDA,
+            EspionageRules.MISSION_SABOTAGE, EspionageRules.MISSION_EXPOSE_SPY};
+
+    /**
+     * Миссии дипломатов и шпионов из секции ESPN. Запись 232 байта: описание (128), имя (64), ключ цивилопедии
+     * (32), кто проводит (бит 0 — дипломаты, бит 1 — шпионы), базовая цена; сверено по {@code conquests.biq}.
+     */
+    static List<MissionDef> missions(BiqFile biq) {
+        List<BiqFile.Record> records = biq.hasSection("ESPN") ? biq.section("ESPN") : List.of();
+        List<MissionDef> result = new ArrayList<>();
+        for (int i = 0; i < records.size() && i < MISSION_IDS.length; i++) {
+            BiqFile.Record record = records.get(i);
+            int performers = record.int32(224);
+            result.add(new MissionDef(MISSION_IDS[i], record.string(128, 64).trim(), record.string(0, 128).trim(),
+                    Math.max(0, record.int32(228)), (performers & 1) != 0, (performers & 2) != 0));
+        }
+        return result;
+    }
 
     /**
      * Сколько ходов длится анархия. В оригинале срок случаен (от одного до восьми ходов); у нас он

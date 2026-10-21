@@ -88,6 +88,8 @@ public final class Civ3Buildings {
     private static final int CONSTRUCTION = 0x200;
     /** Бит поля {@link #SMALL_WONDER}: «reduces corruption» — второй дворец (Forbidden Palace, Secret Police HQ). */
     private static final int REDUCES_CORRUPTION = 0x20;
+    /** Бит поля {@link #SMALL_WONDER}: «allows spy missions» — разведуправление (Intelligence Agency). */
+    private static final int SPY_MISSIONS = 0x80;
     /** Бит поля {@link #SMALL_WONDER}: нужна армия, выигравшая бой. */
     private static final int NEEDS_VICTORIOUS_ARMY = 0x400;
 
@@ -150,6 +152,7 @@ public final class Civ3Buildings {
             tag(tags, improvements, WATER_TRADE, BuildingDef.TAG_WATER_TRADE);
             tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
             tag(tags, record.int32(SMALL_WONDER), REDUCES_CORRUPTION, BuildingDef.TAG_SECOND_PALACE);
+            tag(tags, record.int32(SMALL_WONDER), SPY_MISSIONS, BuildingDef.TAG_SPY_MISSIONS);
             // Чего в ядре нет, то и построить нельзя: корабль, строй, армии.
             boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
                     || record.int32(ARMIES) > 0

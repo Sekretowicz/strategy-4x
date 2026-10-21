@@ -26,3 +26,12 @@
 `World.playerHuman`, прототип отмечает так активного игрока). В снимке — `hasContact`, `atWar`, `hasEmbassy`,
 `rightOfPassage`, `mutualProtection`, `allied`, `brokeDeal`, сделки (`dealCount`, `dealItem`, `dealTurnsLeft`,
 `dealNumber`), `relationLocked`. Интерфейс — в `desktop`: страница внешнего советника и экран переговоров (`desktop/CLAUDE.md`).
+
+`EspionageRules` — миссии дипломатов и шпионов экрана шпионажа: список — `DiplomacyParams.missions` (`MissionDef`: id
+`EspionageRules.MISSION_*`, имя, описание, базовая цена, кто проводит; из `.biq` — секция ESPN, `Civ3Scenario.missions`),
+`canPerform` (причина — `Mission`), `perform`, `diplomaticAdvance` (технология посольств), `espionageAdvance` (знает
+технологию разведуправления), `intelligenceCenter` (город с постройкой `BuildingDef.TAG_SPY_MISSIONS`), `canConduct`
+(кнопка E), `needsCity`, `risky`. Дипломатические миссии, кроме посольства, требуют посольства у цели; шпионские —
+разведуправления и внедрённого шпиона (`hasSpy` — заглушка, внедрения нет). Исполняется только посольство (через
+`establishEmbassy`); у остальных `canPerform` доходит до `NOT_IMPLEMENTED`. Решение — `docs/design/open-questions.md`,
+«Дипломатия, ядро», «Шпионаж».

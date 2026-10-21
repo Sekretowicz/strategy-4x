@@ -13,7 +13,8 @@
   слоёв, улучшения, лист тумана, ролики юнитов;
 - `desktop-city.md` — `CityScreen`, `CityView`, `CitizenHeads`, `BuildingIcons`: экран города, лица жителей;
 - `desktop-advisors.md` — `AdvisorScreen`, `ForeignAdvisor`, `LeaderArt`: шесть советников;
-- `desktop-diplomacy.md` — `DiplomacyScreen`: переговоры, стол торга, реплики из `diplomacy.txt`;
+- `desktop-diplomacy.md` — `DiplomacyScreen`, `EspionageScreen`: переговоры, стол торга, реплики из `diplomacy.txt`,
+  кнопки D и E на правой панели, экран шпионажа;
 - `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
 
 Проверка по кадру (`-Ds4x.screenshot` и все параметры состояния) — скилл `/render-check`.

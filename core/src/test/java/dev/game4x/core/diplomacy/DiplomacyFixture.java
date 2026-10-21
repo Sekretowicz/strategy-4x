@@ -64,9 +64,13 @@ public final class DiplomacyFixture {
             new TechDef("iron_working", "Iron Working", 3, 0, List.of("bronze_working"), false));
 
     public static final int HARBOR = 0;
+    /** Разведуправление: открывает миссии шпионов; не строится (у него нет метки «строится»). */
+    public static final int INTELLIGENCE_AGENCY = 1;
     public static final List<BuildingDef> BUILDINGS = List.of(
             new BuildingDef("harbor", "harbor", BuildingDef.Kind.IMPROVEMENT, 10, 0, 0, null, null, null, 0, null,
-                    Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_WATER_TRADE), List.of(), 0));
+                    Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_WATER_TRADE), List.of(), 0),
+            new BuildingDef("intelligence_agency", "Intelligence Agency", BuildingDef.Kind.SMALL_WONDER, 10, 0, 0,
+                    "iron_working", null, null, 0, null, Set.of(BuildingDef.TAG_SPY_MISSIONS), List.of(), 0));
 
     /** Срок сделки 20 ходов, посольство за 30 золотых; цены ИИ — как у импортёра. */
     public static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 30, 100, 20, 30, 150, 200, 100, 150, 50, 50,

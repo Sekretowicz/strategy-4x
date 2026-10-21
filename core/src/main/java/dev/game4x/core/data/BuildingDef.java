@@ -60,6 +60,11 @@ public record BuildingDef(
      * ({@code BuildingRules.Construct.DISABLED}); включить вместе с механикой коррупции.
      */
     public static final String TAG_SECOND_PALACE = "second_palace";
+    /**
+     * Разведуправление: владельцу открыты миссии шпионов ({@code EspionageRules}; в .biq — флаг малого чуда
+     * «allows spy missions», Intelligence Agency).
+     */
+    public static final String TAG_SPY_MISSIONS = "spy_missions";
     /** Строится только в городе у воды. */
     public static final String TAG_COASTAL = "coastal";
     /** Строится только в городе у реки. */

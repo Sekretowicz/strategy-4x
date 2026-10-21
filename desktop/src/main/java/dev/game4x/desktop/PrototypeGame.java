@@ -33,6 +33,8 @@ import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.view.MapSnapshot;
@@ -184,6 +186,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
     private DiplomacyScreen diplomacy;
+    /** Экран шпионажа (кнопка E на правой панели) и открыто ли окно выбора державы для переговоров (кнопка D). */
+    private EspionageScreen espionage;
+    private boolean pickingCiv;
     /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
     private PopupWindow popups;
     private Civ3Script script;
@@ -359,6 +364,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())));
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
+        espionage = new EspionageScreen(civ3, leaderArt, panel.font(), this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         pathOverlay = new PathOverlay(civ3, iso);
         strikeOverlay = new StrikeOverlay(civ3);
@@ -731,6 +737,23 @@ public final class PrototypeGame extends ApplicationAdapter {
                 openAdvisor(after);
             }
         }
+        // s4x.espionage=N|on — экран шпионажа (держава N выбрана сразу); s4x.spy=on — шпионские миссии;
+        // s4x.mission=N — выбрать миссию по номеру в правилах; s4x.spycity=N — город по счёту в списке;
+        // s4x.spyexec=on — нажать «Execute».
+        // s4x.pickwhom=on — окно выбора державы для переговоров, как по кнопке D.
+        String spying = System.getProperty("s4x.espionage");
+        if (spying != null) {
+            openEspionage(spying.equals("on") ? World.NONE : Integer.parseInt(spying));
+            espionage.chooseSpy("on".equals(System.getProperty("s4x.spy")));
+            espionage.chooseMission(Integer.getInteger("s4x.mission", -1));
+            espionage.chooseCity(Integer.getInteger("s4x.spycity", -1));
+            if ("on".equals(System.getProperty("s4x.spyexec"))) {
+                espionage.pressExecute();
+            }
+        }
+        if ("on".equals(System.getProperty("s4x.pickwhom"))) {
+            pickCivilization();
+        }
         String popup = System.getProperty("s4x.popup");
         if (popup != null) {
             showSamplePopup(popup, System.getProperty("s4x.popupargs", "").split("\\|"));
@@ -764,6 +787,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
                 if (diplomacy.isOpen()) {
                     diplomacy.scroll((int) Math.signum(amountY), Gdx.input.getX());
+                    return true;
+                }
+                if (espionage.isOpen()) {
+                    espionage.scroll((int) Math.signum(amountY), Gdx.input.getX());
                     return true;
                 }
                 if (advisors.kind() != AdvisorScreen.NONE) {
@@ -1334,6 +1361,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         leaderArt.setPlayers(leaderKeys, leaderTitles);
         diplomacy.setPlayers(raceNumbers, peoples);
         diplomacy.close();
+        espionage.close();
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
@@ -1494,6 +1522,112 @@ public final class PrototypeGame extends ApplicationAdapter {
         openCity = World.NONE;
         hud.closeMenu();
         diplomacy.open(world, activePlayer, other);
+    }
+
+    /**
+     * Квадратные кнопки правой панели, которые сейчас видны: D — когда игроку открыты посольства, E — когда он может
+     * вести шпионаж ({@link EspionageRules#canConduct}: дипломатами или шпионами разведуправления).
+     */
+    private int consoleButtons() {
+        if (world.playerCount() == 0 || activePlayer >= world.playerCount()) {
+            return 0;
+        }
+        int shown = 0;
+        if (diplomacy.available() && EspionageRules.diplomaticAdvance(world, activePlayer)) {
+            shown |= Civ3Hud.CONSOLE_DIPLOMACY;
+        }
+        if (espionage.available() && EspionageRules.canConduct(world, activePlayer)) {
+            shown |= Civ3Hud.CONSOLE_ESPIONAGE;
+        }
+        return shown;
+    }
+
+    /** Знакомые активному игроку державы, с которыми можно говорить, по порядку номеров. */
+    private int[] knownCivilizations() {
+        int[] known = new int[world.playerCount()];
+        int count = 0;
+        for (int other = 0; other < world.playerCount(); other++) {
+            if (other != activePlayer && other != world.barbarianPlayer() && world.hasContact(activePlayer, other)
+                    && (world.cityCountOf(other) > 0 || world.unitCountOf(other) > 0)) {
+                known[count++] = other;
+            }
+        }
+        return java.util.Arrays.copyOf(known, count);
+    }
+
+    /**
+     * Кнопка D, как в оригинале: окно {@code #PICKWHOM} «Pick the civilization...» со знакомыми державами
+     * («Prussia (at Peace)»); выбор начинает переговоры.
+     */
+    private void pickCivilization() {
+        int[] known = knownCivilizations();
+        if (known.length == 0) {
+            popups.show(Popup.text("We don't know of any other civilizations.").title("Foreign Ministry"));
+            return;
+        }
+        String[] labels = new String[known.length];
+        for (int i = 0; i < known.length; i++) {
+            labels[i] = map.playerName(known[i]) + (world.atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
+        }
+        Popup pick = script.popup("PICKWHOM").map(found -> Popup.of(found))
+                .orElse(Popup.titled("Pick the civilization...").width(400));
+        pickingCiv = true;
+        popups.show(pick.items(labels).cancellable(), (closed, ok) -> {
+            pickingCiv = false;
+            if (ok && closed.item() >= 0 && closed.item() < known.length) {
+                openDiplomacy(known[closed.item()]);
+            }
+        });
+    }
+
+    /** Кнопка E: экран шпионажа активного игрока; {@code target} — какую державу выбрать сразу. */
+    private void openEspionage(int target) {
+        if (!espionage.available() || world.playerCount() == 0) {
+            return;
+        }
+        sounds.ui(SoundPlayer.CLICK);
+        advisors.close();
+        openCity = World.NONE;
+        hud.closeMenu();
+        espionage.open(world, activePlayer, target);
+    }
+
+    /** Ввод на экране шпионажа: щелчки — по самому экрану, Esc закрывает. */
+    private void handleEspionageInput() {
+        hovered = null;
+        path = new int[0];
+        espionage.layout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            sounds.ui(SoundPlayer.CANCEL);
+            espionage.close();
+        } else if (leftJustDown) {
+            sounds.ui(SoundPlayer.CLICK);
+            espionage.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
+        }
+    }
+
+    /**
+     * Миссия с экрана шпионажа проведена: новый снимок мира и доклад внешнего советника. Пока исполняется только
+     * посольство — окно оригинала {@code #ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS}.
+     */
+    private void missionDone(int target, int mission, int city) {
+        refresh();
+        int capital = DiplomacyRules.capital(world, target);
+        if (!EspionageRules.MISSION_EMBASSY.equals(world.rules().diplomacy().missions().get(mission).id())
+                || capital == World.NONE) {
+            return;
+        }
+        int size = world.cityPopulation(capital);
+        String kind = size <= world.rules().townMaxSize() ? "town"
+                : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
+        String adjective = world.playerCiv(target) == null ? map.playerName(target)
+                : world.playerCiv(target).adjective();
+        if (!showScriptPopup("ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS", (closed, ok) -> { },
+                "TITLE0=" + rulerTitle(), "CIVADJ1=" + adjective, "CITYSIZE2=" + kind,
+                "CITY3=" + world.cityName(capital))) {
+            popups.show(Popup.text("We have established an embassy in " + world.cityName(capital) + ".")
+                    .advisor(Popup.FOREIGN, Popup.HAPPY));
+        }
     }
 
     /** Ввод при открытых переговорах: щелчки — по самому экрану, Esc — шаг назад. */
@@ -2124,7 +2258,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             civ3Hud.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), camera,
                     infoLines(tile), hoveredCommand, commandTurns(hoveredCommand), pressedCommand, unit, abilities(),
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
-                    (float) (Math.sin(time * 6) + 1) / 2);
+                    (float) (Math.sin(time * 6) + 1) / 2, consoleButtons(),
+                    pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
+                            : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
         }
         if (tileInfo.isOpen()) {
             drawTileInfo();
@@ -2133,6 +2269,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Переговоры идут поверх карты и панелей, как в оригинале.
             diplomacy.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, PLAYER_COLORS,
                     Gdx.input.getX(), Gdx.input.getY());
+        }
+        if (espionage.isOpen()) {
+            espionage.draw(batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, PLAYER_COLORS,
+                    forcedMouse == null ? Gdx.input.getX() : forcedMouse[0],
+                    forcedMouse == null ? Gdx.input.getY() : forcedMouse[1]);
         }
 
         finishFrame();
@@ -2318,6 +2459,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (diplomacy.isOpen()) {
             handleDiplomacyInput();
+            return;
+        }
+        if (espionage.isOpen()) {
+            handleEspionageInput();
             return;
         }
         if (advisors.kind() != AdvisorScreen.NONE) {
@@ -2544,7 +2689,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean civ3Panels = civ3Hud.available() && !overPanel && button == Hud.NO_BUTTON;
         boolean unitSelected = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
         hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
-                unitSelected, abilities());
+                unitSelected, abilities(), consoleButtons());
         boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
                 || civ3Hud.contains(mouseX, mouseY, width, height));
         if (leftJustDown) {
@@ -3011,6 +3156,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (command == Civ3Hud.COMMAND_END_TURN) {
             endTurn();
+            return;
+        }
+        if (command == Civ3Hud.COMMAND_DIPLOMACY) {
+            pickCivilization();
+            return;
+        }
+        if (command == Civ3Hud.COMMAND_ESPIONAGE) {
+            openEspionage(World.NONE);
             return;
         }
         if (mode == Hud.Mode.PLAY && cycle(command)) {
@@ -4737,6 +4890,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         fog.dispose();
         advisors.dispose();
         diplomacy.dispose();
+        espionage.dispose();
         leaderArt.dispose();
         popups.dispose();
         citizenHeads.dispose();

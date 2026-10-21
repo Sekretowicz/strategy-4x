@@ -36,6 +36,7 @@ final class LeaderArt implements Disposable {
     /** По игроку: {@code null} — ещё не грузили, пусто — картинки нет. */
     private Optional<Texture>[] heads = empty(0);
     private Optional<Texture>[] portraits = empty(0);
+    private Optional<Texture>[] icons = empty(0);
 
     LeaderArt(Optional<Civ3Install> civ3) {
         this.civ3 = civ3;
@@ -57,6 +58,7 @@ final class LeaderArt implements Disposable {
         titles = ranks.clone();
         heads = empty(keys.length);
         portraits = empty(keys.length);
+        icons = empty(keys.length);
     }
 
     private Optional<Texture> load(int player, int line) {
@@ -111,6 +113,26 @@ final class LeaderArt implements Disposable {
         return heads[player].isPresent();
     }
 
+    /**
+     * Рисует малый значок цивилизации из цивилопедии ({@code #ICON_RACE_...}, вторая строка — 32×32; в сценариях это
+     * часто флаг, и он шире), левый нижний угол — в точке; {@code size} — высота, ширина — по картинке.
+     *
+     * @return нарисован ли: без картинки рисовать заглушку должен тот, кто звал
+     */
+    boolean drawIcon(SpriteBatch batch, int player, float x, float y, float size) {
+        if (player >= icons.length || player >= pediaKeys.length || pediaKeys[player] == null) {
+            return false;
+        }
+        if (icons[player] == null) {
+            List<String> lines = pediaIcons.lines("ICON_" + pediaKeys[player]);
+            icons[player] = lines.size() < 2 ? Optional.empty()
+                    : civ3.flatMap(install -> install.art(lines.get(1).trim())).map(Civ3TerrainRenderer::toTexture);
+        }
+        icons[player].ifPresent(texture -> batch.draw(texture, x, y, size * texture.getWidth() / texture.getHeight(),
+                size));
+        return icons[player].isPresent();
+    }
+
     /** Большой портрет правителя или пусто. */
     Optional<Texture> portrait(int player) {
         if (player >= portraits.length) {
@@ -124,7 +146,7 @@ final class LeaderArt implements Disposable {
 
     @Override
     public void dispose() {
-        for (Optional<Texture>[] set : List.of(heads, portraits)) {
+        for (Optional<Texture>[] set : List.of(heads, portraits, icons)) {
             for (Optional<Texture> texture : set) {
                 if (texture != null) {
                     texture.ifPresent(Texture::dispose);
@@ -133,5 +155,6 @@ final class LeaderArt implements Disposable {
         }
         heads = empty(0);
         portraits = empty(0);
+        icons = empty(0);
     }
 }

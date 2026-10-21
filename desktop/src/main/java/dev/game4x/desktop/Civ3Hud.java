@@ -74,6 +74,14 @@ final class Civ3Hud implements Disposable {
     static final int COMMAND_UNIT_PREV = 30;
     static final int COMMAND_UNIT = 31;
     static final int COMMAND_UNIT_NEXT = 32;
+    /**
+     * Квадратные кнопки на правой колонне панели, как в оригинале: D — переговоры (окно выбора державы),
+     * E — экран шпионажа. Видны, только когда открыты (биты {@link #CONSOLE_DIPLOMACY}, {@link #CONSOLE_ESPIONAGE}).
+     */
+    static final int COMMAND_DIPLOMACY = 33;
+    static final int COMMAND_ESPIONAGE = 34;
+    static final int CONSOLE_DIPLOMACY = 1;
+    static final int CONSOLE_ESPIONAGE = 2;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
     static final int CAN_FOUND_CITY = 1;
     static final int CAN_ROAD = 2;
@@ -134,6 +142,14 @@ final class Civ3Hud implements Disposable {
             {128, 20, 0, 0, 29}, {157, 20, 29, 0, 29},
             {195, 19, 58, 28, 15}, {210, 20, 0, 56, 29}, {239, 19, 58, 0, 15}};
     private static final int CYCLE_H = 28;
+    /**
+     * Квадратные кнопки ({@link #COMMAND_DIPLOMACY}, {@link #COMMAND_ESPIONAGE}): левый край и верх от левого верхнего
+     * угла правой панели (по снимку оригинала), буква на кнопке ({@code INTERFACE_LABELS} в {@code labels.txt}).
+     * Лист {@code consoleButtons.pcx}: три квадрата 15×15 с шагом 16 от точки (1, 1) — обычный, под курсором, нажатый.
+     */
+    private static final int[][] CONSOLE_BUTTONS = {{265, 29}, {265, 46}};
+    private static final String[] CONSOLE_LETTERS = {"D", "E"};
+    private static final int CONSOLE_SIZE = 15;
 
     /** Кнопки меню вверху слева, как в оригинале: меню, цивилопедия, советники. */
     static final int MENU_NONE = -1;
@@ -170,6 +186,7 @@ final class Civ3Hud implements Disposable {
     private final Optional<Texture> menuButtons;
     private final Optional<Texture> buttonsPressed;
     private final Optional<Texture> nextTurn;
+    private final Optional<Texture> console;
     /** Лист кнопок над правой панелью в трёх состояниях: обычном, под курсором, нажатом. */
     private final Optional<Texture>[] cycle;
     private final BitmapFont font;
@@ -187,6 +204,7 @@ final class Civ3Hud implements Disposable {
         this.buttonsPressed = masked(civ3, "Art/interface/highlightedbuttons.PCX", null);
         this.nextTurn = masked(civ3, "Art/interface/nextturn states color.pcx",
                 "Art/interface/nextturn states alpha.pcx");
+        this.console = masked(civ3, "Art/interface/consoleButtons.pcx", null);
         @SuppressWarnings("unchecked")
         Optional<Texture>[] sheets = new Optional[] {
                 cycleSheet(civ3, "Art/interface/x_cycle button normal.PCX"),
@@ -251,6 +269,15 @@ final class Civ3Hud implements Disposable {
 
     private static float cycleBottom(int button) {
         return RIGHT_H + CYCLE_BUTTONS[button][1] - CYCLE_H;
+    }
+
+    /** Левый край и низ квадратной кнопки ({@code 0} — D, {@code 1} — E) в точках окна. */
+    private static float consoleLeft(int button, int screenWidth) {
+        return screenWidth - RIGHT_W + CONSOLE_BUTTONS[button][0];
+    }
+
+    private static float consoleBottom(int button) {
+        return RIGHT_H - CONSOLE_BUTTONS[button][1] - CONSOLE_SIZE;
     }
 
     /** Есть ли графика панелей; без неё сведения показывает простая панель {@link Hud}. */
@@ -386,12 +413,25 @@ final class Civ3Hud implements Disposable {
         batch.end();
     }
 
-    /** Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}. */
-    int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, int abilities) {
+    /**
+     * Команда под точкой экрана ({@code yDown} — от верхнего края) или {@link #NO_COMMAND}.
+     *
+     * @param consoleShown какие квадратные кнопки видны: биты {@link #CONSOLE_DIPLOMACY}, {@link #CONSOLE_ESPIONAGE}
+     */
+    int commandAt(int x, int yDown, int screenWidth, int screenHeight, boolean unitSelected, int abilities,
+                  int consoleShown) {
         int y = screenHeight - yDown;
         float turnLeft = screenWidth - RIGHT_W;
         if (x >= turnLeft && x < turnLeft + TURN_W && y >= RIGHT_H - TURN_H && y < RIGHT_H) {
             return COMMAND_END_TURN;
+        }
+        for (int button = 0; console.isPresent() && button < CONSOLE_BUTTONS.length; button++) {
+            float left = consoleLeft(button, screenWidth);
+            float bottom = consoleBottom(button);
+            if ((consoleShown & 1 << button) != 0 && x >= left && x < left + CONSOLE_SIZE && y >= bottom
+                    && y < bottom + CONSOLE_SIZE) {
+                return COMMAND_DIPLOMACY + button;
+            }
         }
         for (int button = 0; cycle[0].isPresent() && button < CYCLE_BUTTONS.length; button++) {
             float left = cycleLeft(button, screenWidth);
@@ -471,6 +511,8 @@ final class Civ3Hud implements Disposable {
             case COMMAND_UNIT_PREV -> "Previous unit";
             case COMMAND_UNIT -> "Center on unit (C)";
             case COMMAND_UNIT_NEXT -> "Next unit (W)";
+            case COMMAND_DIPLOMACY -> "Start Diplomacy";
+            case COMMAND_ESPIONAGE -> "Espionage";
             default -> "";
         };
     }
@@ -482,10 +524,12 @@ final class Civ3Hud implements Disposable {
      * @param pressed      команда, на которой сейчас зажата кнопка мыши, или {@link #NO_COMMAND}
      * @param turnReady    всем юнитам игрока уже нечем ходить: кнопка конца хода мигает
      * @param blink        доля от 0 до 1 для мигания
+     * @param consoleShown какие квадратные кнопки видны: биты {@link #CONSOLE_DIPLOMACY}, {@link #CONSOLE_ESPIONAGE}
+     * @param consoleOpen  квадратная кнопка, чьё окно сейчас открыто (она нажата), или {@link #NO_COMMAND}
      */
     void draw(ShapeRenderer shapes, SpriteBatch batch, int screenWidth, int screenHeight, OrthographicCamera camera,
               String[] lines, int hover, int hoverTurns, int pressed, boolean unitSelected, int abilities,
-              boolean turnReady, float blink) {
+              boolean turnReady, float blink, int consoleShown, int consoleOpen) {
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
@@ -516,6 +560,21 @@ final class Civ3Hud implements Disposable {
             int[] cell = CYCLE_BUTTONS[button];
             batch.draw(sheet, cycleLeft(button, screenWidth), cycleBottom(button), cell[4], CYCLE_H,
                     cell[2], cell[3], cell[4], CYCLE_H, false, false);
+        }
+        for (int button = 0; console.isPresent() && button < CONSOLE_BUTTONS.length; button++) {
+            int command = COMMAND_DIPLOMACY + button;
+            if ((consoleShown & 1 << button) == 0) {
+                continue;
+            }
+            // Как в оригинале: под курсором кнопка оранжевая, нажатая (и пока открыто её окно) — голубая.
+            int state = consoleOpen == command || pressed == command && hover == command ? 2 : hover == command ? 1 : 0;
+            float left = consoleLeft(button, screenWidth);
+            float bottom = consoleBottom(button);
+            batch.draw(console.get(), left, bottom, CONSOLE_SIZE, CONSOLE_SIZE, 1 + state * 16, 1, CONSOLE_SIZE,
+                    CONSOLE_SIZE, false, false);
+            font.setColor(Color.BLACK);
+            font.draw(batch, CONSOLE_LETTERS[button], left, bottom + CONSOLE_SIZE - 1, CONSOLE_SIZE, Align.center,
+                    false);
         }
         for (int i = 0; i < lines.length; i++) {
             font.setColor(INK);
@@ -570,6 +629,7 @@ final class Civ3Hud implements Disposable {
         menuButtons.ifPresent(Texture::dispose);
         buttonsPressed.ifPresent(Texture::dispose);
         nextTurn.ifPresent(Texture::dispose);
+        console.ifPresent(Texture::dispose);
         for (Optional<Texture> sheet : cycle) {
             sheet.ifPresent(Texture::dispose);
         }
