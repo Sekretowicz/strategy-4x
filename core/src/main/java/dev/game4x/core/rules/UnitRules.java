@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.Job;
@@ -598,6 +599,7 @@ public final class UnitRules {
             GovernmentRules.endTurn(world, player);
         }
         DealRules.endTurn(world);
+        AttitudeRules.endTurn(world);
         WorkRules.endTurn(world);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {

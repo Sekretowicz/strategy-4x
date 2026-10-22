@@ -3,6 +3,7 @@ package dev.game4x.core.diplomacy;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.DiplomacyParams;
@@ -73,9 +74,17 @@ public final class DiplomacyFixture {
             new BuildingDef("intelligence_agency", "Intelligence Agency", BuildingDef.Kind.SMALL_WONDER, 10, 0, 0,
                     "iron_working", null, null, 0, null, Set.of(BuildingDef.TAG_SPY_MISSIONS), List.of(), 0));
 
+    /**
+     * Обиды: война — 8 очков на 20 ходов (до 16), срыв сделки и пойманный шпион — по 4 на 20 ходов (до 12); ярлыки —
+     * как в оригинале.
+     */
+    public static final AttitudeParams ATTITUDE = new AttitudeParams(new AttitudeParams.Grudge(8, 20, 16),
+            new AttitudeParams.Grudge(4, 20, 12), new AttitudeParams.Grudge(4, 20, 12),
+            new AttitudeParams.Levels(11, 1, -1, -11));
+
     /** Срок сделки 20 ходов, посольство за 30 золотых; цены ИИ — как у импортёра. */
     public static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 30, 100, 20, 30, 150, 200, 100, 150, 50, 50,
-            60, 75, 40);
+            60, 75, 40).withAttitude(ATTITUDE);
 
     public final DiamondGrid grid = new DiamondGrid(40, 40, false);
     public final byte[] ground = new byte[grid.tileCount()];

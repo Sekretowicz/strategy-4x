@@ -23,11 +23,13 @@ import java.util.List;
  * @param doubtfulPercent  не меньше стольких — просто отказ; меньше — «оскорбление»
  * @param missions         миссии дипломатов и шпионов в порядке экрана шпионажа; пустой список — шпионажа нет
  * @param espionage        цены осторожности и шансы миссий
+ * @param attitude         обиды и ярлыки шкалы отношения
  */
 public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, int perTurnWorth, int luxuryPerCity,
                               int resourceWorth, int allianceWorth, int embargoWorth, int protectionWorth,
                               int passageWorth, int contactWorth, int workerWorth, int closePercent,
-                              int doubtfulPercent, List<MissionDef> missions, EspionageParams espionage) {
+                              int doubtfulPercent, List<MissionDef> missions, EspionageParams espionage,
+                              AttitudeParams attitude) {
 
     /** Правила без дипломатии: ни сделок, ни посольств. */
     public static final DiplomacyParams NONE = new DiplomacyParams(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -35,6 +37,7 @@ public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, in
     public DiplomacyParams {
         missions = missions == null ? List.of() : List.copyOf(missions);
         espionage = espionage == null ? EspionageParams.NONE : espionage;
+        attitude = attitude == null ? AttitudeParams.NONE : attitude;
         if (dealTurns < 0 || embassyCost < 0 || peaceWorth < 0 || perTurnWorth < 0 || luxuryPerCity < 0
                 || resourceWorth < 0 || allianceWorth < 0 || embargoWorth < 0 || protectionWorth < 0
                 || passageWorth < 0 || contactWorth < 0 || workerWorth < 0) {
@@ -46,28 +49,35 @@ public record DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, in
         }
     }
 
-    /** Те же числа без миссий шпионажа. */
+    /** Те же числа без миссий шпионажа и без обид. */
     public DiplomacyParams(int dealTurns, int embassyCost, int peaceWorth, int perTurnWorth, int luxuryPerCity,
                            int resourceWorth, int allianceWorth, int embargoWorth, int protectionWorth,
                            int passageWorth, int contactWorth, int workerWorth, int closePercent,
                            int doubtfulPercent) {
         this(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth, allianceWorth,
                 embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent, doubtfulPercent,
-                List.of(), EspionageParams.NONE);
+                List.of(), EspionageParams.NONE, AttitudeParams.NONE);
     }
 
     /** Те же числа с другими миссиями дипломатов и шпионов. */
     public DiplomacyParams withMissions(List<MissionDef> list) {
         return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
                 allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
-                doubtfulPercent, list, espionage);
+                doubtfulPercent, list, espionage, attitude);
     }
 
     /** Те же числа с другими ценами осторожности и шансами миссий. */
     public DiplomacyParams withEspionage(EspionageParams params) {
         return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
                 allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
-                doubtfulPercent, missions, params);
+                doubtfulPercent, missions, params, attitude);
+    }
+
+    /** Те же числа с другими обидами и ярлыками отношения. */
+    public DiplomacyParams withAttitude(AttitudeParams params) {
+        return new DiplomacyParams(dealTurns, embassyCost, peaceWorth, perTurnWorth, luxuryPerCity, resourceWorth,
+                allianceWorth, embargoWorth, protectionWorth, passageWorth, contactWorth, workerWorth, closePercent,
+                doubtfulPercent, missions, espionage, params);
     }
 
     /** Номер миссии с таким id или -1, если её в правилах нет. */

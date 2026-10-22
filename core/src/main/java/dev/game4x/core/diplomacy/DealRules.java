@@ -1,5 +1,6 @@
 package dev.game4x.core.diplomacy;
 
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
@@ -21,8 +22,8 @@ import java.util.Arrays;
  * <p>Разовые пункты (золото, технология, контакт, рабочий) исполняются при подписании и не хранятся.
  * Длящиеся ({@link Kind#lasting()}) хранит {@link World} как действующую сделку. Первые
  * {@link DiplomacyParams#dealTurns()} ходов сделка обязательна: отменивший её раньше её срывает, и это
- * запоминается ({@link World#brokeDeal}); потом её можно отменить мирно. Объявление войны рвёт все
- * сделки пары. Платежи за ход и проверки — в {@link #endTurn}.
+ * обижает партнёра ({@link AttitudeRules}, {@link World#brokeDeal}); потом её можно отменить мирно. Объявление
+ * войны рвёт все сделки пары. Платежи за ход и проверки — в {@link #endTurn}.
  */
 public final class DealRules {
 
@@ -641,7 +642,7 @@ public final class DealRules {
     /** Убирает сделку; если её отменил кто-то раньше срока, это срыв. {@code by} — {@link World#NONE}: никто не виноват. */
     private static void end(World world, int deal, int by) {
         if (by != World.NONE && turnsLeft(world, deal) > 0) {
-            world.markDealBroken(by, partner(world, deal, by));
+            AttitudeRules.offend(world, partner(world, deal, by), by, AttitudeParams.Grievance.BROKEN_DEAL);
         }
         world.removeDeal(deal);
     }

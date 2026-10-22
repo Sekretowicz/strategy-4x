@@ -12,6 +12,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.GovernmentDef;
@@ -162,6 +163,9 @@ public final class MapSnapshot {
     private static final int OUT_IN_GAME = 4;
     /** Отношения по паре игроков {@code [player * playerCount + other]}: биты {@code REL_*}. */
     private final byte[] relations;
+    /** Отношение игрока к другому в очках ({@code AttitudeRules.attitude}) и его ярлык: {@code [player * playerCount + other]}. */
+    private final short[] attitude;
+    private final byte[] attitudeLevel;
     /** Действующие сделки подряд: стороны, сколько ходов ещё обязательна, пункты (см. {@code DealRules.item}). */
     private final byte[] dealFirst;
     private final byte[] dealSecond;
@@ -264,6 +268,8 @@ public final class MapSnapshot {
         this.winner = world == null ? World.NONE : world.winner();
         this.turnsLeft = world == null ? -1 : VictoryRules.turnsLeft(world);
         this.relations = new byte[playerCount * playerCount];
+        this.attitude = new short[playerCount * playerCount];
+        this.attitudeLevel = new byte[playerCount * playerCount];
         for (int player = 0; player < playerCount; player++) {
             for (int other = 0; other < playerCount; other++) {
                 if (other != player) {
@@ -275,6 +281,9 @@ public final class MapSnapshot {
                             | (DiplomacyRules.mutualProtection(world, player, other) ? REL_PROTECTION : 0)
                             | (world.brokeDeal(player, other) ? REL_BROKE : 0)
                             | (world.relationLocked(player, other) ? REL_LOCKED : 0));
+                    attitude[player * playerCount + other] = (short) AttitudeRules.attitude(world, player, other);
+                    attitudeLevel[player * playerCount + other] =
+                            (byte) AttitudeRules.level(world, player, other).ordinal();
                 }
             }
         }
@@ -579,9 +588,20 @@ public final class MapSnapshot {
         return relation(player, other, REL_PROTECTION);
     }
 
-    /** Срывал ли игрок сделку с другим до её срока. */
+    /** Помнит ли другой, что игрок сорвал с ним сделку до срока (обида ещё не сошла). */
     public boolean brokeDeal(int player, int other) {
         return relation(player, other, REL_BROKE);
+    }
+
+    /** Отношение игрока к другому в очках: выше нуля — хорошее; к себе — ноль. */
+    public int attitude(int player, int other) {
+        return player == other ? 0 : attitude[player * playerCount + other];
+    }
+
+    /** Ярлык отношения игрока к другому; к себе — {@link AttitudeRules.Level#CAUTIOUS}. */
+    public AttitudeRules.Level attitudeLevel(int player, int other) {
+        return player == other ? AttitudeRules.Level.CAUTIOUS
+                : AttitudeRules.Level.values()[attitudeLevel[player * playerCount + other]];
     }
 
     /** Заданы ли отношения пары сценарием навсегда: ни войны объявить, ни помириться. */

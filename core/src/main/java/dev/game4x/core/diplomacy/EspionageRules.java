@@ -1,5 +1,6 @@
 package dev.game4x.core.diplomacy;
 
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.EspionageParams;
 import dev.game4x.core.data.MissionDef;
@@ -24,7 +25,8 @@ import java.util.random.RandomGenerator;
  * ({@link #risky}) игрок выбирает режим риска: осторожность дороже, но надёжнее (числа —
  * {@code DiplomacyParams.espionage}). Исполняются посольство, осмотр города, кража технологии и карты, внедрение
  * и разоблачение шпиона; у кражи планов, пропаганды и саботажа проверка доходит до {@link Mission#NOT_IMPLEMENTED}.
- * Пойманный исполнитель — инцидент ({@link World#caughtSpying}): войны он не объявляет, пойманный шпион пропадает.
+ * Пойманный исполнитель — обида цели ({@link AttitudeRules}, {@link World#caughtSpying}): войны он не объявляет,
+ * пойманный шпион пропадает.
  */
 public final class EspionageRules {
 
@@ -321,7 +323,7 @@ public final class EspionageRules {
      * попался» (шанс от исполнителя и режима риска), потом «добился своего» ({@code successPercent}): кража
      * технологии даёт случайную из тех, что цель знает, а игрок может изучать (нет таких — {@link Outcome#UNABLE}
      * без бросков); кража карты — карту цели ({@link VisionRules#giveMap}); разоблачение убирает шпиона цели у
-     * игрока (нет его — провал). Пойманный — инцидент ({@link World#markCaughtSpying}), пойманный шпион пропадает.
+     * игрока (нет его — провал). Пойманный — обида цели ({@link AttitudeRules}), пойманный шпион пропадает.
      * Деньги платятся при любом итоге, кроме отказа.
      *
      * @param risk   режим риска; у нерискованной миссии не важен
@@ -351,7 +353,7 @@ public final class EspionageRules {
                     return result(Outcome.SUCCESS, World.NONE);
                 }
                 world.setSpyBarred(player, target, true);
-                world.markCaughtSpying(player, target);
+                AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.CAUGHT_SPYING);
                 return result(Outcome.CAUGHT, World.NONE);
             }
             default -> {
@@ -363,7 +365,7 @@ public final class EspionageRules {
             return result(Outcome.UNABLE, World.NONE);
         }
         if (!roll(random, params.escapePercent(spy, risk))) {
-            world.markCaughtSpying(player, target);
+            AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.CAUGHT_SPYING);
             if (spy) {
                 world.setSpy(player, target, false);
             }

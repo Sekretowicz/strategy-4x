@@ -1,0 +1,6 @@
+{
+  "war":          { "points": 8, "turns": 20, "max": 16 },
+  "brokenDeal":   { "points": 4, "turns": 20, "max": 12 },
+  "caughtSpying": { "points": 4, "turns": 20, "max": 12 },
+  "levels": { "gracious": 11, "polite": 1, "annoyed": -1, "furious": -11 }
+}

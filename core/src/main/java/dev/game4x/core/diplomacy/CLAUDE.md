@@ -18,7 +18,7 @@
 `DealRules` — сделки: пункт — один `long` (`item(вид, кто даёт, аргумент, количество)`, вид — `Kind`),
 предложение — `long[]`; `canOffer` (причина — `Offer`; рабочего отдают только из своей столицы — `NOT_IN_CAPITAL`), `offerable`, `canSign`/`sign` (разовые пункты исполняются,
 длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются), `find`, `turnsLeft`,
-`canCancel`/`cancel` (до срока — срыв, `World.brokeDeal`), `endTurn` (в `UnitRules.endTurn`: золото за ход, обрыв
+`canCancel`/`cancel` (до срока — срыв: обида партнёра, `World.brokeDeal`), `endTurn` (в `UnitRules.endTurn`: золото за ход, обрыв
 без платы, пути или источника). Ресурс по сделке — источник в сети столицы получателя (`TradeRules.linked`,
 `exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`). Решения и отличия — `docs/design/open-questions.md`,
 «Дипломатия, ядро». `core.ai.DealAi` — заглушка ИИ на столе торга: `worth`, `judge` (`Verdict` из пяти ступеней),
@@ -36,6 +36,15 @@
 риска — пускают ли правила; с ним — ещё город, режим риска и деньги (`NO_GOLD`). `cost` — цена по формуле оригинала,
 `perform(..., risk, random)` — платит, бросает и возвращает итог одним `int` (`outcome` — `Outcome`, `stolenTech`);
 `endTurn(world, random)` (в `Autoplay` и прототипе после `OccupationRules.endTurn`) снимает запрет на новое внедрение
-(`World.spyBarred`). Пойманный — инцидент `World.caughtSpying`, войны нет. Числа — `DiplomacyParams.espionage`
+(`World.spyBarred`). Пойманный — обида цели (`World.caughtSpying`), войны нет. Числа — `DiplomacyParams.espionage`
 (`EspionageParams`). Кража планов, пропаганда, саботаж — `NOT_IMPLEMENTED`. Решение — `docs/design/open-questions.md`,
 «Дипломатия, ядро», «Шпионаж».
+`AttitudeRules` — отношение игрока к другому (направленное, одно для человека и ИИ), шкала прямая: выше нуля — хорошее.
+Пока складывается только из обид (`AttitudeParams.Grievance`: `WAR` — жертвы к агрессору, `BROKEN_DEAL`,
+`CAUGHT_SPYING`): `offend` прибавляет размер вида до предела, `endTurn` (в `UnitRules.endTurn` после
+`DealRules.endTurn`) снимает долю, с которой один случай сходит за срок; обида на агрессора не тает, пока идёт война.
+Агрессор — кто зовёт `declareWar` (сам, ударом через `provoke`, союзом при подписании); партнёры по пакту — нет.
+Хранилище — `World.grievance` в сотых очка; наружу — `score` (сотые), `attitude` (целые очки), `level` (ярлык
+`Level` по `AttitudeParams.Levels`). Числа — `DiplomacyParams.attitude` (`AttitudeParams`, стандартные —
+`data/rules/attitude.json`, `AttitudeParams.standard()`, мод — `DataRegistry.attitude`); в снимке — `attitude`,
+`attitudeLevel`. Решения — `docs/design/open-questions.md`, «Дипломатия, ядро».

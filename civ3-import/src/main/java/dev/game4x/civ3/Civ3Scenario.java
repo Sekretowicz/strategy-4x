@@ -5,6 +5,7 @@ import dev.game4x.core.data.BarbarianParams;
 import dev.game4x.core.data.BarbarianScale;
 import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.EspionageParams;
 import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.BuildFocus;
@@ -941,11 +942,12 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * заглушки (цена посольства в оригинале считается по неизвестной формуле, цены ИИ — своя модель). Числа
      * шпионажа — оригинала по статье ({@code docs/REFERENCE_CIV3_MECHANICS.md}, «Шпионаж»): наценка за осторожность
      * +50% и ×2, шансы не попасться дипломату и обычному шпиону, 80% успеха, внедрение — 50%, запрет после провала
-     * снимается с шансом 1/3 за ход. Ветеранов-шпионов в ядре нет, их строка таблицы не нужна.
+     * снимается с шансом 1/3 за ход. Ветеранов-шпионов в ядре нет, их строка таблицы не нужна. Обиды и ярлыки
+     * отношения — наши ({@code data/rules/attitude.json}).
      */
     static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 50, 100, 20, 30, 150, 200, 100, 150, 50, 50,
             60, 75, 40).withEspionage(new EspionageParams(new int[] {100, 150, 200}, new int[] {40, 55, 65},
-            new int[] {60, 75, 85}, 80, 50, 3));
+            new int[] {60, 75, 85}, 80, 50, 3)).withAttitude(AttitudeParams.standard());
 
     /** id миссий по порядку записей ESPN: в оригинале их ровно девять, и смысл записи задан её местом. */
     private static final String[] MISSION_IDS = {EspionageRules.MISSION_EMBASSY,

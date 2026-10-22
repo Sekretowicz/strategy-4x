@@ -1,6 +1,7 @@
 package dev.game4x.core.world;
 
 import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
@@ -169,14 +170,15 @@ public final class World {
     private final long[] playerHuman;
     /** Посольства: бит на направленную пару {@code [player * owners + host]} — посольство игрока в столице host. */
     private final long[] embassies;
-    /** Сорванные сделки: бит на направленную пару {@code [breaker * owners + victim]} — задел под репутацию. */
-    private final long[] dealBreaks;
     /** Внедрённые шпионы: бит на направленную пару {@code [player * owners + host]} — шпион игрока у host. */
     private final long[] spies;
     /** Провалил внедрение к host и пока не может пытаться снова: бит на направленную пару, как {@link #spies}. */
     private final long[] spyBars;
-    /** Инциденты шпионажа: бит на направленную пару {@code [spy * owners + victim]} — пойман на шпионаже. */
-    private final long[] spyIncidents;
+    /**
+     * Обиды в сотых долях очка отношения: {@code [(вид * owners + обиженный) * owners + обидчик]}, вид —
+     * {@link AttitudeParams.Grievance}. Хранилище для {@code AttitudeRules}.
+     */
+    private final int[] grievances;
     /**
      * Действующие сделки по номеру: стороны, ход подписания и пункты, которые действуют, пока сделка жива
      * (см. {@code DealRules}). Сторона {@link #NONE} — номер свободен; свободный номер достаётся следующей сделке.
@@ -461,10 +463,9 @@ public final class World {
         this.contacts = Bits.create(owners * owners);
         this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
-        this.dealBreaks = Bits.create(owners * owners);
         this.spies = Bits.create(owners * owners);
         this.spyBars = Bits.create(owners * owners);
-        this.spyIncidents = Bits.create(owners * owners);
+        this.grievances = new int[AttitudeParams.Grievance.COUNT * owners * owners];
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -1311,13 +1312,18 @@ public final class World {
         Bits.set(embassies, player * (playerCount + 1) + host);
     }
 
-    /** Срывал ли игрок сделку с другим до её срока. */
-    public boolean brokeDeal(int breaker, int victim) {
-        return Bits.get(dealBreaks, breaker * (playerCount + 1) + victim);
+    /** Обида {@code holder} на {@code offender} вида {@code kind} ({@link AttitudeParams.Grievance}) в сотых очка. */
+    public int grievance(int kind, int holder, int offender) {
+        return grievances[(kind * (playerCount + 1) + holder) * (playerCount + 1) + offender];
     }
 
-    public void markDealBroken(int breaker, int victim) {
-        Bits.set(dealBreaks, breaker * (playerCount + 1) + victim);
+    public void setGrievance(int kind, int holder, int offender, int hundredths) {
+        grievances[(kind * (playerCount + 1) + holder) * (playerCount + 1) + offender] = Math.max(0, hundredths);
+    }
+
+    /** Помнит ли {@code victim} сорванную игроком сделку: обида за срыв ещё не сошла. */
+    public boolean brokeDeal(int breaker, int victim) {
+        return grievance(AttitudeParams.Grievance.BROKEN_DEAL.ordinal(), victim, breaker) > 0;
     }
 
     /** Внедрён ли у {@code host} шпион игрока. */
@@ -1346,13 +1352,9 @@ public final class World {
         }
     }
 
-    /** Ловил ли {@code victim} шпионов или дипломатов игрока на миссии. */
+    /** Помнит ли {@code victim}, что ловил шпионов или дипломатов игрока: обида за это ещё не сошла. */
     public boolean caughtSpying(int player, int victim) {
-        return Bits.get(spyIncidents, player * (playerCount + 1) + victim);
-    }
-
-    public void markCaughtSpying(int player, int victim) {
-        Bits.set(spyIncidents, player * (playerCount + 1) + victim);
+        return grievance(AttitudeParams.Grievance.CAUGHT_SPYING.ordinal(), victim, player) > 0;
     }
 
     /** Верхняя граница номеров сделок; среди номеров меньше неё бывают свободные, см. {@link #dealExists}. */
@@ -2518,10 +2520,9 @@ public final class World {
                 hash = mix(hash, lockedRelations);
                 hash = mix(hash, contacts);
                 hash = mix(hash, embassies);
-                hash = mix(hash, dealBreaks);
                 hash = mix(hash, spies);
                 hash = mix(hash, spyBars);
-                hash = mix(hash, spyIncidents);
+                hash = mix(hash, grievances);
                 hash = mix(hash, dealSlots);
                 for (int deal = 0; deal < dealSlots; deal++) {
                     if (dealFirst[deal] == NONE) {

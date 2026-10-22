@@ -30,6 +30,7 @@ public final class DataRegistry {
 
     private final Map<String, UnitDef> units = new LinkedHashMap<>();
     private BarbarianScale barbarianScale;
+    private AttitudeParams attitude;
 
     /** @param dataRoots например [data, mods/my-mod] — порядок важен */
     public static DataRegistry load(List<Path> dataRoots) {
@@ -39,6 +40,10 @@ public final class DataRegistry {
             Path barbarians = root.resolve("rules").resolve("barbarians.json");
             if (Files.isRegularFile(barbarians)) {
                 registry.barbarianScale = BarbarianScale.load(barbarians);
+            }
+            Path attitude = root.resolve("rules").resolve("attitude.json");
+            if (Files.isRegularFile(attitude)) {
+                registry.attitude = AttitudeParams.load(attitude);
             }
         }
         registry.validate();
@@ -86,6 +91,11 @@ public final class DataRegistry {
     /** Шкала агрессивности варваров из последнего каталога, где она есть ({@code rules/barbarians.json}). */
     public Optional<BarbarianScale> barbarianScale() {
         return Optional.ofNullable(barbarianScale);
+    }
+
+    /** Обиды и ярлыки отношения из последнего каталога, где они есть ({@code rules/attitude.json}). */
+    public Optional<AttitudeParams> attitude() {
+        return Optional.ofNullable(attitude);
     }
 
     public Map<String, UnitDef> units() {

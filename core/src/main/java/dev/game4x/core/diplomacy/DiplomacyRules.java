@@ -1,5 +1,6 @@
 package dev.game4x.core.diplomacy;
 
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.world.World;
@@ -11,7 +12,7 @@ import dev.game4x.core.world.World;
  *
  * <p>Игроки знакомятся, когда их юниты и границы сходятся ({@link #updateContacts}); знакомый может
  * учредить посольство в столице другого ({@link #establishEmbassy}). Сделки — {@link DealRules}.
- * Репутации и усталости от войны нет.
+ * Отношение игроков друг к другу — {@link AttitudeRules}; усталости от войны нет.
  *
  * <p>Сценарий может зафиксировать отношения пары ({@link #lock}): союзники не воюют друг с другом,
  * а с противниками союза не мирятся.
@@ -261,7 +262,9 @@ public final class DiplomacyRules {
 
     /**
      * Игрок объявляет войну другому. Все сделки между ними рвутся; не отслужившие срок сорваны им.
-     * Партнёры жертвы по пакту о взаимной защите ({@link DealRules.Kind#MPP}) объявляют войну напавшему.
+     * Объявивший — агрессор: жертва на него в обиде ({@link AttitudeRules}), в том числе когда войну объявляет
+     * подписанный им союз или удар в мирное время ({@link #provoke}). Партнёры жертвы по пакту о взаимной
+     * защите ({@link DealRules.Kind#MPP}) объявляют войну напавшему; агрессорами они не считаются.
      *
      * @return {@link War#OK}, если война объявлена; иначе причина отказа, и ничего не меняется
      */
@@ -269,6 +272,7 @@ public final class DiplomacyRules {
         War verdict = canDeclareWar(world, player, target);
         if (verdict == War.OK) {
             world.setWar(player, target, true);
+            AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.WAR);
             DealRules.endAll(world, player, target, player);
             // Пакт о взаимной защите: партнёры жертвы объявляют войну напавшему. Дальше по цепочке
             // их объявления не идут, и вины за порванные этим сделки ни на ком нет.
