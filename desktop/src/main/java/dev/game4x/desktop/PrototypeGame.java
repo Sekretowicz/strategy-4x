@@ -362,7 +362,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         popups = new PopupWindow(civ3, panel.font(), sounds);
         advisors.setTradeDesk(this::tradeGoods);
         diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
-                dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())));
+                dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
+                debug::on);
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);

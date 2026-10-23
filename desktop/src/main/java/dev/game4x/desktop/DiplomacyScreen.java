@@ -26,7 +26,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 /**
  * Переговоры с другим игроком по снимкам оригинала, поверх карты: портрет правителя, под ним разговор
@@ -131,6 +133,8 @@ final class DiplomacyScreen implements Disposable {
     private final Optional<Texture> downArrow;
     /** Зовётся, когда переговоры изменили мир: клиент берёт новый снимок. */
     private final Runnable changed;
+    /** Включён ли отладочный слой: тогда в шапке рядом с ярлыком отношения — его очки. */
+    private final BooleanSupplier debug;
     private final Civ3Diplomacy texts;
     /** По игроку: номер записи его цивилизации в правилах и название народа («Romans») — для реплик. */
     private int[] civNumbers = new int[0];
@@ -163,8 +167,9 @@ final class DiplomacyScreen implements Disposable {
     private float scale = 1;
 
     DiplomacyScreen(Optional<Civ3Install> civ3, LeaderArt leaders, PopupWindow popups, BitmapFont font,
-                    Runnable changed, Civ3Diplomacy texts) {
+                    Runnable changed, Civ3Diplomacy texts, BooleanSupplier debug) {
         this.leaders = leaders;
+        this.debug = debug;
         this.popups = popups;
         this.font = font;
         this.changed = changed;
@@ -389,6 +394,20 @@ final class DiplomacyScreen implements Disposable {
 
     private String playerName(int player) {
         return world.playerCiv(player) == null ? "Player " + (player + 1) : world.playerCiv(player).name();
+    }
+
+    /**
+     * Шапка разговора, как в оригинале: держава и отношение её правителя к игроку — «China (Polite)». Очки
+     * отношения игроку не показываются; в отладке они рядом с ярлыком — «China (Annoyed, -8)».
+     */
+    private String title(MapSnapshot map) {
+        String level = map.attitudeLevel(other, me).name();
+        String label = level.charAt(0) + level.substring(1).toLowerCase(Locale.ROOT);
+        if (debug.getAsBoolean()) {
+            int points = map.attitude(other, me);
+            label += ", " + (points > 0 ? "+" : "") + points;
+        }
+        return playerName(other) + " (" + label + ")";
     }
 
     private String leaderName() {
@@ -795,7 +814,7 @@ final class DiplomacyScreen implements Disposable {
         font.setColor(Color.BLACK);
         font.draw(batch, advice(), sx(SPEECH_X + 12), sy(SPEECH_Y + 12), (SPEECH_W - 24) * scale, Align.left, true);
 
-        text(font, batch, playerName(other), TALK_X, TALK_Y + 6, TALK_W, Align.center, SPEECH_INK);
+        text(font, batch, title(map), TALK_X, TALK_Y + 6, TALK_W, Align.center, SPEECH_INK);
         font.setColor(SPEECH_INK);
         font.draw(batch, reply, sx(TALK_X + 6), sy(TALK_Y + 22), (TALK_W - 12) * scale, Align.left, true);
         int count = answers();
