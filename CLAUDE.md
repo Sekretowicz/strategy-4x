@@ -31,6 +31,9 @@ LibGDX (LWJGL3) только в `desktop`; Jackson; JUnit 5 + AssertJ. Lua — �
 - Плейтест: `./playtest.cmd spec:ancient seeds:31,32` — подробности в скилле `/playtest`. Партия человека с записью:
   `./run.cmd spec:settle seed:31` (F10 — комментарий к ходу), затем `./playtest.cmd versus:<файл .json>` — ИИ на том
   же мире и сравнение.
+- Бенчмарк военного ИИ — сценарий WW2 (ИИ за всех, 50 ходов): `./scenario.cmd biq:ww2 seeds:1-5` — сводка по
+  державам (медиана и разброс по seed боя); «до правки» — с `out:<каталог вне target>`, после — `compare:<тот каталог>`.
+  Подробности — `desktop/CLAUDE.md`; файл сценария только на машине пользователя.
 - Прототип: `./run.cmd advisor:military army:unit` — аргумент `имя:значение` = `-Ds4x.имя=значение`,
   только строчные.
 - Новый модуль = `<module>` в корневом `pom.xml` + запись в `dependencyManagement`; `exec:java` пропускается

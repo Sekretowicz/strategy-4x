@@ -32,4 +32,15 @@ public interface WarPlanner {
     default Campaign another(World world, int player, Campaign[] running) {
         return null;
     }
+
+    /**
+     * Цель, ради которой стоит бросить застрявший замысел. По умолчанию — никакой: держаться своего.
+     *
+     * @param running все идущие замыслы игрока, {@code stuck} среди них
+     * @param overdue сколько ходов замысел стоит без продвижения сверх того, что занимает его путь
+     * @return {@code null} — держаться своего
+     */
+    default Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue) {
+        return null;
+    }
 }

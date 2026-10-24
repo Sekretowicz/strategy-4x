@@ -110,7 +110,8 @@ public final class Convoy implements Commander {
                 power += CombatRules.attackPower(world, unit);
             }
         }
-        if (power * 100 < campaign.need() * weights.launchPercent() || escorts == 0 && !alone) {
+        if (power * 100 < campaign.need() * weights.launchPercent() || escorts == 0 && !alone
+                || !Forces.groupWears(world, player, target, weights.wearPermille())) {
             return;
         }
         for (int i = 0; i < going; i++) {

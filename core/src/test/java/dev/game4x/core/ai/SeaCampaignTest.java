@@ -2,6 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
@@ -207,6 +208,102 @@ class SeaCampaignTest {
         int inland = world.cityAt(fixture.at(10, 10));
         assertThat(ProductionPlanner.choose(world, inland, sites, forces, ProductionPlanner.Weights.DEFAULT,
                 new MilitaryDemand(0, 3, 1, port, true), null).unitType()).isNotIn(GALLEY, CARAVEL, TRIREME);
+    }
+
+    @Test
+    void farEscortDoesNotHoldTheConvoyAndGivesWayToANearOne() {
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        world.addUnit(CARAVEL, 0, port);
+        // Порт достроит триеру за ход, а свободная триера — на другом краю пролива, в десятке ходов пути.
+        world.setCityShieldStock(world.cityAt(port), UNITS.get(TRIREME).cost());
+        int far = world.addUnit(TRIREME, 0, fixture.at(28, 58));
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
+        ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT);
+        recruiter.recruit(world, campaign);
+
+        // Дальняя идёт, но нужду не закрывает: производство просит охрану у порта.
+        assertThat(world.unitOrder(far)).isEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(recruiter.demand(world, campaign).escorts()).isPositive();
+        // Своя появилась у порта: она в охране, дальняя свободна.
+        int near = world.addUnit(TRIREME, 0, port);
+        recruiter.recruit(world, campaign);
+        assertThat(world.unitOrder(near)).isEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(world.unitOrder(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(recruiter.demand(world, campaign).escorts()).isZero();
+    }
+
+    @Test
+    void secondCampaignBySeaNeedsItsShipsAlreadyFree() {
+        World world = world();
+        // Второй город игрока 1 на том же берегу; война уже идёт; бойцов в порту на два похода, транспорт есть,
+        // охраны нет — её построит только производство, а оно строит для первого похода.
+        CityRules.place(world, 1, fixture.at(31, 21), 2, null, false);
+        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(31, 21)));
+        DiplomacyRules.declareWar(world, 0, 1);
+        troops(world, ARCHER, 8, port);
+        world.addUnit(CARAVEL, 0, port);
+        world.addUnit(CARAVEL, 0, port);
+        // Первый ход задумывает первый поход, второй — мог бы задумать ещё один.
+        MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
+        MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
+
+        assertThat(new TargetPlanner(MilitaryAi.Weights.DEFAULT).running(world, 0)).hasSize(1);
+    }
+
+    @Test
+    void shipBeyondTheShipyardReachIsNotCalled() {
+        World world = world();
+        troops(world, ARCHER, 3, port);
+        world.addUnit(CARAVEL, 0, port);
+        // Досягаемость — десять клеток (на этой карте 45 покрывают всё); триера в двадцати.
+        int reach = 10;
+        int far = world.addUnit(TRIREME, 0, fixture.at(28, 50));
+        assertThat(Forces.nearPort(world, world.unitTile(far), port, reach)).isFalse();
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
+        ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT, reach);
+        recruiter.recruit(world, campaign);
+
+        // Одинокий корабль издалека топят по пути: его не зовут, охрану строят у порта.
+        assertThat(world.unitOrder(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(recruiter.demand(world, campaign).escorts()).isPositive();
+    }
+
+    @Test
+    void seaPathGoesAroundTheLand() {
+        // Посреди пролива — перешеек от верхнего края почти до нижнего: напрямик вода за ним рядом, а плыть в обход.
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            int x = fixture.grid.x(tile);
+            if (x >= 24 && x < 26 && fixture.grid.y(tile) < 50) {
+                fixture.ground[tile] = AiFixture.GRASSLAND;
+            }
+        }
+        World world = fixture.world();
+        SeaReach sea = new SeaReach(world, port);
+        int across = fixture.at(28, 10);
+        assertThat(sea.steps(fixture.at(20, 10))).isEqualTo(1);
+        assertThat(sea.steps(across)).isNotEqualTo(SeaReach.UNREACHED)
+                .isGreaterThan(fixture.grid.distance(port, across) * 3);
+        // Суша и вода другого водоёма — не доплыть.
+        assertThat(sea.steps(fixture.at(10, 10))).isEqualTo(SeaReach.UNREACHED);
+    }
+
+    @Test
+    void slowShipyardElsewhereDoesNotBlockTheQuickOne() {
+        World world = world();
+        int port = world.cityAt(this.port);
+        CityRules.place(world, 0, fixture.at(19, 5), 1, null, false);
+        int other = world.cityAt(fixture.at(19, 5));
+        MilitaryDemand demand = new MilitaryDemand(0, 3, 0, this.port, true);
+        // Другой город начал каравеллу (три места — вся нужда) с нуля, а у порта щитов хватит на неё за ход.
+        CityRules.setProduction(world, other, CARAVEL);
+        world.setCityShieldStock(other, 0);
+        world.setCityShieldStock(port, UNITS.get(CARAVEL).cost());
+        assertThat(CityRules.turnsToBuild(world, other)).isGreaterThan(1);
+        assertThat(terms(world, port, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL]).isPositive();
+        // Другой город достроит её на этом же ходу: нужда закрыта, порту транспорт не нужен.
+        world.setCityShieldStock(other, UNITS.get(CARAVEL).cost());
+        assertThat(terms(world, port, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL]).isZero();
     }
 
     @Test

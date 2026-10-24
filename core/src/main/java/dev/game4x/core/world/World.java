@@ -293,6 +293,8 @@ public final class World {
     private byte[] unitOrderJob = new byte[16];
     /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
     private int[] unitGoal = new int[16];
+    /** Ход, когда приказ юнита, его цель или работа сменились последний раз. */
+    private int[] unitOrderTurn = new int[16];
     /** Следующий юнит на той же клетке или {@link #NONE}. */
     private int[] unitNext = new int[16];
     /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке корабля, в той же стопке. */
@@ -1864,6 +1866,14 @@ public final class World {
     }
 
     /**
+     * Ход, с которого приказ юнита, его цель и работа (у замыслов ИИ — стадия) не менялись: по нему видно, сколько
+     * приказ ждёт без продвижения.
+     */
+    public int unitOrderTurn(int unit) {
+        return unitOrderTurn[unit];
+    }
+
+    /**
      * Записывает приказ юнита без проверки правил.
      *
      * @param order номер {@code UnitOrder}
@@ -1873,6 +1883,9 @@ public final class World {
     public void setUnitOrder(int unit, int order, int goal, int job) {
         if (unitOrder[unit] != order || unitGoal[unit] != goal) {
             unitPath[unit] = null;
+        }
+        if (unitOrder[unit] != order || unitGoal[unit] != goal || unitOrderJob[unit] != (byte) job) {
+            unitOrderTurn[unit] = turn;
         }
         unitOrder[unit] = (byte) order;
         unitGoal[unit] = goal;
@@ -1926,6 +1939,7 @@ public final class World {
                 unitOrder = Arrays.copyOf(unitOrder, size);
                 unitOrderJob = Arrays.copyOf(unitOrderJob, size);
                 unitGoal = Arrays.copyOf(unitGoal, size);
+                unitOrderTurn = Arrays.copyOf(unitOrderTurn, size);
                 unitNext = Arrays.copyOf(unitNext, size);
                 unitCarrier = Arrays.copyOf(unitCarrier, size);
                 unitPath = Arrays.copyOf(unitPath, size);
@@ -1946,6 +1960,7 @@ public final class World {
         unitOrder[unit] = 0;
         unitOrderJob[unit] = 0;
         unitGoal[unit] = NONE;
+        unitOrderTurn[unit] = turn;
         unitCarrier[unit] = NONE;
         unitPath[unit] = null;
         Bits.set(playerSeen, owner);
@@ -2505,7 +2520,7 @@ public final class World {
                     hash = mix(hash, (long) (unitLevel[unit] & 0xFF) << 24 | (unitJob[unit] & 0xFF) << 16
                             | (unitOrder[unit] & 0xFF) << 8 | unitOrderJob[unit] & 0xFF);
                     hash = mix(hash, (long) unitGoal[unit] << 32 | unitNext[unit] & 0xFFFFFFFFL);
-                    hash = mix(hash, unitCarrier[unit]);
+                    hash = mix(hash, (long) unitCarrier[unit] << 32 | unitOrderTurn[unit] & 0xFFFFFFFFL);
                     if (unitPath[unit] != null) {
                         hash = mix(hash, unitPathAt[unit]);
                         hash = mix(hash, unitPath[unit]);

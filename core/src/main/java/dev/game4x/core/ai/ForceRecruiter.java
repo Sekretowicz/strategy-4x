@@ -20,9 +20,17 @@ import dev.game4x.core.world.World;
 public final class ForceRecruiter implements Recruiter {
 
     private final MilitaryAi.Weights weights;
+    /** Не дальше стольких клеток от порта корабли служат походу ({@link Forces#nearPort}). */
+    private final int shipReach;
 
     public ForceRecruiter(MilitaryAi.Weights weights) {
+        this(weights, ProductionPlanner.Weights.DEFAULT.shipyardReach());
+    }
+
+    /** @param shipReach не дальше стольких клеток от порта корабли служат походу */
+    ForceRecruiter(MilitaryAi.Weights weights, int shipReach) {
         this.weights = weights;
+        this.shipReach = shipReach;
     }
 
     @Override
@@ -36,6 +44,13 @@ public final class ForceRecruiter implements Recruiter {
             if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
                     && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
                     && !reach.covers(world.unitTile(unit))) {
+                UnitRules.wake(world, unit);
+            }
+            // Так же и корабли, ещё не вышедшие с конвоем, вдали от нового порта.
+            boolean ship = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.cargoCount(unit) == 0
+                    || Forces.member(world, player, unit, UnitOrder.ESCORT, target)
+                    && world.unitOrderJob(unit) == Forces.GATHERING;
+            if (ship && campaign.overseas() && !Forces.nearPort(world, world.unitTile(unit), campaign.muster(), shipReach)) {
                 UnitRules.wake(world, unit);
             }
         }
@@ -60,15 +75,7 @@ public final class ForceRecruiter implements Recruiter {
         // Группа полна, а сил мало: слабейшего из ещё не выступивших сменяет свободный посильнее — так
         // группа крепнет, когда города достраивают бойцов получше.
         while (power < campaign.need() && attackers + covers >= weights.maxGroup()) {
-            int weakest = World.NONE;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
-                        && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
-                        && Forces.attacker(world.unitDef(unit)) && (weakest == World.NONE
-                        || CombatRules.attackPower(world, unit) < CombatRules.attackPower(world, weakest))) {
-                    weakest = unit;
-                }
-            }
+            int weakest = weakestGathering(world, player, target);
             int unit = bestFree(world, campaign, reach, true);
             if (weakest == World.NONE || unit == World.NONE
                     || CombatRules.attackPower(world, unit) <= CombatRules.attackPower(world, weakest)) {
@@ -77,6 +84,24 @@ public final class ForceRecruiter implements Recruiter {
             power += CombatRules.attackPower(world, unit) - CombatRules.attackPower(world, weakest);
             UnitRules.wake(world, weakest);
             Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.GATHERING);
+        }
+        // Сумма сил ещё не шансы: пока в группе никто не может измотать защитников, свободный боец, который может, идёт в
+        // неё — в полной группе вместо слабейшего из ещё не выступивших.
+        if (attackers > 0 && !Forces.groupWears(world, player, target, weights.wearPermille())) {
+            int unit = bestFree(world, campaign, reach, true);
+            if (unit != World.NONE && Forces.wears(world, world.unitDef(unit), target, weights.wearPermille())) {
+                int weakest = attackers + covers < weights.maxGroup() ? World.NONE : weakestGathering(world, player, target);
+                if (weakest != World.NONE || attackers + covers < weights.maxGroup()) {
+                    if (weakest != World.NONE) {
+                        power -= CombatRules.attackPower(world, weakest);
+                        UnitRules.wake(world, weakest);
+                    } else {
+                        attackers++;
+                    }
+                    Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.GATHERING);
+                    power += CombatRules.attackPower(world, unit);
+                }
+            }
         }
         int wantedCovers = attackers == 0 ? 0 : (attackers + weights.coverEvery() - 1) / weights.coverEvery();
         while (covers < wantedCovers && attackers + covers < weights.maxGroup()) {
@@ -113,14 +138,73 @@ public final class ForceRecruiter implements Recruiter {
             capacity += world.unitDef(ship).capacity();
             selfEscorting &= Forces.selfEscorting(world.unitDef(ship));
         }
-        while (!selfEscorting && escorts < weights.escorts()) {
+        // Охрана, которая придёт в порт позже, чем порт построил бы свою, нужду не закрывает: производство строит
+        // охрану у порта, а придя, своя сменяет дальнюю. Иначе охрану звали через весь океан, её топили по пути, и
+        // транспорты с войсками ждали в порту десятки ходов (США в «WWII in the Pacific»).
+        int buildTurns = escortBuildTurns(world, campaign.muster());
+        int near = 0;
+        int far = World.NONE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ESCORT, target)) {
+                if (nearEscort(world, unit, true, campaign.muster(), buildTurns)) {
+                    near++;
+                } else {
+                    far = unit;
+                }
+            }
+        }
+        while (!selfEscorting && near < weights.escorts()) {
             int ship = nearestShip(world, campaign, body, false);
             if (ship == World.NONE) {
                 break;
             }
+            boolean close = nearEscort(world, ship, false, campaign.muster(), buildTurns);
+            // Дальняя уже идёт: вторую дальнюю не зовут.
+            if (!close && escorts >= weights.escorts()) {
+                break;
+            }
             Forces.enlist(world, ship, UnitOrder.ESCORT, target, Forces.GATHERING);
             escorts++;
+            if (close) {
+                near++;
+                if (far != World.NONE) {
+                    UnitRules.wake(world, far);
+                    far = World.NONE;
+                    escorts--;
+                }
+            }
         }
+    }
+
+    /**
+     * За сколько ходов порт построит свой лучший боевой корабль; {@link Integer#MAX_VALUE} — не построит (тогда
+     * ждать стоит любую охрану).
+     */
+    private static int escortBuildTurns(World world, int port) {
+        int city = world.cityAt(port);
+        int best = Integer.MAX_VALUE;
+        for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                int turns = CityRules.turnsToBuild(def.cost(), world.cityShieldStock(city), CityRules.cityShields(world, city));
+                best = turns < 0 ? best : Math.min(best, turns);
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Закрывает ли корабль охраны нужду замысла: уже идёт с конвоем или дойдёт до порта не позже, чем порт построил бы
+     * свой ({@code buildTurns}).
+     *
+     * @param member корабль уже в охране замысла (тогда его стадия что-то значит)
+     */
+    private static boolean nearEscort(World world, int ship, boolean member, int port, int buildTurns) {
+        if (member && world.unitOrderJob(ship) == Forces.UNDER_WAY || buildTurns == Integer.MAX_VALUE) {
+            return true;
+        }
+        int moves = Math.max(1, world.unitDef(ship).moves());
+        return (world.map().grid().distance(world.unitTile(ship), port) + moves - 1) / moves <= buildTurns;
     }
 
     /**
@@ -128,7 +212,7 @@ public final class ForceRecruiter implements Recruiter {
      *
      * @param transport пустой транспорт; иначе боевой корабль
      */
-    private static int nearestShip(World world, Campaign campaign, int body, boolean transport) {
+    private int nearestShip(World world, Campaign campaign, int body, boolean transport) {
         GridTopology grid = world.map().grid();
         int best = World.NONE;
         int bestDistance = Integer.MAX_VALUE;
@@ -138,7 +222,8 @@ public final class ForceRecruiter implements Recruiter {
             }
             UnitDef def = world.unitDef(unit);
             if ((transport ? !Forces.transport(def) || world.cargoCount(unit) > 0 : !Forces.warship(def))
-                    || !Forces.touches(world, world.unitTile(unit), body)) {
+                    || !Forces.touches(world, world.unitTile(unit), body)
+                    || !Forces.nearPort(world, world.unitTile(unit), campaign.muster(), shipReach)) {
                 continue;
             }
             int distance = grid.distance(world.unitTile(unit), campaign.muster());
@@ -157,6 +242,20 @@ public final class ForceRecruiter implements Recruiter {
      *
      * @param attacker нападающий; иначе защитник
      */
+    /** Слабейший нападающий группы из ещё не выступивших и не на борту; {@link World#NONE} — такого нет. */
+    private static int weakestGathering(World world, int player, int target) {
+        int weakest = World.NONE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
+                    && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
+                    && Forces.attacker(world.unitDef(unit)) && (weakest == World.NONE
+                    || CombatRules.attackPower(world, unit) < CombatRules.attackPower(world, weakest))) {
+                weakest = unit;
+            }
+        }
+        return weakest;
+    }
+
     private int bestFree(World world, Campaign campaign, LandReach reach, boolean attacker) {
         int occupationGarrison = weights.occupationGarrison();
         int player = campaign.player();
@@ -210,6 +309,7 @@ public final class ForceRecruiter implements Recruiter {
     public MilitaryDemand demand(World world, Campaign campaign) {
         int player = campaign.player();
         int target = campaign.targetTile();
+        int buildTurns = campaign.overseas() ? escortBuildTurns(world, campaign.muster()) : Integer.MAX_VALUE;
         long power = 0;
         int members = 0;
         int capacity = 0;
@@ -223,7 +323,7 @@ public final class ForceRecruiter implements Recruiter {
                 capacity += world.unitDef(unit).capacity();
                 selfEscorting &= Forces.selfEscorting(world.unitDef(unit));
             } else if (Forces.member(world, player, unit, UnitOrder.ESCORT, target)) {
-                escorts++;
+                escorts += nearEscort(world, unit, true, campaign.muster(), buildTurns) ? 1 : 0;
             }
         }
         int attackers = demandAttackers(world, campaign, power, members);
@@ -244,7 +344,8 @@ public final class ForceRecruiter implements Recruiter {
     /** Сколько ещё нападающих нужно, считая по самому сильному типу, какой строят города игрока. */
     private int demandAttackers(World world, Campaign campaign, long power, int members) {
         if (power >= campaign.need()) {
-            return 0;
+            // Сил по сумме хватает, но измотать защитников некому: нужен боец посильнее, он сменит слабейшего.
+            return Forces.groupWears(world, campaign.player(), campaign.targetTile(), weights.wearPermille()) ? 0 : 1;
         }
         long best = 0;
         for (int city = 0; city < world.cityCount(); city++) {

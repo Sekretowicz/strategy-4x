@@ -16,7 +16,11 @@ import dev.game4x.core.world.World;
  * @param landing    клетка суши рядом с целью, куда высаживаются; {@link World#NONE} — сухопутный поход
  * @param drop       клетка воды рядом с {@link #landing}, где транспорт встаёт под высадку; {@link World#NONE} — сухопутный поход
  * @param need       сколько атаки ({@code CombatRules.attackPower}, сумма по группе) нужно, чтобы взять город
+ * @param steps      длина пути от места сбора до города в шагах: морем — по воде до высадки, через плацдарм — и дальше
+ *                   посуху ({@link LandReach}, {@link SeaReach})
+ * @param turns      за сколько ходов группа дойдёт от места сбора до города: путь (морем — по воде до высадки, через
+ *                   плацдарм — и дальше посуху) в шагах, делённых на скорость нападающих и транспорта
  */
 public record Campaign(int player, int city, int targetTile, int enemy, boolean overseas, int muster, int landing,
-                       int drop, long need) {
+                       int drop, long need, int steps, int turns) {
 }

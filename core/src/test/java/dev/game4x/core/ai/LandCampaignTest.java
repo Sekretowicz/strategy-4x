@@ -1,8 +1,11 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.UnitRules;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 import static dev.game4x.core.ai.AiFixture.ARCHER;
@@ -149,7 +153,7 @@ class LandCampaignTest {
     @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
-        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3);
+        MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3, 10);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNull();
         DiplomacyRules.declareWar(world, 1, 0);
         assertThat(new TargetPlanner(calm).plan(world, 0)).isNotNull();
@@ -205,6 +209,125 @@ class LandCampaignTest {
         assertThat(log.captured).isEqualTo(1);
         assertThat(world.cityOwner(world.cityAt(fixture.at(24, 10)))).isZero();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
+    }
+
+    @Test
+    void stuckCampaignGivesWayToABetterTarget() {
+        World world = world();
+        CityRules.place(world, 1, fixture.at(24, 18), 2, null, false);
+        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
+        Log log = new Log();
+        MilitaryAi.DEFAULT.prepare(world, 0, log);
+        TargetPlanner planner = new TargetPlanner(MilitaryAi.Weights.DEFAULT);
+        assertThat(planner.current(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
+
+        // Пара ходов без продвижения — столица всё ещё ценнее: замысел держится.
+        world.advanceTurn();
+        world.advanceTurn();
+        MilitaryAi.DEFAULT.prepare(world, 0, log);
+        assertThat(log.abandoned).isZero();
+        assertThat(planner.current(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
+
+        // Тридцать ходов никто не пришёл и не выступил: ценность замысла погасла, и войска идут на другой город.
+        for (int i = 0; i < 30; i++) {
+            world.advanceTurn();
+        }
+        MilitaryAi.DEFAULT.prepare(world, 0, log);
+        assertThat(log.abandoned).isEqualTo(1);
+        assertThat(log.planned.get(log.planned.size() - 1).targetTile()).isEqualTo(fixture.at(24, 18));
+        assertThat(planner.current(world, 0).targetTile()).isEqualTo(fixture.at(24, 18));
+    }
+
+    @Test
+    void groupThatCannotWearTheDefendersWaitsForAStrongerFighter() {
+        // Пикинёр держит секироносца без шансов, рыцарь его бьёт.
+        List<UnitDef> units = new ArrayList<>(AiFixture.UNITS);
+        int axeman = units.size();
+        units.add(new UnitDef("axeman", 30, 3, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        int pikeman = units.size();
+        units.add(new UnitDef("pikeman", 30, 1, 5, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        int knight = units.size();
+        units.add(new UnitDef("knight", 40, 12, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        fixture.units = units;
+        World world = world();
+        int target = fixture.at(24, 10);
+        UnitRules.fortify(world, world.addUnit(pikeman, 1, target));
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
+        int wear = MilitaryAi.Weights.DEFAULT.wearPermille();
+        assertThat(Forces.wears(world, world.unitTypes().get(axeman), target, wear)).isFalse();
+        assertThat(Forces.wears(world, world.unitTypes().get(knight), target, wear)).isTrue();
+        // Секироносцев в месте сбора по сумме сил хватает, но ни у одного нет шанса даже измотать пикинёров.
+        int[] axemen = new int[8];
+        for (int i = 0; i < axemen.length; i++) {
+            axemen[i] = world.addUnit(axeman, 0, campaign.muster());
+            UnitRules.fortify(world, axemen[i]);
+        }
+        long ready = 0;
+        for (int unit : axemen) {
+            ready += CombatRules.attackPower(world, unit);
+        }
+        assertThat(ready).isGreaterThanOrEqualTo(campaign.need());
+        ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT);
+        recruiter.recruit(world, campaign);
+        assertThat(Forces.power(world, 0, target)).isGreaterThanOrEqualTo(campaign.need());
+        assertThat(Forces.groupWears(world, 0, target, wear)).isFalse();
+        // Производство просит бойца посильнее, а группа не выступает.
+        assertThat(recruiter.demand(world, campaign).attackers()).isPositive();
+        Log log = new Log();
+        new StackAssault(MilitaryAi.Weights.DEFAULT).command(world, campaign, new Pathfinder(fixture.grid),
+                new Pathfinder(fixture.grid).newScratch(), new SplittableRandom(1), log);
+        assertThat(log.launched).isZero();
+        // Появился рыцарь, который может: он идёт в группу.
+        int fighter = world.addUnit(knight, 0, fixture.at(14, 10));
+        recruiter.recruit(world, campaign);
+        assertThat(world.unitGoal(fighter)).isEqualTo(target);
+        assertThat(Forces.groupWears(world, 0, target, wear)).isTrue();
+    }
+
+    @Test
+    void groupAtTheWallsWaitsForHelpButWearsTheDefendersWithoutIt() {
+        // Со свежей подмогой в месте сбора лучники у стен ждут её.
+        Log waiting = new Log();
+        siegeOfSpearmen(waiting, true);
+        assertThat(waiting.attacks).isZero();
+        assertThat(waiting.abandoned).isZero();
+        // Подмоги нет: шанс ниже штурмового, перевеса нет, но ждать нечего — бьют, чтобы измотать защитников.
+        Log alone = new Log();
+        siegeOfSpearmen(alone, false);
+        assertThat(alone.attacks).isPositive();
+    }
+
+    /** Два лучника у стен города с копейщиком; война объявлена; ход группы. */
+    private void siegeOfSpearmen(Log log, boolean help) {
+        World world = world();
+        int target = fixture.at(24, 10);
+        UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+        DiplomacyRules.declareWar(world, 0, 1);
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
+        for (int i = 0; i < 2; i++) {
+            int archer = world.addUnit(ARCHER, 0, fixture.at(23, 11));
+            Forces.enlist(world, archer, UnitOrder.ASSAULT, target, Forces.UNDER_WAY);
+        }
+        double chance = CombatRules.odds(world, world.unitTypes().get(ARCHER), target) * 1000;
+        assertThat(chance).isBetween((double) MilitaryAi.Weights.DEFAULT.wearPermille(),
+                (double) MilitaryAi.Weights.DEFAULT.attackPermille());
+        if (help) {
+            int fresh = world.addUnit(ARCHER, 0, campaign.muster());
+            Forces.enlist(world, fresh, UnitOrder.ASSAULT, target, Forces.GATHERING);
+        }
+        Pathfinder pathfinder = new Pathfinder(fixture.grid);
+        new StackAssault(MilitaryAi.Weights.DEFAULT).command(world, campaign, pathfinder, pathfinder.newScratch(),
+                new SplittableRandom(3), log);
+    }
+
+    @Test
+    void campaignTurnsFollowTheRealPath() {
+        World world = world();
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
+        // От места сбора (14,10) до соседки города (24,10) и в него — шагами лучника (одно очко движения).
+        int steps = fixture.grid.distance(fixture.at(14, 10), fixture.at(24, 10));
+        assertThat(campaign.steps()).isEqualTo(steps);
+        assertThat(campaign.turns()).isEqualTo(steps);
     }
 
     @Test

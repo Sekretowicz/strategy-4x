@@ -107,6 +107,40 @@ final class Forces {
     }
 
     /**
+     * Близко ли корабль к порту похода, чтобы служить ему: не дальше, чем гавани, которые строят походу корабли
+     * ({@code ProductionPlanner.Weights.shipyardReach}). Одинокий корабль издалека топят по пути: охрану для порта на
+     * Филиппинах звали с западного побережья США, её топили, звали следующую, а транспорты с войсками стояли в порту.
+     */
+    static boolean nearPort(World world, int tile, int port) {
+        return nearPort(world, tile, port, ProductionPlanner.Weights.DEFAULT.shipyardReach());
+    }
+
+    /** То же с другой досягаемостью ({@code reach} клеток). */
+    static boolean nearPort(World world, int tile, int port, int reach) {
+        return world.map().grid().distance(tile, port) <= reach;
+    }
+
+    /**
+     * Может ли боец такого типа хотя бы измотать защитников города: шанс победы над худшим для него защитником не ниже
+     * {@code wearPermille}. Сумма сил группы — ещё не шансы: десять слабых бойцов, у каждого из которых шанса нет,
+     * дойдя до стен, снимали осаду, а цель на следующий ход снова выходила лучшей (Китай в «WWII in the Pacific»).
+     */
+    static boolean wears(World world, UnitDef type, int targetTile, int wearPermille) {
+        return CombatRules.odds(world, type, targetTile) * 1000 >= wearPermille;
+    }
+
+    /** Есть ли в группе с этой целью нападающий, который может измотать защитников ({@link #wears}). */
+    static boolean groupWears(World world, int player, int targetTile, int wearPermille) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (member(world, player, unit, UnitOrder.ASSAULT, targetTile) && attacker(world.unitDef(unit))
+                    && wears(world, world.unitDef(unit), targetTile, wearPermille)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Сила лучшего нападающего игрока ({@code атака × здоровье}): из тех, что строят его города, и тех,
      * что у него уже есть. Ноль — нападать нечем.
      */

@@ -66,7 +66,9 @@ public final class StackAssault implements Commander {
             }
         }
         // Опоздавшие к выступлению идут следом сами.
-        if (present == 0 || !launched && ready * 100 < campaign.need() * weights.launchPercent()) {
+        // Выступают, когда сил хватает по сумме и хоть один может измотать защитников: иначе у стен сняли бы осаду.
+        if (present == 0 || !launched && (ready * 100 < campaign.need() * weights.launchPercent()
+                || !Forces.groupWears(world, player, target, weights.wearPermille()))) {
             return;
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -230,8 +232,11 @@ public final class StackAssault implements Commander {
                 }
             }
             boolean ahead = stack * 100 >= (long) CombatRules.defensePower(world, target) * weights.siegePercent();
+            // Группа в сборе, а подмоги нет: ждать нечего — бить и с шансом лишь измотать защитников. Иначе высаженная
+            // группа стояла у стен без конца (США у Саппоро в «WWII in the Pacific»: 23–26 ходов).
+            boolean alone = settled && near > 0 && !reinforced(world, campaign);
             if (best == World.NONE || bestChance * 1000 < weights.attackPermille()
-                    && !(ahead && bestChance * 1000 >= weights.wearPermille())) {
+                    && !((ahead || alone) && bestChance * 1000 >= weights.wearPermille())) {
                 // Оценка сил обещала успех, а у стен ни у кого нет шанса даже измотать защитников: целая группа
                 // в сборе лучше не станет — осаду снять, а не стоять без конца. Пока по городу бьют свои стрелки,
                 // защитники слабеют: тогда группа ждёт.
@@ -244,6 +249,29 @@ public final class StackAssault implements Commander {
             }
             strike(world, campaign, best, false, random, trace);
         }
+    }
+
+    /**
+     * Идёт ли группе у стен подмога: боец похода на борту, в пути к городу или набран в месте сбора не дольше
+     * терпения назад. Набранные давно и так и не выступившие — не подмога: их держит что-то другое (нет кораблей,
+     * сил на выход), и ждать их можно без конца.
+     */
+    private boolean reinforced(World world, Campaign campaign) {
+        int player = campaign.player();
+        int target = campaign.targetTile();
+        GridTopology grid = world.map().grid();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)) {
+                continue;
+            }
+            boolean aboard = world.unitCarrier(unit) != World.NONE;
+            boolean underWay = world.unitOrderJob(unit) == Forces.UNDER_WAY;
+            if (aboard || underWay && grid.distance(world.unitTile(unit), target) > 1
+                    || !underWay && world.turn() - world.unitOrderTurn(unit) <= weights.patience()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

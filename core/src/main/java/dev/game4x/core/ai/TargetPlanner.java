@@ -12,7 +12,9 @@ import dev.game4x.core.world.World;
 /**
  * Выбор цели: чужой город, за который больше всего дают при наименьших затратах. Ценность — размер
  * города (столица дороже), затраты — нужная атака ({@code siegePercent} от защиты города вместе с подмогой
- * вокруг него, {@link #relief}) плюс путь.
+ * вокруг него, {@link #relief}) плюс путь — по-настоящему: посуху в обход чужих городов ({@link LandReach}), морем по
+ * воде от порта ({@link SeaReach}). Путь в ходах ({@link Campaign#turns}) — для пересмотра застрявшего замысла
+ * ({@link #instead}).
  * Город на материке, где у игрока есть свой город, берётся посуху — сбор в ближайшем своём городе.
  * Иначе — морем: высадка на клетку суши рядом с целью, транспорт встаёт на соседнюю с ней воду
  * (лучше — ещё и соседнюю с городом: оттуда бьёт морская пехота), порт — ближайший свой город у того же
@@ -44,7 +46,7 @@ public final class TargetPlanner implements WarPlanner {
                 int tile = world.unitGoal(unit);
                 Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes());
                 return campaign != null ? campaign
-                        : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0);
+                        : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0, 0, 0);
             }
         }
         return null;
@@ -76,7 +78,7 @@ public final class TargetPlanner implements WarPlanner {
             }
             Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes());
             found[count++] = campaign != null ? campaign
-                    : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0);
+                    : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0, 0, 0);
         }
         return java.util.Arrays.copyOf(found, count);
     }
@@ -146,12 +148,28 @@ public final class TargetPlanner implements WarPlanner {
         return best;
     }
 
-    /** Чем выше, тем лучше цель. */
+    /**
+     * Цель, ради которой стоит бросить застрявший замысел: лучшая из тех, на которые не идут, если она ценнее его;
+     * ценность застрявшего гаснет с просрочкой — {@code терпение / (терпение + просрочка)}.
+     */
+    @Override
+    public Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue) {
+        if (stuck.city() == World.NONE) {
+            return null;
+        }
+        Campaign rival = best(world, player, running, running.length > 0 && running[0] != stuck);
+        if (rival == null) {
+            return null;
+        }
+        long worth = score(world, stuck, DiplomacyRules.atWar(world, player, stuck.enemy())) * weights.patience()
+                / (weights.patience() + overdue);
+        return score(world, rival, DiplomacyRules.atWar(world, player, rival.enemy())) > worth ? rival : null;
+    }
+
+    /** Чем выше, тем лучше цель: ценность за нужную атаку и путь (каждый шаг пути стоит {@code distanceCost} атаки). */
     private long score(World world, Campaign campaign, boolean war) {
         int value = world.cityPopulation(campaign.city()) + 2 + (world.isCapital(campaign.city()) ? 2 : 0);
-        int distance = world.map().grid().distance(campaign.muster(),
-                campaign.overseas() ? campaign.drop() : campaign.targetTile());
-        long score = value * 1_000_000L / (campaign.need() + (long) distance * weights.distanceCost() + 1);
+        long score = value * 1_000_000L / (campaign.need() + (long) campaign.steps() * weights.distanceCost() + 1);
         if (campaign.overseas()) {
             score = score * 100 / weights.overseasPercent();
         }
@@ -206,15 +224,51 @@ public final class TargetPlanner implements WarPlanner {
         }
         // Один материк — ещё не дорога: чужой город на перешейке посуху не обойти.
         if (muster != World.NONE && routes.reaches(world, player, muster, tile)) {
-            return new Campaign(player, city, tile, world.cityOwner(city), false, muster, World.NONE, World.NONE, need);
+            int steps = routes.landSteps(world, player, muster, tile);
+            return new Campaign(player, city, tile, world.cityOwner(city), false, muster, World.NONE, World.NONE, need,
+                    steps, turns(steps, landMoves(world, player)));
         }
         return overseas(world, player, city, need, routes);
     }
 
-    /** Память одного перебора целей игрока: разлив от места сбора (пока оно то же) и силы по материкам. */
+    /** Ходов на путь в столько шагов при такой скорости (в обычных очках движения). */
+    private static int turns(int steps, int moves) {
+        return (steps + moves - 1) / Math.max(1, moves);
+    }
+
+    /** Скорость сухопутной группы: у лучшего нападающего игрока (его ведут в поход первым). */
+    private static int landMoves(World world, int player) {
+        int champion = Forces.champion(world, player);
+        return champion == World.NONE ? 1 : world.unitTypes().get(champion).moves();
+    }
+
+    /** Скорость конвоя из порта: у самого быстрого транспорта, какой у игрока есть или какой порт построит. */
+    private static int seaMoves(World world, int player, int port) {
+        int moves = 1;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && Forces.transport(world.unitDef(unit))) {
+                moves = Math.max(moves, world.unitDef(unit).moves());
+            }
+        }
+        int city = world.cityAt(port);
+        for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (Forces.transport(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                moves = Math.max(moves, def.moves());
+            }
+        }
+        return moves;
+    }
+
+    /**
+     * Память одного перебора целей игрока: разлив посуху от места сбора (пока оно то же), разливы по воде от портов
+     * и силы по материкам.
+     */
     private static final class LandRoutes {
         private int from = World.NONE;
         private LandReach reach;
+        private SeaReach[] seas = new SeaReach[4];
+        private int ports;
         /** Сила свободных нападающих игрока по материкам: номер материка и сумма, парами по порядку появления. */
         private int[] continents = new int[4];
         private long[] powers = new long[4];
@@ -249,11 +303,34 @@ public final class TargetPlanner implements WarPlanner {
 
         /** Есть ли у города соседняя клетка, до которой можно дойти от места сбора. */
         boolean reaches(World world, int player, int muster, int target) {
+            return land(world, player, muster).nextTo(target);
+        }
+
+        /** Шагов от места сбора до соседней с городом клетки и в него. */
+        int landSteps(World world, int player, int muster, int target) {
+            return land(world, player, muster).stepsNextTo(target);
+        }
+
+        private LandReach land(World world, int player, int muster) {
             if (from != muster) {
                 from = muster;
                 reach = new LandReach(world, player, muster);
             }
-            return reach.nextTo(target);
+            return reach;
+        }
+
+        /** Шагов морем от порта до клетки воды; {@link SeaReach#UNREACHED} — не доплыть. */
+        int seaSteps(World world, int port, int water) {
+            for (int i = 0; i < ports; i++) {
+                if (seas[i].port() == port) {
+                    return seas[i].steps(water);
+                }
+            }
+            if (ports == seas.length) {
+                seas = java.util.Arrays.copyOf(seas, ports * 2);
+            }
+            seas[ports] = new SeaReach(world, port);
+            return seas[ports++].steps(water);
         }
     }
 
@@ -270,23 +347,27 @@ public final class TargetPlanner implements WarPlanner {
         int continent = world.continentOf(beachhead);
         int bestDrop = World.NONE;
         int bestPort = World.NONE;
+        int bestSteps = SeaReach.UNREACHED;
         for (int d = 0; d < directions; d++) {
             int drop = neighbors[beachhead * directions + d];
             if (drop == GridTopology.NO_TILE || !world.map().isWater(drop) || Forces.foreign(world, player, drop)) {
                 continue;
             }
             int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cityTile(city), need, routes);
-            if (port != World.NONE && (bestPort == World.NONE
-                    || grid.distance(port, drop) < grid.distance(bestPort, bestDrop))) {
+            int steps = port == World.NONE ? SeaReach.UNREACHED : routes.seaSteps(world, port, drop);
+            if (steps != SeaReach.UNREACHED && (bestPort == World.NONE || steps < bestSteps)) {
                 bestPort = port;
                 bestDrop = drop;
+                bestSteps = steps;
             }
         }
-        if (bestPort == World.NONE || !canShip(world, player, bestPort)) {
+        int landSteps = routes.landSteps(world, player, beachhead, world.cityTile(city));
+        if (bestPort == World.NONE || landSteps == LandReach.UNREACHED || !canShip(world, player, bestPort)) {
             return null;
         }
+        int turns = turns(bestSteps, seaMoves(world, player, bestPort)) + turns(landSteps, landMoves(world, player));
         return new Campaign(player, city, world.cityTile(city), world.cityOwner(city), true, bestPort, beachhead,
-                bestDrop, need);
+                bestDrop, need, bestSteps + landSteps, turns);
     }
 
     /**
@@ -324,6 +405,7 @@ public final class TargetPlanner implements WarPlanner {
         int bestLanding = World.NONE;
         int bestDrop = World.NONE;
         int bestPort = World.NONE;
+        int bestSteps = SeaReach.UNREACHED;
         int bestCost = Integer.MAX_VALUE;
         for (int d = 0; d < directions; d++) {
             int landing = neighbors[tile * directions + d];
@@ -338,24 +420,27 @@ public final class TargetPlanner implements WarPlanner {
                     continue;
                 }
                 int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cityTile(city), need, routes);
-                if (port == World.NONE) {
+                int steps = port == World.NONE ? SeaReach.UNREACHED : routes.seaSteps(world, port, drop);
+                if (steps == SeaReach.UNREACHED) {
                     continue;
                 }
                 // Вода рядом с самим городом лучше: оттуда морская пехота бьёт с борта — за это не жалко
                 // пары лишних клеток пути.
-                int cost = grid.distance(port, drop) + (grid.distance(drop, tile) == 1 ? 0 : weights.adjacentDrop());
+                int cost = steps + (grid.distance(drop, tile) == 1 ? 0 : weights.adjacentDrop());
                 if (cost < bestCost) {
                     bestCost = cost;
                     bestLanding = landing;
                     bestDrop = drop;
                     bestPort = port;
+                    bestSteps = steps;
                 }
             }
         }
         if (bestPort == World.NONE || !canShip(world, player, bestPort)) {
             return null;
         }
-        return new Campaign(player, city, tile, world.cityOwner(city), true, bestPort, bestLanding, bestDrop, need);
+        return new Campaign(player, city, tile, world.cityOwner(city), true, bestPort, bestLanding, bestDrop, need,
+                bestSteps, turns(bestSteps, seaMoves(world, player, bestPort)));
     }
 
     /**
@@ -401,7 +486,8 @@ public final class TargetPlanner implements WarPlanner {
             UnitDef def = world.unitDef(unit);
             if ((Forces.transport(def) || Forces.warship(def)) && (world.unitTile(unit) == port
                     || world.map().isWater(world.unitTile(unit))
-                    && Forces.touches(world, port, world.waterBodyOf(world.unitTile(unit))))) {
+                    && Forces.touches(world, port, world.waterBodyOf(world.unitTile(unit)))
+                    && Forces.nearPort(world, world.unitTile(unit), port))) {
                 transport |= Forces.transport(def);
                 alone &= !Forces.transport(def) || Forces.selfEscorting(def);
                 escort |= Forces.warship(def);

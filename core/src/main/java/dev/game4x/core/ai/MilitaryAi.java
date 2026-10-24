@@ -35,7 +35,7 @@ public final class MilitaryAi {
      * @param wearPermille  при перевесе группы нападать и с таким шансом: измотать защитников для следующих
      * @param overseasPercent во сколько процентов дороже кажется цель за морем
      * @param warPercent    во сколько процентов ценнее город того, с кем уже война
-     * @param distanceCost  сколько атаки «стоит» каждая клетка пути до цели при выборе цели
+     * @param distanceCost  сколько атаки «стоит» каждая клетка пути до лагеря при выборе похода на варваров
      * @param maxGroup      больше стольких юнитов в группе не бывает
      * @param coverEvery    на столько нападающих — один защитник, прикрывающий стопку
      * @param escorts       сколько боевых кораблей идёт с транспортами
@@ -53,12 +53,16 @@ public final class MilitaryAi {
      *                      свободных уже сейчас, и только против того, с кем уже война
      * @param occupationGarrison больше стольких бойцов город не держит ради усмирения сопротивления и против
      *                      перехода к сопернику ({@link Garrison})
+     * @param patience      терпение в ходах: ценность цели делится на {@code ходы пути + терпение}; столько ходов
+     *                      замысел может стоять без продвижения (сверх пути выступившей группы), а дальше его ценность
+     *                      умножается на {@code терпение / (терпение + просрочка)}
      */
     public record Weights(boolean startWars, int minCities, int siegePercent, int launchPercent,
                           int abortPercent, int attackPermille, int wearPermille, int overseasPercent, int warPercent,
                           int distanceCost, int maxGroup, int coverEvery, int escorts, int adjacentDrop,
                           int huntRange, int huntPercent, int coastPerShip, int maxPatrols, int reliefRadius,
-                          int reliefPercent, int beachheadCities, int occupationGarrison, int maxCampaigns) {
+                          int reliefPercent, int beachheadCities, int occupationGarrison, int maxCampaigns,
+                          int patience) {
 
         /** Сколько мест в полной группе достаётся нападающим: остальные — прикрытию (по одному на {@link #coverEvery}). */
         public int attackerSlots() {
@@ -66,7 +70,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3);
+                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3, 10);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */
@@ -148,6 +152,18 @@ public final class MilitaryAi {
             }
         }
         running = java.util.Arrays.copyOf(running, alive);
+        // Застрявший замысел уступает цели, которая ценнее его с поправкой на просрочку: иначе войска ждали в порту
+        // транспорт или стояли у стен по 30–40 ходов (США и Китай в «WWII in the Pacific»).
+        for (int i = 0; i < running.length; i++) {
+            int overdue = overdue(world, running[i]);
+            Campaign instead = overdue > 0 ? planner.instead(world, player, running, running[i], overdue) : null;
+            if (instead != null) {
+                trace.abandoned(running[i]);
+                recruiter.release(world, running[i]);
+                running[i] = instead;
+                trace.planned(instead);
+            }
+        }
         MilitaryDemand demand = MilitaryDemand.NONE;
         // Идущие замыслы добирают войска; просит у производства первый, кому чего-то не хватает.
         for (Campaign campaign : running) {
@@ -175,7 +191,11 @@ public final class MilitaryAi {
                 break;
             }
             recruiter.recruit(world, campaign);
-            if (Forces.power(world, player, campaign.targetTile()) * 100 < campaign.need() * weights.launchPercent()) {
+            // Ему не должно не хватать ничего — ни бойцов, ни мест на транспортах, ни охраны: производство строит
+            // только для первого, и поход морем без кораблей ждал бы в порту, пока его не снимут как застрявший, а
+            // потом задумывался снова (США под Коми в «WWII in the Pacific»: до 40 ходов).
+            if (Forces.power(world, player, campaign.targetTile()) * 100 < campaign.need() * weights.launchPercent()
+                    || recruiter.demand(world, campaign).any()) {
                 recruiter.release(world, campaign);
                 break;
             }
@@ -184,6 +204,36 @@ public final class MilitaryAi {
             running[running.length - 1] = campaign;
         }
         return demand;
+    }
+
+    /**
+     * Сколько ходов замысел стоит без продвижения сверх терпения: с последней смены приказа или стадии у его юнитов
+     * (новый боец, выход, посадка, высадка, удар — бой снимает приказ, и его возвращают) прошло больше ходов, чем
+     * терпение и, у выступившей группы, её путь. Без терпения собирающийся замысел уступал бы равной цели уже через ход,
+     * а та через ход — ему (замыслы Японии в «WWII in the Pacific» сменялись каждый ход). Замысел, чьи бойцы на борту,
+     * не застревает: их не бросить посреди моря.
+     */
+    private int overdue(World world, Campaign campaign) {
+        int player = campaign.player();
+        int target = campaign.targetTile();
+        int latest = Integer.MIN_VALUE;
+        boolean launched = false;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
+                    && !Forces.member(world, player, unit, UnitOrder.FERRY, target)
+                    && !Forces.member(world, player, unit, UnitOrder.ESCORT, target)) {
+                continue;
+            }
+            if (world.unitCarrier(unit) != World.NONE) {
+                return 0;
+            }
+            latest = Math.max(latest, world.unitOrderTurn(unit));
+            launched |= world.unitOrderJob(unit) == Forces.UNDER_WAY;
+        }
+        if (latest == Integer.MIN_VALUE) {
+            return 0;
+        }
+        return Math.max(0, world.turn() - latest - weights.patience() - (launched ? campaign.turns() : 0));
     }
 
     /** Войска замысла делают ход: сначала перевозка, потом сухопутная группа; потом свободный флот. */

@@ -26,6 +26,7 @@ import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.world.World;
 
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -83,7 +84,22 @@ public final class ScenarioTrace {
     private static final int PLANES_LOST = 23;
     private static final int INTERCEPTED = 24;
     private static final int INTERCEPTORS_DOWNED = 25;
-    private static final int COUNTERS = 26;
+    private static final int BUILT_TRANSPORT = 26;
+    /** Юнито-ходы простоя групп с приказом идти (сверх {@link #STUCK_TURNS}). */
+    private static final int STUCK = 27;
+    private static final int COUNTERS = 28;
+
+    /**
+     * Чем кончилась партия — для серии ({@link ScenarioBench}).
+     *
+     * @param winner  победитель ({@code none} — никто)
+     * @param victory как победил
+     * @param civs    цивилизации игроков по номеру
+     * @param metrics число по имени метрики, по номеру игрока; порядок метрик — порядок вывода
+     */
+    record Outcome(String winner, String victory, int turn, long fingerprint, List<String> civs,
+                   Map<String, int[]> metrics) {
+    }
 
     /** Захваченный город: что с ним стало при новом владельце. */
     private static final class Occupation {
@@ -112,6 +128,7 @@ public final class ScenarioTrace {
 
     private final World world;
     private final GridTopology grid;
+    private final PrintStream out;
     private final int[][] counters;
     private final Map<String, Integer> anomalies = new TreeMap<>();
     private final Map<String, Integer> built = new TreeMap<>();
@@ -119,16 +136,18 @@ public final class ScenarioTrace {
     private final Map<String, int[]> stuckGroups = new TreeMap<>();
     private int flips;
 
-    private ScenarioTrace(World world) {
+    private ScenarioTrace(World world, PrintStream out) {
         this.world = world;
         this.grid = world.map().grid();
+        this.out = out;
         this.counters = new int[world.playerCount() + 1][COUNTERS];
     }
 
     public static void main(String[] args) {
         String name = System.getProperty("t.biq");
         if (name == null) {
-            System.out.println("usage: -Dt.biq=file.biq [-Dt.turns=N] [-Dt.combatseed=N] [-Dt.military=on]");
+            System.out.println("usage: -Dt.biq=file.biq|ww2 [-Dt.turns=N] [-Dt.combatseed=N] [-Dt.military=on]"
+                    + " | -Dt.seeds=1-5 [-Dt.out=dir] [-Dt.compare=dir]");
             return;
         }
         Path file = scenarioFile(name);
@@ -136,13 +155,26 @@ public final class ScenarioTrace {
             System.out.println("scenario not found: " + name);
             return;
         }
-        Civ3Scenario scenario = Civ3Scenario.load(file);
-        System.out.printf("=== %s: %d players, %d cities, %s%n", scenario.title(), scenario.world().playerCount(),
-                scenario.world().cityCount(), scenario.world().rules().victory());
-        new ScenarioTrace(scenario.world()).run();
+        if (System.getProperty("t.seeds") != null) {
+            ScenarioBench.run(file);
+            return;
+        }
+        play(file, Long.getLong("t.combatseed", 1L), System.out);
     }
 
-    private static Path scenarioFile(String name) {
+    /** Одна партия сценария с этим seed боя; отчёт — в {@code out}. */
+    static Outcome play(Path file, long seed, PrintStream out) {
+        Civ3Scenario scenario = Civ3Scenario.load(file);
+        out.printf("=== %s: %d players, %d cities, combat seed %d, %s%n", scenario.title(),
+                scenario.world().playerCount(), scenario.world().cityCount(), seed, scenario.world().rules().victory());
+        return new ScenarioTrace(scenario.world(), out).run(seed);
+    }
+
+    /** Короткие имена сценариев-бенчмарков. */
+    private static final Map<String, String> ALIASES = Map.of("ww2", "9 WWII in the Pacific.biq");
+
+    static Path scenarioFile(String alias) {
+        String name = ALIASES.getOrDefault(alias, alias);
         Path direct = Path.of(name);
         if (Files.isRegularFile(direct)) {
             return direct;
@@ -161,12 +193,12 @@ public final class ScenarioTrace {
 
     // ---- Прогон
 
-    private void run() {
+    private Outcome run(long seed) {
         int turns = Integer.getInteger("t.turns", 100);
         int report = Integer.getInteger("t.report", 25);
         boolean barbarians = !"off".equals(System.getProperty("t.barbarians"));
         boolean overtime = "on".equals(System.getProperty("t.overtime"));
-        SplittableRandom random = new SplittableRandom(Long.getLong("t.combatseed", 1L));
+        SplittableRandom random = new SplittableRandom(seed);
         MilitaryTrace trace = counting("on".equals(System.getProperty("t.military")) ? new MilitaryLog(world)
                 : MilitaryTrace.NONE);
         Pathfinder pathfinder = new Pathfinder(grid);
@@ -243,26 +275,82 @@ public final class ScenarioTrace {
                 }
                 if (!decided && world.winner() != World.NONE) {
                     decided = true;
-                    System.out.printf("turn %d: %s wins (%s)%n", world.turn(), civ(world.winner()), VictoryRules.win(world));
+                    out.printf("turn %d: %s wins (%s)%n", world.turn(), civ(world.winner()), VictoryRules.win(world));
                 }
                 if ((turn + 1) % report == 0) {
                     table();
                 }
             }
         } catch (RuntimeException error) {
-            System.out.printf("!! CRASH on turn %d, stage %s%n", world.turn(), stage);
-            error.printStackTrace(System.out);
+            out.printf("!! CRASH on turn %d, stage %s%n", world.turn(), stage);
+            error.printStackTrace(out);
             anomalies.merge("CRASH", 1, Integer::sum);
         }
-        System.out.printf("%n=== finished after %d turns: avg turn %.1f ms, worst %.1f ms%n", played,
+        out.printf("%n=== finished after %d turns: avg turn %.1f ms, worst %.1f ms%n", played,
                 total / 1e6 / Math.max(1, played), worst / 1e6);
         table();
         operations();
         production();
         occupationReport();
         stuckReport();
-        System.out.println("--- anomalies: " + anomalies);
-        System.out.printf("--- fingerprint %016x%n", fingerprint());
+        out.println("--- anomalies: " + anomalies);
+        long print = fingerprint();
+        out.printf("--- fingerprint %016x%n", print);
+        return outcome(print);
+    }
+
+    private Outcome outcome(long print) {
+        int players = world.playerCount();
+        List<String> civs = new ArrayList<>();
+        for (int player = 0; player < players; player++) {
+            civs.add(civ(player));
+        }
+        Map<String, int[]> metrics = new java.util.LinkedHashMap<>();
+        int[] cities = metric(metrics, "cities");
+        int[] population = metric(metrics, "population");
+        int[] points = metric(metrics, "points");
+        int[] gold = metric(metrics, "gold");
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner >= 0 && owner < players) {
+                cities[owner]++;
+                population[owner] += world.cityPopulation(city);
+            }
+        }
+        for (int player = 0; player < players; player++) {
+            points[player] = VictoryRules.points(world, player);
+            gold[player] = world.playerGold(player);
+        }
+        int[] taken = metric(metrics, "cities_taken");
+        int[] lost = metric(metrics, "cities_lost");
+        for (Occupation occupation : occupations) {
+            if (occupation.to < players) {
+                taken[occupation.to]++;
+            }
+            if (occupation.from < players) {
+                lost[occupation.from]++;
+            }
+        }
+        String[] names = {"land_planned", "land_launched", "sea_planned", "sea_launched", "landed", "abandoned",
+                "assaults_won", "assaults_lost", "sea_hunts_won", "sea_hunts_lost", "sorties", "land_built", "land_lost",
+                "ships_built", "ships_lost", "transports_built", "civil_built", "stuck_unit_turns"};
+        int[] index = {PLANNED_LAND, LAUNCHED_LAND, PLANNED_SEA, LAUNCHED_SEA, LANDED, ABANDONED, WON, LOST, HUNT_WON,
+                HUNT_LOST, SORTIES, BUILT_LAND, LOST_LAND, BUILT_SEA, LOST_SEA, BUILT_TRANSPORT, BUILT_CIVIL, STUCK};
+        for (int i = 0; i < names.length; i++) {
+            int[] values = metric(metrics, names[i]);
+            for (int player = 0; player < players; player++) {
+                values[player] = counters[player][index[i]];
+            }
+        }
+        int winner = world.winner();
+        return new Outcome(winner == World.NONE ? "none" : civ(winner),
+                winner == World.NONE ? "-" : String.valueOf(VictoryRules.win(world)), world.turn(), print, civs, metrics);
+    }
+
+    private int[] metric(Map<String, int[]> metrics, String name) {
+        int[] values = new int[world.playerCount()];
+        metrics.put(name, values);
+        return values;
     }
 
     private static boolean marching(int order) {
@@ -353,7 +441,7 @@ public final class ScenarioTrace {
     private void watch(int player) {
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).current(world, player);
         if (campaign == null || campaign.city() == World.NONE) {
-            System.out.printf("turn %d: %s has no campaign%n", world.turn(), civ(player));
+            out.printf("turn %d: %s has no campaign%n", world.turn(), civ(player));
             return;
         }
         int target = campaign.targetTile();
@@ -377,17 +465,18 @@ public final class ScenarioTrace {
                 ships[atMuster ? 2 : 3]++;
             }
         }
-        System.out.printf("turn %d: %s -> %s (%s, need %d, muster %s): troops at muster %d (power %d), on the way %d (%d), "
+        out.printf("turn %d: %s -> %s (%s, need %d, muster %s): troops at muster %d (power %d), on the way %d (%d), "
                         + "aboard %d (%d), launched %d (%d); transports at muster %d, elsewhere %d, places %d; escorts at "
                         + "muster %d, elsewhere %d%n", world.turn(), civ(player), world.cityName(campaign.city()),
                 campaign.overseas() ? "sea" : "land", campaign.need(), at(campaign.muster()), troops[0], power[0], troops[1],
                 power[1], troops[2], power[2], troops[3], power[3], ships[0], ships[1], ships[4], ships[2], ships[3]);
-        // Все транспорты и корабли охраны игрока: где стоят и чьему замыслу служат — видно, кто не доходит до порта.
+        // Все транспорты и боевые корабли игрока: где стоят и чьему замыслу служат — видно, кто не доходит до порта и
+        // кто стоит рядом без дела.
         StringBuilder fleet = new StringBuilder();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && (TransportRules.isTransport(world.unitDef(unit))
-                    || world.unitOrder(unit) == UnitOrder.ESCORT.ordinal())) {
+            UnitDef def = world.unitExists(unit) ? world.unitDef(unit) : null;
+            if (def != null && world.unitOwner(unit) == player && (TransportRules.isTransport(def)
+                    || def.tags().contains(UnitRules.TAG_SEA) && def.attack() > 0)) {
                 fleet.append(' ').append(world.unitDef(unit).id()).append(" moves ").append(world.unitMoves(unit));
                 int goal = world.unitGoal(unit);
                 fleet.append(' ').append('#').append(unit).append('@').append(at(world.unitTile(unit))).append(' ')
@@ -398,7 +487,7 @@ public final class ScenarioTrace {
                 fleet.append(" cargo ").append(world.cargoCount(unit)).append(';');
             }
         }
-        System.out.printf("         transports:%s%n", fleet);
+        out.printf("         transports:%s%n", fleet);
     }
 
     // ---- Юниты: потери и постройка
@@ -445,6 +534,7 @@ public final class ScenarioTrace {
                 int owner = world.unitOwner(unit);
                 counters[owner][!military(def) ? BUILT_CIVIL : def.tags().contains(UnitRules.TAG_SEA) ? BUILT_SEA
                         : BUILT_LAND]++;
+                counters[owner][BUILT_TRANSPORT] += TransportRules.isTransport(def) ? 1 : 0;
                 built.merge(civ(owner) + " " + def.id(), 1, Integer::sum);
             }
         }
@@ -545,7 +635,7 @@ public final class ScenarioTrace {
     }
 
     private void occupationReport() {
-        System.out.printf("%n--- captured cities: %d%n", occupations.size());
+        out.printf("%n--- captured cities: %d%n", occupations.size());
         int held = 0;
         int retaken = 0;
         int gone = 0;
@@ -571,7 +661,7 @@ public final class ScenarioTrace {
             }
             resisting += taken.resisters > 0 ? 1 : 0;
             defected += taken.fate == 3 ? 1 : 0;
-            System.out.printf("    turn %3d %-16s %s -> %s size %d%s: %s; resisters %d for %d turns; disorder %d of first "
+            out.printf("    turn %3d %-16s %s -> %s size %d%s: %s; resisters %d for %d turns; disorder %d of first "
                             + "%d turns; worst flip risk %d.%d%%; garrison at +%d: %s; first build %s; happy building %s%n",
                     taken.turn, taken.name, civ(taken.from), civ(taken.to), taken.population,
                     taken.flipped ? " (FLIP)" : "", taken.fate == 0 ? "held " + taken.age + " turns"
@@ -581,7 +671,7 @@ public final class ScenarioTrace {
                     taken.garrison < 0 ? "-" : "" + taken.garrison, taken.firstBuild,
                     taken.happyBuiltAge < 0 ? "none (had " + taken.happyBefore + ")" : "after " + taken.happyBuiltAge);
         }
-        System.out.printf("    held %d, retaken %d, defected %d, gone %d; with resistance %d; with disorder %d (%d "
+        out.printf("    held %d, retaken %d, defected %d, gone %d; with resistance %d; with disorder %d (%d "
                         + "city-turns); empty at +%d: %d of %d; built a happy building: %d; flips in all: %d%n"
                         + "    first builds: %s%n", held, retaken, defected, gone, resisting, disorderly, disorderTurns,
                 OCCUPATION_TURNS, unguarded, watched, temples, flips, first);
@@ -601,6 +691,7 @@ public final class ScenarioTrace {
         group[0] = Math.max(group[0], turns);
         // Юнито-ходы простоя: по одному на юнита за каждый ход сверх порога.
         group[1]++;
+        counters[world.unitOwner(unit)][STUCK]++;
     }
 
     private void stuckReport() {
@@ -608,10 +699,10 @@ public final class ScenarioTrace {
         for (int[] group : stuckGroups.values()) {
             unitTurns += group[1];
         }
-        System.out.printf("%n--- groups standing still with marching orders for %d+ turns: %d groups, %d unit-turns%n",
+        out.printf("%n--- groups standing still with marching orders for %d+ turns: %d groups, %d unit-turns%n",
                 STUCK_TURNS, stuckGroups.size(), unitTurns);
         for (Map.Entry<String, int[]> group : stuckGroups.entrySet()) {
-            System.out.printf("    %s: up to %d turns, %d unit-turns%n", group.getKey(), group.getValue()[0],
+            out.printf("    %s: up to %d turns, %d unit-turns%n", group.getKey(), group.getValue()[0],
                     group.getValue()[1]);
         }
     }
@@ -658,7 +749,7 @@ public final class ScenarioTrace {
             campaign[owner] += order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.FERRY.ordinal()
                     || order == UnitOrder.ESCORT.ordinal() ? 1 : 0;
         }
-        System.out.printf("  -- turn %d%n", world.turn());
+        out.printf("  -- turn %d%n", world.turn());
         for (int player = 0; player < players; player++) {
             if (!world.playerAlive(player) && land[player] + sea[player] == 0) {
                 continue;
@@ -679,18 +770,18 @@ public final class ScenarioTrace {
                     wars.append(' ').append(civ(other));
                 }
             }
-            System.out.printf("     %-18s cities %3d pop %4d disorder %2d | land %4d (in campaign %3d, no order %3d) ships %3d civil %3d (working %3d)"
+            out.printf("     %-18s cities %3d pop %4d disorder %2d | land %4d (in campaign %3d, no order %3d) ships %3d civil %3d (working %3d)"
                             + " | attack %6d defense %6d threat %6d resistance %6d | gold %5d pts %5d | war:%s%n",
                     civ(player), cities, population, disorder, land[player], campaign[player], idle[player], sea[player], civil[player], working[player],
                     forces.attack(player) / MilitaryPower.SCALE, forces.defense(player) / MilitaryPower.SCALE,
                     forces.threat(player) / MilitaryPower.SCALE, forces.resistance(player) / MilitaryPower.SCALE,
                     world.playerGold(player), VictoryRules.points(world, player), wars);
         }
-        System.out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.campCount());
+        out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.campCount());
     }
 
     private void operations() {
-        System.out.printf("%n--- operations by player%n");
+        out.printf("%n--- operations by player%n");
         for (int player = 0; player < world.playerCount(); player++) {
             int[] c = counters[player];
             int any = 0;
@@ -700,7 +791,7 @@ public final class ScenarioTrace {
             if (any == 0) {
                 continue;
             }
-            System.out.printf("    %-18s land: planned %2d launched %2d | sea: planned %2d launched %2d (unguarded %d) landed %3d"
+            out.printf("    %-18s land: planned %2d launched %2d | sea: planned %2d launched %2d (unguarded %d) landed %3d"
                             + " | cities taken %2d, abandoned %2d | assaults won %3d lost %3d | sea hunts won %3d lost %3d"
                             + " | bombards %3d (hits %3d, kills %2d)"
                             + " | sorties %3d (hits %3d, kills %2d, planes lost %2d, intercepted %2d, interceptors downed %2d)"
@@ -714,12 +805,12 @@ public final class ScenarioTrace {
     }
 
     private void production() {
-        System.out.printf("%n--- units built: %s%n", built);
+        out.printf("%n--- units built: %s%n", built);
         Map<String, Integer> now = new TreeMap<>();
         for (int city = 0; city < world.cityCount(); city++) {
             now.merge(building(city), 1, Integer::sum);
         }
-        System.out.println("--- cities build now: " + now);
+        out.println("--- cities build now: " + now);
     }
 
     private long fingerprint() {
@@ -749,7 +840,7 @@ public final class ScenarioTrace {
 
     private void flag(String kind, String detail) {
         if (anomalies.merge(kind, 1, Integer::sum) <= MAX_PRINT) {
-            System.out.printf("  !! turn %d %s: %s%n", world.turn(), kind, detail);
+            out.printf("  !! turn %d %s: %s%n", world.turn(), kind, detail);
         }
     }
 

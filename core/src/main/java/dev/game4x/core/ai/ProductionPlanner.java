@@ -291,9 +291,15 @@ public final class ProductionPlanner {
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
                 attackers += attacker(def) ? 1 : 0;
-                campaignBuilding += attacker(def) ? 1 : 0;
-                placesBuilding += Forces.transport(def) ? def.capacity() : 0;
-                escortsBuilding += Forces.warship(def) || Forces.selfEscorting(def) ? 1 : 0;
+                // Нужду замысла закрывает только то, что другой город достроит не позже этого: иначе островок,
+                // которому строить транспорт тридцать ходов, держал бы без кораблей всю верфь страны.
+                int theirs = CityRules.turnsToBuild(world, other);
+                int ours = CityRules.turnsToBuild(def.cost(), stock, shields);
+                if (theirs >= 0 && (ours < 0 || theirs <= ours)) {
+                    campaignBuilding += attacker(def) ? 1 : 0;
+                    placesBuilding += Forces.transport(def) ? def.capacity() : 0;
+                    escortsBuilding += Forces.warship(def) || Forces.selfEscorting(def) ? 1 : 0;
+                }
             }
         }
         // Нужды замысла, которые этот город может закрыть: бойцов — с материка места сбора, корабли — у его воды.
@@ -387,10 +393,12 @@ public final class ProductionPlanner {
                             * hurry / 100, BuildFocus.NAVAL, civ, weights);
                 }
                 if (escortShort && Forces.warship(def) && bestNaval > 0) {
-                    // Сильнейший корабль — полные очки, слабейший — меньше в квадрат отношения сил.
+                    // Сильнейший корабль — полные очки, слабейший — меньше в отношение сил, а не в его квадрат, как у
+                    // береговой охраны: охрана нужна, чтобы конвой вышел, и срок важнее силы. С квадратом порт, где
+                    // ждали войска, брался за линкор на 18 ходов вместо эсминца на 3 (Апарри, «WWII in the Pacific»).
                     int might = def.attack() + def.defense();
-                    add(terms, Term.NAVY, (long) weights.navy() * might * might * hurry / 100
-                            / ((long) bestNaval * bestNaval), BuildFocus.NAVAL, civ, weights);
+                    add(terms, Term.NAVY, (long) weights.navy() * might * hurry / 100 / bestNaval,
+                            BuildFocus.NAVAL, civ, weights);
                 } else if (escortShort && Forces.selfEscorting(def)) {
                     add(terms, Term.NAVY, (long) weights.navy() * hurry / 200, BuildFocus.NAVAL, civ, weights);
                 }
