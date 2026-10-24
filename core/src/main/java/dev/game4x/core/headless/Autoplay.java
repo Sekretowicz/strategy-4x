@@ -10,6 +10,7 @@ import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
+import java.util.function.IntConsumer;
 import java.util.random.RandomGenerator;
 
 /**
@@ -35,6 +36,7 @@ public final class Autoplay {
     private final Reach reach;
     private Stage stage = Stage.DONE;
     private int stagePlayer = World.NONE;
+    private IntConsumer afterPlayer = player -> { };
 
     /** Партия с варварами (если они есть в правилах) и без трассы военных решений. */
     public Autoplay(World world, RandomGenerator random) {
@@ -59,6 +61,14 @@ public final class Autoplay {
         }
     }
 
+    /**
+     * Кого звать сразу после хода ИИ каждого игрока, до хода следующего: так замер видит то, что ИИ решил
+     * (расстановку жителей, производство), до того как конец хода это изменит. Мир слушатель не меняет.
+     */
+    public void afterPlayer(IntConsumer listener) {
+        this.afterPlayer = listener;
+    }
+
     public World world() {
         return world;
     }
@@ -79,6 +89,7 @@ public final class Autoplay {
             stage = Stage.PLAYER;
             stagePlayer = player;
             AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace);
+            afterPlayer.accept(player);
         }
         stagePlayer = World.NONE;
         if (barbarians) {

@@ -47,6 +47,9 @@ class PlaytestRunTest {
         }
         assertThat(rome.get("units").get(0).asInt()).isEqualTo(3);
         assertThat(rome.get("units_built").get(0).asInt()).isZero();
+        // Сверка жителей идёт после каждого хода ИИ: к концу партии сверки есть, «хуже» — не больше, чем сверок.
+        assertThat(rome.get("oracle_checks").get(3).asInt()).isPositive();
+        assertThat(rome.get("oracle_worse").get(3).asInt()).isBetween(0, rome.get("oracle_checks").get(3).asInt());
         assertThat(result.get("unitsByType").get("rome").has("settler")).isTrue();
         assertThat(result.get("cities")).isNotEmpty();
         assertThat(result.get("events")).isNotEmpty();

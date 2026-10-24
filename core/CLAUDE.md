@@ -21,7 +21,8 @@
 - `core.headless` — партия без окна, второй клиент границы ядра (ROADMAP 2a). `Autoplay` — ход всех игроков ИИ
   в порядке прототипа (`AiPlayer.playTurn` с военным ИИ по номерам, `BarbarianAi.playTurn`, `UnitRules.endTurn`,
   `BarbarianRules.endTurn`, `OccupationRules.endTurn`) с одним явным `RandomGenerator`; `stage()` — на какой стадии
-  оборвался ход. `WorldCheck.check(world, report)` — инварианты мира (стопки, чужие в клетке и городе, границы,
+  оборвался ход; `afterPlayer(слушатель)` — кого звать сразу после хода ИИ каждого игрока (замер плейтеста видит
+  решения ИИ до конца хода). `WorldCheck.check(world, report)` — инварианты мира (стопки, чужие в клетке и городе, границы,
   колонии, груз, жители и национальности, симметрия отношений); его же зовёт `ScenarioTrace`. Отпечаток мира —
   `World.fingerprint()` (всё, что влияет на игру; без объектов) и по частям `fingerprint(World.PRINT_*)` — видно,
   где разошлись два мира. Тест — `AutoplayDeterminismTest` (карта из генератора, правила со всеми механиками —

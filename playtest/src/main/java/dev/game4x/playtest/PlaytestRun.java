@@ -107,6 +107,7 @@ public final class PlaytestRun {
         recorder = new Recorder(world);
         world.setEvents(recorder);
         Autoplay autoplay = new Autoplay(world, new SplittableRandom(seed), recorder, true);
+        autoplay.afterPlayer(recorder::playerMoved);
         recorder.sample();
         String end = "turn limit";
         int played = 0;
