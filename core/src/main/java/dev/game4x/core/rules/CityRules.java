@@ -10,6 +10,8 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.diplomacy.WarRules;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.util.Bits;
@@ -646,9 +648,49 @@ public final class CityRules {
         world.setPlayerGold(oldOwner, world.playerGold(oldOwner) - gold);
         world.setPlayerGold(newOwner, world.playerGold(newOwner) + gold);
         world.addRuin(world.cityTile(city), world.cityName(city), oldOwner, newOwner, gold, World.RUIN_DESTROYED);
+        WarRules.cityRazed(world, newOwner, oldOwner);
         erase(world, city);
         // Последним: потерявший город может выбыть, и тогда номера городов меняются.
         VictoryRules.cityTaken(world, oldOwner, newOwner, population);
+    }
+
+    /**
+     * Город отдан по сделке ({@code DealRules}): как переход без боя, но гарнизон прежнего владельца не пропадает, а
+     * уходит в его столицу (нет столицы — пропадает). Жители не сопротивляются, очков победы за город никто не получает.
+     */
+    public static void cede(World world, int city, int newOwner) {
+        int tile = world.cityTile(city);
+        int oldOwner = world.cityOwner(city);
+        int capital = DiplomacyRules.capital(world, oldOwner);
+        int home = capital == World.NONE || capital == city ? World.NONE : world.cityTile(capital);
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.firstUnitAt(tile)) {
+            if (home == World.NONE || world.unitOwner(unit) != oldOwner) {
+                world.removeUnit(unit);
+            } else {
+                TransportRules.relocate(world, unit, home);
+            }
+        }
+        transfer(world, city, newOwner, false);
+    }
+
+    /**
+     * Во что город обходится в щитах: постройки по их цене и жители — по цене жителя у самого дешёвого типа, что
+     * основывает города (поселенец 30 щитов за двух жителей — 15); такого типа нет — по 10. Мерка для сделок: что
+     * стоит отданный город.
+     */
+    public static long worth(World world, int city) {
+        long citizen = 0;
+        for (UnitDef def : world.unitTypes()) {
+            if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && def.populationCost() > 0) {
+                long each = def.cost() / def.populationCost();
+                citizen = citizen == 0 ? each : Math.min(citizen, each);
+            }
+        }
+        long worth = (long) world.cityPopulation(city) * (citizen == 0 ? 10 : citizen);
+        for (int building = 0; building < world.buildings().size(); building++) {
+            worth += world.hasBuilding(city, building) ? Math.max(0, world.buildings().get(building).cost()) : 0;
+        }
+        return worth;
     }
 
     /**
@@ -688,6 +730,7 @@ public final class CityRules {
             world.setPlayerGold(oldOwner, world.playerGold(oldOwner) - gold);
             world.setPlayerGold(newOwner, world.playerGold(newOwner) + gold);
             world.setCityLoot(city, gold, oldOwner);
+            WarRules.cityCaptured(world, newOwner, oldOwner);
         }
         int population = world.cityPopulation(city);
         boolean wasCapital = world.isCapital(city);

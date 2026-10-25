@@ -709,6 +709,27 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        // s4x.war=N — активный игрок объявляет войну игроку N (знакомит их, если надо); s4x.warkills=K — и уже убил у
+        // него K сухопутных юнитов (счёт войны, WarRules); s4x.proposal=N — игрок N сразу приходит к активному со своим
+        // предложением, как в начале хода (DealAi.offerTo — без расписания предложений).
+        Integer warWith = Integer.getInteger("s4x.war");
+        if (warWith != null) {
+            world.setContact(activePlayer, warWith);
+            dev.game4x.core.diplomacy.DiplomacyRules.declareWar(world, activePlayer, warWith);
+            for (int i = Integer.getInteger("s4x.warkills", 0); i > 0; i--) {
+                world.addWarKill(activePlayer, warWith);
+            }
+            refresh();
+        }
+        Integer proposer = Integer.getInteger("s4x.proposal");
+        if (proposer != null) {
+            long[] deal = dev.game4x.core.ai.DealAi.offerTo(world, proposer, activePlayer);
+            if (deal.length > 0) {
+                diplomacy.offer(world, activePlayer, proposer, deal);
+            } else {
+                System.out.println("s4x.proposal: player " + proposer + " has nothing to offer");
+            }
+        }
         // s4x.talk=N — переговоры с игроком N; s4x.table=on — сразу стол торга; s4x.offer=сторона:раздел+... —
         // раскрыть разделы списков (сторона 0 — левый список, собеседника, 1 — правый, свой); s4x.dealitem=сторона:номер+... — положить на
         // стол пункты по их номерам среди предлагаемого стороной; s4x.say=N+... — выбрать ответы по счёту сверху.

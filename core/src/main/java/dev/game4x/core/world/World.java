@@ -184,6 +184,16 @@ public final class World {
      */
     private final int[] grievances;
     /**
+     * Счёт идущей (или последней) войны пары: {@code [игрок * owners + другой]}. Ход начала — один на пару; прочее —
+     * от лица первого: клеток в его границах на начало войны, сухопутных юнитов второго, им убитых, городов второго,
+     * им взятых, и им разрушенных. Начинается заново с каждой войной. Хранилище для {@code WarRules}.
+     */
+    private final int[] warSince;
+    private final int[] warTilesAtStart;
+    private final int[] warKills;
+    private final int[] warCaptures;
+    private final int[] warRazed;
+    /**
      * Действующие сделки по номеру: стороны, ход подписания и пункты, которые действуют, пока сделка жива
      * (см. {@code DealRules}). Сторона {@link #NONE} — номер свободен; свободный номер достаётся следующей сделке.
      */
@@ -472,6 +482,11 @@ public final class World {
         this.spies = Bits.create(owners * owners);
         this.spyBars = Bits.create(owners * owners);
         this.grievances = new int[AttitudeParams.Grievance.COUNT * owners * owners];
+        this.warSince = new int[owners * owners];
+        this.warTilesAtStart = new int[owners * owners];
+        this.warKills = new int[owners * owners];
+        this.warCaptures = new int[owners * owners];
+        this.warRazed = new int[owners * owners];
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -1325,6 +1340,60 @@ public final class World {
 
     public void setGrievance(int kind, int holder, int offender, int hundredths) {
         grievances[(kind * (playerCount + 1) + holder) * (playerCount + 1) + offender] = Math.max(0, hundredths);
+    }
+
+    /** Ход, когда началась война пары (идущая или последняя); ноль — не воевали. */
+    public int warSince(int player, int other) {
+        return warSince[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько клеток было в границах {@code player} на начало войны с {@code other}. */
+    public int warTilesAtStart(int player, int other) {
+        return warTilesAtStart[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько сухопутных юнитов {@code other} убил {@code player} за эту войну. */
+    public int warKills(int player, int other) {
+        return warKills[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько городов {@code other} взял {@code player} за эту войну. */
+    public int warCaptures(int player, int other) {
+        return warCaptures[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько городов {@code other} разрушил {@code player} за эту войну. */
+    public int warRazed(int player, int other) {
+        return warRazed[player * (playerCount + 1) + other];
+    }
+
+    /** Новая война пары: ход начала и клетки сторон на её начало; прочий счёт — с нуля. */
+    public void startWarRecord(int player, int other, int tilesOfPlayer, int tilesOfOther) {
+        int owners = playerCount + 1;
+        int forward = player * owners + other;
+        int back = other * owners + player;
+        warSince[forward] = turn;
+        warSince[back] = turn;
+        warTilesAtStart[forward] = tilesOfPlayer;
+        warTilesAtStart[back] = tilesOfOther;
+        warKills[forward] = 0;
+        warKills[back] = 0;
+        warCaptures[forward] = 0;
+        warCaptures[back] = 0;
+        warRazed[forward] = 0;
+        warRazed[back] = 0;
+    }
+
+    public void addWarKill(int player, int other) {
+        warKills[player * (playerCount + 1) + other]++;
+    }
+
+    public void addWarCapture(int player, int other) {
+        warCaptures[player * (playerCount + 1) + other]++;
+    }
+
+    public void addWarRazed(int player, int other) {
+        warRazed[player * (playerCount + 1) + other]++;
     }
 
     /** Помнит ли {@code victim} сорванную игроком сделку: обида за срыв ещё не сошла. */
@@ -2542,6 +2611,11 @@ public final class World {
                 hash = mix(hash, spies);
                 hash = mix(hash, spyBars);
                 hash = mix(hash, grievances);
+                hash = mix(hash, warSince);
+                hash = mix(hash, warTilesAtStart);
+                hash = mix(hash, warKills);
+                hash = mix(hash, warCaptures);
+                hash = mix(hash, warRazed);
                 hash = mix(hash, dealSlots);
                 for (int deal = 0; deal < dealSlots; deal++) {
                     if (dealFirst[deal] == NONE) {

@@ -1,6 +1,7 @@
 package dev.game4x.core.rules;
 
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.diplomacy.WarRules;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
@@ -110,13 +111,16 @@ public final class VictoryRules {
     // ---- События
 
     /**
-     * Юнит погиб в бою или взят с беззащитной стопкой. Звать после того, как юнит убран из мира.
+     * Юнит погиб в бою или взят с беззащитной стопкой (в счёт войны — {@link WarRules#unitKilled}). Звать после того,
+     * как юнит убран из мира.
      *
      * @param victor игрок, чей юнит победил
      * @param loser  владелец погибшего
      * @param type   тип погибшего: номер в {@link World#unitTypes()}
      */
     static void unitDefeated(World world, int victor, int loser, int type) {
+        // Счёт войны ведётся и без победы по очкам: по нему ИИ судит о мире.
+        WarRules.unitKilled(world, victor, loser, type);
         VictoryParams params = world.rules().victory();
         if (!params.enabled()) {
             return;

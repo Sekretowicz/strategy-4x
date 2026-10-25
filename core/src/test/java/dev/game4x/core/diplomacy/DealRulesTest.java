@@ -83,8 +83,11 @@ class DealRulesTest {
                 .isEqualTo(Offer.UNSUPPORTED);
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.TERRITORY_MAP, 0)))
                 .isEqualTo(Offer.UNSUPPORTED);
+        // Столицу не отдают, чужой город — тем более.
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.CITY, 0, 0, 0)))
-                .isEqualTo(Offer.UNSUPPORTED);
+                .isEqualTo(Offer.CAPITAL);
+        assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.CITY, 0, 1, 0)))
+                .isEqualTo(Offer.NOT_OWNED);
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.PEACE, 0)))
                 .isEqualTo(Offer.NOT_AT_WAR);
 
@@ -103,8 +106,10 @@ class DealRulesTest {
         DiplomacyRules.declareWar(world, 0, 1);
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
 
+        // В войну — мир и плата за него (золото, и за ход тоже, технологии, ресурсы, города); соглашения — нет.
+        assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.ROP, 0))).isEqualTo(Offer.AT_WAR);
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 5)))
-                .isEqualTo(Offer.AT_WAR);
+                .isEqualTo(Offer.OK);
         assertThat(DealRules.canSign(world, 0, 1, new long[] {tech})).isEqualTo(Offer.AT_WAR);
 
         assertThat(DealRules.sign(world, 1, 0, new long[] {DealRules.item(Kind.PEACE, 1), tech}))

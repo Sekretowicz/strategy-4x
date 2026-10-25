@@ -6,6 +6,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.world.World;
@@ -111,7 +112,9 @@ public final class DealRules {
         NO_CAPITAL,
         /** Рабочего отдают только из своей столицы, как в Civ3. */
         NOT_IN_CAPITAL,
-        /** Такого вида пункта в игре пока нет (карты — тумана войны нет; города). */
+        /** Столицу не отдают. */
+        CAPITAL,
+        /** Такого вида пункта в игре пока нет (карты — тумана войны нет). */
         UNSUPPORTED,
         /** Пункт собран неправильно: дающий не тот, количество не положительное, аргумента нет. */
         BAD_ITEM,
@@ -186,7 +189,9 @@ public final class DealRules {
         }
         Kind kind = kind(item);
         boolean war = world.atWar(giver, taker);
-        if (war && kind != Kind.PEACE && kind != Kind.GOLD && kind != Kind.TECH && kind != Kind.WORKER) {
+        // В войну — только мир и то, что идёт к нему платой: сделка без мира не подписывается (canSign).
+        if (war && kind != Kind.PEACE && kind != Kind.GOLD && kind != Kind.GOLD_PER_TURN && kind != Kind.TECH
+                && kind != Kind.WORKER && kind != Kind.RESOURCE && kind != Kind.CITY) {
             return Offer.AT_WAR;
         }
         int arg = arg(item);
@@ -197,7 +202,8 @@ public final class DealRules {
             case ALLIANCE -> canOfferAlliance(world, giver, taker, arg);
             case EMBARGO -> canOfferEmbargo(world, giver, taker, arg);
             case RESOURCE -> canOfferResource(world, giver, taker, arg);
-            case WORLD_MAP, TERRITORY_MAP, CITY -> Offer.UNSUPPORTED;
+            case WORLD_MAP, TERRITORY_MAP -> Offer.UNSUPPORTED;
+            case CITY -> canOfferCity(world, giver, arg);
             case CONTACT -> canOfferContact(world, giver, taker, arg);
             case GOLD, GOLD_PER_TURN -> amount(item) <= 0 ? Offer.BAD_ITEM
                     : world.playerGold(giver) < amount(item) ? Offer.NO_GOLD : Offer.OK;
@@ -245,6 +251,17 @@ public final class DealRules {
             return Offer.NO_TECH;
         }
         return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
+    }
+
+    /** Город — свой и не столица. */
+    private static Offer canOfferCity(World world, int giver, int city) {
+        if (city < 0 || city >= world.cityCount()) {
+            return Offer.BAD_ITEM;
+        }
+        if (world.cityOwner(city) != giver) {
+            return Offer.NOT_OWNED;
+        }
+        return world.isCapital(city) ? Offer.CAPITAL : Offer.OK;
     }
 
     private static Offer canOfferResource(World world, int giver, int taker, int resource) {
@@ -399,6 +416,7 @@ public final class DealRules {
                 case RESOURCE -> world.map().resourceTypes().size();
                 case TECH -> world.techs().size();
                 case WORKER -> world.unitSlots();
+                case CITY -> world.cityCount();
                 default -> 1;
             };
             int amount = switch (kind) {
@@ -406,7 +424,8 @@ public final class DealRules {
                 case GOLD_PER_TURN -> Math.min(world.playerGold(giver), ResearchRules.income(world, giver));
                 default -> 0;
             };
-            boolean single = args == 1 && kind != Kind.RESOURCE && kind != Kind.TECH && kind != Kind.WORKER;
+            boolean single = args == 1 && kind != Kind.RESOURCE && kind != Kind.TECH && kind != Kind.WORKER
+                    && kind != Kind.CITY;
             for (int arg = 0; arg < args; arg++) {
                 long item = item(kind, giver, single ? NO_ARG : arg, amount);
                 if (canOffer(world, giver, taker, item) == Offer.OK) {
@@ -494,6 +513,7 @@ public final class DealRules {
                 }
                 case CONTACT -> world.setContact(taker, arg(item));
                 case WORKER -> giveUnit(world, arg(item), taker);
+                case CITY -> CityRules.cede(world, arg(item), taker);
                 case PEACE -> {
                     world.setWar(first, second, false);
                     peaceMade(world, first, second);
@@ -518,8 +538,41 @@ public final class DealRules {
         if (count > 0) {
             world.addDeal(first, second, Arrays.copyOf(lasting, count));
         }
+        for (long item : items) {
+            if (kind(item) == Kind.PEACE) {
+                // Предложивший мир — первый: его обида на принявшего тает тем больше, чем меньше тот взял.
+                AttitudeRules.peaceSigned(world, first, second, tribute(world, first, second, items));
+            }
+        }
         world.events().dealSigned(first, second, items.clone());
         return Offer.OK;
+    }
+
+    /**
+     * Сколько {@code giver} отдаёт по сделке, в золоте — мерка правил, а не оценка ИИ: золото как есть, золото за ход
+     * — за весь срок ({@code DiplomacyParams.perTurnWorth}), технология — по её цене в колбах, ресурс — по ценам
+     * {@code DiplomacyParams} (роскошь — за каждый город получателя), город — по {@link CityRules#worth}, рабочий —
+     * {@code workerWorth}; соглашения — ничего.
+     */
+    public static long tribute(World world, int giver, int taker, long[] items) {
+        DiplomacyParams params = world.rules().diplomacy();
+        long sum = 0;
+        for (long item : items) {
+            if (giver(item) != giver) {
+                continue;
+            }
+            sum += switch (kind(item)) {
+                case GOLD -> amount(item);
+                case GOLD_PER_TURN -> (long) amount(item) * params.perTurnWorth();
+                case TECH -> ResearchRules.cost(world, arg(item));
+                case RESOURCE -> world.map().resourceTypes().get(arg(item)).kind() == ResourceDef.Kind.LUXURY
+                        ? (long) world.cityCountOf(taker) * params.luxuryPerCity() : params.resourceWorth();
+                case CITY -> CityRules.worth(world, arg(item));
+                case WORKER -> params.workerWorth();
+                default -> 0;
+            };
+        }
+        return sum;
     }
 
     /**

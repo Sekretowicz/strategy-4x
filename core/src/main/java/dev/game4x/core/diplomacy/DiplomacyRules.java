@@ -272,6 +272,7 @@ public final class DiplomacyRules {
         War verdict = canDeclareWar(world, player, target);
         if (verdict == War.OK) {
             world.setWar(player, target, true);
+            WarRules.begin(world, player, target);
             AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.WAR);
             DealRules.endAll(world, player, target, player);
             // Пакт о взаимной защите: партнёры жертвы объявляют войну напавшему. Дальше по цепочке
@@ -281,6 +282,7 @@ public final class DiplomacyRules {
                         && !world.relationLocked(partner, player)
                         && DealRules.find(world, partner, target, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE) {
                     world.setWar(partner, player, true);
+                    WarRules.begin(world, partner, player);
                     DealRules.endAll(world, partner, player, World.NONE);
                 }
             }
@@ -325,6 +327,10 @@ public final class DiplomacyRules {
      * Ни {@link #declareWar}, ни {@link #makePeace}, ни сделка о мире, ни чужой пакт их не тронут.
      */
     public static void lock(World world, int player, int other, boolean war) {
+        if (war && !world.atWar(player, other)) {
+            world.setWar(player, other, true);
+            WarRules.begin(world, player, other);
+        }
         world.setWar(player, other, war);
         world.lockRelation(player, other);
     }

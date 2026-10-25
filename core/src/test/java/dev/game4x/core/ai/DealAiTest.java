@@ -7,6 +7,7 @@ import dev.game4x.core.data.DataRegistry;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
+import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.diplomacy.DiplomacyFixture;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.TradeRules;
@@ -57,7 +58,6 @@ class DealAiTest {
     void itemsHaveStubPrices() {
         World world = bronzeAtFirst();
 
-        assertThat(DealAi.worth(world, 0, 1, DealRules.item(Kind.PEACE, 1))).isEqualTo(100);
         assertThat(DealAi.worth(world, 0, 1, DealRules.item(Kind.GOLD_PER_TURN, 1, DealRules.NO_ARG, 5)))
                 .isEqualTo(100);
         assertThat(DealAi.worth(world, 0, 1, gold(1, 70))).isEqualTo(70);
@@ -174,19 +174,72 @@ class DealAiTest {
     }
 
     @Test
-    void strongerAiSellsPeaceToWeaker() {
+    void formalWarEndsInPeaceForNothingAfterAFewTurns() {
+        fixture.players = 2;
+        World world = acquainted();
+        DiplomacyRules.declareWar(world, 0, 1);
+
+        // Свежая война миром сразу не кончается: пыл.
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
+
+        // Общей границы нет, никого не убили: через несколько ходов — мир даром.
+        for (int turn = 0; turn < 6; turn++) {
+            world.advanceTurn();
+        }
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
+        assertThat(world.playerGold(0)).isEqualTo(1000);
+        assertThat(world.playerGold(1)).isEqualTo(1000);
+    }
+
+    @Test
+    void losingAiPaysForPeace() {
         World world = acquainted();
         for (int i = 0; i < 3; i++) {
             world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
         }
         world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 8));
         DiplomacyRules.declareWar(world, 0, 1);
+        for (int i = 0; i < 8; i++) {
+            world.addWarKill(0, 1);
+        }
+        for (int turn = 0; turn < 5; turn++) {
+            world.advanceTurn();
+        }
+        MilitaryPower power = new MilitaryPower(world, 100, 100);
+        assertThat(WarScore.peaceGain(world, 1, 0, power)).isPositive();
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isNegative();
+
+        DealAi.negotiate(world, 0);
+
+        // Проигрывающий платит выигрывающему, сколько тот просит.
+        assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
+        assertThat(world.playerGold(0)).isGreaterThan(1000);
+        assertThat(world.playerGold(0) + world.playerGold(1)).isEqualTo(2000);
+    }
+
+    @Test
+    void losingAiWithoutGoldReturnsACapturedCity() {
+        World world = acquainted();
+        int taken = dev.game4x.core.rules.CityRules.place(world, 0, fixture.at(12, 8), 8, "Taken", false);
+        for (int i = 0; i < 3; i++) {
+            world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
+        }
+        DiplomacyRules.declareWar(world, 1, 0);
+        dev.game4x.core.rules.CityRules.capture(world, taken, 1);
+        for (int i = 0; i < 12; i++) {
+            world.addWarKill(0, 1);
+        }
+        world.setPlayerGold(1, 0);
+        for (int turn = 0; turn < 5; turn++) {
+            world.advanceTurn();
+        }
 
         DealAi.negotiate(world, 0);
 
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
-        assertThat(world.playerGold(0)).isEqualTo(1100);
-        assertThat(world.playerGold(1)).isEqualTo(900);
+        assertThat(world.cityOwner(world.cityAt(fixture.at(12, 8)))).isZero();
     }
 
     @Test
@@ -320,6 +373,36 @@ class DealAiTest {
     }
 
     @Test
+    void allyMakesNoSeparatePeaceWhileTheAllianceRuns() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+        assertThat(DealRules.sign(world, 0, 2, new long[] {DealRules.item(Kind.ALLIANCE, 0, 1, 0)}))
+                .isEqualTo(Offer.OK);
+        long peace = DealRules.item(Kind.PEACE, 2);
+
+        assertThat(DealAi.judge(world, 2, 1, new long[] {peace, gold(1, 1000)})).isEqualTo(Verdict.NEVER);
+        // Союз отслужил срок — мир можно.
+        for (int turn = 0; turn < DiplomacyFixture.DIPLOMACY.dealTurns(); turn++) {
+            world.advanceTurn();
+        }
+        assertThat(DealAi.judge(world, 2, 1, new long[] {peace, gold(1, 1000)})).isNotEqualTo(Verdict.NEVER);
+    }
+
+    @Test
+    void recentPeaceIsNotBrokenForAnAlliance() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 2, 1);
+        assertThat(DealRules.sign(world, 2, 1, new long[] {DealRules.item(Kind.PEACE, 2)})).isEqualTo(Offer.OK);
+        DiplomacyRules.declareWar(world, 0, 1);
+
+        // Третий только что помирился с целью: мир в сроке, в союз он не вступает ни за какую плату.
+        assertThat(DealAi.judge(world, 2, 0, new long[] {DealRules.item(Kind.ALLIANCE, 0, 1, 0), gold(0, 1000)}))
+                .isEqualTo(Verdict.NEVER);
+    }
+
+    @Test
     void aiAtWarDoesNotJoinAnotherOne() {
         fixture.players = 4;
         World world = acquainted();
@@ -350,10 +433,58 @@ class DealAiTest {
         assertThat(DealAi.allianceWorth(world, 2, 0, 1, power)).isEqualTo(800);
         // Первому враг вчетверо сильнее, а союзник прибавит лишь пятую часть войны: 200 × 4 × 2 × 1/5.
         assertThat(DealAi.allianceWorth(world, 0, 2, 1, power)).isEqualTo(320);
-        // Обида на цель удешевляет вступление: две войны — 16 очков, на 10 % за очко.
+        // Обида на цель — неприязнь, которую вступающий ставит против цены: две войны — 16 очков по 15 % мерки (200).
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
-        assertThat(DealAi.allianceWorth(world, 2, 0, 1, power)).isEqualTo(800 * 100 / 260);
+        assertThat(DealAi.allianceGain(world, 2, 0, 1, power)).isEqualTo(200 * 16 * 15 / 100 - 800);
+    }
+
+    @Test
+    void aiJoinsForFreeAgainstThoseItHates() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+        // Третий зол на цель: та воевала с ним (16 очков обиды, неприязнь 480 против цены войны 200).
+        AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
+        AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
+
+        DealAi.negotiate(world, 0);
+
+        assertThat(DealRules.find(world, 0, 2, Kind.ALLIANCE, 1)).isNotEqualTo(World.NONE);
+        assertThat(DiplomacyRules.atWar(world, 2, 1)).isTrue();
+        assertThat(world.playerGold(0)).isEqualTo(1000);
+        assertThat(world.playerGold(2)).isEqualTo(1000);
+    }
+
+    @Test
+    void aiTakesATechnologyForJoiningTheWar() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+        // Бронзу знают первый и враг (48 колб × 1/3 не знающих = 16): её третий берёт, остаток — золотом.
+        world.learn(0, DiplomacyFixture.BRONZE);
+        world.learn(1, DiplomacyFixture.BRONZE);
+
+        DealAi.negotiate(world, 0);
+
+        assertThat(DealRules.find(world, 0, 2, Kind.ALLIANCE, 1)).isNotEqualTo(World.NONE);
+        assertThat(world.knows(2, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.playerGold(2)).isEqualTo(1000 + 200 - 16);
+    }
+
+    @Test
+    void monopolyIsNotAskedForAnAllianceButGoldIs() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+        // Бронзу знает только первый: монополию он за союз не отдаст — третий берёт всё золотом.
+        world.learn(0, DiplomacyFixture.BRONZE);
+
+        DealAi.negotiate(world, 0);
+
+        assertThat(DealRules.find(world, 0, 2, Kind.ALLIANCE, 1)).isNotEqualTo(World.NONE);
+        assertThat(world.knows(2, DiplomacyFixture.BRONZE)).isFalse();
+        assertThat(world.playerGold(2)).isEqualTo(1200);
     }
 
     @Test
@@ -380,5 +511,26 @@ class DealAiTest {
         assertThat(DealAi.judge(world, 2, 0, new long[] {alliance, gold(0, 1000)})).isEqualTo(Verdict.NEVER);
         // Тот, кто уже воюет с целью, расселению не помеха: союз ему выгоден.
         assertThat(DealAi.judge(world, 0, 2, new long[] {alliance})).isEqualTo(Verdict.ACCEPT);
+    }
+
+    @Test
+    void aiTakesASurplusLuxuryForJoiningTheWar() {
+        fixture.resources[fixture.at(10, 8)] = DiplomacyFixture.WINE;
+        fixture.resources[fixture.at(8, 10)] = DiplomacyFixture.WINE;
+        World world = acquainted();
+        // Столицы первого и третьего связаны дорогой; вино у первого — в двух источниках.
+        for (int y = 10; y <= 28; y += 2) {
+            DiplomacyFixture.road(world, fixture.at(8, y));
+        }
+        DiplomacyFixture.road(world, fixture.at(10, 8));
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+
+        DealAi.negotiate(world, 0);
+
+        // Технологии взамен нет: вино (город × 30 = 30) и остаток золотом.
+        assertThat(DealRules.find(world, 0, 2, Kind.ALLIANCE, 1)).isNotEqualTo(World.NONE);
+        assertThat(DealRules.find(world, 0, 2, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
+        assertThat(world.playerGold(2)).isEqualTo(1000 + 200 - 30);
     }
 }

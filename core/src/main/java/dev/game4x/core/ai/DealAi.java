@@ -8,6 +8,7 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.world.World;
@@ -51,16 +52,17 @@ public final class DealAi {
 
     /** Цена пункта в золоте для ИИ {@code ai}, торгующего с {@code other}; знак не важен — см. {@link #receives}. */
     public static long worth(World world, int ai, int other, long item) {
-        return worth(world, ai, other, item, DealRules.kind(item) == Kind.ALLIANCE ? forces(world) : null);
+        Kind kind = DealRules.kind(item);
+        return worth(world, ai, other, item, kind == Kind.ALLIANCE || kind == Kind.PEACE ? forces(world) : null);
     }
 
-    /** @param power оценка армий; нужна только союзу ({@link #allianceWorth}) */
+    /** @param power оценка армий; нужна только союзу ({@link #allianceWorth}) и миру ({@link WarScore#peaceGain}) */
     private static long worth(World world, int ai, int other, long item, MilitaryPower power) {
         DiplomacyParams params = world.rules().diplomacy();
         int giver = DealRules.giver(item);
         int taker = giver == ai ? other : ai;
         return switch (DealRules.kind(item)) {
-            case PEACE -> params.peaceWorth();
+            case PEACE -> Math.abs(WarScore.peaceGain(world, ai, other, power));
             case ROP -> params.passageWorth();
             case MPP -> params.protectionWorth();
             case ALLIANCE -> allianceWorth(world, ai, other, DealRules.arg(item), power);
@@ -72,26 +74,51 @@ public final class DealAi {
             case TECH -> techWorth(world, ai, DealRules.arg(item));
             case RESOURCE -> world.map().resourceTypes().get(DealRules.arg(item)).kind() == ResourceDef.Kind.LUXURY
                     ? (long) world.cityCountOf(taker) * params.luxuryPerCity() : params.resourceWorth();
-            case WORLD_MAP, TERRITORY_MAP, CITY -> 0;
+            case CITY -> cityWorth(world, ai, item);
+            case WORLD_MAP, TERRITORY_MAP -> 0;
         };
     }
 
+    /** Во сколько процентов ИИ ценит свой исконный город: втрое против чужого. */
+    private static final int ORIGINAL_CITY_PERCENT = 300;
+    /** Больше стольких исконных городов ИИ за одну сделку не отдаёт. */
+    private static final int MAX_ORIGINAL_CITIES = 2;
+
     /**
-     * Цена союза против {@code target}: {@link DiplomacyParams#allianceWorth()} за каждый свой город, по силам армий
-     * ({@link MilitaryPower#strength}; отношения сил — не дальше {@link #MAX_RATIO} раз в обе стороны):
-     * <ul>
-     *   <li>тому, кто уже воюет с целью, — выгода: тем больше, чем сильнее враг против него самого и чем больше
-     *       прибавит к войне союзник — {@code цена × враг / свой × 2 × союзник / (союзник + враг)};</li>
-     *   <li>тому, кто союзом вступает в войну, — цена: тем выше, чем сильнее цель против него,
-     *       {@code цена × цель / свой}, втрое и больше — против того, у кого нет города на его материке
-     *       ({@link WarDecision.Weights#overseasPercent}), и тем ниже, чем хуже он к цели относится (на
-     *       {@link #GRUDGE_PERCENT} за очко обиды).</li>
-     * </ul>
-     * Равные силы и размер — номинал с обеих сторон: на сильного врага слабый не вступится и за плату, сильного
-     * союзника слабый зовёт охотно. За город — потому что война стоит державе тем больше, чем она больше, и плата
-     * должна быть заметна рядом с её казной.
+     * Цена города ({@link CityRules#worth}: постройки и жители); свой исконный ({@link World#cityFounder}) ИИ ценит в
+     * {@link #ORIGINAL_CITY_PERCENT} процентов — и отдавая, и получая обратно; чужой — в номинал.
+     */
+    private static long cityWorth(World world, int ai, long item) {
+        int city = DealRules.arg(item);
+        long worth = CityRules.worth(world, city);
+        return world.cityFounder(city) == ai ? worth * ORIGINAL_CITY_PERCENT / 100 : worth;
+    }
+
+    /**
+     * Цена союза против {@code target}, без знака: выгода это или плата — {@link #allianceGain}.
      */
     static long allianceWorth(World world, int ai, int other, int target, MilitaryPower power) {
+        return Math.abs(allianceGain(world, ai, other, target, power));
+    }
+
+    /**
+     * Выгода союза против {@code target} со знаком: плюс — ИИ союза хочет, минус — за него нужна плата. Мерка —
+     * {@link DiplomacyParams#allianceWorth()} за каждый свой город, по силам армий ({@link MilitaryPower#strength};
+     * отношения сил — не дальше {@link #MAX_RATIO} раз в обе стороны):
+     * <ul>
+     *   <li>тому, кто уже воюет с целью, — выгода: тем больше, чем сильнее враг против него самого и чем больше
+     *       прибавит к войне союзник — {@code мерка × враг / свой × 2 × союзник / (союзник + враг)};</li>
+     *   <li>тому, кто союзом вступает в войну, — неприязнь к цели минус цена войны: неприязнь —
+     *       {@link #HATE_PERCENT} мерки за очко обиды на цель ({@link AttitudeRules}), цена — {@code мерка × цель /
+     *       свой}, втрое и больше против того, у кого нет города на его материке
+     *       ({@link WarDecision.Weights#overseasPercent}). Кто зол на цель сильнее, чем боится войны, вступает и
+     *       без платы.</li>
+     * </ul>
+     * Равные силы и размер, обиды нет — мерка с обеих сторон: на сильного врага слабый не вступится и за плату,
+     * сильного союзника слабый зовёт охотно. За город — потому что война стоит державе тем больше, чем она больше, и
+     * плата должна быть заметна рядом с её казной.
+     */
+    static long allianceGain(World world, int ai, int other, int target, MilitaryPower power) {
         long base = (long) world.rules().diplomacy().allianceWorth() * Math.max(1, world.cityCountOf(ai));
         long enemy = Math.max(1, power.strength(target));
         long mine = Math.max(1, power.strength(ai));
@@ -104,7 +131,7 @@ public final class DealAi {
             cost = cost * 100 / Math.max(1, WarDecision.Weights.DEFAULT.overseasPercent());
         }
         int grudge = Math.max(0, -AttitudeRules.attitude(world, ai, target));
-        return cost * 100 / (100 + GRUDGE_PERCENT * grudge);
+        return base * grudge * HATE_PERCENT / 100 - cost;
     }
 
     /** Отношение сил в процентах, не дальше {@link #MAX_RATIO} раз в обе стороны. */
@@ -114,8 +141,8 @@ public final class DealAi {
 
     /** Во сколько раз, не больше, отношение сил меняет цену союза. */
     private static final int MAX_RATIO = 4;
-    /** На сколько процентов дешевле вступить в союз за каждое очко плохого отношения к его цели. */
-    private static final int GRUDGE_PERCENT = 10;
+    /** Сколько процентов мерки союза стоит для ИИ каждое очко обиды на цель: столько он готов за войну с ней. */
+    private static final int HATE_PERCENT = 15;
 
     /** Оценка армий для торга: без доли «за морем» и надбавки войны. */
     private static MilitaryPower forces(World world) {
@@ -159,8 +186,9 @@ public final class DealAi {
     static boolean receives(World world, int ai, int other, long item, MilitaryPower power) {
         return switch (DealRules.kind(item)) {
             case ROP, MPP -> true;
-            case PEACE -> power.strength(ai) <= power.strength(other);
-            case ALLIANCE, EMBARGO -> DiplomacyRules.atWar(world, ai, DealRules.arg(item));
+            case PEACE -> WarScore.peaceGain(world, ai, other, power) > 0;
+            case ALLIANCE -> allianceGain(world, ai, other, DealRules.arg(item), power) > 0;
+            case EMBARGO -> DiplomacyRules.atWar(world, ai, DealRules.arg(item));
             default -> DealRules.giver(item) != ai;
         };
     }
@@ -233,31 +261,69 @@ public final class DealAi {
 
     /**
      * Сделку не подписать, или в ней то, чего ИИ не отдаст ни за что, или союз, который втянул бы в войну ИИ,
-     * которому ещё есть куда расселяться или который уже воюет.
+     * которому ещё есть куда расселяться, который уже воюет или связан с целью сделкой в её сроке (мир — тоже), или
+     * сепаратный мир с тем, против кого у ИИ союз в его сроке.
      */
     private static boolean blocked(World world, int ai, int other, long[] items) {
         if (DealRules.canSign(world, ai, other, items) != Offer.OK) {
             return true;
         }
+        if (has(items, Kind.PEACE) && alliedAgainst(world, ai, other)) {
+            // Сепаратный мир сорвал бы союз в его сроке: союзник за него, может, и заплатил.
+            return true;
+        }
+                if (gives(ai, items, Kind.CITY) && (!has(items, Kind.PEACE) || originals(world, ai, items) > MAX_ORIGINAL_CITIES)) {
+            // Город ИИ отдаёт только за мир, и своих исконных — не больше двух.
+            return true;
+        }
         for (long item : items) {
             if (never(world, ai, item) || DealRules.kind(item) == Kind.ALLIANCE
                     && !DiplomacyRules.atWar(world, ai, DealRules.arg(item))
-                    && (DiplomacyRules.atWar(world, ai) || WarDecision.freeLand(world, ai))) {
+                    && (DiplomacyRules.atWar(world, ai) || WarDecision.freeLand(world, ai)
+                    || DealRules.bound(world, ai, DealRules.arg(item)))) {
                 // Союз объявляет цели войну: как и сам (WarDecision), ИИ не вступает в неё, пока есть куда
-                // расселяться, и не берёт вторую войну, уже воюя.
+                // расселяться, уже воюя и со сделкой с целью в её сроке — недавний мир за союз не срывают.
                 return true;
             }
         }
         return false;
     }
 
-    /** Чего ИИ не отдаст ни за что: свой город и свой последний источник ресурса. */
+    /** Чего ИИ не отдаст ни за что: свой последний источник ресурса. Города — см. {@link #blocked}. */
     private static boolean never(World world, int ai, long item) {
-        if (DealRules.giver(item) != ai) {
-            return false;
+        return DealRules.giver(item) == ai && DealRules.kind(item) == Kind.RESOURCE
+                && TradeRules.exportable(world, ai, DealRules.arg(item)) <= 1;
+    }
+
+    /** Связан ли ИИ союзом против {@code enemy}, не отслужившим срок. */
+    private static boolean alliedAgainst(World world, int ai, int enemy) {
+        for (int ally = 0; ally < world.playerCount(); ally++) {
+            int deal = ally == ai || ally == enemy ? World.NONE : DealRules.find(world, ai, ally, Kind.ALLIANCE, enemy);
+            if (deal != World.NONE && DealRules.turnsLeft(world, deal) > 0) {
+                return true;
+            }
         }
-        Kind kind = DealRules.kind(item);
-        return kind == Kind.CITY || kind == Kind.RESOURCE && TradeRules.exportable(world, ai, DealRules.arg(item)) <= 1;
+        return false;
+    }
+
+    /** Есть ли в сделке пункт этого вида. */
+    private static boolean has(long[] items, Kind kind) {
+        for (long item : items) {
+            if (DealRules.kind(item) == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Сколько своих исконных городов ИИ отдаёт по сделке. */
+    private static int originals(World world, int ai, long[] items) {
+        int count = 0;
+        for (long item : items) {
+            count += DealRules.giver(item) == ai && DealRules.kind(item) == Kind.CITY
+                    && world.cityFounder(DealRules.arg(item)) == ai ? 1 : 0;
+        }
+        return count;
     }
 
     /** ИИ отдаёт свою монополию ({@link #monopoly}), не получая взамен ни одной технологии. */
@@ -299,7 +365,8 @@ public final class DealAi {
     /**
      * «Что хочешь за это»: сделка, дополненная так, чтобы ИИ согласился. Если ИИ отдаёт технологию и не получает
      * ни одной, он сначала просит технологию {@code other}: самую дешёвую из тех, что покрывают его потерю, а
-     * если таких нет — самую дорогую. Остаток — золотом: сначала разовым, потом, когда казны не хватает, частью
+     * если таких нет — самую дорогую. За вступление в союз-войну — технологию, потом ресурс, которого у него нет
+     * ({@link #withResource}). Остаток — золотом: сначала разовым, потом, когда казны не хватает, частью
      * за ход. Пусто — дополнить нечем (или ИИ не согласится ни на что, как с городом).
      */
     public static long[] counter(World world, int ai, int other, long[] items) {
@@ -311,16 +378,131 @@ public final class DealAi {
         }
         long[] deal = items;
         if (gives(ai, items, Kind.TECH) && !gives(other, items, Kind.TECH)) {
-            deal = withTech(world, ai, other, items);
+            deal = withTech(world, ai, other, items, true);
             if (judge(world, ai, other, deal) == Verdict.ACCEPT) {
                 return deal;
             }
         }
-        return soldMonopoly(world, ai, other, deal) ? new long[0] : withGold(world, ai, other, deal);
+        boolean peace = has(items, Kind.PEACE);
+        if (peace || has(items, Kind.ALLIANCE)) {
+            // За вступление в войну — технологией (не монополией платящего: её он отдаёт только за технологию),
+            // потом ресурсом, которого у ИИ нет; остаток — золотом.
+            deal = withTech(world, ai, other, deal, false);
+            if (judge(world, ai, other, deal) == Verdict.ACCEPT) {
+                return deal;
+            }
+            deal = withResource(world, ai, other, deal);
+            if (judge(world, ai, other, deal) == Verdict.ACCEPT) {
+                return deal;
+            }
+        }
+        if (soldMonopoly(world, ai, other, deal)) {
+            return new long[0];
+        }
+        long[] paid = withGold(world, ai, other, deal);
+        // За мир, на который не хватает казны, — городами: сначала взятыми у ИИ, потом исконными (не больше двух).
+        for (int city = 0; peace && paid.length == 0 && city <= MAX_ORIGINAL_CITIES + 1; city++) {
+            long[] more = withCity(world, ai, other, deal);
+            if (more == deal) {
+                break;
+            }
+            deal = more;
+            paid = judge(world, ai, other, deal) == Verdict.ACCEPT ? deal : withGold(world, ai, other, deal);
+        }
+        return paid;
     }
 
-    /** Сделка с добавленной технологией {@code other} (см. {@link #counter}); нечего добавить — та же сделка. */
-    private static long[] withTech(World world, int ai, int other, long[] items) {
+    /**
+     * Сделка с добавленным городом {@code other}: из взятых им не у себя (исконные — чужие) — самый дешёвый из
+     * покрывающих потерю ИИ, иначе самый дорогой; таких нет — так же из его исконных. Нечего добавить — та же сделка.
+     */
+    private static long[] withCity(World world, int ai, int other, long[] items) {
+        long[] deal = Arrays.copyOf(items, items.length + 1);
+        for (int pass = 0; pass < 2; pass++) {
+            long cheapest = 0;
+            long cheapestWorth = Long.MAX_VALUE;
+            long dearest = 0;
+            long dearestWorth = -1;
+            for (int city = 0; city < world.cityCount(); city++) {
+                long item = DealRules.item(Kind.CITY, other, city, 0);
+                if ((world.cityFounder(city) == other) != (pass == 1) || contains(items, item)
+                        || DealRules.canOffer(world, other, ai, item) != Offer.OK) {
+                    continue;
+                }
+                deal[items.length] = item;
+                long worth = worth(world, ai, other, item);
+                if (deficit(world, ai, other, deal) <= 0 && worth < cheapestWorth) {
+                    cheapest = item;
+                    cheapestWorth = worth;
+                }
+                if (worth > dearestWorth) {
+                    dearest = item;
+                    dearestWorth = worth;
+                }
+            }
+            if (dearestWorth >= 0) {
+                deal[items.length] = cheapestWorth < Long.MAX_VALUE ? cheapest : dearest;
+                return deal;
+            }
+        }
+        return items;
+    }
+
+    private static boolean contains(long[] items, long item) {
+        for (long each : items) {
+            if (each == item) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Сделка с добавленным ресурсом {@code other}, которого нет в столице ИИ, а у {@code other} есть лишний (сам он
+     * без него не останется): самым дешёвым из покрывающих потерю ИИ, иначе самым дорогим. Нечего добавить — та же
+     * сделка.
+     */
+    private static long[] withResource(World world, int ai, int other, long[] items) {
+        int capital = DiplomacyRules.capital(world, ai);
+        if (capital == World.NONE) {
+            return items;
+        }
+        long[] deal = Arrays.copyOf(items, items.length + 1);
+        long cheapest = 0;
+        long cheapestWorth = Long.MAX_VALUE;
+        long dearest = 0;
+        long dearestWorth = -1;
+        for (int resource = 0; resource < world.map().resourceTypes().size(); resource++) {
+            long item = DealRules.item(Kind.RESOURCE, other, resource, 0);
+            if (TradeRules.has(world, capital, resource) || TradeRules.exportable(world, other, resource) < 2
+                    || DealRules.canOffer(world, other, ai, item) != Offer.OK) {
+                continue;
+            }
+            deal[items.length] = item;
+            long worth = worth(world, ai, other, item);
+            if (deficit(world, ai, other, deal) <= 0 && worth < cheapestWorth) {
+                cheapest = item;
+                cheapestWorth = worth;
+            }
+            if (worth > dearestWorth) {
+                dearest = item;
+                dearestWorth = worth;
+            }
+        }
+        if (dearestWorth < 0) {
+            return items;
+        }
+        deal[items.length] = cheapestWorth < Long.MAX_VALUE ? cheapest : dearest;
+        return deal;
+    }
+
+    /**
+     * Сделка с добавленной технологией {@code other} (см. {@link #counter}); нечего добавить — та же сделка.
+     *
+     * @param monopolies можно ли просить технологию, которую из знакомых {@code other} держав знает он один
+     *                   ({@link #monopoly}): он отдаёт её только в обмен на технологию
+     */
+    private static long[] withTech(World world, int ai, int other, long[] items, boolean monopolies) {
         long[] deal = Arrays.copyOf(items, items.length + 1);
         long cheapest = 0;
         long cheapestWorth = Long.MAX_VALUE;
@@ -328,7 +510,8 @@ public final class DealAi {
         long dearestWorth = -1;
         for (int tech = 0; tech < world.techs().size(); tech++) {
             long item = DealRules.item(Kind.TECH, other, tech, 0);
-            if (DealRules.canOffer(world, other, ai, item) != Offer.OK) {
+            if (DealRules.canOffer(world, other, ai, item) != Offer.OK
+                    || !monopolies && monopoly(world, other, ai, tech)) {
                 continue;
             }
             deal[items.length] = item;
@@ -532,17 +715,33 @@ public final class DealAi {
     }
 
     /**
-     * С чем ИИ {@code ai} сам приходит к человеку {@code human} в начале его хода: обмен технологиями, на который
-     * ИИ согласен и который по меркам ИИ честен и для человека. Приходит раз в
-     * {@link BargainParams#proposalTurns} ходов (каждый ИИ — в свой ход), только в мире. Пусто — не приходит.
+     * С чем ИИ {@code ai} сам приходит к человеку {@code human} в начале его хода: в войну — мир (хочет мира — с
+     * доплатой от себя на всю выгоду, {@link #bid}; выигрывает — с платой, какую просит, {@link #counter}), в мир —
+     * обмен технологиями, на который ИИ согласен и который по меркам ИИ честен и для человека. Приходит раз в
+     * {@link BargainParams#proposalTurns} ходов (каждый ИИ — в свой ход). Пусто — не приходит. Чем меньше человек
+     * возьмёт из предложенного, тем меньше у ИИ останется обиды ({@code AttitudeRules.peaceSigned}).
      */
     public static long[] proposal(World world, int ai, int human) {
         int period = world.rules().diplomacy().bargain().proposalTurns();
-        if (!world.rules().diplomacy().active() || period == 0 || world.playerHuman(ai) || ai == human
-                || !world.playerAlive(ai)
-                || (world.turn() + ai) % period != 0 || !DiplomacyRules.hasContact(world, ai, human)
-                || world.atWar(ai, human)) {
+        return period == 0 || (world.turn() + ai) % period != 0 ? new long[0] : offerTo(world, ai, human);
+    }
+
+    /** С чем ИИ пришёл бы к человеку ({@link #proposal}), не глядя на расписание: сейчас. Пусто — не с чем. */
+    public static long[] offerTo(World world, int ai, int human) {
+        if (!world.rules().diplomacy().active() || world.playerHuman(ai) || ai == human || !world.playerAlive(ai)
+                || !DiplomacyRules.hasContact(world, ai, human)) {
             return new long[0];
+        }
+        if (world.atWar(ai, human)) {
+            long[] peace = {DealRules.item(Kind.PEACE, ai)};
+            if (DealRules.canOffer(world, ai, human, peace[0]) != Offer.OK) {
+                return new long[0];
+            }
+            if (judge(world, ai, human, peace) == Verdict.ACCEPT) {
+                long[] offer = bid(world, ai, human, peace);
+                return offer.length > 0 ? offer : peace;
+            }
+            return counter(world, ai, human, peace);
         }
         for (int tech : techsOffered(world, human, ai)) {
             long[] deal = settle(world, ai, human, new long[] {DealRules.item(Kind.TECH, human, tech, 0)});

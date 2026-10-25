@@ -49,7 +49,9 @@
 `GameRules.fortifyDefensePercent`/`fortressDefensePercent`), боевой опыт (уровень юнита в `World`, уровни —
 `GameRules.experience`: повышение после победы, отступление быстрых), бросок кубиков явно переданным
 `RandomGenerator`; пустой чужой город занимается шагом (`UnitRules.canCapture`,
-`CityRules.capture`). `core.data.GameRules` — числа правил. У игрока в `World` —
+`CityRules.capture`); город по сделке — `CityRules.cede` (гарнизон уходит в столицу прежнего владельца), во что он
+обходится — `CityRules.worth` (постройки по цене и жители по цене жителя у поселенца). Гибель юнита, захват и
+разрушение города идут ещё и в счёт войны (`core.diplomacy.WarRules`). `core.data.GameRules` — числа правил. У игрока в `World` —
 цивилизация (`CivDef`), казна, доля науки, известные технологии (`TechDef`) и изучаемая;
 `core.rules.ResearchRules` — что можно изучать, цена, срок, конец хода игрока; очередь исследований (`World.researchQueued`:
 `path` к цели, `setGoal`, `researchNext` — в конце хода после изученной и при получении изучаемой по сделке;

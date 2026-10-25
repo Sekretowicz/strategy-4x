@@ -237,15 +237,31 @@ final class DiplomacyScreen implements Disposable {
 
     /**
      * {@code with} сам пришёл к игроку {@code player} со сделкой {@code items} ({@code DealAi.proposal}): сразу стол
-     * торга с ней и реплика оригинала об обмене технологиями.
+     * торга с ней и реплика. Обмен — запись оригинала об обмене технологиями; мир, за который ИИ просит плату, —
+     * {@code AIGIVEPEACETREATY} («мир в обмен на $GET3»); мир даром или с доплатой от ИИ — своя строка: такой записи
+     * в оригинале нет.
      */
     void offer(World inWorld, int player, int with, long[] items) {
         open(inWorld, player, with);
         mode = TABLE;
         refreshOffers();
         setDeal(items);
-        reply = line("AITECHTRADE", chance.nextInt(1 << 16), named(me), "We wish to trade knowledge with you. "
-                + "Will you accept this deal?");
+        boolean peace = false;
+        for (long item : items) {
+            peace |= DealRules.kind(item) == DealRules.Kind.PEACE;
+        }
+        String asked = payment(me);
+        String given = payment(other);
+        if (!peace) {
+            reply = line("AITECHTRADE", chance.nextInt(1 << 16), asked, "We wish to trade knowledge with you. "
+                    + "Will you accept this deal?");
+        } else if (!asked.isEmpty()) {
+            reply = line("AIGIVEPEACETREATY", chance.nextInt(1 << 16), asked, "This war should end. Give us "
+                    + asked + " and we will make peace.");
+        } else {
+            reply = "\"" + (given.isEmpty() ? "This war serves neither of us. Let us make peace."
+                    : "This war serves neither of us. Let us make peace, and we will give you " + given + ".") + "\"";
+        }
     }
 
     // ---- Реплики из Text/diplomacy.txt
@@ -301,6 +317,17 @@ final class DiplomacyScreen implements Disposable {
         StringBuilder out = new StringBuilder();
         for (long item : deal) {
             if (DealRules.giver(item) == giver) {
+                out.append(out.length() == 0 ? "" : ", ").append(tableLabel(item));
+            }
+        }
+        return out.toString();
+    }
+
+    /** Что игрок {@code giver} платит по сделке: её пункты без соглашений (мир «даёт» тот, кто его предложил). */
+    private String payment(int giver) {
+        StringBuilder out = new StringBuilder();
+        for (long item : deal) {
+            if (DealRules.giver(item) == giver && !DealRules.kind(item).mutual()) {
                 out.append(out.length() == 0 ? "" : ", ").append(tableLabel(item));
             }
         }

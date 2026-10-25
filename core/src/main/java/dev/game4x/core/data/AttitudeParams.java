@@ -13,23 +13,28 @@ import java.nio.file.Path;
 
 /**
  * Числа отношения игроков друг к другу ({@code core.diplomacy.AttitudeRules}): обиды и ярлыки шкалы. Шкала
- * прямая — выше нуля хорошее отношение, ниже плохое (в Civ3 наоборот). Вечных слагаемых нет: каждая обида
- * сходит к нулю за свой срок. Стандартные числа — {@code data/rules/attitude.json}: размеры — по штрафам оригинала
+ * прямая — выше нуля хорошее отношение, ниже плохое (в Civ3 наоборот). Обида сходит к нулю за свой срок; вечная
+ * одна — за разрушенный город (срок ноль). Стандартные числа — {@code data/rules/attitude.json}: размеры — по штрафам оригинала
  * (объявление войны +4 и нарушение мира +4, разрыв договора +4, проваленная миссия +4,
  * {@code docs/REFERENCE_CIV3_MECHANICS.md}, «Отношение ИИ к игроку»), сроки и пределы — наши, до плейтеста.
  *
  * @param war          обида жертвы на агрессора: держится полной, пока идёт война, и тает после мира
  * @param brokenDeal   обида на сорвавшего сделку до её срока
  * @param caughtSpying обида на пойманного на шпионаже
+ * @param razedCity    обида на разрушившего город: в стандартных числах вечная
  * @param levels       границы ярлыков шкалы
+ * @param peaceReliefPercent какую долю обиды за войну на принявшего мир снимает мир с предложившего, когда принявший
+ *                     ничего за мир не просит; чем больше просит, тем меньше доля ({@code AttitudeRules.peaceSigned})
  */
-public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Levels levels) {
+public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
+                             int peaceReliefPercent) {
 
     /** Виды обид; номер — место в хранилище {@code World}. */
     public enum Grievance {
         WAR,
         BROKEN_DEAL,
-        CAUGHT_SPYING;
+        CAUGHT_SPYING,
+        RAZED_CITY;
 
         public static final int COUNT = values().length;
     }
@@ -38,15 +43,20 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
      * Одна обида.
      *
      * @param points на сколько очков отношения хуже за один случай
-     * @param turns  за сколько ходов один случай сходит на нет (линейно)
+     * @param turns  за сколько ходов один случай сходит на нет (линейно); ноль — не сходит никогда
      * @param max    предел обиды этого вида: повторы складываются, но не выше
      */
     public record Grudge(int points, int turns, int max) {
 
         public static final Grudge NONE = new Grudge(0, 1, 0);
 
+        /** Сходит ли обида со временем. */
+        public boolean fades() {
+            return turns > 0;
+        }
+
         public Grudge {
-            if (points < 0 || turns < 1 || max < points) {
+            if (points < 0 || turns < 0 || max < points) {
                 throw new IllegalArgumentException("Bad grudge: points " + points + ", turns " + turns + ", max " + max);
             }
         }
@@ -67,8 +77,8 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
     }
 
     /** Отношения нет: обид не бывает. Ярлыки — как в оригинале. */
-    public static final AttitudeParams NONE = new AttitudeParams(Grudge.NONE, Grudge.NONE, Grudge.NONE,
-            new Levels(11, 1, -1, -11));
+    public static final AttitudeParams NONE = new AttitudeParams(Grudge.NONE, Grudge.NONE, Grudge.NONE, Grudge.NONE,
+            new Levels(11, 1, -1, -11), 0);
 
     /** Где стандартные числа лежат в classpath: сборка {@code core} копирует туда {@code data/rules}. */
     private static final String RESOURCE = "/rules/attitude.json";
@@ -79,8 +89,13 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
             .build();
 
     public AttitudeParams {
+        // Обиды за разрушенный город в старых файлах чисел нет: её нет и в игре.
+        razedCity = razedCity == null ? Grudge.NONE : razedCity;
         if (war == null || brokenDeal == null || caughtSpying == null || levels == null) {
             throw new IllegalArgumentException("Every grievance and the levels need numbers");
+        }
+        if (peaceReliefPercent < 0 || peaceReliefPercent > 100) {
+            throw new IllegalArgumentException("Peace relief must be 0..100 percent: " + peaceReliefPercent);
         }
     }
 
@@ -89,6 +104,7 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
             case WAR -> war;
             case BROKEN_DEAL -> brokenDeal;
             case CAUGHT_SPYING -> caughtSpying;
+            case RAZED_CITY -> razedCity;
         };
     }
 
