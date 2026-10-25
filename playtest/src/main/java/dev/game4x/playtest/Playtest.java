@@ -27,6 +27,9 @@ import java.util.List;
  * мир (спека и seed — из файла) столько же ходов, без остановки по расселению, а на экран и в
  * {@code <спека>-<seed>-versus.txt} рядом с файлом человека идёт {@link Compare#versus}; партия ИИ — там же,
  * {@code <спека>-<seed>-ai.*}.
+ * <p>
+ * {@code s4x.load=файл.save} — сохранённая партия (из прототипа или {@link PlaytestRun#save}): ИИ доигрывает её за
+ * всех до конца спеки, отчёт — рядом, {@code <имя сохранения>-ai-from<ход>.*}.
  */
 public final class Playtest {
 
@@ -40,6 +43,11 @@ public final class Playtest {
         String versus = System.getProperty("s4x.versus");
         if (versus != null) {
             versus(Path.of(versus), biq);
+            return;
+        }
+        String load = System.getProperty("s4x.load");
+        if (load != null) {
+            load(Path.of(load), biq);
             return;
         }
         String name = System.getProperty("s4x.spec");
@@ -115,6 +123,21 @@ public final class Playtest {
             System.out.println(diff);
         }
         System.exit(passed ? 0 : 1);
+    }
+
+    /** Сохранённая партия, которую доигрывает ИИ за всех; отчёт — рядом с сохранением. */
+    private static void load(Path file, BiqRules biq) throws IOException {
+        PlaytestRun run = PlaytestRun.resume(file, biq);
+        if (!run.loaded().missing().isEmpty()) {
+            System.out.println("the save is older than the code; kept as in a new game: " + run.loaded().missing());
+        }
+        int from = run.turn();
+        run.playOn();
+        Path dir = file.toAbsolutePath().getParent();
+        String base = file.getFileName().toString().replaceFirst("\\.save$", "") + "-ai-from" + from;
+        System.out.println(run.write(dir, base));
+        System.out.println("full data: " + dir.resolve(base + ".json"));
+        System.exit(run.passed() ? 0 : 1);
     }
 
     /** ИИ на мире партии человека и сравнение двух партий. */

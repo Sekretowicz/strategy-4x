@@ -38,6 +38,10 @@ import java.util.Set;
  *
  * <p>Менять состояние можно только через правила ({@code core.rules}) и только последовательно;
  * клиент читает его через {@code core.view.MapSnapshot}.
+ *
+ * <p>Сохранение ({@link WorldSave}) пишет все поля, кроме {@code transient}: ими помечено то, что конструктор
+ * выводит из правил и карты, и рабочая память. Новое поле состояния сохранится само; новое выведенное — пометить
+ * {@code transient}, иначе загрузка возьмёт его из файла, а не из нынешних правил.
  */
 public final class World {
 
@@ -51,15 +55,15 @@ public final class World {
     private static final int MAX_PLAYERS = 126;
     private static final int MAX_CITIES = Short.MAX_VALUE;
 
-    private final WorldMap map;
-    private final GameRules rules;
-    private final List<UnitDef> unitTypes;
+    private final transient WorldMap map;
+    private final transient GameRules rules;
+    private final transient List<UnitDef> unitTypes;
     private final int playerCount;
     private int turn = 1;
 
-    private final List<TechDef> techs;
+    private final transient List<TechDef> techs;
     /** Цивилизация игрока; {@code null} — безымянный игрок, которому доступно всё. */
-    private final CivDef[] playerCiv;
+    private final transient CivDef[] playerCiv;
     private final int[] playerGold;
     /** Доля торговли игрока, идущая в науку, в процентах. */
     private final byte[] playerScienceRate;
@@ -78,9 +82,9 @@ public final class World {
     /** Сколько городов игрок уже основал: по этому счёту берётся имя следующего. */
     private final short[] playerCitiesFounded;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
-    private final short[] unitTypeTech;
+    private final transient short[] unitTypeTech;
     /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes} или {@link #NONE}; по номеру типа. */
-    private final short[] unitTypeUpgrade;
+    private final transient short[] unitTypeUpgrade;
 
     /** Игрок, которому принадлежит клетка, или {@link #NONE}. */
     private final byte[] tileOwner;
@@ -100,7 +104,7 @@ public final class World {
     /** Сколько работы в «базовых ходах рабочего» уже вложено в каждую работу клетки; номера — как у {@link #tileJob}. */
     private final short[] tileJobProgress;
     /** Пресная вода — озёра: бит на клетку; от неё и от рек можно орошать. */
-    private final long[] freshWater;
+    private final transient long[] freshWater;
 
     private int cityCount;
     private int[] cityTile = new int[16];
@@ -134,29 +138,29 @@ public final class World {
     /** Постройки городов: бит на пару (город, постройка). */
     private long[] cityBuildings;
 
-    private final List<BuildingDef> buildings;
+    private final transient List<BuildingDef> buildings;
     /** По номеру постройки: нужная технология, устаревание, нужная постройка — номера или {@link #NONE}. */
-    private final short[] buildingTech;
-    private final short[] buildingObsolete;
-    private final short[] buildingRequires;
+    private final transient short[] buildingTech;
+    private final transient short[] buildingObsolete;
+    private final transient short[] buildingRequires;
     /** Нужные постройке ресурсы: номера в списке ресурсов карты. */
-    private final int[][] buildingResources;
+    private final transient int[][] buildingResources;
     /** Сумма процентов постройки по параметру: {@code [stat.ordinal() * buildings + building]}. */
-    private final short[] buildingPercent;
+    private final transient short[] buildingPercent;
     /** Цена постройки для игрока со скидками его цивилизации: [игрок * построек + постройка]. */
-    private final int[] playerBuildingCost;
+    private final transient int[] playerBuildingCost;
     /** Пороги культуры для границ у игрока, в процентах от обычных. */
-    private final short[] playerBorderPercent;
+    private final transient short[] playerBorderPercent;
     /** Постройки, прибавляющие урожай клеткам, и сами прибавки: {@code [(n * terrains + terrain) * 3 + kind]}. */
     /** Постройки, дающие довольные лица другим городам владельца, и по числу лиц на каждую. */
-    private final int[] contentEmpireBuildings;
-    private final short[] contentEmpire;
+    private final transient int[] contentEmpireBuildings;
+    private final transient short[] contentEmpire;
     /** По постройке: кто прибавляет её довольным лицам, парами «постройка, процент». */
-    private final int[][] contentBoosters;
+    private final transient int[][] contentBoosters;
     /** Материк клетки: номер области суши. */
-    private final Regions land;
+    private final transient Regions land;
     /** Водоём клетки: номер области воды. */
-    private final Regions water;
+    private final transient Regions water;
     /** Форма правления игрока (номер в правилах) и сколько ходов анархии ему осталось. */
     private final byte[] playerGovernment;
     private final byte[] playerAnarchy;
@@ -238,11 +242,11 @@ public final class World {
     /** Кто основал город и на каком ходу: при захвате не меняются. */
     private byte[] cityFounder = new byte[16];
     private int[] cityFoundedTurn = new int[16];
-    private final int[] tileBonusBuildings;
-    private final byte[] tileBonus;
+    private final transient int[] tileBonusBuildings;
+    private final transient byte[] tileBonus;
 
     /** Ресурсы, нужные работе: номера в списке ресурсов карты; по номеру {@code Job}. */
-    private final int[][] jobResources;
+    private final transient int[][] jobResources;
     /** Сколько клеток с железной дорогой: пока их нет, поиску пути не о чем беспокоиться. */
     private int railroadTiles;
 
@@ -259,10 +263,10 @@ public final class World {
     private final long[] playerDefeated;
     private final long[] playerSeen;
     /** Король ли тип юнита: бит на тип. */
-    private final long[] unitTypeKing;
+    private final transient long[] unitTypeKing;
     /** Стихия типа юнита: бит на тип — корабль ({@code sea}) и летающий ({@code air}); остальные сухопутные. */
-    private final long[] unitTypeSea;
-    private final long[] unitTypeAir;
+    private final transient long[] unitTypeSea;
+    private final transient long[] unitTypeAir;
     /** Точки победы: бит на клетку и список клеток по порядку номеров. */
     private final long[] victoryTiles;
     private int[] victoryTileList = new int[0];
@@ -308,14 +312,14 @@ public final class World {
     /** Сколько юнитов у владельца (варвары — под своим номером): считается при каждом появлении и уходе юнита. */
     private final int[] playerUnits;
     /** Сколько клеток суши на карте. */
-    private final int landTiles;
+    private final transient int landTiles;
     /** Свободные номера юнитов: стек. */
     private int[] freeUnits = new int[16];
     private int freeUnitCount;
 
     /** Типы, с которых начинаются линии юнитов варваров: номера в {@link #unitTypes} или {@link #NONE}. */
-    private final short barbarianBasicType;
-    private final short barbarianAdvancedType;
+    private final transient short barbarianBasicType;
+    private final transient short barbarianAdvancedType;
     /** Лагеря варваров: клетка по номеру лагеря. Номера идут подряд; место убранного занимает последний. */
     private int campCount;
     private int[] campTile = new int[8];
@@ -329,7 +333,7 @@ public final class World {
     private final long[] campTiles;
 
     // ---- Обзор (туман войны). Без тумана ({@code VisionParams.NONE}) массивы пустые и не ведутся.
-    private final VisionParams vision;
+    private final transient VisionParams vision;
     /** Высота клетки для обзора: наибольшая из высот её грунта, высоты и покрова. */
     private final byte[] tileHeight;
     /**
@@ -351,9 +355,9 @@ public final class World {
     private byte[] cityMemoryOwner = new byte[4];
     private short[] cityMemorySize = new short[4];
     private String[] cityMemoryName = new String[4];
-    private final long[] unitTypeRadar;
+    private final transient long[] unitTypeRadar;
     /** Рабочая память обзора: клетки области вокруг смотрящего. */
-    private final int[] sightArea;
+    private final transient int[] sightArea;
 
     public World(WorldMap map, GameRules rules, int playerCount) {
         this(map, rules, List.of(), playerCount);
@@ -2050,7 +2054,7 @@ public final class World {
         return events;
     }
 
-    private WorldEvents events = WorldEvents.NONE;
+    private transient WorldEvents events = WorldEvents.NONE;
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
@@ -2741,7 +2745,7 @@ public final class World {
         }
     }
 
-    private boolean rebuilding;
+    private transient boolean rebuilding;
 
     private int tileCount() {
         return tileOwner.length;

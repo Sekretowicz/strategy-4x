@@ -13,7 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 /**
  * Партия человека по спеке плейтеста ({@code -Ds4x.spec=settle}, {@code s4x.seed} — иначе первый seed спеки): мир
@@ -22,6 +24,12 @@ import java.util.Optional;
  * кадра — в {@code playtest/target/recorded}) — тот же JSON, выжимка, журнал решений и
  * карта, что у плейтеста. Человек — игрок 0, за остальных ходит ИИ; комментарий к ходу — {@link #note}. Партию ИИ на
  * том же мире и сравнение с ней даёт {@code ./playtest.cmd versus:<файл .json>}.
+ * <p>
+ * Вместе с отчётом пишется сохранение {@code <имя>.save} — после каждого хода и каждой записи в журнал; Ctrl+S
+ * ({@link #saveTurn}) — ещё и {@code <имя>-turn<ход>.save}, его не перепишет следующий ход. {@code -Ds4x.load=файл.save}
+ * ({@code ./run.cmd load:<файл>}) продолжает партию с того места тем же миром, записью и кубиками; отчёт и сохранение
+ * идут дальше под именем файла сохранения (у {@code <имя>.save} — в тот же отчёт). ИИ доигрывает сохранение
+ * {@code ./playtest.cmd load:<файл>}.
  */
 final class GameRecord {
 
@@ -35,8 +43,24 @@ final class GameRecord {
         this.base = base;
     }
 
-    /** Запись, если её просили ({@code s4x.spec}); спеку ищет так же, как {@code playtest.cmd}. */
+    /**
+     * Запись, если её просили: новая партия ({@code s4x.spec}; спеку ищет так же, как {@code playtest.cmd}) или
+     * продолжение сохранённой ({@code s4x.load}).
+     */
     static Optional<GameRecord> fromProperties() {
+        String load = System.getProperty("s4x.load");
+        if (load != null) {
+            Path file = Path.of(load).toAbsolutePath();
+            try {
+                PlaytestRun run = PlaytestRun.resume(file, BiqRules.conquests());
+                GameRecord record = new GameRecord(run, file.getParent(),
+                        file.getFileName().toString().replaceFirst("\\.save$", ""));
+                record.save();
+                return Optional.of(record);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot load the game from " + file, e);
+            }
+        }
         String name = System.getProperty("s4x.spec");
         if (name == null) {
             return Optional.empty();
@@ -109,9 +133,32 @@ final class GameRecord {
         return over ? Optional.of(run.end()) : Optional.empty();
     }
 
+    /** Кубики партии: ими бросает прототип, чтобы сохранение продолжило их же. */
+    RandomGenerator random() {
+        return run.random();
+    }
+
+    /** Поля мира, которых не было в сохранении (оно старше кода); у новой партии пусто. */
+    List<String> missing() {
+        return run.loaded().missing();
+    }
+
+    /** Сохранение этого хода, которое не перепишется дальше: {@code <имя>-turn<ход>.save}. */
+    Path saveTurn() {
+        Path file = dir.resolve(base + "-turn" + run.turn() + ".save");
+        try {
+            run.save(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot save the game to " + file, e);
+        }
+        return file;
+    }
+
+    /** Отчёт и сохранение {@code <имя>.save}. */
     private void save() {
         try {
             run.write(dir, base);
+            run.save(dir.resolve(base + ".save"));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write the game record to " + dir, e);
         }

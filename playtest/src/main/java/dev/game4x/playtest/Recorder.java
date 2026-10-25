@@ -40,6 +40,9 @@ import java.util.TreeMap;
  * моменты, ряды по городам, итоги по типам, журнал событий и журнал решений (что построено и почему город
  * взялся за это). Читает мир и планировщики напрямую — это инструмент, а не клиент границы ядра. Слушает события
  * мира и трассу военного ИИ; в мире ничего не меняет.
+ * <p>
+ * В сохранение партии ({@link PlaytestRun#save}) запись идёт целиком, по полям: все, кроме {@code transient} — ими
+ * помечены мир и рабочая память. Новое поле-счётчик сохранится само; поле-ссылку на объект — пометить.
  */
 final class Recorder implements MilitaryTrace, WorldEvents {
 
@@ -48,13 +51,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     /** Сколько лучших вариантов производства остаётся в записи о решении. */
     private static final int ALTERNATIVES = 3;
 
-    final World world;
+    final transient World world;
     final int players;
     /** Владельцев с варварами: их номер — {@code players}. */
     final int owners;
-    private final GridTopology grid;
+    private final transient GridTopology grid;
     /** Род каждого типа юнита: одна из метрик от SETTLERS до OTHER_UNITS. */
-    private final Metric[] kind;
+    private final transient Metric[] kind;
     final int land;
 
     /** Накопительные метрики по игроку. */
@@ -94,7 +97,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     /** Что строят города игрока в момент замера: id → число городов. */
     final List<List<Map<String, Integer>>> producingSamples = new ArrayList<>();
     /** Ряды города по его клетке: каждый замер — {жители, излишек еды, щиты, торговля} и что строит. */
-    final Map<Integer, List<Object[]>> citySamples = new TreeMap<>();
+    final TreeMap<Integer, List<Object[]>> citySamples = new TreeMap<>();
     final List<Map<String, Object>> events = new ArrayList<>();
     /** Журнал решений: достроенные юниты и постройки и выбор производства с его слагаемыми. */
     final List<Map<String, Object>> decisions = new ArrayList<>();
@@ -116,9 +119,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /** Игрок-человек в партии из прототипа; {@code World.NONE} — за всех ходит ИИ. */
     int human = World.NONE;
-    private final Pathfinder pathfinder;
-    private final Pathfinder.Scratch scratch;
-    private final Reach reach;
+    private final transient Pathfinder pathfinder;
+    private final transient Pathfinder.Scratch scratch;
+    private final transient Reach reach;
     /**
      * Места под город глазами ИИ в начале хода ({@link CitySites#unreserved}): оценка каждой клетки по игроку,
      * {@code null} — у игрока не было поселенцев. Ею сравниваются место города и место, предложенное ИИ.

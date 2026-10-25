@@ -198,7 +198,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int menuButtonHovered = Civ3Hud.MENU_NONE;
     private Pathfinder.Scratch pathScratch;
     /** Кубики боя: на каждой карте начинают с одного и того же зерна ({@code s4x.combatseed}). */
-    private SplittableRandom combatRandom = new SplittableRandom(1);
+    private java.util.random.RandomGenerator combatRandom = new SplittableRandom(1);
     private TilePos hovered;
     /**
      * Путь выбранного юнита до клетки под курсором, пока игрок указывает цель приказа: номера клеток,
@@ -1173,9 +1173,23 @@ public final class PrototypeGame extends ApplicationAdapter {
         civNumbers = generatedMaps.civNumbers();
         showMap(record.world(), generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
                 generatedMaps.rangedUnits(), generatedMaps.civColors(), generatedMaps.civCultures());
-        combatRandom = new SplittableRandom(record.seed());
+        // Кубики партии — её же генератор: сохранение продолжит их с того же места.
+        combatRandom = record.random();
         world.setEvents(record.events());
         recordTitle();
+        if (!record.missing().isEmpty()) {
+            panel.showNote("The save is older than the code; kept as in a new game: "
+                    + String.join(", ", record.missing()));
+        }
+    }
+
+    /** Ctrl+S: сохранение этого хода отдельным файлом; само сохранение после хода идёт и без него. */
+    private void saveTurn() {
+        if (record == null) {
+            panel.showNote("Saving needs a game record: start with -Ds4x.spec=<name>");
+            return;
+        }
+        panel.showNote("Saved to " + record.saveTurn().getFileName());
     }
 
     private void recordTitle() {
@@ -2595,6 +2609,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F10)) {
             openNote();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.S) && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
+                || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT))) {
+            saveTurn();
             return;
         }
         for (int advisor = 0; advisor < 6; advisor++) {

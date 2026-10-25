@@ -10,7 +10,9 @@ import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -147,6 +149,50 @@ class PlaytestRunTest {
         assertThat(versus).contains("== versus alone seed 1: human rome 20 turns").contains("human choices")
                 .contains("AI choices").contains("turn   3: worker goes north");
         assertThat(Summary.of(result)).contains("played by a human: rome").contains("note on turn 3");
+    }
+
+    /**
+     * Партия человека, сохранённая на середине и продолженная из файла, — та же партия: отчёт и журнал решений к
+     * концу совпадают с партией без перерыва до последнего поля. Её же можно доиграть за ИИ ({@code playOn}).
+     */
+    @Test
+    void savedGameGoesOnAsUninterrupted(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler", "Worker"), 30, 10, 0, false, false, null, null, null, List.of());
+        PlaytestRun whole = PlaytestRun.start(spec, 1, biq, 0);
+        whole.world().setEvents(whole.events());
+        Autoplay wholePlay = new Autoplay(whole.world(), whole.random(), whole.trace(), true);
+        Path save = dir.resolve("alone.save");
+        for (int turn = 1; turn <= 24; turn++) {
+            if (turn == 12) {
+                whole.note("saved here");
+                whole.save(save);
+            }
+            wholePlay.playTurn();
+            whole.turnPlayed();
+            whole.turnStarting();
+        }
+
+        PlaytestRun resumed = PlaytestRun.resume(save, biq);
+        assertThat(resumed.loaded().missing()).isEmpty();
+        assertThat(resumed.turn()).isEqualTo(12);
+        resumed.world().setEvents(resumed.events());
+        Autoplay resumedPlay = new Autoplay(resumed.world(), resumed.random(), resumed.trace(), true);
+        for (int turn = 12; turn <= 24; turn++) {
+            resumedPlay.playTurn();
+            resumed.turnPlayed();
+            resumed.turnStarting();
+        }
+        assertThat(resumed.world().fingerprint()).isEqualTo(whole.world().fingerprint());
+        assertThat(resumed.result()).isEqualTo(whole.result());
+        // Текстом: число long из сохранения возвращается int, если влезает, — в файле журнала это то же самое.
+        assertThat(PlaytestRun.JSON.writeValueAsString(resumed.decisions()))
+                .isEqualTo(PlaytestRun.JSON.writeValueAsString(whole.decisions()));
+
+        PlaytestRun byAi = PlaytestRun.resume(save, biq);
+        byAi.playOn();
+        assertThat(byAi.played()).isEqualTo(30);
+        assertThat(byAi.passed()).as(Summary.of(byAi.result())).isTrue();
     }
 
     @Test

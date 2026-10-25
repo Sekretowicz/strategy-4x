@@ -1,5 +1,8 @@
 package dev.game4x.playtest;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -20,14 +23,22 @@ import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
+import dev.game4x.core.world.WorldSave;
+import dev.game4x.core.util.SeededRandom;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.SplittableRandom;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Одна партия плейтеста: мир из {@link BiqRules} и генератора карты, ходы ИИ, замеры, вердикты по критериям.
@@ -36,10 +47,19 @@ import java.util.SplittableRandom;
  * Партию играет либо ИИ целиком ({@link #play}), либо человек в прототипе ({@link #start} с номером игрока):
  * клиент сам ходит и доигрывает конец хода, а запись зовёт по шагам — {@link #turnStarting()} в начале хода,
  * {@link #turnPlayed()} после конца хода, {@link #note} для комментария. Мир тот же, что у ИИ с тем же seed.
+ * <p>
+ * Партию можно сохранить ({@link #save}) и продолжить ({@link #resume}): человеком в прототипе или ИИ
+ * ({@link #playOn()}) — она пойдёт так же, как без перерыва, с той же записью.
  */
 public final class PlaytestRun {
 
     static final ObjectMapper JSON = new ObjectMapper();
+    /** Запись в сохранении — по полям, без геттеров: {@code transient} у {@link Recorder} не сохраняется. */
+    private static final ObjectMapper STATE = new ObjectMapper()
+            .setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE)
+            .setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+    private static final int SAVE_MAGIC = 0x53345850; // "S4XP"
+    private static final int SAVE_VERSION = 1;
 
     private final PlaytestSpec spec;
     private final long seed;
@@ -53,6 +73,10 @@ public final class PlaytestRun {
     private int played;
     private String end = "turn limit";
     private ObjectNode crash;
+    /** Кубики партии: и ИИ, и боёв человека; состояние уходит в сохранение. */
+    private SeededRandom random;
+    /** Что загрузка сохранения не нашла в файле или в коде ({@link #resume}); у новой партии пусто. */
+    private WorldSave.Loaded loaded = new WorldSave.Loaded(List.of(), List.of());
 
     private PlaytestRun(PlaytestSpec spec, long seed, BiqRules biq) {
         this.spec = spec;
@@ -64,7 +88,7 @@ public final class PlaytestRun {
     public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq) {
         PlaytestRun run = new PlaytestRun(spec, seed, biq);
         run.setUp(World.NONE);
-        run.play();
+        run.play(false);
         return run;
     }
 
@@ -79,6 +103,85 @@ public final class PlaytestRun {
         run.setUp(human);
         run.turnStarting();
         return run;
+    }
+
+    /**
+     * Партия из сохранения ({@link #save}): мир строится заново из спеки и seed, как у новой партии, и поверх него
+     * кладутся сохранённые мир, запись и кубики. Дальше партия идёт так же, как шла бы без перерыва: человек
+     * продолжает ход в прототипе, ИИ доигрывает её {@link #playOn()}. Новый ход не начинается: сохранение сделано
+     * уже после {@link #turnStarting()}.
+     *
+     * @throws WorldSave.Mismatch мир из спеки не тот, что в сохранении (сменились генератор карты или правила)
+     */
+    public static PlaytestRun resume(Path file, BiqRules biq) throws IOException {
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(
+                new GZIPInputStream(Files.newInputStream(file))))) {
+            if (in.readInt() != SAVE_MAGIC) {
+                throw new WorldSave.Mismatch("Not a saved playtest game: " + file);
+            }
+            int version = in.readInt();
+            if (version != SAVE_VERSION) {
+                throw new WorldSave.Mismatch("Saved game version " + version + ", this code reads " + SAVE_VERSION);
+            }
+            byte[] json = new byte[in.readInt()];
+            in.readFully(json);
+            JsonNode state = JSON.readTree(json);
+            PlaytestSpec spec = JSON.treeToValue(state.get("specification"), PlaytestSpec.class);
+            PlaytestRun run = new PlaytestRun(spec, state.get("seed").asLong(), biq);
+            run.setUp(state.get("human").asInt());
+            run.loaded = WorldSave.read(run.world, in);
+            STATE.readerForUpdating(run.recorder).readValue(state.get("recorder"));
+            run.played = state.get("played").asInt();
+            run.end = state.get("end").asText();
+            run.crash = state.has("crash") ? (ObjectNode) state.get("crash") : null;
+            run.random = new SeededRandom(state.get("random").asLong());
+            return run;
+        }
+    }
+
+    /**
+     * Сохраняет партию: спеку, seed, мир, запись и кубики. Файл пишется рядом и подменяет старый одним шагом —
+     * упавшая на середине запись не портит прошлое сохранение.
+     */
+    public void save(Path file) throws IOException {
+        ObjectNode state = JSON.createObjectNode();
+        state.set("specification", JSON.valueToTree(spec));
+        state.put("seed", seed);
+        state.put("human", recorder.human);
+        state.put("played", played);
+        state.put("end", end);
+        state.put("random", random.state());
+        if (crash != null) {
+            state.set("crash", crash);
+        }
+        state.set("recorder", STATE.valueToTree(recorder));
+        byte[] json = JSON.writeValueAsBytes(state);
+        Path part = file.resolveSibling(file.getFileName() + ".part");
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(
+                new GZIPOutputStream(Files.newOutputStream(part))))) {
+            out.writeInt(SAVE_MAGIC);
+            out.writeInt(SAVE_VERSION);
+            out.writeInt(json.length);
+            out.write(json);
+            WorldSave.write(world, out);
+        }
+        Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    /** Поля мира, которых не было в файле сохранения (оно старше кода): они остались как в новом мире. */
+    public WorldSave.Loaded loaded() {
+        return loaded;
+    }
+
+    /** Кубики партии: ими же бросает клиент, который ходит за человека, — тогда сохранение продолжит их. */
+    public SeededRandom random() {
+        return random;
+    }
+
+    /** Партия из сохранения дальше без человека: ИИ ходит за всех до конца спеки. */
+    public void playOn() {
+        play(true);
     }
 
     /** Дерево отчёта на этот момент: собирается заново после каждого хода и комментария. */
@@ -204,6 +307,7 @@ public final class PlaytestRun {
         biq.verify(world, rules);
         header(world, civs, rules);
 
+        random = new SeededRandom(seed);
         recorder = new Recorder(world);
         if (human != World.NONE) {
             recorder.human = human;
@@ -212,13 +316,20 @@ public final class PlaytestRun {
         recorder.sample();
     }
 
-    /** Ходы ИИ до конца партии. */
-    private void play() {
+    /**
+     * Ходы ИИ до конца партии.
+     *
+     * @param started первый ход уже начат ({@link #turnStarting()} был до сохранения)
+     */
+    private void play(boolean started) {
         world.setEvents(recorder);
-        Autoplay autoplay = new Autoplay(world, new SplittableRandom(seed), recorder, true);
+        Autoplay autoplay = new Autoplay(world, random, recorder, true);
         boolean over = played >= spec.turns();
         while (!over) {
-            turnStarting();
+            if (!started) {
+                turnStarting();
+            }
+            started = false;
             try {
                 autoplay.playTurn();
             } catch (RuntimeException e) {
