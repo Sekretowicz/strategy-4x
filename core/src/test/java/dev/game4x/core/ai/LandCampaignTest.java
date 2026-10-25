@@ -142,11 +142,12 @@ class LandCampaignTest {
         }
         assertThat(planner.describe(world, 0, target).need()).isGreaterThan(alone);
         assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
-        // Ещё три — и полной группой лучших нападающих город не взять: он не цель, идут на дальний.
-        for (int i = 0; i < 3; i++) {
+        // Ещё шесть — и полной группой лучших нападающих город не взять: он не цель, идут на дальний.
+        for (int i = 0; i < 6; i++) {
             world.addUnit(ARCHER, 1, fixture.at(26, 10));
         }
-        assertThat(planner.describe(world, 0, target)).isNull();
+        assertThat(planner.describe(world, 0, target).need())
+                .isGreaterThan(Forces.groupCapacity(world, 0, MilitaryAi.Weights.DEFAULT.maxGroup()));
         assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 18));
     }
 
@@ -236,6 +237,59 @@ class LandCampaignTest {
         assertThat(log.abandoned).isEqualTo(1);
         assertThat(log.planned.get(log.planned.size() - 1).targetTile()).isEqualTo(fixture.at(24, 18));
         assertThat(planner.current(world, 0).targetTile()).isEqualTo(fixture.at(24, 18));
+    }
+
+    @Test
+    void groupCapacityFillsEachSlotWithOwnFighterOrTheBestBuildable() {
+        // Герой сильнее всего, что строят города; остальные места — лучшим строящимся типом (лучник, 2 × 3).
+        List<UnitDef> units = new ArrayList<>(AiFixture.UNITS);
+        int hero = units.size();
+        units.add(new UnitDef("hero", 0, 10, 1, 1, 3, Set.of(), List.of(), List.of()));
+        fixture.units = units;
+        World world = world();
+        world.addUnit(hero, 0, fixture.at(10, 10));
+        world.addUnit(WARRIOR, 0, fixture.at(10, 10));
+
+        assertThat(Forces.groupCapacity(world, 0, 3)).isEqualTo(30 + 6 + 6);
+    }
+
+    @Test
+    void groupKeepsItsTargetWhenItGrowsStronger() {
+        assertThat(outgrownCampaign(true, 0)).isZero();
+        assertThat(outgrownCampaign(true, 40)).isZero();
+        // Не выступившая тоже ждёт — до конца терпения; потом цель, которую полной группой не взять, бросается и без
+        // замены, а не держит войска всю партию.
+        assertThat(outgrownCampaign(false, 0)).isZero();
+        assertThat(outgrownCampaign(false, 40)).isEqualTo(1);
+    }
+
+    /**
+     * Полная группа лучников идёт на столицу игрока 1, а в той — пятеро копейщиков: нужная атака больше, чем соберёт
+     * любая полная группа, но группа не обескровлена (сил больше {@code abortPercent}). Сколько замыслов брошено за ход
+     * через {@code idle} ходов без смены приказов.
+     */
+    private int outgrownCampaign(boolean launched, int idle) {
+        World world = world();
+        int target = fixture.at(24, 10);
+        for (int i = 0; i < 5; i++) {
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+        }
+        int at = fixture.at(18, 10);
+        for (int i = 0; i < MilitaryAi.Weights.DEFAULT.maxGroup(); i++) {
+            Forces.enlist(world, world.addUnit(ARCHER, 0, at), UnitOrder.ASSAULT, target,
+                    launched ? Forces.UNDER_WAY : Forces.GATHERING);
+        }
+        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
+        assertThat(campaign.need()).isGreaterThan(Forces.groupCapacity(world, 0,
+                MilitaryAi.Weights.DEFAULT.maxGroup()));
+        assertThat(Forces.power(world, 0, target) * 100)
+                .isGreaterThanOrEqualTo(campaign.need() * MilitaryAi.Weights.DEFAULT.abortPercent());
+        for (int i = 0; i < idle; i++) {
+            world.advanceTurn();
+        }
+        Log log = new Log();
+        MilitaryAi.DEFAULT.prepare(world, 0, log);
+        return log.abandoned;
     }
 
     @Test

@@ -28,6 +28,7 @@ class SeaCampaignTest {
     static final int CARAVEL = 6;
     static final int TRIREME = 7;
     static final int MARINE = 8;
+    static final int FRIGATE = 9;
     private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE);
     static final List<UnitDef> UNITS;
 
@@ -39,6 +40,8 @@ class SeaCampaignTest {
         units.add(new UnitDef("trireme", 40, 2, 2, 3, 3, SHIP, List.of(), List.of()));
         units.add(new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_AMPHIBIOUS),
                 List.of(), List.of()));
+        // Фрегат ещё и обстреливает берег: сила 3, дальность 1, выстрел за ход.
+        units.add(new UnitDef("frigate", 50, 2, 2, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 0, 0, 0, 3, 1, 1));
         UNITS = List.copyOf(units);
     }
 
@@ -109,13 +112,14 @@ class SeaCampaignTest {
         assertThat(world.cityOwner(world.cityAt(target))).isEqualTo(1);
     }
 
-    /** Те же типы, но боевой корабль и галеру строить нельзя: охраны взять негде. */
+    /** Те же типы, но боевые корабли и галеру строить нельзя: охраны взять негде. */
     private static List<UnitDef> withoutWarships() {
         List<UnitDef> units = new ArrayList<>(UNITS);
-        for (int type : new int[] {GALLEY, TRIREME}) {
+        for (int type : new int[] {GALLEY, TRIREME, FRIGATE}) {
             UnitDef def = units.get(type);
             units.set(type, new UnitDef(def.id(), 0, def.attack(), def.defense(), def.moves(), def.hitPoints(),
-                    Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, def.capacity()));
+                    Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, def.capacity(), 0, 0,
+                    def.bombard(), def.bombardRange(), def.rateOfFire()));
         }
         return units;
     }
@@ -415,6 +419,37 @@ class SeaCampaignTest {
         }
         assertThat(world.unitTile(ship)).isEqualTo(port);
         assertThat(world.unitOrder(ship)).isEqualTo(UnitOrder.SENTRY.ordinal());
+    }
+
+    @Test
+    void idleFrigateSailsToBombardTheEnemyCoast() {
+        World world = world();
+        world.setWar(0, 1, true);
+        int frigate = world.addUnit(FRIGATE, 0, port);
+        dev.game4x.core.path.Pathfinder pathfinder = new dev.game4x.core.path.Pathfinder(fixture.grid);
+        for (int turn = 0; turn < 4; turn++) {
+            new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, pathfinder, pathfinder.newScratch(),
+                    new SplittableRandom(1), MilitaryTrace.NONE);
+            UnitRules.endTurn(world);
+        }
+        // Добычи на море нет: фрегат встал у вражеского города, откуда его достаёт выстрелом.
+        assertThat(fixture.grid.distance(world.unitTile(frigate), target)).isEqualTo(1);
+    }
+
+    @Test
+    void coastalCityWantsAFleetAgainstTheRivalOne() {
+        World world = world();
+        world.addUnit(TRIREME, 1, fixture.at(26, 10));
+        int city = world.cityAt(port);
+        long[] fleet = new long[1];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
+                ProductionPlanner.Weights.DEFAULT, (building, option, turns, terms, score) -> {
+                    if (!building && option == FRIGATE) {
+                        fleet[0] = terms[ProductionPlanner.Term.FLEET.ordinal()];
+                    }
+                });
+        // Без замысла и без войны: флот нужен против чужого, хоть и мирного.
+        assertThat(fleet[0]).isPositive();
     }
 
     @Test

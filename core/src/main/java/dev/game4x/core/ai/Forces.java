@@ -141,6 +141,43 @@ final class Forces {
     }
 
     /**
+     * Сколько атаки соберёт полная группа игрока: {@code slots} сильнейших его нападающих, где на каждое место — уже
+     * имеющийся боец или, если он слабее, лучший тип, какой строят города (набор сменяет слабейших ещё не выступивших
+     * бойцами посильнее, {@link ForceRecruiter}). Оценка «лучший тип на все места» обещала больше, чем группа
+     * набирала: в неё шли бойцы, какие есть, и полная группа бросала поход на 85–97 % нужной атаки («Napoleonic
+     * Europe»: 17 из 26 брошенных походов).
+     */
+    static long groupCapacity(World world, int player, int slots) {
+        long built = 0;
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            long power = (long) def.attack() * def.hitPoints();
+            if (power <= built || !attacker(def)) {
+                continue;
+            }
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    built = power;
+                    break;
+                }
+            }
+        }
+        long[] own = new long[world.unitSlots()];
+        int count = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && attacker(world.unitDef(unit))) {
+                own[count++] = CombatRules.attackPower(world, unit);
+            }
+        }
+        java.util.Arrays.sort(own, 0, count);
+        long capacity = 0;
+        for (int slot = 0; slot < slots; slot++) {
+            capacity += Math.max(built, slot < count ? own[count - 1 - slot] : 0);
+        }
+        return capacity;
+    }
+
+    /**
      * Сила лучшего нападающего игрока ({@code атака × здоровье}): из тех, что строят его города, и тех,
      * что у него уже есть. Ноль — нападать нечем.
      */

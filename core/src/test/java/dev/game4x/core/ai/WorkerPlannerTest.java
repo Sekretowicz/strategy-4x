@@ -2,6 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.Job;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.world.World;
@@ -60,6 +61,61 @@ class WorkerPlannerTest {
         CityRules.assignWorkers(world, city);
 
         assertThat(planner(world).value(tile, Job.MINE)).isNegative();
+    }
+
+    @Test
+    void cappedCityDoesNotMineItsIrrigation() {
+        // Упёршемуся в предел роста городу щиты нужнее еды, но шахта вместо орошения — только если и по постоянным
+        // весам выгодна: иначе, когда город снова начнёт расти, рабочие вернут орошение, и так без конца.
+        World world = fixture.world();
+        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        world.setCityPopulation(city, BuildingRules.maxPopulation(world, city));
+        int tile = fixture.at(21, 21);
+        world.setTileImprovements(tile, Job.IRRIGATION.code());
+        CityRules.assignWorkers(world, city);
+
+        assertThat(YieldWeights.of(world, city)).isNotEqualTo(YieldWeights.BALANCED);
+        assertThat(planner(world).value(tile, Job.MINE)).isNotPositive();
+    }
+
+    @Test
+    void closerWorkerTakesTheTile() {
+        // Один рабочий у луга, другой далеко: луг достаётся ближнему, кто бы из них ни спросил первым.
+        World world = fixture.world();
+        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int far = world.addUnit(AiFixture.WORKER, 0, fixture.at(26, 20));
+        int near = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
+        WorkerPlanner planner = planner(world);
+
+        WorkerPlanner.Task nearTask = planner.choose(near, reach);
+        WorkerPlanner.Task farTask = planner.choose(far, reach);
+
+        assertThat(nearTask.score()).isGreaterThan(farTask.score());
+    }
+
+    @Test
+    void joblessSurplusWorkerJoinsCity() {
+        // Вся округа возделана: работы нет, рабочих нужно ноль — оба возвращаются жителями в город.
+        java.util.List<dev.game4x.core.data.UnitDef> units = new java.util.ArrayList<>(AiFixture.UNITS);
+        units.set(AiFixture.WORKER, new dev.game4x.core.data.UnitDef("worker", 10, 0, 0, 1, 3,
+                java.util.Set.of(dev.game4x.core.rules.UnitRules.TAG_JOINS_CITY, WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
+                        WorkRules.TAG_IRRIGATION), java.util.List.of(), java.util.List.of(), 1, null, java.util.Set.of()));
+        fixture.units = units;
+        World world = fixture.world();
+        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int count = CityRules.workArea(world, world.cityTile(city), area);
+        for (int i = 0; i < count; i++) {
+            world.setTileImprovements(area[i], Job.IRRIGATION.addTo(Job.ROAD.addTo(0)));
+        }
+        world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
+        world.addUnit(AiFixture.WORKER, 0, fixture.at(22, 20));
+        int population = world.cityPopulation(city);
+
+        fixture.play(world, 2);
+
+        assertThat(world.unitCountOf(0)).isZero();
+        assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(population + 2);
     }
 
     @Test

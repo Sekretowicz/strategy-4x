@@ -16,8 +16,9 @@ import java.util.random.RandomGenerator;
  * приказы юнитов, всё остальное каждый ход читается из мира.
  *
  * <p>Замысел бросается, когда цель пропала или своя; когда у выступившей группы осталось меньше
- * {@code abortPercent} нужной атаки; и когда группа набрана до предела, а нужной атаки нет — цель окрепла,
- * пока собирались, и выбирается другая.
+ * {@code abortPercent} нужной атаки. Окрепшая цель замысел сразу не обрывает: группа ждёт бойцов посильнее, а
+ * застрявший замысел уступает цели получше по просрочке ({@link WarPlanner#instead}); не выступивший застрявший, чья
+ * цель уже не по силам полной группе ({@link Forces#groupCapacity}), бросается и без замены.
  *
  * <p>Порядок в ходе игрока: {@link #prepare} — до выбора производства, {@link #command} — после.
  */
@@ -154,6 +155,12 @@ public final class MilitaryAi {
         running = java.util.Arrays.copyOf(running, alive);
         // Застрявший замысел уступает цели, которая ценнее его с поправкой на просрочку: иначе войска ждали в порту
         // транспорт или стояли у стен по 30–40 ходов (США и Китай в «WWII in the Pacific»).
+        // Не выступивший застрявший замысел, чья цель уже не по силам полной группе (Forces.groupCapacity), бросается и
+        // без замены: иначе малая держава стояла у недостижимого города всю партию (Неаполь у Милана, «Napoleonic
+        // Europe»: 85 ходов). До конца терпения окрепшая цель замысел не обрывает: подмога вокруг города то подходит, то
+        // уходит, и замыслы у границы сил бросались и задумывались по кругу.
+        long capacity = Forces.groupCapacity(world, player, weights.maxGroup());
+        int kept = 0;
         for (int i = 0; i < running.length; i++) {
             int overdue = overdue(world, running[i]);
             Campaign instead = overdue > 0 ? planner.instead(world, player, running, running[i], overdue) : null;
@@ -162,8 +169,14 @@ public final class MilitaryAi {
                 recruiter.release(world, running[i]);
                 running[i] = instead;
                 trace.planned(instead);
+            } else if (overdue > 0 && running[i].need() > capacity && !launched(world, running[i])) {
+                trace.abandoned(running[i]);
+                recruiter.release(world, running[i]);
+                continue;
             }
+            running[kept++] = running[i];
         }
+        running = java.util.Arrays.copyOf(running, kept);
         MilitaryDemand demand = MilitaryDemand.NONE;
         // Идущие замыслы добирают войска; просит у производства первый, кому чего-то не хватает.
         for (Campaign campaign : running) {
@@ -268,18 +281,26 @@ public final class MilitaryAi {
     }
 
     /** Стоит ли продолжать: цель — всё ещё чужой город, путь к ней есть, выступившей группе хватает сил. */
+    /** Выступил ли замысел: хоть один его боец или транспорт уже в пути. */
+    private static boolean launched(World world, Campaign campaign) {
+        int player = campaign.player();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player
+                    && world.unitGoal(unit) == campaign.targetTile() && world.unitOrderJob(unit) == Forces.UNDER_WAY
+                    && (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
+                    || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean alive(World world, Campaign campaign) {
         int player = campaign.player();
         if (campaign.muster() == World.NONE || Forces.done(world, campaign)) {
             return false;
         }
-        boolean launched = false;
-        for (int unit = 0; unit < world.unitSlots() && !launched; unit++) {
-            launched = world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitGoal(unit) == campaign.targetTile() && world.unitOrderJob(unit) == Forces.UNDER_WAY
-                    && (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
-                    || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile()));
-        }
+        boolean launched = launched(world, campaign);
         // Город достался тому, на кого не напасть: союзнику по сценарию или уже выбывшему.
         int owner = world.cityOwner(Forces.target(world, campaign));
         if (!DiplomacyRules.atWar(world, player, owner)
@@ -290,12 +311,12 @@ public final class MilitaryAi {
         if (launched && power * 100 < campaign.need() * weights.abortPercent()) {
             return false;
         }
-        // Группа набрана целиком, а сил не хватает: цель окрепла, пока собирались или шли, и подмоге встать
-        // некуда — искать другую. Выступившая иначе стояла бы у стен без конца.
-        int members = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            members += Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile()) ? 1 : 0;
-        }
-        return members < weights.maxGroup() || power * 100 >= campaign.need() * weights.launchPercent();
+        // Замысел за то, что цель окрепла, не бросается — ни до выступления, ни после. Не выступившая группа ждёт, пока
+        // слабейших сменят бойцы посильнее (ForceRecruiter) или цель ослабнет; застрявший уступает цели получше по
+        // просрочке, а не по силам полной группе — бросается (campaignDemand). Выступившую держат потери (abortPercent
+        // выше) и безнадёжная осада (StackAssault).
+        // Раньше полная группа бросала цель, набрав 85–97 % нужной атаки, и задумывала новую у той же границы: подмога
+        // вокруг города то подходила, то уходила («Napoleonic Europe»: две трети брошенных походов).
+        return true;
     }
 }

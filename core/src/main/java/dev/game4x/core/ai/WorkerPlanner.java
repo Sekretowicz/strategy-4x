@@ -54,8 +54,8 @@ public final class WorkerPlanner {
         public static final Weights DEFAULT = new Weights(40, 5, 6, 16, 20, 6, 25);
     }
 
-    /** Что рабочему делать: работа и клетка, на которой её делать. */
-    public record Task(int tile, Job job) {
+    /** Что рабочему делать: работа, клетка, на которой её делать, и выгода в расчёте на ход ({@link #choose}). */
+    public record Task(int tile, Job job, long score) {
     }
 
     /** Работы, которые ИИ делает ради урожая, дорог и ресурсов; крепости — дело военного ИИ. */
@@ -249,6 +249,11 @@ public final class WorkerPlanner {
         Bits.set(taken, tile);
     }
 
+    /** Занята ли клетка рабочим ({@link #reserve}). */
+    public boolean taken(int tile) {
+        return Bits.get(taken, tile);
+    }
+
     /**
      * Отмечает клетки, где нужна дорога: путь от каждого своего города к ближайшему из основанных
      * раньше него (так сеть получается связной и без лишних петель), от ресурсов к их городу и от
@@ -352,7 +357,7 @@ public final class WorkerPlanner {
                 }
             }
         }
-        return bestJob == null ? null : new Task(bestTile, bestJob);
+        return bestJob == null ? null : new Task(bestTile, bestJob, bestScore);
     }
 
     /**
@@ -415,10 +420,17 @@ public final class WorkerPlanner {
         }
         int before = world.tileImprovements(tile);
         int after = job.addTo(before);
-        int gain = YieldWeights.value(YieldWeights.of(world, city),
-                CityRules.food(world, tile, after) - CityRules.food(world, tile, before),
-                CityRules.shields(world, tile, after) - CityRules.shields(world, tile, before),
-                CityRules.commerce(world, tile, after) - CityRules.commerce(world, tile, before));
+        int food = CityRules.food(world, tile, after) - CityRules.food(world, tile, before);
+        int shields = CityRules.shields(world, tile, after) - CityRules.shields(world, tile, before);
+        int commerce = CityRules.commerce(world, tile, after) - CityRules.commerce(world, tile, before);
+        int gain = YieldWeights.value(YieldWeights.of(world, city), food, shields, commerce);
+        // Возделанное заменяется, только если замена выгодна и по постоянным весам: веса города меняются с ним
+        // (упёрся в предел роста — щиты дороже еды), и рабочие перекапывали одни и те же луга туда-обратно, шахту
+        // на орошение и обратно («Napoleonic Europe»: половина рабочих Пруссии к 30-му ходу).
+        if (job.layer() == Job.Layer.FIELD && Job.Layer.FIELD.of(before) != 0
+                && YieldWeights.value(YieldWeights.BALANCED, food, shields, commerce) <= 0) {
+            gain = Math.min(gain, 0);
+        }
         // Клетка, на которой никто не стоит, даст урожай не сразу: когда город вырастет.
         return value + gain * (world.tileWorker(tile) == city ? 100 : weights.idlePercent());
     }

@@ -7,6 +7,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.UnitRules;
@@ -100,6 +101,8 @@ public final class AiPlayer {
             }
         }
         WorkerPlanner works = new WorkerPlanner(world, player, danger, pathfinder, scratch);
+        int[] idle = new int[world.unitSlots()];
+        int idleCount = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!mine(world, player, unit) || world.unitOrder(unit) != UnitOrder.NONE.ordinal()
                     || world.unitJob(unit) != 0) {
@@ -110,7 +113,7 @@ public final class AiPlayer {
                 continue;
             }
             if (WorkerPlanner.isWorker(world, unit)) {
-                work(world, unit, works, pathfinder, scratch, reach);
+                idle[idleCount++] = unit;
             } else if (UnitRole.garrison(def)) {
                 // Боец без дела: в своём городе встаёт гарнизоном, вне города идёт в ближайший свой.
                 if (ownCityAt(world, player, world.unitTile(unit))) {
@@ -129,6 +132,7 @@ public final class AiPlayer {
                 }
             }
         }
+        work(world, idle, idleCount, sites, works, pathfinder, scratch, reach);
     }
 
     /**
@@ -346,13 +350,101 @@ public final class AiPlayer {
         return nearest;
     }
 
-    /** Рабочий берётся за лучшую работу: на своей клетке — сразу, иначе идёт к ней. */
-    private static void work(World world, int unit, WorkerPlanner works, Pathfinder pathfinder,
-                             Pathfinder.Scratch scratch, Reach reach) {
-        WorkerPlanner.Task task = works.choose(unit, reach);
-        if (task == null) {
+    /**
+     * Свободные рабочие разбирают работы: первой отдаётся та, у которой выгода в расчёте на ход выше всех, — её
+     * рабочему; чью клетку уже заняли, тот выбирает заново. Раздача по очереди номеров отдавала клетку тому, кто
+     * спросил первым, а не тому, кто ближе: двое менялись целями и каждый ход шли навстречу друг другу
+     * («Napoleonic Europe»).
+     */
+    private static void work(World world, int[] idle, int count, CitySites sites, WorkerPlanner works,
+                             Pathfinder pathfinder, Pathfinder.Scratch scratch, Reach reach) {
+        WorkerPlanner.Task[] tasks = new WorkerPlanner.Task[count];
+        int[] jobless = new int[count];
+        int out = 0;
+        for (int i = 0; i < count; i++) {
+            tasks[i] = works.choose(idle[i], reach);
+            if (tasks[i] == null) {
+                jobless[out++] = idle[i];
+            }
+        }
+        while (true) {
+            int best = -1;
+            for (int i = 0; i < count; i++) {
+                // При равной выгоде — младший номер юнита: порядок раздачи от порядка обхода не зависит.
+                if (tasks[i] != null && (best < 0 || tasks[i].score() > tasks[best].score())) {
+                    best = i;
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            if (works.taken(tasks[best].tile())) {
+                tasks[best] = works.choose(idle[best], reach);
+                if (tasks[best] == null) {
+                    jobless[out++] = idle[best];
+                }
+                continue;
+            }
+            work(world, idle[best], tasks[best], works, pathfinder, scratch);
+            tasks[best] = null;
+        }
+        retire(world, jobless, out, sites, pathfinder, scratch);
+    }
+
+    /**
+     * Рабочие без работы сверх нужного числа ({@link CitySites#workersWanted}) возвращаются жителями в свой город:
+     * рабочий стоит жителя, а земля, которую улучшать, кончается. Без этого державы «Napoleonic Europe» держали по
+     * два десятка рабочих без дела, взятых у городов в первые ходы. Вливается тот, кто стоит в своём городе, где есть
+     * место; остальные идут в ближайший такой город.
+     */
+    private static void retire(World world, int[] jobless, int count, CitySites sites, Pathfinder pathfinder,
+                               Pathfinder.Scratch scratch) {
+        if (count == 0) {
             return;
         }
+        int player = world.unitOwner(jobless[0]);
+        int surplus = -sites.workersWanted();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            surplus += mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
+                    && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
+        }
+        for (int i = 0; i < count && surplus > 0; i++) {
+            int unit = jobless[i];
+            if (!world.unitDef(unit).tags().contains(UnitRules.TAG_JOINS_CITY)) {
+                continue;
+            }
+            surplus--;
+            if (UnitRules.joinCity(world, unit) == UnitRules.Join.OK) {
+                continue;
+            }
+            int home = roomyCity(world, unit);
+            if (home != World.NONE) {
+                walk(world, unit, world.cityTile(home), null, pathfinder, scratch);
+                UnitRules.joinCity(world, unit);
+            }
+        }
+    }
+
+    /** Ближайший свой город, куда юнит может влиться, или {@link World#NONE}. */
+    private static int roomyCity(World world, int unit) {
+        GridTopology grid = world.map().grid();
+        int tile = world.unitTile(unit);
+        int added = world.unitDef(unit).populationCost();
+        int nearest = World.NONE;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == world.unitOwner(unit)
+                    && world.cityPopulation(city) + added <= BuildingRules.maxPopulation(world, city)
+                    && (nearest == World.NONE
+                    || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(nearest)))) {
+                nearest = city;
+            }
+        }
+        return nearest;
+    }
+
+    /** Рабочий берётся за работу: на своей клетке — сразу, иначе идёт к ней. */
+    private static void work(World world, int unit, WorkerPlanner.Task task, WorkerPlanner works,
+                             Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         works.reserve(task.tile());
         if (task.tile() != world.unitTile(unit)) {
             walk(world, unit, task.tile(), works.danger(), pathfinder, scratch);

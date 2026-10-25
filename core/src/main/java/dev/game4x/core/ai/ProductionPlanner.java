@@ -12,7 +12,6 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.UnitRules;
@@ -31,17 +30,19 @@ import java.util.Arrays;
  * готов раньше, а при равном сроке сильнейший. Защитник — нехватка гарнизона (нужный гарнизон — от
  * чужой атаки рядом с городом и предела военной полиции; размер города и столица его не прибавляют) на
  * квадрат отношения его защиты к
- * лучшей из доступных городу; нападающий — так же по атаке, на скорость и на нехватку своей атаки
- * против чужой защиты ({@link MilitaryPower}). Сила берётся относительно лучшего доступного, а не сама:
+ * лучшей из доступных городу; нападающий — так же по атаке, на скорость и на нажим: нужду в атаке против чужой
+ * защиты ({@link MilitaryPower}), которая с перевесом убывает плавно и не до нуля — «нужной численности» армии нет. Сила берётся относительно лучшего доступного, а не сама:
  * иначе с каждой эпохой юниты перевешивали бы постройки. Квадрат — потому что в правилах Civ3 сила на
  * щит у всей древней линейки одна, а один сильный юнит лучше двух слабых. Военный замысел
  * ({@link MilitaryDemand}) добавляет нападающим слагаемое за нехватку в ударной группе (морской пехоте —
  * больше, когда группа поплывёт), а городам у воды порта — транспорты и корабли охраны. Поселенец —
  * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
- * пока рабочих меньше, чем городов. Корабли ИИ строит только для замысла; авиации, разведчиков и
- * орудий не строит: пользоваться ими он не умеет.
+ * пока рабочих меньше, чем городов. Боевые корабли — для замысла, береговой охраны и во флот (нажим против
+ * сильнейшего чужого флота, как у нападающих); авиации, разведчиков и орудий не строит: пользоваться ими он не
+ * умеет.
  *
- * <p>Когда городу ничего не нужно, он берётся за «богатство» — щиты в казну ({@link BuildingRules#shieldsPerGold}).
+ * <p>Когда городу не годится ничто — даже бойцы (их нечем строить), — он берётся за «богатство» — щиты в казну
+ * ({@link BuildingRules#shieldsPerGold}).
  *
  * <p>Постройки — сумма по всему, что постройка даёт: культура, довольные лица (по числу жителей, которых
  * они успокоят), проценты и прибавки клеткам ценой урожая из {@link YieldWeights}, снятие предела роста
@@ -68,8 +69,10 @@ public final class ProductionPlanner {
         CAMPAIGN,
         /** Места на транспортах для замысла. */
         TRANSPORT,
-        /** Корабль охраны для замысла. */
+        /** Корабль охраны для замысла и береговой охраны. */
         NAVY,
+        /** Боевой корабль во флот — против чужого флота, без замысла. */
+        FLEET,
         SETTLE,
         WORK,
         CULTURE,
@@ -111,10 +114,9 @@ public final class ProductionPlanner {
      * @param siegePercent     какая доля чужой защиты — нужная игроку атака
      * @param overseasPercent  какой долей считается армия соперника с другого материка
      * @param warPercent       во сколько процентов считается армия соперника, с которым игрок воюет
-     * @param attackersPerCity больше стольких нападающих на город ИИ не держит: пока у юнитов нет
-     *                         содержания, это единственный тормоз гонки вооружений
-     * @param attackersPerCityAtWar тот же предел, пока игрок с кем-нибудь воюет; на войне нападающих сверх
-     *                         него просит замысел ({@link MilitaryDemand}), а не общая нехватка атаки
+     * @param armyFloorPercent нужда в нападающих, в процентах от полной, у армии, во много раз сильнее чужой
+     *                         защиты: войск не бывает слишком много, и нападающий всегда ценнее «богатства», но
+     *                         с постройками спорит тем слабее, чем больше перевес
      * @param culture          очки за единицу культуры в ход
      * @param crampedPercent   множитель культуры для города, у которого её ещё нет: первое расширение
      *                         границ даёт городу всю рабочую округу
@@ -136,6 +138,8 @@ public final class ProductionPlanner {
      * @param navy             очки кораблю охраны, когда замыслу его не хватает
      * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
      * @param patrol           очки боевому кораблю, когда береговой охране его не хватает; сильнейшему — полные
+     * @param fleet            очки сильнейшему боевому кораблю во флот при полном нажиме на море (чужой флот есть,
+     *                         своего нет); нижняя доля нажима — та же {@code armyFloorPercent}
      * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
      * @param shipyardReach    не дальше стольких клеток от порта замысла город строит ему корабли: одинокий
      *                         транспорт издалека до порта не доходит
@@ -143,14 +147,14 @@ public final class ProductionPlanner {
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker,
                           int garrisonThreat, int guardPercent, int siegePercent, int overseasPercent,
-                          int warPercent, int attackersPerCity, int attackersPerCityAtWar, int culture, int crampedPercent, int calm, int calmSpare,
+                          int warPercent, int armyFloorPercent, int culture, int crampedPercent, int calm, int calmSpare,
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
-                          int transport, int navy, int patrol, int amphibiousPercent, int urgentPercent,
+                          int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
                           int shipyardReach) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
-                200, 50, 50, 25, 300, 1, 1, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 200, 300, 45);
+                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 50, 200, 300, 45);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -255,7 +259,6 @@ public final class ProductionPlanner {
         int settlers = 0;
         int workers = 0;
         int defenders = 0;
-        int attackers = 0;
         boolean waiting = false;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
@@ -270,7 +273,6 @@ public final class ProductionPlanner {
                 workers++;
             } else {
                 defenders += world.unitTile(unit) == tile && UnitRole.garrison(def) ? 1 : 0;
-                attackers += attacker(def) ? 1 : 0;
             }
         }
         // Что для замысла уже строят другие города.
@@ -290,7 +292,6 @@ public final class ProductionPlanner {
                 UnitDef def = world.unitTypes().get(build);
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
-                attackers += attacker(def) ? 1 : 0;
                 // Нужду замысла закрывает только то, что другой город достроит не позже этого: иначе островок,
                 // которому строить транспорт тридцать ходов, держал бы без кораблей всю верфь страны.
                 int theirs = CityRules.turnsToBuild(world, other);
@@ -313,10 +314,10 @@ public final class ProductionPlanner {
         // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
         boolean patrolShort = demand.patrols() > escortsBuilding;
         int bestNaval = 0;
-        for (int type = 0; (harbor || patrolShort) && type < world.unitTypes().size(); type++) {
+        for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
-                bestNaval = Math.max(bestNaval, def.attack() + def.defense());
+                bestNaval = Math.max(bestNaval, MilitaryPower.naval(def));
             }
         }
 
@@ -325,10 +326,21 @@ public final class ProductionPlanner {
         // войне, где армия врага считается втрое, каждый город копил бы защитников без предела.
         int localShort = shortage(CombatRules.defensePower(world, tile), MilitaryPower.attackNear(world, owner, tile,
                 weights.threatRadius(), weights.peaceThreatPercent()) * weights.guardPercent() / 100);
-        int attackersLimit = DiplomacyRules.atWar(world, owner) ? weights.attackersPerCityAtWar()
-                : weights.attackersPerCity();
-        int attackShort = attackers >= attackersLimit * cities ? 0
-                : shortage(forces.attack(owner), forces.resistance(owner) * weights.siegePercent() / 100);
+        // Нужная атака — доля чужой защиты (на войне она считается втрое). Нажим — гладкая нужда в нападающих без
+        // «нужной численности»: без армии — полная, при равенстве — между полной и нижней, при многократном
+        // перевесе — к нижней (armyFloorPercent), но не к нулю. С пределом «нападающих на город» города при войне
+        // строили «богатство», копя казну («Napoleonic Europe»: «богатство» у половины городов к концу партии).
+        long need = forces.resistance(owner) * weights.siegePercent() / 100;
+        long own = forces.attack(owner);
+        int pressure = need + own <= 0 ? weights.armyFloorPercent()
+                : (int) ((100 * need + weights.armyFloorPercent() * own) / (need + own));
+        int attackShort = shortage(own, need);
+        // Флот — тем же нажимом против сильнейшего чужого флота: корабли топят транспорты и бьют по берегу, а без
+        // замысла их не строили вовсе (Испания «Napoleonic Europe» — ни одного корабля за партию).
+        long rivalNavy = forces.navalThreat(owner);
+        long ownNavy = forces.navy(owner);
+        int seaPressure = rivalNavy + ownNavy <= 0 ? weights.armyFloorPercent()
+                : (int) ((100 * rivalNavy + weights.armyFloorPercent() * ownNavy) / (rivalNavy + ownNavy));
 
         // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
         // Ни размер города, ни столица его не прибавляют: большому городу помогает прибавка защиты за размер.
@@ -396,15 +408,21 @@ public final class ProductionPlanner {
                     // Сильнейший корабль — полные очки, слабейший — меньше в отношение сил, а не в его квадрат, как у
                     // береговой охраны: охрана нужна, чтобы конвой вышел, и срок важнее силы. С квадратом порт, где
                     // ждали войска, брался за линкор на 18 ходов вместо эсминца на 3 (Апарри, «WWII in the Pacific»).
-                    int might = def.attack() + def.defense();
+                    int might = MilitaryPower.naval(def);
                     add(terms, Term.NAVY, (long) weights.navy() * might * hurry / 100 / bestNaval,
                             BuildFocus.NAVAL, civ, weights);
                 } else if (escortShort && Forces.selfEscorting(def)) {
                     add(terms, Term.NAVY, (long) weights.navy() * hurry / 200, BuildFocus.NAVAL, civ, weights);
                 }
-                if (patrolShort && Forces.warship(def) && bestNaval > 0) {
-                    int might = def.attack() + def.defense();
-                    add(terms, Term.NAVY, (long) weights.patrol() * might * might / ((long) bestNaval * bestNaval),
+                if (Forces.warship(def) && bestNaval > 0) {
+                    // Сильнейший — полные очки, слабейший — меньше в квадрат отношения сил, как у бойцов.
+                    int might = MilitaryPower.naval(def);
+                    long square = (long) might * might;
+                    long strongest = (long) bestNaval * bestNaval;
+                    if (patrolShort) {
+                        add(terms, Term.NAVY, weights.patrol() * square / strongest, BuildFocus.NAVAL, civ, weights);
+                    }
+                    add(terms, Term.FLEET, weights.fleet() * square * seaPressure / (100L * strongest),
                             BuildFocus.NAVAL, civ, weights);
                 }
             } else if (UnitRole.garrison(def)) {
@@ -427,7 +445,7 @@ public final class ProductionPlanner {
             }
             if (attacker(def)) {
                 add(terms, Term.OFFENSE, (long) weights.offense() * def.attack() * def.attack() * (def.moves() + 1)
-                        * attackShort / (200L * bestAttack * bestAttack), BuildFocus.OFFENSE, civ, weights);
+                        * pressure / (200L * bestAttack * bestAttack), BuildFocus.OFFENSE, civ, weights);
             }
             if (type == settler && settle && defenders > 1) {
                 add(terms, Term.SETTLE, weights.settle(), BuildFocus.SETTLERS, civ, weights);

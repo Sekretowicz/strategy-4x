@@ -419,7 +419,7 @@ class CityPlannersTest {
     }
 
     @Test
-    void idleCityTurnsShieldsIntoGoldInsteadOfTroops() {
+    void idleCityBuildsTroopsInsteadOfGold() {
         fixture.buildings = InvasionAutoplayTest.BUILDINGS;
         int wealth = fixture.buildings.size() - 1;
         // Тундра: селиться негде, улучшать нечего.
@@ -436,7 +436,26 @@ class CityPlannersTest {
 
         ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world));
 
-        assertThat(choice.building()).isEqualTo(wealth);
+        // Войск не бывает слишком много: городу без других нужд нападающий ценнее «богатства».
+        assertThat(choice.building()).isEqualTo(World.NONE);
+        assertThat(world.unitTypes().get(choice.unitType()).attack()).isPositive();
+    }
+
+    @Test
+    void attackersKeepValueBeyondAnyArmySize() {
+        // Армия во много раз сильнее чужой: нужда в нападающих меньше, но не ноль — предела численности нет.
+        World world = fixture.world();
+        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityRules.found(world, 1, fixture.at(40, 20), "Rival");
+        world.addUnit(AiFixture.SPEARMAN, 1, fixture.at(40, 20));
+        world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
+        long few = terms(world, city, false, AiFixture.ARCHER)[ProductionPlanner.Term.OFFENSE.ordinal()];
+        for (int i = 0; i < 30; i++) {
+            world.addUnit(AiFixture.ARCHER, 0, fixture.at(20, 20));
+        }
+        long many = terms(world, city, false, AiFixture.ARCHER)[ProductionPlanner.Term.OFFENSE.ordinal()];
+
+        assertThat(many).isPositive().isLessThan(few);
     }
 
     /** Слагаемые, которыми планировщик оценил этот вариант; нули — вариант городу недоступен. */

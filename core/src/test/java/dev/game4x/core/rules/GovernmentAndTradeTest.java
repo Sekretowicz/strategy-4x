@@ -360,7 +360,9 @@ class GovernmentAndTradeTest {
         // Колония на мехах вне границ ценнее дороги к вину, но обе работы в списке.
         WorkerPlanner planner = new WorkerPlanner(world, 0, pathfinder, scratch);
         assertThat(planner.value(at(21, 21), Job.ROAD)).isPositive();
-        assertThat(planner.choose(worker, reach)).isEqualTo(new WorkerPlanner.Task(at(20, 26), Job.COLONY));
+        WorkerPlanner.Task colony = planner.choose(worker, reach);
+        assertThat(colony.tile()).isEqualTo(at(20, 26));
+        assertThat(colony.job()).isEqualTo(Job.COLONY);
 
         // Колония стоит — теперь нужна дорога от неё к городу и дорога к вину.
         world.addColony(at(20, 26), 0);

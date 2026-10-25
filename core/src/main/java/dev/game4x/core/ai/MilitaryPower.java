@@ -17,8 +17,8 @@ import java.util.List;
  * <p>Сила юнита — атака и защита его типа, умноженные на опыт и скорость:
  * {@code опыт = (полное здоровье − здоровье низшего уровня + здоровье начального) / здоровье начального}
  * (элита вдвое ценнее новобранца), {@code скорость = (ходы + 1) / 2} (три хода вдвое ценнее одного).
- * Здоровье берётся полное, а не нынешнее: раненая армия — не повод строить меньше. Корабли и авиация не
- * считаются: городов они не берут; корабли ИИ строит только как транспорт и охрану похода ({@link MilitaryAi}).
+ * Здоровье берётся полное, а не нынешнее: раненая армия — не повод строить меньше. Авиация не считается. Боевые
+ * корабли — отдельно, флотом ({@link #navy}): городов они не берут, но топят транспорты и обстреливают берег.
  *
  * <p>Все силы — в сотых ({@link #SCALE}). Снимок: после изменения мира брать новый.
  */
@@ -33,6 +33,7 @@ public final class MilitaryPower {
     /** По номеру игрока; последний — варвары. */
     private final long[] attack;
     private final long[] defense;
+    private final long[] navy;
 
     /**
      * @param overseasPercent какую долю силы соперника считать, когда у него нет города (у варваров —
@@ -45,11 +46,18 @@ public final class MilitaryPower {
         this.warPercent = warPercent;
         attack = new long[world.playerCount() + 1];
         defense = new long[world.playerCount() + 1];
+        navy = new long[world.playerCount() + 1];
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit)) {
                 continue;
             }
-            if (world.unitSea(unit) || world.unitAir(unit)) {
+            if (world.unitSea(unit)) {
+                if (Forces.warship(world.unitDef(unit))) {
+                    navy[world.unitOwner(unit)] += naval(world.unitDef(unit)) * factor(world, unit);
+                }
+                continue;
+            }
+            if (world.unitAir(unit)) {
                 continue;
             }
             UnitDef def = world.unitDef(unit);
@@ -99,6 +107,30 @@ public final class MilitaryPower {
             power += DiplomacyRules.atWar(world, player, world.unitOwner(unit)) ? attack : attack * peacePercent / 100;
         }
         return power;
+    }
+
+    /** Сила боевого корабля: атака, защита и обстрел со скорострельностью — корабль и топит, и бьёт по берегу. */
+    public static int naval(UnitDef def) {
+        return def.attack() + def.defense() + def.bombard() * Math.max(1, def.rateOfFire());
+    }
+
+    /** Сила боевых кораблей игрока ({@link #naval}, с опытом и скоростью). */
+    public long navy(int player) {
+        return navy[player];
+    }
+
+    /**
+     * С каким флотом игроку тягаться на море: сильнейший чужой, флот врага — с надбавкой войны. Моря общие:
+     * доли «с другого материка» здесь нет — флот за проливом как раз и доплывёт.
+     */
+    public long navalThreat(int player) {
+        long worst = 0;
+        for (int rival = 0; rival < navy.length; rival++) {
+            if (rival != player) {
+                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100 : navy[rival]);
+            }
+        }
+        return worst;
     }
 
     /** Сумма атаки армии игрока. */

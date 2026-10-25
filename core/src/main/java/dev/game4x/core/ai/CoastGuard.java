@@ -14,14 +14,19 @@ import java.util.random.RandomGenerator;
  * Береговая охрана: пока игрок воюет с тем, до кого можно доплыть, ему нужен боевой корабль на каждые
  * {@code coastPerShip} своих городов у общей с врагом воды (не больше {@code maxPatrols}). Свободный боевой
  * корабль ищет вражеский корабль не дальше {@code huntRange} клеток в той же воде, который ему по силам
- * (атака не меньше {@code huntPercent} защиты клетки), — сначала гружёный транспорт — и бьёт его, если шанс не ниже {@code attackPermille}; добычи нет — идёт в ближайший свой порт у
- * этой воды и встаёт там часовым (проснётся, когда враг подойдёт). С варварами воюют все, поэтому их
+ * (атака не меньше {@code huntPercent} защиты клетки), — сначала гружёный транспорт — и бьёт его, если шанс не ниже {@code attackPermille}; добычи нет — корабль с
+ * обстрелом и целым корпусом идёт к вражескому городу у той же воды и встаёт рядом: по городу бьёт
+ * {@link Barrage} после всех передвижений (сначала по цели своего похода, иначе по ближнему городу; корабль у
+ * чужих стен размягчает оборону штурму и без похода). Остальные и раненые идут в ближайший свой порт у этой воды и
+ * встают там часовыми (проснутся, когда враг подойдёт; раненый там чинится). С варварами воюют все, поэтому их
  * корабли — тоже добыча, но ради одних варваров флот не строится.
  */
 public final class CoastGuard implements Fleet {
 
     /** Гружёный транспорт — добыча во столько раз желаннее. */
     private static final int LOADED_PREY = 3;
+    /** Город — цель своего похода — для обстрела во столько раз желаннее. */
+    private static final int CAMPAIGN_SHORE = 4;
 
     private final MilitaryAi.Weights weights;
 
@@ -65,9 +70,16 @@ public final class CoastGuard implements Fleet {
                 continue;
             }
             int prey = prey(world, unit);
+            int shore = prey == World.NONE ? shore(world, unit) : World.NONE;
             if (prey != World.NONE) {
                 hunt(world, unit, prey, pathfinder, scratch, random, trace);
-            } else if (world.unitOrder(unit) != UnitOrder.SENTRY.ordinal()) {
+            } else if (shore != World.NONE) {
+                int near = approach(world, unit, shore);
+                if (near != World.NONE && near != world.unitTile(unit)) {
+                    UnitRules.moveToward(world, unit, near, pathfinder, scratch);
+                }
+            } else if (world.unitOrder(unit) != UnitOrder.SENTRY.ordinal()
+                    || world.cityAt(world.unitTile(unit)) == World.NONE) {
                 goHome(world, unit, pathfinder, scratch);
             }
         }
@@ -105,6 +117,49 @@ public final class CoastGuard implements Fleet {
             }
         }
         return best;
+    }
+
+    /**
+     * Вражеский город у той же воды, который корабль пойдёт обстреливать: цель своего похода — в первую очередь,
+     * ближний — раньше дальнего. Без обстрела или с раненым корпусом — никакой: раненый чинится в порту.
+     *
+     * @return клетка города или {@link World#NONE}
+     */
+    private static int shore(World world, int ship) {
+        if (world.unitDef(ship).bombard() <= 0 || world.unitHitPoints(ship) < world.unitMaxHitPoints(ship)) {
+            return World.NONE;
+        }
+        GridTopology grid = world.map().grid();
+        int player = world.unitOwner(ship);
+        int from = world.unitTile(ship);
+        int body = Forces.bodyOf(world, from);
+        int best = World.NONE;
+        long bestScore = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int tile = world.cityTile(city);
+            int owner = world.cityOwner(city);
+            if (owner == player || owner >= world.playerCount() || !DiplomacyRules.atWar(world, player, owner)
+                    || !Forces.touches(world, tile, body)) {
+                continue;
+            }
+            long score = (campaignTarget(world, player, tile) ? CAMPAIGN_SHORE : 1) * 1000L
+                    / (1 + grid.distance(from, tile));
+            if (score > bestScore) {
+                bestScore = score;
+                best = tile;
+            }
+        }
+        return best;
+    }
+
+    /** Идёт ли на эту клетку поход игрока: у какого-нибудь его юнита приказ штурма с этой целью. */
+    private static boolean campaignTarget(World world, int player, int tile) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, tile)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Подходит к добыче и бьёт, если дошёл и шанс хорош. */

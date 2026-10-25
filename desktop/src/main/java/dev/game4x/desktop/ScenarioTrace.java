@@ -45,7 +45,7 @@ import java.util.TreeMap;
  * {@code Conquests/Scenarios}), {@code -Dt.turns=N}, {@code -Dt.combatseed=N}, {@code -Dt.report=N}
  * (таблица игроков раз в N ходов), {@code -Dt.military=on} (каждое военное решение строкой),
  * {@code -Dt.watch=id} (замысел этой цивилизации после каждого её хода: где войска и корабли),
- * {@code -Dt.barbarians=off}, {@code -Dt.overtime=on} (играть и после победы — до {@code t.turns}).
+ * {@code -Dt.units=on} (в таблице игроков — юниты каждого типа), {@code -Dt.barbarians=off}, {@code -Dt.overtime=on} (играть и после победы — до {@code t.turns}).
  * Инструмент разработчика: {@code ./mvnw -q -pl desktop -am compile exec:java
  * "-Dexec.mainClass=dev.game4x.desktop.ScenarioTrace" "-Dt.biq=9 WWII in the Pacific.biq" "-Dt.turns=50"}.
  */
@@ -776,8 +776,26 @@ public final class ScenarioTrace {
                     forces.attack(player) / MilitaryPower.SCALE, forces.defense(player) / MilitaryPower.SCALE,
                     forces.threat(player) / MilitaryPower.SCALE, forces.resistance(player) / MilitaryPower.SCALE,
                     world.playerGold(player), VictoryRules.points(world, player), wars);
+            if ("on".equals(System.getProperty("t.units"))) {
+                out.printf("        units:%s%n", unitTypes(player));
+            }
         }
         out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.campCount());
+    }
+
+    /** Юниты игрока по типам, по убыванию числа: « musketman 12, frigate 3». */
+    private String unitTypes(int player) {
+        Map<String, Integer> counts = new TreeMap<>();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player) {
+                counts.merge(world.unitDef(unit).id(), 1, Integer::sum);
+            }
+        }
+        StringBuilder line = new StringBuilder();
+        counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .forEach(entry -> line.append(' ').append(entry.getKey()).append(' ').append(entry.getValue()).append(','));
+        return line.isEmpty() ? " none" : line.substring(0, line.length() - 1);
     }
 
     private void operations() {

@@ -23,8 +23,9 @@ import dev.game4x.core.world.World;
  * <p>Новую цель игрок ищет, когда у него достаточно городов. Своя защита не сравнивается с чужой
  * угрозой: во время войны та растёт с обеих сторон, и сравнение запрещало бы наступать навсегда; города
  * без гарнизона не остаются и так — в поход уходят только лишние бойцы ({@link ForceRecruiter}).
- * Город, для которого нужной атаки не набрать и полной группой ({@code maxGroup} лучших нападающих
- * игрока), целью не бывает; ставший таким во время похода — бросается.
+ * Город, для которого нужной атаки не набрать и полной группой ({@link Forces#groupCapacity}: на каждое место
+ * нападающего в {@code maxGroup} — свой боец или лучший тип, какой строят города), целью не бывает; ставший таким до
+ * выступления — бросается, выступивший поход за это не бросается.
  */
 public final class TargetPlanner implements WarPlanner {
 
@@ -110,6 +111,9 @@ public final class TargetPlanner implements WarPlanner {
         long bestScore = 0;
         LandRoutes routes = new LandRoutes();
         int champion = Forces.champion(world, player);
+        // Новой целью бывает только город, который по силам полной группе; идущий замысел это не обрывает — его
+        // судит MilitaryAi.alive (выступивший за это не бросается).
+        long capacity = Forces.groupCapacity(world, player, weights.maxGroup());
         for (int city = 0; city < world.cityCount(); city++) {
             int owner = world.cityOwner(city);
             if (owner == player || owner >= world.playerCount() || !world.playerAlive(owner)) {
@@ -129,7 +133,7 @@ public final class TargetPlanner implements WarPlanner {
                 continue;
             }
             Campaign campaign = describe(world, player, city, routes);
-            if (campaign == null) {
+            if (campaign == null || campaign.need() > capacity) {
                 continue;
             }
             // Сумма сил ещё не шансы: город, где даже лучшему нападающему игрока защитника не измотать, новой
@@ -193,9 +197,6 @@ public final class TargetPlanner implements WarPlanner {
         int tile = world.cityTile(city);
         long need = Math.max(1, (CombatRules.defensePower(world, tile) + relief(world, city))
                 * weights.siegePercent() / 100);
-        if (need > Forces.bestAttacker(world, player) * weights.attackerSlots()) {
-            return null;
-        }
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         int muster = World.NONE;
