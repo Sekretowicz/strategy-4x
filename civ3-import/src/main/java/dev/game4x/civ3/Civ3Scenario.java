@@ -1284,6 +1284,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 }
             }
             world.setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
+            // «Starts with Embassies»: посольства у всех держав сценария, а с ними и знакомство.
+            if (startsWithEmbassies(record)) {
+                for (int other = 0; other < count; other++) {
+                    if (other != player) {
+                        world.setContact(player, other);
+                        world.setEmbassy(player, other);
+                    }
+                }
+            }
         }
         lockAlliances(biq, world, playerCiv);
         improveTiles(biq, world);
@@ -1450,6 +1459,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     private static int leadNumbers(BiqFile.Record lead) {
         int techList = 52 + 8 * lead.int32(48) + 4;
         return techList + 4 + 4 * lead.int32(techList);
+    }
+
+    /**
+     * Флаг «Starts with Embassies» записи LEAD — байт после цвета, «пропустить первый ход» и ещё одного
+     * числа (сверено по сценариям Conquests: в «Napoleonic Europe» и «WWII in the Pacific» стоит у всех).
+     */
+    static boolean startsWithEmbassies(BiqFile.Record lead) {
+        int flag = leadNumbers(lead) + 32;
+        return flag < lead.length() && lead.u8(flag) != 0;
     }
 
     /** Номер игрока для владельца из файла: тип владельца (цивилизация или игрок) и его номер там. */

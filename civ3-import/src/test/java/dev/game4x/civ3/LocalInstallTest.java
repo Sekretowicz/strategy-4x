@@ -372,6 +372,13 @@ class LocalInstallTest {
         assertThat(DiplomacyRules.canDeclareWar(europe, france, denmark)).isEqualTo(DiplomacyRules.War.LOCKED);
         assertThat(europe.atWar(france, russia)).isFalse();
         assertThat(DiplomacyRules.canDeclareWar(europe, france, russia)).isEqualTo(DiplomacyRules.War.OK);
+
+        // Флаг «Starts with Embassies» стоит у всех держав сценария: посольства и знакомство с начала.
+        assertThat(europe.hasEmbassy(france, russia)).isTrue();
+        assertThat(europe.hasEmbassy(russia, denmark)).isTrue();
+        assertThat(europe.hasContact(russia, denmark)).isTrue();
+        World mesopotamia = Civ3Scenario.load(conquests().resolve("Conquests/1 Mesopotamia.biq")).world();
+        assertThat(mesopotamia.hasEmbassy(0, 1)).isFalse();
     }
 
     @Test
