@@ -133,6 +133,16 @@ public final class UnitRules {
                 && world.unitLand(unit);
     }
 
+    /**
+     * Занял бы юнит шагом на клетку город того, с кем мир ({@link #canCapture}): такой шаг объявляет войну. Пути и
+     * походы по ним через такой город не идут — война мимоходом, по дороге к другой цели, не начинается; занять его
+     * можно только шагом прямо в него или путём, который в нём кончается (но не приказом идти: тот исполняется вслепую).
+     */
+    public static boolean seizesInPeace(World world, int unit, int tile) {
+        return canCapture(world, unit, tile)
+                && !DiplomacyRules.atWar(world, world.unitOwner(unit), world.cityOwner(world.cityAt(tile)));
+    }
+
     /** Может ли юнит прямо сейчас шагнуть на соседнюю клетку. */
     public static Move canMove(World world, int unit, int tile) {
         if (!world.unitExists(unit)) {
@@ -455,7 +465,10 @@ public final class UnitRules {
         }
         int steps = 0;
         while (at + 1 < path.length) {
-            Move result = move(world, unit, path[at + 1]);
+            // Приказ идти исполняется в конце хода, без спроса: город того, с кем мир, он не занимает даже в конце
+            // пути — к нему шли, когда он был своим или чужим с защитником (переход города, гарнизон ушёл).
+            int next = path[at + 1];
+            Move result = seizesInPeace(world, unit, next) ? Move.FOREIGN : move(world, unit, next);
             if (result == Move.OK) {
                 at++;
                 steps++;
@@ -485,7 +498,10 @@ public final class UnitRules {
             return 0;
         }
         int steps = 0;
-        for (int i = 1; i <= last && i < path.length && move(world, unit, path[i]) == Move.OK; i++) {
+        for (int i = 1; i <= last && i < path.length; i++) {
+            if (i < path.length - 1 && seizesInPeace(world, unit, path[i]) || move(world, unit, path[i]) != Move.OK) {
+                break;
+            }
             steps++;
         }
         return steps;
@@ -518,7 +534,9 @@ public final class UnitRules {
         if (goal != world.unitTile(unit) && canStand(world, unit, goal) != Move.OK) {
             return NO_PATH;
         }
-        MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK ? stepCost(world, unit, from, to)
+        // Через город того, с кем мир, путь не идёт: шаг в него объявил бы войну (seizesInPeace).
+        MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK
+                && (to == goal || !seizesInPeace(world, unit, to)) ? stepCost(world, unit, from, to)
                 : MoveCost.IMPASSABLE;
         // Шаг по железной дороге бесплатный: с ней оценка «не меньше очка за шаг» уже неверна.
         return pathfinder.findPath(world.unitTile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);

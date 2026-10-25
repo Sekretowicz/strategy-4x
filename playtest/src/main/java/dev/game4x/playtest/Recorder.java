@@ -9,6 +9,8 @@ import dev.game4x.core.ai.WorkerNeed;
 import dev.game4x.core.ai.WorkerPlanner;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.ai.UnitRole;
+import dev.game4x.core.ai.WarDecision;
+import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.UnitDef;
@@ -19,6 +21,7 @@ import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.OccupationRules;
+import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.rules.ResearchRules;
@@ -283,8 +286,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             return;
         }
         // Рабочие — по порядку номеров и с бронью клеток, как их раздаёт AiPlayer.
-        WorkerPlanner works = new WorkerPlanner(world, human, WorkerPlanner.danger(world, human, reach), pathfinder,
-                scratch);
+        int[] risk = new int[world.map().grid().tileCount()];
+        WorkerPlanner works = new WorkerPlanner(world, human, WorkerPlanner.danger(world, human, reach, risk), risk,
+                pathfinder, scratch);
         int count = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             count += idleWorker(unit) ? 1 : 0;
@@ -449,8 +453,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
             for (int other = player + 1; other < players; other++) {
                 if (war[player][other] != world.atWar(player, other)) {
-                    event(world.atWar(player, other) ? "war" : "peace", "player", label(player), "with",
-                            label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land));
+                    // freeSites — мест под город, которые у игрока ещё есть по мерке решения о войне ИИ; агрессор — на
+                    // кого жертва в обиде за войну (AttitudeRules), «-» — не узнать (обид в правилах нет, союз).
+                    boolean war = world.atWar(player, other);
+                    event(war ? "war" : "peace", "player", label(player), "with",
+                            label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land),
+                            "playerFreeSites", WarDecision.freeSites(world, player, Integer.MAX_VALUE),
+                            "withFreeSites", WarDecision.freeSites(world, other, Integer.MAX_VALUE),
+                            "aggressor", !war ? "-" : aggressor(player, other));
                 }
             }
             if (!defeated[player] && world.playerDefeated(player)) {
@@ -465,6 +475,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         worked();
         remember();
+    }
+
+    /** Кто из двоих начал их войну: на кого другой в обиде за войну; оба или никто — «-». */
+    private String aggressor(int player, int other) {
+        boolean first = AttitudeRules.grievance(world, other, player, AttitudeParams.Grievance.WAR) > 0;
+        boolean second = AttitudeRules.grievance(world, player, other, AttitudeParams.Grievance.WAR) > 0;
+        return first == second ? "-" : label(first ? player : other);
     }
 
     private static boolean contains(int[] tiles, int tile) {
@@ -869,6 +886,41 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         return false;
     }
 
+    /** ИИ {@code ai} пришёл к человеку {@code human} с этой сделкой: событие {@code proposal}. */
+    void proposal(int ai, int human, long[] items) {
+        event("proposal", "player", label(ai), "to", label(human), "items", items(items));
+    }
+
+    /**
+     * Игрок {@code player} спросил ИИ {@code ai} о сделке на столе: событие {@code offer}; {@code ask} — что
+     * спросил ({@code accept}, {@code counter}, {@code bid}), {@code answer} — ответ ИИ (ступень {@code Verdict}
+     * строчными, {@code reply} — встречная сделка или {@code none} — встречной нет), {@code reply} — встречная сделка.
+     */
+    void offer(int player, int ai, long[] items, String ask, String answer, long[] reply) {
+        event("offer", "player", label(player), "to", label(ai), "ask", ask, "items", items(items), "answer", answer,
+                "reply", items(reply));
+    }
+
+    /** Пункты сделки строками «кто: что» ({@code greece: tech alphabet}, {@code babylon: gold 12}). */
+    private List<String> items(long[] items) {
+        List<String> out = new ArrayList<>(items.length);
+        for (long item : items) {
+            int arg = DealRules.arg(item);
+            int amount = DealRules.amount(item);
+            DealRules.Kind kind = DealRules.kind(item);
+            String name = kind.name().toLowerCase(java.util.Locale.ROOT);
+            String what = switch (kind) {
+                case TECH -> name + " " + world.techs().get(arg).id();
+                case GOLD, GOLD_PER_TURN -> name + " " + amount;
+                case RESOURCE -> name + " " + world.map().resourceTypes().get(arg).id();
+                case CONTACT, ALLIANCE, EMBARGO -> name + " " + label(arg);
+                default -> name;
+            };
+            out.add(label(DealRules.giver(item)) + ": " + what);
+        }
+        return out;
+    }
+
     /** Комментарий человека к ходу, который сейчас играется: событие {@code note}. */
     void note(String text) {
         event("note", "player", human == World.NONE ? "-" : label(human), "text", text);
@@ -978,6 +1030,20 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     // ---- События мира
+
+    @Override
+    public void dealSigned(int first, int second, long[] items) {
+        count(first, Metric.TRADES);
+        count(second, Metric.TRADES);
+        for (long item : items) {
+            if (DealRules.kind(item) == DealRules.Kind.TECH) {
+                int giver = DealRules.giver(item);
+                count(giver, Metric.TECHS_GIVEN);
+                count(giver == first ? second : first, Metric.TECHS_GOT);
+            }
+        }
+        event("deal", "player", label(first), "with", label(second), "items", items(items));
+    }
 
     @Override
     public void unitAdded(int unit) {

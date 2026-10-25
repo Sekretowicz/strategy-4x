@@ -7,11 +7,13 @@ import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.ai.CitySites;
 import dev.game4x.core.ai.Reach;
+import dev.game4x.core.ai.UnitRole;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -171,9 +173,13 @@ public final class AiTrace {
 
     /**
      * Что город выбрал бы строить и почему: шесть лучших вариантов со сроком, оценкой и слагаемыми.
-     * Печатается, только когда выбор расходится с тем, что город строит сейчас.
+     * Печатается, только когда выбор расходится с тем, что город строит сейчас, или всегда ({@code always}).
      */
     private static void explainProduction(World world, int city, int turn) {
+        explainProduction(world, city, turn, false);
+    }
+
+    static void explainProduction(World world, int city, int turn, boolean always) {
         int player = world.cityOwner(city);
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         java.util.List<String> lines = new java.util.ArrayList<>();
@@ -194,15 +200,29 @@ public final class AiTrace {
                     lines.add(line.toString());
                     scores.add(score);
                 });
-        if (choice.building() == world.cityConstruction(city)
+        if (!always && choice.building() == world.cityConstruction(city)
                 && (choice.building() != World.NONE || choice.unitType() == world.cityBuild(city))) {
             return;
         }
         int now = world.cityConstruction(city);
-        System.out.printf("turn %d: %s (size %d, %d shields, %d of %s) picks %s%n", turn, world.cityName(city),
+        // Гарнизон и чужая атака рядом — то, из чего планировщик считает нехватку защиты.
+        int garrison = 0;
+        StringBuilder guards = new StringBuilder();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTile(unit) == world.cityTile(city)
+                    && UnitRole.garrison(world.unitDef(unit))) {
+                garrison++;
+                guards.append(' ').append(world.unitDef(unit).id());
+            }
+        }
+        System.out.printf("turn %d: %s (size %d, %d shields, %d of %s, garrison %d:%s, defense %d vs attack near %d)"
+                        + " picks %s%n", turn, world.cityName(city),
                 world.cityPopulation(city), CityRules.cityShields(world, city), world.cityShieldStock(city),
                 now != World.NONE ? world.buildings().get(now).id()
                         : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "nothing",
+                garrison, guards, CombatRules.defensePower(world, world.cityTile(city)),
+                MilitaryPower.attackNear(world, player, world.cityTile(city), weights.threatRadius(),
+                        weights.peaceThreatPercent()),
                 choice.building() != World.NONE ? world.buildings().get(choice.building()).id()
                         : choice.unitType() != World.NONE ? world.unitTypes().get(choice.unitType()).id() : "nothing");
         // Устойчиво по убыванию оценки: при равенстве раньше тот, кого планировщик увидел раньше.

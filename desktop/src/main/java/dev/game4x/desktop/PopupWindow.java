@@ -382,6 +382,10 @@ final class PopupWindow implements Disposable {
 
     /** Раскладывает окно: где его части и какой оно высоты. */
     private void arrange(Popup shown) {
+        if (shown.dropdownInText) {
+            arrangeDropdown(shown);
+            return;
+        }
         boolean form = !shown.rows.isEmpty();
         boolean tabbed = shown.tabs.size() > 1;
         margin = form ? FORM_MARGIN : MARGIN;
@@ -429,6 +433,33 @@ final class PopupWindow implements Disposable {
             boxX = Math.round((WIDTH - boxW) / 2);
             boxY = shown.centered || form ? Math.round((HEIGHT - boxH) / 2) : PLAIN_TOP;
         }
+    }
+
+    /**
+     * Раскладка окна с выпадающим списком посреди текста ({@link Popup#dropdown}): текст, под ним список по
+     * середине, ниже пункты; поля и кнопка — как у реплики, а не как у формы.
+     */
+    private void arrangeDropdown(Popup shown) {
+        margin = MARGIN;
+        boxW = shown.width;
+        float y = shown.title != null ? TITLED_BODY_Y : BODY_Y;
+        textY = y;
+        for (String paragraph : shown.text) {
+            y += paragraphHeight(paragraph);
+        }
+        rowsY = y + TEXT_GAP / 2f;
+        firstCellX = Math.round((boxW - COMBO_W) / 2f);
+        y = rowsY + ROW_STEP + TEXT_GAP / 2f;
+        itemsY = y;
+        if (!shown.items.isEmpty()) {
+            y += shown.items.size() * ITEM_STEP - (ITEM_STEP - RADIO);
+        }
+        boxH = Math.max(shown.height, Math.round(y + FOOTER_GAP + BUTTON_H + BOTTOM));
+        buttonsY = boxH - BOTTOM - BUTTON_H;
+        okX = boxW - OK_FROM_RIGHT - OK_W;
+        cancelX = okX + OK_W + BUTTON_GAP;
+        boxX = shown.advisor != Popup.NO_ADVISOR ? ADVISOR_RIGHT - boxW : Math.round((WIDTH - boxW) / 2);
+        boxY = shown.advisor != Popup.NO_ADVISOR ? ADVISOR_TOP : PLAIN_TOP;
     }
 
     private float width(BitmapFont with, String value) {

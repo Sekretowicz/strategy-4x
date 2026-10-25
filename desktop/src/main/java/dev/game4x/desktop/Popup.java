@@ -103,6 +103,8 @@ final class Popup {
     int height;
     boolean centered;
     boolean cancellable;
+    /** Единственный выпадающий список стоит посреди текста, а не в форме ({@link #dropdown}). */
+    boolean dropdownInText;
     /** Абзацы текста; абзац по центру начинается с {@code ^}. */
     final List<String> text = new ArrayList<>();
     final List<String> items = new ArrayList<>();
@@ -236,6 +238,15 @@ final class Popup {
         rows.get(rows.size() - 1).cells.add(cell);
         choices.add(cell);
         return this;
+    }
+
+    /**
+     * Выпадающий список посреди текста, как {@code $DROPLINK} в {@code script.txt}: под текстом по середине, над
+     * пунктами; читается {@code choice(0)}. Окно остаётся репликой, а не формой.
+     */
+    Popup dropdown(int selected, String... options) {
+        dropdownInText = true;
+        return row("").choice(selected, options);
     }
 
     /** Подпись между ячейками последней строки. */

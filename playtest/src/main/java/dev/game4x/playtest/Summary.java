@@ -87,6 +87,24 @@ final class Summary {
                 out.append(String.format("note on turn %d: %s%n", event.get("turn").asInt(), event.get("text").asText()));
             }
         }
+        StringBuilder deals = new StringBuilder();
+        result.get("series").fields().forEachRemaining(player -> {
+            JsonNode trades = player.getValue().path(Metric.TRADES.key());
+            if (trades.size() > 0 && trades.get(trades.size() - 1).asInt() > 0) {
+                deals.append(String.format("%s%s %d (techs got %d, given %d)", deals.length() == 0 ? "deals: " : ", ",
+                        player.getKey(), trades.get(trades.size() - 1).asInt(), last(player.getValue(), Metric.TECHS_GOT),
+                        last(player.getValue(), Metric.TECHS_GIVEN)));
+            }
+        });
+        if (deals.length() > 0) {
+            out.append(deals).append('\n');
+        }
+        String human = result.path("human").asText("");
+        for (JsonNode event : result.get("events")) {
+            if (involves(event, human)) {
+                out.append(trade(event));
+            }
+        }
         JsonNode turns = result.get("sampleTurns");
         int[] columns = columns(turns.size());
         out.append(String.format("%n%-32s", "turn"));
@@ -106,6 +124,44 @@ final class Summary {
     }
 
     /** Строка таблицы; метрика, которая всю партию была нулём, строки не получает. */
+    /** Последнее значение ряда метрики игрока. */
+    private static int last(JsonNode series, Metric metric) {
+        JsonNode values = series.path(metric.key());
+        return values.size() == 0 ? 0 : values.get(values.size() - 1).asInt();
+    }
+
+    /**
+     * Торг человека: сделка с ним, предложение ИИ ему или его вопрос на столе (события {@code deal}, {@code proposal},
+     * {@code offer}); без человека ({@code human} пуст) — ничего.
+     */
+    static boolean involves(JsonNode event, String human) {
+        String type = event.get("type").asText();
+        return !human.isEmpty() && (type.equals("proposal") || type.equals("offer")
+                || type.equals("deal") && (human.equals(event.get("player").asText())
+                || human.equals(event.get("with").asText())));
+    }
+
+    /** Строка о событии торга ({@code deal}, {@code proposal}, {@code offer}). */
+    static String trade(JsonNode event) {
+        List<String> items = new ArrayList<>();
+        event.get("items").forEach(item -> items.add(item.asText()));
+        String what = String.join(", ", items);
+        int turn = event.get("turn").asInt();
+        String player = event.get("player").asText();
+        return switch (event.get("type").asText()) {
+            case "deal" -> String.format("deal on turn %d, %s with %s: %s%n", turn, player, event.get("with").asText(), what);
+            case "proposal" -> String.format("proposal on turn %d, %s to %s: %s%n", turn, player,
+                    event.get("to").asText(), what);
+            default -> {
+                List<String> reply = new ArrayList<>();
+                event.path("reply").forEach(item -> reply.add(item.asText()));
+                yield String.format("offer on turn %d, %s asks %s to %s: %s -> %s%s%n", turn, player,
+                        event.get("to").asText(), event.get("ask").asText(), what, event.get("answer").asText(),
+                        reply.isEmpty() ? "" : ": " + String.join(", ", reply));
+            }
+        };
+    }
+
     private static void row(StringBuilder out, String name, JsonNode values, int[] columns) {
         boolean any = false;
         for (JsonNode value : values) {

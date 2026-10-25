@@ -2,6 +2,8 @@ package dev.game4x.playtest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.game4x.core.data.CivDef;
+import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.headless.Autoplay;
@@ -193,6 +195,45 @@ class PlaytestRunTest {
         byAi.playOn();
         assertThat(byAi.played()).isEqualTo(30);
         assertThat(byAi.passed()).as(Summary.of(byAi.result())).isTrue();
+    }
+
+    /** Торг в записи партии человека: подписанная сделка, предложение ИИ и вопрос человека на столе. */
+    @Test
+    void humanRecordShowsTrades() {
+        PlaytestSpec spec = new PlaytestSpec("pair", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler"), 5, 1, 0, false, false, null, null, null, List.of());
+        PlaytestRun human = PlaytestRun.start(spec, 1, biq, 0);
+        World world = human.world();
+        world.setEvents(human.events());
+        world.setContact(0, 1);
+        int tech = 0;
+        while (!ResearchRules.canResearch(world, 1, tech) || world.knows(0, tech)) {
+            tech++;
+        }
+        world.learn(0, tech);
+        String id = world.techs().get(tech).id();
+        long[] deal = {DealRules.item(DealRules.Kind.TECH, 0, tech, 0)};
+
+        human.proposal(1, deal);
+        human.offer(1, deal, "counter", "none", new long[0]);
+        assertThat(DealRules.sign(world, 0, 1, deal)).isEqualTo(DealRules.Offer.OK);
+        // Счётчики попадают в ряды с замером конца хода.
+        human.turnPlayed();
+        JsonNode result = human.result();
+
+        assertThat(result.get("events")).anySatisfy(event -> {
+            assertThat(event.get("type").asText()).isEqualTo("deal");
+            assertThat(event.get("player").asText()).isEqualTo("rome");
+            assertThat(event.get("with").asText()).isEqualTo("greece");
+            assertThat(event.get("items").get(0).asText()).isEqualTo("rome: tech " + id);
+        });
+        JsonNode series = result.get("series");
+        assertThat(series.get("rome").get("techs_given").get(series.get("rome").get("techs_given").size() - 1).asInt())
+                .isEqualTo(1);
+        assertThat(Summary.of(result)).contains("proposal on turn 1, greece to rome: rome: tech " + id)
+                .contains("offer on turn 1, rome asks greece to counter: rome: tech " + id + " -> none")
+                .contains("deal on turn 1, rome with greece: rome: tech " + id)
+                .contains("deals: rome 1 (techs got 0, given 1), greece 1 (techs got 1, given 0)");
     }
 
     @Test

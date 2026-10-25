@@ -205,6 +205,23 @@ final class DiplomacyScreen implements Disposable {
         peoples = nouns.clone();
     }
 
+    /** Кто слышит вопросы игрока собеседнику на столе торга (запись партии). */
+    interface Asked {
+        /**
+         * @param ask    {@code accept}, {@code counter} или {@code bid}
+         * @param answer ступень {@code DealAi.Verdict} строчными, {@code reply} или {@code none}
+         * @param reply  встречная сделка собеседника; пусто — её нет
+         */
+        void asked(int with, long[] items, String ask, String answer, long[] reply);
+    }
+
+    private Asked asked = (with, items, ask, answer, reply) -> {
+    };
+
+    void onAsked(Asked listener) {
+        asked = listener;
+    }
+
     /** Игрок {@code player} начинает переговоры с {@code with}. */
     void open(World inWorld, int player, int with) {
         world = inWorld;
@@ -216,6 +233,19 @@ final class DiplomacyScreen implements Disposable {
         scroll[0] = scroll[1] = 0;
         chance = new Random(world.turn() * 31L + with);
         reply = speak(world.atWar(me, other) ? "AIWARGREETINGS" : "AIPEACEGREETINGS", "Greetings.");
+    }
+
+    /**
+     * {@code with} сам пришёл к игроку {@code player} со сделкой {@code items} ({@code DealAi.proposal}): сразу стол
+     * торга с ней и реплика оригинала об обмене технологиями.
+     */
+    void offer(World inWorld, int player, int with, long[] items) {
+        open(inWorld, player, with);
+        mode = TABLE;
+        refreshOffers();
+        setDeal(items);
+        reply = line("AITECHTRADE", chance.nextInt(1 << 16), named(me), "We wish to trade knowledge with you. "
+                + "Will you accept this deal?");
     }
 
     // ---- Реплики из Text/diplomacy.txt
@@ -251,6 +281,7 @@ final class DiplomacyScreen implements Disposable {
         values.put(Civ3Diplomacy.THEIR_ADJECTIVE, adjective(other));
         values.put(Civ3Diplomacy.THEIR_NOUN, people(other));
         values.put(Civ3Diplomacy.ITEMS, items);
+        values.put(Civ3Diplomacy.OFFERED, named(other));
         // Отношения к игроку в ядре нет: в мире — средний блок реплик, в войну — враждебный; сила — средняя.
         int mood = world.atWar(me, other) ? Civ3Diplomacy.HOSTILE : Civ3Diplomacy.NEUTRAL;
         int civ = other < civNumbers.length ? civNumbers[other] : 0;
@@ -608,7 +639,9 @@ final class DiplomacyScreen implements Disposable {
             case SAY_FAREWELL -> close();
             case SAY_ACCEPT -> propose();
             case SAY_WANT -> {
-                long[] counter = DealAi.counter(world, other, me, dealItems());
+                long[] asking = dealItems();
+                long[] counter = DealAi.counter(world, other, me, asking);
+                asked.asked(other, asking, "counter", counter.length == 0 ? "none" : "reply", counter);
                 if (counter.length == 0) {
                     reply = speak(war ? "AINOCOUNTERWAR" : "AINOCOUNTERPEACE", "I don't think any such trade is possible.");
                 } else {
@@ -617,7 +650,9 @@ final class DiplomacyScreen implements Disposable {
                 }
             }
             case SAY_GIVE -> {
-                long[] bid = DealAi.bid(world, other, me, dealItems());
+                long[] asking = dealItems();
+                long[] bid = DealAi.bid(world, other, me, asking);
+                asked.asked(other, asking, "bid", bid.length == 0 ? "none" : "reply", bid);
                 if (bid.length == 0) {
                     reply = speak(war ? "AINOCOUNTERWAR" : "AINOCOUNTERPEACE", "I don't think any such trade is possible.");
                 } else {
@@ -637,6 +672,7 @@ final class DiplomacyScreen implements Disposable {
     private void propose() {
         long[] items = dealItems();
         DealAi.Verdict verdict = DealAi.judge(world, other, me, items);
+        asked.asked(other, items, "accept", verdict.name().toLowerCase(java.util.Locale.ROOT), new long[0]);
         boolean peace = world.atWar(me, other);
         if (verdict == DealAi.Verdict.ACCEPT && DealRules.sign(world, me, other, items) == DealRules.Offer.OK) {
             deal.clear();

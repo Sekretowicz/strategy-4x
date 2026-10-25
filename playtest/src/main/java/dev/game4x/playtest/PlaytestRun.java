@@ -221,6 +221,26 @@ public final class PlaytestRun {
         return recorder;
     }
 
+    /** ИИ {@code ai} пришёл к человеку со сделкой (в прототипе — стол торга в начале хода): событие {@code proposal}. */
+    public void proposal(int ai, long[] items) {
+        recorder.turn = turn();
+        recorder.proposal(ai, recorder.human, items);
+        result = null;
+    }
+
+    /**
+     * Человек спросил ИИ {@code ai} о сделке на столе: событие {@code offer}.
+     *
+     * @param ask    {@code accept}, {@code counter} или {@code bid}
+     * @param answer ответ ИИ: ступень {@code DealAi.Verdict} строчными, {@code reply} или {@code none}
+     * @param reply  встречная сделка ИИ (на {@code counter} и {@code bid}); пусто — её нет
+     */
+    public void offer(int ai, long[] items, String ask, String answer, long[] reply) {
+        recorder.turn = turn();
+        recorder.offer(recorder.human, ai, items, ask, answer, reply);
+        result = null;
+    }
+
     /** Комментарий к ходу, который сейчас играется: событие {@code note} в журнале. */
     public void note(String text) {
         recorder.turn = turn();

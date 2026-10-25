@@ -1853,6 +1853,11 @@ final class AdvisorScreen implements Disposable {
             // Как в оригинале: при очереди перед названием — место, изучаемая первая.
             String name = !queue ? def.name() : tech == research ? "1." + def.name()
                     : place > 0 ? (place + 1) + "." + def.name() : def.name();
+            // У открытой для изучения — срок в скобках, как в оригинале.
+            if (possible) {
+                int turns = map.techTurns(player, tech);
+                name += " (" + turns + (turns == 1 ? " turn)" : " turns)");
+            }
             boxes.ifPresent(texture -> batch.draw(texture, sx(at[0]), sy(at[1] + box[3]), box[2] * scale, box[3] * scale,
                     box[0] + state * BOX_STEP, box[1], box[2], box[3], false, false));
             smallFont.setColor(tech == hoverTech && state != 0 ? HOT_INK : state == 1 ? QUEUE_INK : TECH_INK);

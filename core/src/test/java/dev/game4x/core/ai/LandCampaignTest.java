@@ -279,6 +279,10 @@ class LandCampaignTest {
             Forces.enlist(world, world.addUnit(ARCHER, 0, at), UnitOrder.ASSAULT, target,
                     launched ? Forces.UNDER_WAY : Forces.GATHERING);
         }
+        if (launched) {
+            // Выступая, группа объявляет войну; выступившая в мире бросается (город перешёл к тому, с кем мир).
+            DiplomacyRules.declareWar(world, 0, 1);
+        }
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
         assertThat(campaign.need()).isGreaterThan(Forces.groupCapacity(world, 0,
                 MilitaryAi.Weights.DEFAULT.maxGroup()));

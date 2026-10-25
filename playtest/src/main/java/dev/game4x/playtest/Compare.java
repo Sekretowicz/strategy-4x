@@ -273,6 +273,13 @@ final class Compare {
                 out.append(String.format("  turn %3d: %s%n", event.get("turn").asInt(), event.get("text").asText()));
             }
         }
+        boolean trades = false;
+        for (JsonNode event : human.get("events")) {
+            if (Summary.involves(event, player)) {
+                out.append(trades ? "" : "trades:\n").append("  ").append(Summary.trade(event));
+                trades = true;
+            }
+        }
         return out.toString();
     }
 

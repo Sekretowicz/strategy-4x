@@ -2,6 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 
@@ -107,14 +108,20 @@ public final class MilitaryAi {
      * Замысел на этот ход: конченый (цель взята или пропала, группа разбита) снимается, новый выбирается,
      * свободные войска получают приказы.
      *
+     * @param rival с кем можно начать новую войну ({@link WarDecision#rival}; {@link WarPlanner#ANY_RIVAL} — с любым)
      * @return что замыслу и береговой охране нужно построить
      */
-    public MilitaryDemand prepare(World world, int player, MilitaryTrace trace) {
-        MilitaryDemand demand = campaignDemand(world, player, trace);
+    public MilitaryDemand prepare(World world, int player, int rival, MilitaryTrace trace) {
+        MilitaryDemand demand = campaignDemand(world, player, rival, trace);
         // Поход на варваров — только когда важнее дел нет: ни войны, ни выступившего замысла. Собирающийся
         // замысел набирает войска раньше, поэтому походу достаются лишь те, кто ему не понадобился.
         hunt.prepare(world, player, BarbarianHunt.peaceful(world, player) && !underWay(world, player), trace);
         return demand.withPatrols(missingPatrols(world, player));
+    }
+
+    /** {@link #prepare(World, int, int, MilitaryTrace)} с новой войной против любого: для тестов замыслов. */
+    public MilitaryDemand prepare(World world, int player, MilitaryTrace trace) {
+        return prepare(world, player, WarPlanner.ANY_RIVAL, trace);
     }
 
     /** Выступил ли хоть один военный замысел игрока: его группа идёт к цели или плывёт. */
@@ -138,11 +145,67 @@ public final class MilitaryAi {
         return Math.max(0, wanted);
     }
 
-    private MilitaryDemand campaignDemand(World world, int player, MilitaryTrace trace) {
+    private static final int[] NO_THEATRES = new int[0];
+
+    // Исходы take.
+    private static final int READY = 0;
+    private static final int WAITS = 1;
+    private static final int BUSY = 2;
+    private static final int WEAK = 3;
+
+    /**
+     * Набирает войска ещё одному замыслу: {@link #READY} — нужды нет, сил хватает; {@link #WAITS} — ждёт постройки на
+     * театре, где замыслов ещё нет; {@link #BUSY} — ждал бы там, где замысел уже есть; {@link #WEAK} — сил не
+     * хватает. Не принятый отпускает набранных.
+     *
+     * @param occupied места сбора идущих замыслов (первые {@code count})
+     */
+    private int take(World world, int player, Campaign campaign, int[] occupied, int count) {
+        recruiter.recruit(world, campaign);
+        // Ждущий постройки замысел на театре, где уже есть замысел, не годится: производство строит только для
+        // первого, и поход морем без кораблей ждал бы в порту, пока его не снимут как застрявший, а потом
+        // задумывался снова (США под Коми в «WWII in the Pacific»: до 40 ходов); а за набранным целиком первым
+        // второй, ждущий постройки, вдвое поднимал стройку войск на материке (rivals: культура −20 %).
+        int verdict;
+        if (recruiter.demand(world, campaign).any()) {
+            verdict = overlaps(world, occupied, count, campaign.muster()) ? BUSY : WAITS;
+        } else {
+            verdict = Forces.power(world, player, campaign.targetTile()) * 100
+                    < campaign.need() * weights.launchPercent() ? WEAK : READY;
+        }
+        if (verdict == BUSY || verdict == WEAK) {
+            recruiter.release(world, campaign);
+        }
+        return verdict;
+    }
+
+    /** Помнит ли замысел приказ хоть одного юнита игрока. */
+    private static boolean remembered(World world, int player, Campaign campaign) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
+                    || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile())
+                    || Forces.member(world, player, unit, UnitOrder.ESCORT, campaign.targetTile())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** На одном ли театре место сбора с каким-нибудь из первых {@code count} мест сбора. */
+    private static boolean overlaps(World world, int[] musters, int count, int muster) {
+        for (int i = 0; i < count; i++) {
+            if (Forces.sameTheatre(world, musters[i], muster)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private MilitaryDemand campaignDemand(World world, int player, int rival, MilitaryTrace trace) {
         Campaign[] running = planner.running(world, player);
         int alive = 0;
         for (Campaign campaign : running) {
-            if (alive(world, campaign)) {
+            if (alive(world, campaign, rival != WarPlanner.ANY_RIVAL)) {
                 running[alive++] = campaign;
                 continue;
             }
@@ -163,7 +226,7 @@ public final class MilitaryAi {
         int kept = 0;
         for (int i = 0; i < running.length; i++) {
             int overdue = overdue(world, running[i]);
-            Campaign instead = overdue > 0 ? planner.instead(world, player, running, running[i], overdue) : null;
+            Campaign instead = overdue > 0 ? planner.instead(world, player, running, running[i], overdue, rival) : null;
             if (instead != null) {
                 trace.abandoned(running[i]);
                 recruiter.release(world, running[i]);
@@ -178,13 +241,24 @@ public final class MilitaryAi {
         }
         running = java.util.Arrays.copyOf(running, kept);
         MilitaryDemand demand = MilitaryDemand.NONE;
-        // Идущие замыслы добирают войска; просит у производства первый, кому чего-то не хватает.
+        // Идущие замыслы добирают войска; просит у производства первый на своём театре (материке места сбора или
+        // порта, Forces.sameTheatre), кому чего-то не хватает: города строят для похода, которому могут помочь
+        // (MilitaryDemand.serving). В occupied — места сбора всех идущих, в asked — тех, кто уже просит.
+        int[] occupied = new int[running.length + weights.maxCampaigns()];
+        int[] asked = new int[occupied.length];
+        int count = 0;
+        int asking = 0;
         for (Campaign campaign : running) {
             recruiter.recruit(world, campaign);
-            demand = demand.any() ? demand : recruiter.demand(world, campaign);
+            occupied[count++] = campaign.muster();
+            MilitaryDemand own = recruiter.demand(world, campaign);
+            if (own.any() && !overlaps(world, asked, asking, campaign.muster())) {
+                asked[asking++] = campaign.muster();
+                demand = demand.and(own);
+            }
         }
         if (running.length == 0) {
-            Campaign campaign = planner.plan(world, player);
+            Campaign campaign = planner.plan(world, player, rival);
             if (campaign == null) {
                 return demand;
             }
@@ -196,23 +270,32 @@ public final class MilitaryAi {
             }
             return recruiter.demand(world, campaign);
         }
-        // Ещё один замысел — только из войск, что свободны уже сейчас: ждать постройки может лишь один,
-        // иначе державы распыляли бы и войска, и производство.
-        for (int count = running.length; count < weights.maxCampaigns(); count++) {
-            Campaign campaign = planner.another(world, player, running);
+        // Ещё один замысел — из войск, что свободны уже сейчас, или ждущий постройки на театре, где замыслов ещё
+        // нет: на одном театре ждать может лишь один, иначе держава распыляла бы и войска, и производство. Сначала —
+        // лучшая цель вообще; если она ждала бы постройки там, где замысел уже есть, — лучшая на театрах без
+        // замыслов (иначе Австралия не воевала: лучшей целью Содружества всегда был город в Бирме).
+        while (running.length < weights.maxCampaigns()) {
+            Campaign campaign = planner.another(world, player, running, NO_THEATRES);
             if (campaign == null) {
                 break;
             }
-            recruiter.recruit(world, campaign);
-            // Ему не должно не хватать ничего — ни бойцов, ни мест на транспортах, ни охраны: производство строит
-            // только для первого, и поход морем без кораблей ждал бы в порту, пока его не снимут как застрявший, а
-            // потом задумывался снова (США под Коми в «WWII in the Pacific»: до 40 ходов).
-            if (Forces.power(world, player, campaign.targetTile()) * 100 < campaign.need() * weights.launchPercent()
-                    || recruiter.demand(world, campaign).any()) {
-                recruiter.release(world, campaign);
+            int verdict = take(world, player, campaign, occupied, count);
+            if (verdict == BUSY) {
+                campaign = planner.another(world, player, running, java.util.Arrays.copyOf(occupied, count));
+                verdict = campaign == null ? WEAK : take(world, player, campaign, occupied, count);
+            }
+            if (verdict == WEAK || verdict == BUSY) {
                 break;
             }
-            trace.planned(campaign);
+            occupied[count++] = campaign.muster();
+            if (verdict == WAITS) {
+                demand = demand.and(recruiter.demand(world, campaign));
+            }
+            // Как и у первого: замысел, под который не нашлось ни одного юнита, завтра выбирается заново — о нём не
+            // рассказываем, пока его не помнят приказы.
+            if (remembered(world, player, campaign)) {
+                trace.planned(campaign);
+            }
             running = java.util.Arrays.copyOf(running, running.length + 1);
             running[running.length - 1] = campaign;
         }
@@ -266,7 +349,7 @@ public final class MilitaryAi {
     private void commandCampaign(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                  RandomGenerator random, MilitaryTrace trace) {
         for (Campaign campaign : planner.running(world, player)) {
-            if (!alive(world, campaign)) {
+            if (!alive(world, campaign, false)) {
                 continue;
             }
             if (campaign.overseas()) {
@@ -295,16 +378,26 @@ public final class MilitaryAi {
         return false;
     }
 
-    private boolean alive(World world, Campaign campaign) {
+    /**
+     * @param settleFirst решает ли войну кубик ({@link WarDecision}): тогда и не выступивший замысел против того, с кем
+     *                    мир, бросается, если игроку снова есть куда расселяться — задуман он был, когда места не было
+     */
+    private boolean alive(World world, Campaign campaign, boolean settleFirst) {
         int player = campaign.player();
         if (campaign.muster() == World.NONE || Forces.done(world, campaign)) {
             return false;
         }
         boolean launched = launched(world, campaign);
-        // Город достался тому, на кого не напасть: союзнику по сценарию или уже выбывшему.
+        // Город у того, с кем мир, а напасть на него нельзя или незачем: союзник по сценарию, выбывший, партнёр по
+        // сделке; выступившая группа — а войну она объявила при выходе — застала у цели того, с кем мир (город перешёл
+        // к соседу); игрок уже воюет с другим — второй войны разом не начинают (WarDecision). Новую войну замысел сам
+        // не начинает — её решает WarDecision: иначе союзник, взявший город из-под носа, получал войну («Napoleonic
+        // Europe»: Австрия и Турция), а в rivals4 так начиналась часть войн при свободной земле.
         int owner = world.cityOwner(Forces.target(world, campaign));
-        if (!DiplomacyRules.atWar(world, player, owner)
-                && DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK) {
+        if (!DiplomacyRules.atWar(world, player, owner) && (launched
+                || DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK
+                || DealRules.bound(world, player, owner) || DiplomacyRules.atWar(world, player)
+                || settleFirst && WarDecision.freeLand(world, player))) {
             return false;
         }
         long power = Forces.power(world, player, campaign.targetTile());

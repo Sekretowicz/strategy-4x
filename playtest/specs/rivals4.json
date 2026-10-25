@@ -1,0 +1,17 @@
+// Четыре державы на одном материке «Tiny» (60 × 60), мир не закреплён. Дипломатия ИИ: начинают ли войну, пока
+// земля свободна (событие war, поле freeLandPercent), кого выбирают целью, какие сделки и союзы заключают (deal).
+{
+  "name": "rivals4",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Rome", "Babylon", "Persia", "Greece"],
+  "startUnits": ["Settler", "Worker", "Warrior"],
+  "turns": 250,
+  "every": 10,
+  "barbarians": 100,
+  "victory": false,
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

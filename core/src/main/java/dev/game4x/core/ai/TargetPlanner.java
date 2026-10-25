@@ -85,25 +85,27 @@ public final class TargetPlanner implements WarPlanner {
     }
 
     @Override
-    public Campaign another(World world, int player, Campaign[] running) {
-        return best(world, player, running, true);
+    public Campaign another(World world, int player, Campaign[] running, int[] busy) {
+        return best(world, player, running, true, busy, World.NONE);
     }
 
     @Override
-    public Campaign plan(World world, int player) {
+    public Campaign plan(World world, int player, int rival) {
         Campaign current = current(world, player);
         if (current != null) {
             return current.city() == World.NONE ? null : current;
         }
-        return best(world, player, new Campaign[0], false);
+        return best(world, player, new Campaign[0], false, NO_THEATRES, rival);
     }
 
     /**
      * Лучшая цель из тех, на которые ещё не идут.
      *
      * @param warOnly только города тех, с кем игрок уже воюет: второй войны разом ИИ не начинает
+     * @param busy    места сбора ждущих замыслов: цели на их театрах ({@link Forces#sameTheatre}) не предлагать
+     * @param rival   с кем можно начать новую войну ({@link WarPlanner#plan(World, int, int)})
      */
-    private Campaign best(World world, int player, Campaign[] running, boolean warOnly) {
+    private Campaign best(World world, int player, Campaign[] running, boolean warOnly, int[] busy, int rival) {
         if (world.cityCountOf(player) < weights.minCities()) {
             return null;
         }
@@ -128,12 +130,14 @@ public final class TargetPlanner implements WarPlanner {
                 continue;
             }
             // Сделок, не отслуживших срок, ИИ войной не срывает.
-            if (!war && (!weights.startWars() || DiplomacyRules.canDeclareWar(world, player, owner)
-                    != DiplomacyRules.War.OK || DealRules.bound(world, player, owner))) {
+            // Новую войну — только с тем, на кого выпал кубик войны (WarDecision).
+            if (!war && (rival != ANY_RIVAL && owner != rival || !weights.startWars()
+                    || DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK
+                    || DealRules.bound(world, player, owner))) {
                 continue;
             }
             Campaign campaign = describe(world, player, city, routes);
-            if (campaign == null || campaign.need() > capacity) {
+            if (campaign == null || campaign.need() > capacity || busy(world, campaign, busy)) {
                 continue;
             }
             // Сумма сил ещё не шансы: город, где даже лучшему нападающему игрока защитника не измотать, новой
@@ -157,17 +161,29 @@ public final class TargetPlanner implements WarPlanner {
      * ценность застрявшего гаснет с просрочкой — {@code терпение / (терпение + просрочка)}.
      */
     @Override
-    public Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue) {
+    public Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue, int enemy) {
         if (stuck.city() == World.NONE) {
             return null;
         }
-        Campaign rival = best(world, player, running, running.length > 0 && running[0] != stuck);
+        Campaign rival = best(world, player, running, running.length > 0 && running[0] != stuck, NO_THEATRES, enemy);
         if (rival == null) {
             return null;
         }
         long worth = score(world, stuck, DiplomacyRules.atWar(world, player, stuck.enemy())) * weights.patience()
                 / (weights.patience() + overdue);
         return score(world, rival, DiplomacyRules.atWar(world, player, rival.enemy())) > worth ? rival : null;
+    }
+
+    private static final int[] NO_THEATRES = new int[0];
+
+    /** На одном ли театре замысел с каким-нибудь из этих мест сбора ({@link Forces#sameTheatre}). */
+    private static boolean busy(World world, Campaign campaign, int[] busy) {
+        for (int each : busy) {
+            if (Forces.sameTheatre(world, each, campaign.muster())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Чем выше, тем лучше цель: ценность за нужную атаку и путь (каждый шаг пути стоит {@code distanceCost} атаки). */

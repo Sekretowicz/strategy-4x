@@ -113,6 +113,18 @@ final class GameRecord {
         return dir.resolve(base + ".json");
     }
 
+    /** ИИ {@code ai} пришёл к игроку со сделкой; файлы переписываются сразу. */
+    void proposal(int ai, long[] items) {
+        run.proposal(ai, items);
+        save();
+    }
+
+    /** Игрок спросил ИИ {@code ai} о сделке на столе ({@code PlaytestRun.offer}); файлы переписываются сразу. */
+    void offer(int ai, long[] items, String ask, String answer, long[] reply) {
+        run.offer(ai, items, ask, answer, reply);
+        save();
+    }
+
     /** Комментарий к ходу, который сейчас играется; файлы переписываются сразу. */
     void note(String text) {
         if (!text.isBlank()) {

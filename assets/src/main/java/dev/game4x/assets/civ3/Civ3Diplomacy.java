@@ -58,6 +58,8 @@ public final class Civ3Diplomacy {
     public static final String THEIR_NOUN = "their.noun";
     /** О чём речь: пункты сделки. */
     public static final String ITEMS = "items";
+    /** Что предлагает собеседник, пришедший с обменом ({@code $TECH5}, {@code $LUXURY5}). */
+    public static final String OFFERED = "offered";
 
     private static final Pattern VARIABLE = Pattern.compile("\\$([A-Za-z_]+)(\\d+)");
     private static final Pattern MEANING = Pattern.compile(";\\s*\\$([A-Za-z_]+\\d+)\\s*=\\s*(.*)");
@@ -186,6 +188,9 @@ public final class Civ3Diplomacy {
         if (name.equals("GIVE") || name.equals("GET")) {
             return ITEMS;
         }
+        if (name.equals("TECH") || name.equals("LUXURY")) {
+            return OFFERED;
+        }
         boolean theirs = text.contains("ai's") || text.startsWith("ai ");
         if (!theirs && !text.contains("player")) {
             return byName(name);
@@ -203,6 +208,7 @@ public final class Civ3Diplomacy {
             case "CIVADJ" -> THEIR_ADJECTIVE;
             case "CIVNOUN" -> THEIR_NOUN;
             case "GIVE", "GET" -> ITEMS;
+            case "TECH", "LUXURY" -> OFFERED;
             default -> null;
         };
     }

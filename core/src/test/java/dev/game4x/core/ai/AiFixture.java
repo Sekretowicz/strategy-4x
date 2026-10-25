@@ -132,7 +132,8 @@ final class AiFixture {
     }
 
     /**
-     * То же с военным ИИ.
+     * То же с военным ИИ. Кубика войны нет ({@link WarDecision.Weights#NO_DICE}): заготовки проверяют сами замыслы,
+     * а земли в них свободно много.
      *
      * @param random генератор боёв; {@code null} — без военного ИИ
      */
@@ -142,7 +143,8 @@ final class AiFixture {
         Reach reach = new Reach(grid);
         for (int turn = 0; turn < turns; turn++) {
             for (int player = 0; player < world.playerCount(); player++) {
-                AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace);
+                AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace, UnlockPlanner.DEFAULT,
+                        WarDecision.Weights.NO_DICE);
             }
             UnitRules.endTurn(world, pathfinder, scratch);
         }

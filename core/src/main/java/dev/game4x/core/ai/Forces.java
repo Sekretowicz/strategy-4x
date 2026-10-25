@@ -121,6 +121,23 @@ final class Forces {
     }
 
     /**
+     * Один ли театр у двух мест сбора (своего города или порта): один материк. На одном театре ждать постройки
+     * может лишь один замысел. Театр по общей воде (материк или вода не дальше {@code shipyardReach}) пробовали:
+     * Австралия выходила одним театром с Бирмой и снова не воевала (WW2, 10 seed: союзники 0 побед из 10).
+     */
+    static boolean sameTheatre(World world, int a, int b) {
+        return world.continentOf(a) == world.continentOf(b);
+    }
+
+    /**
+     * Может ли город на этой клетке строить для замысла с таким местом сбора: бойцов — с того же материка, корабли —
+     * у той же воды не дальше {@code reach} клеток.
+     */
+    static boolean serves(World world, int tile, int muster, int reach) {
+        return sameTheatre(world, tile, muster) || sharesWater(world, tile, muster) && nearPort(world, tile, muster, reach);
+    }
+
+    /**
      * Может ли боец такого типа хотя бы измотать защитников города: шанс победы над худшим для него защитником не ниже
      * {@code wearPermille}. Сумма сил группы — ещё не шансы: десять слабых бойцов, у каждого из которых шанса нет,
      * дойдя до стен, снимали осаду, а цель на следующий ход снова выходила лучшей (Китай в «WWII in the Pacific»).

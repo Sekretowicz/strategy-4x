@@ -9,6 +9,7 @@ import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
+import static dev.game4x.core.ai.AiFixture.ARCHER;
 import static dev.game4x.core.ai.AiFixture.SPEARMAN;
 import static dev.game4x.core.ai.AiFixture.WARRIOR;
 import static dev.game4x.core.ai.AiFixture.WORKER;
@@ -153,9 +154,37 @@ class WorkerNeedTest {
         Reach reach = new Reach(fixture.grid);
         long[] danger = WorkerPlanner.danger(world, 0, reach);
 
-        WorkerPlanner.Task task = new WorkerPlanner(world, 0, danger, pathfinder, pathfinder.newScratch())
+        WorkerPlanner.Task task = new WorkerPlanner(world, 0, danger, null, pathfinder, pathfinder.newScratch())
                 .choose(worker, reach);
 
         assertThat(task == null || !Bits.get(danger, task.tile())).isTrue();
+    }
+
+    @Test
+    void enemyArmyMakesWorkRiskyWhileOwnTroopsCanStrikeBack() {
+        World world = world(3);
+        world.addUnit(WORKER, 0, home);
+        world.setWar(0, 1, true);
+        // Лучник соседа у округи: клетку рядом с ним он возьмёт за ход, но копейщик из города отобьёт рабочего.
+        world.addUnit(ARCHER, 1, fixture.at(13, 31));
+        int tile = fixture.at(12, 30);
+        Reach reach = new Reach(fixture.grid);
+        int[] risk = new int[fixture.grid.tileCount()];
+
+        long[] danger = WorkerPlanner.danger(world, 0, reach, risk);
+
+        assertThat(Bits.get(danger, tile)).isFalse();
+        assertThat(risk[tile]).isBetween(1, 99);
+
+        // Отбить некому — клетка под запретом, как у варвара.
+        for (int unit = world.firstUnitAt(home), next; unit != World.NONE; unit = next) {
+            next = world.nextUnit(unit);
+            if (world.unitTypeIndex(unit) == SPEARMAN) {
+                world.removeUnit(unit);
+            }
+        }
+        danger = WorkerPlanner.danger(world, 0, reach, risk);
+        assertThat(Bits.get(danger, tile)).isTrue();
+        assertThat(risk[tile]).isEqualTo(100);
     }
 }

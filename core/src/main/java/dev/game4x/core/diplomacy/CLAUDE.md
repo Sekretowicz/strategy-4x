@@ -17,13 +17,20 @@
 `TAG_CONTACT_TRADE` (из `.biq` — биты 0, 8–11, 15, 16 флагов TECH, `Civ3Scenario.TECH_FLAG_TAGS`).
 `DealRules` — сделки: пункт — один `long` (`item(вид, кто даёт, аргумент, количество)`, вид — `Kind`),
 предложение — `long[]`; `canOffer` (причина — `Offer`; рабочего отдают только из своей столицы — `NOT_IN_CAPITAL`), `offerable`, `canSign`/`sign` (разовые пункты исполняются,
-длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются), `find`, `turnsLeft`,
+длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются; подписанную слышит слушатель
+мира — `WorldEvents.dealSigned`), `find`, `turnsLeft`,
 `canCancel`/`cancel` (до срока — срыв: обида партнёра, `World.brokeDeal`), `endTurn` (в `UnitRules.endTurn`: золото за ход, обрыв
 без платы, пути или источника). Ресурс по сделке — источник в сети столицы получателя (`TradeRules.linked`,
 `exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`). Решения и отличия — `docs/design/open-questions.md`,
-«Дипломатия, ядро». `core.ai.DealAi` — заглушка ИИ на столе торга: `worth`, `judge` (`Verdict` из пяти ступеней),
-`counter`, `bid`, `negotiate` (из `AiPlayer.playTurn`: мир и обмен роскошью только с компьютерными игроками; обмен технологиями `tradeTechs` написан, но выключен —
-`World.playerHuman`, прототип отмечает так активного игрока). В снимке — `hasContact`, `atWar`, `hasEmbassy`,
+«Дипломатия, ядро». `core.ai.DealAi` — ИИ на столе торга: `worth`, `judge` (`Verdict` из пяти ступеней; монополию — `monopoly` — отдаёт
+только за технологию, золото за свою технологию ценит в `BargainParams.goldPercent`, отдаваемое — дороже при плохом
+отношении), `counter` (сначала просит технологию, потом золото), `bid`, `negotiate` (из `AiPlayer.playTurn`: посольство у каждого
+знакомого, с кем его нет ни в одну сторону, при казне от трёх его цен — и у человека; мир, обмен технологиями
+`tradeTechs` и роскошью только с компьютерными игроками — `World.playerHuman`, прототип отмечает так активного игрока;
+союзы — `seekAllies`: воюющий зовёт каждого ИИ, с кем мир и кто с врагом не воюет, в союз против врага и доплачивает; цена союза —
+`allianceWorth`, по силам армий и числу своих городов; в союз-войну ИИ не вступает, пока ему есть куда расселяться
+(`WarDecision.freeLand`) и уже воюя), `proposal` — с каким обменом ИИ сам приходит к человеку. Числа торга — `DiplomacyParams.bargain`
+(`BargainParams`, стандартные — `data/rules/bargain.json`, мод — `DataRegistry.bargain`). В снимке — `hasContact`, `atWar`, `hasEmbassy`,
 `rightOfPassage`, `mutualProtection`, `allied`, `brokeDeal`, сделки (`dealCount`, `dealItem`, `dealTurnsLeft`,
 `dealNumber`), `relationLocked`. Интерфейс — в `desktop`: страница внешнего советника и экран переговоров (`desktop/CLAUDE.md`).
 

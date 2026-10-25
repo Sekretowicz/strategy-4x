@@ -7,6 +7,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.util.Bits;
@@ -78,21 +79,34 @@ public final class WorkerPlanner {
     private final long[] taken;
     /** Клетки, куда рабочих не посылать: {@link #danger}. */
     private final long[] danger;
+    /** Риск плена по клеткам в процентах ({@link #danger(World, int, Reach, int[])}); {@code null} — не учитывать. */
+    private final int[] risk;
     /** Варваров на материках игрока много: за свои границы рабочие не выходят ({@link WorkerNeed}). */
     private final boolean stayInside;
     /** Городов у игрока уже достаточно, чтобы отдавать рабочих в колонии ({@link Weights#colonyCitiesPercent}). */
     private final boolean colonies;
 
     public WorkerPlanner(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        this(world, player, Weights.DEFAULT, danger(world, player, new Reach(world.map().grid())), pathfinder, scratch);
+        this(world, player, Weights.DEFAULT, new int[world.map().grid().tileCount()], pathfinder, scratch);
     }
 
-    /** @param danger клетки, куда рабочих не посылать, — {@link #danger} */
-    public WorkerPlanner(World world, int player, long[] danger, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        this(world, player, Weights.DEFAULT, danger, pathfinder, scratch);
+    private WorkerPlanner(World world, int player, Weights weights, int[] risk, Pathfinder pathfinder,
+                          Pathfinder.Scratch scratch) {
+        this(world, player, weights, danger(world, player, new Reach(world.map().grid()), risk), risk, pathfinder,
+                scratch);
     }
 
-    public WorkerPlanner(World world, int player, Weights weights, long[] danger, Pathfinder pathfinder,
+    /**
+     * @param danger клетки, куда рабочих не посылать, — {@link #danger}
+     * @param risk   риск плена по клеткам, в процентах, — {@link #danger(World, int, Reach, int[])}; {@code null} — не
+     *               учитывать
+     */
+    public WorkerPlanner(World world, int player, long[] danger, int[] risk, Pathfinder pathfinder,
+                         Pathfinder.Scratch scratch) {
+        this(world, player, Weights.DEFAULT, danger, risk, pathfinder, scratch);
+    }
+
+    public WorkerPlanner(World world, int player, Weights weights, long[] danger, int[] risk, Pathfinder pathfinder,
                          Pathfinder.Scratch scratch) {
         this.world = world;
         this.player = player;
@@ -133,6 +147,7 @@ public final class WorkerPlanner {
         this.colonies = 100L * world.cityCountOf(player)
                 > (long) world.rules().optimalCities() * weights.colonyCitiesPercent();
         this.danger = danger;
+        this.risk = risk;
         planRoads(pathfinder, scratch);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
@@ -186,15 +201,32 @@ public final class WorkerPlanner {
     }
 
     /**
-     * Клетки, опасные для рабочих игрока: не дальше {@code WorkerNeed.Weights.dangerRadius} шагов от враждебного
-     * бойца, а для бойцов, которые до рабочих игрока могут дотянуться за ход, — всё, куда они за ход дойдут и
-     * ударят, с учётом дорог (по дороге варвар проходит втрое дальше). Разлив ({@link Reach}) — только от таких
-     * бойцов: иначе тысячи юнитов войны стоили бы по разливу каждый.
+     * Клетки, куда рабочих игрока не посылать, — {@link #danger(World, int, Reach, int[])} без риска по клеткам.
      */
     public static long[] danger(World world, int player, Reach reach) {
+        return danger(world, player, reach, null);
+    }
+
+    /**
+     * Клетки, куда рабочих игрока не посылать, и риск плена на остальных.
+     *
+     * <p>Варвары охотятся на рабочих ({@link BarbarianAi}): опасно всё не дальше
+     * {@code WorkerNeed.Weights.dangerRadius} шагов от варвара, а от тех, кто до рабочих дотянется за ход, — всё, куда
+     * он за ход дойдёт и ударит, с учётом дорог (по дороге варвар проходит втрое дальше).
+     *
+     * <p>Войска держав, с которыми война, берут рабочих в плен, но отбить пленного может тот, кто за ход дотянется до
+     * клетки. Риск клетки — {@code угроза / (угроза + отпор)}: сумма атаки вражеских бойцов, которые за ход
+     * дойдут до неё и ударят, против той же суммы своих. Запрет — только где угроза есть, а отпора нет. Раньше
+     * опасным было всё в двух шагах от врага и в его разливе за ход: у Китая в «WWII in the Pacific» это была вся
+     * обрабатываемая земля, и его рабочие 50 ходов простояли в городах.
+     *
+     * <p>Разлив ({@link Reach}) — только от бойцов, которые дотянутся до клеток, где рабочие могут работать: иначе
+     * тысячи юнитов войны стоили бы по разливу каждый.
+     *
+     * @param risk куда записать риск плена по клеткам, в процентах; {@code null} — не нужен
+     */
+    public static long[] danger(World world, int player, Reach reach, int[] risk) {
         GridTopology grid = world.map().grid();
-        int[] neighbors = grid.neighborTable();
-        int directions = grid.directions();
         long[] danger = Bits.create(grid.tileCount());
         int radius = WorkerNeed.Weights.DEFAULT.dangerRadius();
         int[] around = new int[(2 * radius + 1) * (2 * radius + 1)];
@@ -211,37 +243,101 @@ public final class WorkerPlanner {
                 stride = Math.max(stride, world.unitDef(unit).moves() * world.moveScale());
             }
         }
+        if (risk != null) {
+            Arrays.fill(risk, 0);
+        }
+        // Работу рабочий ищет на столько ходов пути: дальше риск не нужен.
+        int search = stride * Weights.DEFAULT.searchTurns();
+        long[] threat = null;
+        long[] guard = null;
+        // Чей удар уже прибавлен к клетке: номер юнита; клетка, достигнутая с разных сторон, считается раз.
+        int[] counted = null;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!hostile(world, player, unit)) {
                 continue;
             }
             int tile = world.unitTile(unit);
-            int count = grid.area(tile, radius, around);
-            for (int i = 0; i < count; i++) {
-                Bits.set(danger, around[i]);
-            }
             int full = world.unitDef(unit).moves() * world.moveScale();
-            boolean near = false;
-            for (int i = 0; i < workerCount && !near; i++) {
-                near = grid.distance(tile, workers[i]) <= full + 1 + stride;
-            }
-            if (!near) {
-                continue;
-            }
-            // С остатком очков шаг делается всё равно: опасна клетка, достигнутая хоть с одним мелким очком, и соседи её.
-            reach.flood(world, unit, full - 1);
-            for (int i = 0; i < reach.count(); i++) {
-                int reached = reach.tile(i);
-                Bits.set(danger, reached);
-                for (int d = 0; d < directions; d++) {
-                    int next = neighbors[reached * directions + d];
-                    if (next != GridTopology.NO_TILE) {
-                        Bits.set(danger, next);
-                    }
+            if (world.unitOwner(unit) == world.barbarianPlayer()) {
+                int count = grid.area(tile, radius, around);
+                for (int i = 0; i < count; i++) {
+                    Bits.set(danger, around[i]);
                 }
+                if (near(grid, tile, full + 1 + stride, workers, workerCount)) {
+                    strikes(world, unit, reach, danger, null, null);
+                }
+            } else if (near(grid, tile, full + 1 + search, workers, workerCount)) {
+                if (threat == null) {
+                    threat = new long[grid.tileCount()];
+                    counted = new int[grid.tileCount()];
+                    Arrays.fill(counted, World.NONE);
+                }
+                strikes(world, unit, reach, null, threat, counted);
+            }
+        }
+        if (threat == null) {
+            return danger;
+        }
+        guard = new long[grid.tileCount()];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitLand(unit)
+                    && world.unitDef(unit).attack() > 0 && !isWorker(world, unit)
+                    && near(grid, world.unitTile(unit), world.unitDef(unit).moves() * world.moveScale() + 1 + search,
+                    workers, workerCount)) {
+                strikes(world, unit, reach, null, guard, counted);
+            }
+        }
+        for (int tile = 0; tile < threat.length; tile++) {
+            if (threat[tile] > 0 && guard[tile] == 0) {
+                Bits.set(danger, tile);
+            }
+            if (risk != null && threat[tile] > 0) {
+                risk[tile] = (int) (threat[tile] * 100 / (threat[tile] + guard[tile]));
             }
         }
         return danger;
+    }
+
+    /** Не дальше ли {@code range} шагов клетка хоть от одного из рабочих. */
+    private static boolean near(GridTopology grid, int tile, int range, int[] workers, int count) {
+        for (int i = 0; i < count; i++) {
+            if (grid.distance(tile, workers[i]) <= range) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Куда боец за ход дойдёт и ударит: клетки разлива и их соседи. Отмечает их в {@code marks} или прибавляет к ним
+     * его атаку в {@code power} — по разу на клетку ({@code counted} помнит, чей удар уже прибавлен).
+     */
+    private static void strikes(World world, int unit, Reach reach, long[] marks, long[] power, int[] counted) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int attack = power == null ? 0 : CombatRules.attackPower(world, unit);
+        // С остатком очков шаг делается всё равно: опасна клетка, достигнутая хоть с одним мелким очком, и соседи её.
+        reach.flood(world, unit, world.unitDef(unit).moves() * world.moveScale() - 1);
+        for (int i = 0; i < reach.count(); i++) {
+            int reached = reach.tile(i);
+            mark(marks, power, counted, unit, reached, attack);
+            for (int d = 0; d < directions; d++) {
+                int next = neighbors[reached * directions + d];
+                if (next != GridTopology.NO_TILE) {
+                    mark(marks, power, counted, unit, next, attack);
+                }
+            }
+        }
+    }
+
+    private static void mark(long[] marks, long[] power, int[] counted, int unit, int tile, int attack) {
+        if (marks != null) {
+            Bits.set(marks, tile);
+        } else if (counted[tile] != unit) {
+            counted[tile] = unit;
+            power[tile] += attack;
+        }
     }
 
     /** Клетка занята рабочим: остальным она больше не предлагается. */
@@ -349,6 +445,8 @@ public final class WorkerPlanner {
                 int done = WorkRules.progress(world, tile, job);
                 int work = Math.max(1, (WorkRules.bucket(world, tile, job) - done + rate - 1) / rate);
                 long score = value * 100L / (Reach.turns(world, unit, reach.cost(tile)) + work);
+                // Рабочего могут взять в плен: выгода — лишь с той долей, с какой он уцелеет.
+                score = risk == null ? score : score * (100 - risk[tile]) / 100;
                 // Работы и клетки перебираются в постоянном порядке: при равенстве остаётся первая.
                 if (score > bestScore) {
                     bestScore = score;

@@ -518,6 +518,7 @@ public final class DealRules {
         if (count > 0) {
             world.addDeal(first, second, Arrays.copyOf(lasting, count));
         }
+        world.events().dealSigned(first, second, items.clone());
         return Offer.OK;
     }
 

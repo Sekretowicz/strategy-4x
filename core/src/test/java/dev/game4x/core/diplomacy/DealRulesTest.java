@@ -4,6 +4,7 @@ import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
+import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -36,8 +37,18 @@ class DealRulesTest {
         long[] deal = {DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0),
                 DealRules.item(Kind.GOLD, 1, DealRules.NO_ARG, 300)};
 
+        long[][] heard = new long[1][];
+        world.setEvents(new WorldEvents() {
+            @Override
+            public void dealSigned(int first, int second, long[] items) {
+                heard[0] = items;
+            }
+        });
+
         assertThat(DealRules.sign(world, 0, 1, deal)).isEqualTo(Offer.OK);
 
+        // Подписанную сделку слышит слушатель мира (запись партии).
+        assertThat(heard[0]).containsExactly(deal);
         assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isTrue();
         assertThat(world.playerResearch(1)).isEqualTo(World.NONE);
         assertThat(world.playerGold(0)).isEqualTo(1300);

@@ -108,7 +108,11 @@ public enum Metric {
     CAMPAIGNS,
     HUNTS,
     HUNTS_DROPPED,
-    CAMPS_CLEARED;
+    CAMPS_CLEARED,
+    /** Накопительно: сделок подписано; технологий получено и отдано по сделкам. */
+    TRADES,
+    TECHS_GOT,
+    TECHS_GIVEN;
 
     /** Первая накопительная метрика: всё до неё читается из мира в момент замера. */
     static final Metric FIRST_COUNTER = UNITS_BUILT;

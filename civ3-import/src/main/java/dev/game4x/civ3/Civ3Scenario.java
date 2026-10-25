@@ -7,6 +7,7 @@ import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.DiseaseParams;
 import dev.game4x.core.data.AttitudeParams;
+import dev.game4x.core.data.BargainParams;
 import dev.game4x.core.data.EspionageParams;
 import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.BuildFocus;
@@ -88,6 +89,7 @@ import java.util.TreeSet;
  * @param civPediaKeys  ключ записи цивилопедии по id цивилизации (например {@code RACE_Americans}): по нему
  *                      в {@code PediaIcons.txt} находятся портреты правителя
  * @param civNumbers    номер записи RACE по id цивилизации: блок её реплик в {@code Text/diplomacy.txt}
+ * @param eraResearchers как народ зовёт учёных в каждой эпохе ({@link #eraResearchers(BiqFile)})
  */
 public record Civ3Scenario(String title, World world, Map<String, Integer> resourceIcons,
                            Map<String, Integer> unitIcons, Set<String> rangedUnits, Map<String, Integer> civColors,
@@ -95,7 +97,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                            Map<String, String> techPediaKeys, Map<String, String> unitPediaKeys,
                            Map<String, List<String>> techBuildings, Map<String, String> buildingPediaKeys,
                            List<String> eraPediaKeys, Map<String, String[]> civWords,
-                           Map<String, String> civPediaKeys, Map<String, Integer> civNumbers) {
+                           Map<String, String> civPediaKeys, Map<String, Integer> civNumbers,
+                           List<List<String>> eraResearchers) {
 
     /** Бит умений типа юнита (поле 132 PRTO): возит только авиацию. */
     private static final int CARRIES_AIR = 1 << 8;
@@ -235,7 +238,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
                 Civ3Buildings.pediaKeys(biq), eraPediaKeys(biq), civWords(biq), civPediaKeys(biq),
-                civNumbers(biq));
+                civNumbers(biq), eraResearchers(biq));
     }
 
     /**
@@ -248,6 +251,25 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             keys.add(era.string(64, 32).trim());
         }
         return keys;
+    }
+
+    /**
+     * Как народ зовёт своих учёных в каждой эпохе ({@code $WISEMEN} в {@code script.txt}): до пяти имён записи ERAS
+     * (строки по 32 байта за названием и ключом цивилопедии); пустые не берутся.
+     */
+    public static List<List<String>> eraResearchers(BiqFile biq) {
+        List<List<String>> names = new ArrayList<>();
+        for (BiqFile.Record era : biq.section("ERAS")) {
+            List<String> those = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                String name = era.string(96 + 32 * i, 32).trim();
+                if (!name.isEmpty()) {
+                    those.add(name);
+                }
+            }
+            names.add(List.copyOf(those));
+        }
+        return names;
     }
 
     /**
@@ -946,11 +968,12 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * шпионажа — оригинала по статье ({@code docs/REFERENCE_CIV3_MECHANICS.md}, «Шпионаж»): наценка за осторожность
      * +50% и ×2, шансы не попасться дипломату и обычному шпиону, 80% успеха, внедрение — 50%, запрет после провала
      * снимается с шансом 1/3 за ход. Ветеранов-шпионов в ядре нет, их строка таблицы не нужна. Обиды и ярлыки
-     * отношения — наши ({@code data/rules/attitude.json}).
+     * отношения — наши ({@code data/rules/attitude.json}), числа торга — {@code data/rules/bargain.json}.
      */
     static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 50, 100, 20, 30, 150, 200, 100, 150, 50, 50,
             60, 75, 40).withEspionage(new EspionageParams(new int[] {100, 150, 200}, new int[] {40, 55, 65},
-            new int[] {60, 75, 85}, 80, 50, 3)).withAttitude(AttitudeParams.standard());
+            new int[] {60, 75, 85}, 80, 50, 3)).withAttitude(AttitudeParams.standard())
+            .withBargain(BargainParams.standard());
 
     /** id миссий по порядку записей ESPN: в оригинале их ровно девять, и смысл записи задан её местом. */
     private static final String[] MISSION_IDS = {EspionageRules.MISSION_EMBASSY,

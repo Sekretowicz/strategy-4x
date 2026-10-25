@@ -256,6 +256,38 @@ class SeaCampaignTest {
     }
 
     @Test
+    void eachTheatreMayHaveItsOwnCampaignWaitingForBuilds() {
+        World world = world();
+        // Свои города и на восточном материке (оттуда к городу игрока 1 идут посуху), чужой — и на западном.
+        int east = fixture.at(36, 24);
+        CityRules.place(world, 0, fixture.at(31, 21), 1, null, false);
+        CityRules.place(world, 0, east, 1, null, false);
+        int west = fixture.at(10, 30);
+        CityRules.place(world, 1, west, 2, null, false);
+        for (int city : new int[] {west, target}) {
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
+        }
+        DiplomacyRules.declareWar(world, 0, 1);
+        // На каждом материке — по паре лучников: на штурм мало, оба похода ждут бойцов от производства.
+        troops(world, ARCHER, 2, fixture.at(14, 10));
+        troops(world, ARCHER, 2, east);
+
+        MilitaryDemand demand = MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
+        demand = MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
+
+        // Ждать постройки может по одному замыслу на материк: иначе дальний материк державы не воевал бы вовсе.
+        Campaign[] running = new TargetPlanner(MilitaryAi.Weights.DEFAULT).running(world, 0);
+        assertThat(running).hasSize(2);
+        assertThat(world.continentOf(running[0].muster())).isNotEqualTo(world.continentOf(running[1].muster()));
+        // Каждый город строит для похода своего материка.
+        int reach = ProductionPlanner.Weights.DEFAULT.shipyardReach();
+        assertThat(world.continentOf(demand.serving(world, east, reach).muster())).isEqualTo(world.continentOf(east));
+        assertThat(world.continentOf(demand.serving(world, fixture.at(10, 10), reach).muster()))
+                .isEqualTo(world.continentOf(fixture.at(10, 10)));
+    }
+
+    @Test
     void shipBeyondTheShipyardReachIsNotCalled() {
         World world = world();
         troops(world, ARCHER, 3, port);

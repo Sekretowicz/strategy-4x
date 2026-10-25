@@ -44,7 +44,7 @@
 | Как складываются слои клетки | [`design/tile-layers.md`](design/tile-layers.md) | 6 |
 | Ресурсы и стартовые позиции | [`design/resources-and-starts.md`](design/resources-and-starts.md) | 24 |
 | Генерация карты | [`design/mapgen.md`](design/mapgen.md) | 71 |
-| Природные бедствия (болезни) | [`design/disasters.md`](design/disasters.md) | 18 |
+| Природные бедствия (вулканы, болезни) | [`design/disasters.md`](design/disasters.md) | 22 |
 | Юниты | [`design/units.md`](design/units.md) | 4 |
 | Бой | [`design/combat.md`](design/combat.md) | 5 |
 | Обстрел и ракеты | [`design/bombard.md`](design/bombard.md) | 24 |

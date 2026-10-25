@@ -304,6 +304,8 @@ public final class ProductionPlanner {
             }
         }
         // Нужды замысла, которые этот город может закрыть: бойцов — с материка места сбора, корабли — у его воды.
+        // Замыслов на разных театрах может быть несколько: город строит для того, кому может помочь.
+        demand = demand.serving(world, tile, weights.shipyardReach());
         int muster = demand.muster();
         int campaignShort = muster != World.NONE && world.continentOf(tile) == world.continentOf(muster)
                 ? Math.min(3, demand.attackers() - campaignBuilding) : 0;

@@ -58,6 +58,12 @@ public interface WorldEvents {
                 first.unitDiseased(unit);
                 second.unitDiseased(unit);
             }
+
+            @Override
+            public void dealSigned(int firstPlayer, int secondPlayer, long[] items) {
+                first.dealSigned(firstPlayer, secondPlayer, items);
+                second.dealSigned(firstPlayer, secondPlayer, items);
+            }
         };
     }
 
@@ -98,5 +104,12 @@ public interface WorldEvents {
 
     /** Юнит сейчас умрёт от болезни на своей клетке (следом придёт {@link #unitRemoved}); его ещё можно читать. */
     default void unitDiseased(int unit) {
+    }
+
+    /**
+     * Игроки {@code first} и {@code second} подписали сделку; разовые пункты уже исполнены. Пункты — как в
+     * {@code DealRules} (вид, кто даёт, аргумент, количество в одном {@code long}); массив — копия.
+     */
+    default void dealSigned(int first, int second, long[] items) {
     }
 }

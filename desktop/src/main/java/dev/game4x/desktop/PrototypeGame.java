@@ -367,6 +367,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
                 debug::on);
+        // Вопросы игрока на столе торга — в запись партии по спеке.
+        if (record != null) {
+            diplomacy.onAsked(record::offer);
+        }
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
@@ -398,6 +402,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
             civWords = loaded.civWords();
+            eraResearchers = loaded.eraResearchers();
             civPediaKeys = loaded.civPediaKeys();
             civNumbers = loaded.civNumbers();
             showMap(loaded.world(), loaded.resourceIcons(), loaded.unitIcons(), loaded.rangedUnits(),
@@ -770,6 +775,21 @@ public final class PrototypeGame extends ApplicationAdapter {
             showSamplePopup(popup, System.getProperty("s4x.popupargs", "").split("\\|"));
             popups.openChoice(Integer.getInteger("s4x.popupchoice", -1));
         }
+        // В первый ход игрок сам выбирает исследование: окно встаёт сразу (в кадрах — только с s4x.askresearch).
+        // s4x.askresearch=first — это окно, advanced — окно «изучено» (будто только что изучена первая известная).
+        String askResearch = System.getProperty("s4x.askresearch");
+        if ("advanced".equals(askResearch)) {
+            int known = World.NONE;
+            for (int tech = map.techs().size() - 1; tech >= 0; tech--) {
+                known = world.knows(activePlayer, tech) ? tech : known;
+            }
+            if (known != World.NONE) {
+                askResearch(known);
+            }
+        } else if ("first".equals(askResearch)
+                || System.getProperty("s4x.screenshot") == null && researchUnchosen()) {
+            askResearch(World.NONE);
+        }
         Integer cityAt = tileProperty("s4x.city");
         if (cityAt != null && world.cityAt(cityAt) != World.NONE) {
             openCity = world.cityAt(cityAt);
@@ -1053,6 +1073,73 @@ public final class PrototypeGame extends ApplicationAdapter {
                 });
     }
 
+    /** Как народ игрока зовёт учёных в его эпохе ({@code $WISEMEN}): одно из имён эпохи, по ходу. */
+    private List<List<String>> eraResearchers = List.of();
+
+    private String wisemen() {
+        int era = map.playerEra(activePlayer);
+        List<String> names = era < eraResearchers.size() ? eraResearchers.get(era) : List.of();
+        return names.isEmpty() ? "scholars" : names.get(world.turn() % names.size());
+    }
+
+    /**
+     * Окно научного советника с выбором исследования, как в оригинале: {@code #TECH_FIRST} — когда игрок
+     * ничего не изучает (начало партии), {@code #TECH_ADVANCED} — технология {@code learned} изучена, а следующей
+     * очередь не дала. Отказаться нельзя: берётся технология из списка; «What's the big picture?» вдобавок
+     * открывает дерево технологий.
+     */
+    private void askResearch(int learned) {
+        List<String> labels = new ArrayList<>();
+        List<Integer> offered = new ArrayList<>();
+        int suggested = ResearchRules.defaultResearch(world, activePlayer);
+        int selected = 0;
+        for (int tech = 0; tech < map.techs().size(); tech++) {
+            if (map.playerCanResearch(activePlayer, tech)) {
+                selected = tech == suggested ? offered.size() : selected;
+                int turns = map.techTurns(activePlayer, tech);
+                labels.add(map.techs().get(tech).name() + " (" + turns + (turns == 1 ? " turn)" : " turns)"));
+                offered.add(tech);
+            }
+        }
+        if (offered.isEmpty()) {
+            return;
+        }
+        boolean first = learned == World.NONE;
+        String learnedName = first ? "" : map.techs().get(learned).name();
+        Optional<Civ3Script.Popup> found = script.popup(first ? "TECH_FIRST" : "TECH_ADVANCED");
+        Popup popup;
+        if (found.isPresent()) {
+            // Строку со списком ($DROPLINK0) окно ставит само — под текстом.
+            Civ3Script.Popup asked = found.get();
+            List<String> text = asked.text().stream().filter(line -> !line.contains("$DROPLINK")).toList();
+            popup = Popup.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
+                    asked.width(), text, asked.items(), asked.itemIds(), asked.active(), asked.centered()),
+                    "RULER_TITLE0=" + rulerTitle(), "WISEMEN1=" + wisemen(), "LINK0=" + learnedName);
+        } else {
+            popup = Popup.text(first ? rulerTitle() + ", our " + wisemen() + " need direction.\n^Shall we look into the secrets of"
+                    : "^" + rulerTitle() + ", our " + wisemen() + " have learned the secret of\n^" + learnedName
+                            + ".\n^What shall we explore now?")
+                    .advisor(Popup.SCIENCE, Popup.HAPPY).items(first ? "OK." : "OK. Sounds good.", "What's the big picture?");
+        }
+        popups.show(popup.dropdown(selected, labels.toArray(new String[0])),
+                (closed, ok) -> {
+                    int unit = selectedUnit;
+                    ResearchRules.setResearch(world, activePlayer, offered.get(closed.choice(0)));
+                    refresh();
+                    selectedUnit = unit;
+                    if (closed.item() == 1) {
+                        openAdvisor(AdvisorScreen.SCIENCE);
+                    }
+                });
+    }
+
+    /** Человек ничего не изучает, хотя есть что: пора выбрать (в автоигре выбирает ИИ). */
+    private boolean researchUnchosen() {
+        return world.playerCount() > 0 && !"all".equals(System.getProperty("s4x.ai"))
+                && world.playerResearch(activePlayer) == World.NONE
+                && ResearchRules.defaultResearch(world, activePlayer) != World.NONE;
+    }
+
     /**
      * Окно «Unhappiness Causes», как в оригинале: доля каждой причины недовольства и слова жителей о ней
      * (строки {@code #CITIZEN_UNHAPPY_REASONS} из {@code labels.txt}).
@@ -1169,6 +1256,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 generatedMaps.techBuildings());
         unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
         civWords = generatedMaps.civWords();
+        eraResearchers = generatedMaps.eraResearchers();
         civPediaKeys = generatedMaps.civPediaKeys();
         civNumbers = generatedMaps.civNumbers();
         showMap(record.world(), generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
@@ -1256,6 +1344,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     generatedMaps.techBuildings());
             unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
             civWords = generatedMaps.civWords();
+            eraResearchers = generatedMaps.eraResearchers();
             civPediaKeys = generatedMaps.civPediaKeys();
             civNumbers = generatedMaps.civNumbers();
             showMap(generatedWorld, generatedMaps.resourceIcons(), generatedMaps.unitIcons(),
@@ -3613,6 +3702,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        // Что изучается и сколько ходов осталось — всегда, если строк юнита не четыре.
+        if (world.playerCount() > 0 && !map.techs().isEmpty() && lines.size() < 4) {
+            lines.add(map.playerResearch(activePlayer) == MapSnapshot.NONE ? "Research: nothing"
+                    : "Research: " + researchLabel());
+        }
         boolean points = map.victory().has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
         if (points && world.playerCount() > 0 && lines.size() < 4) {
             lines.add("Victory points: " + map.playerPoints(activePlayer) + "/" + map.victory().pointLimit());
@@ -4262,6 +4356,34 @@ public final class PrototypeGame extends ApplicationAdapter {
         return civWord(activePlayer, 1, "Sire");
     }
 
+    /** С кем игрок {@code player} воюет: бит на державу (варвары не в счёт — с ними война всегда). */
+    private long warsOf(int player) {
+        long wars = 0;
+        for (int other = 0; other < world.playerCount() && other < Long.SIZE; other++) {
+            wars |= other != player && world.atWar(player, other) ? 1L << other : 0;
+        }
+        return wars;
+    }
+
+    /**
+     * Кто за конец хода объявил войну активному игроку: окно оригинала {@code #SUMMARY_THEY_DECLARE_WAR_ON_US}
+     * на каждого (без {@code script.txt} — простое окно с той же строкой).
+     *
+     * @param before с кем игрок воевал до конца хода ({@link #warsOf})
+     */
+    private void announceWars(long before) {
+        long started = warsOf(activePlayer) & ~before;
+        for (int other = 0; other < world.playerCount() && other < Long.SIZE; other++) {
+            if ((started >>> other & 1) == 0) {
+                continue;
+            }
+            String nation = civWord(other, 0, map.playerName(other));
+            if (!showScriptPopup("SUMMARY_THEY_DECLARE_WAR_ON_US", (closed, ok) -> { }, "CIVNOUN0=" + nation)) {
+                popups.show(Popup.text("The " + nation + " declared war on us!").advisor(Popup.FOREIGN, Popup.ANGRY));
+            }
+        }
+    }
+
     /**
      * Что за ход стало с городами активного игрока: как в оригинале, сердитый военный советник докладывает о
      * взятом врагом городе и украденном золоте или о городе, который сам ушёл к сопернику; довольный — о
@@ -4561,6 +4683,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (world.playerCount() == 0 || animator.busy()) {
             return;
         }
+        if (!scripted && researchUnchosen()) {
+            // Ход не кончается, пока игрок сам не выбрал исследование (заданные свойствами ходы выбор оставляют ядру).
+            if (!popups.isOpen()) {
+                askResearch(World.NONE);
+            }
+            return;
+        }
         int city = openCity;
         tileNotes.clear();
         sounds.ui(SoundPlayer.END_TURN);
@@ -4579,6 +4708,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             defeated |= world.playerDefeated(player) ? 1L << player : 0;
         }
         long defeatedBefore = defeated;
+        long warsBefore = warsOf(activePlayer);
         boolean decided = world.winner() != World.NONE;
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
@@ -4672,16 +4802,43 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (GovernmentRules.awaitsChoice(world, activePlayer) && !"all".equals(ai)) {
                 chooseGovernment();
             }
-            if (learned && openCity == World.NONE && world.playerResearch(activePlayer) == World.NONE) {
+            if (learned && researchUnchosen()) {
                 // Как в оригинале: изучив технологию, игрок сразу выбирает следующую — если её не дала очередь.
-                openResearchMenu();
+                askResearch(researched);
             }
             if (!"all".equals(ai)) {
+                announceWars(warsBefore);
                 announceTurnCaptures(holders);
                 announceRuins(ruinsBefore);
             }
             reportVictory(defeatedBefore, decided);
+            if (!"off".equals(ai) && !"all".equals(ai)) {
+                aiProposal();
+            }
         });
+    }
+
+    /**
+     * ИИ сам приходит к игроку с обменом ({@code DealAi.proposal}): сразу стол торга с его сделкой. За ход —
+     * не больше одного, первый по номеру игрока.
+     */
+    private void aiProposal() {
+        if (!diplomacy.available() || diplomacy.isOpen()) {
+            return;
+        }
+        for (int player = 0; player < world.playerCount(); player++) {
+            long[] deal = dev.game4x.core.ai.DealAi.proposal(world, player, activePlayer);
+            if (deal.length > 0) {
+                advisors.close();
+                openCity = World.NONE;
+                hud.closeMenu();
+                diplomacy.offer(world, activePlayer, player, deal);
+                if (record != null) {
+                    record.proposal(player, deal);
+                }
+                return;
+            }
+        }
     }
 
     /** Как называется победа в текстах оригинала ({@code labels.txt}). */

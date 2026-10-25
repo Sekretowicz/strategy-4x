@@ -1,0 +1,18 @@
+// Партия человека за Вавилон на самой маленькой карте стандартных правил (60 × 60, «Tiny»), один материк без
+// островков, против Персии, Греции и Майя. Войны между игроками разрешены, условия победы — из файла, варвары —
+// как в файле. Человек — первый в списке (`./run.cmd spec:babylon`).
+{
+  "name": "babylon",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Babylon", "Persia", "Greece", "Maya"],
+  "startUnits": ["Settler", "Worker"],
+  "turns": 540,
+  "every": 10,
+  "peace": false,
+  "victory": true,
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

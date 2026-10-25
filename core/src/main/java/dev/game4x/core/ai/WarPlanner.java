@@ -8,8 +8,20 @@ import dev.game4x.core.world.World;
  */
 public interface WarPlanner {
 
-    /** @return замысел игрока на этот ход или {@code null} — воевать не с кем или незачем */
-    Campaign plan(World world, int player);
+    /** Новой войны можно начать с кем угодно: так решают тесты планировщика, где кубика войны нет. */
+    int ANY_RIVAL = -2;
+
+    /**
+     * @param rival с кем игроку можно начать новую войну ({@link WarDecision#rival}): {@link World#NONE} — ни с кем,
+     *              цели только у тех, с кем война уже идёт; {@link #ANY_RIVAL} — с любым
+     * @return замысел игрока на этот ход или {@code null} — воевать не с кем или незачем
+     */
+    Campaign plan(World world, int player, int rival);
+
+    /** {@link #plan(World, int, int)} с новой войной против любого. */
+    default Campaign plan(World world, int player) {
+        return plan(world, player, ANY_RIVAL);
+    }
 
     /** Идущий замысел игрока — по приказам его юнитов; {@code null} — такого нет. Мир не меняет. */
     Campaign current(World world, int player);
@@ -27,9 +39,11 @@ public interface WarPlanner {
      * Ещё один замысел в придачу к идущим: другая цель у того, с кем игрок уже воюет. По умолчанию
      * второго замысла не бывает.
      *
+     * @param busy места сбора замыслов, ждущих постройки: цели на их театрах ({@link Forces#sameTheatre}) не
+     *             предлагать
      * @return {@code null} — больше воевать не с кем или незачем
      */
-    default Campaign another(World world, int player, Campaign[] running) {
+    default Campaign another(World world, int player, Campaign[] running, int[] busy) {
         return null;
     }
 
@@ -38,9 +52,10 @@ public interface WarPlanner {
      *
      * @param running все идущие замыслы игрока, {@code stuck} среди них
      * @param overdue сколько ходов замысел стоит без продвижения сверх того, что занимает его путь
+     * @param rival   с кем можно начать новую войну, как в {@link #plan(World, int, int)}
      * @return {@code null} — держаться своего
      */
-    default Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue) {
+    default Campaign instead(World world, int player, Campaign[] running, Campaign stuck, int overdue, int rival) {
         return null;
     }
 }

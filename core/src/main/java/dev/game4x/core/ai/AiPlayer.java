@@ -64,10 +64,23 @@ public final class AiPlayer {
      */
     public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                 Reach reach, RandomGenerator random, MilitaryTrace trace, ResearchPlanner research) {
+        playTurn(world, player, pathfinder, scratch, reach, random, trace, research, WarDecision.Weights.DEFAULT);
+    }
+
+    /**
+     * То же с другими числами решения о войне.
+     *
+     * @param war когда начинать новую войну ({@link WarDecision})
+     */
+    public static void playTurn(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                                Reach reach, RandomGenerator random, MilitaryTrace trace, ResearchPlanner research,
+                                WarDecision.Weights war) {
         // Сначала переговоры: заключённый мир меняет и военные планы.
         DealAi.negotiate(world, player);
         research(world, player, research);
-        MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player, trace);
+        // Новую войну — только с тем, на кого в этот ход выпал кубик войны.
+        MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player,
+                WarDecision.rival(world, player, random, war), trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int city = 0; city < world.cityCount(); city++) {
@@ -88,7 +101,8 @@ public final class AiPlayer {
         }
         // Рабочий, до которого дойдёт враг, бросает работу и уходит в безопасное место: рабочего варвары
         // убивают, а новый стоит жителя.
-        long[] danger = WorkerPlanner.danger(world, player, reach);
+        int[] risk = new int[world.map().grid().tileCount()];
+        long[] danger = WorkerPlanner.danger(world, player, reach, risk);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
                     && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
@@ -100,7 +114,7 @@ public final class AiPlayer {
                 }
             }
         }
-        WorkerPlanner works = new WorkerPlanner(world, player, danger, pathfinder, scratch);
+        WorkerPlanner works = new WorkerPlanner(world, player, danger, risk, pathfinder, scratch);
         int[] idle = new int[world.unitSlots()];
         int idleCount = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {

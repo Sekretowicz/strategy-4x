@@ -11,7 +11,9 @@ import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.ai.TargetPlanner;
+import dev.game4x.core.ai.UnitRole;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.headless.WorldCheck;
@@ -24,6 +26,7 @@ import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.VictoryRules;
+import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 
 import java.io.PrintStream;
@@ -44,8 +47,10 @@ import java.util.TreeMap;
  * <p>Параметры: {@code -Dt.biq=имя.biq} (путь либо имя из {@code Conquests/Conquests} или
  * {@code Conquests/Scenarios}), {@code -Dt.turns=N}, {@code -Dt.combatseed=N}, {@code -Dt.report=N}
  * (таблица игроков раз в N ходов), {@code -Dt.military=on} (каждое военное решение строкой),
- * {@code -Dt.watch=id} (замысел этой цивилизации после каждого её хода: где войска и корабли),
- * {@code -Dt.units=on} (в таблице игроков — юниты каждого типа), {@code -Dt.barbarians=off}, {@code -Dt.overtime=on} (играть и после победы — до {@code t.turns}).
+ * {@code -Dt.watch=id} (замысел этой цивилизации после каждого её хода: где войска и корабли; с
+ * {@code -Dt.production=on} — ещё и выбор производства каждого её города перед ходом со слагаемыми оценки),
+ * {@code -Dt.units=on} (в таблице игроков — юниты каждого типа), {@code -Dt.cities=N} (таблица городов раз в N ходов и в
+ * конце: размер, щиты, гарнизон, расстояние до чужой границы, защита и чужая атака рядом), {@code -Dt.barbarians=off}, {@code -Dt.overtime=on} (играть и после победы — до {@code t.turns}).
  * Инструмент разработчика: {@code ./mvnw -q -pl desktop -am compile exec:java
  * "-Dexec.mainClass=dev.game4x.desktop.ScenarioTrace" "-Dt.biq=9 WWII in the Pacific.biq" "-Dt.turns=50"}.
  */
@@ -135,6 +140,13 @@ public final class ScenarioTrace {
     private final List<Occupation> occupations = new ArrayList<>();
     private final Map<String, int[]> stuckGroups = new TreeMap<>();
     private int flips;
+    /** Журнал дипломатии: войны, мир, сделки (кроме обмена технологиями и роскошью) — строкой на событие. */
+    private final List<String> diplomacy = new ArrayList<>();
+    /** Кто с кем воевал на конце прошлого хода: [игрок × игроки + другой]. */
+    private boolean[] warBefore;
+    /** По игрокам: сделок подписано, пунктов союза в них, войн, где он — первый в паре и объявил её сам. */
+    private int[] deals;
+    private int[] alliances;
 
     private ScenarioTrace(World world, PrintStream out) {
         this.world = world;
@@ -171,7 +183,8 @@ public final class ScenarioTrace {
     }
 
     /** Короткие имена сценариев-бенчмарков. */
-    private static final Map<String, String> ALIASES = Map.of("ww2", "9 WWII in the Pacific.biq");
+    private static final Map<String, String> ALIASES = Map.of("ww2", "9 WWII in the Pacific.biq",
+            "napoleon", "8 MP Napoleonic Europe.biq");
 
     static Path scenarioFile(String alias) {
         String name = ALIASES.getOrDefault(alias, alias);
@@ -196,8 +209,10 @@ public final class ScenarioTrace {
     private Outcome run(long seed) {
         int turns = Integer.getInteger("t.turns", 100);
         int report = Integer.getInteger("t.report", 25);
+        int cityTable = Integer.getInteger("t.cities", 0);
         boolean barbarians = !"off".equals(System.getProperty("t.barbarians"));
         boolean overtime = "on".equals(System.getProperty("t.overtime"));
+        boolean production = "on".equals(System.getProperty("t.production"));
         SplittableRandom random = new SplittableRandom(seed);
         MilitaryTrace trace = counting("on".equals(System.getProperty("t.military")) ? new MilitaryLog(world)
                 : MilitaryTrace.NONE);
@@ -208,6 +223,15 @@ public final class ScenarioTrace {
         for (int player = 0; player < players; player++) {
             world.setPlayerHuman(player, false);
         }
+        deals = new int[players];
+        alliances = new int[players];
+        warBefore = wars();
+        world.setEvents(WorldEvents.both(world.events(), new WorldEvents() {
+            @Override
+            public void dealSigned(int first, int second, long[] items) {
+                noteDeal(first, second, items);
+            }
+        }));
         check();
         // Застрявшие: клетка, приказ и сколько ходов юнит так стоит.
         int[] stuckTile = new int[0];
@@ -225,6 +249,13 @@ public final class ScenarioTrace {
                 for (int player = 0; player < players; player++) {
                     stage = "ai " + civ(player);
                     int[] owners = cityOwners();
+                    if (production && civ(player).equals(System.getProperty("t.watch"))) {
+                        for (int city = 0; city < world.cityCount(); city++) {
+                            if (world.cityOwner(city) == player) {
+                                AiTrace.explainProduction(world, city, world.turn(), true);
+                            }
+                        }
+                    }
                     AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace);
                     if (civ(player).equals(System.getProperty("t.watch"))) {
                         watch(player);
@@ -258,6 +289,7 @@ public final class ScenarioTrace {
                 stage = "check";
                 check();
                 followOccupations();
+                noteWars();
                 if (world.unitSlots() > stuckTile.length) {
                     stuckTile = java.util.Arrays.copyOf(stuckTile, world.unitSlots());
                     stuckOrder = java.util.Arrays.copyOf(stuckOrder, world.unitSlots());
@@ -282,11 +314,17 @@ public final class ScenarioTrace {
                 if ((turn + 1) % report == 0) {
                     table();
                 }
+                if (cityTable > 0 && (turn + 1) % cityTable == 0) {
+                    cityTable();
+                }
             }
         } catch (RuntimeException error) {
             out.printf("!! CRASH on turn %d, stage %s%n", world.turn(), stage);
             error.printStackTrace(out);
             anomalies.merge("CRASH", 1, Integer::sum);
+        }
+        if (cityTable > 0 && played % cityTable != 0) {
+            cityTable();
         }
         out.printf("%n=== finished after %d turns: avg turn %.1f ms, worst %.1f ms%n", played,
                 total / 1e6 / Math.max(1, played), worst / 1e6);
@@ -295,6 +333,10 @@ public final class ScenarioTrace {
         production();
         occupationReport();
         stuckReport();
+        out.println("--- diplomacy (wars, peace, deals without tech and luxury swaps):");
+        for (String line : diplomacy) {
+            out.println("  " + line);
+        }
         out.println("--- anomalies: " + anomalies);
         long print = fingerprint();
         out.printf("--- fingerprint %016x%n", print);
@@ -344,9 +386,69 @@ public final class ScenarioTrace {
                 values[player] = counters[player][index[i]];
             }
         }
+        int[] dealt = metric(metrics, "deals");
+        int[] allied = metric(metrics, "alliances");
+        System.arraycopy(deals, 0, dealt, 0, players);
+        System.arraycopy(alliances, 0, allied, 0, players);
         int winner = world.winner();
         return new Outcome(winner == World.NONE ? "none" : civ(winner),
                 winner == World.NONE ? "-" : String.valueOf(VictoryRules.win(world)), world.turn(), print, civs, metrics);
+    }
+
+    /** Войны всех пар сейчас. */
+    private boolean[] wars() {
+        int players = world.playerCount();
+        boolean[] now = new boolean[players * players];
+        for (int player = 0; player < players; player++) {
+            for (int other = 0; other < players; other++) {
+                now[player * players + other] = world.atWar(player, other);
+            }
+        }
+        return now;
+    }
+
+    /** Пары, начавшие или кончившие войну за этот ход, — в журнал дипломатии. */
+    private void noteWars() {
+        int players = world.playerCount();
+        boolean[] now = wars();
+        for (int player = 0; player < players; player++) {
+            for (int other = player + 1; other < players; other++) {
+                boolean war = now[player * players + other];
+                if (war != warBefore[player * players + other]) {
+                    diplomacy.add(String.format("turn %d: %s %s - %s", world.turn(), war ? "WAR " : "peace",
+                            civ(player), civ(other)));
+                }
+            }
+        }
+        warBefore = now;
+    }
+
+    /** Подписанная сделка — в журнал, кроме обмена технологиями, золотом и ресурсами (их сотни). */
+    private void noteDeal(int first, int second, long[] items) {
+        deals[first]++;
+        deals[second]++;
+        StringBuilder line = new StringBuilder();
+        boolean notable = false;
+        for (long item : items) {
+            DealRules.Kind kind = DealRules.kind(item);
+            notable |= kind != DealRules.Kind.TECH && kind != DealRules.Kind.GOLD && kind != DealRules.Kind.RESOURCE
+                    && kind != DealRules.Kind.GOLD_PER_TURN;
+            if (kind == DealRules.Kind.ALLIANCE) {
+                alliances[first]++;
+                alliances[second]++;
+            }
+            String name = kind.name().toLowerCase(java.util.Locale.ROOT);
+            String what = switch (kind) {
+                case TECH -> name + " " + world.techs().get(DealRules.arg(item)).id();
+                case GOLD, GOLD_PER_TURN -> name + " " + DealRules.amount(item);
+                case CONTACT, ALLIANCE, EMBARGO -> name + " vs " + civ(DealRules.arg(item));
+                default -> name;
+            };
+            line.append(line.isEmpty() ? "" : ", ").append(civ(DealRules.giver(item))).append(": ").append(what);
+        }
+        if (notable) {
+            diplomacy.add(String.format("turn %d: deal %s + %s: %s", world.turn(), civ(first), civ(second), line));
+        }
     }
 
     private int[] metric(Map<String, int[]> metrics, String name) {
@@ -784,6 +886,59 @@ public final class ScenarioTrace {
         }
         out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.campCount());
     }
+
+    /**
+     * Каждый город сейчас — строкой {@code city} с полями через табуляцию: владелец, имя, клетка, размер, щиты в ход,
+     * гарнизон (бойцы владельца на клетке города, годные в гарнизон, из них с ролью защитника, и их
+     * типы), расстояние до ближайшей чужой клетки и до клетки того, с кем война (до {@link #BORDER_SEARCH}, дальше —
+     * {@code -}), защита клетки и чужая атака рядом — то, с чем сравнивает {@link ProductionPlanner}, — и что город
+     * строит.
+     */
+    private void cityTable() {
+        ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
+        int[] around = new int[(2 * BORDER_SEARCH + 1) * (2 * BORDER_SEARCH + 1)];
+        out.printf("  -- cities on turn %d%n", world.turn());
+        out.println("city\tturn\towner\tname\tat\tsize\tshields\tgarrison\tdefenders\tborder\twar_border\tdefense\tattack_near\tbuilds\tguards");
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner < 0 || owner >= world.playerCount()) {
+                continue;
+            }
+            int tile = world.cityTile(city);
+            int garrison = 0;
+            int defenders = 0;
+            Map<String, Integer> guards = new TreeMap<>();
+            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+                if (world.unitOwner(unit) == owner && UnitRole.garrison(world.unitDef(unit))) {
+                    garrison++;
+                    defenders += UnitRole.DEFENSE.of(world.unitDef(unit)) ? 1 : 0;
+                    guards.merge(world.unitDef(unit).id(), 1, Integer::sum);
+                }
+            }
+            int border = Integer.MAX_VALUE;
+            int war = Integer.MAX_VALUE;
+            int count = grid.area(tile, BORDER_SEARCH, around);
+            for (int i = 0; i < count; i++) {
+                int other = world.tileOwner(around[i]);
+                if (other != World.NONE && other != owner) {
+                    border = Math.min(border, grid.distance(tile, around[i]));
+                    war = world.atWar(owner, other) ? Math.min(war, grid.distance(tile, around[i])) : war;
+                }
+            }
+            int building = world.cityConstruction(city);
+            String builds = building != World.NONE ? world.buildings().get(building).id()
+                    : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-";
+            out.printf("city\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%s\t%s%n", world.turn(), civ(owner),
+                    world.cityName(city), at(tile), world.cityPopulation(city), CityRules.cityShields(world, city),
+                    garrison, defenders, border == Integer.MAX_VALUE ? "-" : String.valueOf(border),
+                    war == Integer.MAX_VALUE ? "-" : String.valueOf(war),
+                    CombatRules.defensePower(world, tile), MilitaryPower.attackNear(world, owner, tile,
+                            weights.threatRadius(), weights.peaceThreatPercent()), builds, guards);
+        }
+    }
+
+    /** Дальше стольких клеток чужую границу таблица городов не ищет. */
+    private static final int BORDER_SEARCH = 30;
 
     /** Юниты игрока по типам, по убыванию числа: « musketman 12, frigate 3». */
     private String unitTypes(int player) {
