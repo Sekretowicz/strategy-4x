@@ -15,6 +15,8 @@ import java.util.Set;
  * @param roadCommerce        сколько торговли прибавляет дорога; 0 — дорогу не проложить
  * @param clearedBy           работа, которая снимает этот покров (лес — вырубка, джунгли и болото — расчистка);
  *                            {@code null} — не снять. Только у покрова: грунт и высота не снимаются
+ * @param diseasePercent      сила болезни клетки — процент к базовому шансу {@link DiseaseParams#chancePerMille()};
+ *                            0 — рельеф не болеет (в Civ3 болеют джунгли, болото и пойма)
  */
 public record TerrainDef(
         String id,
@@ -30,8 +32,17 @@ public record TerrainDef(
         int irrigationFood,
         int mineShields,
         int roadCommerce,
-        Job clearedBy
+        Job clearedBy,
+        int diseasePercent
 ) {
+    /** Рельеф без болезней. */
+    public TerrainDef(String id, TerrainAxis axis, String name, int moveCost, boolean impassable, int food,
+                      int shields, int commerce, int defenseBonusPercent, Set<String> tags, int irrigationFood,
+                      int mineShields, int roadCommerce, Job clearedBy) {
+        this(id, axis, name, moveCost, impassable, food, shields, commerce, defenseBonusPercent, tags, irrigationFood,
+                mineShields, roadCommerce, clearedBy, 0);
+    }
+
     /** Рельеф, который рабочие не снимают. */
     public TerrainDef(String id, TerrainAxis axis, String name, int moveCost, boolean impassable, int food,
                       int shields, int commerce, int defenseBonusPercent, Set<String> tags, int irrigationFood,
@@ -53,6 +64,8 @@ public record TerrainDef(
     public static final String TAG_OCEAN = "ocean";
     /** На таком рельефе нельзя основать город (в Civ3 — горы и вулканы). */
     public static final String TAG_NO_CITIES = "no_cities";
+    /** Болезнь от этого рельефа проходит у игрока, знающего технологию с {@link TechDef#TAG_CURES_DISEASE} (пойма). */
+    public static final String TAG_CURABLE_DISEASE = "curable_disease";
 
     public TerrainDef {
         if (id == null || id.isBlank()) {
@@ -63,6 +76,9 @@ public record TerrainDef(
         }
         name = name == null || name.isBlank() ? id : name;
         tags = tags == null ? Set.of() : Set.copyOf(tags);
+        if (diseasePercent < 0) {
+            throw new IllegalArgumentException("Disease strength must not be negative: " + id);
+        }
         if (moveCost <= 0) {
             moveCost = 1;
         }

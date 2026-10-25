@@ -16,6 +16,10 @@
 - `VictoryRules` — режимы победы, очки, выбывание — `.claude/rules/core-rules-victory.md`
 - `VisionRules` — обзор, разведанное, память игрока о скрытых клетках — `.claude/rules/core-rules-vision.md`
 - `BarbarianRules`, `BarbarianAi` — лагеря, набеги, корабли, шкала агрессивности — `.claude/rules/core-rules-barbarians.md`
+- `DiseaseRules` — болезни от рельефа (`TerrainDef.diseasePercent`, `DiseaseParams` из `data/rules/disease.json`):
+  город бросает раз за ход на сумму клеток округи, военный юнит (невоенные не болеют) — на свою клетку, если простоял ход; пойму лечит технология
+  с `TechDef.TAG_CURES_DISEASE`. Звать до `UnitRules.endTurn` (там очки движения возвращаются) — так делают
+  `Autoplay`, прототип и трассы `desktop`; события `WorldEvents.diseaseStruck`, `unitDiseased`.
 - Дипломатия — пакет `core.diplomacy` со своим `CLAUDE.md`.
 
 ## Города, юниты, бой, наука, постройки

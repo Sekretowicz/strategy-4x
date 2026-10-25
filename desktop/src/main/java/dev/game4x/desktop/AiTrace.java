@@ -91,6 +91,7 @@ public final class AiTrace {
                 AiPlayer.playTurn(world, player, pathfinder, scratch, reach, combat, military);
             }
             long planned = System.nanoTime();
+            dev.game4x.core.rules.DiseaseRules.endTurn(world, combat);
             UnitRules.endTurn(world, pathfinder, scratch);
             dev.game4x.core.rules.OccupationRules.endTurn(world, combat);
             dev.game4x.core.diplomacy.EspionageRules.endTurn(world, combat);

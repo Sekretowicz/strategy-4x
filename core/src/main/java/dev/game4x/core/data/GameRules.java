@@ -54,6 +54,7 @@ import java.util.List;
  * @param vision              обзор и туман войны; {@link VisionParams#NONE} — тумана нет, все видят всё
  * @param optimalCities       оптимальное число городов державы для этого размера мира (OCN в Civ3); ноль —
  *                            не задано
+ * @param disease             болезни от рельефа; {@link DiseaseParams#NONE} — болезней в игре нет
  */
 public record GameRules(
         int foodPerCitizen,
@@ -98,7 +99,8 @@ public record GameRules(
         VictoryParams victory,
         BombardParams bombard,
         VisionParams vision,
-        int optimalCities
+        int optimalCities,
+        DiseaseParams disease
 ) {
     /** Те же правила с другим оптимальным числом городов. */
     public GameRules withOptimalCities(int cities) {
@@ -109,7 +111,19 @@ public record GameRules(
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
                 barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision,
-                cities);
+                cities, disease);
+    }
+
+    /** Те же правила с другими числами болезней. */
+    public GameRules withDisease(DiseaseParams params) {
+        return new GameRules(foodPerCitizen, townMaxSize, cityMaxSize, minCityDistance, cityCenterFood,
+                cityCenterShields, cityCenterCommerce, capitalCommerce, riverCommerce, borderRadius, growthFoodTown,
+                growthFoodCity, growthFoodMetropolis, workRadius, riverDefensePercent, townDefensePercent,
+                cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
+                minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
+                freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
+                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision,
+                optimalCities, params);
     }
 
     /** Те же правила с другими числами обстрела. */
@@ -120,7 +134,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, params, vision, optimalCities);
+                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, params, vision, optimalCities, disease);
     }
 
     /** Правила без дипломатии. */
@@ -141,7 +155,7 @@ public record GameRules(
                 maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor, freshWaterMaxTiles,
                 borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent, barbarians, mood,
                 governments, anarchyTurns, DiplomacyParams.NONE, 0, VictoryParams.NONE, BombardParams.NONE,
-                VisionParams.NONE, 0);
+                VisionParams.NONE, 0, DiseaseParams.NONE);
     }
 
     /** Те же правила с другими числами обзора (туман войны). */
@@ -152,7 +166,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, params, optimalCities);
+                barbarians, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, params, optimalCities, disease);
     }
 
     /** Те же правила с другими числами о дипломатии. */
@@ -163,7 +177,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, params, railroadBonus, victory, bombard, vision, optimalCities);
+                barbarians, mood, governments, anarchyTurns, params, railroadBonus, victory, bombard, vision, optimalCities, disease);
     }
 
     /** Правила без варваров. */
@@ -202,7 +216,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, governments, anarchyTurns, diplomacy, bonus, params, bombard, vision, optimalCities);
+                barbarians, mood, governments, anarchyTurns, diplomacy, bonus, params, bombard, vision, optimalCities, disease);
     }
 
     /** Те же правила с другими числами о варварах. */
@@ -213,7 +227,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                params, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities);
+                params, mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities, disease);
     }
 
     /** Те же правила с формами правления. */
@@ -224,7 +238,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, mood, list, anarchy, diplomacy, railroadBonus, victory, bombard, vision, optimalCities);
+                barbarians, mood, list, anarchy, diplomacy, railroadBonus, victory, bombard, vision, optimalCities, disease);
     }
 
     /** Те же правила с другими числами о настроении жителей. */
@@ -235,7 +249,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyDefensePercent, fortressDefensePercent,
-                barbarians, params, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities);
+                barbarians, params, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities, disease);
     }
 
     /** Правила, в которых укрепление и крепость защиты не прибавляют. */
@@ -263,7 +277,7 @@ public record GameRules(
                 cityDefensePercent, metropolisDefensePercent, healPerTurn, experience, startExperience, techRate,
                 minResearchTurns, maxResearchTurns, scienceRatePercent, jobs, workerRate, roadMoveDivisor,
                 freshWaterMaxTiles, borderFactor, maxBorderLevel, fortifyPercent, fortressPercent, barbarians,
-                mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities);
+                mood, governments, anarchyTurns, diplomacy, railroadBonus, victory, bombard, vision, optimalCities, disease);
     }
 
     /** Правила, в которых культура границ не двигает. */
@@ -345,6 +359,7 @@ public record GameRules(
     public GameRules {
         bombard = bombard == null ? BombardParams.NONE : bombard;
         vision = vision == null ? VisionParams.NONE : vision;
+        disease = disease == null ? DiseaseParams.NONE : disease;
         experience = List.copyOf(experience);
         jobs = List.copyOf(jobs);
         barbarians = barbarians == null ? BarbarianParams.NONE : barbarians;

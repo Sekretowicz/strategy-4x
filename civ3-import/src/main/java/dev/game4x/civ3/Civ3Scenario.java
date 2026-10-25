@@ -5,6 +5,7 @@ import dev.game4x.core.data.BarbarianParams;
 import dev.game4x.core.data.BarbarianScale;
 import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.DiseaseParams;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.EspionageParams;
 import dev.game4x.core.data.MissionDef;
@@ -431,6 +432,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     static {
         TECH_FLAG_TAGS[0] = TechDef.TAG_EMBASSY;
+        TECH_FLAG_TAGS[3] = TechDef.TAG_CURES_DISEASE;
         TECH_FLAG_TAGS[8] = TechDef.TAG_PROTECTION;
         TECH_FLAG_TAGS[9] = TechDef.TAG_PASSAGE;
         TECH_FLAG_TAGS[10] = TechDef.TAG_ALLIANCE;
@@ -845,7 +847,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 fortifyDefense, fortressDefense).withBarbarians(barbarians(biq)).withMood(mood(biq))
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY.withMissions(missions(biq)))
                 .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
-                .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0));
+                .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0))
+                .withDisease(DiseaseParams.standard());
     }
 
     /**
@@ -1530,6 +1533,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             int work = r.int32(numbers + 32);
             Job own = work >= 0 && work < works.size() ? job(works.get(work)) : null;
             Job clearedBy = axis == TerrainAxis.COVER && own != null && own.layer() == null ? own : null;
+            // Флаги C3C в байте после имён ориентира: бит 2 — рельеф болеет (джунгли, болото, пойма), бит 3 — болезнь
+            // проходит с технологией (пойма). Сила болезни — следом; у всех типов 50, но без флага не действует.
+            int disease = r.u8(numbers + 153);
+            int diseasePercent = (disease & 4) != 0 ? Math.max(0, r.int32(numbers + 157)) : 0;
+            Set<String> tags = new TreeSet<>(i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? waterTags(id)
+                    : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of());
+            if (diseasePercent > 0 && (disease & 8) != 0) {
+                tags.add(TerrainDef.TAG_CURABLE_DISEASE);
+            }
             result.add(new TerrainDef(
                     id,
                     axis,
@@ -1541,10 +1553,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     r.int32(numbers + 28),
                     r.int32(numbers + 12),
                     // Флаг «можно ли строить города» у воды не нужен: на воде их нет и так.
-                    i >= FIRST_WATER_TERRAIN && i < TERRAIN_IDS.length ? waterTags(id)
-                            : r.u8(numbers + 40) == 0 ? Set.of(TerrainDef.TAG_NO_CITIES) : Set.of(),
+                    tags,
                     // Прибавки от орошения, шахты и дороги; ноль — такую работу здесь не сделать.
-                    r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8), clearedBy));
+                    r.int32(numbers), r.int32(numbers + 4), r.int32(numbers + 8), clearedBy, diseasePercent));
         }
         return result;
     }

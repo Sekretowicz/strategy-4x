@@ -46,6 +46,18 @@ public interface WorldEvents {
                 first.coverCleared(tile, player, city, shields);
                 second.coverCleared(tile, player, city, shields);
             }
+
+            @Override
+            public void diseaseStruck(int city) {
+                first.diseaseStruck(city);
+                second.diseaseStruck(city);
+            }
+
+            @Override
+            public void unitDiseased(int unit) {
+                first.unitDiseased(unit);
+                second.unitDiseased(unit);
+            }
         };
     }
 
@@ -78,5 +90,13 @@ public interface WorldEvents {
      * или отдать их некому.
      */
     default void coverCleared(int tile, int player, int city, int shields) {
+    }
+
+    /** От болезни в округе умер житель города {@code city}; размер уже меньше. */
+    default void diseaseStruck(int city) {
+    }
+
+    /** Юнит сейчас умрёт от болезни на своей клетке (следом придёт {@link #unitRemoved}); его ещё можно читать. */
+    default void unitDiseased(int unit) {
     }
 }

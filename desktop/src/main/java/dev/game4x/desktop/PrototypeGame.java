@@ -291,6 +291,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final String NOTE_CELEBRATION = "'We love the King' day celebrated.";
     /** Вырубили лес: щиты ушли ближайшему городу. */
     private static final String NOTE_CLEARED = "Forest cleared: +%d shields for %s";
+    /** Болезнь в округе убила жителя ({@code SUMMARY_DISEASE} оригинала) и юнита ({@code UNITJUNGLEDISEASE}). */
+    private static final String NOTE_DISEASE = "Disease strikes %s.";
+    private static final String NOTE_UNIT_DISEASE = "Our %s has died of disease!";
     /** Город, экран которого открыт, или {@link World#NONE}. */
     private int openCity = World.NONE;
     private float time;
@@ -4156,6 +4159,26 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
 
+        // Болезнь — над городом или клеткой юнита, когда сцены хода доиграны.
+        @Override
+        public void diseaseStruck(int city) {
+            if (world.cityOwner(city) == activePlayer) {
+                int tile = world.cityTile(city);
+                String note = String.format(NOTE_DISEASE, world.cityName(city));
+                whenShown(() -> tileNotes.show(tile, note));
+            }
+        }
+
+        @Override
+        public void unitDiseased(int unit) {
+            if (world.unitOwner(unit) == activePlayer) {
+                int tile = world.unitTile(unit);
+                String note = String.format(NOTE_UNIT_DISEASE,
+                        Civ3UnitRenderer.displayName(world.unitDef(unit).id()));
+                whenShown(() -> tileNotes.show(tile, note));
+            }
+        }
+
         @Override
         public void unitMoved(int unit, int from, int to) {
             String type = world.unitDef(unit).id();
@@ -4573,6 +4596,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (barbarians) {
             dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom, militaryTrace());
         }
+        // Болезни — до конца хода: юнит, простоявший ход, ещё не получил очки движения назад.
+        dev.game4x.core.rules.DiseaseRules.endTurn(world, combatRandom);
         UnitRules.endTurn(world, pathfinder, pathScratch);
         if (barbarians) {
             dev.game4x.core.rules.BarbarianRules.endTurn(world, combatRandom);

@@ -5,6 +5,7 @@ import dev.game4x.core.data.BombardParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.DiseaseParams;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.GovernmentDef;
@@ -47,13 +48,13 @@ final class HeadlessFixture {
             land("plains", 1, 1, 1, 0, 10, 1, 0),
             land("grassland", 1, 2, 0, 0, 10, 1, 0),
             land("tundra", 1, 1, 0, 0, 10, 0, 0),
-            land("flood_plain", 1, 3, 0, 0, 10, 1, 0),
+            sick(land("flood_plain", 1, 3, 0, 0, 10, 1, 0), true),
             land("hills", 2, 1, 0, 0, 50, 1, 3),
             new TerrainDef("mountains", TerrainAxis.ofStandardId("mountains"), "Mountains", 3, false, 0, 1, 0, 100,
                     Set.of(TerrainDef.TAG_NO_CITIES), 0, 2, 1),
             land("forest", 2, 1, 2, 0, 25, 0, 0),
-            land("jungle", 2, 1, 0, 0, 25, 0, 0),
-            land("marsh", 2, 1, 0, 0, 20, 0, 0),
+            sick(land("jungle", 2, 1, 0, 0, 25, 0, 0), false),
+            sick(land("marsh", 2, 1, 0, 0, 20, 0, 0), false),
             water("coast", Set.of(TerrainDef.TAG_WATER)),
             water("sea", Set.of(TerrainDef.TAG_WATER, TerrainDef.TAG_SEA)),
             water("ocean", Set.of(TerrainDef.TAG_WATER, TerrainDef.TAG_OCEAN)));
@@ -166,7 +167,8 @@ final class HeadlessFixture {
             .withVictory(new VictoryParams(VictoryParams.modes(VictoryParams.Mode.DOMINATION,
                     VictoryParams.Mode.CONQUEST, VictoryParams.Mode.VICTORY_POINTS), 0, 0, 0, 0, 0, 66, 66, 5, 1, 1,
                     2, 0, false))
-            .withBombard(new BombardParams(16, 16));
+            .withBombard(new BombardParams(16, 16))
+            .withDisease(new DiseaseParams(10, 100, 100));
 
     static final List<String> CIV_IDS = List.of("rome", "greece", "egypt", "persia", "china", "aztecs");
 
@@ -177,6 +179,14 @@ final class HeadlessFixture {
                                    int irrigation, int mine) {
         return new TerrainDef(id, TerrainAxis.ofStandardId(id), id, moveCost, false, food, shields, commerce, defense,
                 Set.of(), irrigation, mine, 1);
+    }
+
+    /** Тот же рельеф с болезнью силы 50, как в Civ3; {@code curable} — её лечит технология (пойма). */
+    private static TerrainDef sick(TerrainDef land, boolean curable) {
+        Set<String> tags = curable ? Set.of(TerrainDef.TAG_CURABLE_DISEASE) : Set.of();
+        return new TerrainDef(land.id(), land.axis(), land.name(), land.moveCost(), land.impassable(), land.food(),
+                land.shields(), land.commerce(), land.defenseBonusPercent(), tags, land.irrigationFood(),
+                land.mineShields(), land.roadCommerce(), land.clearedBy(), 50);
     }
 
     private static TerrainDef water(String id, Set<String> tags) {

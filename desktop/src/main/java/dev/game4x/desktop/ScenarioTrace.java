@@ -236,6 +236,8 @@ public final class ScenarioTrace {
                     BarbarianAi.playTurn(world, pathfinder, scratch, random);
                 }
                 noteLosses(before);
+                stage = "disease";
+                dev.game4x.core.rules.DiseaseRules.endTurn(world, random);
                 stage = "end turn";
                 before = units();
                 UnitRules.endTurn(world, pathfinder, scratch);

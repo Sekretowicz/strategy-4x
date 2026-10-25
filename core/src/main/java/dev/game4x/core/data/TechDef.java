@@ -14,7 +14,7 @@ import java.util.Set;
  * @param tags     что технология даёт сама, помимо юнитов и построек: {@link #TAG_SEA_TRADE},
  *                 {@link #TAG_OCEAN_TRADE}, дипломатические {@link #TAG_EMBASSY}, {@link #TAG_PROTECTION},
  *                 {@link #TAG_PASSAGE}, {@link #TAG_ALLIANCE}, {@link #TAG_EMBARGO}, {@link #TAG_MAP_TRADE},
- *                 {@link #TAG_CONTACT_TRADE}
+ *                 {@link #TAG_CONTACT_TRADE}, {@link #TAG_CURES_DISEASE}
  */
 public record TechDef(String id, String name, int cost, int era, List<String> requires, boolean optional,
                       Set<String> tags) {
@@ -36,6 +36,11 @@ public record TechDef(String id, String name, int cost, int era, List<String> re
     public static final String TAG_MAP_TRADE = "map_trade";
     /** Можно торговать контактами с третьими сторонами (бит 16, Printing Press). */
     public static final String TAG_CONTACT_TRADE = "contact_trade";
+    /**
+     * Проходит болезнь от рельефа с {@link TerrainDef#TAG_CURABLE_DISEASE} (бит 3, Sanitation). В оригинале флаг не
+     * работает: игра проверяет технологию с номером 8 — Writing (C3X, {@code patch_disease_stopping_tech_flag_bug}).
+     */
+    public static final String TAG_CURES_DISEASE = "cures_disease";
 
     /** Технология без своих умений. */
     public TechDef(String id, String name, int cost, int era, List<String> requires, boolean optional) {

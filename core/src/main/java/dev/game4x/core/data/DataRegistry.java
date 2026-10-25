@@ -31,6 +31,7 @@ public final class DataRegistry {
     private final Map<String, UnitDef> units = new LinkedHashMap<>();
     private BarbarianScale barbarianScale;
     private AttitudeParams attitude;
+    private DiseaseParams disease;
 
     /** @param dataRoots например [data, mods/my-mod] — порядок важен */
     public static DataRegistry load(List<Path> dataRoots) {
@@ -44,6 +45,10 @@ public final class DataRegistry {
             Path attitude = root.resolve("rules").resolve("attitude.json");
             if (Files.isRegularFile(attitude)) {
                 registry.attitude = AttitudeParams.load(attitude);
+            }
+            Path disease = root.resolve("rules").resolve("disease.json");
+            if (Files.isRegularFile(disease)) {
+                registry.disease = DiseaseParams.load(disease);
             }
         }
         registry.validate();
@@ -96,6 +101,11 @@ public final class DataRegistry {
     /** Обиды и ярлыки отношения из последнего каталога, где они есть ({@code rules/attitude.json}). */
     public Optional<AttitudeParams> attitude() {
         return Optional.ofNullable(attitude);
+    }
+
+    /** Числа болезней из последнего каталога, где они есть ({@code rules/disease.json}). */
+    public Optional<DiseaseParams> disease() {
+        return Optional.ofNullable(disease);
     }
 
     public Map<String, UnitDef> units() {
