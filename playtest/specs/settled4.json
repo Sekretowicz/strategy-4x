@@ -1,0 +1,24 @@
+// Четыре державы на одном материке «Tiny» (60 × 60) без островков: Вавилон, Греция, Ирокезы, Нидерланды; без
+// варваров. Партия кончается, когда мест под город не осталось ни у кого (untilFull). Пока земля свободна, ИИ войн
+// не начинает (seed 1: метрика wars — нули до самого конца, войны — с хода 159), поэтому мир не закреплён и в
+// сохранении его нет. Сохранение этого хода — точка, от которой гоняются партии «после расселения»
+// (playtest/saves/settled4-1.save); после загрузки untilFull выключается сам:
+//   ./playtest.cmd spec:settled4 save:on                       — снять точку заново (playtest/target/playtests)
+//   ./playtest.cmd load:playtest/saves/settled4-1.save turns:300 — доиграть от неё за ИИ
+{
+  "name": "settled4",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Babylon", "Greece", "Iroquois", "Netherlands"],
+  "startUnits": ["Settler", "Worker"],
+  "turns": 400,
+  "every": 10,
+  "barbarians": 0,
+  "peace": false,
+  "victory": false,
+  "untilFull": true,
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}

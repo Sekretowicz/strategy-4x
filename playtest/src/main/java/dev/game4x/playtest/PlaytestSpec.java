@@ -27,12 +27,16 @@ import java.util.List;
  *                   кого нет поселенца; {@code null} — играть до предела ходов
  * @param untilClaimed остановиться, когда в чьих-то границах столько процентов суши (100 — ничьих клеток не
  *                   осталось); {@code null} — играть до предела ходов
+ * @param untilFull  остановиться, когда мест под город не осталось ни у кого — по мерке, по которой ИИ решает,
+ *                   что расселяться некуда ({@code WarDecision.freeLand}); на сохранении этого хода
+ *                   ({@code s4x.save}) начинаются партии «после расселения»
  * @param map        параметры генератора карты
  * @param criteria   критерии успеха
  */
 public record PlaytestSpec(String name, long[] seeds, int size, List<String> civs, List<String> startUnits,
                            int turns, int every, Integer barbarians, boolean peace, Boolean victory,
-                           Integer untilSettled, Integer untilClaimed, MapSpec map, List<Criterion> criteria) {
+                           Integer untilSettled, Integer untilClaimed, Boolean untilFull, MapSpec map,
+                           List<Criterion> criteria) {
 
     /** Параметры генератора карты; ноль или пропуск — умолчание. */
     public record MapSpec(Integer continents, Integer land, Integer islands, Integer waters, Integer hills,
@@ -88,6 +92,7 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         turns = turns == 0 ? 200 : turns;
         every = every == 0 ? 10 : every;
         victory = victory == null || victory;
+        untilFull = untilFull != null && untilFull;
         map = map == null ? MapSpec.DEFAULT : map;
         criteria = criteria == null ? List.of() : List.copyOf(criteria);
     }
@@ -112,39 +117,44 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
                     list[i] = Long.parseLong(parts[i].trim());
                 }
                 yield new PlaytestSpec(name, list, size, civs, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, map, criteria);
+                        untilSettled, untilClaimed, untilFull, map, criteria);
             }
             case "size" -> new PlaytestSpec(name, seeds, Integer.parseInt(value), civs, startUnits, turns, every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
             case "civs" -> {
                 List<String> list = new ArrayList<>();
                 for (String part : value.split(",")) {
                     list.add(part.trim());
                 }
                 yield new PlaytestSpec(name, seeds, size, list, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, map, criteria);
+                        untilSettled, untilClaimed, untilFull, map, criteria);
             }
             case "turns" -> new PlaytestSpec(name, seeds, size, civs, startUnits, Integer.parseInt(value), every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
             case "every" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, Integer.parseInt(value),
-                    barbarians, peace, victory, untilSettled, untilClaimed, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
             case "barbarians" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every,
-                    Integer.valueOf(value), peace, victory, untilSettled, untilClaimed, map, criteria);
+                    Integer.valueOf(value), peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
             case "peace" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians,
-                    on(value), victory, untilSettled, untilClaimed, map, criteria);
+                    on(value), victory, untilSettled, untilClaimed, untilFull, map, criteria);
             case "victory" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    on(value), untilSettled, untilClaimed, map, criteria);
+                    on(value), untilSettled, untilClaimed, untilFull, map, criteria);
             case "settled" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, value.equals("off") ? null : Integer.valueOf(value), untilClaimed, map, criteria);
+                    victory, value.equals("off") ? null : Integer.valueOf(value), untilClaimed, untilFull, map, criteria);
             case "claimed" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, untilSettled, value.equals("off") ? null : Integer.valueOf(value), map, criteria);
+                    victory, untilSettled, value.equals("off") ? null : Integer.valueOf(value), untilFull, map, criteria);
+            case "full" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
+                    victory, untilSettled, untilClaimed, on(value), map, criteria);
             default -> throw new IllegalArgumentException("Unknown playtest parameter " + key);
         };
     }
 
     /** Параметры, которые можно задать из командной строки. */
     public static final List<String> OVERRIDES = List.of("seeds", "size", "civs", "turns", "every", "barbarians",
-            "peace", "victory", "settled", "claimed");
+            "peace", "victory", "settled", "claimed", "full");
+
+    /** Параметры, которые можно сменить у сохранённой партии: предел ходов, шаг замера и условия конца. */
+    public static final List<String> AFTER_LOAD = List.of("turns", "every", "settled", "claimed", "full");
 
     private static boolean on(String value) {
         return switch (value) {

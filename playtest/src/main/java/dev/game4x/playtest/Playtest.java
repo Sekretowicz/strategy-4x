@@ -29,7 +29,11 @@ import java.util.List;
  * {@code <спека>-<seed>-ai.*}.
  * <p>
  * {@code s4x.load=файл.save} — сохранённая партия (из прототипа или {@link PlaytestRun#save}): ИИ доигрывает её за
- * всех до конца спеки, отчёт — рядом, {@code <имя сохранения>-ai-from<ход>.*}.
+ * всех до конца спеки, отчёт — рядом, {@code <имя сохранения>-ai-from<ход>.*}. С ним можно сменить предел ходов и
+ * условия конца ({@link PlaytestSpec#AFTER_LOAD}: {@code turns:200 full:off}).
+ * <p>
+ * {@code s4x.save=on} — сохранить каждую партию на последнем ходу ({@code <спека>-<seed>.save} рядом с отчётом):
+ * так снимается точка, от которой потом гоняются партии ({@code untilFull} — конец расселения).
  */
 public final class Playtest {
 
@@ -69,6 +73,7 @@ public final class Playtest {
         Files.createDirectories(dir);
         String compare = System.getProperty("s4x.compare");
         boolean play = !"off".equals(System.getProperty("s4x.play"));
+        boolean save = "on".equals(System.getProperty("s4x.save"));
         boolean passed = true;
         boolean several = spec.seeds().length > 1;
         List<JsonNode> results = new ArrayList<>();
@@ -89,6 +94,11 @@ public final class Playtest {
             passed &= run.passed();
             results.add(run.result());
             String summary = run.write(dir, base);
+            if (save) {
+                // Сохранение — как у прототипа: следующий ход уже начат, загрузка продолжит с него.
+                run.turnStarting();
+                run.save(dir.resolve(base + ".save"));
+            }
             Path decisions = dir.resolve(base + ".decisions.jsonl");
             Path map = dir.resolve(base + ".png");
             if (several) {
@@ -127,7 +137,14 @@ public final class Playtest {
 
     /** Сохранённая партия, которую доигрывает ИИ за всех; отчёт — рядом с сохранением. */
     private static void load(Path file, BiqRules biq) throws IOException {
-        PlaytestRun run = PlaytestRun.resume(file, biq);
+        java.util.Map<String, String> change = new java.util.TreeMap<>();
+        for (String key : PlaytestSpec.AFTER_LOAD) {
+            String value = System.getProperty("s4x." + key);
+            if (value != null) {
+                change.put(key, value);
+            }
+        }
+        PlaytestRun run = PlaytestRun.resume(file, biq, change);
         if (!run.loaded().missing().isEmpty()) {
             System.out.println("the save is older than the code; kept as in a new game: " + run.loaded().missing());
         }

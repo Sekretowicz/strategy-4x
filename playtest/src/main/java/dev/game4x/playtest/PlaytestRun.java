@@ -20,6 +20,7 @@ import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.ai.MilitaryTrace;
+import dev.game4x.core.ai.WarDecision;
 import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -114,6 +115,17 @@ public final class PlaytestRun {
      * @throws WorldSave.Mismatch мир из спеки не тот, что в сохранении (сменились генератор карты или правила)
      */
     public static PlaytestRun resume(Path file, BiqRules biq) throws IOException {
+        return resume(file, biq, java.util.Map.of());
+    }
+
+    /**
+     * Партия из сохранения с другими условиями конца: {@code change} — параметры {@link PlaytestSpec#AFTER_LOAD}
+     * (ключ — значение, как из командной строки). Сохранение, снятое на ходу, когда мест под город не осталось
+     * ({@code untilFull}), иначе кончилось бы на первом же ходу, поэтому без {@code full} в {@code change} это
+     * условие у него выключается.
+     */
+    public static PlaytestRun resume(Path file, BiqRules biq, java.util.Map<String, String> change)
+            throws IOException {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(Files.newInputStream(file))))) {
             if (in.readInt() != SAVE_MAGIC) {
@@ -127,6 +139,16 @@ public final class PlaytestRun {
             in.readFully(json);
             JsonNode state = JSON.readTree(json);
             PlaytestSpec spec = JSON.treeToValue(state.get("specification"), PlaytestSpec.class);
+            if (state.get("end").asText().equals("full") && !change.containsKey("full")) {
+                spec = spec.with("full", "off");
+            }
+            for (java.util.Map.Entry<String, String> entry : new java.util.TreeMap<>(change).entrySet()) {
+                if (!PlaytestSpec.AFTER_LOAD.contains(entry.getKey())) {
+                    throw new IllegalArgumentException(entry.getKey() + " cannot change in a saved game; can: "
+                            + PlaytestSpec.AFTER_LOAD);
+                }
+                spec = spec.with(entry.getKey(), entry.getValue());
+            }
             PlaytestRun run = new PlaytestRun(spec, state.get("seed").asLong(), biq);
             run.setUp(state.get("human").asInt());
             run.loaded = WorldSave.read(run.world, in);
@@ -269,12 +291,23 @@ public final class PlaytestRun {
                 && played - recorder.lastCityTurn >= spec.untilSettled() && !recorder.settlersLeft();
         boolean claimed = spec.untilClaimed() != null
                 && (long) (recorder.land - recorder.freeLand()) * 100 >= (long) spec.untilClaimed() * recorder.land;
-        if (played % spec.every() == 0 || won || settled || claimed || played == spec.turns()) {
+        boolean full = spec.untilFull() && full();
+        if (played % spec.every() == 0 || won || settled || claimed || full || played == spec.turns()) {
             recorder.sample();
         }
         result = null;
-        end = won ? "victory" : claimed ? "claimed" : settled ? "settled" : "turn limit";
-        return won || claimed || settled || played >= spec.turns();
+        end = won ? "victory" : claimed ? "claimed" : full ? "full" : settled ? "settled" : "turn limit";
+        return won || claimed || full || settled || played >= spec.turns();
+    }
+
+    /** Мест под город не осталось ни у кого — по мерке, по которой ИИ решает, что расселяться некуда. */
+    private boolean full() {
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (WarDecision.freeLand(world, player)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Критерии выполнены, партия не упала и инварианты мира держались. */
