@@ -147,6 +147,9 @@ public final class ScenarioTrace {
     /** По игрокам: сделок подписано, пунктов союза в них, войн, где он — первый в паре и объявил её сам. */
     private int[] deals;
     private int[] alliances;
+    /** Сколько технологий и ресурсов игрок получил по сделкам. */
+    private int[] techsGot;
+    private int[] resourcesGot;
 
     private ScenarioTrace(World world, PrintStream out) {
         this.world = world;
@@ -225,6 +228,8 @@ public final class ScenarioTrace {
         }
         deals = new int[players];
         alliances = new int[players];
+        techsGot = new int[players];
+        resourcesGot = new int[players];
         warBefore = wars();
         world.setEvents(WorldEvents.both(world.events(), new WorldEvents() {
             @Override
@@ -313,6 +318,9 @@ public final class ScenarioTrace {
                 }
                 if ((turn + 1) % report == 0) {
                     table();
+                    if ("on".equals(System.getProperty("t.trades"))) {
+                        tradeProbe();
+                    }
                 }
                 if (cityTable > 0 && (turn + 1) % cityTable == 0) {
                     cityTable();
@@ -390,6 +398,8 @@ public final class ScenarioTrace {
         int[] allied = metric(metrics, "alliances");
         System.arraycopy(deals, 0, dealt, 0, players);
         System.arraycopy(alliances, 0, allied, 0, players);
+        System.arraycopy(techsGot, 0, metric(metrics, "techs_got"), 0, players);
+        System.arraycopy(resourcesGot, 0, metric(metrics, "resources_got"), 0, players);
         int winner = world.winner();
         return new Outcome(winner == World.NONE ? "none" : civ(winner),
                 winner == World.NONE ? "-" : String.valueOf(VictoryRules.win(world)), world.turn(), print, civs, metrics);
@@ -432,7 +442,10 @@ public final class ScenarioTrace {
         for (long item : items) {
             DealRules.Kind kind = DealRules.kind(item);
             notable |= kind != DealRules.Kind.TECH && kind != DealRules.Kind.GOLD && kind != DealRules.Kind.RESOURCE
-                    && kind != DealRules.Kind.GOLD_PER_TURN;
+                    && kind != DealRules.Kind.GOLD_PER_TURN || "on".equals(System.getProperty("t.trades"));
+            int taker = DealRules.giver(item) == first ? second : first;
+            techsGot[taker] += kind == DealRules.Kind.TECH ? 1 : 0;
+            resourcesGot[taker] += kind == DealRules.Kind.RESOURCE ? 1 : 0;
             if (kind == DealRules.Kind.ALLIANCE) {
                 alliances[first]++;
                 alliances[second]++;
@@ -440,6 +453,7 @@ public final class ScenarioTrace {
             String name = kind.name().toLowerCase(java.util.Locale.ROOT);
             String what = switch (kind) {
                 case TECH -> name + " " + world.techs().get(DealRules.arg(item)).id();
+                case RESOURCE -> name + " " + world.map().resourceTypes().get(DealRules.arg(item)).id();
                 case GOLD, GOLD_PER_TURN -> name + " " + DealRules.amount(item);
                 case CONTACT, ALLIANCE, EMBARGO -> name + " vs " + civ(DealRules.arg(item));
                 default -> name;
@@ -448,6 +462,51 @@ public final class ScenarioTrace {
         }
         if (notable) {
             diplomacy.add(String.format("turn %d: deal %s + %s: %s", world.turn(), civ(first), civ(second), line));
+        }
+    }
+
+    /** Что мешает торговать сейчас ({@code t.trades}): по паре — причины отказа по ресурсам и ответ ИИ по технологиям. */
+    private void tradeProbe() {
+        int players = world.playerCount();
+        out.printf("--- trades on turn %d:%n", world.turn());
+        for (int resource = 0; resource < world.map().resourceTypes().size(); resource++) {
+            var def = world.map().resourceTypes().get(resource);
+            if (def.kind() != dev.game4x.core.data.ResourceDef.Kind.STRATEGIC) {
+                continue;
+            }
+            StringBuilder line = new StringBuilder(def.id());
+            for (int player = 0; player < players; player++) {
+                int capital = dev.game4x.core.diplomacy.DiplomacyRules.capital(world, player);
+                line.append(String.format(" | %s spare=%d has=%s worth=%d", civ(player),
+                        dev.game4x.core.rules.TradeRules.exportable(world, player, resource),
+                        capital != World.NONE && dev.game4x.core.rules.TradeRules.has(world, capital, resource),
+                        dev.game4x.core.ai.DealAi.worth(world, (player + 1) % players, player,
+                                DealRules.item(DealRules.Kind.RESOURCE, (player + 1) % players, resource, 0))));
+            }
+            out.println(line);
+        }
+        for (int giver = 0; giver < players; giver++) {
+            for (int taker = 0; taker < players; taker++) {
+                if (giver == taker || !world.playerAlive(giver) || !world.playerAlive(taker)) {
+                    continue;
+                }
+                Map<String, Integer> reasons = new java.util.TreeMap<>();
+                for (int resource = 0; resource < world.map().resourceTypes().size(); resource++) {
+                    long item = DealRules.item(DealRules.Kind.RESOURCE, giver, resource, 0);
+                    reasons.merge("res " + DealRules.canOffer(world, giver, taker, item), 1, Integer::sum);
+                }
+                for (int tech = 0; tech < world.techs().size(); tech++) {
+                    long item = DealRules.item(DealRules.Kind.TECH, giver, tech, 0);
+                    DealRules.Offer offer = DealRules.canOffer(world, giver, taker, item);
+                    String key = offer != DealRules.Offer.OK ? "tech " + offer
+                            : "tech " + dev.game4x.core.ai.DealAi.judge(world, giver, taker, new long[] {item});
+                    reasons.merge(key, 1, Integer::sum);
+                }
+                out.printf("%s -> %s: war=%s embassy=%s linked=%s %s%n", civ(giver), civ(taker),
+                        world.atWar(giver, taker),
+                        dev.game4x.core.diplomacy.DiplomacyRules.embassyBetween(world, giver, taker),
+                        dev.game4x.core.rules.TradeRules.linked(world, giver, taker), reasons);
+            }
         }
     }
 

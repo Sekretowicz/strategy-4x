@@ -196,6 +196,29 @@ public final class UnlockPlanner implements ResearchPlanner {
         terms[Term.BASE.ordinal()] += weights.base();
     }
 
+    /**
+     * Сила лучшего юнита каждой роли из {@link #ROLES} среди известных игроку типов, которым не нужен ресурс
+     * {@code without} ({@link World#NONE} — среди всех). Остальных ресурсов не спрашивает: юнит на двух ресурсах ценит
+     * каждый из них, иначе покупать их по одному было бы незачем.
+     */
+    static int[] bestStrengthWithout(World world, int player, int without) {
+        int[] best = new int[ROLES.length];
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            int tech = world.unitTypeTech(type);
+            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.knows(player, tech)) {
+                continue;
+            }
+            boolean supplied = true;
+            for (int resource : world.unitTypeResources(type)) {
+                supplied &= resource != without;
+            }
+            for (int role = 0; supplied && role < ROLES.length; role++) {
+                best[role] = Math.max(best[role], strength(ROLES[role], world.unitTypes().get(type)));
+            }
+        }
+        return best;
+    }
+
     /** Сила лучшего юнита каждой роли из {@link #ROLES}, который игрок может строить уже сейчас. */
     private static int[] bestStrength(World world, int player) {
         int[] best = new int[ROLES.length];

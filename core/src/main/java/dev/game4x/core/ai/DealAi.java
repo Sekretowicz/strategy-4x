@@ -2,6 +2,8 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.BargainParams;
 import dev.game4x.core.data.DiplomacyParams;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
@@ -25,6 +27,10 @@ import java.util.Arrays;
  * ({@link BargainParams#attitudePercent}). Свою технологию он охотнее меняет на технологию: золото за неё, когда
  * технологии взамен нет, стоит {@link BargainParams#goldPercent} процентов номинала. Технологию, которую из
  * знакомых ему держав знает он один ({@link #monopoly}), ИИ отдаёт только в обмен на технологию.
+ *
+ * <p>Ресурс ценится пользой получателю ({@link #resourceWorth}), технология — редкостью ({@link #techWorth}); отдающий
+ * теряет эту цену в той доле, в какой получатель ему соперник ({@link #rivalryPercent}): с общим врагом усилить
+ * партнёра выгодно, и цены покупателя и продавца сходятся.
  *
  * <p>Кому выгодно соглашение: право прохода и пакт — обоим; мир — слабейшему (по {@link MilitaryPower}),
  * сильнейший за него хочет плату; союз и эмбарго против того, с кем ИИ уже воюет, — выгода, против
@@ -72,8 +78,7 @@ public final class DealAi {
             case GOLD -> DealRules.amount(item);
             case GOLD_PER_TURN -> (long) DealRules.amount(item) * params.perTurnWorth();
             case TECH -> techWorth(world, ai, DealRules.arg(item));
-            case RESOURCE -> world.map().resourceTypes().get(DealRules.arg(item)).kind() == ResourceDef.Kind.LUXURY
-                    ? (long) world.cityCountOf(taker) * params.luxuryPerCity() : params.resourceWorth();
+            case RESOURCE -> resourceWorth(world, taker, DealRules.arg(item));
             case CITY -> cityWorth(world, ai, item);
             case WORLD_MAP, TERRITORY_MAP -> 0;
         };
@@ -167,10 +172,10 @@ public final class DealAi {
 
     /**
      * Знает ли технологию из знакомых ИИ живых держав, кроме {@code other}, только сам ИИ. Тогда он отдаёт её
-     * {@code other} лишь в обмен на технологию.
+     * {@code other} лишь в обмен на технологию. От того, с кем враг общий, монополию не берегут.
      */
     public static boolean monopoly(World world, int ai, int other, int tech) {
-        if (!world.knows(ai, tech)) {
+        if (!world.knows(ai, tech) || commonEnemyCities(world, ai, other) > 0) {
             return false;
         }
         for (int player = 0; player < world.playerCount(); player++) {
@@ -180,6 +185,80 @@ public final class DealAi {
             }
         }
         return true;
+    }
+
+    /**
+     * Цена ресурса — польза получателю. Роскошь — за каждый его город. Стратегический — чего он стоит войскам за срок
+     * сделки: щиты державы за ход × {@link DiplomacyParams#dealTurns} × на какую долю ресурс усиливает лучшего юнита
+     * ({@link #lift}), и {@link DiplomacyParams#resourceWorth} за каждую работу, которую он откроет (железная дорога).
+     * Ресурс, который получателю нечем применить, не стоит ничего.
+     */
+    static long resourceWorth(World world, int taker, int resource) {
+        DiplomacyParams params = world.rules().diplomacy();
+        if (luxury(world, resource)) {
+            return (long) world.cityCountOf(taker) * params.luxuryPerCity();
+        }
+        long works = 0;
+        for (Job job : Job.values()) {
+            JobDef def = world.rules().job(job);
+            for (int needed : world.jobResources(job)) {
+                works += needed == resource && knows(world, taker, def.requiresTech()) ? 1 : 0;
+            }
+        }
+        long lift = lift(world, taker, resource);
+        long shields = 0;
+        for (int city = 0; lift > 0 && city < world.cityCount(); city++) {
+            shields += world.cityOwner(city) == taker ? CityRules.cityShields(world, city) : 0;
+        }
+        return works * params.resourceWorth() + shields * params.dealTurns() * lift / 100;
+    }
+
+    /** Знает ли игрок технологию с этим id; {@code null} — технология не нужна. */
+    private static boolean knows(World world, int player, String tech) {
+        for (int i = 0; tech != null && i < world.techs().size(); i++) {
+            if (world.techs().get(i).id().equals(tech)) {
+                return world.knows(player, i);
+            }
+        }
+        return tech == null;
+    }
+
+    /**
+     * На сколько процентов ресурс усилит лучшего юнита игрока в той роли, где прибавка больше всего: сравниваются
+     * известные ему типы с этим ресурсом и без него ({@link UnlockPlanner#bestStrengthWithout}); ноль — войскам он пока
+     * ни к чему.
+     */
+    private static long lift(World world, int player, int resource) {
+        int[] without = UnlockPlanner.bestStrengthWithout(world, player, resource);
+        int[] with = UnlockPlanner.bestStrengthWithout(world, player, World.NONE);
+        long best = 0;
+        for (int role = 0; role < with.length; role++) {
+            best = Math.max(best, with[role] == 0 ? 0 : 100L * (with[role] - without[role]) / with[role]);
+        }
+        return best;
+    }
+
+    /**
+     * Во сколько процентов пользы {@code other} ИИ ставит свою потерю, отдавая ему технологию или ресурс: чем сильнее
+     * их общие враги против самого ИИ, тем выгоднее усилить союзника — {@code свои города / (свои + города общих
+     * врагов)}; общих врагов нет — 100.
+     */
+    static long rivalryPercent(World world, int ai, int other) {
+        long enemies = commonEnemyCities(world, ai, other);
+        long mine = world.cityCountOf(ai);
+        return enemies == 0 ? 100 : Math.max(1, 100 * mine / (mine + enemies));
+    }
+
+    /** Сколько городов у тех, с кем воюют оба. */
+    private static long commonEnemyCities(World world, int ai, int other) {
+        long cities = 0;
+        for (int enemy = 0; enemy < world.playerCount(); enemy++) {
+            if (enemy != ai && enemy != other && world.playerAlive(enemy) && world.atWar(ai, enemy)
+                    && world.atWar(other, enemy)) {
+                cities += world.cityCountOf(enemy);
+            }
+        }
+        return cities;
     }
 
     /** Получает ли ИИ этот пункт (иначе — отдаёт). */
@@ -228,10 +307,11 @@ public final class DealAi {
     private static long gain(World world, int ai, int other, long item, MilitaryPower power, long goldPercent,
                              long givePercent) {
         long value = worth(world, ai, other, item, power);
-        if (!receives(world, ai, other, item, power)) {
-            return -value * givePercent;
-        }
         Kind kind = DealRules.kind(item);
+        if (!receives(world, ai, other, item, power)) {
+            return kind == Kind.TECH || kind == Kind.RESOURCE
+                    ? -value * givePercent * rivalryPercent(world, ai, other) / 100 : -value * givePercent;
+        }
         return value * (kind == Kind.GOLD || kind == Kind.GOLD_PER_TURN ? goldPercent : 100);
     }
 
@@ -615,7 +695,8 @@ public final class DealAi {
     /**
      * Переговоры ИИ {@code ai} с другими компьютерными игроками: посольство у каждого знакомого, с кем его ещё нет
      * ({@link #openEmbassy}), мир, когда обе стороны на него согласны (сильнейший — за плату золотом), обмен
-     * технологиями ({@link #tradeTechs}) и обмен излишком роскоши — вид за вид, с доплатой, если надо, — и союзы
+     * технологиями ({@link #tradeTechs}), обмен излишком роскоши — вид за вид, с доплатой, если надо, — покупка
+     * ресурсов ({@link #buyResources}) и союзы
      * против тех, с кем ИИ воюет ({@link #seekAllies}). С людьми ({@link World#playerHuman}) ИИ сам не
      * договаривается: он приходит к ним с предложением ({@link #proposal}).
      */
@@ -637,6 +718,7 @@ public final class DealAi {
             if (!world.atWar(ai, other)) {
                 tradeTechs(world, ai, other);
                 swapLuxuries(world, ai, other);
+                buyResources(world, ai, other);
             }
         }
         seekAllies(world, ai);
@@ -696,6 +778,22 @@ public final class DealAi {
                         && agree(world, ai, other, new long[] {give, take})) {
                     break;
                 }
+            }
+        }
+    }
+
+    /**
+     * Покупка ресурсов: ИИ просит каждый вид, которого у него нет и который ему полезен, если у другого есть лишний
+     * источник; цену называет продавец ({@link #counter}).
+     */
+    private static void buyResources(World world, int ai, int other) {
+        int capital = DiplomacyRules.capital(world, ai);
+        for (int resource = 0; capital != World.NONE && resource < world.map().resourceTypes().size(); resource++) {
+            long take = DealRules.item(Kind.RESOURCE, other, resource, 0);
+            if (TradeRules.exportable(world, other, resource) >= 2 && !TradeRules.has(world, capital, resource)
+                    && resourceWorth(world, ai, resource) > 0
+                    && DealRules.canOffer(world, other, ai, take) == Offer.OK) {
+                agree(world, ai, other, new long[] {take});
             }
         }
     }

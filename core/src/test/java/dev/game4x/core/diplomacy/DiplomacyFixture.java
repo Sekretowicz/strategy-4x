@@ -46,7 +46,9 @@ public final class DiplomacyFixture {
     public static final int WORKER = 1;
     public static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(WorkRules.TAG_ROAD), List.of(), List.of()));
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(WorkRules.TAG_ROAD), List.of(), List.of()),
+            new UnitDef("swordsman", 20, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of(), 0,
+                    "iron_working", null, 0, 0, 0, 0, 0, 0, 0, List.of("iron")));
 
     public static final int WRITING = 0;
     public static final int NATIONALISM = 1;
@@ -90,6 +92,7 @@ public final class DiplomacyFixture {
     public final byte[] ground = new byte[grid.tileCount()];
     public final byte[] resources = new byte[grid.tileCount()];
     public DiplomacyParams diplomacy = DIPLOMACY;
+    public List<JobDef> jobs = List.of(new JobDef(Job.ROAD, 6, null));
     /** Туман войны; {@code null} — без тумана. */
     public VisionParams vision;
     public int players = 3;
@@ -108,7 +111,7 @@ public final class DiplomacyFixture {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
                 Rivers.none(grid)).withResources(RESOURCES, resources);
         GameRules rules = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
-                List.of(), 0, 240, 4, 50, 50, List.of(new JobDef(Job.ROAD, 6, null)), 2, 1, 20, 10, 6)
+                List.of(), 0, 240, 4, 50, 50, jobs, 2, 1, 20, 10, 6)
                 .withDiplomacy(diplomacy);
         if (vision != null) {
             rules = rules.withVision(vision);

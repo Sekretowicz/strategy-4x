@@ -4,6 +4,8 @@ import dev.game4x.core.ai.DealAi.Verdict;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BargainParams;
 import dev.game4x.core.data.DataRegistry;
+import dev.game4x.core.data.Job;
+import dev.game4x.core.data.JobDef;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
@@ -63,11 +65,52 @@ class DealAiTest {
         assertThat(DealAi.worth(world, 0, 1, gold(1, 70))).isEqualTo(70);
         assertThat(DealAi.worth(world, 0, 1, DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0)))
                 .isEqualTo(32);
-        // Роскошь — по городу получателя, стратегический ресурс — постоянная цена.
+        // Роскошь — по городу получателя; стратегический ресурс без юнита, которому он нужен, не стоит ничего.
         assertThat(DealAi.worth(world, 0, 1, DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.WINE, 0)))
                 .isEqualTo(30);
         assertThat(DealAi.worth(world, 0, 1, DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.IRON, 0)))
-                .isEqualTo(150);
+                .isEqualTo(0);
+    }
+
+    @Test
+    void strategicResourceIsWorthWhatItAddsToTheBestUnit() {
+        World world = acquainted();
+        long iron = DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.IRON, 0);
+        assertThat(DealAi.resourceWorth(world, 1, DiplomacyFixture.IRON)).isZero();
+
+        world.learn(1, DiplomacyFixture.BRONZE);
+        world.learn(1, DiplomacyFixture.IRON_WORKING);
+        long shields = dev.game4x.core.rules.CityRules.cityShields(world, 1);
+        // Нападающих без железа нет — прибавка 100%; щиты города за срок сделки в 20 ходов.
+        assertThat(DealAi.worth(world, 0, 1, iron)).isEqualTo(shields * 20);
+    }
+
+    @Test
+    void resourceForAKnownJobIsWorthTheRulePrice() {
+        fixture.jobs = List.of(new JobDef(Job.ROAD, 6, null),
+                new JobDef(Job.RAILROAD, 6, "bronze_working", List.of("iron")));
+        World world = acquainted();
+        assertThat(DealAi.resourceWorth(world, 1, DiplomacyFixture.IRON)).isZero();
+
+        world.learn(1, DiplomacyFixture.BRONZE);
+
+        assertThat(DealAi.resourceWorth(world, 1, DiplomacyFixture.IRON)).isEqualTo(150);
+    }
+
+    @Test
+    void aCommonEnemyMakesSellingCheaperAndLiftsTheMonopoly() {
+        World world = bronzeAtFirst();
+        long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+        assertThat(DealAi.rivalryPercent(world, 0, 1)).isEqualTo(100);
+        assertThat(DealAi.judge(world, 0, 1, new long[] {tech, gold(1, 900)})).isEqualTo(Verdict.NEVER);
+
+        world.setWar(0, 2, true);
+        world.setWar(1, 2, true);
+
+        // По городу у ИИ и у общего врага: половина цены, монополии нет.
+        assertThat(DealAi.rivalryPercent(world, 0, 1)).isEqualTo(50);
+        assertThat(DealAi.monopoly(world, 0, 1, DiplomacyFixture.BRONZE)).isFalse();
+        assertThat(DealAi.judge(world, 0, 1, new long[] {tech, gold(1, 27)})).isEqualTo(Verdict.ACCEPT);
     }
 
     /** Бронзу знают первый и третий: не монополия, цена — 48 колб × 1/3 не знающих = 16 золотых. */
