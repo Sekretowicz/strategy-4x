@@ -172,6 +172,20 @@ class DealAiTest {
     }
 
     @Test
+    void aScenarioAllyGetsTheFloorPrice() {
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 2, 0));
+        World world = bronzeAtFirst();
+        DiplomacyRules.lock(world, 0, 1, false);
+        AttitudeRules.offend(world, 0, 1, AttitudeParams.Grievance.BROKEN_DEAL);
+        long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+
+        assertThat(AttitudeRules.level(world, 0, 1)).isEqualTo(AttitudeRules.Level.GRACIOUS);
+        assertThat(DealAi.monopoly(world, 0, 1, DiplomacyFixture.BRONZE)).isFalse();
+        // Цена 32: нижняя граница 10% — 3,2, до целого — 4; золото по номиналу, надбавки за технологию нет.
+        assertThat(DealAi.counter(world, 0, 1, new long[] {tech})).containsExactly(tech, gold(1, 4));
+    }
+
+    @Test
     void aCommonEnemyMakesSellingCheaperAndLiftsTheMonopoly() {
         World world = bronzeAtFirst();
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);

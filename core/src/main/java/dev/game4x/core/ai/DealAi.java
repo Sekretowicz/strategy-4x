@@ -172,10 +172,11 @@ public final class DealAi {
 
     /**
      * Знает ли технологию из знакомых ИИ живых держав, кроме {@code other}, только сам ИИ. Тогда он отдаёт её
-     * {@code other} лишь в обмен на технологию. От того, с кем враг общий, монополию не берегут.
+     * {@code other} лишь в обмен на технологию. От союзника сценария и от того, с кем враг общий, монополию не берегут.
      */
     public static boolean monopoly(World world, int ai, int other, int tech) {
-        if (!world.knows(ai, tech) || commonEnemyCities(world, ai, other) > 0) {
+        if (!world.knows(ai, tech) || commonEnemyCities(world, ai, other) > 0
+                || DiplomacyRules.lockedPeace(world, ai, other)) {
             return false;
         }
         for (int player = 0; player < world.playerCount(); player++) {
@@ -241,10 +242,10 @@ public final class DealAi {
     /**
      * Во сколько процентов пользы {@code other} ИИ ставит свою потерю, отдавая ему технологию или ресурс: чем сильнее
      * их общие враги против самого ИИ, тем выгоднее усилить союзника — {@code свои города / (свои + города общих
-     * врагов)}; общих врагов нет — 100.
+     * врагов)}; общих врагов нет — 100. Союзнику сценария — тоже 100: его скидка уже предельная ({@link #givePercent}).
      */
     static long rivalryPercent(World world, int ai, int other) {
-        long enemies = commonEnemyCities(world, ai, other);
+        long enemies = DiplomacyRules.lockedPeace(world, ai, other) ? 0 : commonEnemyCities(world, ai, other);
         long mine = world.cityCountOf(ai);
         return enemies == 0 ? 100 : Math.max(1, 100 * mine / (mine + enemies));
     }
@@ -274,19 +275,26 @@ public final class DealAi {
 
     /**
      * Во сколько процентов цены ИИ {@code ai} ставит то, что отдаёт {@code other}: дороже при плохом отношении,
-     * дешевле при хорошем, не ниже 10%.
+     * дешевле при хорошем, не ниже {@link #MIN_GIVE_PERCENT}; союзнику сценария — сразу по нижней границе.
      */
     static long givePercent(World world, int ai, int other) {
+        if (DiplomacyRules.lockedPeace(world, ai, other)) {
+            return MIN_GIVE_PERCENT;
+        }
         long per = world.rules().diplomacy().bargain().attitudePercent();
-        return Math.max(10, 100 - per * AttitudeRules.score(world, ai, other) / AttitudeRules.SCALE);
+        return Math.max(MIN_GIVE_PERCENT, 100 - per * AttitudeRules.score(world, ai, other) / AttitudeRules.SCALE);
     }
+
+    /** Нижняя граница процентных модификаторов: 10% базы. */
+    private static final long MIN_GIVE_PERCENT = 10;
 
     /**
      * Во сколько процентов номинала ИИ ценит получаемое золото: дешевле ({@link BargainParams#goldPercent}), если
-     * он отдаёт технологию и не получает ни одной.
+     * он отдаёт технологию и не получает ни одной; от союзника сценария — по номиналу.
      */
     static long goldPercent(World world, int ai, int other, long[] items) {
         return gives(ai, items, Kind.TECH) && !gives(other, items, Kind.TECH)
+                && !DiplomacyRules.lockedPeace(world, ai, other)
                 ? world.rules().diplomacy().bargain().goldPercent() : 100;
     }
 

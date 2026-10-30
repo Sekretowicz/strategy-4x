@@ -64,8 +64,15 @@ public final class AttitudeRules {
         return world.grievance(kind.ordinal(), holder, offender);
     }
 
-    /** Точное отношение {@code holder} к {@code subject} в сотых очка; к себе — ноль. */
+    /**
+     * Точное отношение {@code holder} к {@code subject} в сотых очка; к себе — ноль. У союзников, чей мир задан
+     * сценарием ({@link DiplomacyRules#lockedPeace}), оно всегда наивысшее: верх шкалы, ярлык — лучший.
+     */
     public static int score(World world, int holder, int subject) {
+        if (DiplomacyRules.lockedPeace(world, holder, subject)) {
+            AttitudeParams params = world.rules().diplomacy().attitude();
+            return Math.max(params.goodwill().max(), params.levels().gracious()) * SCALE;
+        }
         int score = goodwill(world, holder, subject);
         for (Grievance kind : GRIEVANCES) {
             score -= grievance(world, holder, subject, kind);
