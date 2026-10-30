@@ -97,6 +97,79 @@ class DealAiTest {
         assertThat(DealAi.resourceWorth(world, 1, DiplomacyFixture.IRON)).isEqualTo(150);
     }
 
+    /** Вино у первого в двух источниках, столицы связаны дорогой. */
+    private World wineAtFirst() {
+        fixture.resources[fixture.at(10, 8)] = DiplomacyFixture.WINE;
+        fixture.resources[fixture.at(8, 10)] = DiplomacyFixture.WINE;
+        World world = acquainted();
+        for (int x = 10; x <= 28; x += 2) {
+            DiplomacyFixture.road(world, fixture.at(x, 8));
+        }
+        DiplomacyFixture.road(world, fixture.at(8, 10));
+        return world;
+    }
+
+    @Test
+    void aResourceIsPaidPerTurnWhileIncomeAllows() {
+        World world = wineAtFirst();
+        long wine = DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.WINE, 0);
+        assertThat(DealRules.canOffer(world, 0, 1, wine)).isEqualTo(Offer.OK);
+        long income = dev.game4x.core.rules.ResearchRules.income(world, 1);
+
+        long[] deal = DealAi.counter(world, 0, 1, new long[] {wine});
+
+        // Цена 30; за ход — сколько позволяет доход и не больше цены / 20, остальное разово.
+        long perTurn = Math.max(0, Math.min(1, income));
+        assertThat(deal).contains(wine);
+        if (perTurn > 0) {
+            assertThat(deal).contains(DealRules.item(Kind.GOLD_PER_TURN, 1, DealRules.NO_ARG, 1));
+            assertThat(deal).contains(gold(1, 10));
+        } else {
+            assertThat(deal).contains(gold(1, 30));
+        }
+    }
+
+    @Test
+    void aTechIsSoldForAResource() {
+        fixture.resources[fixture.at(30, 10)] = DiplomacyFixture.WINE;
+        fixture.resources[fixture.at(32, 8)] = DiplomacyFixture.WINE;
+        World world = bronzeAtFirstAndThird();
+        for (int x = 10; x <= 28; x += 2) {
+            DiplomacyFixture.road(world, fixture.at(x, 8));
+        }
+        DiplomacyFixture.road(world, fixture.at(30, 10));
+        DiplomacyFixture.road(world, fixture.at(32, 8));
+        long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+        long wine = DealRules.item(Kind.RESOURCE, 1, DiplomacyFixture.WINE, 0);
+
+        assertThat(DealRules.canOffer(world, 1, 0, wine)).isEqualTo(Offer.OK);
+        assertThat(DealAi.counter(world, 0, 1, new long[] {tech})).containsExactly(tech, wine);
+    }
+
+    @Test
+    void anExpiredOneSidedDealIsCancelledAndBoughtAgain() {
+        World world = wineAtFirst();
+        long wine = DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.WINE, 0);
+        assertThat(DealRules.sign(world, 0, 1, new long[] {wine, gold(1, 30)})).isEqualTo(Offer.OK);
+        world.setPlayerHuman(1, true);
+
+        DealAi.negotiate(world, 0);
+        assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
+        for (int turn = 0; turn < 20; turn++) {
+            world.advanceTurn();
+        }
+
+        // С человеком — не пересматривает.
+        DealAi.negotiate(world, 0);
+        assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
+
+        // С ИИ разовая плата отработана: поставщик отменяет сделку без срыва.
+        world.setPlayerHuman(1, false);
+        DealAi.negotiate(world, 0);
+        assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isEqualTo(World.NONE);
+        assertThat(world.brokeDeal(0, 1)).isFalse();
+    }
+
     @Test
     void aCommonEnemyMakesSellingCheaperAndLiftsTheMonopoly() {
         World world = bronzeAtFirst();
