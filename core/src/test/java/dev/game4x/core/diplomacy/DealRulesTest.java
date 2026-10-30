@@ -186,6 +186,56 @@ class DealRulesTest {
         assertThat(world.brokeDeal(0, 2)).isFalse();
     }
 
+    /** Конец хода для сделок {@code turns} раз подряд. */
+    private static void turns(World world, int turns) {
+        for (int turn = 0; turn < turns; turn++) {
+            DealRules.endTurn(world);
+            world.advanceTurn();
+        }
+    }
+
+    @Test
+    void aDealGivenEachTurnByOneSideEndsAfterItsTerm() {
+        World world = fixture.acquainted();
+        world.learn(1, DiplomacyFixture.BRONZE);
+        long[] items = {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 5),
+                DealRules.item(Kind.TECH, 1, DiplomacyFixture.BRONZE, 0)};
+        assertThat(DealRules.sign(world, 0, 1, items)).isEqualTo(Offer.OK);
+        int gold = world.playerGold(1);
+
+        turns(world, 21);
+
+        // Ровно 20 выплат, и сделки нет; никто её не срывал.
+        assertThat(world.playerGold(1)).isEqualTo(gold + 100);
+        assertThat(DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isEqualTo(World.NONE);
+        assertThat(world.brokeDeal(0, 1)).isFalse();
+    }
+
+    @Test
+    void aDealGivenEachTurnByBothSidesOutlivesItsTerm() {
+        World world = fixture.acquainted();
+        long[] items = {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 5),
+                DealRules.item(Kind.GOLD_PER_TURN, 1, DealRules.NO_ARG, 1)};
+        assertThat(DealRules.sign(world, 0, 1, items)).isEqualTo(Offer.OK);
+
+        turns(world, 25);
+
+        assertThat(DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isNotEqualTo(World.NONE);
+    }
+
+    @Test
+    void peaceOutlivesItsTribute() {
+        World world = fixture.acquainted();
+        DiplomacyRules.declareWar(world, 0, 1);
+        long[] items = {DealRules.item(Kind.PEACE, 0), DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 5)};
+        assertThat(DealRules.sign(world, 0, 1, items)).isEqualTo(Offer.OK);
+
+        turns(world, 21);
+
+        assertThat(DealRules.find(world, 0, 1, Kind.PEACE, DealRules.NO_ARG)).isEqualTo(World.NONE);
+        assertThat(world.atWar(0, 1)).isFalse();
+    }
+
     @Test
     void warEndsAllDealsOfThePair() {
         World world = fixture.acquainted();

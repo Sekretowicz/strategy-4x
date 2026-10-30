@@ -147,10 +147,11 @@ class DealAiTest {
     }
 
     @Test
-    void anExpiredOneSidedDealIsCancelledAndBoughtAgain() {
+    void aLosingDealIsCancelledAfterItsTerm() {
         World world = wineAtFirst();
         long wine = DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.WINE, 0);
-        assertThat(DealRules.sign(world, 0, 1, new long[] {wine, gold(1, 30)})).isEqualTo(Offer.OK);
+        long rent = DealRules.item(Kind.GOLD_PER_TURN, 1, DealRules.NO_ARG, 1);
+        assertThat(DealRules.sign(world, 0, 1, new long[] {wine, rent})).isEqualTo(Offer.OK);
         world.setPlayerHuman(1, true);
 
         DealAi.negotiate(world, 0);
@@ -163,7 +164,7 @@ class DealAiTest {
         DealAi.negotiate(world, 0);
         assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
 
-        // С ИИ разовая плата отработана: поставщик отменяет сделку без срыва.
+        // С ИИ: вино стоит 30, а 1 золотой за ход — 20; поставщик отменяет сделку без срыва.
         world.setPlayerHuman(1, false);
         DealAi.negotiate(world, 0);
         assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isEqualTo(World.NONE);

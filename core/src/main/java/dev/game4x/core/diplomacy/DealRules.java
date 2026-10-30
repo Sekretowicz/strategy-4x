@@ -23,8 +23,9 @@ import java.util.Arrays;
  * <p>Разовые пункты (золото, технология, контакт, рабочий) исполняются при подписании и не хранятся.
  * Длящиеся ({@link Kind#lasting()}) хранит {@link World} как действующую сделку. Первые
  * {@link DiplomacyParams#dealTurns()} ходов сделка обязательна: отменивший её раньше её срывает, и это
- * обижает партнёра ({@link AttitudeRules}, {@link World#brokeDeal}); потом её можно отменить мирно. Объявление
- * войны рвёт все сделки пары. Платежи за ход и проверки — в {@link #endTurn}.
+ * обижает партнёра ({@link AttitudeRules}, {@link World#brokeDeal}); потом её можно отменить мирно, а сделка, где
+ * каждый ход даёт только одна сторона, кончается сама ({@link #expired}). Объявление войны рвёт все сделки пары.
+ * Платежи за ход и проверки — в {@link #endTurn}.
  */
 public final class DealRules {
 
@@ -716,15 +717,16 @@ public final class DealRules {
 
     /**
      * Конец хода для сделок: по порядку номеров каждая сделка платит золото за ход. Если плательщику
-     * нечем платить, путь между столицами оборвался или отдавший ресурс потерял источник, сделка
-     * обрывается без платежа и без чьей-либо вины.
+     * нечем платить, путь между столицами оборвался, отдавший ресурс потерял источник или срок вышел у
+     * сделки, где каждый ход даёт одна сторона ({@link #expired}), сделка обрывается без платежа и без
+     * чьей-либо вины.
      */
     public static void endTurn(World world) {
         for (int deal = 0; deal < world.dealSlots(); deal++) {
             if (!world.dealExists(deal)) {
                 continue;
             }
-            if (!holds(world, deal)) {
+            if (!holds(world, deal) || expired(world, deal)) {
                 world.removeDeal(deal);
                 continue;
             }
@@ -736,6 +738,29 @@ public final class DealRules {
                 }
             }
         }
+    }
+
+    /**
+     * Отслужила ли срок сделка, где каждый ход что-то даёт только одна сторона: другая заплатила разово, и договорились
+     * они на срок поставок. Соглашения, кроме мира, дают обе стороны; мир сам по себе ходов не считает и останется
+     * и без сделки, а плата за него кончится.
+     */
+    private static boolean expired(World world, int deal) {
+        if (turnsLeft(world, deal) > 0) {
+            return false;
+        }
+        int first = world.dealFirst(deal);
+        boolean firstGives = false;
+        boolean secondGives = false;
+        for (long item : world.dealItems(deal)) {
+            Kind kind = kind(item);
+            if (kind == Kind.PEACE) {
+                continue;
+            }
+            firstGives |= kind.mutual() || giver(item) == first;
+            secondGives |= kind.mutual() || giver(item) != first;
+        }
+        return firstGives != secondGives;
     }
 
     /**
