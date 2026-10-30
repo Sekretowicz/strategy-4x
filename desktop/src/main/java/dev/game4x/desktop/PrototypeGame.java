@@ -228,6 +228,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final int MENU_ZOOM_CITY = 2;
     private static final int MENU_PRODUCTION = 3;
     private static final int MENU_TILE_INFO = 4;
+    private static final int MENU_CONTACT = 5;
     private int contextHovered = ContextMenu.NONE;
     /** Строка меню «под курсором» для проверки по кадру ({@code s4x.menuhover}) или -1. */
     private int forcedMenuHover = ContextMenu.NONE;
@@ -1885,7 +1886,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else if (leftJustDown) {
             sounds.ui(SoundPlayer.CLICK);
             diplomacy.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
+        } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            diplomacy.rightClick(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
         }
+        // Правая кнопка на экране переговоров не должна потом стать щелчком по карте.
+        rightWasDown = false;
     }
 
     /** Левый край кнопок меню: вверху слева, а при открытой панели генератора — сразу за ней. */
@@ -2764,7 +2769,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки,
             // по любой другой клетке — сведения о ней.
             int tile = grid.indexOf(hovered);
-            if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy() && hasOwnThings(tile)) {
+            if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()
+                    && (hasOwnThings(tile) || contactable(tile) != World.NONE)) {
                 openContextMenu(tile, Gdx.input.getX(), Gdx.input.getY());
             } else if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()) {
                 openTileInfo(tile, Gdx.input.getX(), Gdx.input.getY());
@@ -2988,6 +2994,37 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /**
+     * Чужой юнит на клетке, с чьим хозяином можно заговорить из меню клетки ({@link DiplomacyRules#canContact}), или
+     * {@link World#NONE}. Без экрана переговоров — никого.
+     */
+    private int contactable(int tile) {
+        if (!diplomacy.available() || world.playerCount() == 0) {
+            return World.NONE;
+        }
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (DiplomacyRules.canContact(world, activePlayer, unit)) {
+                return unit;
+            }
+        }
+        return World.NONE;
+    }
+
+    /**
+     * Строка чужого юнита в меню клетки, как в оригинале: «Contact Netherlands, Regular (3/3) Musketman (2.4.1)» —
+     * уровень, здоровье, имя, атака.защита.скорость.
+     */
+    private String contactMenuLine(int unit) {
+        var def = map.unitDef(unit);
+        boolean combat = def.attack() > 0 || def.defense() > 0;
+        String level = map.unitLevelName(unit);
+        return "Contact " + map.playerName(map.unitOwner(unit)) + ","
+                + (combat && !level.isEmpty() ? " " + level : "")
+                + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
+                + " " + Civ3UnitRenderer.displayName(def.id())
+                + " (" + def.attack() + "." + def.defense() + "." + def.moves() + ")";
+    }
+
+    /**
      * Строка юнита в меню клетки, как в оригинале: «Activate Regular (3/3) Warrior (1.1.0/1)» —
      * уровень опыта, здоровье, имя, атака.защита.потрачено хода/скорость. У небоевых уровня и здоровья
      * нет; стоящего по приказу (укрепился, часовой) строка «будит».
@@ -3034,6 +3071,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         contextMenu.separator();
         contextMenu.add("Tile Info", MENU_TILE_INFO, tile);
+        int foreign = contactable(tile);
+        if (foreign != World.NONE) {
+            contextMenu.separator();
+            contextMenu.add(contactMenuLine(foreign), MENU_CONTACT, foreign);
+        }
         contextMenu.open(x, yDown, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         contextHovered = ContextMenu.NONE;
         targeting = TARGET_NONE;
@@ -3074,6 +3116,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             case MENU_TILE_INFO -> openTileInfo(value, contextMenu.left(), contextMenu.top());
+            case MENU_CONTACT -> {
+                // Незнакомая держава знакомится сразу и появляется у внешнего советника.
+                int owner = DiplomacyRules.contact(world, activePlayer, value);
+                if (owner != World.NONE) {
+                    refresh();
+                    openDiplomacy(owner);
+                }
+            }
             case MENU_FORTIFY_ALL -> {
                 boolean shown = false;
                 for (int unit = world.firstUnitAt(value); unit != World.NONE; unit = world.nextUnit(unit)) {

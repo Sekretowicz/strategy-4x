@@ -575,12 +575,36 @@ final class DiplomacyScreen implements Disposable {
             deal.add(item);
             return;
         }
-        int most = DealRules.amount(item);
+        askGold(kind, DealRules.giver(item), DealRules.amount(item), "", -1);
+    }
+
+    /**
+     * Правый щелчок по золоту на столе: то же окно суммы, в поле — сумма на столе; новая заменяет её, пустое поле или
+     * отказ оставляют как было.
+     */
+    private void editGold(int placed) {
+        long item = deal.get(placed);
+        Kind kind = DealRules.kind(item);
         int giver = DealRules.giver(item);
+        int most = DealRules.amount(item);
+        for (long offered : offers[giver == me ? 1 : 0]) {
+            if (DealRules.kind(offered) == kind) {
+                most = DealRules.amount(offered);
+            }
+        }
+        askGold(kind, giver, most, String.valueOf(DealRules.amount(item)), placed);
+    }
+
+    /**
+     * Окно «сколько золота»: сумма до {@code most}; {@code replace} — номер пункта на столе, который она заменит, или -1
+     * — положить новый.
+     */
+    private void askGold(Kind kind, int giver, int most, String amountNow, int replace) {
         String whose = giver == me ? "We can offer" : playerName(other) + " can offer";
         Popup ask = Popup.text(whose + " up to " + most + (kind == Kind.GOLD ? " gold." : " gold per turn."))
                 .title(kind == Kind.GOLD ? "Lump Sum" : "Gold Per Turn").cancellable().width(420)
-                .row("Amount").field("", 6);
+                .row("Amount").field(amountNow, 6);
+        long before = replace >= 0 ? deal.get(replace) : 0;
         popups.show(ask, (closed, ok) -> {
             int amount = 0;
             try {
@@ -588,8 +612,16 @@ final class DiplomacyScreen implements Disposable {
             } catch (NumberFormatException notNumber) {
                 // Пустое или не число — пункт не кладётся.
             }
-            if (ok && amount > 0 && mode == TABLE) {
-                deal.add(DealRules.item(kind, giver, DealRules.NO_ARG, Math.min(most, amount)));
+            if (!ok || amount <= 0 || mode != TABLE) {
+                return;
+            }
+            long item = DealRules.item(kind, giver, DealRules.NO_ARG, Math.min(most, amount));
+            // Пока окно было открыто, стол мог смениться: заменяется только тот же пункт.
+            int at = deal.indexOf(before);
+            if (replace < 0) {
+                deal.add(item);
+            } else if (at >= 0) {
+                deal.set(at, item);
             }
         });
         popups.focus(0);
@@ -768,6 +800,19 @@ final class DiplomacyScreen implements Disposable {
             close();
         } else {
             say(SAY_BACK);
+        }
+    }
+
+    /** Правый щелчок: по золоту на столе — исправить сумму. */
+    void rightClick(int x, int yDown, int screenHeight) {
+        float fx = (x - originX) / scale;
+        float fy = HEIGHT - (screenHeight - yDown - originY) / scale;
+        int placed = dealItemAt(fx, fy);
+        if (placed >= 0) {
+            Kind kind = DealRules.kind(deal.get(placed));
+            if (kind == Kind.GOLD || kind == Kind.GOLD_PER_TURN) {
+                editGold(placed);
+            }
         }
     }
 

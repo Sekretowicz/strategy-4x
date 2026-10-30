@@ -20,6 +20,8 @@ import java.util.Set;
  * @param bombardRange   на сколько клеток бьёт обстрел; 0 при ненулевой силе — по клеткам не стреляет
  * @param rateOfFire     сколько выстрелов в одном обстреле
  * @param airDefense     сила ПВО: чем юнит стреляет по самолёту, бомбящему его клетку; 0 — не стреляет
+ * @param requiresResources id ресурсов, которые должны дойти до города по торговой сети, чтобы его строить
+ *                       (легионеру — железо, всаднику — лошади)
  */
 public record UnitDef(
         String id,
@@ -40,8 +42,18 @@ public record UnitDef(
         int bombard,
         int bombardRange,
         int rateOfFire,
-        int airDefense
+        int airDefense,
+        List<String> requiresResources
 ) {
+    /** Юнит без нужных ресурсов. */
+    public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
+                   List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,
+                   Set<String> civs, int capacity, int range, int rebase, int bombard, int bombardRange,
+                   int rateOfFire, int airDefense) {
+        this(id, cost, attack, defense, moves, hitPoints, tags, upgradesTo, modifiers, populationCost, requiresTech,
+                civs, capacity, range, rebase, bombard, bombardRange, rateOfFire, airDefense, List.of());
+    }
+
     /** Юнит без ПВО. */
     public UnitDef(String id, int cost, int attack, int defense, int moves, int hitPoints, Set<String> tags,
                    List<String> upgradesTo, List<Modifier> modifiers, int populationCost, String requiresTech,
@@ -104,6 +116,7 @@ public record UnitDef(
         civs = civs == null ? Set.of() : Set.copyOf(civs);
         upgradesTo = upgradesTo == null ? List.of() : List.copyOf(upgradesTo);
         modifiers = modifiers == null ? List.of() : List.copyOf(modifiers);
+        requiresResources = requiresResources == null ? List.of() : List.copyOf(requiresResources);
         if (hitPoints <= 0) {
             hitPoints = 3;
         }

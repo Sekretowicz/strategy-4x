@@ -25,9 +25,71 @@ import java.nio.file.Path;
  * @param levels       границы ярлыков шкалы
  * @param peaceReliefPercent какую долю обиды за войну на принявшего мир снимает мир с предложившего, когда принявший
  *                     ничего за мир не просит; чем больше просит, тем меньше доля ({@code AttitudeRules.peaceSigned})
+ * @param goodwill     расположение: что улучшает отношение (сделки, подарки, ресурсы по сделке)
  */
 public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
-                             int peaceReliefPercent) {
+                             int peaceReliefPercent, Goodwill goodwill) {
+
+    /** Без расположения: отношение складывается только из обид. */
+    public AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
+                          int peaceReliefPercent) {
+        this(war, brokenDeal, caughtSpying, razedCity, levels, peaceReliefPercent, Goodwill.NONE);
+    }
+
+    /** Виды хранимого расположения; номер — место в хранилище {@code World}. */
+    public enum Favor {
+        /** Недавний обмен: сделка, где обе стороны что-то дали. */
+        TRADE,
+        /** Подарок: сделка, где дала только одна сторона. */
+        GIFT;
+
+        public static final int COUNT = values().length;
+    }
+
+    /**
+     * Расположение — то, что улучшает отношение; по оригиналу ({@code docs/REFERENCE_CIV3_MECHANICS.md}, «Отношение ИИ к
+     * игроку»): недавний обмен +1 без накопления, ресурс по действующей сделке +5 (сколько ресурсов — не важно),
+     * подарок — очко за каждые {@code gift.gold} золотых его цены до предела. Отличие от оригинала (решение
+     * пользователя): золото в подарке весит меньше, технология — больше; подарки не копятся сверх предела, а всё
+     * расположение вместе не выше {@code max} — дарами не купить ИИ целиком.
+     *
+     * @param trade        обмен: столько очков сразу после сделки, сходят за срок; предел — не копится
+     * @param gift         подарок
+     * @param resourceDeal очков, пока получатель берёт у дарителя хотя бы один ресурс по действующей сделке
+     * @param max          предел всего расположения в очках
+     */
+    public record Goodwill(Grudge trade, Gift gift, int resourceDeal, int max) {
+
+        public static final Goodwill NONE = new Goodwill(Grudge.NONE, Gift.NONE, 0, 0);
+
+        public Goodwill {
+            trade = trade == null ? Grudge.NONE : trade;
+            gift = gift == null ? Gift.NONE : gift;
+            if (resourceDeal < 0 || max < 0) {
+                throw new IllegalArgumentException("Goodwill must not be negative: " + resourceDeal + ", " + max);
+            }
+        }
+    }
+
+    /**
+     * Подарок. Цена — мерка правил в золоте ({@code DealRules.tribute}), золото и золото за ход — в
+     * {@code goldPercent} её, технология — в {@code techPercent}.
+     *
+     * @param gold        сколько золотых взвешенной цены дают очко
+     * @param max         предел очков от подарков: лишнее сгорает
+     * @param turns       за сколько ходов предел сходит на нет (линейно)
+     */
+    public record Gift(int gold, int max, int turns, int goldPercent, int techPercent) {
+
+        public static final Gift NONE = new Gift(1, 0, 1, 0, 0);
+
+        public Gift {
+            if (gold < 1 || max < 0 || turns < 1 || goldPercent < 0 || techPercent < 0) {
+                throw new IllegalArgumentException("Bad gift numbers: gold " + gold + ", max " + max + ", turns "
+                        + turns + ", percents " + goldPercent + "/" + techPercent);
+            }
+        }
+    }
 
     /** Виды обид; номер — место в хранилище {@code World}. */
     public enum Grievance {
@@ -91,6 +153,7 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
     public AttitudeParams {
         // Обиды за разрушенный город в старых файлах чисел нет: её нет и в игре.
         razedCity = razedCity == null ? Grudge.NONE : razedCity;
+        goodwill = goodwill == null ? Goodwill.NONE : goodwill;
         if (war == null || brokenDeal == null || caughtSpying == null || levels == null) {
             throw new IllegalArgumentException("Every grievance and the levels need numbers");
         }

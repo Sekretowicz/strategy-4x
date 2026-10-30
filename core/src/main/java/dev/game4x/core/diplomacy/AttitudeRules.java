@@ -1,14 +1,19 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.data.AttitudeParams;
+import dev.game4x.core.data.AttitudeParams.Favor;
+import dev.game4x.core.data.AttitudeParams.Gift;
+import dev.game4x.core.data.AttitudeParams.Goodwill;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.data.AttitudeParams.Grudge;
 import dev.game4x.core.world.World;
 
 /**
  * Отношение одного игрока к другому — направленное: у каждого своё к каждому, одни правила для человека и ИИ.
- * Шкала прямая: выше нуля хорошее отношение, ниже плохое. Пока отношение складывается только из обид
- * ({@link Grievance}): война — у жертвы к агрессору, сорванная до срока сделка, пойманный шпион или дипломат,
+ * Шкала прямая: выше нуля хорошее отношение, ниже плохое. Отношение — расположение минус обиды. Расположение
+ * ({@link Goodwill}): недавний обмен ({@link Favor#TRADE}, не копится), подарок ({@link Favor#GIFT}: золото весит
+ * меньше, технология больше) и ресурс, который получатель берёт у другого по действующей сделке; всё вместе — не выше
+ * предела. Обиды ({@link Grievance}): война — у жертвы к агрессору, сорванная до срока сделка, пойманный шпион или дипломат,
  * разрушенный город. Обида сходит к нулю линейно за свой срок ({@code DiplomacyParams.attitude}); за разрушенный
  * город — вечная (срок ноль); обида за войну держится полной, пока война идёт, а мир снимает её часть сразу
  * ({@link #peaceSigned}). Повтор складывается с остатком до предела вида.
@@ -61,11 +66,111 @@ public final class AttitudeRules {
 
     /** Точное отношение {@code holder} к {@code subject} в сотых очка; к себе — ноль. */
     public static int score(World world, int holder, int subject) {
-        int score = 0;
+        int score = goodwill(world, holder, subject);
         for (Grievance kind : GRIEVANCES) {
             score -= grievance(world, holder, subject, kind);
         }
         return score;
+    }
+
+    /** Расположение {@code holder} к {@code subject} вида {@code kind} в сотых очка. */
+    public static int favor(World world, int holder, int subject, Favor kind) {
+        if (holder == subject || holder < 0 || subject < 0 || holder >= world.playerCount()
+                || subject >= world.playerCount()) {
+            return 0;
+        }
+        return world.favor(kind.ordinal(), holder, subject);
+    }
+
+    /** Всё расположение {@code holder} к {@code subject} в сотых очка, не выше предела {@link Goodwill#max}. */
+    public static int goodwill(World world, int holder, int subject) {
+        Goodwill goodwill = world.rules().diplomacy().attitude().goodwill();
+        if (goodwill.max() == 0) {
+            return 0;
+        }
+        int sum = favor(world, holder, subject, Favor.TRADE) + favor(world, holder, subject, Favor.GIFT);
+        if (goodwill.resourceDeal() > 0 && receivesResource(world, holder, subject)) {
+            sum += goodwill.resourceDeal() * SCALE;
+        }
+        return Math.min(goodwill.max() * SCALE, sum);
+    }
+
+    /** Берёт ли {@code holder} у {@code giver} хотя бы один ресурс по действующей сделке. */
+    private static boolean receivesResource(World world, int holder, int giver) {
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (!world.dealExists(deal) || !DealRules.party(world, deal, holder) || !DealRules.party(world, deal, giver)) {
+                continue;
+            }
+            for (long item : world.dealItems(deal)) {
+                if (DealRules.kind(item) == DealRules.Kind.RESOURCE && DealRules.giver(item) == giver) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Сделка подписана: если дали обе стороны (или в ней обоюдное соглашение), каждая получает расположение за обмен —
+     * полное, без накопления; если дала одна — другой это подарок: очко за каждые {@link Gift#gold} золотых его
+     * взвешенной цены, до предела. Мир сюда не идёт: его считает {@link #peaceSigned}.
+     */
+    static void dealSigned(World world, int first, int second, long[] items) {
+        Goodwill goodwill = world.rules().diplomacy().attitude().goodwill();
+        boolean firstGives = false;
+        boolean secondGives = false;
+        for (long item : items) {
+            DealRules.Kind kind = DealRules.kind(item);
+            if (kind == DealRules.Kind.PEACE) {
+                return;
+            }
+            firstGives |= kind.mutual() || DealRules.giver(item) == first;
+            secondGives |= kind.mutual() || DealRules.giver(item) == second;
+        }
+        if (firstGives && secondGives) {
+            traded(world, first, second, goodwill.trade());
+            traded(world, second, first, goodwill.trade());
+        } else if (firstGives || secondGives) {
+            int giver = firstGives ? first : second;
+            gifted(world, giver == first ? second : first, giver, items, goodwill.gift());
+        }
+    }
+
+    /** {@code holder} больше не расположен к {@code subject}: хранимое расположение обнуляется. */
+    static void forfeit(World world, int holder, int subject) {
+        if (holder < 0 || subject < 0 || holder >= world.playerCount() || subject >= world.playerCount()) {
+            return;
+        }
+        for (Favor kind : Favor.values()) {
+            world.setFavor(kind.ordinal(), holder, subject, 0);
+        }
+    }
+
+    private static void traded(World world, int holder, int subject, Grudge trade) {
+        if (trade.points() == 0 || holder >= world.playerCount() || subject >= world.playerCount()) {
+            return;
+        }
+        int now = world.favor(Favor.TRADE.ordinal(), holder, subject);
+        world.setFavor(Favor.TRADE.ordinal(), holder, subject,
+                Math.min(trade.max() * SCALE, now + trade.points() * SCALE));
+    }
+
+    private static void gifted(World world, int holder, int giver, long[] items, Gift gift) {
+        if (gift.max() == 0 || holder >= world.playerCount() || giver >= world.playerCount()) {
+            return;
+        }
+        long worth = 0;
+        for (long item : items) {
+            long nominal = DealRules.tribute(world, giver, holder, new long[]{item});
+            worth += switch (DealRules.kind(item)) {
+                case GOLD, GOLD_PER_TURN -> nominal * gift.goldPercent() / 100;
+                case TECH -> nominal * gift.techPercent() / 100;
+                default -> nominal;
+            };
+        }
+        long now = world.favor(Favor.GIFT.ordinal(), holder, giver);
+        world.setFavor(Favor.GIFT.ordinal(), holder, giver,
+                (int) Math.min((long) gift.max() * SCALE, now + worth * SCALE / gift.gold()));
     }
 
     /** Отношение {@code holder} к {@code subject} в целых очках (доли отбрасываются к нулю). */
@@ -96,6 +201,24 @@ public final class AttitudeRules {
     public static void endTurn(World world) {
         AttitudeParams params = world.rules().diplomacy().attitude();
         int players = world.playerCount();
+        // Расположение тает так же: обмен — за свой срок, подарок — весь предел за срок подарка.
+        Goodwill goodwill = params.goodwill();
+        int tradeStep = goodwill.trade().fades()
+                ? Math.max(1, (goodwill.trade().points() * SCALE + goodwill.trade().turns() - 1) / goodwill.trade().turns())
+                : 0;
+        int giftStep = Math.max(1, (goodwill.gift().max() * SCALE + goodwill.gift().turns() - 1) / goodwill.gift().turns());
+        for (int holder = 0; holder < players; holder++) {
+            for (int subject = 0; subject < players; subject++) {
+                int trade = world.favor(Favor.TRADE.ordinal(), holder, subject);
+                if (trade > 0) {
+                    world.setFavor(Favor.TRADE.ordinal(), holder, subject, trade - tradeStep);
+                }
+                int gift = world.favor(Favor.GIFT.ordinal(), holder, subject);
+                if (gift > 0) {
+                    world.setFavor(Favor.GIFT.ordinal(), holder, subject, gift - giftStep);
+                }
+            }
+        }
         for (Grievance kind : GRIEVANCES) {
             Grudge grudge = params.grudge(kind);
             if (!grudge.fades()) {

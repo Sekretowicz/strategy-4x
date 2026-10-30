@@ -544,6 +544,7 @@ public final class DealRules {
                 AttitudeRules.peaceSigned(world, first, second, tribute(world, first, second, items));
             }
         }
+        AttitudeRules.dealSigned(world, first, second, items);
         world.events().dealSigned(first, second, items.clone());
         return Offer.OK;
     }

@@ -9,7 +9,7 @@
 `DiplomacyRules.lock` (бит на пару, `World.relationLocked`): такой паре не объявить войну и не помириться
 (`War.LOCKED`, `Peace.LOCKED`, `Offer.LOCKED`), а при зафиксированном мире — не ударить (`Attack.ALLY`) и не занять
 город (`lockedPeace`); из `.biq` — секция GAME (`Civ3Scenario.civAlliances`, `allianceNames`). Знакомство — бит на пару
-(`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), посольство — бит на
+(`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
 направленную пару (`canEstablishEmbassy`/`establishEmbassy`, причина отказа — `Embassy`), `capital`, `knowsTag`
 (умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — только флаг.
 Числа — `GameRules.diplomacy` (`DiplomacyParams`; `NONE` — сделок и посольств нет), метки технологий —
@@ -62,7 +62,12 @@
 (`EspionageParams`). Кража планов, пропаганда, саботаж — `NOT_IMPLEMENTED`. Решение — `docs/design/open-questions.md`,
 «Дипломатия, ядро», «Шпионаж».
 `AttitudeRules` — отношение игрока к другому (направленное, одно для человека и ИИ), шкала прямая: выше нуля — хорошее.
-Пока складывается только из обид (`AttitudeParams.Grievance`: `WAR` — жертвы к агрессору, `BROKEN_DEAL`,
+Складывается из расположения минус обиды. Расположение (`AttitudeParams.Goodwill`, хранимое — `Favor`, `World.favor`):
+обмен (`TRADE`: сделка, где дали обе стороны или есть обоюдное соглашение, — очко без накопления, сходит за 20 ходов),
+подарок (`GIFT`: дала одна сторона — очко за `gift.gold` золотых мерки `DealRules.tribute`, золото в `goldPercent`,
+технология в `techPercent`; предел, сходит за `gift.turns`), ресурс по действующей сделке (`resourceDeal`, пока
+получатель его берёт); всё вместе не выше `goodwill.max`; мир сюда не идёт; объявление войны обнуляет расположение
+жертвы к напавшему (`forfeit`). Зовёт `DealRules.sign` (`AttitudeRules.dealSigned`). Обиды (`AttitudeParams.Grievance`: `WAR` — жертвы к агрессору, `BROKEN_DEAL`,
 `CAUGHT_SPYING`, `RAZED_CITY` — вечная, срок ноль): `offend` прибавляет размер вида до предела, `endTurn` (в
 `UnitRules.endTurn` после `DealRules.endTurn`) снимает долю, с которой один случай сходит за срок; обида на агрессора не
 тает, пока идёт война; мир снимает с предложившего долю `peaceReliefPercent × мерка / (мерка + дань)` обиды за войну

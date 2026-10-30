@@ -1,6 +1,7 @@
 package dev.game4x.core.rules;
 
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
@@ -200,5 +201,37 @@ class CityProductionTest {
         assertThat(snapshot.cityCanBuild(city, SETTLER)).isTrue();
         assertThat(snapshot.cityCanBuild(city, GALLEY)).isFalse();
         assertThat(snapshot.cityCanBuild(city, LEADER)).isFalse();
+    }
+
+    /**
+     * Юнит с нужным ресурсом строится, только когда ресурс дошёл до города; без ресурса прежний тип не устаревает —
+     * город строит воина, пока нет железа для легионера.
+     */
+    @Test
+    void unitNeedsItsResourceInTheCity() {
+        List<UnitDef> units = List.of(
+                new UnitDef("warrior", 10, 1, 1, 1, 3, BUILDABLE, List.of("legionary"), List.of()),
+                new UnitDef("legionary", 30, 3, 2, 1, 3, BUILDABLE, List.of(), List.of(), 0, null, null, 0, 0, 0, 0,
+                        0, 0, 0, List.of("iron")));
+        List<ResourceDef> resources = List.of(
+                new ResourceDef("iron", "Iron", ResourceDef.Kind.STRATEGIC, 0, 0, 0, 0, Set.of()));
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        byte[] placed = none.clone();
+        WorldMap bare = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()], Rivers.none(grid));
+        World without = new World(bare.withResources(resources, placed), RULES, units, 2);
+        int city = CityRules.found(without, 1, at(20, 20), "Town");
+
+        assertThat(CityRules.canBuild(without, city, 1)).isEqualTo(Build.NEEDS_RESOURCE);
+        assertThat(CityRules.canBuild(without, city, 0)).isEqualTo(Build.OK);
+        assertThat(CityRules.setProduction(without, city, 1)).isFalse();
+
+        // Железо под самим городом: город — сам себе дорога, ресурс в его сети.
+        placed[at(20, 20)] = 0;
+        World with = new World(bare.withResources(resources, placed), RULES, units, 2);
+        int other = CityRules.found(with, 1, at(20, 20), "Town");
+
+        assertThat(CityRules.canBuild(with, other, 1)).isEqualTo(Build.OK);
+        assertThat(CityRules.canBuild(with, other, 0)).isEqualTo(Build.OBSOLETE);
     }
 }

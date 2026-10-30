@@ -282,6 +282,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         String[] ids = ids(types, 4, 32, "unit_");
         String[] techIds = ids(biq.section("TECH"), 0, 32, "tech_");
         String[] civIds = ids(biq.section("RACE"), RACE_NAME, 40, "civ_", biq);
+        String[] resourceIds = ids(biq.section("GOOD"), 0, 24, "resource_");
         // Роли ИИ («AI strategy») — биты поля 136. У типа с несколькими ролями в файле по записи-копии
         // на каждую роль сверх первой: у нас тип один и ролей у него несколько, копии в список не идут.
         int[] strategies = new int[types.size()];
@@ -390,6 +391,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
             int tech = type.int32(112);
             int upgrade = type.int32(116);
+            // Три ресурса, без которых юнита не построить (поля 120..128: легионеру — железо, рыцарю — железо и
+            // лошади); -1 — не нужен.
+            List<String> needs = new ArrayList<>();
+            for (int offset = 120; offset <= 128; offset += 4) {
+                int resource = type.int32(offset);
+                if (resource >= 0 && resource < resourceIds.length && !needs.contains(resourceIds[resource])) {
+                    needs.add(resourceIds[resource]);
+                }
+            }
             upgrade = upgrade >= 0 && upgrade < ids.length ? original(types, upgrade) : -1;
             result.add(new UnitDef(ids[i], type.int32(80), type.int32(92), type.int32(84),
                     type.int32(108), REGULAR_HIT_POINTS + Math.max(0, type.int32(160)), tags,
@@ -406,7 +416,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     // Обстрел: сила (поле 68), дальность (72), выстрелов за обстрел (104). У крылатой ракеты
                     // 16 / 4 / 3, у артиллерии 12 / 2 / 2, у линкора 8 / 2 / 2.
                     Math.max(0, type.int32(68)), Math.max(0, type.int32(72)), Math.max(0, type.int32(104)),
-                    airDefense(type)));
+                    airDefense(type), needs));
         }
         return result;
     }

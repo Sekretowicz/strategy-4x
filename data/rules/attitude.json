@@ -4,5 +4,11 @@
   "caughtSpying": { "points": 4, "turns": 20, "max": 12 },
   "razedCity":    { "points": 6, "turns": 0,  "max": 24 },
   "levels": { "gracious": 11, "polite": 1, "annoyed": -1, "furious": -11 },
-  "peaceReliefPercent": 75
+  "peaceReliefPercent": 75,
+  "goodwill": {
+    "trade": { "points": 1, "turns": 20, "max": 1 },
+    "gift":  { "gold": 10, "max": 10, "turns": 30, "goldPercent": 50, "techPercent": 150 },
+    "resourceDeal": 5,
+    "max": 12
+  }
 }

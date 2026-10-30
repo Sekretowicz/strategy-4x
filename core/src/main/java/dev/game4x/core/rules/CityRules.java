@@ -63,7 +63,9 @@ public final class CityRules {
         /** Юнит другой цивилизации. */
         OTHER_CIV,
         /** Юнит устарел: город уже может строить то, во что он улучшается. */
-        OBSOLETE
+        OBSOLETE,
+        /** До города не дошёл по торговой сети ресурс, нужный юниту ({@link UnitDef#requiresResources}). */
+        NEEDS_RESOURCE
     }
 
     /** Почему производство города нельзя ускорить; {@link #OK} — можно. */
@@ -822,7 +824,8 @@ public final class CityRules {
 
     /**
      * Может ли город строить юнита такого типа. Как в Civ3, устаревшего строить нельзя: если городу
-     * доступен тип, в который этот улучшается (или следующий по цепочке), остаётся только новый.
+     * доступен тип, в который этот улучшается (или следующий по цепочке), остаётся только новый. Нужные ресурсы
+     * должны дойти до города по торговой сети ({@link TradeRules#has}).
      */
     public static Build canBuild(World world, int city, int unitType) {
         Build verdict = canBuildIgnoringUpgrades(world, city, unitType);
@@ -873,6 +876,13 @@ public final class CityRules {
         }
         if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cityTile(city))) {
             return Build.NEEDS_COAST;
+        }
+        // Как в Civ3: нужен каждый ресурс, и дойти он должен до самого города. Без него тип не строится, а
+        // устаревание не наступает — город строит прежний (копейщика, пока нет железа для пикинёра).
+        for (int resource : world.unitTypeResources(unitType)) {
+            if (!TradeRules.has(world, city, resource)) {
+                return Build.NEEDS_RESOURCE;
+            }
         }
         return Build.OK;
     }
@@ -1035,6 +1045,11 @@ public final class CityRules {
             return;
         }
         int build = world.cityBuild(city);
+        if (build != World.NONE && canBuildIgnoringUpgrades(world, city, build) == Build.NEEDS_RESOURCE) {
+            // Ресурс пропал, пока юнит строился: как в Civ3, город берётся за то, что ему доступно; щиты остаются.
+            build = defaultProduction(world, city);
+            world.setCityBuild(city, build);
+        }
         if (build == World.NONE) {
             return;
         }

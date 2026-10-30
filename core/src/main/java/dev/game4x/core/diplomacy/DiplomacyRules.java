@@ -130,6 +130,33 @@ public final class DiplomacyRules {
         meet(world, player, stackOwner(world, tile));
     }
 
+    /**
+     * Можно ли заговорить с хозяином чужого юнита, как из меню клетки оригинала («Contact Netherlands, ...»): юнит
+     * виден игроку, хозяин — не он и не варвары. Знакомство для этого не нужно — его даёт {@link #contact}.
+     */
+    public static boolean canContact(World world, int player, int unit) {
+        if (!world.unitExists(unit) || player < 0 || player >= world.playerCount()) {
+            return false;
+        }
+        int owner = world.unitOwner(unit);
+        return owner != player && owner >= 0 && owner < world.playerCount()
+                && world.visible(player, world.unitTile(unit));
+    }
+
+    /**
+     * Игрок окликает хозяина видимого юнита: незнакомые знакомятся сразу, не дожидаясь конца хода.
+     *
+     * @return хозяин юнита или {@link World#NONE}, если окликнуть нельзя ({@link #canContact})
+     */
+    public static int contact(World world, int player, int unit) {
+        if (!canContact(world, player, unit)) {
+            return World.NONE;
+        }
+        int owner = world.unitOwner(unit);
+        meet(world, player, owner);
+        return owner;
+    }
+
     private static void meet(World world, int player, int other) {
         if (other != World.NONE && other != player && other < world.playerCount()
                 && !world.hasContact(player, other)) {
@@ -274,6 +301,8 @@ public final class DiplomacyRules {
             world.setWar(player, target, true);
             WarRules.begin(world, player, target);
             AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.WAR);
+            // Напавший теряет расположение жертвы, накопленное сделками и подарками.
+            AttitudeRules.forfeit(world, target, player);
             DealRules.endAll(world, player, target, player);
             // Пакт о взаимной защите: партнёры жертвы объявляют войну напавшему. Дальше по цепочке
             // их объявления не идут, и вины за порванные этим сделки ни на ком нет.

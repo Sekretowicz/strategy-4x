@@ -117,4 +117,20 @@ class DiplomacyRulesTest {
         assertThatThrownBy(() -> new DiplomacyParams(20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 75))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    /** Меню клетки «Contact ...»: хозяин видимого чужого юнита знакомится сразу; варвары и свои — нет. */
+    @Test
+    void contactThroughAForeignUnitMeetsAtOnce() {
+        World world = fixture.world();
+        int stranger = world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(20, 20));
+        int own = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 10));
+        int barbarian = world.addUnit(DiplomacyFixture.WARRIOR, world.barbarianPlayer(), fixture.at(30, 30));
+        assertThat(world.hasContact(0, 1)).isFalse();
+
+        assertThat(DiplomacyRules.contact(world, 0, own)).isEqualTo(World.NONE);
+        assertThat(DiplomacyRules.contact(world, 0, barbarian)).isEqualTo(World.NONE);
+        assertThat(DiplomacyRules.contact(world, 0, stranger)).isEqualTo(1);
+        assertThat(world.hasContact(0, 1)).isTrue();
+        assertThat(world.hasContact(0, 2)).isFalse();
+    }
 }

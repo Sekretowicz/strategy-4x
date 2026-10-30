@@ -58,6 +58,16 @@ class BiqRulesTest {
         assertThat(biq.unit("Settler").populationCost()).isEqualTo(2);
     }
 
+    /** Ресурсы, без которых юнита не построить: как в оригинале. */
+    @Test
+    void unitsNeedTheOriginalResources() {
+        assertThat(biq.unit("Warrior").requiresResources()).isEmpty();
+        assertThat(biq.unit("Spearman").requiresResources()).isEmpty();
+        assertThat(biq.unit("Swordsman").requiresResources()).containsExactly("iron");
+        assertThat(biq.unit("Horseman").requiresResources()).containsExactly("horses");
+        assertThat(biq.unit("Knight").requiresResources()).containsExactlyInAnyOrder("iron", "horses");
+    }
+
     private void check(String name, int attack, int defense, int moves, int cost) {
         UnitDef unit = biq.unit(name);
         assertThat(new int[] {unit.attack(), unit.defense(), unit.moves(), unit.cost()}).as(name)

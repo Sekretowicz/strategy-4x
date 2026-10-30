@@ -83,6 +83,8 @@ public final class World {
     private final short[] playerCitiesFounded;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
     private final transient short[] unitTypeTech;
+    /** Ресурсы, нужные типу юнита: номера в списке ресурсов карты. */
+    private final transient int[][] unitTypeResources;
     /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes} или {@link #NONE}; по номеру типа. */
     private final transient short[] unitTypeUpgrade;
 
@@ -183,6 +185,8 @@ public final class World {
      * {@link AttitudeParams.Grievance}. Хранилище для {@code AttitudeRules}.
      */
     private final int[] grievances;
+    /** Расположение по видам ({@link AttitudeParams.Favor}) на направленную пару, в сотых очка. */
+    private final int[] favors;
     /**
      * Счёт идущей (или последней) войны пары: {@code [игрок * owners + другой]}. Ход начала — один на пару; прочее —
      * от лица первого: клеток в его границах на начало войны, сухопутных юнитов второго, им убитых, городов второго,
@@ -426,8 +430,10 @@ public final class World {
         this.barbarianAdvancedType = (short) unitTypeIndex(unitTypes, rules.barbarians().advancedUnit());
         this.unitTypeTech = new short[unitTypes.size()];
         this.unitTypeUpgrade = new short[unitTypes.size()];
+        this.unitTypeResources = new int[unitTypes.size()][];
         for (int type = 0; type < unitTypes.size(); type++) {
             unitTypeTech[type] = (short) techIndex(unitTypes.get(type).requiresTech());
+            unitTypeResources[type] = resourceIndexes(map, unitTypes.get(type).requiresResources());
             unitTypeUpgrade[type] = (short) NONE;
             List<String> upgrades = unitTypes.get(type).upgradesTo();
             for (int other = 0; !upgrades.isEmpty() && other < unitTypes.size(); other++) {
@@ -482,6 +488,7 @@ public final class World {
         this.spies = Bits.create(owners * owners);
         this.spyBars = Bits.create(owners * owners);
         this.grievances = new int[AttitudeParams.Grievance.COUNT * owners * owners];
+        this.favors = new int[AttitudeParams.Favor.COUNT * owners * owners];
         this.warSince = new int[owners * owners];
         this.warTilesAtStart = new int[owners * owners];
         this.warKills = new int[owners * owners];
@@ -588,17 +595,7 @@ public final class World {
             buildingTech[building] = (short) techIndex(def.requiresTech());
             buildingObsolete[building] = (short) techIndex(def.obsoleteTech());
             buildingRequires[building] = (short) buildingIndex(def.requiresBuilding());
-            int[] resources = new int[def.requiresResources().size()];
-            int found = 0;
-            for (String id : def.requiresResources()) {
-                for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
-                    if (map.resourceTypes().get(resource).id().equals(id)) {
-                        resources[found++] = resource;
-                        break;
-                    }
-                }
-            }
-            buildingResources[building] = Arrays.copyOf(resources, found);
+            buildingResources[building] = resourceIndexes(map, def.requiresResources());
             Set<String> costNames = new HashSet<>(def.tags()); // order-free: only matched against
             costNames.add(def.id());
             for (int player = 0; player < owners; player++) {
@@ -1148,6 +1145,26 @@ public final class World {
         return unitTypeTech[unitType];
     }
 
+    /** Ресурсы, без которых тип юнита не построить: номера в списке ресурсов карты; не менять. */
+    public int[] unitTypeResources(int unitType) {
+        return unitTypeResources[unitType];
+    }
+
+    /** Номера ресурсов карты по их id; id, которых на карте нет, пропускаются. */
+    private static int[] resourceIndexes(WorldMap map, List<String> ids) {
+        int[] resources = new int[ids.size()];
+        int found = 0;
+        for (String id : ids) {
+            for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+                if (map.resourceTypes().get(resource).id().equals(id)) {
+                    resources[found++] = resource;
+                    break;
+                }
+            }
+        }
+        return Arrays.copyOf(resources, found);
+    }
+
     /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes()} или {@link #NONE}. */
     public int unitTypeUpgrade(int unitType) {
         return unitTypeUpgrade[unitType];
@@ -1340,6 +1357,15 @@ public final class World {
 
     public void setGrievance(int kind, int holder, int offender, int hundredths) {
         grievances[(kind * (playerCount + 1) + holder) * (playerCount + 1) + offender] = Math.max(0, hundredths);
+    }
+
+    /** Расположение {@code holder} к {@code subject} вида {@code kind} ({@link AttitudeParams.Favor}) в сотых очка. */
+    public int favor(int kind, int holder, int subject) {
+        return favors[(kind * (playerCount + 1) + holder) * (playerCount + 1) + subject];
+    }
+
+    public void setFavor(int kind, int holder, int subject, int hundredths) {
+        favors[(kind * (playerCount + 1) + holder) * (playerCount + 1) + subject] = Math.max(0, hundredths);
     }
 
     /** Ход, когда началась война пары (идущая или последняя); ноль — не воевали. */
@@ -2611,6 +2637,7 @@ public final class World {
                 hash = mix(hash, spies);
                 hash = mix(hash, spyBars);
                 hash = mix(hash, grievances);
+                hash = mix(hash, favors);
                 hash = mix(hash, warSince);
                 hash = mix(hash, warTilesAtStart);
                 hash = mix(hash, warKills);
