@@ -83,7 +83,7 @@ class DealRulesTest {
                 .isEqualTo(Offer.UNSUPPORTED);
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.TERRITORY_MAP, 0)))
                 .isEqualTo(Offer.UNSUPPORTED);
-        // Столицу не отдают, чужой город — тем более.
+        // Столицу не отдают, чужой город — тем более; прочий город — только при мире (см. WarRulesTest).
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.CITY, 0, 0, 0)))
                 .isEqualTo(Offer.CAPITAL);
         assertThat(DealRules.canOffer(world, 0, 1, DealRules.item(Kind.CITY, 0, 1, 0)))
@@ -234,6 +234,19 @@ class DealRulesTest {
 
         assertThat(DealRules.find(world, 0, 1, Kind.PEACE, DealRules.NO_ARG)).isEqualTo(World.NONE);
         assertThat(world.atWar(0, 1)).isFalse();
+    }
+
+    @Test
+    void citiesAreTradedOnlyInAPeaceTreaty() {
+        World world = fixture.acquainted();
+        int city = CityRules.place(world, 0, fixture.at(12, 8), 1, "Town", false);
+        long item = DealRules.item(Kind.CITY, 0, city, 0);
+
+        assertThat(DealRules.canOffer(world, 0, 1, item)).isEqualTo(Offer.NOT_AT_WAR);
+
+        DiplomacyRules.declareWar(world, 0, 1);
+        assertThat(DealRules.canOffer(world, 0, 1, item)).isEqualTo(Offer.OK);
+        assertThat(DealRules.canSign(world, 0, 1, new long[] {item})).isEqualTo(Offer.AT_WAR);
     }
 
     @Test

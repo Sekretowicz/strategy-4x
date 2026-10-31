@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -160,12 +161,7 @@ class DealAiTest {
             world.advanceTurn();
         }
 
-        // С человеком — не пересматривает.
-        DealAi.negotiate(world, 0);
-        assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
-
-        // С ИИ: вино стоит 30, а 1 золотой за ход — 20; поставщик отменяет сделку без срыва.
-        world.setPlayerHuman(1, false);
+        // И с человеком так же: вино стоит 30, а 1 золотой за ход — 20; поставщик отменяет сделку без срыва.
         DealAi.negotiate(world, 0);
         assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isEqualTo(World.NONE);
         assertThat(world.brokeDeal(0, 1)).isFalse();
@@ -451,20 +447,61 @@ class DealAiTest {
 
     @Test
     void aiComesToHumanWithASwap() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 1));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 100));
         World world = bronzeAtFirst();
         world.setPlayerHuman(1, true);
         long bronze = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
         long map = DealRules.item(Kind.TECH, 1, DiplomacyFixture.MAP_MAKING, 0);
 
-        // У человека нет ничего, что нужно ИИ, — не приходит.
-        assertThat(DealAi.proposal(world, 0, 1)).isEmpty();
+        // У человека нет ничего, что нужно ИИ, а монополию за золото ИИ не продаёт, — не приходит.
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).isEmpty();
 
         world.learn(1, DiplomacyFixture.MAP_MAKING);
-        assertThat(DealAi.proposal(world, 0, 1)).containsExactly(map, bronze);
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).containsExactly(map, bronze);
         // Сам с человеком ИИ не меняется.
         DealAi.negotiate(world, 0);
         assertThat(world.knows(0, DiplomacyFixture.MAP_MAKING)).isFalse();
+    }
+
+    @Test
+    void aiSellsAHumanWhatHeNeedsAndTheDiceDecideWhen() {
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0));
+        World world = bronzeAtFirstAndThird();
+        world.setPlayerHuman(1, true);
+        long bronze = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).isEmpty();
+        assertThat(DealAi.offerTo(world, 0, 1)).containsExactly(bronze, gold(1, 16));
+    }
+
+    @Test
+    void theDiceDecideWhetherAisTrade() {
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0));
+        World world = bronzeAtFirstAndThird();
+
+        DealAi.negotiate(world, 1, new SplittableRandom(1));
+        assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isFalse();
+
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 100));
+        World sure = bronzeAtFirstAndThird();
+        DealAi.negotiate(sure, 1, new SplittableRandom(1));
+        assertThat(sure.knows(1, DiplomacyFixture.BRONZE)).isTrue();
+    }
+
+    @Test
+    void anyGoodsCanBeSwapped() {
+        fixture.resources[fixture.at(10, 8)] = DiplomacyFixture.WINE;
+        fixture.resources[fixture.at(8, 10)] = DiplomacyFixture.WINE;
+        World world = linkedWorld();
+        DiplomacyFixture.road(world, fixture.at(8, 10));
+        world.learn(1, DiplomacyFixture.MAP_MAKING);
+        world.learn(2, DiplomacyFixture.MAP_MAKING);
+
+        // Роскошь за технологию: картографию просит первый, платит вином, золото не тронуто.
+        DealAi.negotiate(world, 0);
+
+        assertThat(world.knows(0, DiplomacyFixture.MAP_MAKING)).isTrue();
+        assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isNotEqualTo(World.NONE);
     }
 
     @Test

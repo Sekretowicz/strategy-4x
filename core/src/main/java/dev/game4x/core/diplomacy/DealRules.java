@@ -204,7 +204,7 @@ public final class DealRules {
             case EMBARGO -> canOfferEmbargo(world, giver, taker, arg);
             case RESOURCE -> canOfferResource(world, giver, taker, arg);
             case WORLD_MAP, TERRITORY_MAP -> Offer.UNSUPPORTED;
-            case CITY -> canOfferCity(world, giver, arg);
+            case CITY -> canOfferCity(world, giver, arg, war);
             case CONTACT -> canOfferContact(world, giver, taker, arg);
             case GOLD, GOLD_PER_TURN -> amount(item) <= 0 ? Offer.BAD_ITEM
                     : world.playerGold(giver) < amount(item) ? Offer.NO_GOLD : Offer.OK;
@@ -254,15 +254,15 @@ public final class DealRules {
         return DiplomacyRules.embassyBetween(world, giver, taker) ? Offer.OK : Offer.NO_EMBASSY;
     }
 
-    /** Город — свой и не столица. */
-    private static Offer canOfferCity(World world, int giver, int city) {
+    /** Город — свой, не столица и только при мирном договоре: в мирное время городами не торгуют. */
+    private static Offer canOfferCity(World world, int giver, int city, boolean war) {
         if (city < 0 || city >= world.cityCount()) {
             return Offer.BAD_ITEM;
         }
         if (world.cityOwner(city) != giver) {
             return Offer.NOT_OWNED;
         }
-        return world.isCapital(city) ? Offer.CAPITAL : Offer.OK;
+        return world.isCapital(city) ? Offer.CAPITAL : war ? Offer.OK : Offer.NOT_AT_WAR;
     }
 
     private static Offer canOfferResource(World world, int giver, int taker, int resource) {

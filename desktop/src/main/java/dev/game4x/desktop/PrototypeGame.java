@@ -4898,7 +4898,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         for (int player = 0; player < world.playerCount(); player++) {
-            long[] deal = dev.game4x.core.ai.DealAi.proposal(world, player, activePlayer);
+            long[] deal = dev.game4x.core.ai.DealAi.proposal(world, player, activePlayer, combatRandom);
             if (deal.length > 0) {
                 advisors.close();
                 openCity = World.NONE;

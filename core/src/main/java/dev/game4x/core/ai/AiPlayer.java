@@ -76,7 +76,7 @@ public final class AiPlayer {
                                 Reach reach, RandomGenerator random, MilitaryTrace trace, ResearchPlanner research,
                                 WarDecision.Weights war) {
         // Сначала переговоры: заключённый мир меняет и военные планы.
-        DealAi.negotiate(world, player);
+        DealAi.negotiate(world, player, random);
         research(world, player, research);
         // Новую войну — только с тем, на кого в этот ход выпал кубик войны.
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player,

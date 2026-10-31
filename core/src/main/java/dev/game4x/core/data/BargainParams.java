@@ -15,15 +15,16 @@ import java.nio.file.Path;
  * Числа ИИ на столе торга ({@code core.ai.DealAi}), сверх цен пунктов из {@link DiplomacyParams}. Стандартные —
  * {@code data/rules/bargain.json}: доля золота — по разнице цен покупки и продажи технологии в опытах Spoonwood
  * (Alphabet: ИИ продаёт за 1163, покупает за 710–752, {@code docs/REFERENCE_CIV3_MECHANICS.md}, «Отношение и цена на
- * столе торга»); вес отношения и частота предложений — наши, до плейтеста.
+ * столе торга»); вес отношения и шанс торга — наши, до плейтеста.
  *
  * @param goldPercent     во сколько процентов номинала ИИ ценит золото, получаемое за свою технологию: технологию
  *                        он охотнее меняет на технологию; 100 — золото и технологии равноценны
  * @param attitudePercent на сколько процентов дороже ИИ ценит то, что отдаёт, за каждое очко плохого отношения к
  *                        собеседнику (и дешевле — за очко хорошего)
- * @param proposalTurns   раз в сколько ходов ИИ сам приходит к человеку с предложением; ноль — не приходит
+ * @param dealPercent     шанс за ход, что ИИ ищет сделку с державой, с которой мир, — и с ИИ, и с человеком (тогда он
+ *                        приходит с предложением); общий враг его поднимает; ноль — не ищет
  */
-public record BargainParams(int goldPercent, int attitudePercent, int proposalTurns) {
+public record BargainParams(int goldPercent, int attitudePercent, int dealPercent) {
 
     /** Торга сверх цен пунктов нет: золото равно технологиям, отношение на цену не влияет, предложений нет. */
     public static final BargainParams NONE = new BargainParams(100, 0, 0);
@@ -37,9 +38,9 @@ public record BargainParams(int goldPercent, int attitudePercent, int proposalTu
             .build();
 
     public BargainParams {
-        if (goldPercent < 1 || goldPercent > 100 || attitudePercent < 0 || proposalTurns < 0) {
+        if (goldPercent < 1 || goldPercent > 100 || attitudePercent < 0 || dealPercent < 0) {
             throw new IllegalArgumentException("Bargain numbers must be 1 <= goldPercent <= 100, others not negative: "
-                    + goldPercent + ", " + attitudePercent + ", " + proposalTurns);
+                    + goldPercent + ", " + attitudePercent + ", " + dealPercent);
         }
     }
 
