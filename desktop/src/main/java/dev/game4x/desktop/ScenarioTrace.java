@@ -92,7 +92,11 @@ public final class ScenarioTrace {
     private static final int BUILT_TRANSPORT = 26;
     /** Юнито-ходы простоя групп с приказом идти (сверх {@link #STUCK_TURNS}). */
     private static final int STUCK = 27;
-    private static final int COUNTERS = 28;
+    private static final int BUILT_AIR = 28;
+    /** Самолёты, построенные в городах у воды, и боевые корабли. */
+    private static final int BUILT_AIR_COAST = 29;
+    private static final int BUILT_WARSHIP = 30;
+    private static final int COUNTERS = 31;
 
     /**
      * Чем кончилась партия — для серии ({@link ScenarioBench}).
@@ -137,6 +141,8 @@ public final class ScenarioTrace {
     private final int[][] counters;
     private final Map<String, Integer> anomalies = new TreeMap<>();
     private final Map<String, Integer> built = new TreeMap<>();
+    /** Сколько самолётов построил каждый город: «держава город (у воды или нет)». */
+    private final Map<String, Integer> planeCities = new TreeMap<>();
     private final List<Occupation> occupations = new ArrayList<>();
     private final Map<String, int[]> stuckGroups = new TreeMap<>();
     private int flips;
@@ -385,9 +391,13 @@ public final class ScenarioTrace {
         }
         String[] names = {"land_planned", "land_launched", "sea_planned", "sea_launched", "landed", "abandoned",
                 "assaults_won", "assaults_lost", "sea_hunts_won", "sea_hunts_lost", "sorties", "land_built", "land_lost",
-                "ships_built", "ships_lost", "transports_built", "civil_built", "stuck_unit_turns"};
+                "ships_built", "warships_built", "ships_lost", "transports_built", "planes_built", "planes_built_coast",
+                "planes_lost", "bombards", "bombard_hits",
+                "civil_built", "stuck_unit_turns"};
         int[] index = {PLANNED_LAND, LAUNCHED_LAND, PLANNED_SEA, LAUNCHED_SEA, LANDED, ABANDONED, WON, LOST, HUNT_WON,
-                HUNT_LOST, SORTIES, BUILT_LAND, LOST_LAND, BUILT_SEA, LOST_SEA, BUILT_TRANSPORT, BUILT_CIVIL, STUCK};
+                HUNT_LOST, SORTIES, BUILT_LAND, LOST_LAND, BUILT_SEA, BUILT_WARSHIP, LOST_SEA, BUILT_TRANSPORT, BUILT_AIR, BUILT_AIR_COAST,
+                PLANES_LOST, BOMBARDS,
+                BOMBARD_HITS, BUILT_CIVIL, STUCK};
         for (int i = 0; i < names.length; i++) {
             int[] values = metric(metrics, names[i]);
             for (int player = 0; player < players; player++) {
@@ -696,11 +706,32 @@ public final class ScenarioTrace {
                 UnitDef def = world.unitDef(unit);
                 int owner = world.unitOwner(unit);
                 counters[owner][!military(def) ? BUILT_CIVIL : def.tags().contains(UnitRules.TAG_SEA) ? BUILT_SEA
-                        : BUILT_LAND]++;
+                        : def.tags().contains(UnitRules.TAG_AIR) ? BUILT_AIR : BUILT_LAND]++;
                 counters[owner][BUILT_TRANSPORT] += TransportRules.isTransport(def) ? 1 : 0;
+                counters[owner][BUILT_WARSHIP] += def.tags().contains(UnitRules.TAG_SEA) && military(def)
+                        && !TransportRules.isTransport(def) ? 1 : 0;
                 built.merge(civ(owner) + " " + def.id(), 1, Integer::sum);
+                if (def.tags().contains(UnitRules.TAG_AIR) && military(def)) {
+                    boolean coast = coastal(world.unitTile(unit));
+                    counters[owner][BUILT_AIR_COAST] += coast ? 1 : 0;
+                    int city = world.cityAt(world.unitTile(unit));
+                    planeCities.merge(civ(owner) + " " + (city == World.NONE ? "?" : world.cityName(city))
+                            + (coast ? " (coast)" : " (inland)"), 1, Integer::sum);
+                }
             }
         }
+    }
+
+    /** Есть ли вода рядом с клеткой. */
+    private boolean coastal(int tile) {
+        int[] neighbors = grid.neighborTable();
+        for (int d = 0; d < grid.directions(); d++) {
+            int next = neighbors[tile * grid.directions() + d];
+            if (next != GridTopology.NO_TILE && world.map().isWater(next)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- Захваченные города
@@ -1040,6 +1071,7 @@ public final class ScenarioTrace {
 
     private void production() {
         out.printf("%n--- units built: %s%n", built);
+        out.printf("--- planes built by city: %s%n", planeCities);
         Map<String, Integer> now = new TreeMap<>();
         for (int city = 0; city < world.cityCount(); city++) {
             now.merge(building(city), 1, Integer::sum);

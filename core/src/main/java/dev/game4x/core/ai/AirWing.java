@@ -1,0 +1,199 @@
+package dev.game4x.core.ai;
+
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.rules.TransportRules;
+import dev.game4x.core.world.World;
+
+/**
+ * Перелёты авиации ИИ. Самолёты с ходом после вылетов идут туда, где они нужнее. Бомбардировщики — на свою базу с
+ * гарнизоном, откуда достают больше целей, умноженных на бомбардировщиков, что уже там стоят: так авиация сама собирается
+ * большими стаками у фронта. Без целей в радиусе — на авианосец с местом или на базу ближе к врагу. Дежурные
+ * истребители — в город, где чужая угроза ({@link MilitaryPower#airThreat}) на прикрытие больше всего.
+ */
+final class AirWing {
+
+    private AirWing() {
+    }
+
+    /** Клетки чужих городов и кораблей тех, с кем игрок воюет. */
+    private static int[] targets(World world, int player) {
+        int[] tiles = new int[world.cityCount() + world.unitSlots()];
+        int count = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner != player && owner < world.playerCount() && DiplomacyRules.atWar(world, player, owner)) {
+                tiles[count++] = world.cityTile(city);
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitSea(unit) && world.unitOwner(unit) != player
+                    && world.unitOwner(unit) < world.playerCount()
+                    && DiplomacyRules.atWar(world, player, world.unitOwner(unit))) {
+                tiles[count++] = world.unitTile(unit);
+            }
+        }
+        return java.util.Arrays.copyOf(tiles, count);
+    }
+
+    /** Свой город с сухопутным бойцом: только там самолёты не пропадут вместе с базой. */
+    private static boolean held(World world, int player, int city) {
+        if (world.cityOwner(city) != player) {
+            return false;
+        }
+        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (UnitRole.garrison(world.unitDef(unit))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int inRange(GridTopology grid, int[] targets, int tile, int range) {
+        int count = 0;
+        for (int target : targets) {
+            count += grid.distance(tile, target) <= range ? 1 : 0;
+        }
+        return count;
+    }
+
+    private static int nearest(GridTopology grid, int[] targets, int tile) {
+        int best = Integer.MAX_VALUE;
+        for (int target : targets) {
+            best = Math.min(best, grid.distance(tile, target));
+        }
+        return best;
+    }
+
+    /** Чистый бомбардировщик игрока на земле с ходом: истребители сторожат, с палубы не снимаем. */
+    private static boolean idleBomber(World world, int player, int unit) {
+        return world.unitExists(unit) && world.unitOwner(unit) == player && world.unitAir(unit)
+                && AirRules.bomber(world.unitDef(unit)) && !AirRules.fighter(world.unitDef(unit))
+                && world.unitMoves(unit) > 0 && world.unitCarrier(unit) == World.NONE;
+    }
+
+    /** Сколько бомбардировщиков игрока на клетке. */
+    private static int stack(World world, int player, int tile) {
+        int count = 0;
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            count += world.unitOwner(unit) == player && world.unitAir(unit) && AirRules.bomber(world.unitDef(unit))
+                    && !AirRules.fighter(world.unitDef(unit)) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /** Авианосец игрока с местом в перелёте от самолёта или рядом с ним. */
+    private static int deck(World world, int player, int plane) {
+        GridTopology grid = world.map().grid();
+        int best = World.NONE;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) != player
+                    || !TransportRules.isCarrier(world.unitDef(unit)) || TransportRules.hangarSpace(world, unit) == 0) {
+                continue;
+            }
+            int distance = grid.distance(world.unitTile(plane), world.unitTile(unit));
+            if (distance <= world.unitDef(plane).rebase() && distance < bestDistance) {
+                bestDistance = distance;
+                best = unit;
+            }
+        }
+        return best;
+    }
+
+    /** Самолёт садится на авианосец: в том же порту — посадкой, иначе перелётом. */
+    private static boolean land(World world, int plane, int carrier) {
+        return world.unitTile(plane) == world.unitTile(carrier)
+                ? TransportRules.board(world, plane, carrier) == TransportRules.Board.OK
+                : AirRules.rebase(world, plane, world.unitTile(carrier)) == AirRules.Rebase.OK;
+    }
+
+    /** Самолёты игрока с ходом перелетают. Зовётся после вылетов, когда ясно, кому нечего делать. */
+    static void rebase(World world, int player, boolean threatened) {
+        int[] targets = targets(world, player);
+        if (targets.length == 0) {
+            return;
+        }
+        GridTopology grid = world.map().grid();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!idleBomber(world, player, unit)) {
+                continue;
+            }
+            UnitDef def = world.unitDef(unit);
+            int here = world.unitTile(unit);
+            long hereScore = (long) inRange(grid, targets, here, def.range()) * stack(world, player, here);
+            int best = World.NONE;
+            long bestScore = hereScore;
+            int closest = World.NONE;
+            int closestDistance = nearest(grid, targets, here);
+            for (int city = 0; city < world.cityCount(); city++) {
+                int tile = world.cityTile(city);
+                if (tile == here || !held(world, player, city) || grid.distance(here, tile) > def.rebase()) {
+                    continue;
+                }
+                long score = (long) inRange(grid, targets, tile, def.range()) * (1 + stack(world, player, tile));
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = tile;
+                }
+                int distance = nearest(grid, targets, tile);
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closest = tile;
+                }
+            }
+            if (best != World.NONE) {
+                AirRules.rebase(world, unit, best);
+            } else if (hereScore == 0) {
+                int carrier = deck(world, player, unit);
+                if ((carrier == World.NONE || !land(world, unit, carrier)) && closest != World.NONE) {
+                    AirRules.rebase(world, unit, closest);
+                }
+            }
+        }
+        if (threatened) {
+            cover(world, player);
+        }
+    }
+
+    /** Дежурные истребители — туда, где угроза на прикрытие больше, чем у них на базе. */
+    private static void cover(World world, int player) {
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        int cities = world.cityCount();
+        long[] threat = new long[cities];
+        for (int city = 0; city < cities; city++) {
+            threat[city] = world.cityOwner(city) == player ? forces.airThreat(player, world.cityTile(city)) : 0;
+        }
+        GridTopology grid = world.map().grid();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) != player || !AirRules.patrolling(world, unit)
+                    || world.unitMoves(unit) <= 0 || world.unitCarrier(unit) != World.NONE) {
+                continue;
+            }
+            UnitDef def = world.unitDef(unit);
+            int here = world.unitTile(unit);
+            long own = forces.airThreat(player, here);
+            // Сам истребитель в прикрытии базы не считается: иначе он сравнивал бы себя с теми, кто без него.
+            long need = own * 100 / (100 + Math.max(0, MilitaryPower.airCover(world, player, here) - def.attack()));
+            int best = World.NONE;
+            long bestNeed = need;
+            for (int city = 0; city < cities; city++) {
+                int tile = world.cityTile(city);
+                if (threat[city] == 0 || tile == here || !held(world, player, city)
+                        || grid.distance(here, tile) > def.rebase()) {
+                    continue;
+                }
+                long there = threat[city] * 100 / (100 + MilitaryPower.airCover(world, player, tile));
+                if (there > bestNeed) {
+                    bestNeed = there;
+                    best = tile;
+                }
+            }
+            if (best != World.NONE && AirRules.rebase(world, unit, best) == AirRules.Rebase.OK) {
+                AirRules.patrol(world, unit);
+            }
+        }
+    }
+}

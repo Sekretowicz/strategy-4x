@@ -3,8 +3,11 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
@@ -17,7 +20,7 @@ import java.util.List;
  * <p>Сила юнита — атака и защита его типа, умноженные на опыт и скорость:
  * {@code опыт = (полное здоровье − здоровье низшего уровня + здоровье начального) / здоровье начального}
  * (элита вдвое ценнее новобранца), {@code скорость = (ходы + 1) / 2} (три хода вдвое ценнее одного).
- * Здоровье берётся полное, а не нынешнее: раненая армия — не повод строить меньше. Авиация не считается. Боевые
+ * Здоровье берётся полное, а не нынешнее: раненая армия — не повод строить меньше. Авиация в армию не считается (у неё {@link #strike}, {@link #airThreat}). Боевые
  * корабли — отдельно, флотом ({@link #navy}): городов они не берут, но топят транспорты и обстреливают берег.
  *
  * <p>Все силы — в сотых ({@link #SCALE}). Снимок: после изменения мира брать новый.
@@ -34,6 +37,13 @@ public final class MilitaryPower {
     private final long[] attack;
     private final long[] defense;
     private final long[] navy;
+    /** Сила бомбёжки игрока, число самолётов и мест на палубах. */
+    private final long[] strike;
+    private final int[] planes;
+    private final int[] decks;
+    /** Сильнейший бомбардировщик, которого игрок может строить: сила вылета и радиус. */
+    private final int[] bestBomber;
+    private final int[] bestReach;
 
     /**
      * @param overseasPercent какую долю силы соперника считать, когда у него нет города (у варваров —
@@ -47,6 +57,11 @@ public final class MilitaryPower {
         attack = new long[world.playerCount() + 1];
         defense = new long[world.playerCount() + 1];
         navy = new long[world.playerCount() + 1];
+        strike = new long[world.playerCount() + 1];
+        planes = new int[world.playerCount() + 1];
+        decks = new int[world.playerCount() + 1];
+        bestBomber = new int[world.playerCount() + 1];
+        bestReach = new int[world.playerCount() + 1];
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit)) {
                 continue;
@@ -55,9 +70,14 @@ public final class MilitaryPower {
                 if (Forces.warship(world.unitDef(unit))) {
                     navy[world.unitOwner(unit)] += naval(world.unitDef(unit)) * factor(world, unit);
                 }
+                decks[world.unitOwner(unit)] += TransportRules.isCarrier(world.unitDef(unit))
+                        ? world.unitDef(unit).capacity() : 0;
                 continue;
             }
             if (world.unitAir(unit)) {
+                planes[world.unitOwner(unit)]++;
+                strike[world.unitOwner(unit)] += AirRules.bomber(world.unitDef(unit))
+                        ? bomb(world.unitDef(unit)) * factor(world, unit) : 0;
                 continue;
             }
             UnitDef def = world.unitDef(unit);
@@ -65,6 +85,81 @@ public final class MilitaryPower {
             attack[world.unitOwner(unit)] += def.attack() * factor;
             defense[world.unitOwner(unit)] += def.defense() * factor;
         }
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner >= world.playerCount() || bestBomber[owner] > 0) {
+                continue;
+            }
+            for (int type = 0; type < world.unitTypes().size(); type++) {
+                UnitDef def = world.unitTypes().get(type);
+                if (AirRules.bomber(def) && bomb(def) > bestBomber[owner]
+                        && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    bestBomber[owner] = bomb(def);
+                    bestReach[owner] = def.range();
+                }
+            }
+        }
+    }
+
+    /** Сила вылета: обстрел со скорострельностью. */
+    public static int bomb(UnitDef def) {
+        return def.bombard() * Math.max(1, def.rateOfFire());
+    }
+
+    /** Сила бомбёжки игрока, с опытом. */
+    public long strike(int player) {
+        return strike[player];
+    }
+
+    /** Сколько у игрока самолётов. */
+    public int planes(int player) {
+        return planes[player];
+    }
+
+    /** Сколько у игрока мест на палубах. */
+    public int decks(int player) {
+        return decks[player];
+    }
+
+    /**
+     * Чем враг может бомбить клетку: его бомбардировщики в радиусе и, если до клетки достаёт его город, сильнейший
+     * бомбардировщик, которого он может построить (одним вылетом): город под ударом и до первого налёта.
+     */
+    public long airThreat(int player, int tile) {
+        GridTopology grid = world.map().grid();
+        long threat = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitAir(unit) && world.unitOwner(unit) != player
+                    && AirRules.bomber(world.unitDef(unit)) && DiplomacyRules.atWar(world, player, world.unitOwner(unit))
+                    && grid.distance(world.unitTile(unit), tile) <= world.unitDef(unit).range()) {
+                threat += bomb(world.unitDef(unit));
+            }
+        }
+        for (int rival = 0; rival < world.playerCount(); rival++) {
+            if (rival == player || bestBomber[rival] == 0 || !world.atWar(player, rival)) {
+                continue;
+            }
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == rival && grid.distance(world.cityTile(city), tile) <= bestReach[rival]) {
+                    threat += bestBomber[rival];
+                    break;
+                }
+            }
+        }
+        return threat;
+    }
+
+    /** Атака истребителей игрока, которым клетка в пределах перехвата. */
+    public static long airCover(World world, int player, int tile) {
+        GridTopology grid = world.map().grid();
+        long cover = 0;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && AirRules.fighter(world.unitDef(unit))
+                    && grid.distance(world.unitTile(unit), tile) <= AirRules.interceptRange(world.unitDef(unit))) {
+                cover += world.unitDef(unit).attack();
+            }
+        }
+        return cover;
     }
 
     /** Множитель опыта и скорости юнита, в сотых; у гражданского — ноль. */

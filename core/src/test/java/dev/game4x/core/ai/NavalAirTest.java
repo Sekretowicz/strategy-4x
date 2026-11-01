@@ -1,0 +1,243 @@
+package dev.game4x.core.ai;
+
+import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.AirMissionsTest;
+import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.rules.BombardRules;
+import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.TransportRules;
+import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.world.World;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static dev.game4x.core.ai.AiFixture.SPEARMAN;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Флот и авиация на войне: два берега через пролив, как в {@link SeaCampaignTest}. */
+class NavalAirTest {
+
+    private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE);
+    private static final Set<String> PLANE = Set.of(UnitRules.TAG_AIR, UnitRules.TAG_BUILDABLE, AirRules.TAG_BOMBS,
+            BombardRules.TAG_LETHAL_SEA);
+    private static final Set<String> FIGHTS = Set.of(UnitRules.TAG_AIR, UnitRules.TAG_BUILDABLE, AirRules.TAG_BOMBS,
+            AirRules.TAG_INTERCEPTS);
+    private static final int BASE = SeaCampaignTest.UNITS.size();
+    static final int DESTROYER = BASE;
+    static final int BATTLESHIP = BASE + 1;
+    static final int BOMBER = BASE + 2;
+    static final int FIGHTER = BASE + 3;
+    static final int CARRIER = BASE + 4;
+    static final List<UnitDef> UNITS;
+
+    static {
+        List<UnitDef> units = new ArrayList<>(SeaCampaignTest.UNITS);
+        units.add(new UnitDef("destroyer", 150, 8, 6, 7, 3, SHIP, List.of(), List.of(), 0, null, null, 0, 0, 0, 4, 1, 2));
+        units.add(new UnitDef("battleship", 300, 18, 12, 5, 3, SHIP, List.of(), List.of(), 0, null, null, 0, 0, 0, 8, 2, 2));
+        units.add(new UnitDef("bomber", 100, 0, 2, 1, 3, PLANE, List.of(), List.of(), 0, null, null, 0, 4, 27, 12, 0, 3));
+        units.add(new UnitDef("fighter", 80, 4, 2, 1, 3, FIGHTS, List.of(), List.of(), 0, null, null, 0, 8, 24, 6, 0, 1));
+        units.add(new UnitDef("carrier", 270, 1, 7, 6, 3, Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE,
+                TransportRules.TAG_CARRIES_AIR), List.of(), List.of(), 0, null, null, 3));
+        UNITS = List.copyOf(units);
+    }
+
+    private final AiFixture fixture = new AiFixture();
+    private final int port;
+    private final int target;
+    private final Pathfinder pathfinder;
+
+    NavalAirTest() {
+        fixture.units = UNITS;
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            int x = fixture.grid.x(tile);
+            fixture.ground[tile] = x >= 20 && x < 30 ? AiFixture.COAST : AiFixture.GRASSLAND;
+        }
+        port = fixture.at(18, 10);
+        target = fixture.at(31, 11);
+        pathfinder = new Pathfinder(fixture.grid);
+    }
+
+    private World world() {
+        World world = fixture.world();
+        CityRules.place(world, 0, port, 3, null, true);
+        UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, port));
+        CityRules.place(world, 1, target, 2, null, true);
+        world.setWar(0, 1, true);
+        return world;
+    }
+
+    private void fleetTurn(World world) {
+        new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, pathfinder, pathfinder.newScratch(),
+                AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+    }
+
+    @Test
+    void destroyerShellsABattleshipInsteadOfRammingIt() {
+        World world = world();
+        int destroyer = world.addUnit(DESTROYER, 0, fixture.at(22, 10));
+        int battleship = world.addUnit(BATTLESHIP, 1, fixture.at(26, 10));
+
+        fleetTurn(world);
+
+        // Подошёл на выстрел и ранил; в бой не лез: атака 8 против защиты 12.
+        assertThat(world.unitExists(destroyer)).isTrue();
+        assertThat(world.unitHitPoints(destroyer)).isEqualTo(world.unitMaxHitPoints(destroyer));
+        assertThat(fixture.grid.distance(world.unitTile(destroyer), fixture.at(26, 10))).isEqualTo(1);
+        assertThat(world.unitHitPoints(battleship)).isLessThan(world.unitMaxHitPoints(battleship));
+    }
+
+    @Test
+    void woundedSkirmisherWithdrawsToPort() {
+        World world = world();
+        int destroyer = world.addUnit(DESTROYER, 0, fixture.at(24, 10));
+        world.setUnitHitPoints(destroyer, 1);
+        world.addUnit(BATTLESHIP, 1, fixture.at(26, 10));
+
+        fleetTurn(world);
+
+        assertThat(world.unitTile(destroyer)).isEqualTo(port);
+    }
+
+    @Test
+    void shipsShellBareCitiesButSpareTheCampaignTarget() {
+        World world = world();
+        int ship = world.addUnit(DESTROYER, 0, fixture.at(29, 11));
+
+        Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        assertThat(world.unitMoves(ship)).isZero();
+
+        UnitRules.endTurn(world);
+        int marine = world.addUnit(SeaCampaignTest.MARINE, 0, port);
+        world.setUnitOrder(marine, UnitOrder.ASSAULT.ordinal(), target, 0);
+        Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        assertThat(world.unitMoves(ship)).isPositive();
+    }
+
+    @Test
+    void landTargetsComeBeforeShips() {
+        World world = world();
+        int deck = fixture.at(24, 10);
+        int carrier = world.addUnit(CARRIER, 0, deck);
+        int bomber = world.addUnit(BOMBER, 0, deck);
+        world.setUnitCarrier(bomber, carrier);
+        int defender = world.addUnit(SPEARMAN, 1, target);
+        int battleship = world.addUnit(BATTLESHIP, 1, fixture.at(26, 12));
+
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+
+        assertThat(world.unitHitPoints(defender)).isLessThan(world.unitMaxHitPoints(defender));
+        assertThat(world.unitHitPoints(battleship)).isEqualTo(world.unitMaxHitPoints(battleship));
+
+        // На суше ранить больше некого — самолёты с палубы топят корабль.
+        UnitRules.endTurn(world);
+        world.setUnitHitPoints(defender, 1);
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        assertThat(world.unitExists(battleship)).isFalse();
+    }
+
+    @Test
+    void bombersWaitForAWave() {
+        World world = world();
+        int far = fixture.at(4, 10);
+        CityRules.place(world, 0, far, 3, null, false);
+        int first = world.addUnit(BOMBER, 0, port);
+        int second = world.addUnit(BOMBER, 0, port);
+        world.addUnit(BOMBER, 0, far);
+        world.addUnit(BOMBER, 0, far);
+        int prey = world.addUnit(BATTLESHIP, 1, fixture.at(24, 10));
+
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+
+        // Достают двое из четырёх: волны нет, бомбы целы.
+        assertThat(world.unitHitPoints(prey)).isEqualTo(world.unitMaxHitPoints(prey));
+        assertThat(world.unitMoves(first)).isPositive();
+        assertThat(world.unitMoves(second)).isPositive();
+
+        world.addUnit(BOMBER, 0, port);
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        assertThat(world.unitExists(prey)).isFalse();
+    }
+
+    @Test
+    void idleBombersGatherAtTheFrontBase() {
+        World world = world();
+        int rear = fixture.at(4, 10);
+        CityRules.place(world, 0, rear, 3, null, false);
+        int bomber = world.addUnit(BOMBER, 0, rear);
+        world.addUnit(SPEARMAN, 1, target);
+
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+
+        assertThat(world.unitTile(bomber)).isEqualTo(port);
+    }
+
+    @Test
+    void carrierTakesBombersAboardAndSailsWithAGuard() {
+        World world = world();
+        int carrier = world.addUnit(CARRIER, 0, port);
+        int bomber = world.addUnit(BOMBER, 0, port);
+        int guard = world.addUnit(DESTROYER, 0, port);
+        world.addUnit(SPEARMAN, 1, target);
+        // Цель вне радиуса: до неё семь клеток, а у бомбардировщика четыре.
+
+        Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
+        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+
+        fleetTurn(world);
+
+        assertThat(world.unitTile(carrier)).isNotEqualTo(port);
+        assertThat(world.unitTile(bomber)).isEqualTo(world.unitTile(carrier));
+        assertThat(world.unitTile(guard)).isEqualTo(world.unitTile(carrier));
+    }
+
+    @Test
+    void productionWantsBombersAlwaysAndFightersOnlyUnderThreat() {
+        World world = world();
+        int city = world.cityAt(port);
+        assertThat(term(world, city, BOMBER, ProductionPlanner.Term.STRIKE)).isPositive();
+        assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isZero();
+
+        world.addUnit(BOMBER, 1, target);
+        long open = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        assertThat(open).isZero();
+
+        // Вражеский бомбардировщик у самого города: чужая авиация есть, истребитель нужен; свой её отнимает.
+        world.addUnit(BOMBER, 1, fixture.at(22, 10));
+        long exposed = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        assertThat(exposed).isPositive();
+        world.addUnit(FIGHTER, 0, port);
+        assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isLessThan(exposed);
+    }
+
+    @Test
+    void coastalCityBuildsWarshipsRatherThanPlanes() {
+        World world = world();
+        world.addUnit(DESTROYER, 1, fixture.at(26, 10));
+        int city = world.cityAt(port);
+        long[] scores = new long[UNITS.size()];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
+                ProductionPlanner.Weights.DEFAULT, (building, option, turns, terms, score) -> {
+                    if (!building) {
+                        scores[option] = score;
+                    }
+                });
+        assertThat(scores[DESTROYER]).isGreaterThan(scores[BOMBER]);
+    }
+
+    private long term(World world, int city, int type, ProductionPlanner.Term term) {
+        long[] value = new long[1];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
+                ProductionPlanner.Weights.DEFAULT, (building, option, turns, terms, score) -> {
+                    if (!building && option == type) {
+                        value[0] = terms[term.ordinal()];
+                    }
+                });
+        return value[0];
+    }
+}

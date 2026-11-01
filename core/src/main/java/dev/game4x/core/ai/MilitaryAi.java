@@ -72,7 +72,7 @@ public final class MilitaryAi {
         }
 
         public static final Weights DEFAULT = new Weights(true, 3, 250, 100, 35, 550, 250, 200, 200,
-                3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3, 10);
+                3, 10, 4, 1, 2, 12, 100, 3, 4, 3, 50, 2, 6, 3, 10);
     }
 
     /** Военный ИИ с частями по умолчанию и числами {@link Weights#DEFAULT}. */

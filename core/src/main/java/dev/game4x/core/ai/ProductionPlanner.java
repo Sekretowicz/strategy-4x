@@ -9,11 +9,13 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
@@ -38,8 +40,9 @@ import java.util.Arrays;
  * больше, когда группа поплывёт), а городам у воды порта — транспорты и корабли охраны. Поселенец —
  * когда есть куда селиться, город может отдать жителей ({@link GrowthPlan}) и есть провожатый; рабочий —
  * пока рабочих меньше, чем городов. Боевые корабли — для замысла, береговой охраны и во флот (нажим против
- * сильнейшего чужого флота, как у нападающих); авиации, разведчиков и орудий не строит: пользоваться ими он не
- * умеет.
+ * сильнейшего чужого флота, как у нападающих). Бомбардировщики — тем же нажимом против чужой защиты и флота;
+ * истребители — по чужой угрозе с воздуха городу на своё прикрытие ({@link MilitaryPower#airThreat}); авианосцы — по
+ * самолётам на палубу. Разведчиков и орудий не строит: пользоваться ими он не умеет.
  *
  * <p>Когда городу не годится ничто — даже бойцы (их нечем строить), — он берётся за «богатство» — щиты в казну
  * ({@link BuildingRules#shieldsPerGold}).
@@ -73,6 +76,12 @@ public final class ProductionPlanner {
         NAVY,
         /** Боевой корабль во флот — против чужого флота, без замысла. */
         FLEET,
+        /** Бомбардировщик: удар с воздуха. */
+        STRIKE,
+        /** Истребитель: городу под угрозой с воздуха. */
+        COVER,
+        /** Авианосец: палубы самолётам. */
+        CARRIER,
         SETTLE,
         WORK,
         CULTURE,
@@ -141,6 +150,10 @@ public final class ProductionPlanner {
      * @param fleet            очки сильнейшему боевому кораблю во флот при полном нажиме на море (чужой флот есть,
      *                         своего нет); нижняя доля нажима — та же {@code armyFloorPercent}
      * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
+     * @param bomber           очки сильнейшему бомбардировщику при полном нажиме; слабейшему — меньше в квадрат
+     * @param interceptor      очки сильнейшему истребителю при полной угрозе городу с воздуха
+     * @param carrier          очки авианосцу при полной нехватке палуб
+     * @param coverPercent     во сколько процентов атаки истребителя засчитывается против силы вылета врага
      * @param shipyardReach    не дальше стольких клеток от порта замысла город строит ему корабли: одинокий
      *                         транспорт издалека до порта не доходит
      */
@@ -151,10 +164,10 @@ public final class ProductionPlanner {
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
                           int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
-                          int shipyardReach) {
+                          int bomber, int interceptor, int carrier, int coverPercent, int shipyardReach) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
-                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 50, 200, 300, 45);
+                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 450, 45);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -316,11 +329,16 @@ public final class ProductionPlanner {
         // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
         boolean patrolShort = demand.patrols() > escortsBuilding;
         int bestNaval = 0;
+        int bestBomb = 0;
+        int bestFighter = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
-                bestNaval = Math.max(bestNaval, MilitaryPower.naval(def));
+            if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+                continue;
             }
+            bestNaval = Forces.warship(def) ? Math.max(bestNaval, MilitaryPower.naval(def)) : bestNaval;
+            bestBomb = AirRules.bomber(def) ? Math.max(bestBomb, MilitaryPower.bomb(def)) : bestBomb;
+            bestFighter = AirRules.fighter(def) ? Math.max(bestFighter, def.attack()) : bestFighter;
         }
 
         // Сколько войск не хватает против сильнейшего соперника, в процентах от нужного.
@@ -343,6 +361,19 @@ public final class ProductionPlanner {
         long ownNavy = forces.navy(owner);
         int seaPressure = rivalNavy + ownNavy <= 0 ? weights.armyFloorPercent()
                 : (int) ((100 * rivalNavy + weights.armyFloorPercent() * ownNavy) / (rivalNavy + ownNavy));
+
+        // Удар с воздуха — тем же нажимом против всего, что есть бомбить. Истребители — по угрозе этому городу, палубы —
+        // по числу самолётов.
+        long airNeed = forces.resistance(owner) + rivalNavy;
+        long airOwn = forces.strike(owner);
+        int airPressure = airNeed + airOwn <= 0 ? weights.armyFloorPercent()
+                : (int) ((100 * airNeed + weights.armyFloorPercent() * airOwn) / (airNeed + airOwn));
+        long skyThreat = bestFighter > 0 ? forces.airThreat(owner, tile) : 0;
+        long skyCover = MilitaryPower.airCover(world, owner, tile) * weights.coverPercent() / 100;
+        int skyPressure = skyThreat <= 0 ? 0 : (int) (100 * skyThreat / (skyThreat + skyCover));
+        int planes = forces.planes(owner);
+        int decks = forces.decks(owner);
+        int deckPressure = planes + decks <= 0 ? 0 : (100 * planes + weights.armyFloorPercent() * decks) / (planes + decks);
 
         // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
         // Ни размер города, ни столица его не прибавляют: большому городу помогает прибавка защиты за размер.
@@ -397,9 +428,20 @@ public final class ProductionPlanner {
             }
             Arrays.fill(terms, 0);
             if (!land(def)) {
-                // Корабли — только для замысла.
                 if (def.tags().contains(UnitRules.TAG_AIR)) {
-                    continue;
+                    if (AirRules.bomber(def) && bestBomb > 0) {
+                        long might = MilitaryPower.bomb(def);
+                        add(terms, Term.STRIKE, weights.bomber() * might * might * airPressure
+                                / (100L * bestBomb * bestBomb), BuildFocus.AIR, civ, weights);
+                    }
+                    if (AirRules.fighter(def) && bestFighter > 0) {
+                        add(terms, Term.COVER, (long) weights.interceptor() * def.attack() * def.attack() * skyPressure
+                                / (100L * bestFighter * bestFighter), BuildFocus.AIR, civ, weights);
+                    }
+                }
+                if (TransportRules.isCarrier(def)) {
+                    add(terms, Term.CARRIER, (long) weights.carrier() * deckPressure / 100, BuildFocus.NAVAL, civ,
+                            weights);
                 }
                 int hurry = demand.urgent() ? weights.urgentPercent() : 100;
                 if (placesShort > 0 && Forces.transport(def)) {
@@ -424,7 +466,8 @@ public final class ProductionPlanner {
                     if (patrolShort) {
                         add(terms, Term.NAVY, weights.patrol() * square / strongest, BuildFocus.NAVAL, civ, weights);
                     }
-                    add(terms, Term.FLEET, weights.fleet() * square * seaPressure / (100L * strongest),
+                    // Во флот — в отношение сил, а не в его квадрат: эсминец вдвое дешевле линкора и нужен не меньше.
+                    add(terms, Term.FLEET, (long) weights.fleet() * might * seaPressure / (100L * bestNaval),
                             BuildFocus.NAVAL, civ, weights);
                 }
             } else if (UnitRole.garrison(def)) {
