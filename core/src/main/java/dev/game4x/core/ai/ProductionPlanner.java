@@ -293,12 +293,14 @@ public final class ProductionPlanner {
         int placesBuilding = 0;
         int escortsBuilding = 0;
         int cities = 0;
+        int coastal = 0;
         int richer = 0;
         for (int other = 0; other < world.cityCount(); other++) {
             if (world.cityOwner(other) != owner) {
                 continue;
             }
             cities++;
+            coastal += CityRules.atWater(world, world.cityTile(other)) ? 1 : 0;
             richer += other != city && CityRules.cityShields(world, other) > shields ? 1 : 0;
             int build = world.cityBuild(other);
             if (other != city && world.cityConstruction(other) == World.NONE && build != World.NONE) {
@@ -329,6 +331,7 @@ public final class ProductionPlanner {
         // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
         boolean patrolShort = demand.patrols() > escortsBuilding;
         int bestNaval = 0;
+        long freshNaval = 0;
         int bestBomb = 0;
         int bestFighter = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
@@ -336,7 +339,10 @@ public final class ProductionPlanner {
             if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
                 continue;
             }
-            bestNaval = Forces.warship(def) ? Math.max(bestNaval, MilitaryPower.naval(def)) : bestNaval;
+            if (Forces.warship(def) && MilitaryPower.naval(def) > bestNaval) {
+                bestNaval = MilitaryPower.naval(def);
+                freshNaval = bestNaval * MilitaryPower.fresh(world, def);
+            }
             bestBomb = AirRules.bomber(def) ? Math.max(bestBomb, MilitaryPower.bomb(def)) : bestBomb;
             bestFighter = AirRules.fighter(def) ? Math.max(bestFighter, def.attack()) : bestFighter;
         }
@@ -355,16 +361,27 @@ public final class ProductionPlanner {
         int pressure = need + own <= 0 ? weights.armyFloorPercent()
                 : (int) ((100 * need + weights.armyFloorPercent() * own) / (need + own));
         int attackShort = shortage(own, need);
-        // Флот — тем же нажимом против сильнейшего чужого флота: корабли топят транспорты и бьют по берегу, а без
-        // замысла их не строили вовсе (Испания «Napoleonic Europe» — ни одного корабля за партию).
-        long rivalNavy = forces.navalThreat(owner);
+        // Флот — нажимом против сильнейшего чужого флота: корабли топят транспорты и бьют по берегу, а без замысла
+        // их не строили вовсе (Испания «Napoleonic Europe» — ни одного корабля за партию). Мерка «своего флота
+        // хватает» без чужого — береговая охрана всем своим городам у воды (корабль на coastPerShip городов) из
+        // лучших, что город может строить. Нажим (100·чужой² + нижняя доля·мерка²) / (чужой² + мерка² + свой²):
+        // без своего флота — от нижней доли до полного, при равенстве с чужим — около половины, при перевесе —
+        // к нулю, но не до нуля. С прежней постоянной нижней долей сильнейший корабль стоил не меньше четверти
+        // полных очков — больше любой постройки, и порты строили корабли без конца (WW2: 76 городов из 108
+        // к концу боя).
+        long rivalNavy = forces.rivalFleet(owner, weights.peaceThreatPercent());
         long ownNavy = forces.navy(owner);
-        int seaPressure = rivalNavy + ownNavy <= 0 ? weights.armyFloorPercent()
-                : (int) ((100 * rivalNavy + weights.armyFloorPercent() * ownNavy) / (rivalNavy + ownNavy));
+        long coastNavy = coastal * freshNaval / MilitaryAi.Weights.DEFAULT.coastPerShip();
+        long rivalSquare = rivalNavy * rivalNavy;
+        long coastSquare = coastNavy * coastNavy;
+        long seaSum = rivalSquare + coastSquare + ownNavy * ownNavy;
+        // Округление вверх: при любом перевесе нужда не падает до нуля.
+        int seaPressure = seaSum <= 0 ? weights.armyFloorPercent()
+                : (int) ((100 * rivalSquare + weights.armyFloorPercent() * coastSquare + seaSum - 1) / seaSum);
 
         // Удар с воздуха — тем же нажимом против всего, что есть бомбить. Истребители — по угрозе этому городу, палубы —
         // по числу самолётов.
-        long airNeed = forces.resistance(owner) + rivalNavy;
+        long airNeed = forces.resistance(owner) + forces.navalThreat(owner);
         long airOwn = forces.strike(owner);
         int airPressure = airNeed + airOwn <= 0 ? weights.armyFloorPercent()
                 : (int) ((100 * airNeed + weights.armyFloorPercent() * airOwn) / (airNeed + airOwn));

@@ -165,10 +165,15 @@ public final class MilitaryPower {
     /** Множитель опыта и скорости юнита, в сотых; у гражданского — ноль. */
     public static long factor(World world, int unit) {
         int full = world.unitMaxHitPoints(unit);
-        if (full <= 0) {
-            return 0;
-        }
-        UnitDef def = world.unitDef(unit);
+        return full <= 0 ? 0 : factor(world, world.unitDef(unit), full);
+    }
+
+    /** Множитель только что построенного юнита этого типа (опыт стартовый), в сотых. */
+    public static long fresh(World world, UnitDef def) {
+        return factor(world, def, def.hitPoints());
+    }
+
+    private static long factor(World world, UnitDef def, int full) {
         int start = def.hitPoints();
         List<ExperienceLevel> levels = world.rules().experience();
         int lowest = levels.isEmpty() ? start : Math.max(1, start + levels.get(0).hitPoints()
@@ -223,6 +228,21 @@ public final class MilitaryPower {
         for (int rival = 0; rival < navy.length; rival++) {
             if (rival != player) {
                 worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100 : navy[rival]);
+            }
+        }
+        return worst;
+    }
+
+    /**
+     * Сильнейший чужой флот, с которым игроку мериться, строя корабли: флот врага — целиком, того, с кем мир, —
+     * долей {@code peacePercent}. Без надбавки войны: с ней флот врага втрое и «своего хватает» не наступало
+     * никогда («WWII in the Pacific»: у морских держав нажим на море весь бой держался на 75–90 %).
+     */
+    public long rivalFleet(int player, int peacePercent) {
+        long worst = 0;
+        for (int rival = 0; rival < navy.length; rival++) {
+            if (rival != player) {
+                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] : navy[rival] * peacePercent / 100);
             }
         }
         return worst;

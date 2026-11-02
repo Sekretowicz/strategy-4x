@@ -485,6 +485,35 @@ class SeaCampaignTest {
     }
 
     @Test
+    void fleetNeedFadesWithSurplusButNeverVanishes() {
+        World world = world();
+        world.setWar(0, 1, true);
+        world.addUnit(TRIREME, 1, fixture.at(26, 10));
+        int city = world.cityAt(port);
+        long none = fleetTerm(world, city);
+        world.addUnit(FRIGATE, 0, port);
+        long even = fleetTerm(world, city);
+        for (int ship = 0; ship < 5; ship++) {
+            world.addUnit(FRIGATE, 0, port);
+        }
+        long surplus = fleetTerm(world, city);
+        // Чем больше своего флота против чужого, тем меньше нужда в нём, но порту без других дел корабль нужен всегда.
+        assertThat(even).isLessThan(none);
+        assertThat(surplus).isLessThan(even / 4).isPositive();
+    }
+
+    private long fleetTerm(World world, int city) {
+        long[] fleet = new long[1];
+        ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
+                ProductionPlanner.Weights.DEFAULT, (building, option, turns, terms, score) -> {
+                    if (!building && option == FRIGATE) {
+                        fleet[0] = terms[ProductionPlanner.Term.FLEET.ordinal()];
+                    }
+                });
+        return fleet[0];
+    }
+
+    @Test
     void escortDefendsTheConvoyAtSea() {
         World world = world();
         int at = fixture.at(24, 10);

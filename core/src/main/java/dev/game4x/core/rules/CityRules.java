@@ -887,7 +887,8 @@ public final class CityRules {
         return Build.OK;
     }
 
-    private static boolean atWater(World world, int tile) {
+    /** Есть ли у клетки соседняя вода: город на ней строит корабли. */
+    public static boolean atWater(World world, int tile) {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
