@@ -543,6 +543,29 @@ public final class UnitRules {
     }
 
     /**
+     * Кратчайший путь сухопутного юнита до цели, где клетки с войсками и рабочими тех, с кем война, не преграда: их
+     * можно разбить или взять в плен. Города не обходит: сквозь чужой город пути нет. Пустой — пути нет и так.
+     */
+    public static int[] pathThroughEnemies(World world, int unit, int goal, Pathfinder pathfinder,
+                                           Pathfinder.Scratch scratch) {
+        if (goal != world.unitTile(unit) && canStand(world, unit, goal) != Move.OK) {
+            return NO_PATH;
+        }
+        MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK
+                && (to == goal || !seizesInPeace(world, unit, to)) || enemyInTheField(world, unit, to)
+                ? stepCost(world, unit, from, to) : MoveCost.IMPASSABLE;
+        return pathfinder.findPath(world.unitTile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
+    }
+
+    /** Стоит ли на клетке суши вне города тот, с кем у юнита война. */
+    public static boolean enemyInTheField(World world, int unit, int tile) {
+        int other = world.firstUnitAt(tile);
+        return other != World.NONE && world.cityAt(tile) == World.NONE && !world.map().isWater(tile)
+                && !world.map().impassable(tile) && world.unitOwner(other) != world.unitOwner(unit)
+                && DiplomacyRules.atWar(world, world.unitOwner(unit), world.unitOwner(other));
+    }
+
+    /**
      * Юнит пропускает ход: остаётся на месте и в этом ходу больше не ходит.
      *
      * @return {@code false}, если такого юнита нет

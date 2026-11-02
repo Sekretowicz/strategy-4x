@@ -378,6 +378,35 @@ class LandCampaignTest {
                 new SplittableRandom(3), log);
     }
 
+    /** Вражеские рабочие стоят стеной поперёк перешейка: выступившая группа берёт одного в плен и проходит. */
+    @Test
+    void marchingGroupBreaksThroughAChainOfWorkers() {
+        World world = fixture.world();
+        int wall = 16;
+        for (int y = 0; y < world.map().grid().height(); y += 1) {
+            int tile = world.map().grid().indexOf(wall + (y & 1), y);
+            if (tile != dev.game4x.core.grid.GridTopology.NO_TILE) {
+                world.addUnit(AiFixture.WORKER, 1, tile);
+            }
+        }
+        CityRules.place(world, 0, fixture.at(10, 10), 3, null, true);
+        CityRules.place(world, 1, fixture.at(22, 10), 1, null, true);
+        DiplomacyRules.declareWar(world, 0, 1);
+        int group = world.addUnit(ARCHER, 0, fixture.at(14, 10));
+        Forces.enlist(world, group, UnitOrder.ASSAULT, fixture.at(22, 10), Forces.UNDER_WAY);
+        MilitaryAi ai = MilitaryAi.DEFAULT;
+        Pathfinder pathfinder = new Pathfinder(world.map().grid());
+        Pathfinder.Scratch scratch = pathfinder.newScratch();
+        for (int turn = 0; turn < 12 && world.unitExists(group) && world.unitTile(group) != fixture.at(22, 10); turn++) {
+            ai.command(world, 0, pathfinder, scratch, new SplittableRandom(1), MilitaryTrace.NONE);
+            UnitRules.endTurn(world, pathfinder, scratch);
+            if (world.unitOrder(group) != UnitOrder.ASSAULT.ordinal()) {
+                break;
+            }
+        }
+        assertThat(world.map().grid().x(world.unitTile(group))).isGreaterThan(wall + 1);
+    }
+
     @Test
     void campaignTurnsFollowTheRealPath() {
         World world = world();

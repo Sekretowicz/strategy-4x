@@ -19,7 +19,7 @@ import java.util.random.RandomGenerator;
  * легче всего. Рядом с городом группа бьёт по нему: лучший шанс первым, пока шанс не ниже
  * {@code attackPermille}, а при перевесе группы — и пониже ({@code wearPermille}), чтобы измотать
  * защитников. Защитник прикрытия нападает только при хорошем шансе. Опустевший город занимает тот,
- * кто может войти.
+ * кто может войти. Заслон на пути, который не обойти, группа пробивает ({@link #breach}).
  */
 public final class StackAssault implements Commander {
 
@@ -36,6 +36,7 @@ public final class StackAssault implements Commander {
             gather(world, campaign, pathfinder, scratch, trace);
         }
         march(world, campaign, pathfinder, scratch);
+        breach(world, campaign, pathfinder, scratch, random, trace);
         assault(world, campaign, random, trace);
     }
 
@@ -99,16 +100,8 @@ public final class StackAssault implements Commander {
             if (!marching(world, player, order, unit, target) || grid.distance(world.unitTile(unit), target) <= 1) {
                 continue;
             }
-            // Вожак стопки — самый медленный из выступивших на этой клетке; при равенстве — меньший номер.
             int tile = world.unitTile(unit);
-            int leader = unit;
-            for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
-                if (marching(world, player, order, other, target)
-                        && (world.unitDef(other).moves() < world.unitDef(leader).moves()
-                        || world.unitDef(other).moves() == world.unitDef(leader).moves() && other < leader)) {
-                    leader = other;
-                }
-            }
+            int leader = leader(world, player, order, unit, target);
             if (leader != unit) {
                 continue;
             }
@@ -119,6 +112,9 @@ public final class StackAssault implements Commander {
             // Путь ищется один раз — для вожака; остальные идут за ним по тем же клеткам до того места, где он
             // остановился: вожак самый медленный, так что дойдут все.
             int[] path = UnitRules.path(world, leader, stage, pathfinder, scratch);
+            if (path.length == 0) {
+                path = toBarrier(world, leader, stage, pathfinder, scratch);
+            }
             int steps = UnitRules.moveAlong(world, leader, path, path.length - 1);
             int reached = world.unitTile(leader);
             if (reached == tile) {
@@ -133,6 +129,73 @@ public final class StackAssault implements Commander {
                     }
                 }
                 other = next;
+            }
+        }
+    }
+
+    /** Вожак стопки: самый медленный из выступивших на клетке этого юнита; при равенстве — меньший номер. */
+    private static int leader(World world, int player, UnitOrder order, int unit, int target) {
+        int leader = unit;
+        for (int other = world.firstUnitAt(world.unitTile(unit)); other != World.NONE; other = world.nextUnit(other)) {
+            if (marching(world, player, order, other, target)
+                    && (world.unitDef(other).moves() < world.unitDef(leader).moves()
+                    || world.unitDef(other).moves() == world.unitDef(leader).moves() && other < leader)) {
+                leader = other;
+            }
+        }
+        return leader;
+    }
+
+    /** Начало пути сквозь врагов — до последней свободной клетки перед первым из них. */
+    private static int[] toBarrier(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        int[] path = UnitRules.pathThroughEnemies(world, unit, goal, pathfinder, scratch);
+        int free = 0;
+        while (free < path.length && !UnitRules.enemyInTheField(world, unit, path[free])) {
+            free++;
+        }
+        return java.util.Arrays.copyOf(path, free);
+    }
+
+    /**
+     * Стопка, чей путь к городу перекрыт врагом в поле, бьёт по первому в заслоне: {@link LandReach} их не считает, а
+     * путь сквозь них не идёт. Цепочка рабочих поперёк полуострова держала японцев у Сингапура до конца партии
+     * («WWII in the Pacific»: до 29 ходов). Рабочих бьющий берёт в плен; заслон, у которого не выиграть и с шансом лишь
+     * измотать, не трогают.
+     */
+    private void breach(World world, Campaign campaign, Pathfinder pathfinder, Pathfinder.Scratch scratch,
+                        RandomGenerator random, MilitaryTrace trace) {
+        int player = campaign.player();
+        int target = campaign.targetTile();
+        GridTopology grid = world.map().grid();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!marching(world, player, unit, target) || grid.distance(world.unitTile(unit), target) <= 1
+                    || world.unitMoves(unit) <= 0 || leader(world, player, UnitOrder.ASSAULT, unit, target) != unit) {
+                continue;
+            }
+            int stage = stage(world, unit, target);
+            if (stage == World.NONE || UnitRules.path(world, unit, stage, pathfinder, scratch).length > 0) {
+                continue;
+            }
+            int[] path = UnitRules.pathThroughEnemies(world, unit, stage, pathfinder, scratch);
+            if (path.length < 2 || !UnitRules.enemyInTheField(world, unit, path[1])) {
+                continue;
+            }
+            int tile = world.unitTile(unit);
+            int barrier = path[1];
+            for (int guard = world.unitSlots(); guard > 0 && CombatRules.hasEnemy(world, player, barrier); guard--) {
+                int best = World.NONE;
+                double bestChance = weights.wearPermille() / 1000.0;
+                for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+                    double chance = marching(world, player, other, target) ? CombatRules.winChance(world, other, barrier) : -1;
+                    if (chance >= bestChance) {
+                        bestChance = chance;
+                        best = other;
+                    }
+                }
+                if (best == World.NONE) {
+                    break;
+                }
+                strike(world, campaign, best, barrier, false, random, trace);
             }
         }
     }
@@ -234,14 +297,17 @@ public final class StackAssault implements Commander {
             boolean ahead = stack * 100 >= (long) CombatRules.defensePower(world, target) * weights.siegePercent();
             // Группа в сборе, а подмоги нет: ждать нечего — бить и с шансом лишь измотать защитников. Иначе высаженная
             // группа стояла у стен без конца (США у Саппоро в «WWII in the Pacific»: 23–26 ходов).
-            boolean alone = settled && near > 0 && !reinforced(world, campaign);
+            // Подмога ждётся не дольше терпения: иначе группа стояла вплотную к городу, пока её бойцы где-то ждали
+            // транспорт, а сами стены не слабели (Содружество у Нагасаки: 18 ходов).
+            boolean waited = waited(world, campaign);
+            boolean alone = settled && near > 0 && (waited || !reinforced(world, campaign));
             if (best == World.NONE || bestChance * 1000 < weights.attackPermille()
                     && !((ahead || alone) && bestChance * 1000 >= weights.wearPermille())) {
                 // Оценка сил обещала успех, а у стен ни у кого нет шанса даже измотать защитников: целая группа
                 // в сборе лучше не станет — осаду снять, а не стоять без конца. Пока по городу бьют свои стрелки,
                 // защитники слабеют: тогда группа ждёт.
                 if (settled && near > 0 && bestChance * 1000 < weights.wearPermille()
-                        && !Barrage.supports(world, player, target)) {
+                        && (waited || !Barrage.supports(world, player, target))) {
                     trace.abandoned(campaign);
                     Forces.release(world, player, target);
                 }
@@ -249,6 +315,20 @@ public final class StackAssault implements Commander {
             }
             strike(world, campaign, best, false, random, trace);
         }
+    }
+
+    /** Стоит ли группа у стен без дела дольше терпения и своего пути: с последней смены приказа у её бойцов там. */
+    private boolean waited(World world, Campaign campaign) {
+        int player = campaign.player();
+        int target = campaign.targetTile();
+        GridTopology grid = world.map().grid();
+        int latest = Integer.MIN_VALUE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (marching(world, player, unit, target) && grid.distance(world.unitTile(unit), target) == 1) {
+                latest = Math.max(latest, world.unitOrderTurn(unit));
+            }
+        }
+        return latest != Integer.MIN_VALUE && world.turn() - latest > weights.patience() + campaign.turns();
     }
 
     /**
@@ -280,13 +360,18 @@ public final class StackAssault implements Commander {
      */
     static void strike(World world, Campaign campaign, int unit, boolean fromShip, RandomGenerator random,
                        MilitaryTrace trace) {
-        int target = campaign.targetTile();
+        strike(world, campaign, unit, campaign.targetTile(), fromShip, random, trace);
+    }
+
+    /** Юнит похода бьёт по этой клетке: по городу или заслону на пути к нему. */
+    private static void strike(World world, Campaign campaign, int unit, int tile, boolean fromShip,
+                               RandomGenerator random, MilitaryTrace trace) {
         CombatRules.Rounds rounds = new CombatRules.Rounds();
-        Forces.fight(world, unit, target, random, rounds, trace);
+        Forces.fight(world, unit, tile, random, rounds, trace);
         boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
-        trace.attacked(campaign, unit, target, fromShip, won);
+        trace.attacked(campaign, unit, tile, fromShip, won);
         if (world.unitExists(unit)) {
-            Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.UNDER_WAY);
+            Forces.enlist(world, unit, UnitOrder.ASSAULT, campaign.targetTile(), Forces.UNDER_WAY);
         }
     }
 }
