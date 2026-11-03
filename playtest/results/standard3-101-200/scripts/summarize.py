@@ -13,6 +13,7 @@ rules.json — выгрузка DumpRules.java (юниты, технологии
 построек (Аполлон, части корабля): если рядом с JSON его нет, эти столбцы пусты.
 
 Пишет CSV: games.csv (партия), players.csv (держава в партии), wars.csv (война пары), deals.csv (сделка),
+deals.csv.gz,
 units.csv (тип юнита: доступность и постройка), air.csv (авиация по эпохам), и summary.json (сводные числа,
 которыми пользуется REPORT.md). Только стандартная библиотека Python.
 """
@@ -20,6 +21,7 @@ import argparse
 import collections
 import csv
 import glob
+import gzip
 import json
 import os
 import statistics
@@ -63,7 +65,8 @@ def era_at(science, player, turn):
 class Game:
     def __init__(self, path, rules, maps):
         self.path = path
-        self.r = json.load(open(path, encoding="utf-8"))
+        opener = gzip.open if path.endswith(".gz") else open
+        self.r = json.load(opener(path, "rt", encoding="utf-8"))
         self.seed = self.r["seed"]
         self.players = [p["civ"] for p in self.r["players"]]
         self.traits = {p["civ"]: p["traits"] for p in self.r["players"]}
@@ -76,11 +79,15 @@ class Game:
         # Материки: три больших (≥ 200 клеток) — «материки», остальные — острова.
         self.big = {int(k) for k, v in sizes.items() if v >= 200}
         self.sizes = {int(k): v for k, v in sizes.items()}
-        dec = path[:-5] + ".decisions.jsonl"
+        base = path[:-8] if path.endswith(".json.gz") else path[:-5]
+        # Полный журнал решений или выжимка из него — только достроенные постройки (pack.sh).
+        dec = base + ".decisions.jsonl"
+        if not os.path.exists(dec):
+            dec = base + ".buildings.jsonl.gz"
         self.built_buildings = []  # (turn, player, building)
         self.has_decisions = os.path.exists(dec)
         if self.has_decisions:
-            with open(dec, encoding="utf-8") as f:
+            with (gzip.open(dec, "rt", encoding="utf-8") if dec.endswith(".gz") else open(dec, encoding="utf-8")) as f:
                 for line in f:
                     if '"kind":"built"' in line and '"building"' in line:
                         d = json.loads(line)
@@ -206,12 +213,15 @@ def main():
     a = ap.parse_args()
     rules, units, techs = load_rules(a.rules)
     maps = json.load(open(a.maps, encoding="utf-8")) if a.maps else {}
-    files = []
+    def seed_of(f):
+        tail = os.path.basename(f).rsplit("-", 1)[-1].split(".")[0]
+        return int(tail) if tail.isdigit() else None
+    files = {}
     for d in a.runs:
-        files += glob.glob(os.path.join(d, "*.json"))
-    files = sorted({f for f in files if not f.endswith("-series.json")},
-                   key=lambda f: int(os.path.basename(f).rsplit("-", 1)[1][:-5]) if f[-6].isdigit() else 0)
-    files = [f for f in files if os.path.basename(f).rsplit("-", 1)[-1][:-5].isdigit()]
+        for f in glob.glob(os.path.join(d, "*.json")) + glob.glob(os.path.join(d, "*.json.gz")):
+            if seed_of(f) is not None:
+                files.setdefault(seed_of(f), f)
+    files = [files[k] for k in sorted(files)]
     os.makedirs(a.out, exist_ok=True)
     air_types = {uid for uid, u in units.items() if "air" in u["tags"]}
     space_parts = {b["id"] for b in rules["buildings"] if b["id"].startswith("ss_")}
@@ -361,13 +371,16 @@ def main():
             "claimed90On": r["milestones"].get("landClaimedPercentOnTurn", {}).get("90"),
             "maxTechs": max(r["science"][p]["learned"] for p in P), "minTechs": min(r["science"][p]["learned"] for p in P),
             "maxEra": max(r["science"][p]["era"] for p in P),
-            "firstModernOn": min([int(r["science"][p]["eraOnTurn"].get("3", 10 ** 6)) for p in P] or [None]),
+            "firstModernOn": min([int(r["science"][p]["eraOnTurn"]["3"]) for p in P if "3" in r["science"][p]["eraOnTurn"]], default=""),
             "modernPlayers": sum(1 for p in P if r["science"][p]["era"] >= 3 and p not in defeated),
             "apolloOn": min([t for t, p in apollo], default=""), "apolloBy": " ".join(p for t, p in apollo),
             "spacePartsBuilt": len(parts),
             "airBuilt": air_built, "airAttacks": air_attacks, "airGone": air_gone, "airAliveEnd": air_alive_end,
             "airByType": " ".join(f"{k}:{v}" for k, v in sorted(air_by_type.items()) if v),
-            "cities": world["cities"][last], "barbCamps": world["camps"][last],
+            "cities": world["cities"][last], "barbCamps": world["camps"][last], "barbarians": world["barbarians"][last],
+            "settlersLeft": len(r.get("settlersLeft", [])),
+            "unitsEnd": sum(r["series"][p]["units"][last] for p in P),
+            "governmentsUsed": " ".join(sorted({str(v) for p in P for v in r["series"][p]["government"]})),
             "fingerprint": r.get("fingerprint"),
         })
         # ---- державы
@@ -414,14 +427,16 @@ def main():
     def write(name, rows):
         if not rows:
             return
-        with open(os.path.join(a.out, name), "w", newline="", encoding="utf-8") as fh:
+        path = os.path.join(a.out, name)
+        with (gzip.open(path, "wt", newline="", encoding="utf-8") if name.endswith(".gz")
+              else open(path, "w", newline="", encoding="utf-8")) as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
             w.writeheader()
             w.writerows(rows)
     write("games.csv", games_rows)
     write("players.csv", player_rows)
     write("wars.csv", war_rows)
-    write("deals.csv", deal_rows)
+    write("deals.csv.gz", deal_rows)  # все сделки — несколько МБ, поэтому сжато
     write("air.csv", air_rows)
     urows = []
     for uid, v in sorted(unit_stats.items(), key=lambda kv: (kv[1]["builtPlayers"] / max(1, kv[1]["availPlayers"]), kv[0])):
@@ -450,7 +465,7 @@ def main():
               "islandFounded", "overseasTaken", "overseasCampaignsPlanned", "overseasCampaignsWon", "campaignsPlanned",
               "campaignsWon", "freeLandPctT100", "freeLandPctT200", "freeLandPctEnd", "lastCityFounded", "claimed90On",
               "maxTechs", "minTechs", "maxEra", "firstModernOn", "modernPlayers", "airBuilt", "airAttacks", "airGone", "airAliveEnd", "spacePartsBuilt",
-              "cities", "violations"]:
+              "cities", "violations", "barbCamps", "barbarians", "settlersLeft", "unitsEnd"]:
         summ[k] = dist(k)
     summ["gamesWithModern"] = sum(1 for x in games_rows if x["maxEra"] >= 3)
     summ["gamesWithApollo"] = sum(1 for x in games_rows if x["apolloOn"] != "")

@@ -40,6 +40,12 @@ public class DumpRules {
             ObjectNode n = civs.addObject();
             n.put("id", c.id()); n.set("traits", m.valueToTree(new java.util.TreeSet<>(c.traits())));
         }
+        ArrayNode govs = root.putArray("governments");
+        for (GovernmentDef gd : biq.rules().governments()) {
+            ObjectNode n = govs.addObject();
+            n.put("id", gd.id()); n.put("requiresTech", gd.requiresTech()); n.put("start", gd.start());
+            n.put("transition", gd.transition());
+        }
         root.set("victory", m.valueToTree(biq.rules().victory()));
         ArrayNode modes = root.putArray("victoryModes");
         for (VictoryParams.Mode mode : VictoryParams.Mode.values()) {
