@@ -430,7 +430,7 @@ def main():
         path = os.path.join(a.out, name)
         with (gzip.open(path, "wt", newline="", encoding="utf-8") if name.endswith(".gz")
               else open(path, "w", newline="", encoding="utf-8")) as fh:
-            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
             w.writeheader()
             w.writerows(rows)
     write("games.csv", games_rows)
