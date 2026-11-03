@@ -159,6 +159,32 @@ class WonderRulesTest {
     }
 
     /**
+     * Взят город с космической программой: гибнет весь корабль прежнего владельца, во всех его городах, и это
+     * записано в журнал мира. Малое чудо он может построить заново в другом городе.
+     */
+    @Test
+    void losingProgramCityDestroysWholeSpaceshipAndProgramCanBeRebuilt() {
+        World world = world(SPACE_RULES);
+        int capital = CityRules.found(world, 0, at(6, 6), "Capital");
+        int second = CityRules.found(world, 0, at(12, 12), "Second");
+        CityRules.found(world, 1, at(30, 30), "Rival");
+        BuildingRules.complete(world, capital, APOLLO);
+        BuildingRules.complete(world, capital, ENGINE);
+        BuildingRules.complete(world, second, CASING);
+        assertThat(BuildingRules.canConstruct(world, second, APOLLO)).isEqualTo(Construct.WONDER_BUILT);
+
+        CityRules.capture(world, capital, 1);
+
+        assertThat(BuildingRules.spaceshipBuilt(world, 0)).isZero();
+        assertThat(world.hasBuilding(second, CASING)).isFalse();
+        assertThat(world.spaceshipLossCount()).isEqualTo(1);
+        assertThat(world.spaceshipLossVictim(0)).isZero();
+        assertThat(world.spaceshipLossBy(0)).isEqualTo(1);
+        assertThat(BuildingRules.canConstruct(world, second, APOLLO)).isEqualTo(Construct.OK);
+        assertThat(BuildingRules.canConstruct(world, second, ENGINE)).isEqualTo(Construct.NEEDS_SPACE_PROGRAM);
+    }
+
+    /**
      * Пирамиды действуют как амбар во всех городах владельца на своём материке, но не за морем и не у соперника; с
      * технологией, после которой чудо устарело, действие пропадает, а культура остаётся.
      */

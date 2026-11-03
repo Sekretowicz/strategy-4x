@@ -3189,6 +3189,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int from = world.unitTile(lead);
         int[] holders = cityHolders();
         int ruins = world.ruinCount();
+        int ships = world.spaceshipLossCount();
         for (int unit : stack) {
             if (world.unitExists(unit) && world.unitTile(unit) == from && world.unitMoves(unit) > 0) {
                 selectedUnit = unit;
@@ -3198,6 +3199,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         whenShown(() -> {
             announceCaptures(holders);
             announceRuins(ruins);
+            announceSpaceships(ships);
         });
         selectedUnit = world.unitExists(lead) && world.unitMoves(lead) > 0
                 && world.unitOrder(lead) != UnitOrder.GO_TO.ordinal() ? lead
@@ -4042,11 +4044,13 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void moveSelected(int tile) {
         int[] holders = cityHolders();
         int ruins = world.ruinCount();
+        int ships = world.spaceshipLossCount();
         moveSelectedUnit(tile);
         // Советник докладывает о взятом городе, когда бой за него доигран.
         whenShown(() -> {
             announceCaptures(holders);
             announceRuins(ruins);
+            announceSpaceships(ships);
         });
     }
 
@@ -4409,7 +4413,34 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
-    /** Слова цивилизаций для сообщений советников (народ, титул правителя) по id: знание клиента, из правил Civ3. */
+    /**
+     * Погибшие с указанного счёта космические корабли: как в оригинале, довольный научный советник докладывает о
+     * корабле, который погубили мы ({@code #DESTROYEDSPACESHIP}), сердитый — о нашем ({@code #LOSTSPACESHIP}).
+     */
+    private void announceSpaceships(int before) {
+        for (int loss = before; loss < world.spaceshipLossCount(); loss++) {
+            int victim = world.spaceshipLossVictim(loss);
+            int by = world.spaceshipLossBy(loss);
+            if (by == activePlayer && victim != activePlayer) {
+                String adjective = civWord(victim, 2, map.playerName(victim));
+                if (!showScriptPopup("DESTROYEDSPACESHIP", (closed, ok) -> { }, "CIVADJ0=" + adjective)) {
+                    popups.show(Popup.text("We have destroyed the " + adjective + " spaceship!")
+                            .advisor(Popup.SCIENCE, Popup.HAPPY));
+                }
+            } else if (victim == activePlayer && by != World.NONE && by != activePlayer) {
+                String nation = civWord(by, 0, map.playerName(by));
+                if (!showScriptPopup("LOSTSPACESHIP", (closed, ok) -> { }, "CIVNOUN0=" + nation)) {
+                    popups.show(Popup.text("The " + nation + " have destroyed our spaceship!")
+                            .advisor(Popup.SCIENCE, Popup.ANGRY));
+                }
+            }
+        }
+    }
+
+    /**
+     * Слова цивилизаций для сообщений советников по id: народ, титул правителя, прилагательное
+     * ({@code Civ3Scenario.civWords}); знание клиента, из правил Civ3.
+     */
     private Map<String, String[]> civWords = Map.of();
     /** Ключ записи цивилопедии по id цивилизации: по нему находятся портреты правителя. */
     private Map<String, String> civPediaKeys = Map.of();
@@ -4419,7 +4450,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private String civWord(int player, int index, String fallback) {
         dev.game4x.core.data.CivDef civ = player < world.playerCount() ? world.playerCiv(player) : null;
         String[] words = civ == null ? null : civWords.get(civ.id());
-        return words == null || words[index].isEmpty() ? fallback : words[index];
+        return words == null || index >= words.length || words[index].isEmpty() ? fallback : words[index];
     }
 
     /** Как советники обращаются к игроку: титул правителя его цивилизации. */
@@ -4774,6 +4805,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int researched = world.playerResearch(activePlayer);
         int[] holders = cityHolders();
         int ruinsBefore = world.ruinCount();
+        int shipsBefore = world.spaceshipLossCount();
         long defeated = 0;
         for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
             defeated |= world.playerDefeated(player) ? 1L << player : 0;
@@ -4881,6 +4913,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 announceWars(warsBefore);
                 announceTurnCaptures(holders);
                 announceRuins(ruinsBefore);
+                announceSpaceships(shipsBefore);
             }
             reportVictory(defeatedBefore, decided);
             if (!"off".equals(ai) && !"all".equals(ai)) {

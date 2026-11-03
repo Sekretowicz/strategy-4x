@@ -19,7 +19,8 @@ paths:
   Поле ввода и ползунок рисует код (листов оригинала для них нет); набор в поле идёт через `keyTyped` → `PopupWindow.typed`;
   текст длиннее поля показывается концом. Окно с полем из игры — комментарий к ходу «Turn Note» (`PrototypeGame.openNote`, F10).
   Захват города игроком открывает окна оригинала (`announceCaptures`: добыча, «оставить или снести», затем
-  сопротивляющиеся), потери и переходы городов за ход — `announceTurnCaptures`, разрушенные города — `announceRuins`,
+  сопротивляющиеся), потери и переходы городов за ход — `announceTurnCaptures`, разрушенные города — `announceRuins`, погибшие космические корабли — `announceSpaceships` (`#DESTROYEDSPACESHIP`,
+  `#LOSTSPACESHIP`),
   объявленные игроку за конец хода войны — `announceWars` (`#SUMMARY_THEY_DECLARE_WAR_ON_US`); титул правителя и название народа —
   `Civ3Scenario.civWords`. Подстановки записи могут быть именованными (`NUM0=26`, `CITY1=Guam`).
   Выпадающий список посреди текста (`$DROPLINK` записи) — `Popup.dropdown`: под текстом по середине, над пунктами,

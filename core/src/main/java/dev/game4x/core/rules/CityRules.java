@@ -651,6 +651,7 @@ public final class CityRules {
         world.setPlayerGold(newOwner, world.playerGold(newOwner) + gold);
         world.addRuin(world.cityTile(city), world.cityName(city), oldOwner, newOwner, gold, World.RUIN_DESTROYED);
         WarRules.cityRazed(world, newOwner, oldOwner);
+        BuildingRules.cityLost(world, city, newOwner);
         erase(world, city);
         // Последним: потерявший город может выбыть, и тогда номера городов меняются.
         VictoryRules.cityTaken(world, oldOwner, newOwner, population);
@@ -741,6 +742,7 @@ public final class CityRules {
         // любой потере культуры, не сжимаются.
         world.setCityPastCulture(city, oldOwner, world.cityCulture(city));
         world.setCityCulture(city, 0);
+        BuildingRules.cityLost(world, city, newOwner);
         world.setCityOwner(city, newOwner);
         // Прежнее сопротивление кончилось вместе с прежним владельцем; кто станет сопротивляться новому,
         // решится в конце хода (OccupationRules.endTurn) — там есть генератор случайных чисел.
@@ -787,6 +789,8 @@ public final class CityRules {
         } else {
             world.addRuin(world.cityTile(city), world.cityName(city), owner, World.NONE, 0, World.RUIN_FALLEN);
         }
+        // Взятый город программы прежнего владельца уже не держит: она ушла при взятии.
+        BuildingRules.cityLost(world, city, world.cityConquered(city) ? owner : World.NONE);
         erase(world, city);
     }
 

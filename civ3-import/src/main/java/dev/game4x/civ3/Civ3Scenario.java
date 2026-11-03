@@ -694,8 +694,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     }
 
     /**
-     * Слова цивилизации для сообщений советников: народ во множественном числе (строка за названием) и
-     * титул правителя (строка за его именем) — оба из блока строк записи RACE.
+     * Слова цивилизации для сообщений советников: народ во множественном числе (строка за названием), титул
+     * правителя (строка за его именем) и прилагательное («Roman»: 40 байт со смещения 88, за ключом цивилопедии) —
+     * все из блока строк записи RACE.
      */
     public static Map<String, String[]> civWords(BiqFile biq) {
         List<BiqFile.Record> records = biq.section("RACE");
@@ -704,7 +705,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         for (int i = 0; i < records.size(); i++) {
             int text = raceText(records.get(i));
             words.put(ids[i], new String[] {records.get(i).string(text + RACE_NAME + 40, 40).trim(),
-                    records.get(i).string(text + 32, 24).trim()});
+                    records.get(i).string(text + 32, 24).trim(), records.get(i).string(text + 88, 40).trim()});
         }
         return words;
     }

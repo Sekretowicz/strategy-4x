@@ -429,6 +429,43 @@ public final class BuildingRules {
         return sum;
     }
 
+    /**
+     * Город уходит от владельца — взят, отдан или разрушен. Если в нём его собственная космическая программа (малое
+     * чудо с {@link BuildingDef#TAG_SPACE_PROGRAM}), гибнет весь его корабль: части во всех его городах. Сама
+     * программа уйдёт вместе с городом, и её, как всякое малое чудо, можно построить заново в другом городе. Гибель
+     * корабля, в котором была хоть одна часть, записывается в журнал мира ({@link World#addSpaceshipLoss}). Звать,
+     * пока город ещё у прежнего владельца.
+     *
+     * @param by кто взял или разрушил город, или {@link World#NONE}
+     */
+    public static void cityLost(World world, int city, int by) {
+        int owner = world.cityOwner(city);
+        boolean program = false;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            BuildingDef def = world.buildings().get(building);
+            program |= def.kind() == BuildingDef.Kind.SMALL_WONDER && def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM)
+                    && world.hasBuilding(city, building);
+        }
+        if (!program) {
+            return;
+        }
+        int lost = 0;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            if (world.buildingFlat(building, Stat.SPACESHIP) <= 0) {
+                continue;
+            }
+            for (int other = 0; other < world.cityCount(); other++) {
+                if (world.cityOwner(other) == owner && world.hasBuilding(other, building)) {
+                    world.removeBuilding(other, building);
+                    lost++;
+                }
+            }
+        }
+        if (lost > 0) {
+            world.addSpaceshipLoss(owner, by);
+        }
+    }
+
     /** Собран ли корабль игрока: все части во всех нужных числах. */
     public static boolean spaceshipDone(World world, int player) {
         int needed = spaceshipNeeded(world);

@@ -267,6 +267,13 @@ public final class World {
     /** У кого город взят силой; смысл имеет, пока {@code cityLoot} не ноль. */
     private byte[] cityTakenFrom = new byte[16];
     /** Руины: разрушенные города по порядку разрушения — клетка, жертва, разрушитель, добыча, ход, как именно. */
+    /**
+     * Погибшие космические корабли по порядку: чей и кто его погубил ({@link #NONE} — никто, город пропал сам). По
+     * этому журналу клиент сообщает о гибели корабля.
+     */
+    private int spaceshipLossCount;
+    private int[] spaceshipLossVictim = new int[4];
+    private int[] spaceshipLossBy = new int[4];
     private int ruinCount;
     private int[] ruinTile = new int[4];
     private int[] ruinVictim = new int[4];
@@ -1855,6 +1862,32 @@ public final class World {
     }
 
     /** Сколько городов разрушено за партию; номер руин постоянен. */
+    /** Записывает гибель космического корабля игрока {@code victim}; {@code by} — кто погубил, или {@link #NONE}. */
+    public void addSpaceshipLoss(int victim, int by) {
+        if (spaceshipLossCount == spaceshipLossVictim.length) {
+            spaceshipLossVictim = Arrays.copyOf(spaceshipLossVictim, spaceshipLossCount * 2);
+            spaceshipLossBy = Arrays.copyOf(spaceshipLossBy, spaceshipLossCount * 2);
+        }
+        spaceshipLossVictim[spaceshipLossCount] = victim;
+        spaceshipLossBy[spaceshipLossCount] = by;
+        spaceshipLossCount++;
+    }
+
+    /** Сколько космических кораблей погибло за партию. */
+    public int spaceshipLossCount() {
+        return spaceshipLossCount;
+    }
+
+    /** Чей корабль погиб: номер записи журнала — от 0 до {@link #spaceshipLossCount}. */
+    public int spaceshipLossVictim(int loss) {
+        return spaceshipLossVictim[loss];
+    }
+
+    /** Кто погубил корабль, или {@link #NONE}. */
+    public int spaceshipLossBy(int loss) {
+        return spaceshipLossBy[loss];
+    }
+
     public int ruinCount() {
         return ruinCount;
     }
@@ -2808,6 +2841,10 @@ public final class World {
                 hash = mix(hash, colonyCount);
                 for (int colony = 0; colony < colonyCount; colony++) {
                     hash = mix(hash, (long) colonyTile[colony] << 8 | colonyOwner[colony] & 0xFF);
+                }
+                hash = mix(hash, spaceshipLossCount);
+                for (int loss = 0; loss < spaceshipLossCount; loss++) {
+                    hash = mix(hash, (long) spaceshipLossVictim[loss] << 32 | spaceshipLossBy[loss] & 0xFFFFFFFFL);
                 }
                 hash = mix(hash, ruinCount);
                 for (int ruin = 0; ruin < ruinCount; ruin++) {
