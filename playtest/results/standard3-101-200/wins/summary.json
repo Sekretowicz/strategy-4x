@@ -1,0 +1,643 @@
+{
+ "games": 100,
+ "seeds": [
+  101,
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109,
+  110,
+  111,
+  112,
+  113,
+  114,
+  115,
+  116,
+  117,
+  118,
+  119,
+  120,
+  121,
+  122,
+  123,
+  124,
+  125,
+  126,
+  127,
+  128,
+  129,
+  130,
+  131,
+  132,
+  133,
+  134,
+  135,
+  136,
+  137,
+  138,
+  139,
+  140,
+  141,
+  142,
+  143,
+  144,
+  145,
+  146,
+  147,
+  148,
+  149,
+  150,
+  151,
+  152,
+  153,
+  154,
+  155,
+  156,
+  157,
+  158,
+  159,
+  160,
+  161,
+  162,
+  163,
+  164,
+  165,
+  166,
+  167,
+  168,
+  169,
+  170,
+  171,
+  172,
+  173,
+  174,
+  175,
+  176,
+  177,
+  178,
+  179,
+  180,
+  181,
+  182,
+  183,
+  184,
+  185,
+  186,
+  187,
+  188,
+  189,
+  190,
+  191,
+  192,
+  193,
+  194,
+  195,
+  196,
+  197,
+  198,
+  199,
+  200
+ ],
+ "winKind": {
+  "turn limit": 88,
+  "space": 10,
+  "culture": 2
+ },
+ "winners": {
+  "": 88,
+  "rome": 3,
+  "persia": 3,
+  "babylon": 2,
+  "china": 1,
+  "germany": 1,
+  "greece": 1,
+  "egypt": 1
+ },
+ "ends": {
+  "turn limit": 88,
+  "victory": 12
+ },
+ "wars": {
+  "median": 6.0,
+  "q1": 3.0,
+  "q3": 9.0,
+  "min": 0,
+  "max": 20,
+  "n": 100
+ },
+ "deals": {
+  "median": 443.5,
+  "q1": 388.75,
+  "q3": 496.25,
+  "min": 284,
+  "max": 678,
+  "n": 100
+ },
+ "alliances": {
+  "median": 3.0,
+  "q1": 1.0,
+  "q3": 6.0,
+  "min": 0,
+  "max": 16,
+  "n": 100
+ },
+ "defeatedCount": {
+  "median": 1.0,
+  "q1": 0.0,
+  "q3": 2.0,
+  "min": 0,
+  "max": 4,
+  "n": 100
+ },
+ "citiesTaken": {
+  "median": 39.5,
+  "q1": 27.0,
+  "q3": 66.25,
+  "min": 7,
+  "max": 150,
+  "n": 100
+ },
+ "citiesDestroyed": {
+  "median": 1.0,
+  "q1": 0.0,
+  "q3": 2.0,
+  "min": 0,
+  "max": 18,
+  "n": 100
+ },
+ "overseasFounded": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 0.0,
+  "min": 0,
+  "max": 4,
+  "n": 100
+ },
+ "islandFounded": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 0.0,
+  "min": 0,
+  "max": 0,
+  "n": 100
+ },
+ "overseasTaken": {
+  "median": 1.0,
+  "q1": 0.0,
+  "q3": 5.0,
+  "min": 0,
+  "max": 23,
+  "n": 100
+ },
+ "overseasCampaignsPlanned": {
+  "median": 2.0,
+  "q1": 0.0,
+  "q3": 11.25,
+  "min": 0,
+  "max": 49,
+  "n": 100
+ },
+ "overseasCampaignsWon": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 2.0,
+  "min": 0,
+  "max": 9,
+  "n": 100
+ },
+ "campaignsPlanned": {
+  "median": 52.5,
+  "q1": 32.75,
+  "q3": 92.5,
+  "min": 0,
+  "max": 237,
+  "n": 100
+ },
+ "campaignsWon": {
+  "median": 31.0,
+  "q1": 18.0,
+  "q3": 54.0,
+  "min": 0,
+  "max": 162,
+  "n": 100
+ },
+ "freeLandPctT100": {
+  "median": 58.25,
+  "q1": 56.175000000000004,
+  "q3": 61.55,
+  "min": 50.0,
+  "max": 68.1,
+  "n": 100
+ },
+ "freeLandPctT200": {
+  "median": 8.1,
+  "q1": 5.875,
+  "q3": 11.7,
+  "min": 3.6,
+  "max": 30.9,
+  "n": 100
+ },
+ "freeLandPctEnd": {
+  "median": 0.9,
+  "q1": 0.5,
+  "q3": 1.325,
+  "min": 0.1,
+  "max": 22.3,
+  "n": 100
+ },
+ "lastCityFounded": {
+  "median": 227.5,
+  "q1": 194.0,
+  "q3": 407.0,
+  "min": 160,
+  "max": 534,
+  "n": 100
+ },
+ "claimed90On": {
+  "median": 192,
+  "q1": 184.5,
+  "q3": 206.0,
+  "min": 170,
+  "max": 385,
+  "n": 99
+ },
+ "maxTechs": {
+  "median": 69.5,
+  "q1": 66.0,
+  "q3": 73.0,
+  "min": 61,
+  "max": 76,
+  "n": 100
+ },
+ "minTechs": {
+  "median": 39.5,
+  "q1": 30.75,
+  "q3": 52.0,
+  "min": 8,
+  "max": 65,
+  "n": 100
+ },
+ "maxEra": {
+  "median": 3.0,
+  "q1": 3.0,
+  "q3": 3.0,
+  "min": 2,
+  "max": 3,
+  "n": 100
+ },
+ "firstModernOn": {
+  "median": 441,
+  "q1": 423.0,
+  "q3": 464.0,
+  "min": 375,
+  "max": 521,
+  "n": 99
+ },
+ "modernPlayers": {
+  "median": 5.0,
+  "q1": 3.0,
+  "q3": 6.0,
+  "min": 0,
+  "max": 8,
+  "n": 100
+ },
+ "airBuilt": {
+  "median": 594.5,
+  "q1": 459.75,
+  "q3": 768.25,
+  "min": 199,
+  "max": 1440,
+  "n": 100
+ },
+ "airAttacks": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 0.0,
+  "min": 0,
+  "max": 0,
+  "n": 100
+ },
+ "airGone": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 1.25,
+  "min": 0,
+  "max": 181,
+  "n": 100
+ },
+ "airAliveEnd": {
+  "median": 590.5,
+  "q1": 451.0,
+  "q3": 764.75,
+  "min": 199,
+  "max": 1437,
+  "n": 100
+ },
+ "spacePartsBuilt": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 6.0,
+  "min": 0,
+  "max": 15,
+  "n": 100
+ },
+ "cities": {
+  "median": 102.0,
+  "q1": 100.0,
+  "q3": 104.0,
+  "min": 80,
+  "max": 110,
+  "n": 100
+ },
+ "violations": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 0.0,
+  "min": 0,
+  "max": 0,
+  "n": 100
+ },
+ "barbCamps": {
+  "median": 2.0,
+  "q1": 2.0,
+  "q3": 3.0,
+  "min": 0,
+  "max": 11,
+  "n": 100
+ },
+ "barbarians": {
+  "median": 10.0,
+  "q1": 4.0,
+  "q3": 14.0,
+  "min": 0,
+  "max": 85,
+  "n": 100
+ },
+ "settlersLeft": {
+  "median": 36.0,
+  "q1": 28.75,
+  "q3": 41.25,
+  "min": 3,
+  "max": 59,
+  "n": 100
+ },
+ "unitsEnd": {
+  "median": 5814.0,
+  "q1": 5129.75,
+  "q3": 6398.25,
+  "min": 2762,
+  "max": 7527,
+  "n": 100
+ },
+ "gamesWithModern": 99,
+ "gamesWithApollo": 45,
+ "gamesWithAir": 100,
+ "gamesWithCrash": [],
+ "gamesWithViolations": [],
+ "gamesFailed": [],
+ "playerEraEnd": {
+  "Modern": 445,
+  "Industrial": 236,
+  "Middle Ages": 20
+ },
+ "player_techs": {
+  "median": 62.0,
+  "q1": 56.0,
+  "q3": 65.0,
+  "min": 8,
+  "max": 76,
+  "n": 800
+ },
+ "player_cities": {
+  "median": 12.0,
+  "q1": 7.0,
+  "q3": 19.0,
+  "min": 0,
+  "max": 47,
+  "n": 800
+ },
+ "player_citizens": {
+  "median": 162.5,
+  "q1": 71.75,
+  "q3": 269.5,
+  "min": 0,
+  "max": 769,
+  "n": 800
+ },
+ "player_territoryPct": {
+  "median": 18.6,
+  "q1": 10.1,
+  "q3": 28.525,
+  "min": 0.0,
+  "max": 75.7,
+  "n": 800
+ },
+ "player_warsDeclared": {
+  "median": 1.0,
+  "q1": 0.0,
+  "q3": 1.0,
+  "min": 0,
+  "max": 8,
+  "n": 800
+ },
+ "player_warsAny": {
+  "median": 1.0,
+  "q1": 0.0,
+  "q3": 2.0,
+  "min": 0,
+  "max": 9,
+  "n": 800
+ },
+ "player_deals": {
+  "median": 110.5,
+  "q1": 73.0,
+  "q3": 146.0,
+  "min": 0,
+  "max": 328,
+  "n": 800
+ },
+ "player_airBuilt": {
+  "median": 16.0,
+  "q1": 0.0,
+  "q3": 108.25,
+  "min": 0,
+  "max": 1204,
+  "n": 800
+ },
+ "player_overseasFounded": {
+  "median": 0.0,
+  "q1": 0.0,
+  "q3": 0.0,
+  "min": 0,
+  "max": 4,
+  "n": 800
+ },
+ "byCiv": {
+  "aztecs": {
+   "traits": "agricultural+militaristic",
+   "wins": 0,
+   "defeated": 18,
+   "warsDeclared": 0.88,
+   "warsVictim": 1.14,
+   "techsMedian": 59.0,
+   "citiesMedian": 9.0,
+   "territoryPctMedian": 13.649999999999999,
+   "airBuiltMean": 39.0,
+   "overseasFoundedMean": 0,
+   "overseasTakenMean": 0.39
+  },
+  "babylon": {
+   "traits": "religious+scientific",
+   "wins": 2,
+   "defeated": 9,
+   "warsDeclared": 0.66,
+   "warsVictim": 0.61,
+   "techsMedian": 63.0,
+   "citiesMedian": 14.0,
+   "territoryPctMedian": 21.15,
+   "airBuiltMean": 102.8,
+   "overseasFoundedMean": 0.01,
+   "overseasTakenMean": 0.34
+  },
+  "china": {
+   "traits": "industrious+militaristic",
+   "wins": 1,
+   "defeated": 4,
+   "warsDeclared": 0.85,
+   "warsVictim": 0.58,
+   "techsMedian": 62.0,
+   "citiesMedian": 12.0,
+   "territoryPctMedian": 18.35,
+   "airBuiltMean": 85.7,
+   "overseasFoundedMean": 0,
+   "overseasTakenMean": 0.45
+  },
+  "egypt": {
+   "traits": "industrious+religious",
+   "wins": 1,
+   "defeated": 16,
+   "warsDeclared": 0.84,
+   "warsVictim": 0.88,
+   "techsMedian": 61.0,
+   "citiesMedian": 12.5,
+   "territoryPctMedian": 18.9,
+   "airBuiltMean": 93.6,
+   "overseasFoundedMean": 0.01,
+   "overseasTakenMean": 0.29
+  },
+  "germany": {
+   "traits": "militaristic+scientific",
+   "wins": 1,
+   "defeated": 20,
+   "warsDeclared": 0.72,
+   "warsVictim": 1.22,
+   "techsMedian": 59.0,
+   "citiesMedian": 9.0,
+   "territoryPctMedian": 13.55,
+   "airBuiltMean": 38.7,
+   "overseasFoundedMean": 0,
+   "overseasTakenMean": 0.35
+  },
+  "greece": {
+   "traits": "commercial+scientific",
+   "wins": 1,
+   "defeated": 16,
+   "warsDeclared": 0.39,
+   "warsVictim": 0.74,
+   "techsMedian": 62.0,
+   "citiesMedian": 11.0,
+   "territoryPctMedian": 18.55,
+   "airBuiltMean": 72.2,
+   "overseasFoundedMean": 0.01,
+   "overseasTakenMean": 0.26
+  },
+  "persia": {
+   "traits": "industrious+scientific",
+   "wins": 3,
+   "defeated": 6,
+   "warsDeclared": 1.11,
+   "warsVictim": 0.76,
+   "techsMedian": 63.0,
+   "citiesMedian": 14.0,
+   "territoryPctMedian": 23.299999999999997,
+   "airBuiltMean": 98.7,
+   "overseasFoundedMean": 0.05,
+   "overseasTakenMean": 0.7
+  },
+  "rome": {
+   "traits": "commercial+militaristic",
+   "wins": 3,
+   "defeated": 10,
+   "warsDeclared": 0.92,
+   "warsVictim": 0.44,
+   "techsMedian": 62.0,
+   "citiesMedian": 14.0,
+   "territoryPctMedian": 21.1,
+   "airBuiltMean": 104.7,
+   "overseasFoundedMean": 0,
+   "overseasTakenMean": 0.25
+  }
+ },
+ "warsTotal": 642,
+ "warsAggressorKnown": 637,
+ "warStartEra": {
+  "Middle Ages": 319,
+  "Industrial": 244,
+  "Ancient": 58,
+  "Modern": 21
+ },
+ "warOutcome": {
+  "defeated": 124,
+  "peace": 468,
+  "ongoing": 50
+ },
+ "warDuration": {
+  "median": 21.0,
+  "q1": 20.0,
+  "q3": 37.75,
+  "min": 0,
+  "max": 433,
+  "n": 642
+ },
+ "warStart": {
+  "median": 273.0,
+  "q1": 219.0,
+  "q3": 355.0,
+  "min": 63,
+  "max": 538,
+  "n": 642
+ },
+ "warSharedContinent": 530,
+ "warSameHome": 480,
+ "warViaAlliance": 7,
+ "warDealWithin20": 125,
+ "warAttackToDefense": {
+  "median": 1.8849999999999998,
+  "q1": 1.01,
+  "q3": 3.5925,
+  "n": 636
+ },
+ "warAggressorWonCities": 302,
+ "warNoCities": 132,
+ "warsDeclaredByTrait": {
+  "agricultural": 0.88,
+  "commercial": 0.66,
+  "industrious": 0.93,
+  "militaristic": 0.84,
+  "religious": 0.75,
+  "scientific": 0.72
+ },
+ "dealKinds": {
+  "gold": 40172,
+  "tech": 13406,
+  "gold_per_turn": 28211,
+  "resource": 34719,
+  "alliance": 352,
+  "peace": 469,
+  "city": 21
+ }
+}
