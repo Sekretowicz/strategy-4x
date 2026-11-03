@@ -533,7 +533,8 @@ class DealAiTest {
 
         DealAi.negotiate(world, 0);
 
-        // Силы и размер равны: союз стоит номинал (200) обоим — первый платит его золотом, третий вступает в войну.
+        // Силы и размер равны: союз стоит номинал (200) обоим — первому он выгоден на мерку, третьему чужая ссора
+        // (с целью не воевал: желание — половина, log₂ ½ — минус мерка). Первый платит золотом, третий вступает.
         assertThat(DealRules.find(world, 0, 2, Kind.ALLIANCE, 1)).isNotEqualTo(World.NONE);
         assertThat(DiplomacyRules.atWar(world, 2, 1)).isTrue();
         assertThat(world.playerGold(0)).isEqualTo(800);
@@ -565,9 +566,13 @@ class DealAiTest {
         assertThat(DealRules.sign(world, 2, 1, new long[] {DealRules.item(Kind.PEACE, 2)})).isEqualTo(Offer.OK);
         DiplomacyRules.declareWar(world, 0, 1);
 
-        // Третий только что помирился с целью: мир в сроке, в союз он не вступает ни за какую плату.
+        // Третий только что помирился с целью: союз сорвёт мир в его сроке. Это не запрещено, но стоит сотой доли
+        // желания (boundPercent 1), и ещё половину — память о мире после срока (peacePercent 100): log₂ 0,005 — минус
+        // 7,6 мерки, больше, чем есть в казне у первого.
+        long expected = Math.round(200 * Math.log(0.01 * 0.5) / Math.log(2));
+        assertThat(DealAi.allianceGain(world, 2, 0, 1, new MilitaryPower(world, 100, 100))).isEqualTo(expected);
         assertThat(DealAi.judge(world, 2, 0, new long[] {DealRules.item(Kind.ALLIANCE, 0, 1, 0), gold(0, 1000)}))
-                .isEqualTo(Verdict.NEVER);
+                .isNotEqualTo(Verdict.ACCEPT);
     }
 
     @Test
@@ -597,14 +602,18 @@ class DealAiTest {
         world.addUnit(DiplomacyFixture.WARRIOR, 2, fixture.at(8, 30));
         MilitaryPower power = new MilitaryPower(world, 100, 100);
 
-        // Цель вчетверо сильнее третьего: вступить стоит вчетверо дороже номинала.
-        assertThat(DealAi.allianceWorth(world, 2, 0, 1, power)).isEqualTo(800);
+        // Третий с первым против цели: 2 против 4 — силы в первой степени, половина; с целью не воевал — половина;
+        // цель вдвое сильнее средней державы (4 из 6 на троих) — в квадрате, вчетверо охотнее. Желание — единица:
+        // против сильного вступает даром, хотя коалиция слабее.
+        assertThat(DealAi.allianceGain(world, 2, 0, 1, power)).isZero();
+        assertThat(DealAi.allianceWorth(world, 2, 0, 1, power)).isZero();
         // Первому враг вчетверо сильнее, а союзник прибавит лишь пятую часть войны: 200 × 4 × 2 × 1/5.
         assertThat(DealAi.allianceWorth(world, 0, 2, 1, power)).isEqualTo(320);
-        // Обида на цель — неприязнь, которую вступающий ставит против цены: две войны — 16 очков по 15 % мерки (200).
+        // Обида на цель: две войны — 16 очков, по 10 % желания за очко (×2,6).
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
-        assertThat(DealAi.allianceGain(world, 2, 0, 1, power)).isEqualTo(200 * 16 * 15 / 100 - 800);
+        assertThat(DealAi.allianceGain(world, 2, 0, 1, power))
+                .isEqualTo(Math.round(200 * Math.log(2.6) / Math.log(2)));
     }
 
     @Test
@@ -612,7 +621,7 @@ class DealAiTest {
         World world = acquainted();
         world.setPlayerHuman(1, true);
         DiplomacyRules.declareWar(world, 0, 1);
-        // Третий зол на цель: та воевала с ним (16 очков обиды, неприязнь 480 против цены войны 200).
+        // Третий зол на цель: та воевала с ним (16 очков обиды — ×2,6 желания против половины за чужую ссору).
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
         AttitudeRules.offend(world, 2, 1, AttitudeParams.Grievance.WAR);
 
@@ -656,7 +665,7 @@ class DealAiTest {
     }
 
     @Test
-    void aiWithLandToSettleStaysOutOfAlliances() {
+    void aiWithLandToSettleAsksMoreForAnAlliance() {
         // Заготовка ИИ: поселенец строится, вокруг — пустой луг.
         AiFixture land = new AiFixture();
         land.civs = List.of(AiFixture.civ("first"), AiFixture.civ("second"), AiFixture.civ("third"));
@@ -675,8 +684,13 @@ class DealAiTest {
         DiplomacyRules.declareWar(world, 0, 1);
         long alliance = DealRules.item(Kind.ALLIANCE, 0, 1, 0);
 
+        // Свободная земля не запрещает союз, но снижает желание: 1 / (1 + 3 × места / города), и чужая ссора — половина.
         assertThat(WarDecision.freeLand(world, 2)).isTrue();
-        assertThat(DealAi.judge(world, 2, 0, new long[] {alliance, gold(0, 1000)})).isEqualTo(Verdict.NEVER);
+        int sites = WarDecision.freeSites(world, 2, WarDecision.Weights.DEFAULT.landSitesPerCity());
+        double willing = 0.5 / (1 + 3.0 * sites);
+        assertThat(DealAi.allianceGain(world, 2, 0, 1, new MilitaryPower(world, 100, 100)))
+                .isEqualTo(Math.round(200 * Math.log(willing) / Math.log(2)));
+        assertThat(DealAi.judge(world, 2, 0, new long[] {alliance, gold(0, 1000)})).isNotEqualTo(Verdict.ACCEPT);
         // Тот, кто уже воюет с целью, расселению не помеха: союз ему выгоден.
         assertThat(DealAi.judge(world, 0, 2, new long[] {alliance})).isEqualTo(Verdict.ACCEPT);
     }

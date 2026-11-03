@@ -96,6 +96,8 @@ public final class DiplomacyFixture {
     /** Туман войны; {@code null} — без тумана. */
     public VisionParams vision;
     public int players = 3;
+    /** Оптимальное число городов (OCN); ноль — не задано. */
+    public int optimalCities;
 
     public DiplomacyFixture() {
         Arrays.fill(resources, WorldMap.NONE);
@@ -115,6 +117,9 @@ public final class DiplomacyFixture {
                 .withDiplomacy(diplomacy);
         if (vision != null) {
             rules = rules.withVision(vision);
+        }
+        if (optimalCities > 0) {
+            rules = rules.withOptimalCities(optimalCities);
         }
         CivDef[] civs = new CivDef[players];
         return new World(map, rules, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);

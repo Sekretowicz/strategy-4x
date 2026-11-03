@@ -114,15 +114,15 @@ public final class DealAi {
      * <ul>
      *   <li>тому, кто уже воюет с целью, — выгода: тем больше, чем сильнее враг против него самого и чем больше
      *       прибавит к войне союзник — {@code мерка × враг / свой × 2 × союзник / (союзник + враг)};</li>
-     *   <li>тому, кто союзом вступает в войну, — неприязнь к цели минус цена войны: неприязнь —
-     *       {@link #HATE_PERCENT} мерки за очко обиды на цель ({@link AttitudeRules}), цена — {@code мерка × цель /
-     *       свой}, втрое и больше против того, у кого нет города на его материке
-     *       ({@link WarDecision.Weights#overseasPercent}). Кто зол на цель сильнее, чем боится войны, вступает и
-     *       без платы.</li>
+     *   <li>тому, кто союзом вступает в войну, — {@code мерка × log₂ W}, где W — его желание
+     *       ({@link WarDecision#willingness}: те же множители, что решают о нападении, — силы вместе с теми, кто уже
+     *       воюет с целью, обида, ущерб и реванш, свободная земля, сорванные сделки, чужая ссора, баланс сил). Вдвое
+     *       охотнее безразличия — плюс мерка, вдвое неохотнее — минус мерка: столько он и попросит. W ноль (уже
+     *       воюет) — союз отвергается раньше ({@link #blocked}).</li>
      * </ul>
-     * Равные силы и размер, обиды нет — мерка с обеих сторон: на сильного врага слабый не вступится и за плату,
-     * сильного союзника слабый зовёт охотно. За город — потому что война стоит державе тем больше, чем она больше, и
-     * плата должна быть заметна рядом с её казной.
+     * Равные силы и размер, ни обид, ни войн между вступающим и целью — минус мерка: чужая ссора
+     * ({@link StandardWarFactor#STRANGER}) стоит платы. Сильного союзника слабый зовёт охотно. За город — потому что
+     * война стоит державе тем больше, чем она больше, и плата должна быть заметна рядом с её казной.
      */
     static long allianceGain(World world, int ai, int other, int target, MilitaryPower power) {
         long base = (long) world.rules().diplomacy().allianceWorth() * Math.max(1, world.cityCountOf(ai));
@@ -132,12 +132,12 @@ public final class DealAi {
             long ally = Math.max(1, power.strength(other));
             return Math.max(0, base * ratio(enemy, mine) / 100 * 2 * ally / (ally + enemy));
         }
-        long cost = base * ratio(enemy, mine) / 100;
-        if (!WarDecision.neighbours(world, ai, target)) {
-            cost = cost * 100 / Math.max(1, WarDecision.Weights.DEFAULT.overseasPercent());
+        double willing = WarDecision.willingness(world, ai, target, power);
+        if (willing <= 0) {
+            // Не вступит ни за что: цена — сколько угодно; сделку раньше отвергнет blocked.
+            return -base * REFUSED_BASES;
         }
-        int grudge = Math.max(0, -AttitudeRules.attitude(world, ai, target));
-        return base * grudge * HATE_PERCENT / 100 - cost;
+        return Math.round(base * StrictMath.log(willing) / StrictMath.log(2));
     }
 
     /** Отношение сил в процентах, не дальше {@link #MAX_RATIO} раз в обе стороны. */
@@ -147,8 +147,8 @@ public final class DealAi {
 
     /** Во сколько раз, не больше, отношение сил меняет цену союза. */
     private static final int MAX_RATIO = 4;
-    /** Сколько процентов мерки союза стоит для ИИ каждое очко обиды на цель: столько он готов за войну с ней. */
-    private static final int HATE_PERCENT = 15;
+    /** Цена союза, на который ИИ не пойдёт ни за что, в мерках: заведомо больше любой казны рядом с меркой. */
+    private static final int REFUSED_BASES = 1000;
 
     /** Оценка армий для торга: без доли «за морем» и надбавки войны. */
     private static MilitaryPower forces(World world) {
@@ -368,10 +368,10 @@ public final class DealAi {
         for (long item : items) {
             if (never(world, ai, item) || DealRules.kind(item) == Kind.ALLIANCE
                     && !DiplomacyRules.atWar(world, ai, DealRules.arg(item))
-                    && (DiplomacyRules.atWar(world, ai) || WarDecision.freeLand(world, ai)
-                    || DealRules.bound(world, ai, DealRules.arg(item)))) {
-                // Союз объявляет цели войну: как и сам (WarDecision), ИИ не вступает в неё, пока есть куда
-                // расселяться, уже воюя и со сделкой с целью в её сроке — недавний мир за союз не срывают.
+                    && WarDecision.willingness(world, ai, DealRules.arg(item), forces(world)) <= 0) {
+                // Союз объявляет цели войну: закрыты ворота набора союза (WarDecision) — уже воюет с другим. Свободная
+                // земля и сделки с целью не запрещают, а поднимают цену (allianceGain): недавний мир ИИ обычно не
+                // срывает, но не запрещено и это.
                 return true;
             }
         }
@@ -835,19 +835,39 @@ public final class DealAi {
     /**
      * Союзники в войну: ИИ зовёт каждого компьютерного игрока, с кем мир и кто сам с врагом не воюет, в союз против
      * каждого, с кем воюет, и доплачивает, сколько тот попросит и сколько союз стоит ему самому
-     * ({@link #allianceWorth}). Тот, кому ещё есть куда расселяться, в войну не вступает ни за что.
+     * ({@link #allianceWorth}). Зовёт по убыванию желания ({@link WarDecision#willingness}): сначала тех, кто вступит
+     * дешевле или даром, — так казны хватает на самых охочих; равные — по порядку номеров.
      */
     private static void seekAllies(World world, int ai) {
+        MilitaryPower power = forces(world);
+        int[] invited = new int[world.playerCount()];
+        double[] willing = new double[world.playerCount()];
         for (int enemy = 0; enemy < world.playerCount(); enemy++) {
             if (!world.atWar(ai, enemy) || !world.playerAlive(enemy)) {
                 continue;
             }
+            long item = DealRules.item(Kind.ALLIANCE, ai, enemy, 0);
+            int count = 0;
             for (int other = 0; other < world.playerCount(); other++) {
-                long item = DealRules.item(Kind.ALLIANCE, ai, enemy, 0);
                 if (other != ai && other != enemy && !world.playerHuman(other) && world.playerAlive(other)
                         && !world.atWar(ai, other) && !world.atWar(other, enemy)
                         && DealRules.canOffer(world, ai, other, item) == Offer.OK) {
-                    agree(world, ai, other, new long[] {item});
+                    // Вставка по убыванию желания; равные остаются в порядке номеров.
+                    double want = WarDecision.willingness(world, other, enemy, power);
+                    int at = count++;
+                    for (; at > 0 && willing[at - 1] < want; at--) {
+                        invited[at] = invited[at - 1];
+                        willing[at] = willing[at - 1];
+                    }
+                    invited[at] = other;
+                    willing[at] = want;
+                }
+            }
+            for (int i = 0; i < count; i++) {
+                // Предыдущий союз мог изменить расклад: вступивший уже воюет с врагом.
+                if (!world.atWar(invited[i], enemy)
+                        && DealRules.canOffer(world, ai, invited[i], item) == Offer.OK) {
+                    agree(world, ai, invited[i], new long[] {item});
                 }
             }
         }

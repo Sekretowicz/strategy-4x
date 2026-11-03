@@ -13,15 +13,81 @@ import dev.game4x.core.world.World;
  * соприкасаются (за них спорит культура). По нему ИИ судит, кто войну выигрывает и чего стоит мир
  * ({@code core.ai.DealAi}). Счёт начинается заново с каждой войной ({@link #begin}); хранилище — {@code World}.
  * Разрушенный город — ещё и вечная обида жертвы ({@link Grievance#RAZED_CITY}).
+ * <p>
+ * Кроме счёта идущей войны — история пары за всю партию, которая с новой войной не сбрасывается: сколько войн было
+ * ({@link #warsEver}), когда был последний мир ({@link #peaceTurn}), сколько городов каждая сторона взяла у другой за
+ * все войны ({@link #capturesEver}), разрушила ({@link #razedEver}) и сколько её юнитов убила ({@link #killsEver}).
+ * Это постоянная память ущерба: она не тает и на отношение ({@link AttitudeRules}) не влияет. По ней ИИ помнит, кого
+ * бил и от кого терпел ({@code core.ai.WarDecision}).
  */
 public final class WarRules {
 
     private WarRules() {
     }
 
-    /** Началась война пары: счёт с нуля, клетки сторон на начало. Зовут те, кто войну записывает. */
+    /** Началась война пары: счёт с нуля, клетки сторон на начало, ещё одна война в истории. */
     static void begin(World world, int player, int other) {
         world.startWarRecord(player, other, tiles(world, player), tiles(world, other));
+    }
+
+    /** Пара помирилась (мир сделкой или без неё): ход мира — в историю. Зовёт {@code DealRules.peaceMade}. */
+    static void ended(World world, int player, int other) {
+        world.endWarRecord(player, other);
+    }
+
+    /** Сколько войн было у пары за партию, включая идущую. */
+    public static int warsEver(World world, int player, int other) {
+        return world.warsEver(player, other);
+    }
+
+    /** Ход последнего мира пары; ноль — после войны мира ещё не было (или войн не было вовсе). */
+    public static int peaceTurn(World world, int player, int other) {
+        return world.warPeaceTurn(player, other);
+    }
+
+    /** Сколько городов {@code other} взял силой {@code player} за все войны партии. */
+    public static int capturesEver(World world, int player, int other) {
+        return world.warCapturesEver(player, other);
+    }
+
+    /** Сколько городов {@code other} разрушил {@code player} за все войны партии. */
+    public static int razedEver(World world, int player, int other) {
+        return world.warRazedEver(player, other);
+    }
+
+    /**
+     * Сколько раз пара подписывала союз против кого-то за партию ({@code DealRules}, пункт союза); с концом союза и
+     * новой войной не сбрасывается.
+     */
+    public static int alliancesEver(World world, int player, int other) {
+        return world.alliancesEver(player, other);
+    }
+
+    /** Сколько раз пара подписывала мир за партию ({@code DealRules}, пункт мира). */
+    public static int peacesEver(World world, int player, int other) {
+        return world.peacesEver(player, other);
+    }
+
+    /**
+     * Сколько обменов пара подписала за партию: сделок, где дали обе стороны ({@code DealRules.exchange}); мир и
+     * союз — не обмен.
+     */
+    public static int tradesEver(World world, int player, int other) {
+        return world.tradesEver(player, other);
+    }
+
+    /** Сколько сухопутных юнитов {@code other} убил {@code player} за все войны партии. */
+    public static int killsEver(World world, int player, int other) {
+        return world.warKillsEver(player, other);
+    }
+
+    /** Сколько городов, взятых силой у {@code victim}, сейчас у {@code holder} — за любую войну. */
+    public static int citiesTakenHeld(World world, int holder, int victim) {
+        int held = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            held += world.cityOwner(city) == holder && world.cityTakenFrom(city) == victim ? 1 : 0;
+        }
+        return held;
     }
 
     /**
@@ -78,11 +144,7 @@ public final class WarRules {
      * него сейчас городов, отнятых у {@code other} силой.
      */
     public static int citiesHeld(World world, int player, int other) {
-        int held = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            held += world.cityOwner(city) == player && world.cityTakenFrom(city) == other ? 1 : 0;
-        }
-        return Math.min(held, world.warCaptures(player, other));
+        return Math.min(citiesTakenHeld(world, player, other), world.warCaptures(player, other));
     }
 
     /** Сколько городов {@code other} разрушил {@code player} за эту войну. */

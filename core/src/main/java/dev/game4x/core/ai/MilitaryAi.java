@@ -380,7 +380,9 @@ public final class MilitaryAi {
 
     /**
      * @param settleFirst решает ли войну кубик ({@link WarDecision}): тогда и не выступивший замысел против того, с кем
-     *                    мир, бросается, если игроку снова есть куда расселяться — задуман он был, когда места не было
+     *                    мир, бросается, если кубик войны сейчас не дал бы вовсе ({@link WarDecision#ready}: ворота
+     *                    закрыты — например, городов стало мало). Свободная земля замысел больше не бросает: она лишь
+     *                    снижала шанс, когда он выпал
      */
     private boolean alive(World world, Campaign campaign, boolean settleFirst) {
         int player = campaign.player();
@@ -397,7 +399,7 @@ public final class MilitaryAi {
         if (!DiplomacyRules.atWar(world, player, owner) && (launched
                 || DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK
                 || DealRules.bound(world, player, owner) || DiplomacyRules.atWar(world, player)
-                || settleFirst && WarDecision.freeLand(world, player))) {
+                || settleFirst && !WarDecision.ready(world, player))) {
             return false;
         }
         long power = Forces.power(world, player, campaign.targetTile());

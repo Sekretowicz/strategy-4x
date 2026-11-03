@@ -198,6 +198,27 @@ public final class World {
     private final int[] warCaptures;
     private final int[] warRazed;
     /**
+     * История войн пары за всю партию, с новой войной не сбрасывается: {@code [игрок * owners + другой]}. Сколько
+     * войн у пары было (одно число на пару, записано с обеих сторон), ход последнего мира (тоже на пару; ноль — мира
+     * после войны ещё не было) и сколько второму первый причинил за все войны: городов взял силой, разрушил,
+     * сухопутных юнитов убил. Это постоянная память ущерба: она не тает и на отношение не влияет. Хранилище для
+     * {@code WarRules}; читает ИИ ({@code core.ai.WarDecision}: реванш, лёгкая добыча, вражда за ущерб).
+     */
+    private final int[] warsEver;
+    private final int[] warPeaceTurn;
+    private final int[] warCapturesEver;
+    private final int[] warRazedEver;
+    private final int[] warKillsEver;
+    /**
+     * Что пару связывало за всю партию: {@code [игрок * owners + другой]}, с обеих сторон. Сколько раз подписывала
+     * союз против кого-то, мир и обмен (сделку, где дали обе стороны). Память: не тает и с концом сделки не
+     * сбрасывается. Хранилище для {@code WarRules}; читает ИИ ({@code core.ai.WarDecision}: с соратником, с тем, с кем
+     * мирились и торговали, воюют неохотнее).
+     */
+    private final int[] alliancesEver;
+    private final int[] peacesEver;
+    private final int[] tradesEver;
+    /**
      * Действующие сделки по номеру: стороны, ход подписания и пункты, которые действуют, пока сделка жива
      * (см. {@code DealRules}). Сторона {@link #NONE} — номер свободен; свободный номер достаётся следующей сделке.
      */
@@ -494,6 +515,14 @@ public final class World {
         this.warKills = new int[owners * owners];
         this.warCaptures = new int[owners * owners];
         this.warRazed = new int[owners * owners];
+        this.warsEver = new int[owners * owners];
+        this.warPeaceTurn = new int[owners * owners];
+        this.warCapturesEver = new int[owners * owners];
+        this.warRazedEver = new int[owners * owners];
+        this.warKillsEver = new int[owners * owners];
+        this.alliancesEver = new int[owners * owners];
+        this.peacesEver = new int[owners * owners];
+        this.tradesEver = new int[owners * owners];
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -1408,18 +1437,91 @@ public final class World {
         warCaptures[back] = 0;
         warRazed[forward] = 0;
         warRazed[back] = 0;
+        warsEver[forward]++;
+        warsEver[back]++;
+    }
+
+    /** Пара помирилась: ход мира для истории войн. */
+    public void endWarRecord(int player, int other) {
+        int owners = playerCount + 1;
+        warPeaceTurn[player * owners + other] = turn;
+        warPeaceTurn[other * owners + player] = turn;
+    }
+
+    /** Сколько войн было у пары за партию, включая идущую. */
+    public int warsEver(int player, int other) {
+        return warsEver[player * (playerCount + 1) + other];
+    }
+
+    /** Ход последнего мира пары; ноль — мира после войны ещё не было. */
+    public int warPeaceTurn(int player, int other) {
+        return warPeaceTurn[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько городов {@code other} взял силой {@code player} за все войны партии. */
+    public int warCapturesEver(int player, int other) {
+        return warCapturesEver[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько городов {@code other} разрушил {@code player} за все войны партии. */
+    public int warRazedEver(int player, int other) {
+        return warRazedEver[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько сухопутных юнитов {@code other} убил {@code player} за все войны партии. */
+    public int warKillsEver(int player, int other) {
+        return warKillsEver[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько раз пара подписывала союз против кого-то за партию. */
+    public int alliancesEver(int player, int other) {
+        return alliancesEver[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько раз пара подписывала мир за партию. */
+    public int peacesEver(int player, int other) {
+        return peacesEver[player * (playerCount + 1) + other];
+    }
+
+    /** Сколько обменов пара подписала за партию. */
+    public int tradesEver(int player, int other) {
+        return tradesEver[player * (playerCount + 1) + other];
+    }
+
+    /** Пара подписала союз против кого-то: в память соратничества. */
+    public void addAllianceRecord(int player, int other) {
+        addPairRecord(alliancesEver, player, other);
+    }
+
+    /** Пара подписала мир. */
+    public void addPeaceRecord(int player, int other) {
+        addPairRecord(peacesEver, player, other);
+    }
+
+    /** Пара подписала обмен. */
+    public void addTradeRecord(int player, int other) {
+        addPairRecord(tradesEver, player, other);
+    }
+
+    private void addPairRecord(int[] record, int player, int other) {
+        int owners = playerCount + 1;
+        record[player * owners + other]++;
+        record[other * owners + player]++;
     }
 
     public void addWarKill(int player, int other) {
         warKills[player * (playerCount + 1) + other]++;
+        warKillsEver[player * (playerCount + 1) + other]++;
     }
 
     public void addWarCapture(int player, int other) {
         warCaptures[player * (playerCount + 1) + other]++;
+        warCapturesEver[player * (playerCount + 1) + other]++;
     }
 
     public void addWarRazed(int player, int other) {
         warRazed[player * (playerCount + 1) + other]++;
+        warRazedEver[player * (playerCount + 1) + other]++;
     }
 
     /** Помнит ли {@code victim} сорванную игроком сделку: обида за срыв ещё не сошла. */
@@ -2643,6 +2745,14 @@ public final class World {
                 hash = mix(hash, warKills);
                 hash = mix(hash, warCaptures);
                 hash = mix(hash, warRazed);
+                hash = mix(hash, warsEver);
+                hash = mix(hash, warPeaceTurn);
+                hash = mix(hash, warCapturesEver);
+                hash = mix(hash, warRazedEver);
+                hash = mix(hash, warKillsEver);
+                hash = mix(hash, alliancesEver);
+                hash = mix(hash, peacesEver);
+                hash = mix(hash, tradesEver);
                 hash = mix(hash, dealSlots);
                 for (int deal = 0; deal < dealSlots; deal++) {
                     if (dealFirst[deal] == NONE) {

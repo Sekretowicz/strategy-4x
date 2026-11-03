@@ -307,9 +307,7 @@ public final class DiplomacyRules {
             // Пакт о взаимной защите: партнёры жертвы объявляют войну напавшему. Дальше по цепочке
             // их объявления не идут, и вины за порванные этим сделки ни на ком нет.
             for (int partner = 0; partner < world.playerCount(); partner++) {
-                if (partner != player && partner != target && !world.atWar(partner, player)
-                        && !world.relationLocked(partner, player)
-                        && DealRules.find(world, partner, target, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE) {
+                if (defends(world, partner, player, target)) {
                     world.setWar(partner, player, true);
                     WarRules.begin(world, partner, player);
                     DealRules.endAll(world, partner, player, World.NONE);
@@ -317,6 +315,17 @@ public final class DiplomacyRules {
             }
         }
         return verdict;
+    }
+
+    /**
+     * Вступит ли {@code partner} в войну, если {@code aggressor} объявит её {@code victim}: у него пакт о взаимной
+     * защите с жертвой, с напавшим он ещё в мире и отношения с ним не зафиксированы. Одно правило на объявление
+     * войны ({@link #declareWar}) и на ИИ, который прикидывает, с кем на деле придётся воевать.
+     */
+    public static boolean defends(World world, int partner, int aggressor, int victim) {
+        return partner != aggressor && partner != victim && partner < world.playerCount()
+                && !world.atWar(partner, aggressor) && !world.relationLocked(partner, aggressor)
+                && DealRules.find(world, partner, victim, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE;
     }
 
     public static Peace canMakePeace(World world, int player, int target) {

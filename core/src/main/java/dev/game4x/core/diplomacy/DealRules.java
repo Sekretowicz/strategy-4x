@@ -518,11 +518,13 @@ public final class DealRules {
                 case PEACE -> {
                     world.setWar(first, second, false);
                     peaceMade(world, first, second);
+                    world.addPeaceRecord(first, second);
                 }
                 case ALLIANCE -> {
                     // Кто из союзников ещё в мире с целью, объявляет ей войну.
                     DiplomacyRules.declareWar(world, first, arg(item));
                     DiplomacyRules.declareWar(world, second, arg(item));
+                    world.addAllianceRecord(first, second);
                 }
                 case EMBARGO -> {
                     // Идущие сделки с ресурсами между сторонами и целью отменяют стороны, подписавшие эмбарго.
@@ -544,6 +546,9 @@ public final class DealRules {
                 // Предложивший мир — первый: его обида на принявшего тает тем больше, чем меньше тот взял.
                 AttitudeRules.peaceSigned(world, first, second, tribute(world, first, second, items));
             }
+        }
+        if (exchange(items, first, second)) {
+            world.addTradeRecord(first, second);
         }
         AttitudeRules.dealSigned(world, first, second, items);
         world.events().dealSigned(first, second, items.clone());
@@ -582,6 +587,7 @@ public final class DealRules {
      * помирился с его целью.
      */
     static void peaceMade(World world, int player, int other) {
+        WarRules.ended(world, player, other);
         for (int deal = 0; deal < world.dealSlots(); deal++) {
             if (!world.dealExists(deal)) {
                 continue;
@@ -598,6 +604,24 @@ public final class DealRules {
                 }
             }
         }
+    }
+
+    /**
+     * Обмен ли сделка: дали обе стороны (соглашение обеих — за обе), и в ней нет мира и союза — их память своя
+     * ({@link WarRules#peacesEver}, {@link WarRules#alliancesEver}).
+     */
+    static boolean exchange(long[] items, int first, int second) {
+        boolean firstGives = false;
+        boolean secondGives = false;
+        for (long item : items) {
+            Kind kind = kind(item);
+            if (kind == Kind.PEACE || kind == Kind.ALLIANCE) {
+                return false;
+            }
+            firstGives |= kind.mutual() || giver(item) == first;
+            secondGives |= kind.mutual() || giver(item) == second;
+        }
+        return firstGives && secondGives;
     }
 
     /** Игрок отменяет свои сделки с ресурсами с другим; раньше срока — срыв. */
@@ -661,6 +685,18 @@ public final class DealRules {
             }
         }
         return World.NONE;
+    }
+
+    /** Сколько сделок, не отслуживших срок, связывают двоих: столько сорвёт война между ними. */
+    public static int boundDeals(World world, int player, int other) {
+        int count = 0;
+        for (int deal = 0; deal < world.dealSlots(); deal++) {
+            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)
+                    && turnsLeft(world, deal) > 0) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Связаны ли двое сделкой, не отслужившей срок: отмена или война её сорвут. */
