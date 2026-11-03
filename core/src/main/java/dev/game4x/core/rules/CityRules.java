@@ -1082,13 +1082,18 @@ public final class CityRules {
             // Расти некуда (нет акведука или больницы): запас остаётся полным.
             world.setCityFoodStock(city, growthFood(world, city));
         } else if (stock >= growthFood(world, city)) {
-            world.setCityPopulation(city, world.cityPopulation(city) + 1);
+            // Чудо вроде долголетия прибавляет за рост больше одного жителя, но не сверх предела размера.
+            int grown = 1 + BuildingRules.empireFlat(world, world.cityOwner(city), Stat.GROWTH_CITIZENS);
+            world.setCityPopulation(city, Math.min(world.cityPopulation(city) + grown,
+                    Math.max(world.cityPopulation(city) + 1, BuildingRules.maxPopulation(world, city))));
             // Амбар оставляет городу часть запаса — долю нового порога роста.
             int kept = Math.min(100, BuildingRules.percent(world, city, Stat.FOOD_KEPT));
             world.setCityFoodStock(city, growthFood(world, city) * kept / 100);
             // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем — разве что
             // наместнику придётся усмирять выросший город.
-            placeIdleCitizen(world, city);
+            for (int i = 0; i < grown; i++) {
+                placeIdleCitizen(world, city);
+            }
             keepOrder(world, city);
         } else if (stock < 0) {
             world.setCityFoodStock(city, 0);

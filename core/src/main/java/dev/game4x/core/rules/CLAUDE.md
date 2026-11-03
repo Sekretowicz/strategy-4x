@@ -65,7 +65,14 @@
 (`DISABLED`, `TODO(коррупция)` в `canConstruct`): коррупции, ради которой он нужен, в ядре нет) и что построенное даёт — культура и
 содержание за ход, проценты к щитам, колбам, налогам (`Stat` + `Modifier`), прибавки клеткам воды,
 амбар, предел роста без акведука и больницы, стены, ветераны из казарм, дворец как признак
-столицы, «богатство» (`Stat.WEALTH`, `shieldsPerGold`: не достраивается, щиты уходят в казну). В `World` постройки — бит на пару (город, постройка); город строит либо юнита
+столицы, «богатство» (`Stat.WEALTH`, `shieldsPerGold`: не достраивается, щиты уходят в казну). Действует ли
+постройка в городе — `acts`: стоит в нём и (чудо) не устарела — `expired`, либо её даёт чудо владельца (`Stat.GRANTS`,
+`GRANTS_CONTINENT`, `World.buildingGrantedBy`); на `acts` стоят `percent`, `hasTag`, `tileBonus` и лица `MoodRules`.
+Чудеса на всю державу — `empireHas` (метка), `empireFlat`/`empirePercent` (`World.buildingFlat`, `buildingPercent`):
+`SHIP_MOVES` (`UnitRules.fullMoves`), `VS_BARBARIANS` (бой), `GROWTH_CITIZENS` (рост), `FREE_TECHS` (`complete` →
+`ResearchRules.grantCurrent`), `TAG_SHARED_KNOWLEDGE` (`ResearchRules.endTurn`), `TAG_PAYS_COMMERCIAL_UPKEEP`
+(`maintenance`); `TRADE_TILE_COMMERCE` — в `tileBonus`. Части корабля — `Stat.SPACESHIP` (см. правило победы). Тест —
+`WonderRulesTest`. В `World` постройки — бит на пару (город, постройка); город строит либо юнита
 (`cityBuild`), либо постройку (`cityConstruction`).
 Дипломатия (война и мир, знакомство, посольства, сделки) — отдельный пакет `core.diplomacy` со своим `CLAUDE.md`; правила отсюда зовут его (`DiplomacyRules.provoke` из боя и захвата, `DealRules.endTurn` из `UnitRules.endTurn`).
 

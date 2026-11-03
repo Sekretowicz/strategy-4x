@@ -3,6 +3,7 @@ package dev.game4x.core.rules;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
@@ -47,6 +48,12 @@ public final class BuildingRules {
         NEEDS_WATER,
         /** В округе города нет нужного ресурса. */
         NEEDS_RESOURCE,
+        /** Часть корабля: в партии нет космической гонки ({@code VictoryParams.Mode.SPACE_RACE}). */
+        NO_SPACE_RACE,
+        /** Часть корабля: у владельца нет космической программы ({@link BuildingDef#TAG_SPACE_PROGRAM}). */
+        NEEDS_SPACE_PROGRAM,
+        /** Часть корабля: таких у владельца уже столько, сколько нужно кораблю (с теми, что строятся). */
+        PART_DONE,
         /**
          * Второй дворец ({@link BuildingDef#TAG_SECOND_PALACE}) временно не строится нигде: он нужен против
          * коррупции, а её в ядре нет. Вернуть вместе с механикой коррупции.
@@ -76,6 +83,23 @@ public final class BuildingRules {
             return Construct.ALREADY_BUILT;
         }
         int owner = world.cityOwner(city);
+        int parts = world.buildingFlat(building, Stat.SPACESHIP);
+        if (parts > 0) {
+            if (!world.rules().victory().has(VictoryParams.Mode.SPACE_RACE)) {
+                return Construct.NO_SPACE_RACE;
+            }
+            if (!spaceProgram(world, owner)) {
+                return Construct.NEEDS_SPACE_PROGRAM;
+            }
+            int have = 0;
+            for (int other = 0; other < world.cityCount(); other++) {
+                have += other != city && world.cityOwner(other) == owner && (world.hasBuilding(other, building)
+                        || world.cityConstruction(other) == building) ? 1 : 0;
+            }
+            if (have >= parts) {
+                return Construct.PART_DONE;
+            }
+        }
         if (def.kind() != BuildingDef.Kind.IMPROVEMENT) {
             for (int other = 0; other < world.cityCount(); other++) {
                 if (world.hasBuilding(other, building)
@@ -185,11 +209,11 @@ public final class BuildingRules {
 
     // ---- Что постройки дают городу
 
-    /** Сумма процентов, которые постройки города дают параметру. */
+    /** Сумма процентов, которые действующие в городе постройки ({@link #acts}) дают параметру. */
     public static int percent(World world, int city, Stat stat) {
         int sum = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (world.hasBuilding(city, building)) {
+            if (world.buildingPercent(building, stat) != 0 && acts(world, city, building)) {
                 sum += world.buildingPercent(building, stat);
             }
         }
@@ -203,12 +227,25 @@ public final class BuildingRules {
 
     /**
      * Сколько постройки города прибавляют урожаю клетки, когда он её обрабатывает (гавань — еду
-     * на воде).
+     * на воде); чудо вроде Колосса прибавляет торговлю клетке, которая её и так даёт.
      *
      * @param kind 0 — еда, 1 — щиты, 2 — торговля
      */
     public static int tileBonus(World world, int city, int tile, int kind) {
-        return world.cityTileBonus(city, world.map().terrainIndex(tile), kind);
+        int terrain = world.map().terrainIndex(tile);
+        int[] bonuses = world.tileBonusBuildings();
+        int sum = 0;
+        for (int n = 0; n < bonuses.length; n++) {
+            int bonus = world.tileBonusOf(n, terrain, kind);
+            sum += bonus != 0 && acts(world, city, bonuses[n]) ? bonus : 0;
+        }
+        if (kind == 2 && CityRules.commerce(world, tile) > 0) {
+            for (int building = 0; building < world.buildings().size(); building++) {
+                int flat = world.buildingFlat(building, Stat.TRADE_TILE_COMMERCE);
+                sum += flat != 0 && acts(world, city, building) ? flat : 0;
+            }
+        }
+        return sum;
     }
 
     /**
@@ -244,23 +281,158 @@ public final class BuildingRules {
         return sum;
     }
 
-    /** Сколько золота за ход владелец платит за содержание построек города. */
+    /**
+     * Сколько золота за ход владелец платит за содержание построек города. Постройку, которую дало чудо, он не
+     * содержит; торговые не содержит, если у него есть чудо с {@link BuildingDef#TAG_PAYS_COMMERCIAL_UPKEEP}.
+     */
     public static int maintenance(World world, int city) {
         int sum = 0;
+        int commercialFree = -1;
         for (int building = 0; building < world.buildings().size(); building++) {
-            sum += world.hasBuilding(city, building) ? world.buildings().get(building).maintenance() : 0;
+            BuildingDef def = world.buildings().get(building);
+            if (!world.hasBuilding(city, building) || def.maintenance() == 0) {
+                continue;
+            }
+            if (def.tags().contains(BuildingDef.TAG_COMMERCIAL) && commercialFree < 0) {
+                commercialFree = empireHas(world, world.cityOwner(city), BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP) ? 1 : 0;
+            }
+            sum += commercialFree == 1 && def.tags().contains(BuildingDef.TAG_COMMERCIAL) ? 0 : def.maintenance();
         }
         return sum;
     }
 
-    /** Есть ли в городе постройка с такой меткой. */
+    /** Действует ли в городе постройка с такой меткой ({@link #acts}). */
     public static boolean hasTag(World world, int city, String tag) {
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (world.hasBuilding(city, building) && world.buildings().get(building).tags().contains(tag)) {
+            if (world.buildings().get(building).tags().contains(tag) && acts(world, city, building)) {
                 return true;
             }
         }
         return false;
+    }
+
+    // ---- Чудеса
+
+    /**
+     * Действует ли постройка в городе: она в нём стоит (чудо — пока владелец не знает технологии, после которой оно
+     * устарело), либо её городу даёт чудо владельца ({@link Stat#GRANTS}, {@link Stat#GRANTS_CONTINENT}: пирамиды —
+     * амбар, Великая стена — стены). Как в Civ3, устаревшее чудо культуру даёт, а прочего — нет.
+     */
+    public static boolean acts(World world, int city, int building) {
+        int owner = world.cityOwner(city);
+        if (world.hasBuilding(city, building)) {
+            return !expired(world, owner, building);
+        }
+        int[] granters = world.buildingGrantedBy(building);
+        for (int i = 0; i < granters.length; i += 2) {
+            int home = cityWith(world, owner, granters[i]);
+            if (home != World.NONE && (granters[i + 1] == 0
+                    || world.continentOf(world.cityTile(home)) == world.continentOf(world.cityTile(city)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Устарело ли чудо для игрока: он знает технологию, после которой чудо не действует. Обычные постройки не устаревают. */
+    public static boolean expired(World world, int player, int building) {
+        int obsolete = world.buildingObsoleteTech(building);
+        return obsolete != World.NONE && world.buildings().get(building).kind() != BuildingDef.Kind.IMPROVEMENT
+                && player < world.playerCount() && world.knows(player, obsolete);
+    }
+
+    /** Город игрока, где стоит и действует (не устарела) постройка, или {@link World#NONE}. */
+    public static int cityWith(World world, int player, int building) {
+        if (expired(world, player, building)) {
+            return World.NONE;
+        }
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && world.hasBuilding(city, building)) {
+                return city;
+            }
+        }
+        return World.NONE;
+    }
+
+    /** Есть ли у игрока действующая постройка с такой меткой: чудеса, что действуют на всю державу. */
+    public static boolean empireHas(World world, int player, String tag) {
+        for (int building = 0; building < world.buildings().size(); building++) {
+            if (world.buildings().get(building).tags().contains(tag) && cityWith(world, player, building) != World.NONE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Сумма плоских прибавок параметру от действующих построек игрока, по одной каждого вида (чудеса на всю державу). */
+    public static int empireFlat(World world, int player, Stat stat) {
+        int sum = 0;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            int flat = world.buildingFlat(building, stat);
+            sum += flat != 0 && cityWith(world, player, building) != World.NONE ? flat : 0;
+        }
+        return sum;
+    }
+
+    /** Сумма процентов параметру от действующих построек игрока, по одной каждого вида (чудеса на всю державу). */
+    public static int empirePercent(World world, int player, Stat stat) {
+        int sum = 0;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            int percent = world.buildingPercent(building, stat);
+            sum += percent != 0 && cityWith(world, player, building) != World.NONE ? percent : 0;
+        }
+        return sum;
+    }
+
+    // ---- Космический корабль
+
+    /**
+     * Открыты ли игроку части корабля: у него есть малое чудо с {@link BuildingDef#TAG_SPACE_PROGRAM}, либо великое
+     * чудо с ней построил кто угодно (так в Civ3 без дополнений: Apollo Program — великое чудо и открывает части всем).
+     */
+    public static boolean spaceProgram(World world, int player) {
+        for (int building = 0; building < world.buildings().size(); building++) {
+            BuildingDef def = world.buildings().get(building);
+            if (!def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM)) {
+                continue;
+            }
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.hasBuilding(city, building)
+                        && (def.kind() == BuildingDef.Kind.WONDER || world.cityOwner(city) == player)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Сколько частей корабля нужно всего: сумма {@link Stat#SPACESHIP} по видам; ноль — корабля в правилах нет. */
+    public static int spaceshipNeeded(World world) {
+        int sum = 0;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            sum += world.buildingFlat(building, Stat.SPACESHIP);
+        }
+        return sum;
+    }
+
+    /** Сколько частей корабля у игрока: по каждому виду — городов с ней, но не больше, чем нужно кораблю. */
+    public static int spaceshipBuilt(World world, int player) {
+        int sum = 0;
+        for (int building = 0; building < world.buildings().size(); building++) {
+            int parts = world.buildingFlat(building, Stat.SPACESHIP);
+            int have = 0;
+            for (int city = 0; parts > 0 && city < world.cityCount(); city++) {
+                have += world.cityOwner(city) == player && world.hasBuilding(city, building) ? 1 : 0;
+            }
+            sum += Math.min(parts, have);
+        }
+        return sum;
+    }
+
+    /** Собран ли корабль игрока: все части во всех нужных числах. */
+    public static boolean spaceshipDone(World world, int player) {
+        int needed = spaceshipNeeded(world);
+        return needed > 0 && spaceshipBuilt(world, player) == needed;
     }
 
     /**
@@ -323,6 +495,10 @@ public final class BuildingRules {
             removeTagged(world, city, BuildingDef.TAG_EXCLUSIVE);
         }
         world.addBuilding(city, building);
+        int free = world.buildingFlat(building, Stat.FREE_TECHS);
+        for (int i = 0; i < free; i++) {
+            ResearchRules.grantCurrent(world, world.cityOwner(city));
+        }
     }
 
     /**
@@ -350,13 +526,15 @@ public final class BuildingRules {
 
     /**
      * Город захвачен. Как в Civ3, новому владельцу не достаются дворец, малые чудеса и постройки,
-     * дающие культуру; великие чудеса и всё остальное остаются.
+     * дающие культуру; великие чудеса и всё остальное остаются. Часть корабля разрушается (наше решение: что с ней
+     * в Civ3, источники не сходятся).
      */
     public static void captured(World world, int city) {
         for (int building = 0; building < world.buildings().size(); building++) {
             BuildingDef def = world.buildings().get(building);
             boolean lost = def.tags().contains(BuildingDef.TAG_CAPITAL) || def.kind() == BuildingDef.Kind.SMALL_WONDER
-                    || def.kind() == BuildingDef.Kind.IMPROVEMENT && def.culture() > 0;
+                    || def.kind() == BuildingDef.Kind.IMPROVEMENT && def.culture() > 0
+                    || world.buildingFlat(building, Stat.SPACESHIP) > 0;
             if (lost) {
                 world.removeBuilding(city, building);
             }

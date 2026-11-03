@@ -149,10 +149,11 @@ public final class MoodRules {
         int owner = world.cityOwner(city);
         int sum = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
-            sum += world.hasBuilding(city, building) ? faces(world, owner, building) : 0;
+            sum += world.buildings().get(building).happy() > 0 && BuildingRules.acts(world, city, building)
+                    ? faces(world, owner, building) : 0;
         }
         for (int building : world.contentEmpireBuildings()) {
-            sum += world.hasBuilding(city, building) ? 0 : empireFaces(world, city, building);
+            sum += BuildingRules.acts(world, city, building) ? 0 : empireFaces(world, city, building);
         }
         return sum;
     }
@@ -189,14 +190,9 @@ public final class MoodRules {
         return reaches ? world.buildingContentEmpire(building) : 0;
     }
 
-    /** Город игрока с такой постройкой или {@link World#NONE}. */
+    /** Город игрока с такой действующей постройкой (чудо — не устаревшее) или {@link World#NONE}. */
     private static int cityWith(World world, int owner, int building) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == owner && world.hasBuilding(city, building)) {
-                return city;
-            }
-        }
-        return World.NONE;
+        return BuildingRules.cityWith(world, owner, building);
     }
 
     /**

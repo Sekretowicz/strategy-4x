@@ -17,5 +17,8 @@ paths:
 `unitDefeated`, `cityTaken`, `techLearned`, `wonderBuilt` (всегда последним действием: выбывание меняет номера
 городов); король — `UnitDef.TAG_KING`, счёт королей ведёт `World`; коалиция — `allied` (зафиксированный мир при
 `VictoryParams.coalition`), `points`, `score`, `won`. В снимке — `victory`, `victoryLocation*`, `playerPoints`,
-`playerScore`, `playerDefeated`, `playerInGame`, `playerWon`, `win`, `winner`, `turnsLeft`. Цены очков за юнита,
-город, технологию и чудо — догадка, не оригинал; решения — `docs/design/victory.md`. ИИ о победе не знает.
+`playerScore`, `playerDefeated`, `playerInGame`, `playerWon`, `win`, `winner`, `turnsLeft`, `playerSpaceship`,
+`spaceshipNeeded`. Цены очков за юнита, город, технологию и чудо — догадка, не оригинал; решения —
+`docs/design/victory.md`. Космическая гонка (`Mode.SPACE_RACE`, `Win.SPACE`): корабль считает `BuildingRules`
+(`spaceshipNeeded`, `spaceshipBuilt`, `spaceshipDone`, `spaceProgram`), победа — первой в проверке по игрокам. ИИ о
+победе не знает, кроме гонки (`ProductionPlanner`, `Term.SPACE`).

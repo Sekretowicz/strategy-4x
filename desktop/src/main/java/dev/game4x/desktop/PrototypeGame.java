@@ -4919,6 +4919,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case CONQUEST -> "a Conquest Victory";
             case CULTURE -> "a Cultural Victory";
             case POINTS -> "a Victory Point Victory";
+            case SPACE -> "a Spaceship Victory";
             case TIME, NONE -> "victory";
         };
     }
@@ -4982,6 +4983,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case ELIMINATION -> "Elimination: lose cities: " + victory.citiesLost();
                 case REGICIDE -> "Regicide: lose kings: 1";
                 case MASS_REGICIDE -> "Regicide: lose kings: all";
+                case SPACE_RACE -> "Space Race: build all " + map.spaceshipNeeded() + " spaceship parts";
             });
         }
         if (map.turnsLeft() >= 0) {
@@ -4992,11 +4994,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         lines.add("");
         boolean points = victory.has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
+        boolean space = victory.has(dev.game4x.core.data.VictoryParams.Mode.SPACE_RACE) && map.spaceshipNeeded() > 0;
         for (int player = 0; player < world.playerCount(); player++) {
             if (map.playerInGame(player) || map.playerDefeated(player)) {
                 lines.add(map.playerName(player) + ": " + (map.playerDefeated(player) ? "destroyed"
                         : map.playerWon(player) ? "victorious"
-                        : points ? map.playerPoints(player) + " victory points" : "score " + map.playerScore(player)));
+                        : points ? map.playerPoints(player) + " victory points" : "score " + map.playerScore(player))
+                        + (space ? ", spaceship " + map.playerSpaceship(player) + "/" + map.spaceshipNeeded() : ""));
             }
         }
         popups.show(Popup.text(lines.toArray(new String[0])).title("Victory Status").width(460));

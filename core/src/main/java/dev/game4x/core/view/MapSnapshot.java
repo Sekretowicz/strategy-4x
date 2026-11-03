@@ -153,6 +153,9 @@ public final class MapSnapshot {
     private final byte[] victoryHolder;
     private final int[] playerPoints;
     private final int[] playerScore;
+    /** Части космического корабля по игроку и сколько их нужно всего (ноль — корабля в правилах нет). */
+    private final int[] playerSpaceship;
+    private final int spaceshipNeeded;
     private final byte[] playerOutcome;
     private final VictoryParams victory;
     private final byte win;
@@ -257,7 +260,10 @@ public final class MapSnapshot {
         this.playerPoints = new int[playerCount];
         this.playerScore = new int[playerCount];
         this.playerOutcome = new byte[playerCount];
+        this.playerSpaceship = new int[playerCount];
+        this.spaceshipNeeded = world == null ? 0 : BuildingRules.spaceshipNeeded(world);
         for (int player = 0; player < playerCount; player++) {
+            playerSpaceship[player] = spaceshipNeeded == 0 ? 0 : BuildingRules.spaceshipBuilt(world, player);
             playerPoints[player] = VictoryRules.points(world, player);
             playerScore[player] = VictoryRules.score(world, player);
             playerOutcome[player] = (byte) ((world.playerDefeated(player) ? OUT_DEFEATED : 0)
@@ -738,6 +744,16 @@ public final class MapSnapshot {
     /** Очки победы игрока вместе с союзниками по коалиции. */
     public int playerPoints(int player) {
         return playerPoints[player];
+    }
+
+    /** Сколько частей космического корабля у игрока: по каждому виду не больше нужного. */
+    public int playerSpaceship(int player) {
+        return playerSpaceship[player];
+    }
+
+    /** Сколько частей нужно кораблю; ноль — корабля в правилах нет. */
+    public int spaceshipNeeded() {
+        return spaceshipNeeded;
     }
 
     /** Счёт игрока вместе с союзниками по коалиции: им решается победа по времени без очков победы. */

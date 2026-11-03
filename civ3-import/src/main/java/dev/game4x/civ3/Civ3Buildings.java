@@ -22,10 +22,15 @@ import java.util.TreeSet;
  * байта; смещения ниже — от начала записи. Что постройка делает, в Civ3 записано битами
  * ({@link #IMPROVEMENTS}), а величины этих эффектов зашиты в саму игру — здесь они константы.
  *
- * <p>Берётся то, что уже понимает {@code core}. Коррупции, загрязнения, торговых
- * сетей, строя и космического корабля в нём нет: такие эффекты пропускаются, а постройки, которым
- * без них не быть (части корабля, «богатство», чудеса, требующие победоносной армии), остаются
- * в списке — на них ссылаются города сценариев, — но без метки «строится в городах».
+ * <p>Берётся то, что уже понимает {@code core}. Коррупции, загрязнения, строя, армий, ядерного оружия,
+ * улучшения юнитов и ООН в нём нет: такие эффекты пропускаются, а постройки, которым без них не быть
+ * (чудеса, требующие строя, армий или победоносной армии), остаются в списке — на них ссылаются города
+ * сценариев, — но без метки «строится в городах».
+ *
+ * <p>Флаги великих чудес ({@link #WONDER_FLAGS}) сверены по стандартным правилам: какой бит у какого чуда стоит.
+ * Не читаются: 0x1 «safe sea travel» (затопления кораблей в ядре нет), 0x40 (Леонардо: улучшения юнитов нет),
+ * 0x100 (Манхэттен: ядерного оружия нет), 0x800 (всеобщее избирательное право: усталости от войны нет), 0x2000
+ * (ООН: дипломатической победы нет), 0x20000 (стоит на большинстве древних чудес, смысл не найден).
  */
 public final class Civ3Buildings {
 
@@ -55,6 +60,11 @@ public final class Civ3Buildings {
     private static final int CHARACTERISTICS = 236;
     private static final int SMALL_WONDER = 240;
     private static final int ARMIES = 248;
+    /** Флаги великих чудес (в редакторе — левая колонка «Wonders and Small Wonders»). */
+    private static final int WONDER_FLAGS = 244;
+    /** Постройка, которую чудо ставит во все города владельца, и во все города на своём материке. */
+    private static final int GAIN_IN_EVERY_CITY = 132;
+    private static final int GAIN_ON_CONTINENT = 136;
 
     /** Биты поля {@link #IMPROVEMENTS}. */
     private static final int CAPITAL = 0x1;
@@ -86,6 +96,17 @@ public final class Civ3Buildings {
     /** «Trade installation» и «construction installation»: постройки торговых и трудолюбивых цивилизаций. */
     private static final int TRADE = 0x40;
     private static final int CONSTRUCTION = 0x200;
+    /** Бит поля {@link #SMALL_WONDER}: «build spaceship parts» — космическая программа (Apollo Program). */
+    private static final int SPACE_PROGRAM = 0x10;
+    /** Биты поля {@link #WONDER_FLAGS}. */
+    private static final int SHARED_KNOWLEDGE = 0x2;
+    private static final int VS_BARBARIANS = 0x4;
+    private static final int SHIP_MOVEMENT = 0x8;
+    private static final int DOUBLES_RESEARCH = 0x10;
+    private static final int TRADE_TILES = 0x20;
+    private static final int PAYS_TRADE_MAINTENANCE = 0x80;
+    private static final int GROWTH_TWO = 0x200;
+    private static final int FREE_ADVANCES = 0x400;
     /** Бит поля {@link #SMALL_WONDER}: «reduces corruption» — второй дворец (Forbidden Palace, Secret Police HQ). */
     private static final int REDUCES_CORRUPTION = 0x20;
     /** Бит поля {@link #SMALL_WONDER}: «allows spy missions» — разведуправление (Intelligence Agency). */
@@ -110,6 +131,15 @@ public final class Civ3Buildings {
     private static final int DOUBLE_PERCENT = 100;
     /** Гавань, платформа и док прибавляют клетке воды по единице. */
     private static final int WATER_BONUS = 1;
+    /**
+     * Зашито в игре, в файле — только флаги: Магеллан и Великий маяк прибавляют кораблям очко движения, Колосс —
+     * единицу торговли клетке, долголетие — второго жителя за рост, теория эволюции — две технологии. Удвоение
+     * силы против варваров (Великая стена) и науки города (Коперник, Ньютон) — {@link #DOUBLE_PERCENT}.
+     */
+    private static final int SHIP_MOVES = 1;
+    private static final int TRADE_TILE_BONUS = 1;
+    private static final int EXTRA_CITIZENS = 1;
+    private static final int FREE_TECHS = 2;
 
     private Civ3Buildings() {
     }
@@ -125,6 +155,7 @@ public final class Civ3Buildings {
         String[] techIds = Civ3Scenario.ids(biq.section("TECH"), 0, 32, "tech_");
         String[] resourceIds = Civ3Scenario.ids(biq.section("GOOD"), 0, 24, "resource_");
         TagQuery water = TagQuery.any(TerrainDef.TAG_WATER);
+        int[] partCounts = spaceshipParts(biq);
         List<BuildingDef> result = new ArrayList<>(records.size());
         for (int i = 0; i < records.size(); i++) {
             BiqFile.Record record = records.get(i);
@@ -153,8 +184,13 @@ public final class Civ3Buildings {
             tag(tags, improvements, AIR_TRADE, BuildingDef.TAG_AIR_TRADE);
             tag(tags, record.int32(SMALL_WONDER), REDUCES_CORRUPTION, BuildingDef.TAG_SECOND_PALACE);
             tag(tags, record.int32(SMALL_WONDER), SPY_MISSIONS, BuildingDef.TAG_SPY_MISSIONS);
-            // Чего в ядре нет, то и построить нельзя: корабль, строй, армии.
-            boolean unsupported = record.int32(SPACESHIP_PART) >= 0 || record.int32(GOVERNMENT) >= 0
+            tag(tags, record.int32(SMALL_WONDER), SPACE_PROGRAM, BuildingDef.TAG_SPACE_PROGRAM);
+            int wonderFlags = record.int32(WONDER_FLAGS);
+            tag(tags, wonderFlags, SHARED_KNOWLEDGE, BuildingDef.TAG_SHARED_KNOWLEDGE);
+            tag(tags, wonderFlags, PAYS_TRADE_MAINTENANCE, BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP);
+            int part = record.int32(SPACESHIP_PART);
+            // Чего в ядре нет, то и построить нельзя: строй, армии; часть корабля без числа в RULE.
+            boolean unsupported = part >= partCounts.length || record.int32(GOVERNMENT) >= 0
                     || record.int32(ARMIES) > 0
                     || (record.int32(SMALL_WONDER) & NEEDS_VICTORIOUS_ARMY) != 0;
             // «Богатство» цены не имеет: оно не достраивается, щиты уходят в казну (CityRules).
@@ -168,7 +204,24 @@ public final class Civ3Buildings {
             if (record.int32(AIR_POWER) > 0) {
                 modifiers.add(new Modifier(Stat.AIR_DEFENSE, null, 0, record.int32(AIR_POWER)));
             }
-            percent(modifiers, Stat.SCIENCE, (improvements & MORE_SCIENCE) != 0 ? OUTPUT_PERCENT : 0);
+            percent(modifiers, Stat.SCIENCE, ((improvements & MORE_SCIENCE) != 0 ? OUTPUT_PERCENT : 0)
+                    + ((wonderFlags & DOUBLES_RESEARCH) != 0 ? DOUBLE_PERCENT : 0));
+            percent(modifiers, Stat.VS_BARBARIANS, (wonderFlags & VS_BARBARIANS) != 0 ? DOUBLE_PERCENT : 0);
+            flat(modifiers, Stat.SHIP_MOVES, (wonderFlags & SHIP_MOVEMENT) != 0 ? SHIP_MOVES : 0);
+            flat(modifiers, Stat.TRADE_TILE_COMMERCE, (wonderFlags & TRADE_TILES) != 0 ? TRADE_TILE_BONUS : 0);
+            flat(modifiers, Stat.GROWTH_CITIZENS, (wonderFlags & GROWTH_TWO) != 0 ? EXTRA_CITIZENS : 0);
+            flat(modifiers, Stat.FREE_TECHS, (wonderFlags & FREE_ADVANCES) != 0 ? FREE_TECHS : 0);
+            if (part >= 0) {
+                flat(modifiers, Stat.SPACESHIP, Math.max(1, partCounts[part]));
+            }
+            int everywhere = record.int32(GAIN_IN_EVERY_CITY);
+            if (everywhere >= 0 && everywhere < ids.length && everywhere != i) {
+                modifiers.add(new Modifier(Stat.GRANTS, TagQuery.any(ids[everywhere]), 0, 0));
+            }
+            int continent = record.int32(GAIN_ON_CONTINENT);
+            if (continent >= 0 && continent < ids.length && continent != i) {
+                modifiers.add(new Modifier(Stat.GRANTS_CONTINENT, TagQuery.any(ids[continent]), 0, 0));
+            }
             percent(modifiers, Stat.LUXURY, (improvements & MORE_LUXURY) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.TAXES, (improvements & MORE_TAXES) != 0 ? OUTPUT_PERCENT : 0);
             percent(modifiers, Stat.FOOD_KEPT, (improvements & FASTER_GROWTH) != 0 ? FOOD_KEPT_PERCENT : 0);
@@ -244,6 +297,28 @@ public final class Civ3Buildings {
     private static void tag(Set<String> tags, int flags, int bit, String tag) {
         if ((flags & bit) != 0) {
             tags.add(tag);
+        }
+    }
+
+    /**
+     * Сколько частей каждого вида нужно кораблю — по номеру части: в RULE после 96 байт число видов, за ним по
+     * числу на вид (в стандартных правилах — десять видов по одной). Без секции RULE корабля нет.
+     */
+    private static int[] spaceshipParts(BiqFile biq) {
+        if (!biq.hasSection("RULE") || biq.section("RULE").isEmpty()) {
+            return new int[0];
+        }
+        BiqFile.Record rule = biq.section("RULE").get(0);
+        int[] counts = new int[Math.max(0, rule.int32(96))];
+        for (int i = 0; i < counts.length; i++) {
+            counts[i] = rule.int32(100 + 4 * i);
+        }
+        return counts;
+    }
+
+    private static void flat(List<Modifier> modifiers, Stat stat, int flat) {
+        if (flat != 0) {
+            modifiers.add(new Modifier(stat, null, 0, flat));
         }
     }
 

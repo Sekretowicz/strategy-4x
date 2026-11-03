@@ -70,6 +70,14 @@ final class GameRecord {
         Path file = Files.isRegularFile(Path.of(name)) ? Path.of(name)
                 : root.resolve("playtest").resolve("specs").resolve(name + ".json");
         PlaytestSpec spec = PlaytestSpec.load(file);
+        // Условия победы — как у playtest.cmd (wins:space_race); прочие подмены спеки не берутся: s4x.size, turns и
+        // barbarians у прототипа значат своё.
+        for (String key : List.of("victory", "wins")) {
+            String value = System.getProperty("s4x." + key);
+            if (value != null) {
+                spec = spec.with(key, value);
+            }
+        }
         long seed = Long.getLong("s4x.seed", spec.seeds()[0]);
         PlaytestRun run = PlaytestRun.start(spec, seed, biq, 0);
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));

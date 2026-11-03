@@ -80,12 +80,11 @@ class LocalBuildingsTest {
         assertThat(ironWorks.requiresResources()).containsExactly("iron", "coal");
         assertThat(ironWorks.tags()).contains(BuildingDef.TAG_LOCAL_RESOURCES);
 
-        // Чего в ядре нет, то в городах не строится: корабль, строй, армии. «Богатство» строится, хоть цены у него нет.
+        // Чего в ядре нет, то в городах не строится: строй, армии. «Богатство» строится, хоть цены у него нет; части
+        // корабля — тоже (с космической гонкой).
         assertThat(buildings).filteredOn(b -> !b.tags().contains(BuildingDef.TAG_BUILDABLE))
                 .extracting(BuildingDef::id)
-                .contains("ss_engine", "ss_thrusters", "secret_police_hq", "heroic_epic", "the_pentagon")
-                .doesNotContain("wealth")
-                .hasSize(14);
+                .containsExactlyInAnyOrder("heroic_epic", "military_academy", "the_pentagon", "secret_police_hq");
         assertThat(Civ3Buildings.pediaKeys(rules)).containsEntry("granary", "BLDG_Granary");
     }
 

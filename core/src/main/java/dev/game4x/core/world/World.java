@@ -159,6 +159,13 @@ public final class World {
     private final transient short[] contentEmpire;
     /** По постройке: кто прибавляет её довольным лицам, парами «постройка, процент». */
     private final transient int[][] contentBoosters;
+    /** Сумма плоских прибавок постройки по параметру: {@code [stat.ordinal() * buildings + building]}. */
+    private final transient int[] buildingFlat;
+    /**
+     * По постройке: какие чудеса дают её городам владельца, парами «чудо, 1 — только на его материке, 0 — везде»
+     * ({@link Stat#GRANTS}, {@link Stat#GRANTS_CONTINENT}).
+     */
+    private final transient int[][] buildingGrantedBy;
     /** Материк клетки: номер области суши. */
     private final transient Regions land;
     /** Водоём клетки: номер области воды. */
@@ -617,6 +624,8 @@ public final class World {
         int withTileBonusCount = 0;
         this.contentEmpire = new short[count];
         this.contentBoosters = new int[count][];
+        this.buildingFlat = new int[Stat.values().length * count];
+        this.buildingGrantedBy = new int[count][];
         int[] withContentEmpire = new int[count];
         int withContentEmpireCount = 0;
         for (int building = 0; building < count; building++) {
@@ -645,6 +654,7 @@ public final class World {
                 buildingPercent[modifier.stat().ordinal() * count + building] += (short) modifier.percent();
                 tileBonuses |= tileKind(modifier.stat()) >= 0 && modifier.flat() != 0;
                 contentEmpire[building] += (short) (modifier.stat() == Stat.CONTENT_EMPIRE ? modifier.flat() : 0);
+                buildingFlat[modifier.stat().ordinal() * count + building] += modifier.flat();
             }
             if (contentEmpire[building] != 0) {
                 withContentEmpire[withContentEmpireCount++] = building;
@@ -663,6 +673,19 @@ public final class World {
                 }
             }
             contentBoosters[building] = boosters;
+            // Чьи чудеса ставят эту постройку во все города владельца: условие сверяется с её метками и id.
+            int[] granters = new int[0];
+            for (int other = 0; other < count; other++) {
+                for (Modifier modifier : other == building ? List.<Modifier>of() : buildings.get(other).modifiers()) {
+                    boolean everywhere = modifier.stat() == Stat.GRANTS;
+                    if ((everywhere || modifier.stat() == Stat.GRANTS_CONTINENT) && modifier.vs().matches(names)) {
+                        granters = Arrays.copyOf(granters, granters.length + 2);
+                        granters[granters.length - 2] = other;
+                        granters[granters.length - 1] = everywhere ? 0 : 1;
+                    }
+                }
+            }
+            buildingGrantedBy[building] = granters;
             if (tileBonuses) {
                 withTileBonus[withTileBonusCount++] = building;
             }
@@ -772,6 +795,33 @@ public final class World {
         return contentEmpire[building];
     }
 
+    /** Сумма плоских прибавок, которые постройка даёт параметру. */
+    public int buildingFlat(int building, Stat stat) {
+        return buildingFlat[stat.ordinal() * buildings.size() + building];
+    }
+
+    /**
+     * Какие чудеса дают постройку городам своего владельца: пары «чудо, 1 — только на материке чуда, 0 — везде»;
+     * массив не менять.
+     */
+    public int[] buildingGrantedBy(int building) {
+        return buildingGrantedBy[building];
+    }
+
+    /** Постройки, прибавляющие урожай клеткам; массив не менять. */
+    public int[] tileBonusBuildings() {
+        return tileBonusBuildings;
+    }
+
+    /**
+     * Сколько {@code n}-я из {@link #tileBonusBuildings} прибавляет урожаю клетки с таким рельефом.
+     *
+     * @param kind 0 — еда, 1 — щиты, 2 — торговля
+     */
+    public int tileBonusOf(int n, int terrain, int kind) {
+        return tileBonus[(n * map.terrainTypes().size() + terrain) * 3 + kind];
+    }
+
     /** Кто прибавляет довольным лицам постройки: пары «номер постройки, процент»; массив не менять. */
     public int[] buildingContentBoosters(int building) {
         return contentBoosters[building];
@@ -798,23 +848,6 @@ public final class World {
     public void removeBuilding(int city, int building) {
         Bits.clear(cityBuildings, city * buildings.size() + building);
         tradeStale = true;
-    }
-
-    /**
-     * Сколько постройки города прибавляют урожаю клетки с таким рельефом.
-     *
-     * @param terrain номер типа рельефа, дающего клетке урожай
-     * @param kind    0 — еда, 1 — щиты, 2 — торговля
-     */
-    public int cityTileBonus(int city, int terrain, int kind) {
-        int sum = 0;
-        int terrains = map.terrainTypes().size();
-        for (int n = 0; n < tileBonusBuildings.length; n++) {
-            if (hasBuilding(city, tileBonusBuildings[n])) {
-                sum += tileBonus[(n * terrains + terrain) * 3 + kind];
-            }
-        }
-        return sum;
     }
 
     /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE} (тогда он строит юнита). */

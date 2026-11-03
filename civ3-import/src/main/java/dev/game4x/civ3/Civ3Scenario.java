@@ -928,6 +928,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
 
     static {
         VICTORY_FLAGS[0] = VictoryParams.Mode.DOMINATION;
+        VICTORY_FLAGS[1] = VictoryParams.Mode.SPACE_RACE;
         VICTORY_FLAGS[3] = VictoryParams.Mode.CONQUEST;
         VICTORY_FLAGS[4] = VictoryParams.Mode.CULTURE;
         VICTORY_FLAGS[10] = VictoryParams.Mode.ELIMINATION;
@@ -943,8 +944,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * «реликвии»), одиннадцатым числом после них — предел ходов. За списком союзов — пределы и цены
      * очков победы: предел очков, число городов для выбывания, культура города и державы, доли суши и
      * населения для господства, очки за чудо, юнита, технологию, город и точку победы. После таблицы
-     * войн союзов — признак коалиционной победы. Космос, дипломатия, победа чудесами, принцессы и
-     * реликвии не читаются: в {@code core} их нет.
+     * войн союзов — признак коалиционной победы. Дипломатия, победа чудесами, принцессы и реликвии не
+     * читаются: в {@code core} их нет.
      */
     public static VictoryParams victory(BiqFile biq) {
         if (biq.section("GAME").isEmpty()) {

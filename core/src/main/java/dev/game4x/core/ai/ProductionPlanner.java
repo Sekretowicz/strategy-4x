@@ -6,6 +6,7 @@ import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
+import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
@@ -94,6 +95,8 @@ public final class ProductionPlanner {
         WALLS,
         /** Казармы. */
         VETERANS,
+        /** Космическая программа и части корабля в партии с космической гонкой. */
+        SPACE,
         /** Содержание — вычитается. */
         UPKEEP;
 
@@ -159,6 +162,8 @@ public final class ProductionPlanner {
      * @param coverPercent     во сколько процентов атаки истребителя засчитывается против силы вылета врага
      * @param shipyardReach    не дальше стольких клеток от порта замысла город строит ему корабли: одинокий
      *                         транспорт издалека до порта не доходит
+     * @param space            очки космической программе и каждой части корабля, когда в партии космическая
+     *                         гонка (не подогнаны плейтестом: партий до космической эпохи пока нет)
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker,
@@ -167,10 +172,12 @@ public final class ProductionPlanner {
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
                           int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
-                          int bomber, int interceptor, int carrier, int wing, int coverPercent, int shipyardReach) {
+                          int bomber, int interceptor, int carrier, int wing, int coverPercent, int shipyardReach,
+                          int space) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
-                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 1000, 450, 45);
+                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 1000, 450, 45,
+                1000);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -658,6 +665,14 @@ public final class ProductionPlanner {
             if (reach >= 0 && turns >= 0) {
                 add(terms, Term.GROWTH, weights.growth() / (1 + Math.max(0, reach - turns)), BuildFocus.GROWTH,
                         civ, weights);
+            }
+        }
+        if (world.rules().victory().has(VictoryParams.Mode.SPACE_RACE)) {
+            int owner = world.cityOwner(city);
+            if (world.buildingFlat(building, Stat.SPACESHIP) > 0) {
+                add(terms, Term.SPACE, weights.space(), BuildFocus.SCIENCE, civ, weights);
+            } else if (def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM) && !BuildingRules.spaceProgram(world, owner)) {
+                add(terms, Term.SPACE, weights.space(), BuildFocus.SCIENCE, civ, weights);
             }
         }
         if (def.tags().contains(BuildingDef.TAG_VETERAN_LAND)) {

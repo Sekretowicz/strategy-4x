@@ -6,6 +6,7 @@ import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
+import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
@@ -322,6 +323,18 @@ public final class UnitRules {
     }
 
     /**
+     * Очки движения юнита в начале хода (мелкие): из типа, а кораблю — с прибавкой чудес владельца
+     * ({@link Stat#SHIP_MOVES}: Магеллан, Великий маяк).
+     */
+    public static int fullMoves(World world, int unit) {
+        UnitDef def = world.unitDef(unit);
+        int owner = world.unitOwner(unit);
+        int bonus = def.tags().contains(TAG_SEA) && owner < world.playerCount()
+                ? BuildingRules.empireFlat(world, owner, Stat.SHIP_MOVES) : 0;
+        return (def.moves() + bonus) * world.moveScale();
+    }
+
+    /**
      * На каком ходу, считая нынешний первым, юнит дойдёт до конца пути.
      *
      * @param path путь от клетки юнита, как его выдаёт {@link #path}
@@ -331,7 +344,7 @@ public final class UnitRules {
         if (path.length == 0) {
             return 0;
         }
-        int full = world.unitDef(unit).moves() * world.moveScale();
+        int full = fullMoves(world, unit);
         int moves = world.unitMoves(unit);
         int turns = 1;
         for (int i = 1; i < path.length; i++) {
@@ -642,16 +655,22 @@ public final class UnitRules {
         DealRules.endTurn(world);
         AttitudeRules.endTurn(world);
         WorkRules.endTurn(world);
+        int[] shipMoves = new int[world.playerCount() + 1];
+        for (int player = 0; player < world.playerCount(); player++) {
+            shipMoves[player] = BuildingRules.empireFlat(world, player, Stat.SHIP_MOVES) * world.moveScale();
+        }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {
                 UnitDef def = world.unitDef(unit);
+                int moves = def.moves() * world.moveScale()
+                        + (def.tags().contains(TAG_SEA) ? shipMoves[world.unitOwner(unit)] : 0);
                 // Юнит, простоявший весь ход на месте, лечится.
                 int full = world.unitMaxHitPoints(unit);
-                if (world.unitMoves(unit) == def.moves() * world.moveScale() && world.unitHitPoints(unit) < full) {
+                if (world.unitMoves(unit) >= moves && world.unitHitPoints(unit) < full) {
                     world.setUnitHitPoints(unit,
                             Math.min(full, world.unitHitPoints(unit) + world.rules().healPerTurn()));
                 }
-                world.setUnitMoves(unit, def.moves() * world.moveScale());
+                world.setUnitMoves(unit, moves);
             }
         }
         world.advanceTurn();

@@ -341,9 +341,17 @@ public final class CombatRules {
     }
 
     private static CombatContext context(World world, int attacker, int defender) {
-        return new CombatContext(world.unitDef(attacker), world.unitHitPoints(attacker), 0,
-                world.unitDef(defender), world.unitHitPoints(defender),
-                defenseBonusPercent(world, world.unitTile(attacker), world.unitTile(defender), defender));
+        return new CombatContext(world.unitDef(attacker), world.unitHitPoints(attacker),
+                barbarianBanePercent(world, attacker, defender), world.unitDef(defender), world.unitHitPoints(defender),
+                defenseBonusPercent(world, world.unitTile(attacker), world.unitTile(defender), defender)
+                        + barbarianBanePercent(world, defender, attacker));
+    }
+
+    /** Прибавка к силе юнита в бою с варваром от чудес владельца ({@link Stat#VS_BARBARIANS}: Великая стена). */
+    private static int barbarianBanePercent(World world, int unit, int opponent) {
+        int owner = world.unitOwner(unit);
+        return world.unitOwner(opponent) == world.barbarianPlayer() && owner < world.playerCount()
+                ? BuildingRules.empirePercent(world, owner, Stat.VS_BARBARIANS) : 0;
     }
 
     /**

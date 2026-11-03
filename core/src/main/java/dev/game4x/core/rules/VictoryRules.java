@@ -15,7 +15,8 @@ import dev.game4x.core.world.WorldMap;
  * ({@link VictoryParams}); без режимов и предела ходов здесь ничего не происходит.
  *
  * <p>Победить можно господством (доля суши и населения мира), завоеванием (соперников не осталось),
- * культурой (одного города или всей державы), очками победы (набран предел) и по времени (ходы
+ * культурой (одного города или всей державы), очками победы (набран предел), космическим кораблём (собраны все
+ * части; полёта нет — как в Civ3, победа в конце хода, когда достроена последняя) и по времени (ходы
  * кончились: побеждает лучший по очкам победы, а без них — по счёту). Выбывает держава, у которой не
  * осталось ни города, ни поселенца после потери города, а в «коротких» режимах — потерявшая короля
  * (цареубийство), всех королей (массовое) или заданное число городов (выбывание). Выбывшая держава, как
@@ -41,7 +42,9 @@ public final class VictoryRules {
         CULTURE,
         POINTS,
         /** Вышло время: лучший по очкам победы или по счёту. */
-        TIME;
+        TIME,
+        /** Космическая гонка: собран космический корабль ({@link BuildingRules#spaceshipDone}). */
+        SPACE;
 
         private static final Win[] VALUES = values();
     }
@@ -284,7 +287,9 @@ public final class VictoryRules {
             if (!inGame(world, player)) {
                 continue;
             }
-            if (params.has(Mode.DOMINATION) && worldLand > 0 && worldPopulation > 0
+            if (params.has(Mode.SPACE_RACE) && BuildingRules.spaceshipDone(world, player)) {
+                win = Win.SPACE;
+            } else if (params.has(Mode.DOMINATION) && worldLand > 0 && worldPopulation > 0
                     && 100L * team(world, player, land) >= (long) params.dominationLandPercent() * worldLand
                     && 100L * team(world, player, population)
                     >= (long) params.dominationPopulationPercent() * worldPopulation) {

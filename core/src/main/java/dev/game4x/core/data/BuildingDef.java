@@ -65,6 +65,15 @@ public record BuildingDef(
      * «allows spy missions», Intelligence Agency).
      */
     public static final String TAG_SPY_MISSIONS = "spy_missions";
+    /**
+     * Космическая программа (Apollo Program; в .biq — флаг «build spaceship parts»): малое чудо открывает части
+     * корабля владельцу, великое — всем.
+     */
+    public static final String TAG_SPACE_PROGRAM = "space_program";
+    /** Владелец получает каждую технологию, известную двум другим державам, с которыми знаком (Великая библиотека). */
+    public static final String TAG_SHARED_KNOWLEDGE = "shared_knowledge";
+    /** Владелец не платит содержание построек торговых ({@link #TAG_COMMERCIAL}; торговая компания Смита). */
+    public static final String TAG_PAYS_COMMERCIAL_UPKEEP = "pays_commercial_upkeep";
     /** Строится только в городе у воды. */
     public static final String TAG_COASTAL = "coastal";
     /** Строится только в городе у реки. */

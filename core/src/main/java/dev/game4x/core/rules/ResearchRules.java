@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.util.Bits;
@@ -297,14 +298,10 @@ public final class ResearchRules {
         if (world.playerDefeated(player)) {
             return World.NONE;
         }
-        if (world.playerResearch(player) == World.NONE) {
-            researchNext(world, player);
+        if (BuildingRules.empireHas(world, player, BuildingDef.TAG_SHARED_KNOWLEDGE)) {
+            shareKnowledge(world, player);
         }
-        if (world.playerResearch(player) == World.NONE) {
-            world.setPlayerResearch(player, defaultResearch(world, player));
-            world.setPlayerBeakers(player, 0);
-            world.setPlayerResearchTurns(player, 0);
-        }
+        pickResearch(world, player);
         int tech = world.playerResearch(player);
         if (tech == World.NONE) {
             return World.NONE;
@@ -321,5 +318,56 @@ public final class ResearchRules {
         world.setPlayerBeakers(player, beakers);
         world.setPlayerResearchTurns(player, turns);
         return World.NONE;
+    }
+
+    /** Игрок, который ничего не изучает, берётся за следующую из очереди, а без очереди — за {@link #defaultResearch}. */
+    private static void pickResearch(World world, int player) {
+        if (world.playerResearch(player) == World.NONE) {
+            researchNext(world, player);
+        }
+        if (world.playerResearch(player) == World.NONE) {
+            world.setPlayerResearch(player, defaultResearch(world, player));
+            world.setPlayerBeakers(player, 0);
+            world.setPlayerResearchTurns(player, 0);
+        }
+    }
+
+    /**
+     * Дар чуда (теория эволюции): игрок сразу получает технологию, которую изучает, а если не изучает ничего — ту,
+     * за которую взялся бы сам; накопленные колбы уходят на следующую. Очков победы такая технология не даёт.
+     */
+    public static void grantCurrent(World world, int player) {
+        if (player >= world.playerCount() || world.playerDefeated(player)) {
+            return;
+        }
+        pickResearch(world, player);
+        int tech = world.playerResearch(player);
+        if (tech != World.NONE) {
+            world.learn(player, tech);
+            researchNext(world, player);
+        }
+    }
+
+    /**
+     * Великая библиотека: игрок получает каждую технологию, которую знают хотя бы две другие державы в партии, с
+     * которыми он знаком, если её можно изучать (предшественники известны). Изучаемую при этом бросает и берётся за следующую.
+     */
+    private static void shareKnowledge(World world, int player) {
+        for (int tech = 0; tech < world.techs().size(); tech++) {
+            if (!canResearch(world, player, tech)) {
+                continue;
+            }
+            int knowers = 0;
+            for (int other = 0; other < world.playerCount() && knowers < 2; other++) {
+                knowers += other != player && VictoryRules.inGame(world, other) && world.hasContact(player, other)
+                        && world.knows(other, tech) ? 1 : 0;
+            }
+            if (knowers >= 2) {
+                world.learn(player, tech);
+                if (world.playerResearch(player) == tech) {
+                    researchNext(world, player);
+                }
+            }
+        }
     }
 }

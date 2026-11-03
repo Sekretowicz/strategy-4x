@@ -112,7 +112,7 @@ public final class DiseaseRules {
      */
     private static boolean stoodStill(World world, int unit) {
         UnitDef def = world.unitDef(unit);
-        return (def.attack() > 0 || def.defense() > 0) && world.unitMoves(unit) == def.moves() * world.moveScale();
+        return (def.attack() > 0 || def.defense() > 0) && world.unitMoves(unit) >= UnitRules.fullMoves(world, unit);
     }
 
     private static boolean strikes(RandomGenerator random, long chance) {
