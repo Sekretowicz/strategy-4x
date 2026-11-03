@@ -81,7 +81,7 @@ public final class DealRules {
     public enum Offer {
         OK,
         SELF,
-        /** Такого игрока нет или это варвары. */
+        /** Такого игрока нет, это варвары или он выбыл из партии ({@code World.playerDefeated}). */
         NO_PLAYER,
         /** В правилах нет дипломатии. */
         NO_DIPLOMACY,
@@ -213,12 +213,16 @@ public final class DealRules {
         };
     }
 
-    /** Общие условия любого пункта: двое разных живых игроков, дипломатия в правилах, знакомство. */
+    /**
+     * Общие условия любого пункта: двое разных игроков в партии, дипломатия в правилах, знакомство. С выбывшим не
+     * торгуют: иначе ИИ дарил и продавал технологии державе без городов (плейтест {@code rivals4} до 540 ходов).
+     */
     private static Offer parties(World world, int giver, int taker) {
         if (giver == taker) {
             return Offer.SELF;
         }
-        if (!player(world, giver) || !player(world, taker)) {
+        if (!player(world, giver) || !player(world, taker) || world.playerDefeated(giver)
+                || world.playerDefeated(taker)) {
             return Offer.NO_PLAYER;
         }
         if (!world.rules().diplomacy().active()) {

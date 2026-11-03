@@ -38,6 +38,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -473,6 +474,21 @@ public final class PlaytestRun {
         if (!spec.victory()) {
             rules = rules.withVictory(VictoryParams.NONE);
             overrides.put("victory", "off");
+        } else if (spec.wins() != null) {
+            // Только названные победы — включены, даже если файл их не включает (в conquests.biq режимов нет: их
+            // выбирают при начале партии); прочие режимы и предел ходов файла выключены, время — предел спеки.
+            VictoryParams stock = rules.victory();
+            int modes = 0;
+            for (String name : spec.wins()) {
+                modes |= VictoryParams.Mode.valueOf(name.toUpperCase(Locale.ROOT)).bit();
+            }
+            rules = rules.withVictory(new VictoryParams(modes, 0, stock.pointLimit(),
+                    stock.citiesLost(), stock.cityCulture(), stock.civCulture(), stock.dominationLandPercent(),
+                    stock.dominationPopulationPercent(), stock.wonderPoints(), stock.unitPoints(), stock.techPoints(),
+                    stock.cityPoints(), stock.locationPoints(), stock.coalition()));
+            overrides.put("victory", String.join(",", spec.wins()) + " only, no turn limit of the file (file modes "
+                    + stock.modes() + ", limit " + stock.turnLimit() + "; domination " + stock.dominationLandPercent()
+                    + "% land, " + stock.dominationPopulationPercent() + "% population)");
         }
         if (spec.peace()) {
             overrides.put("diplomacy", "locked peace between all players");

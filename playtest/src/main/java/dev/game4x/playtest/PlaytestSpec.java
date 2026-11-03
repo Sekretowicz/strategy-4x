@@ -32,11 +32,14 @@ import java.util.List;
  *                   ({@code s4x.save}) начинаются партии «после расселения»
  * @param map        параметры генератора карты
  * @param criteria   критерии успеха
+ * @param wins       какими победами из файла партия может кончиться — имена {@code VictoryParams.Mode} строчными
+ *                   ({@code conquest}, {@code domination}); прочие режимы и предел ходов файла выключены, конец по
+ *                   времени — {@code turns}; {@code null} — все условия файла. Только при {@code victory}
  */
 public record PlaytestSpec(String name, long[] seeds, int size, List<String> civs, List<String> startUnits,
                            int turns, int every, Integer barbarians, boolean peace, Boolean victory,
                            Integer untilSettled, Integer untilClaimed, Boolean untilFull, MapSpec map,
-                           List<Criterion> criteria) {
+                           List<Criterion> criteria, List<String> wins) {
 
     /** Параметры генератора карты; ноль или пропуск — умолчание. */
     public record MapSpec(Integer continents, Integer land, Integer islands, Integer waters, Integer hills,
@@ -95,6 +98,7 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         untilFull = untilFull != null && untilFull;
         map = map == null ? MapSpec.DEFAULT : map;
         criteria = criteria == null ? List.of() : List.copyOf(criteria);
+        wins = wins == null ? null : List.copyOf(wins);
     }
 
     /** Читает спеку; в файле допустимы комментарии, неизвестное поле — ошибка. */
@@ -117,41 +121,49 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
                     list[i] = Long.parseLong(parts[i].trim());
                 }
                 yield new PlaytestSpec(name, list, size, civs, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, untilFull, map, criteria);
+                        untilSettled, untilClaimed, untilFull, map, criteria, wins);
             }
             case "size" -> new PlaytestSpec(name, seeds, Integer.parseInt(value), civs, startUnits, turns, every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "civs" -> {
                 List<String> list = new ArrayList<>();
                 for (String part : value.split(",")) {
                     list.add(part.trim());
                 }
                 yield new PlaytestSpec(name, seeds, size, list, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, untilFull, map, criteria);
+                        untilSettled, untilClaimed, untilFull, map, criteria, wins);
             }
             case "turns" -> new PlaytestSpec(name, seeds, size, civs, startUnits, Integer.parseInt(value), every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "every" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, Integer.parseInt(value),
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
+                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "barbarians" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every,
-                    Integer.valueOf(value), peace, victory, untilSettled, untilClaimed, untilFull, map, criteria);
+                    Integer.valueOf(value), peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "peace" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians,
-                    on(value), victory, untilSettled, untilClaimed, untilFull, map, criteria);
+                    on(value), victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "victory" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    on(value), untilSettled, untilClaimed, untilFull, map, criteria);
+                    on(value), untilSettled, untilClaimed, untilFull, map, criteria, wins);
             case "settled" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, value.equals("off") ? null : Integer.valueOf(value), untilClaimed, untilFull, map, criteria);
+                    victory, value.equals("off") ? null : Integer.valueOf(value), untilClaimed, untilFull, map, criteria, wins);
             case "claimed" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, untilSettled, value.equals("off") ? null : Integer.valueOf(value), untilFull, map, criteria);
+                    victory, untilSettled, value.equals("off") ? null : Integer.valueOf(value), untilFull, map, criteria, wins);
             case "full" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, untilSettled, untilClaimed, on(value), map, criteria);
+                    victory, untilSettled, untilClaimed, on(value), map, criteria, wins);
+            case "wins" -> {
+                List<String> list = new ArrayList<>();
+                for (String part : value.split(",")) {
+                    list.add(part.trim());
+                }
+                yield new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace, victory,
+                        untilSettled, untilClaimed, untilFull, map, criteria, value.equals("all") ? null : list);
+            }
             default -> throw new IllegalArgumentException("Unknown playtest parameter " + key);
         };
     }
 
     /** Параметры, которые можно задать из командной строки. */
     public static final List<String> OVERRIDES = List.of("seeds", "size", "civs", "turns", "every", "barbarians",
-            "peace", "victory", "settled", "claimed", "full");
+            "peace", "victory", "wins", "settled", "claimed", "full");
 
     /** Параметры, которые можно сменить у сохранённой партии: предел ходов, шаг замера и условия конца. */
     public static final List<String> AFTER_LOAD = List.of("turns", "every", "settled", "claimed", "full");

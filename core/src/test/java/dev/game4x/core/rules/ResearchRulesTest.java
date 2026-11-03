@@ -183,6 +183,20 @@ class ResearchRulesTest {
     }
 
     @Test
+    void theDefeatedLearnNothing() {
+        World world = world();
+        world.setPlayerScienceRate(0, 0);
+        ResearchRules.setResearch(world, 0, IRON);
+        world.setPlayerDefeated(0);
+
+        // Предел срока в шесть ходов выбывшему технологию не даёт.
+        for (int turn = 0; turn < 12; turn++) {
+            UnitRules.endTurn(world);
+        }
+        assertThat(world.knows(0, IRON)).isFalse();
+    }
+
+    @Test
     void switchingResearchLosesBeakers() {
         World world = world();
         CityRules.found(world, 0, at(10, 10), null);

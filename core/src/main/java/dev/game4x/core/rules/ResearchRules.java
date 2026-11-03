@@ -285,13 +285,18 @@ public final class ResearchRules {
     /**
      * Конец хода игрока: налоги за вычетом содержания построек идут в казну, колбы — на технологию; готовая технология становится
      * известной, и игрок берётся за следующую из очереди ({@link #researchNext}). Кто ничего не изучает,
-     * начинает следующую из очереди, а без очереди — {@link #defaultResearch}.
+     * начинает следующую из очереди, а без очереди — {@link #defaultResearch}. Выбывший ({@link World#playerDefeated})
+     * не изучает ничего: иначе предел срока ({@code GameRules.maxResearchTurns}) давал ему технологию раз в 50 ходов
+     * без городов и колб (плейтест {@code rivals4} до 540 ходов).
      *
      * @return номер технологии, изученной в этот ход, или {@link World#NONE}
      */
     public static int endTurn(World world, int player) {
         // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
         world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
+        if (world.playerDefeated(player)) {
+            return World.NONE;
+        }
         if (world.playerResearch(player) == World.NONE) {
             researchNext(world, player);
         }

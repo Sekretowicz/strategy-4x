@@ -29,7 +29,7 @@ class PlaytestRunTest {
 
     private static PlaytestSpec spec(List<String> civs, List<String> startUnits, List<PlaytestSpec.Criterion> criteria) {
         return new PlaytestSpec("smoke", new long[] {7}, 60, civs, startUnits, 30, 10, 150, true, false, null, null, null, null,
-                criteria);
+                criteria, null);
     }
 
     @Test
@@ -72,7 +72,7 @@ class PlaytestRunTest {
     @Test
     void singlePlayerGameExplainsItsProduction() {
         PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome"), List.of("Settler", "Worker"),
-                40, 10, 0, false, false, null, null, null, null, List.of());
+                40, 10, 0, false, false, null, null, null, null, List.of(), null);
         PlaytestRun run = PlaytestRun.play(spec, 1, biq);
         JsonNode result = run.result();
 
@@ -101,7 +101,7 @@ class PlaytestRunTest {
     @Test
     void humanGameIsTheSameWorldAndComparesWithAi() throws Exception {
         PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome"), List.of("Settler", "Worker"),
-                20, 10, 0, false, false, null, null, null, null, List.of());
+                20, 10, 0, false, false, null, null, null, null, List.of(), null);
         PlaytestRun human = PlaytestRun.start(spec, 1, biq, 0);
         World world = human.world();
         world.setEvents(human.events());
@@ -160,7 +160,7 @@ class PlaytestRunTest {
     @Test
     void savedGameGoesOnAsUninterrupted(@TempDir Path dir) throws Exception {
         PlaytestSpec spec = new PlaytestSpec("alone", new long[] {1}, 50, List.of("Rome", "Greece"),
-                List.of("Settler", "Worker"), 30, 10, 0, false, false, null, null, null, null, List.of());
+                List.of("Settler", "Worker"), 30, 10, 0, false, false, null, null, null, null, List.of(), null);
         PlaytestRun whole = PlaytestRun.start(spec, 1, biq, 0);
         whole.world().setEvents(whole.events());
         Autoplay wholePlay = new Autoplay(whole.world(), whole.random(), whole.trace(), true);
@@ -201,7 +201,7 @@ class PlaytestRunTest {
     @Test
     void humanRecordShowsTrades() {
         PlaytestSpec spec = new PlaytestSpec("pair", new long[] {1}, 50, List.of("Rome", "Greece"),
-                List.of("Settler"), 5, 1, 0, false, false, null, null, null, null, List.of());
+                List.of("Settler"), 5, 1, 0, false, false, null, null, null, null, List.of(), null);
         PlaytestRun human = PlaytestRun.start(spec, 1, biq, 0);
         World world = human.world();
         world.setEvents(human.events());
