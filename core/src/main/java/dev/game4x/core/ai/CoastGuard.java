@@ -5,6 +5,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BombardRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -29,9 +30,9 @@ import java.util.random.RandomGenerator;
  * ({@link #mark}, {@link #stand}), залп даёт {@link Barrage}. Обстрел тратит весь ход, поэтому отход — следующим ходом:
  * раненый идёт чиниться в порт. Кроме городов целью обстрела служат улучшения на чужом берегу.
  *
- * <p>Авианосец с самолётами идёт к вражескому городу у той же воды и держится от него на {@link #STANDOFF_PERCENT}
- * радиуса самолётов; ближний свободный боевой корабль идёт с ним охраной. Пустой или раненый — в порт, где на него
- * садятся самолёты ({@link AirWing}).
+ * <p>Авианосец с самолётами встаёт не дальше {@link #STANDOFF_PERCENT} радиуса самолётов от вражеского города у той
+ * же воды — там, где чужой налёт слабее прикрытия ({@link #station}); ближний свободный боевой корабль идёт с ним
+ * охраной. Пустой, раненый или кому везде верная гибель — в порт, где на него садятся самолёты ({@link AirWing}).
  */
 public final class CoastGuard implements Fleet {
 
@@ -86,7 +87,7 @@ public final class CoastGuard implements Fleet {
         int side = 2 * weights.huntRange() + 1;
         int[] area = new int[side * side];
         boolean[] guards = new boolean[world.unitSlots()];
-        sailCarriers(world, player, guards, area, pathfinder, scratch);
+        sailCarriers(world, player, guards, pathfinder, scratch);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!patrol(world, player, unit) || world.unitMoves(unit) <= 0 || guards[unit]) {
                 continue;
@@ -108,27 +109,121 @@ public final class CoastGuard implements Fleet {
         }
     }
 
-    /** Авианосцы вне замыслов: с самолётами — к цели с охраной, пустые и раненые — в порт. */
-    private void sailCarriers(World world, int player, boolean[] guards, int[] area, Pathfinder pathfinder,
+    /** Авианосцы вне замыслов: с самолётами — на стоянку у цели с охраной, пустые и раненые — в порт. */
+    private void sailCarriers(World world, int player, boolean[] guards, Pathfinder pathfinder,
                               Pathfinder.Scratch scratch) {
+        long[] threat = null;
+        long[] cover = null;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!Forces.free(world, player, unit) || !TransportRules.isCarrier(world.unitDef(unit))
                     || world.unitMoves(unit) <= 0) {
                 continue;
             }
             int reach = planeRange(world, unit);
-            int goal = reach == 0 || world.unitHitPoints(unit) < world.unitMaxHitPoints(unit)
-                    ? World.NONE : coast(world, unit, area, true);
-            if (goal == World.NONE) {
+            int stand = World.NONE;
+            if (reach > 0 && world.unitHitPoints(unit) == world.unitMaxHitPoints(unit) && wave(world, unit)) {
+                if (threat == null) {
+                    threat = ProductionPlanner.Weights.DEFAULT.forces(world).airThreatMap(player);
+                    cover = MilitaryPower.airCoverMap(world, player);
+                }
+                stand = station(world, unit, Math.max(1, reach * STANDOFF_PERCENT / 100), threat, cover);
+            }
+            if (stand == World.NONE) {
                 if (world.unitOrder(unit) != UnitOrder.SENTRY.ordinal()
                         || world.cityAt(world.unitTile(unit)) == World.NONE) {
                     goHome(world, unit, pathfinder, scratch);
                 }
                 continue;
             }
-            sail(world, unit, goal, Math.max(1, reach * STANDOFF_PERCENT / 100), pathfinder, scratch);
+            if (stand != world.unitTile(unit)) {
+                UnitRules.moveToward(world, unit, stand, pathfinder, scratch);
+            }
             guard(world, unit, guards, pathfinder, scratch);
         }
+    }
+
+    /**
+     * Стоянка авианосца: у каждого вражеского города у той же воды — клетка не дальше {@code standoff} с наименьшим
+     * риском {@code налёт / (налёт + прикрытие + корпус)} (налёт — {@link MilitaryPower#airThreatMap}, прикрытие —
+     * истребители на суше и на борту), при равенстве — ближняя; из стоянок — лучшая по {@code (1 − риск) / (1 + путь)},
+     * город — цель своего похода — желаннее. Так авианосец бьёт туда, где у врага слабая авиация, а у сильной без своих
+     * истребителей не стоит.
+     *
+     * @return клетка или {@link World#NONE}: стоять негде или везде верная гибель
+     */
+    private static int station(World world, int carrier, int standoff, long[] threat, long[] cover) {
+        GridTopology grid = world.map().grid();
+        int player = world.unitOwner(carrier);
+        int from = world.unitTile(carrier);
+        int body = Forces.bodyOf(world, from);
+        long deck = 0;
+        for (int unit = world.firstUnitAt(from); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitCarrier(unit) == carrier && AirRules.fighter(world.unitDef(unit))) {
+                deck += world.unitDef(unit).attack();
+            }
+        }
+        int coverPercent = ProductionPlanner.Weights.DEFAULT.coverPercent();
+        // Корпус сам держит удар: защита на здоровье — в тех же единицах, что обстрел на скорострельность у налёта.
+        long hull = (long) world.unitDef(carrier).defense() * world.unitMaxHitPoints(carrier);
+        int[] area = new int[(2 * standoff + 1) * (2 * standoff + 1)];
+        int best = World.NONE;
+        long bestScore = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int target = world.cityTile(city);
+            int owner = world.cityOwner(city);
+            if (owner == player || owner >= world.playerCount() || !DiplomacyRules.atWar(world, player, owner)
+                    || !Forces.touches(world, target, body)) {
+                continue;
+            }
+            int count = grid.area(target, standoff, area);
+            int stand = World.NONE;
+            long safest = 0;
+            int nearest = 0;
+            for (int i = 0; i < count; i++) {
+                int tile = area[i];
+                if (!world.map().isWater(tile) || world.waterBodyOf(tile) != body
+                        || tile != from && UnitRules.canStand(world, carrier, tile) != UnitRules.Move.OK) {
+                    continue;
+                }
+                long shield = (cover[tile] + deck) * coverPercent / 100 + hull;
+                long risk = threat[tile] * 1000 / (threat[tile] + shield);
+                int distance = grid.distance(from, tile);
+                if (stand == World.NONE || risk < safest || risk == safest && distance < nearest) {
+                    stand = tile;
+                    safest = risk;
+                    nearest = distance;
+                }
+            }
+            if (stand == World.NONE) {
+                continue;
+            }
+            long score = (campaignTarget(world, player, target) ? CAMPAIGN_SHORE : 1) * (1000 - safest) * 1000L
+                    / (1 + nearest);
+            if (score > bestScore) {
+                bestScore = score;
+                best = stand;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Наберут ли самолёты на палубах авианосцев игрока на этой клетке волну, которая открывает цель
+     * ({@link Barrage#MIN_WING}, или все палубы, если их меньше): по одному самолёту не летают, и авианосец с остатком
+     * сбитого крыла стоял бы в море без дела, а в порту на него сядут новые.
+     */
+    private static boolean wave(World world, int carrier) {
+        int player = world.unitOwner(carrier);
+        int aboard = 0;
+        int decks = 0;
+        for (int unit = world.firstUnitAt(world.unitTile(carrier)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitOwner(unit) != player) {
+                continue;
+            }
+            decks += TransportRules.isCarrier(world.unitDef(unit)) ? world.unitDef(unit).capacity() : 0;
+            aboard += world.unitCarrier(unit) != World.NONE ? 1 : 0;
+        }
+        return aboard >= Math.min(Barrage.MIN_WING, decks);
     }
 
     /** Наименьший радиус самолётов на борту; ноль — на борту пусто. */
@@ -141,22 +236,6 @@ public final class CoastGuard implements Fleet {
             }
         }
         return reach;
-    }
-
-    /** Идёт к цели, пока не окажется от неё на стоянке. */
-    private static void sail(World world, int ship, int goal, int standoff, Pathfinder pathfinder,
-                             Pathfinder.Scratch scratch) {
-        GridTopology grid = world.map().grid();
-        int near = approach(world, ship, goal);
-        if (near == World.NONE || grid.distance(world.unitTile(ship), goal) <= standoff) {
-            return;
-        }
-        int[] path = UnitRules.path(world, ship, near, pathfinder, scratch);
-        for (int i = 1; i < path.length && grid.distance(world.unitTile(ship), goal) > standoff; i++) {
-            if (UnitRules.move(world, ship, path[i]) != UnitRules.Move.OK) {
-                return;
-            }
-        }
     }
 
     /** Ближний свободный боевой корабль идёт к авианосцу охраной: в этот ход он занят. */
@@ -298,17 +377,16 @@ public final class CoastGuard implements Fleet {
         if (!BombardRules.shooter(world.unitDef(ship)) || world.unitHitPoints(ship) < world.unitMaxHitPoints(ship)) {
             return World.NONE;
         }
-        return coast(world, ship, area, false);
+        return coast(world, ship, area);
     }
 
     /**
      * Лучшая цель на вражеском берегу: город — цель своего похода — в первую очередь, ближний — раньше дальнего;
      * улучшения на берегу не дальше {@code huntRange} ценятся слабее городов.
      *
-     * @param citiesOnly только города: цель для самолётов авианосца, а не для пушек
      * @return клетка или {@link World#NONE}
      */
-    private int coast(World world, int ship, int[] area, boolean citiesOnly) {
+    private int coast(World world, int ship, int[] area) {
         GridTopology grid = world.map().grid();
         int player = world.unitOwner(ship);
         int from = world.unitTile(ship);
@@ -328,9 +406,6 @@ public final class CoastGuard implements Fleet {
                 bestScore = score;
                 best = tile;
             }
-        }
-        if (citiesOnly) {
-            return best;
         }
         int count = grid.area(from, weights.huntRange(), area);
         for (int i = 0; i < count; i++) {

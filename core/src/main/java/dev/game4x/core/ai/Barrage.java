@@ -46,7 +46,7 @@ final class Barrage {
     /** Авианосец и гружёный транспорт — цель бомбёжки во столько раз желаннее. */
     private static final int PRIME_SHIP = 3;
     /** Со скольких самолётов волна открывает новую цель (или со всех, что у игрока есть, если их меньше). */
-    private static final int MIN_WING = 3;
+    static final int MIN_WING = 3;
     /** Прибавки к оценке цели обстрела с корабля. */
     private static final long SHIP_TARGET = 1_000_000;
     private static final long BARE_CITY = 2;

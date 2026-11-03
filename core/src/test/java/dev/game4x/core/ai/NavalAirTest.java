@@ -182,18 +182,75 @@ class NavalAirTest {
         World world = world();
         int carrier = world.addUnit(CARRIER, 0, port);
         int bomber = world.addUnit(BOMBER, 0, port);
+        world.addUnit(BOMBER, 0, port);
+        world.addUnit(BOMBER, 0, port);
         int guard = world.addUnit(DESTROYER, 0, port);
         world.addUnit(SPEARMAN, 1, target);
         // Цель вне радиуса: до неё семь клеток, а у бомбардировщика четыре.
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
         assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+        assertThat(world.cargoCount(carrier)).isEqualTo(3);
 
         fleetTurn(world);
 
         assertThat(world.unitTile(carrier)).isNotEqualTo(port);
         assertThat(world.unitTile(bomber)).isEqualTo(world.unitTile(carrier));
         assertThat(world.unitTile(guard)).isEqualTo(world.unitTile(carrier));
+    }
+
+    @Test
+    void idleFighterBoardsAnEmptyCarrier() {
+        World world = world();
+        int carrier = world.addUnit(CARRIER, 0, port);
+        int fighter = world.addUnit(FIGHTER, 0, port);
+        world.addUnit(SPEARMAN, 1, target);
+        // Врагу до порта не долететь: прикрывать нечего, истребитель нужнее на палубе.
+
+        AirWing.rebase(world, 0, false);
+
+        assertThat(world.unitCarrier(fighter)).isEqualTo(carrier);
+    }
+
+    @Test
+    void carrierStrikesWhereEnemyBombersAreFewer() {
+        World world = world();
+        int guarded = target;
+        int bare = fixture.at(31, 19);
+        CityRules.place(world, 1, bare, 2, null, false);
+        world.addUnit(SPEARMAN, 1, guarded);
+        world.addUnit(SPEARMAN, 1, bare);
+        for (int i = 0; i < 6; i++) {
+            world.addUnit(BOMBER, 1, guarded);
+        }
+        int start = fixture.at(26, 10);
+        int carrier = world.addUnit(CARRIER, 0, start);
+        for (int i = 0; i < 3; i++) {
+            world.setUnitCarrier(world.addUnit(BOMBER, 0, start), carrier);
+        }
+
+        fleetTurn(world);
+
+        // Ближний город прикрыт шестью бомбардировщиками — авианосец идёт к дальнему, голому.
+        assertThat(fixture.grid.distance(world.unitTile(carrier), bare))
+                .isLessThan(fixture.grid.distance(start, bare));
+        assertThat(fixture.grid.distance(world.unitTile(carrier), guarded))
+                .isGreaterThan(fixture.grid.distance(start, guarded));
+    }
+
+    @Test
+    void carrierWithTheRemnantOfAWingSailsHomeToRefill() {
+        World world = world();
+        int start = fixture.at(26, 10);
+        int carrier = world.addUnit(CARRIER, 0, start);
+        int bomber = world.addUnit(BOMBER, 0, start);
+        world.setUnitCarrier(bomber, carrier);
+        world.addUnit(SPEARMAN, 1, target);
+
+        fleetTurn(world);
+
+        // Один самолёт волны не откроет: в море ему делать нечего, в порту на палубу сядут новые.
+        assertThat(world.unitTile(carrier)).isEqualTo(port);
     }
 
     @Test
@@ -213,6 +270,24 @@ class NavalAirTest {
         assertThat(exposed).isPositive();
         world.addUnit(FIGHTER, 0, port);
         assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isLessThan(exposed);
+    }
+
+    @Test
+    void portWithAnEmptyCarrierBuildsItsWingAndTheWingBoards() {
+        World world = world();
+        int city = world.cityAt(port);
+        assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isZero();
+
+        int carrier = world.addUnit(CARRIER, 0, port);
+        long empty = term(world, city, BOMBER, ProductionPlanner.Term.CARRIER);
+        assertThat(empty).isPositive();
+
+        // Готовый бомбардировщик с целью в радиусе всё равно садится на ждущий авианосец, и мест становится меньше.
+        world.addUnit(SPEARMAN, 1, fixture.at(22, 10));
+        int bomber = world.addUnit(BOMBER, 0, port);
+        AirWing.rebase(world, 0, false);
+        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+        assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isPositive().isLessThan(empty);
     }
 
     @Test

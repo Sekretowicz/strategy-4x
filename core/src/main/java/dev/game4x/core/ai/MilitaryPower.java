@@ -11,6 +11,7 @@ import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.world.World;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -147,6 +148,74 @@ public final class MilitaryPower {
             }
         }
         return threat;
+    }
+
+    /** {@link #airThreat} всех клеток сразу, по номеру клетки: так стоянку флота ищут без обхода юнитов на клетку. */
+    public long[] airThreatMap(int player) {
+        GridTopology grid = world.map().grid();
+        long[] threat = new long[grid.tileCount()];
+        int[] area = new int[0];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitAir(unit) && world.unitOwner(unit) != player
+                    && AirRules.bomber(world.unitDef(unit)) && DiplomacyRules.atWar(world, player, world.unitOwner(unit))) {
+                area = spread(grid, threat, world.unitTile(unit), world.unitDef(unit).range(), bomb(world.unitDef(unit)),
+                        null, area);
+            }
+        }
+        boolean[] reached = new boolean[grid.tileCount()];
+        for (int rival = 0; rival < world.playerCount(); rival++) {
+            if (rival == player || bestBomber[rival] == 0 || !world.atWar(player, rival)) {
+                continue;
+            }
+            Arrays.fill(reached, false);
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == rival) {
+                    area = spread(grid, threat, world.cityTile(city), bestReach[rival], bestBomber[rival], reached, area);
+                }
+            }
+        }
+        return threat;
+    }
+
+    /**
+     * {@link #airCover} всех клеток сразу, без самолётов на палубах: они уходят вместе с авианосцем, и их
+     * прикрытие считает тот, кто ведёт корабль.
+     */
+    public static long[] airCoverMap(World world, int player) {
+        GridTopology grid = world.map().grid();
+        long[] cover = new long[grid.tileCount()];
+        int[] area = new int[0];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && AirRules.fighter(world.unitDef(unit))
+                    && world.unitCarrier(unit) == World.NONE) {
+                area = spread(grid, cover, world.unitTile(unit), AirRules.interceptRange(world.unitDef(unit)),
+                        world.unitDef(unit).attack(), null, area);
+            }
+        }
+        return cover;
+    }
+
+    /**
+     * Прибавляет силу ко всем клеткам в радиусе; с {@code once} — только к тем, что ещё не отмечены (одна прибавка
+     * на соперника, сколько бы его городов ни доставало), и отмечает их.
+     *
+     * @return буфер клеток, тот же или больше
+     */
+    private static int[] spread(GridTopology grid, long[] map, int center, int radius, long power, boolean[] once,
+                                int[] area) {
+        int side = 2 * radius + 1;
+        int[] buffer = area.length < side * side ? new int[side * side] : area;
+        int count = grid.area(center, radius, buffer);
+        for (int i = 0; i < count; i++) {
+            int tile = buffer[i];
+            if (once == null) {
+                map[tile] += power;
+            } else if (!once[tile]) {
+                once[tile] = true;
+                map[tile] += power;
+            }
+        }
+        return buffer;
     }
 
     /** Атака истребителей игрока, которым клетка в пределах перехвата. */

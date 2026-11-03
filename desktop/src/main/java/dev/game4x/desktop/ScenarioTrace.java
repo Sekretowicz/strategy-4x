@@ -18,6 +18,7 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.path.Pathfinder;
+import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BarbarianRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
@@ -96,7 +97,9 @@ public final class ScenarioTrace {
     /** Самолёты, построенные в городах у воды, и боевые корабли. */
     private static final int BUILT_AIR_COAST = 29;
     private static final int BUILT_WARSHIP = 30;
-    private static final int COUNTERS = 31;
+    /** Вылеты с палубы: база — клетка в море. */
+    private static final int DECK_SORTIES = 31;
+    private static final int COUNTERS = 32;
 
     /**
      * Чем кончилась партия — для серии ({@link ScenarioBench}).
@@ -392,11 +395,11 @@ public final class ScenarioTrace {
         String[] names = {"land_planned", "land_launched", "sea_planned", "sea_launched", "landed", "abandoned",
                 "assaults_won", "assaults_lost", "sea_hunts_won", "sea_hunts_lost", "sorties", "land_built", "land_lost",
                 "ships_built", "warships_built", "ships_lost", "transports_built", "planes_built", "planes_built_coast",
-                "planes_lost", "bombards", "bombard_hits",
+                "planes_lost", "deck_sorties", "bombards", "bombard_hits",
                 "civil_built", "stuck_unit_turns"};
         int[] index = {PLANNED_LAND, LAUNCHED_LAND, PLANNED_SEA, LAUNCHED_SEA, LANDED, ABANDONED, WON, LOST, HUNT_WON,
                 HUNT_LOST, SORTIES, BUILT_LAND, LOST_LAND, BUILT_SEA, BUILT_WARSHIP, LOST_SEA, BUILT_TRANSPORT, BUILT_AIR, BUILT_AIR_COAST,
-                PLANES_LOST, BOMBARDS,
+                PLANES_LOST, DECK_SORTIES, BOMBARDS,
                 BOMBARD_HITS, BUILT_CIVIL, STUCK};
         for (int i = 0; i < names.length; i++) {
             int[] values = metric(metrics, names[i]);
@@ -585,6 +588,15 @@ public final class ScenarioTrace {
             }
 
             @Override
+            public void sortie(int plane, int type, int owner, int base, int target, int fullHp,
+                               AirRules.Sortie sortie, boolean returns, int fighterType, int fighterOwner,
+                               int fighterFullHp) {
+                counters[owner][DECK_SORTIES] += world.map().isWater(base) ? 1 : 0;
+                next.sortie(plane, type, owner, base, target, fullHp, sortie, returns, fighterType, fighterOwner,
+                        fighterFullHp);
+            }
+
+            @Override
             public void bombed(int player, int type, int tile, int stopped, boolean shotDown,
                                boolean interceptorLost, int hits, int kills) {
                 counters[player][SORTIES]++;
@@ -661,6 +673,19 @@ public final class ScenarioTrace {
             }
         }
         out.printf("         transports:%s%n", fleet);
+        // Самолёты: где стоят и на каком авианосце — видно, кто сидит без дела и почему палуба пуста.
+        StringBuilder air = new StringBuilder();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitAir(unit)) {
+                air.append(' ').append(world.unitDef(unit).id()).append(" #").append(unit).append('@')
+                        .append(at(world.unitTile(unit)));
+                if (world.unitCarrier(unit) != World.NONE) {
+                    air.append(" deck #").append(world.unitCarrier(unit));
+                }
+                air.append(AirRules.patrolling(world, unit) ? " patrol;" : ";");
+            }
+        }
+        out.printf("         planes:%s%n", air);
     }
 
     // ---- Юниты: потери и постройка

@@ -10,8 +10,10 @@ import dev.game4x.core.world.World;
 /**
  * Перелёты авиации ИИ. Самолёты с ходом после вылетов идут туда, где они нужнее. Бомбардировщики — на свою базу с
  * гарнизоном, откуда достают больше целей, умноженных на бомбардировщиков, что уже там стоят: так авиация сама собирается
- * большими стаками у фронта. Без целей в радиусе — на авианосец с местом или на базу ближе к врагу. Дежурные
- * истребители — в город, где чужая угроза ({@link MilitaryPower#airThreat}) на прикрытие больше всего.
+ * большими стаками у фронта. На авианосец с местом в том же порту — в первую очередь, без целей в радиусе — на
+ * авианосец с местом в перелёте или на базу ближе к врагу. Истребители там,
+ * где врагу бомбить нечем, — на авианосец с местом; дежурные — в город, где чужая угроза
+ * ({@link MilitaryPower#airThreat}) на прикрытие больше всего.
  */
 final class AirWing {
 
@@ -123,6 +125,11 @@ final class AirWing {
             }
             UnitDef def = world.unitDef(unit);
             int here = world.unitTile(unit);
+            // Авианосец с местом в том же порту ждёт крыло: без него он не выйдет, а база на суше найдётся и потом.
+            int waiting = TransportRules.carrierFor(world, unit, here);
+            if (waiting != World.NONE && TransportRules.board(world, unit, waiting) == TransportRules.Board.OK) {
+                continue;
+            }
             long hereScore = (long) inRange(grid, targets, here, def.range()) * stack(world, player, here);
             int best = World.NONE;
             long bestScore = hereScore;
@@ -153,8 +160,33 @@ final class AirWing {
                 }
             }
         }
+        board(world, player);
         if (threatened) {
             cover(world, player);
+        }
+    }
+
+    /** Истребители там, где врагу нечем бомбить, садятся на авианосец с местом: без самолётов он из порта не выйдет. */
+    private static void board(World world, int player) {
+        boolean space = false;
+        for (int unit = 0; unit < world.unitSlots() && !space; unit++) {
+            space = world.unitExists(unit) && world.unitOwner(unit) == player
+                    && TransportRules.hangarSpace(world, unit) > 0;
+        }
+        if (!space) {
+            return;
+        }
+        MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) != player || !world.unitAir(unit)
+                    || !AirRules.fighter(world.unitDef(unit)) || world.unitMoves(unit) <= 0
+                    || world.unitCarrier(unit) != World.NONE || forces.airThreat(player, world.unitTile(unit)) > 0) {
+                continue;
+            }
+            int carrier = deck(world, player, unit);
+            if (carrier != World.NONE) {
+                land(world, unit, carrier);
+            }
         }
     }
 

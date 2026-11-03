@@ -80,7 +80,7 @@ public final class ProductionPlanner {
         STRIKE,
         /** Истребитель: городу под угрозой с воздуха. */
         COVER,
-        /** Авианосец: палубы самолётам. */
+        /** Авианосец: палубы самолётам; бомбардировщик — пустым палубам в этом порту. */
         CARRIER,
         SETTLE,
         WORK,
@@ -153,6 +153,9 @@ public final class ProductionPlanner {
      * @param bomber           очки сильнейшему бомбардировщику при полном нажиме; слабейшему — меньше в квадрат
      * @param interceptor      очки сильнейшему истребителю при полной угрозе городу с воздуха
      * @param carrier          очки авианосцу при полной нехватке палуб
+     * @param wing             очки сильнейшему бомбардировщику в порту, где ждут пустые палубы своих авианосцев (с
+     *                         числом мест {@code n} — доля {@code n / (n + 1)}); вровень с {@code fleet}: авианосец
+     *                         без крыла — простаивающий флот, и порт иначе строил линкоры (Токио, WW2)
      * @param coverPercent     во сколько процентов атаки истребителя засчитывается против силы вылета врага
      * @param shipyardReach    не дальше стольких клеток от порта замысла город строит ему корабли: одинокий
      *                         транспорт издалека до порта не доходит
@@ -164,10 +167,10 @@ public final class ProductionPlanner {
                           int yield, int growth, int granary, int walls, int veterans, int gold,
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
                           int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
-                          int bomber, int interceptor, int carrier, int coverPercent, int shipyardReach) {
+                          int bomber, int interceptor, int carrier, int wing, int coverPercent, int shipyardReach) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
-                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 450, 45);
+                200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 1000, 450, 45);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -391,6 +394,11 @@ public final class ProductionPlanner {
         int planes = forces.planes(owner);
         int decks = forces.decks(owner);
         int deckPressure = planes + decks <= 0 ? 0 : (100 * planes + weights.armyFloorPercent() * decks) / (planes + decks);
+        // Пустые палубы своих авианосцев в этом порту: самолёт отсюда сядет на них сразу, а без него авианосец не выйдет.
+        int emptyDecks = 0;
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            emptyDecks += world.unitOwner(unit) == owner ? TransportRules.hangarSpace(world, unit) : 0;
+        }
 
         // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
         // Ни размер города, ни столица его не прибавляют: большому городу помогает прибавка защиты за размер.
@@ -450,6 +458,9 @@ public final class ProductionPlanner {
                         long might = MilitaryPower.bomb(def);
                         add(terms, Term.STRIKE, weights.bomber() * might * might * airPressure
                                 / (100L * bestBomb * bestBomb), BuildFocus.AIR, civ, weights);
+                        // Палубы в порту ждут крыло: очки насыщаются по числу мест, сильнейшему — полные.
+                        add(terms, Term.CARRIER, (long) weights.wing() * emptyDecks * might
+                                / ((emptyDecks + 1L) * bestBomb), BuildFocus.AIR, civ, weights);
                     }
                     if (AirRules.fighter(def) && bestFighter > 0) {
                         add(terms, Term.COVER, (long) weights.interceptor() * def.attack() * def.attack() * skyPressure
