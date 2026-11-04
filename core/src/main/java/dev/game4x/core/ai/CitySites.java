@@ -391,7 +391,8 @@ public final class CitySites {
         int best = GridTopology.NO_TILE;
         int bestScore = NO_SITE;
         for (int candidate : candidates) {
-            if (candidate == skip || world.continentOf(candidate) == continent || !Forces.sharesWater(world, port, candidate)) {
+            if (candidate == skip || world.continentOf(candidate) == continent || !Forces.sharesWater(world, port, candidate)
+                    || Colonists.occupied(world, player, candidate)) {
                 continue;
             }
             int score = overseasScore(candidate);

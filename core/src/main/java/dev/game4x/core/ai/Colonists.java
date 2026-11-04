@@ -219,7 +219,7 @@ final class Colonists {
         int goal = world.unitGoal(ship);
         int city = world.cityAt(goal);
         boolean home = city != World.NONE && world.cityOwner(city) == player;
-        if (!home && CityRules.canFound(world, player, goal) != CityRules.FoundCity.OK) {
+        if (!home && (CityRules.canFound(world, player, goal) != CityRules.FoundCity.OK || occupied(world, player, goal))) {
             // Место заняли, пока плыли: другое с этой же воды или домой.
             int next = sites.overseas(world.unitTile(ship), speed, goal);
             next = next == GridTopology.NO_TILE ? GridTopology.NO_TILE
@@ -302,6 +302,19 @@ final class Colonists {
                 return;
             }
         }
+    }
+
+    /**
+     * На клетке стоит чужой юнит: поселенцу туда не сойти, пока тот не уйдёт. Без этой проверки четыре галеры четырёх
+     * держав стояли у островка в одну клетку с поселенцами на борту до конца партии (standard3 seed 102).
+     */
+    static boolean occupied(World world, int player, int tile) {
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitOwner(unit) != player) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Груз сходит с корабля на любую соседнюю сушу, куда можно ступить. */

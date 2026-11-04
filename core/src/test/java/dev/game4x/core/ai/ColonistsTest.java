@@ -162,4 +162,16 @@ class ColonistsTest {
 
         assertThat(citiesOn(world, 0, world.continentOf(fixture.at(36, 10)))).isPositive();
     }
+
+    @Test
+    void siteWithForeignUnitOnItIsNotTaken() {
+        World world = world(true);
+        CitySites sites = new CitySites(world, 0);
+        int site = sites.overseas(port, 3, GridTopology.NO_TILE);
+        world.addUnit(AiFixture.WORKER, 1, site);
+
+        int other = new CitySites(world, 0).overseas(port, 3, GridTopology.NO_TILE);
+        assertThat(other).isNotEqualTo(site).isNotEqualTo(GridTopology.NO_TILE);
+        assertThat(Colonists.occupied(world, 0, site)).isTrue();
+    }
 }
