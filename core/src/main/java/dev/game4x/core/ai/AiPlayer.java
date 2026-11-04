@@ -84,6 +84,7 @@ public final class AiPlayer {
                 WarDecision.rival(world, player, random, war), trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        sites.seaSafety(Colonists.safety(world, player, forces));
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
                 CitizenPlanner.assign(world, city);

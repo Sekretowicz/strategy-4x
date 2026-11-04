@@ -311,13 +311,15 @@ public final class CitySites {
      */
     public int best(int unit, Reach reach) {
         int full = world.unitDef(unit).moves() * world.moveScale();
-        reach.flood(world, unit, weights.searchTurns() * full);
         boolean homeless = world.cityCountOf(player) == 0;
+        // Державе, у которой были города и не осталось ни одного, любой город лучше никакого: нижней оценки места
+        // для неё нет, и место она ищет дальше обычного — по всему, куда дойдёт. Иначе поселенец последней державы
+        // стоял часовым сотни ходов в чужих границах (standard3: 23 державы без городов к концу партии). Первый
+        // город партии по-прежнему ищет место не хуже нижней оценки и не дальше searchTurns.
+        boolean lost = homeless && world.playerCitiesFounded(player) > 0;
+        reach.flood(world, unit, lost ? Integer.MAX_VALUE / 2 : weights.searchTurns() * full);
         int turnCost = homeless ? weights.firstCityTurn() : weights.turn();
-        // Державе, у которой были города и не осталось ни одного, любой город лучше никакого: нижней оценки места для неё нет. Иначе
-        // поселенец последней державы стоял часовым сотни ходов (standard3: 23 державы без городов к концу партии).
-        // Первый город партии по-прежнему ищет место не хуже нижней оценки.
-        int minScore = homeless && world.playerCitiesFounded(player) > 0 ? Integer.MIN_VALUE + 1 : weights.minScore();
+        int minScore = minScore();
         int best = GridTopology.NO_TILE;
         int bestScore = NO_SITE;
         for (int i = 0; i < reach.count(); i++) {
@@ -393,7 +395,12 @@ public final class CitySites {
                 continue;
             }
             int score = overseasScore(candidate);
-            if (score == NO_SITE || score < weights.minScore()) {
+            if (score == NO_SITE) {
+                continue;
+            }
+            // Место за морем стоит столько, сколько стоит, если доплыть: на долю риска потерять транспорт меньше.
+            score = (int) ((long) score * seaSafePercent / 100);
+            if (score < minScore()) {
                 continue;
             }
             int distance = grid.distance(port, candidate);
@@ -406,6 +413,25 @@ public final class CitySites {
         return best;
     }
 
+    /**
+     * Ниже какой оценки место города не стоит: {@code minScore}, а державе, у которой были города и не осталось ни
+     * одного, — любое место, где город основать можно.
+     */
+    private int minScore() {
+        return world.cityCountOf(player) == 0 && world.playerCitiesFounded(player) > 0 ? NO_SITE + 1
+                : weights.minScore();
+    }
+
+    /**
+     * Какая доля мест за морем доходит до берега: {@code 100 − риск} в процентах ({@link Colonists#safety}). По
+     * умолчанию — все.
+     */
+    public void seaSafety(int percent) {
+        seaSafePercent = Math.max(0, Math.min(100, percent));
+    }
+
+    private int seaSafePercent = 100;
+
     /** Клетки суши, где город игрока стоит своих денег по {@link #overseasScore}; считаются раз на ход игрока. */
     private int[] overseasCandidates() {
         if (overseasCandidates == null) {
@@ -416,7 +442,7 @@ public final class CitySites {
                     continue;
                 }
                 int score = overseasScore(tile);
-                if (score != NO_SITE && score >= weights.minScore()) {
+                if (score != NO_SITE && score >= minScore()) {
                     if (count == found.length) {
                         found = Arrays.copyOf(found, count * 2);
                     }

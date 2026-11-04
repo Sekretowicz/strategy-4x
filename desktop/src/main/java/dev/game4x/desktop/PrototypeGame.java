@@ -3723,6 +3723,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case ESCORT -> "Escorting to" + where;
             case INTERCEPT -> "On air superiority mission";
             case HUNT -> "Clearing the barbarian camp at" + where;
+            case COLONIZE -> "Carrying settlers to" + where;
             case NONE -> null;
         };
     }

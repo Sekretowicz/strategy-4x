@@ -51,11 +51,38 @@ final class Colonists {
             }
         }
         for (int ship = 0; ship < world.unitSlots(); ship++) {
+            if (adrift(world, player, ship)) {
+                steer(world, ship, sites, speed, pathfinder, scratch);
+            }
             if (world.unitExists(ship) && world.unitOwner(ship) == player
                     && world.unitOrder(ship) == UnitOrder.COLONIZE.ordinal()) {
                 sail(world, ship, sites, speed, pathfinder, scratch);
             }
         }
+    }
+
+    /**
+     * Доля транспортов с поселенцами, которая доходит до места, в процентах: {@code 100 × свой / (свой + враги)}, где
+     * враги — флоты тех, с кем война (с варварами она всегда), свой — свой флот плюс сам транспорт (лучший, какой
+     * игрок может строить или имеет). Без войны на море — сто: без охраны транспорт топят только враги
+     * (standard3: из ~3500 потерянных транспортов варвары потопили ~100, остальное — флоты держав).
+     */
+    static int safety(World world, int player, MilitaryPower forces) {
+        long enemies = 0;
+        for (int rival = 0; rival < world.playerCount() + 1; rival++) {
+            if (rival != player && world.atWar(player, rival)) {
+                enemies += forces.navy(rival);
+            }
+        }
+        long ship = 0;
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (Forces.transport(def) && available(world, player, type)) {
+                ship = Math.max(ship, MilitaryPower.naval(def) * MilitaryPower.fresh(world, def));
+            }
+        }
+        long own = forces.navy(player) + ship;
+        return enemies + own <= 0 ? 100 : (int) (100 * own / (enemies + own));
     }
 
     /** Поселенец без места: часовой на суше (так его оставляет {@code AiPlayer.settle}). */
@@ -85,6 +112,42 @@ final class Colonists {
             }
         }
         return Math.max(0, settlers);
+    }
+
+    /**
+     * Свободный транспорт игрока вне порта с поселенцем на борту: везти его некуда было (место пропало, порта нет) —
+     * так поселенец стоял бы на борту до конца партии (standard3 seed 113: Персия без городов с галерой в море).
+     */
+    private static boolean adrift(World world, int player, int ship) {
+        if (!world.unitExists(ship) || world.unitOwner(ship) != player || !Forces.free(world, player, ship)
+                || world.cargoCount(ship) == 0 || world.cityAt(world.unitTile(ship)) != World.NONE) {
+            return false;
+        }
+        for (int unit = world.firstUnitAt(world.unitTile(ship)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitCarrier(unit) == ship && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Транспорту с поселенцами без цели — место за морем с той воды, где он стоит, иначе свой порт. */
+    private static void steer(World world, int ship, CitySites sites, int speed, Pathfinder pathfinder,
+                              Pathfinder.Scratch scratch) {
+        int player = world.unitOwner(ship);
+        int here = world.unitTile(ship);
+        int site = sites.overseas(here, speed, GridTopology.NO_TILE);
+        site = site == GridTopology.NO_TILE ? GridTopology.NO_TILE
+                : reachable(world, ship, here, sites, speed, site, pathfinder, scratch);
+        if (site != GridTopology.NO_TILE) {
+            Forces.enlist(world, ship, UnitOrder.COLONIZE, site, 0);
+            sites.reserve(site);
+            return;
+        }
+        int port = nearestOwnPort(world, player, here);
+        if (port != World.NONE) {
+            Forces.enlist(world, ship, UnitOrder.COLONIZE, port, 0);
+        }
     }
 
     /** Поселенец без места: в порт, на борт и в путь; места нет и за морем — после ожидания в город жителем. */
@@ -163,6 +226,8 @@ final class Colonists {
                     : reachable(world, ship, world.unitTile(ship), sites, speed, next, pathfinder, scratch);
             int port = next == GridTopology.NO_TILE ? nearestOwnPort(world, player, world.unitTile(ship)) : World.NONE;
             if (next == GridTopology.NO_TILE && port == World.NONE) {
+                // Ни места, ни своего порта: поселенцы сходят на любую сушу рядом и ищут место пешком.
+                beach(world, ship);
                 UnitRules.wake(world, ship);
                 return;
             }
@@ -236,6 +301,28 @@ final class Colonists {
                     && UnitRules.move(world, unit, next) == UnitRules.Move.OK) {
                 return;
             }
+        }
+    }
+
+    /** Груз сходит с корабля на любую соседнюю сушу, куда можно ступить. */
+    private static void beach(World world, int ship) {
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int from = world.unitTile(ship);
+        for (int unit = world.firstUnitAt(from); unit != World.NONE; ) {
+            int next = world.nextUnit(unit);
+            if (world.unitCarrier(unit) == ship) {
+                for (int d = 0; d < directions; d++) {
+                    int tile = neighbors[from * directions + d];
+                    if (tile != GridTopology.NO_TILE && !world.map().isWater(tile)
+                            && UnitRules.move(world, unit, tile) == UnitRules.Move.OK) {
+                        UnitRules.wake(world, unit);
+                        break;
+                    }
+                }
+            }
+            unit = next;
         }
     }
 
@@ -338,6 +425,21 @@ final class Colonists {
         for (int d = 0; d < directions; d++) {
             int next = neighbors[tile * directions + d];
             if (next != GridTopology.NO_TILE && world.map().isWater(next) && !world.freshWater(next)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Есть ли у игрока юнит этого типа или город, который может его строить. */
+    private static boolean available(World world, int player, int type) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTypeIndex(unit) == type) {
+                return true;
+            }
+        }
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                 return true;
             }
         }

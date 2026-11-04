@@ -131,4 +131,35 @@ class ColonistsTest {
         assertThat(Forces.free(world, 0, galley)).isFalse();
         assertThat(world.continentOf(world.unitGoal(galley))).isEqualTo(world.continentOf(fixture.at(36, 10)));
     }
+
+    @Test
+    void enemyFleetAtWarKeepsSettlersAshore() {
+        World world = world(true);
+        for (int i = 0; i < 6; i++) {
+            world.addUnit(SeaCampaignTest.TRIREME, 1, fixture.at(20, 30));
+        }
+        CitySites calm = new CitySites(world, 0);
+        calm.seaSafety(Colonists.safety(world, 0, ProductionPlanner.Weights.DEFAULT.forces(world)));
+        assertThat(calm.overseas(port, 3, GridTopology.NO_TILE)).isNotEqualTo(GridTopology.NO_TILE);
+
+        world.setWar(0, 1, true);
+        int safety = Colonists.safety(world, 0, ProductionPlanner.Weights.DEFAULT.forces(world));
+        assertThat(safety).isLessThan(50);
+        CitySites war = new CitySites(world, 0);
+        war.seaSafety(safety);
+        assertThat(war.overseas(port, 3, GridTopology.NO_TILE)).isEqualTo(GridTopology.NO_TILE);
+    }
+
+    @Test
+    void shipLeftAtSeaWithSettlerFindsItAPlace() {
+        World world = world(true);
+        int water = fixture.at(20, 10);
+        int galley = world.addUnit(SeaCampaignTest.GALLEY, 0, water);
+        int settler = world.addUnit(AiFixture.SETTLER, 0, water);
+        world.setUnitCarrier(settler, galley);
+
+        fixture.play(world, 10);
+
+        assertThat(citiesOn(world, 0, world.continentOf(fixture.at(36, 10)))).isPositive();
+    }
 }
