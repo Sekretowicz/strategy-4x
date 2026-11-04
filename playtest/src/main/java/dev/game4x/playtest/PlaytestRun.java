@@ -154,6 +154,7 @@ public final class PlaytestRun {
             run.setUp(state.get("human").asInt());
             run.loaded = WorldSave.read(run.world, in);
             STATE.readerForUpdating(run.recorder).readValue(state.get("recorder"));
+            run.recorder.loaded();
             run.played = state.get("played").asInt();
             run.end = state.get("end").asText();
             run.crash = state.has("crash") ? (ObjectNode) state.get("crash") : null;

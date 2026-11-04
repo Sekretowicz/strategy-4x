@@ -1002,6 +1002,27 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         return id;
     }
 
+    /**
+     * После загрузки сохранения: снятое раньше, чем появились новые счётчики, короче нынешнего списка метрик —
+     * недостающие счётчики начинаются с нуля.
+     */
+    void loaded() {
+        int metrics = Metric.values().length;
+        for (int owner = 0; owner < counters.length; owner++) {
+            if (counters[owner].length < metrics) {
+                counters[owner] = java.util.Arrays.copyOf(counters[owner], metrics);
+            }
+        }
+        // Замеры до сохранения — тоже без новых метрик: в рядах у них ноль.
+        for (int[][] sample : samples) {
+            for (int owner = 0; owner < sample.length; owner++) {
+                if (sample[owner].length < metrics) {
+                    sample[owner] = java.util.Arrays.copyOf(sample[owner], metrics);
+                }
+            }
+        }
+    }
+
     private void count(int owner, Metric metric) {
         if (owner >= 0 && owner < owners) {
             counters[owner][metric.ordinal()]++;
