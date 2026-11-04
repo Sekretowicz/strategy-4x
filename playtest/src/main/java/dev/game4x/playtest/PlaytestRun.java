@@ -415,6 +415,8 @@ public final class PlaytestRun {
         }
         if (world.winner() != World.NONE) {
             result.put("winner", recorder.label(world.winner()));
+            // Вид победы: господство, завоевание, культура, очки, время или космос (VictoryRules.Win).
+            result.put("win", dev.game4x.core.rules.VictoryRules.win(world).name().toLowerCase(java.util.Locale.ROOT));
         }
         result.put("end", end);
         result.put("turnsPlayed", played);

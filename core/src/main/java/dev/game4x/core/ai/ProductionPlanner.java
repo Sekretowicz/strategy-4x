@@ -337,6 +337,10 @@ public final class ProductionPlanner {
         boolean harbor = muster != World.NONE && Forces.sharesWater(world, tile, muster)
                 && world.map().grid().distance(tile, muster) <= weights.shipyardReach();
         int placesShort = harbor ? demand.transport() - placesBuilding : 0;
+        // Поселенцы в этом порту ждут корабля за море (Colonists): транспорт на столько мест, сколько их ждёт, за
+        // вычетом мест на транспортах, что уже здесь или плывут сюда. Строит только сам порт: корабль из другого
+        // порта поселенцы позовут сами.
+        int colonists = Colonists.coastal(world, tile) ? Colonists.waiting(world, owner, tile, sites) : 0;
         boolean escortShort = harbor && demand.escorts() > escortsBuilding;
         // Береговую охрану строит любой город у воды; корабли, идущие в охрану похода, ей тоже засчитываются.
         boolean patrolShort = demand.patrols() > escortsBuilding;
@@ -479,6 +483,10 @@ public final class ProductionPlanner {
                             weights);
                 }
                 int hurry = demand.urgent() ? weights.urgentPercent() : 100;
+                if (colonists > 0 && Forces.transport(def)) {
+                    add(terms, Term.TRANSPORT, (long) weights.transport() * Math.min(colonists, def.capacity()),
+                            BuildFocus.NAVAL, civ, weights);
+                }
                 if (placesShort > 0 && Forces.transport(def)) {
                     add(terms, Term.TRANSPORT, (long) weights.transport() * Math.min(placesShort, def.capacity())
                             * hurry / 100, BuildFocus.NAVAL, civ, weights);
