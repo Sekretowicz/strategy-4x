@@ -1,0 +1,17 @@
+// Полная партия на карте «Standard» (100 × 100) с тремя материками: восемь держав, варвары Roaming, мир не
+// закреплён, действуют все условия победы файла; предел — 540 ходов.
+{
+  "name": "standard3",
+  "seeds": [1],
+  "size": 100,
+  "civs": ["Rome", "Greece", "Babylon", "Persia", "Egypt", "China", "Germany", "Aztecs"],
+  "startUnits": ["Settler", "Worker", "Warrior"],
+  "turns": 540,
+  "every": 20,
+  "barbarians": 100,
+  "victory": true,
+  "map": {"continents": 3},
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}
