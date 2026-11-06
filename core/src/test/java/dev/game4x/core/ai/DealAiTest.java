@@ -379,6 +379,30 @@ class DealAiTest {
     }
 
     @Test
+    void winnerWithoutCitiesStopsAskingAPoorEnemyToPay() {
+        World world = acquainted();
+        for (int i = 0; i < 6; i++) {
+            world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
+        }
+        world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 8));
+        world.setPlayerGold(1, 0);
+        DiplomacyRules.declareWar(world, 0, 1);
+        // Сильный бьёт юниты бедного, но городов не берёт: на кону много, затишья нет.
+        for (int i = 0; i < 30; i++) {
+            world.addWarKill(0, 1);
+        }
+        MilitaryPower power = new MilitaryPower(world, 100, 100);
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isNegative();
+
+        // Перевес городов не приносит: через сотню ходов сильный не ждёт платы, которой у бедного нет, и мир — даром.
+        for (int turn = 0; turn < 100; turn++) {
+            world.advanceTurn();
+        }
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
+    }
+
+    @Test
     void ownLossesMakePeaceDearer() {
         World world = acquainted();
         DiplomacyRules.declareWar(world, 0, 1);

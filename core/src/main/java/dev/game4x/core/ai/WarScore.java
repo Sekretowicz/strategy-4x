@@ -22,7 +22,9 @@ import dev.game4x.core.world.World;
  * без перемен через несколько десятков ходов кончается; взятый город заводит часы заново, так что война, где одна
  * сторона берёт города, идёт, пока та не устанет или другая не запросит мира. В формальной войне (затишье — единица)
  * усталость вдвое: без границы воевать незачем. Проигрыш — минус перевес; проигрывающий ценит мир в
- * {@link Weights#lossPercent} процентов (ему есть что терять: города), выигрывающий — хочет за мир плату. Цена потерь —
+ * {@link Weights#lossPercent} процентов (ему есть что терять: города), выигрывающий — хочет за мир плату, но тем
+ * меньше, чем дольше война без перемен ({@code × (1 − усталость)}): перевес, который городов не приносит, — не
+ * выигрыш, а бедному проигравшему иначе вечно нечем заплатить. Цена потерь —
  * {@code потери / (потери + K)}: свои сухопутные юниты, убитые этим врагом за войну, голым числом (в каждой эпохе
  * юниты свои), {@code K} — {@link Weights#lossesHalf}. Пыл — {@link Weights#zealPercent}: без причины воюющий мира
  * сразу не ищет; у того, чей поход на врага уже выступил, — вдвое: идущий поход миром не кончается.
@@ -98,10 +100,10 @@ public final class WarScore {
     public static double desire(World world, int player, int enemy, MilitaryPower power, Weights weights) {
         double calm = weights.calm() / (weights.calm() + stakes(world, player, enemy, weights));
         double balance = balance(world, player, enemy, power, weights);
-        double loss = balance < 0 ? -balance * weights.lossPercent() / 100.0 : -balance;
+        double tired = tired(world, player, enemy, weights);
+        double loss = balance < 0 ? -balance * weights.lossPercent() / 100.0 : -balance * (1 - tired);
         double zeal = weights.zealPercent() / 100.0 * (attacking(world, player, enemy) ? 2 : 1);
-        return tired(world, player, enemy, weights) * (1 + calm) + loss * (1 - calm)
-                + bleeding(world, player, enemy, weights) - zeal;
+        return tired * (1 + calm) + loss * (1 - calm) + bleeding(world, player, enemy, weights) - zeal;
     }
 
     /** Усталость от войны без перемен: {@code t³ / (t³ + T³)}, от 0 до 1 (см. класс). */
