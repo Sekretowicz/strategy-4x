@@ -743,7 +743,8 @@ public final class DealAi {
 
     /**
      * Переговоры ИИ {@code ai}: пересмотр отслуживших сделок ({@link #reviewDeals}), посольство у каждого знакомого, с
-     * кем его ещё нет ({@link #openEmbassy}), мир, когда обе стороны на него согласны (сильнейший — за плату золотом),
+     * кем его ещё нет ({@link #openEmbassy}), мир, когда обе стороны на него согласны (сильнейший — за плату золотом;
+     * кто из пары предлагает — случай, {@link #proposes}),
      * и союзы против тех, с кем ИИ воюет ({@link #seekAllies}). С теми, с кем мир, ИИ ищет сделку ({@link #trade}), если
      * выпал кубик ({@link #rolled}). С людьми ({@link World#playerHuman}) ИИ сам не подписывает: он приходит к ним с
      * предложением ({@link #proposal}).
@@ -763,7 +764,7 @@ public final class DealAi {
             if (world.playerHuman(other)) {
                 continue;
             }
-            if (world.atWar(ai, other)) {
+            if (world.atWar(ai, other) && proposes(ai, other, random)) {
                 agree(world, ai, other, new long[] {DealRules.item(Kind.PEACE, ai)});
             }
             if (!world.atWar(ai, other) && rolled(world, ai, other, random)) {
@@ -771,6 +772,16 @@ public final class DealAi {
             }
         }
         seekAllies(world, ai);
+    }
+
+    /**
+     * Предлагает ли ИИ {@code ai} мир {@code other} в этот ход. ИИ ходят по номеру, так что младший в паре первым
+     * решает, а старший — уже после него: младший предлагает с вероятностью половина, старший — всегда (если младший
+     * не предложил или мир не сложился). Кто предлагает — чистый случай: от этого зависят условия (с чего начинается
+     * торг) и снятие обиды с предложившего. Без генератора предлагает каждый.
+     */
+    private static boolean proposes(int ai, int other, RandomGenerator random) {
+        return random == null || other < ai || random.nextBoolean();
     }
 
     /**

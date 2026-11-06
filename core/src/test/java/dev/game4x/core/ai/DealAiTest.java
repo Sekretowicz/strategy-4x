@@ -12,6 +12,7 @@ import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.diplomacy.DiplomacyFixture;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.diplomacy.WarRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -301,12 +302,22 @@ class DealAiTest {
     }
 
     @Test
-    void formalWarEndsInPeaceForNothing() {
+    void formalWarEndsInPeaceForNothingAfterQuietTurns() {
         fixture.players = 2;
         World world = acquainted();
         DiplomacyRules.declareWar(world, 0, 1);
 
-        // Общей границы нет, никого не убили, похода нет: мир даром.
+        // Свежая война миром не кончается, даже формальная.
+        for (int turn = 0; turn < 3; turn++) {
+            world.advanceTurn();
+        }
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
+
+        // Общей границы нет, никого не убили, похода нет: через три десятка тихих ходов — мир даром.
+        for (int turn = 0; turn < 27; turn++) {
+            world.advanceTurn();
+        }
         DealAi.negotiate(world, 0);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
         assertThat(world.playerGold(0)).isEqualTo(1000);
@@ -324,7 +335,7 @@ class DealAiTest {
         for (int i = 0; i < 8; i++) {
             world.addWarKill(0, 1);
         }
-        for (int turn = 0; turn < 5; turn++) {
+        for (int turn = 0; turn < 25; turn++) {
             world.advanceTurn();
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
@@ -340,7 +351,7 @@ class DealAiTest {
     }
 
     @Test
-    void longWarDoesNotTireTheWinner() {
+    void warWithoutChangeTiresTheWinnerAndACityRestartsTheClock() {
         World world = acquainted();
         for (int i = 0; i < 3; i++) {
             world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
@@ -352,15 +363,34 @@ class DealAiTest {
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
         long fresh = WarScore.peaceGain(world, 0, 1, power);
-        long losing = WarScore.peaceGain(world, 1, 0, power);
+        assertThat(fresh).isNegative();
 
-        // Усталости от войны нет: через сотню ходов выигрывающий просит за мир столько же, проигрывающий — столько же
-        // предлагает.
+        // Сотня ходов без взятого города: выигрывающий устал и сам хочет мира.
         for (int turn = 0; turn < 100; turn++) {
             world.advanceTurn();
         }
-        assertThat(WarScore.peaceGain(world, 0, 1, power)).isEqualTo(fresh).isNegative();
-        assertThat(WarScore.peaceGain(world, 1, 0, power)).isEqualTo(losing);
+        assertThat(WarRules.stalled(world, 0, 1)).isEqualTo(100);
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isPositive();
+
+        // Взятый город — перемена: часы заново, и выигрывающий снова просит за мир плату.
+        world.addWarCapture(0, 1);
+        assertThat(WarRules.stalled(world, 1, 0)).isZero();
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isEqualTo(fresh);
+    }
+
+    @Test
+    void ownLossesMakePeaceDearer() {
+        World world = acquainted();
+        DiplomacyRules.declareWar(world, 0, 1);
+        MilitaryPower power = new MilitaryPower(world, 100, 100);
+        long fresh = WarScore.peaceGain(world, 0, 1, power);
+
+        // Равные потери: перевеса нет, но каждой стороне мир дороже — тем больше, чем больше она потеряла.
+        for (int i = 0; i < 10; i++) {
+            world.addWarKill(0, 1);
+            world.addWarKill(1, 0);
+        }
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isGreaterThan(fresh);
     }
 
     @Test

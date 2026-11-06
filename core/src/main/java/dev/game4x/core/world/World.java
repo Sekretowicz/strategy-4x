@@ -197,9 +197,11 @@ public final class World {
     /**
      * Счёт идущей (или последней) войны пары: {@code [игрок * owners + другой]}. Ход начала — один на пару; прочее —
      * от лица первого: клеток в его границах на начало войны, сухопутных юнитов второго, им убитых, городов второго,
-     * им взятых, и им разрушенных. Начинается заново с каждой войной. Хранилище для {@code WarRules}.
+     * им взятых, и им разрушенных. Начинается заново с каждой войной. Хранилище для {@code WarRules}. Ход последней
+     * перемены ({@code warChangeTurn}) — тоже один на пару: начало войны или последний взятый либо разрушенный город.
      */
     private final int[] warSince;
+    private final int[] warChangeTurn;
     private final int[] warTilesAtStart;
     private final int[] warKills;
     private final int[] warCaptures;
@@ -525,6 +527,7 @@ public final class World {
         this.grievances = new int[AttitudeParams.Grievance.COUNT * owners * owners];
         this.favors = new int[AttitudeParams.Favor.COUNT * owners * owners];
         this.warSince = new int[owners * owners];
+        this.warChangeTurn = new int[owners * owners];
         this.warTilesAtStart = new int[owners * owners];
         this.warKills = new int[owners * owners];
         this.warCaptures = new int[owners * owners];
@@ -1442,6 +1445,11 @@ public final class World {
         return warSince[player * (playerCount + 1) + other];
     }
 
+    /** Ход последней перемены в войне пары: её начало или последний взятый либо разрушенный город любой стороной. */
+    public int warChangeTurn(int player, int other) {
+        return warChangeTurn[player * (playerCount + 1) + other];
+    }
+
     /** Сколько клеток было в границах {@code player} на начало войны с {@code other}. */
     public int warTilesAtStart(int player, int other) {
         return warTilesAtStart[player * (playerCount + 1) + other];
@@ -1469,6 +1477,8 @@ public final class World {
         int back = other * owners + player;
         warSince[forward] = turn;
         warSince[back] = turn;
+        warChangeTurn[forward] = turn;
+        warChangeTurn[back] = turn;
         warTilesAtStart[forward] = tilesOfPlayer;
         warTilesAtStart[back] = tilesOfOther;
         warKills[forward] = 0;
@@ -1557,11 +1567,18 @@ public final class World {
     public void addWarCapture(int player, int other) {
         warCaptures[player * (playerCount + 1) + other]++;
         warCapturesEver[player * (playerCount + 1) + other]++;
+        markWarChange(player, other);
     }
 
     public void addWarRazed(int player, int other) {
         warRazed[player * (playerCount + 1) + other]++;
         warRazedEver[player * (playerCount + 1) + other]++;
+        markWarChange(player, other);
+    }
+
+    private void markWarChange(int player, int other) {
+        warChangeTurn[player * (playerCount + 1) + other] = turn;
+        warChangeTurn[other * (playerCount + 1) + player] = turn;
     }
 
     /** Помнит ли {@code victim} сорванную игроком сделку: обида за срыв ещё не сошла. */
@@ -2807,6 +2824,7 @@ public final class World {
                 hash = mix(hash, grievances);
                 hash = mix(hash, favors);
                 hash = mix(hash, warSince);
+                hash = mix(hash, warChangeTurn);
                 hash = mix(hash, warTilesAtStart);
                 hash = mix(hash, warKills);
                 hash = mix(hash, warCaptures);

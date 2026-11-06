@@ -129,6 +129,15 @@ public final class WarRules {
         return world.atWar(player, other) ? Math.max(0, world.turn() - world.warSince(player, other)) : 0;
     }
 
+    /**
+     * Сколько ходов в войне пары ничего не меняется: ни одна сторона не взяла и не разрушила город другой (с начала
+     * войны или с последнего такого города). Не воюют — ноль.
+     */
+    public static int stalled(World world, int player, int other) {
+        int since = Math.max(world.warSince(player, other), world.warChangeTurn(player, other));
+        return world.atWar(player, other) ? Math.max(0, world.turn() - since) : 0;
+    }
+
     /** Сколько сухопутных юнитов {@code other} убил {@code player} за эту войну. */
     public static int kills(World world, int player, int other) {
         return world.warKills(player, other);

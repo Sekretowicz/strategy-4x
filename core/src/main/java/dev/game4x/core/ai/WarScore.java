@@ -15,12 +15,17 @@ import dev.game4x.core.world.World;
  * перевеса сил с союзниками {@code 2 × своя / (своя + чужая) − 1}. На кону ({@link #stakes}) — успехи обеих сторон,
  * убыль клеток и соприкасающиеся клетки (по одной на {@link Weights#contestedPerKill}).
  *
- * <p>Желание мира ({@link #desire}): {@code затишье + проигрыш × (1 − затишье) − пыл}. Затишье —
- * {@code calm / (calm + на кону)}: без общей границы и без потерь оно — единица, и формальная война кончается миром
- * даром. Проигрыш — минус перевес; проигрывающий ценит мир в {@link Weights#lossPercent} процентов (ему есть что
- * терять: города), выигрывающий — хочет за мир плату. Пыл — {@link Weights#zealPercent}, у того, чей поход на врага уже
- * выступил, — вдвое: идущий поход миром не кончается. От длины войны желание не зависит: усталости от войны пока нет
- * (будет недовольством граждан, как в оригинале), и война идёт, пока одна сторона не проигрывает.
+ * <p>Желание мира ({@link #desire}): {@code усталость × (1 + затишье) + проигрыш × (1 − затишье) + цена потерь − пыл}.
+ * Затишье — {@code calm / (calm + на кону)}: без общей границы и без потерь оно — единица. Усталость —
+ * {@code t³ / (t³ + T³)}, где {@code t} — сколько ходов ни одна сторона не взяла и не разрушила город другой
+ * ({@code WarRules.stalled}), {@code T} — {@link Weights#stallTurns}: первые ходы войны мира почти не дают, а война
+ * без перемен через несколько десятков ходов кончается; взятый город заводит часы заново, так что война, где одна
+ * сторона берёт города, идёт, пока та не устанет или другая не запросит мира. В формальной войне (затишье — единица)
+ * усталость вдвое: без границы воевать незачем. Проигрыш — минус перевес; проигрывающий ценит мир в
+ * {@link Weights#lossPercent} процентов (ему есть что терять: города), выигрывающий — хочет за мир плату. Цена потерь —
+ * {@code потери / (потери + K)}: свои сухопутные юниты, убитые этим врагом за войну, голым числом (в каждой эпохе
+ * юниты свои), {@code K} — {@link Weights#lossesHalf}. Пыл — {@link Weights#zealPercent}: без причины воюющий мира
+ * сразу не ищет; у того, чей поход на врага уже выступил, — вдвое: идущий поход миром не кончается.
  *
  * <p>В золоте ({@link #peaceGain}) — желание × цена мира ({@code DiplomacyParams.peaceWorth}) за каждый свой город:
  * плюс — ИИ мир хочет и готов за него платить, минус — хочет плату.
@@ -37,11 +42,13 @@ public final class WarScore {
      * @param calm             при скольких «убитых» на кону затишье — половина
      * @param zealPercent      пыл воюющего в процентах цены мира
      * @param lossPercent      во сколько процентов проигрывающий ценит свой проигрыш
+     * @param stallTurns       за сколько ходов без взятого или разрушенного города усталость — половина
+     * @param lossesHalf       при скольких своих убитых сухопутных юнитах цена потерь — половина цены мира
      */
     public record Weights(int cityKills, int razeKills, int tilesPerKill, int contestedPerKill, int calm,
-                          int zealPercent, int lossPercent) {
+                          int zealPercent, int lossPercent, int stallTurns, int lossesHalf) {
 
-        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 50, 200);
+        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 50, 200, 35, 10);
     }
 
     private WarScore() {
@@ -93,7 +100,21 @@ public final class WarScore {
         double balance = balance(world, player, enemy, power, weights);
         double loss = balance < 0 ? -balance * weights.lossPercent() / 100.0 : -balance;
         double zeal = weights.zealPercent() / 100.0 * (attacking(world, player, enemy) ? 2 : 1);
-        return calm + loss * (1 - calm) - zeal;
+        return tired(world, player, enemy, weights) * (1 + calm) + loss * (1 - calm)
+                + bleeding(world, player, enemy, weights) - zeal;
+    }
+
+    /** Усталость от войны без перемен: {@code t³ / (t³ + T³)}, от 0 до 1 (см. класс). */
+    static double tired(World world, int player, int enemy, Weights weights) {
+        double t = WarRules.stalled(world, player, enemy) / (double) weights.stallTurns();
+        double cube = t * t * t;
+        return cube / (cube + 1);
+    }
+
+    /** Цена своих потерь: {@code потери / (потери + K)}, от 0 до 1 (см. класс). */
+    static double bleeding(World world, int player, int enemy, Weights weights) {
+        int lost = WarRules.kills(world, enemy, player);
+        return lost / (double) (lost + weights.lossesHalf());
     }
 
     /**
