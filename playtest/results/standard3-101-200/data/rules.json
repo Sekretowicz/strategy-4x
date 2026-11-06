@@ -1,0 +1,2889 @@
+{
+  "units" : [ {
+    "id" : "settler",
+    "cost" : 30,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_settle", "buildable", "founds_city", "joins_city" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "worker",
+    "cost" : 10,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_terraform", "buildable", "joins_city", "work_airfield", "work_clear_forest", "work_clear_wetlands", "work_colony", "work_fortress", "work_irrigation", "work_mine", "work_railroad", "work_road" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "scout",
+    "cost" : 10,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_explore", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "hittites", "mongols", "portugal", "russia", "zululand" ],
+    "upgradesTo" : [ "conquistador" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "explorer",
+    "cost" : 20,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 2,
+    "requiresTech" : "astronomy",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_explore", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "sumeria", "zululand" ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "marine",
+    "cost" : 120,
+    "attack" : 12,
+    "defense" : 6,
+    "moves" : 1,
+    "requiresTech" : "amphibious_war",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "amphibious", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "rubber" ]
+  }, {
+    "id" : "modern_paratrooper",
+    "cost" : 110,
+    "attack" : 6,
+    "defense" : 11,
+    "moves" : 1,
+    "requiresTech" : "synthetic_fibers",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "warrior",
+    "cost" : 10,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "zululand" ],
+    "upgradesTo" : [ "swordsman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "archer",
+    "cost" : 20,
+    "attack" : 2,
+    "defense" : 1,
+    "moves" : 1,
+    "requiresTech" : "warrior_code",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 1,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "berserk" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "spearman",
+    "cost" : 20,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "bronze_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "celts", "china", "egypt", "england", "france", "germany", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain" ],
+    "upgradesTo" : [ "numidian_mercenary" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "swordsman",
+    "cost" : 30,
+    "attack" : 3,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "iron_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "portugal", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "gallic_swordsman" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "chariot",
+    "cost" : 20,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "the_wheel",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "england", "france", "germany", "greece", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "horseman" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "horseman",
+    "cost" : 30,
+    "attack" : 2,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "horseback_riding",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "mounted_warrior" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "pikeman",
+    "cost" : 30,
+    "attack" : 1,
+    "defense" : 3,
+    "moves" : 1,
+    "requiresTech" : "feudalism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "celts", "china", "egypt", "england", "france", "germany", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "musketman" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "longbowman",
+    "cost" : 40,
+    "attack" : 4,
+    "defense" : 1,
+    "moves" : 1,
+    "requiresTech" : "invention",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 2,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "guerilla" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "musketman",
+    "cost" : 60,
+    "attack" : 2,
+    "defense" : 4,
+    "moves" : 1,
+    "requiresTech" : "gunpowder",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "swiss_mercenary" ],
+    "requiresResources" : [ "saltpeter" ]
+  }, {
+    "id" : "knight",
+    "cost" : 70,
+    "attack" : 4,
+    "defense" : 3,
+    "moves" : 2,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "aztecs", "babylon", "byzantines", "carthage", "celts", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "iroquois", "korea", "maya", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "keshik" ],
+    "requiresResources" : [ "horses", "iron" ]
+  }, {
+    "id" : "rifleman",
+    "cost" : 80,
+    "attack" : 4,
+    "defense" : 6,
+    "moves" : 1,
+    "requiresTech" : "nationalism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "infantry" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "cavalry",
+    "cost" : 80,
+    "attack" : 6,
+    "defense" : 3,
+    "moves" : 3,
+    "requiresTech" : "military_tradition",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "persia", "portugal", "rome", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "sipahi" ],
+    "requiresResources" : [ "horses", "saltpeter" ]
+  }, {
+    "id" : "infantry",
+    "cost" : 90,
+    "attack" : 6,
+    "defense" : 10,
+    "moves" : 1,
+    "requiresTech" : "replaceable_parts",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "mech_infantry" ],
+    "requiresResources" : [ "rubber" ]
+  }, {
+    "id" : "tank",
+    "cost" : 100,
+    "attack" : 16,
+    "defense" : 8,
+    "moves" : 2,
+    "requiresTech" : "motorized_transportation",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "modern_armor" ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "mech_infantry",
+    "cost" : 110,
+    "attack" : 12,
+    "defense" : 18,
+    "moves" : 2,
+    "requiresTech" : "computers",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "modern_armor",
+    "cost" : 120,
+    "attack" : 24,
+    "defense" : 16,
+    "moves" : 3,
+    "requiresTech" : "synthetic_fibers",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "rubber", "aluminum" ]
+  }, {
+    "id" : "catapult",
+    "cost" : 20,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "mathematics",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 4,
+    "tags" : [ "ai_artillery", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "trebuchet" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "cannon",
+    "cost" : 40,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "metallurgy",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 8,
+    "tags" : [ "ai_artillery", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "hwach_a" ],
+    "requiresResources" : [ "iron", "saltpeter" ]
+  }, {
+    "id" : "artillery",
+    "cost" : 80,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "replaceable_parts",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 12,
+    "tags" : [ "ai_artillery", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "radar_artillery" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "radar_artillery",
+    "cost" : 120,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 2,
+    "requiresTech" : "robotics",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 16,
+    "tags" : [ "ai_artillery", "buildable", "radar" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "aluminum" ]
+  }, {
+    "id" : "cruise_missile",
+    "cost" : 60,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "rocketry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 16,
+    "tags" : [ "buildable", "lethal_land", "lethal_sea", "one_shot" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "aluminum" ]
+  }, {
+    "id" : "tactical_nuke",
+    "cost" : 300,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "space_flight",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "buildable", "tactical_missile" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "aluminum", "uranium" ]
+  }, {
+    "id" : "icbm",
+    "cost" : 500,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "satellites",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "aluminum", "uranium" ]
+  }, {
+    "id" : "galley",
+    "cost" : 30,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 3,
+    "requiresTech" : "map_making",
+    "range" : 0,
+    "capacity" : 2,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_transport", "buildable", "sea" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "dromon" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "caravel",
+    "cost" : 40,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 4,
+    "requiresTech" : "astronomy",
+    "range" : 0,
+    "capacity" : 3,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_transport", "buildable", "sea" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "carrack" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "frigate",
+    "cost" : 60,
+    "attack" : 2,
+    "defense" : 2,
+    "moves" : 5,
+    "requiresTech" : "magnetism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 3,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "iron", "saltpeter" ]
+  }, {
+    "id" : "galleon",
+    "cost" : 50,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 4,
+    "requiresTech" : "magnetism",
+    "range" : 0,
+    "capacity" : 4,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_transport", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "transport" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "ironclad",
+    "cost" : 90,
+    "attack" : 5,
+    "defense" : 6,
+    "moves" : 3,
+    "requiresTech" : "ironclads",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "destroyer" ],
+    "requiresResources" : [ "iron", "coal" ]
+  }, {
+    "id" : "transport",
+    "cost" : 100,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 6,
+    "requiresTech" : "combustion",
+    "range" : 0,
+    "capacity" : 6,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_transport", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "carrier",
+    "cost" : 180,
+    "attack" : 1,
+    "defense" : 8,
+    "moves" : 7,
+    "requiresTech" : "mass_production",
+    "range" : 0,
+    "capacity" : 4,
+    "bombard" : 0,
+    "tags" : [ "buildable", "carries_air", "radar", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "submarine",
+    "cost" : 100,
+    "attack" : 8,
+    "defense" : 4,
+    "moves" : 4,
+    "requiresTech" : "mass_production",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "destroyer",
+    "cost" : 120,
+    "attack" : 12,
+    "defense" : 8,
+    "moves" : 8,
+    "requiresTech" : "combustion",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "battleship",
+    "cost" : 200,
+    "attack" : 18,
+    "defense" : 12,
+    "moves" : 5,
+    "requiresTech" : "mass_production",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 8,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "aegis_cruiser",
+    "cost" : 160,
+    "attack" : 15,
+    "defense" : 10,
+    "moves" : 7,
+    "requiresTech" : "robotics",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "ai_naval_power", "buildable", "radar", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "aluminum", "uranium" ]
+  }, {
+    "id" : "nuclear_submarine",
+    "cost" : 140,
+    "attack" : 8,
+    "defense" : 4,
+    "moves" : 5,
+    "requiresTech" : "fission",
+    "range" : 0,
+    "capacity" : 1,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_power", "buildable", "carries_missiles", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "uranium" ]
+  }, {
+    "id" : "fighter",
+    "cost" : 80,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "flight",
+    "range" : 6,
+    "capacity" : 0,
+    "bombard" : 3,
+    "tags" : [ "air", "air_bombing", "air_intercept", "buildable", "lethal_sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "jet_fighter" ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "bomber",
+    "cost" : 100,
+    "attack" : 0,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "flight",
+    "range" : 10,
+    "capacity" : 0,
+    "bombard" : 12,
+    "tags" : [ "air", "air_bombing", "buildable", "lethal_land", "lethal_sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "helicopter",
+    "cost" : 100,
+    "attack" : 0,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "advanced_flight",
+    "range" : 6,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "air", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "jet_fighter",
+    "cost" : 100,
+    "attack" : 8,
+    "defense" : 4,
+    "moves" : 1,
+    "requiresTech" : "rocketry",
+    "range" : 9,
+    "capacity" : 0,
+    "bombard" : 3,
+    "tags" : [ "air", "air_bombing", "air_intercept", "buildable", "lethal_sea" ],
+    "civs" : [ "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "persia", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "f_15" ],
+    "requiresResources" : [ "oil", "aluminum" ]
+  }, {
+    "id" : "stealth_fighter",
+    "cost" : 120,
+    "attack" : 8,
+    "defense" : 6,
+    "moves" : 1,
+    "requiresTech" : "stealth",
+    "range" : 12,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "air", "air_bombing", "buildable", "lethal_land", "lethal_sea", "stealth" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "aluminum" ]
+  }, {
+    "id" : "stealth_bomber",
+    "cost" : 240,
+    "attack" : 0,
+    "defense" : 5,
+    "moves" : 1,
+    "requiresTech" : "stealth",
+    "range" : 16,
+    "capacity" : 0,
+    "bombard" : 18,
+    "tags" : [ "air", "air_bombing", "buildable", "lethal_land", "lethal_sea", "stealth" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "aluminum" ]
+  }, {
+    "id" : "leader",
+    "cost" : 0,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 3,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "army",
+    "cost" : 400,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "pillage", "radar" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "jaguar_warrior",
+    "cost" : 15,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "warrior_code",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "aztecs" ],
+    "upgradesTo" : [ "swordsman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "bowman",
+    "cost" : 20,
+    "attack" : 2,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "warrior_code",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 1,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "babylon" ],
+    "upgradesTo" : [ "longbowman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "hoplite",
+    "cost" : 20,
+    "attack" : 1,
+    "defense" : 3,
+    "moves" : 1,
+    "requiresTech" : "bronze_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "greece" ],
+    "upgradesTo" : [ "musketman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "impi",
+    "cost" : 20,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : "bronze_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "zululand" ],
+    "upgradesTo" : [ "musketman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "legionary",
+    "cost" : 30,
+    "attack" : 3,
+    "defense" : 3,
+    "moves" : 1,
+    "requiresTech" : "iron_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "rome" ],
+    "upgradesTo" : [ "immortals" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "immortals",
+    "cost" : 30,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "iron_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "persia" ],
+    "upgradesTo" : [ "medieval_infantry" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "war_chariot",
+    "cost" : 20,
+    "attack" : 2,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "the_wheel",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "egypt" ],
+    "upgradesTo" : [ "knight" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "rider",
+    "cost" : 70,
+    "attack" : 4,
+    "defense" : 3,
+    "moves" : 3,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "china" ],
+    "upgradesTo" : [ "samurai" ],
+    "requiresResources" : [ "horses", "iron" ]
+  }, {
+    "id" : "mounted_warrior",
+    "cost" : 30,
+    "attack" : 3,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "horseback_riding",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "iroquois" ],
+    "upgradesTo" : [ "three_man_chariot" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "musketeer",
+    "cost" : 60,
+    "attack" : 2,
+    "defense" : 5,
+    "moves" : 1,
+    "requiresTech" : "gunpowder",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 2,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "france" ],
+    "upgradesTo" : [ "rifleman" ],
+    "requiresResources" : [ "saltpeter" ]
+  }, {
+    "id" : "samurai",
+    "cost" : 70,
+    "attack" : 4,
+    "defense" : 4,
+    "moves" : 2,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "japan" ],
+    "upgradesTo" : [ "war_elephant" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "war_elephant",
+    "cost" : 70,
+    "attack" : 4,
+    "defense" : 3,
+    "moves" : 2,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "india" ],
+    "upgradesTo" : [ "cavalry" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "cossack",
+    "cost" : 90,
+    "attack" : 6,
+    "defense" : 3,
+    "moves" : 3,
+    "requiresTech" : "military_tradition",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "russia" ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "horses", "saltpeter" ]
+  }, {
+    "id" : "panzer",
+    "cost" : 100,
+    "attack" : 16,
+    "defense" : 8,
+    "moves" : 3,
+    "requiresTech" : "motorized_transportation",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "germany" ],
+    "upgradesTo" : [ "modern_armor" ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "man_o_war",
+    "cost" : 65,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 5,
+    "requiresTech" : "magnetism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 4,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ "england" ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "iron", "saltpeter" ]
+  }, {
+    "id" : "f_15",
+    "cost" : 100,
+    "attack" : 8,
+    "defense" : 4,
+    "moves" : 1,
+    "requiresTech" : "rocketry",
+    "range" : 9,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "air", "air_bombing", "air_intercept", "buildable", "lethal_land", "lethal_sea" ],
+    "civs" : [ "america" ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "oil", "aluminum" ]
+  }, {
+    "id" : "privateer",
+    "cost" : 50,
+    "attack" : 2,
+    "defense" : 1,
+    "moves" : 5,
+    "requiresTech" : "magnetism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 3,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ "iron", "saltpeter" ]
+  }, {
+    "id" : "keshik",
+    "cost" : 60,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "mongols" ],
+    "upgradesTo" : [ "ansar_warrior" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "conquistador",
+    "cost" : 70,
+    "attack" : 3,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : "astronomy",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_explore", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "spain" ],
+    "upgradesTo" : [ "explorer" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "berserk",
+    "cost" : 70,
+    "attack" : 6,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "invention",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "amphibious", "buildable", "pillage" ],
+    "civs" : [ "scandinavia" ],
+    "upgradesTo" : [ "longbowman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "sipahi",
+    "cost" : 100,
+    "attack" : 8,
+    "defense" : 3,
+    "moves" : 3,
+    "requiresTech" : "military_tradition",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "ottomans" ],
+    "upgradesTo" : [ "cossack" ],
+    "requiresResources" : [ "horses", "saltpeter" ]
+  }, {
+    "id" : "gallic_swordsman",
+    "cost" : 40,
+    "attack" : 3,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : "iron_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "celts" ],
+    "upgradesTo" : [ "legionary" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "ansar_warrior",
+    "cost" : 60,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 3,
+    "requiresTech" : "chivalry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "arabia" ],
+    "upgradesTo" : [ "rider" ],
+    "requiresResources" : [ "horses", "iron" ]
+  }, {
+    "id" : "numidian_mercenary",
+    "cost" : 30,
+    "attack" : 2,
+    "defense" : 3,
+    "moves" : 1,
+    "requiresTech" : "bronze_working",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "carthage" ],
+    "upgradesTo" : [ "pikeman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "hwach_a",
+    "cost" : 40,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "metallurgy",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 8,
+    "tags" : [ "ai_artillery", "buildable", "lethal_land", "lethal_sea" ],
+    "civs" : [ "korea" ],
+    "upgradesTo" : [ "artillery" ],
+    "requiresResources" : [ "saltpeter" ]
+  }, {
+    "id" : "medieval_infantry",
+    "cost" : 40,
+    "attack" : 4,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "feudalism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "america", "arabia", "aztecs", "babylon", "byzantines", "carthage", "celts", "china", "egypt", "england", "france", "germany", "greece", "hittites", "inca", "india", "iroquois", "japan", "korea", "maya", "mongols", "netherlands", "ottomans", "portugal", "rome", "russia", "scandinavia", "spain", "sumeria", "zululand" ],
+    "upgradesTo" : [ "guerilla" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "guerilla",
+    "cost" : 90,
+    "attack" : 6,
+    "defense" : 6,
+    "moves" : 1,
+    "requiresTech" : "replaceable_parts",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 3,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "tow_infantry" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "princess",
+    "cost" : 0,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "lincoln",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "hammurabi",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "mao",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "bismarck",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "alexander",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "caesar",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "xerxes",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "hiawatha",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "shaka",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "montezuma",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "cleopatra",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "elizabeth",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "catherine",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "abu",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "hannibal",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "osman",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "temujin",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "gandhi",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "ragnar",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "brennus",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "tokugawa",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "joan_d_arc",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "wang_kon",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "isabella",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "enkidu_warrior",
+    "cost" : 10,
+    "attack" : 1,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "sumeria" ],
+    "upgradesTo" : [ "pikeman" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "three_man_chariot",
+    "cost" : 30,
+    "attack" : 2,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : "the_wheel",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "hittites" ],
+    "upgradesTo" : [ "knight" ],
+    "requiresResources" : [ "horses" ]
+  }, {
+    "id" : "mursilis",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "gilgamesh",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "henry",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "carrack",
+    "cost" : 40,
+    "attack" : 2,
+    "defense" : 2,
+    "moves" : 4,
+    "requiresTech" : "astronomy",
+    "range" : 0,
+    "capacity" : 3,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_power", "ai_naval_transport", "buildable", "sea" ],
+    "civs" : [ "portugal" ],
+    "upgradesTo" : [ "galleon" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "swiss_mercenary",
+    "cost" : 30,
+    "attack" : 1,
+    "defense" : 4,
+    "moves" : 1,
+    "requiresTech" : "feudalism",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable", "pillage" ],
+    "civs" : [ "netherlands" ],
+    "upgradesTo" : [ "musketeer" ],
+    "requiresResources" : [ "iron" ]
+  }, {
+    "id" : "william_of_orange",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "trebuchet",
+    "cost" : 30,
+    "attack" : 0,
+    "defense" : 0,
+    "moves" : 1,
+    "requiresTech" : "engineering",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "ai_artillery", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "cannon" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "pachacuti",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "smoke_jaguar",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "theodora",
+    "cost" : 0,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "king" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "chasqui_scout",
+    "cost" : 20,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_explore", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "inca" ],
+    "upgradesTo" : [ "conquistador" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "javelin_thrower",
+    "cost" : 30,
+    "attack" : 2,
+    "defense" : 2,
+    "moves" : 1,
+    "requiresTech" : "warrior_code",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ "maya" ],
+    "upgradesTo" : [ "berserk" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "dromon",
+    "cost" : 30,
+    "attack" : 2,
+    "defense" : 1,
+    "moves" : 3,
+    "requiresTech" : "map_making",
+    "range" : 0,
+    "capacity" : 2,
+    "bombard" : 2,
+    "tags" : [ "ai_naval_power", "ai_naval_transport", "buildable", "lethal_sea", "sea" ],
+    "civs" : [ "byzantines" ],
+    "upgradesTo" : [ "caravel" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "cruiser",
+    "cost" : 160,
+    "attack" : 15,
+    "defense" : 10,
+    "moves" : 6,
+    "requiresTech" : "combustion",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 7,
+    "tags" : [ "ai_naval_power", "buildable", "radar", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "aegis_cruiser" ],
+    "requiresResources" : [ "oil" ]
+  }, {
+    "id" : "crusader",
+    "cost" : 70,
+    "attack" : 5,
+    "defense" : 3,
+    "moves" : 1,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "pillage", "work_fortress" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "ancient_cavalry",
+    "cost" : 40,
+    "attack" : 3,
+    "defense" : 2,
+    "moves" : 2,
+    "requiresTech" : null,
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "curragh",
+    "cost" : 15,
+    "attack" : 1,
+    "defense" : 1,
+    "moves" : 2,
+    "requiresTech" : "alphabet",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_naval_power", "buildable", "sea" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "galley" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "paratrooper",
+    "cost" : 90,
+    "attack" : 4,
+    "defense" : 9,
+    "moves" : 1,
+    "requiresTech" : "advanced_flight",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "modern_paratrooper" ],
+    "requiresResources" : [ "oil", "rubber" ]
+  }, {
+    "id" : "tow_infantry",
+    "cost" : 120,
+    "attack" : 12,
+    "defense" : 14,
+    "moves" : 1,
+    "requiresTech" : "rocketry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 6,
+    "tags" : [ "ai_defense", "ai_offense", "buildable", "pillage" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "flak",
+    "cost" : 70,
+    "attack" : 1,
+    "defense" : 6,
+    "moves" : 1,
+    "requiresTech" : "flight",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ "mobile_sam" ],
+    "requiresResources" : [ ]
+  }, {
+    "id" : "mobile_sam",
+    "cost" : 100,
+    "attack" : 1,
+    "defense" : 6,
+    "moves" : 2,
+    "requiresTech" : "rocketry",
+    "range" : 0,
+    "capacity" : 0,
+    "bombard" : 0,
+    "tags" : [ "ai_defense", "buildable" ],
+    "civs" : [ ],
+    "upgradesTo" : [ ],
+    "requiresResources" : [ ]
+  } ],
+  "techs" : [ {
+    "id" : "bronze_working",
+    "era" : 0,
+    "cost" : 3,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "masonry",
+    "era" : 0,
+    "cost" : 4,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "alphabet",
+    "era" : 0,
+    "cost" : 5,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "pottery",
+    "era" : 0,
+    "cost" : 2,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "the_wheel",
+    "era" : 0,
+    "cost" : 4,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "warrior_code",
+    "era" : 0,
+    "cost" : 3,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "ceremonial_burial",
+    "era" : 0,
+    "cost" : 2,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "iron_working",
+    "era" : 0,
+    "cost" : 6,
+    "optional" : false,
+    "requires" : [ "bronze_working" ]
+  }, {
+    "id" : "writing",
+    "era" : 0,
+    "cost" : 8,
+    "optional" : false,
+    "requires" : [ "alphabet" ]
+  }, {
+    "id" : "mysticism",
+    "era" : 0,
+    "cost" : 4,
+    "optional" : false,
+    "requires" : [ "ceremonial_burial" ]
+  }, {
+    "id" : "mathematics",
+    "era" : 0,
+    "cost" : 8,
+    "optional" : false,
+    "requires" : [ "masonry", "alphabet" ]
+  }, {
+    "id" : "philosophy",
+    "era" : 0,
+    "cost" : 6,
+    "optional" : false,
+    "requires" : [ "writing" ]
+  }, {
+    "id" : "code_of_laws",
+    "era" : 0,
+    "cost" : 10,
+    "optional" : false,
+    "requires" : [ "writing" ]
+  }, {
+    "id" : "literature",
+    "era" : 0,
+    "cost" : 10,
+    "optional" : true,
+    "requires" : [ "writing" ]
+  }, {
+    "id" : "map_making",
+    "era" : 0,
+    "cost" : 12,
+    "optional" : false,
+    "requires" : [ "writing", "pottery" ]
+  }, {
+    "id" : "horseback_riding",
+    "era" : 0,
+    "cost" : 5,
+    "optional" : false,
+    "requires" : [ "the_wheel", "warrior_code" ]
+  }, {
+    "id" : "polytheism",
+    "era" : 0,
+    "cost" : 12,
+    "optional" : false,
+    "requires" : [ "mysticism" ]
+  }, {
+    "id" : "currency",
+    "era" : 0,
+    "cost" : 16,
+    "optional" : false,
+    "requires" : [ "mathematics" ]
+  }, {
+    "id" : "the_republic",
+    "era" : 0,
+    "cost" : 28,
+    "optional" : true,
+    "requires" : [ "philosophy", "code_of_laws" ]
+  }, {
+    "id" : "monarchy",
+    "era" : 0,
+    "cost" : 24,
+    "optional" : true,
+    "requires" : [ "warrior_code", "polytheism" ]
+  }, {
+    "id" : "construction",
+    "era" : 0,
+    "cost" : 20,
+    "optional" : false,
+    "requires" : [ "iron_working", "mathematics" ]
+  }, {
+    "id" : "monotheism",
+    "era" : 1,
+    "cost" : 36,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "feudalism",
+    "era" : 1,
+    "cost" : 32,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "engineering",
+    "era" : 1,
+    "cost" : 36,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "theology",
+    "era" : 1,
+    "cost" : 40,
+    "optional" : false,
+    "requires" : [ "monotheism" ]
+  }, {
+    "id" : "chivalry",
+    "era" : 1,
+    "cost" : 32,
+    "optional" : true,
+    "requires" : [ "monotheism", "feudalism" ]
+  }, {
+    "id" : "invention",
+    "era" : 1,
+    "cost" : 44,
+    "optional" : false,
+    "requires" : [ "feudalism", "engineering" ]
+  }, {
+    "id" : "printing_press",
+    "era" : 1,
+    "cost" : 36,
+    "optional" : true,
+    "requires" : [ "theology" ]
+  }, {
+    "id" : "music_theory",
+    "era" : 1,
+    "cost" : 40,
+    "optional" : true,
+    "requires" : [ "education" ]
+  }, {
+    "id" : "education",
+    "era" : 1,
+    "cost" : 44,
+    "optional" : false,
+    "requires" : [ "theology" ]
+  }, {
+    "id" : "gunpowder",
+    "era" : 1,
+    "cost" : 48,
+    "optional" : false,
+    "requires" : [ "invention" ]
+  }, {
+    "id" : "banking",
+    "era" : 1,
+    "cost" : 52,
+    "optional" : false,
+    "requires" : [ "education" ]
+  }, {
+    "id" : "astronomy",
+    "era" : 1,
+    "cost" : 56,
+    "optional" : false,
+    "requires" : [ "education" ]
+  }, {
+    "id" : "chemistry",
+    "era" : 1,
+    "cost" : 60,
+    "optional" : false,
+    "requires" : [ "gunpowder" ]
+  }, {
+    "id" : "democracy",
+    "era" : 1,
+    "cost" : 68,
+    "optional" : true,
+    "requires" : [ "printing_press", "banking" ]
+  }, {
+    "id" : "economics",
+    "era" : 1,
+    "cost" : 56,
+    "optional" : true,
+    "requires" : [ "banking" ]
+  }, {
+    "id" : "navigation",
+    "era" : 1,
+    "cost" : 56,
+    "optional" : true,
+    "requires" : [ "astronomy" ]
+  }, {
+    "id" : "physics",
+    "era" : 1,
+    "cost" : 64,
+    "optional" : false,
+    "requires" : [ "astronomy", "chemistry" ]
+  }, {
+    "id" : "metallurgy",
+    "era" : 1,
+    "cost" : 64,
+    "optional" : false,
+    "requires" : [ "chemistry" ]
+  }, {
+    "id" : "free_artistry",
+    "era" : 1,
+    "cost" : 52,
+    "optional" : true,
+    "requires" : [ "democracy" ]
+  }, {
+    "id" : "theory_of_gravity",
+    "era" : 1,
+    "cost" : 68,
+    "optional" : false,
+    "requires" : [ "physics" ]
+  }, {
+    "id" : "magnetism",
+    "era" : 1,
+    "cost" : 68,
+    "optional" : false,
+    "requires" : [ "physics" ]
+  }, {
+    "id" : "military_tradition",
+    "era" : 1,
+    "cost" : 64,
+    "optional" : true,
+    "requires" : [ "metallurgy" ]
+  }, {
+    "id" : "nationalism",
+    "era" : 2,
+    "cost" : 120,
+    "optional" : true,
+    "requires" : [ ]
+  }, {
+    "id" : "steam_power",
+    "era" : 2,
+    "cost" : 120,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "medicine",
+    "era" : 2,
+    "cost" : 100,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "communism",
+    "era" : 2,
+    "cost" : 120,
+    "optional" : true,
+    "requires" : [ "nationalism" ]
+  }, {
+    "id" : "industrialization",
+    "era" : 2,
+    "cost" : 120,
+    "optional" : false,
+    "requires" : [ "steam_power" ]
+  }, {
+    "id" : "electricity",
+    "era" : 2,
+    "cost" : 140,
+    "optional" : false,
+    "requires" : [ "steam_power" ]
+  }, {
+    "id" : "scientific_method",
+    "era" : 2,
+    "cost" : 100,
+    "optional" : false,
+    "requires" : [ "medicine", "electricity" ]
+  }, {
+    "id" : "sanitation",
+    "era" : 2,
+    "cost" : 90,
+    "optional" : true,
+    "requires" : [ "medicine" ]
+  }, {
+    "id" : "espionage",
+    "era" : 2,
+    "cost" : 90,
+    "optional" : true,
+    "requires" : [ "nationalism", "industrialization" ]
+  }, {
+    "id" : "the_corporation",
+    "era" : 2,
+    "cost" : 100,
+    "optional" : false,
+    "requires" : [ "industrialization" ]
+  }, {
+    "id" : "refining",
+    "era" : 2,
+    "cost" : 160,
+    "optional" : false,
+    "requires" : [ "the_corporation" ]
+  }, {
+    "id" : "steel",
+    "era" : 2,
+    "cost" : 140,
+    "optional" : false,
+    "requires" : [ "the_corporation" ]
+  }, {
+    "id" : "atomic_theory",
+    "era" : 2,
+    "cost" : 200,
+    "optional" : false,
+    "requires" : [ "scientific_method" ]
+  }, {
+    "id" : "combustion",
+    "era" : 2,
+    "cost" : 160,
+    "optional" : false,
+    "requires" : [ "refining", "steel" ]
+  }, {
+    "id" : "replaceable_parts",
+    "era" : 2,
+    "cost" : 140,
+    "optional" : false,
+    "requires" : [ "electricity" ]
+  }, {
+    "id" : "flight",
+    "era" : 2,
+    "cost" : 180,
+    "optional" : false,
+    "requires" : [ "combustion" ]
+  }, {
+    "id" : "amphibious_war",
+    "era" : 2,
+    "cost" : 120,
+    "optional" : true,
+    "requires" : [ "mass_production" ]
+  }, {
+    "id" : "mass_production",
+    "era" : 2,
+    "cost" : 140,
+    "optional" : false,
+    "requires" : [ "combustion", "replaceable_parts" ]
+  }, {
+    "id" : "electronics",
+    "era" : 2,
+    "cost" : 180,
+    "optional" : false,
+    "requires" : [ "atomic_theory" ]
+  }, {
+    "id" : "motorized_transportation",
+    "era" : 2,
+    "cost" : 140,
+    "optional" : false,
+    "requires" : [ "mass_production" ]
+  }, {
+    "id" : "advanced_flight",
+    "era" : 2,
+    "cost" : 180,
+    "optional" : true,
+    "requires" : [ "flight", "electronics", "motorized_transportation" ]
+  }, {
+    "id" : "rocketry",
+    "era" : 3,
+    "cost" : 240,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "fission",
+    "era" : 3,
+    "cost" : 280,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "computers",
+    "era" : 3,
+    "cost" : 260,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "recycling",
+    "era" : 3,
+    "cost" : 240,
+    "optional" : false,
+    "requires" : [ "ecology" ]
+  }, {
+    "id" : "space_flight",
+    "era" : 3,
+    "cost" : 300,
+    "optional" : false,
+    "requires" : [ "rocketry" ]
+  }, {
+    "id" : "nuclear_power",
+    "era" : 3,
+    "cost" : 280,
+    "optional" : false,
+    "requires" : [ "fission" ]
+  }, {
+    "id" : "superconductor",
+    "era" : 3,
+    "cost" : 300,
+    "optional" : false,
+    "requires" : [ "fission", "space_flight" ]
+  }, {
+    "id" : "miniaturization",
+    "era" : 3,
+    "cost" : 320,
+    "optional" : false,
+    "requires" : [ "computers" ]
+  }, {
+    "id" : "ecology",
+    "era" : 3,
+    "cost" : 260,
+    "optional" : false,
+    "requires" : [ ]
+  }, {
+    "id" : "synthetic_fibers",
+    "era" : 3,
+    "cost" : 280,
+    "optional" : false,
+    "requires" : [ "ecology" ]
+  }, {
+    "id" : "satellites",
+    "era" : 3,
+    "cost" : 260,
+    "optional" : false,
+    "requires" : [ "space_flight" ]
+  }, {
+    "id" : "the_laser",
+    "era" : 3,
+    "cost" : 280,
+    "optional" : false,
+    "requires" : [ "nuclear_power", "computers" ]
+  }, {
+    "id" : "genetics",
+    "era" : 3,
+    "cost" : 320,
+    "optional" : false,
+    "requires" : [ "miniaturization" ]
+  }, {
+    "id" : "stealth",
+    "era" : 3,
+    "cost" : 300,
+    "optional" : false,
+    "requires" : [ "synthetic_fibers" ]
+  }, {
+    "id" : "smart_weapons",
+    "era" : 3,
+    "cost" : 280,
+    "optional" : false,
+    "requires" : [ "satellites", "the_laser" ]
+  }, {
+    "id" : "robotics",
+    "era" : 3,
+    "cost" : 320,
+    "optional" : false,
+    "requires" : [ "the_laser", "miniaturization" ]
+  }, {
+    "id" : "integrated_defense",
+    "era" : 3,
+    "cost" : 360,
+    "optional" : false,
+    "requires" : [ "superconductor", "satellites", "smart_weapons" ]
+  }, {
+    "id" : "ironclads",
+    "era" : 2,
+    "cost" : 100,
+    "optional" : true,
+    "requires" : [ "steam_power" ]
+  }, {
+    "id" : "fascism",
+    "era" : 2,
+    "cost" : 130,
+    "optional" : true,
+    "requires" : [ "nationalism" ]
+  } ],
+  "buildings" : [ {
+    "id" : "palace",
+    "kind" : "IMPROVEMENT",
+    "cost" : 100,
+    "requiresTech" : "masonry",
+    "tags" : [ "buildable", "capital" ]
+  }, {
+    "id" : "barracks",
+    "kind" : "IMPROVEMENT",
+    "cost" : 40,
+    "requiresTech" : null,
+    "tags" : [ "buildable", "veteran_land" ]
+  }, {
+    "id" : "granary",
+    "kind" : "IMPROVEMENT",
+    "cost" : 60,
+    "requiresTech" : "pottery",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "temple",
+    "kind" : "IMPROVEMENT",
+    "cost" : 60,
+    "requiresTech" : "ceremonial_burial",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "marketplace",
+    "kind" : "IMPROVEMENT",
+    "cost" : 100,
+    "requiresTech" : "currency",
+    "tags" : [ "buildable", "commercial", "luxury_trade" ]
+  }, {
+    "id" : "library",
+    "kind" : "IMPROVEMENT",
+    "cost" : 80,
+    "requiresTech" : "literature",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "courthouse",
+    "kind" : "IMPROVEMENT",
+    "cost" : 80,
+    "requiresTech" : "code_of_laws",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "walls",
+    "kind" : "IMPROVEMENT",
+    "cost" : 20,
+    "requiresTech" : "masonry",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "aqueduct",
+    "kind" : "IMPROVEMENT",
+    "cost" : 100,
+    "requiresTech" : "construction",
+    "tags" : [ "buildable", "size_city" ]
+  }, {
+    "id" : "bank",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "banking",
+    "tags" : [ "buildable", "commercial" ]
+  }, {
+    "id" : "cathedral",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "monotheism",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "university",
+    "kind" : "IMPROVEMENT",
+    "cost" : 200,
+    "requiresTech" : "education",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "colosseum",
+    "kind" : "IMPROVEMENT",
+    "cost" : 120,
+    "requiresTech" : "construction",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "factory",
+    "kind" : "IMPROVEMENT",
+    "cost" : 240,
+    "requiresTech" : "industrialization",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "manufacturing_plant",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "robotics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "recycling_center",
+    "kind" : "IMPROVEMENT",
+    "cost" : 200,
+    "requiresTech" : "recycling",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "coal_plant",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "industrialization",
+    "tags" : [ "buildable", "exclusive" ]
+  }, {
+    "id" : "hydro_plant",
+    "kind" : "IMPROVEMENT",
+    "cost" : 240,
+    "requiresTech" : "electronics",
+    "tags" : [ "buildable", "exclusive", "river" ]
+  }, {
+    "id" : "nuclear_plant",
+    "kind" : "IMPROVEMENT",
+    "cost" : 240,
+    "requiresTech" : "nuclear_power",
+    "tags" : [ "buildable", "exclusive", "near_water" ]
+  }, {
+    "id" : "hospital",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "sanitation",
+    "tags" : [ "buildable", "size_metropolis" ]
+  }, {
+    "id" : "research_lab",
+    "kind" : "IMPROVEMENT",
+    "cost" : 200,
+    "requiresTech" : "computers",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "mass_transit_system",
+    "kind" : "IMPROVEMENT",
+    "cost" : 200,
+    "requiresTech" : "ecology",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "sam_missile_battery",
+    "kind" : "IMPROVEMENT",
+    "cost" : 80,
+    "requiresTech" : "rocketry",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "coastal_fortress",
+    "kind" : "IMPROVEMENT",
+    "cost" : 40,
+    "requiresTech" : "metallurgy",
+    "tags" : [ "buildable", "coastal" ]
+  }, {
+    "id" : "solar_plant",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "ecology",
+    "tags" : [ "buildable", "exclusive" ]
+  }, {
+    "id" : "harbor",
+    "kind" : "IMPROVEMENT",
+    "cost" : 60,
+    "requiresTech" : "map_making",
+    "tags" : [ "buildable", "coastal", "commercial", "veteran_sea", "water_trade" ]
+  }, {
+    "id" : "offshore_platform",
+    "kind" : "IMPROVEMENT",
+    "cost" : 240,
+    "requiresTech" : "miniaturization",
+    "tags" : [ "buildable", "coastal" ]
+  }, {
+    "id" : "airport",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "flight",
+    "tags" : [ "air_trade", "buildable", "commercial", "veteran_air" ]
+  }, {
+    "id" : "police_station",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "communism",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "wealth",
+    "kind" : "IMPROVEMENT",
+    "cost" : 0,
+    "requiresTech" : null,
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_pyramids",
+    "kind" : "WONDER",
+    "cost" : 400,
+    "requiresTech" : "masonry",
+    "tags" : [ "buildable", "industrious" ]
+  }, {
+    "id" : "the_hanging_gardens",
+    "kind" : "WONDER",
+    "cost" : 300,
+    "requiresTech" : "monarchy",
+    "tags" : [ "buildable", "industrious" ]
+  }, {
+    "id" : "the_colossus",
+    "kind" : "WONDER",
+    "cost" : 200,
+    "requiresTech" : "bronze_working",
+    "tags" : [ "buildable", "coastal", "commercial" ]
+  }, {
+    "id" : "the_great_lighthouse",
+    "kind" : "WONDER",
+    "cost" : 300,
+    "requiresTech" : "map_making",
+    "tags" : [ "buildable", "coastal", "commercial" ]
+  }, {
+    "id" : "the_great_library",
+    "kind" : "WONDER",
+    "cost" : 400,
+    "requiresTech" : "literature",
+    "tags" : [ "buildable", "shared_knowledge" ]
+  }, {
+    "id" : "the_oracle",
+    "kind" : "WONDER",
+    "cost" : 300,
+    "requiresTech" : "mysticism",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_great_wall",
+    "kind" : "WONDER",
+    "cost" : 300,
+    "requiresTech" : "construction",
+    "tags" : [ "buildable", "industrious" ]
+  }, {
+    "id" : "sun_tzu_s_art_of_war",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "feudalism",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "sistine_chapel",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "theology",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "magellan_s_voyage",
+    "kind" : "WONDER",
+    "cost" : 400,
+    "requiresTech" : "navigation",
+    "tags" : [ "buildable", "coastal", "commercial" ]
+  }, {
+    "id" : "copernicus_observatory",
+    "kind" : "WONDER",
+    "cost" : 400,
+    "requiresTech" : "astronomy",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "shakespeare_s_theater",
+    "kind" : "WONDER",
+    "cost" : 450,
+    "requiresTech" : "free_artistry",
+    "tags" : [ "buildable", "size_metropolis" ]
+  }, {
+    "id" : "leonardo_s_workshop",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "invention",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "js_bach_s_cathedral",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "music_theory",
+    "tags" : [ "buildable", "continental" ]
+  }, {
+    "id" : "newton_s_university",
+    "kind" : "WONDER",
+    "cost" : 400,
+    "requiresTech" : "theory_of_gravity",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "smith_s_trading_company",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "economics",
+    "tags" : [ "buildable", "commercial", "pays_commercial_upkeep" ]
+  }, {
+    "id" : "universal_suffrage",
+    "kind" : "WONDER",
+    "cost" : 800,
+    "requiresTech" : "industrialization",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "hoover_dam",
+    "kind" : "WONDER",
+    "cost" : 800,
+    "requiresTech" : "electronics",
+    "tags" : [ "buildable", "industrious", "river" ]
+  }, {
+    "id" : "theory_of_evolution",
+    "kind" : "WONDER",
+    "cost" : 600,
+    "requiresTech" : "scientific_method",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_united_nations",
+    "kind" : "WONDER",
+    "cost" : 1000,
+    "requiresTech" : "fission",
+    "tags" : [ "buildable", "commercial" ]
+  }, {
+    "id" : "the_manhattan_project",
+    "kind" : "WONDER",
+    "cost" : 800,
+    "requiresTech" : "fission",
+    "tags" : [ "buildable", "industrious" ]
+  }, {
+    "id" : "cure_for_cancer",
+    "kind" : "WONDER",
+    "cost" : 1000,
+    "requiresTech" : "genetics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "longevity",
+    "kind" : "WONDER",
+    "cost" : 1000,
+    "requiresTech" : "genetics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "seti_program",
+    "kind" : "WONDER",
+    "cost" : 1000,
+    "requiresTech" : "computers",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "heroic_epic",
+    "kind" : "SMALL_WONDER",
+    "cost" : 200,
+    "requiresTech" : null,
+    "tags" : [ ]
+  }, {
+    "id" : "iron_works",
+    "kind" : "SMALL_WONDER",
+    "cost" : 300,
+    "requiresTech" : null,
+    "tags" : [ "buildable", "local_resources" ]
+  }, {
+    "id" : "forbidden_palace",
+    "kind" : "SMALL_WONDER",
+    "cost" : 200,
+    "requiresTech" : null,
+    "tags" : [ "buildable", "second_palace" ]
+  }, {
+    "id" : "military_academy",
+    "kind" : "SMALL_WONDER",
+    "cost" : 400,
+    "requiresTech" : "military_tradition",
+    "tags" : [ ]
+  }, {
+    "id" : "the_pentagon",
+    "kind" : "SMALL_WONDER",
+    "cost" : 400,
+    "requiresTech" : null,
+    "tags" : [ ]
+  }, {
+    "id" : "wall_street",
+    "kind" : "SMALL_WONDER",
+    "cost" : 300,
+    "requiresTech" : null,
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "apollo_program",
+    "kind" : "SMALL_WONDER",
+    "cost" : 500,
+    "requiresTech" : "space_flight",
+    "tags" : [ "buildable", "space_program" ]
+  }, {
+    "id" : "strategic_missile_defense",
+    "kind" : "SMALL_WONDER",
+    "cost" : 500,
+    "requiresTech" : "integrated_defense",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "intelligence_agency",
+    "kind" : "SMALL_WONDER",
+    "cost" : 400,
+    "requiresTech" : "espionage",
+    "tags" : [ "buildable", "spy_missions" ]
+  }, {
+    "id" : "battlefield_medicine",
+    "kind" : "SMALL_WONDER",
+    "cost" : 500,
+    "requiresTech" : null,
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_thrusters",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "satellites",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_engine",
+    "kind" : "IMPROVEMENT",
+    "cost" : 640,
+    "requiresTech" : "space_flight",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_docking_bay",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "space_flight",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_cockpit",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "space_flight",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_fuel_cells",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "superconductor",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_life_support_system",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "superconductor",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_stasis_chamber",
+    "kind" : "IMPROVEMENT",
+    "cost" : 320,
+    "requiresTech" : "robotics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_storage_supply",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "synthetic_fibers",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_planetary_party_lounge",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "the_laser",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "ss_exterior_casing",
+    "kind" : "IMPROVEMENT",
+    "cost" : 640,
+    "requiresTech" : "synthetic_fibers",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_internet",
+    "kind" : "WONDER",
+    "cost" : 1000,
+    "requiresTech" : "miniaturization",
+    "tags" : [ "buildable", "commercial", "industrious" ]
+  }, {
+    "id" : "civil_defense",
+    "kind" : "IMPROVEMENT",
+    "cost" : 120,
+    "requiresTech" : "electronics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "stock_exchange",
+    "kind" : "IMPROVEMENT",
+    "cost" : 200,
+    "requiresTech" : "the_corporation",
+    "tags" : [ "buildable", "commercial" ]
+  }, {
+    "id" : "commercial_dock",
+    "kind" : "IMPROVEMENT",
+    "cost" : 160,
+    "requiresTech" : "mass_production",
+    "tags" : [ "buildable", "commercial" ]
+  }, {
+    "id" : "the_temple_of_artemis",
+    "kind" : "WONDER",
+    "cost" : 500,
+    "requiresTech" : "polytheism",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_statue_of_zeus",
+    "kind" : "WONDER",
+    "cost" : 200,
+    "requiresTech" : "mathematics",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "the_mausoleum_of_mausollos",
+    "kind" : "WONDER",
+    "cost" : 200,
+    "requiresTech" : "philosophy",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "knights_templar",
+    "kind" : "WONDER",
+    "cost" : 300,
+    "requiresTech" : "chivalry",
+    "tags" : [ "buildable" ]
+  }, {
+    "id" : "secret_police_hq",
+    "kind" : "SMALL_WONDER",
+    "cost" : 200,
+    "requiresTech" : "espionage",
+    "tags" : [ "second_palace" ]
+  } ],
+  "civs" : [ {
+    "id" : "rome",
+    "traits" : [ "commercial", "militaristic" ]
+  }, {
+    "id" : "egypt",
+    "traits" : [ "industrious", "religious" ]
+  }, {
+    "id" : "greece",
+    "traits" : [ "commercial", "scientific" ]
+  }, {
+    "id" : "babylon",
+    "traits" : [ "religious", "scientific" ]
+  }, {
+    "id" : "germany",
+    "traits" : [ "militaristic", "scientific" ]
+  }, {
+    "id" : "russia",
+    "traits" : [ "expansionist", "scientific" ]
+  }, {
+    "id" : "china",
+    "traits" : [ "industrious", "militaristic" ]
+  }, {
+    "id" : "america",
+    "traits" : [ "expansionist", "industrious" ]
+  }, {
+    "id" : "japan",
+    "traits" : [ "militaristic", "religious" ]
+  }, {
+    "id" : "france",
+    "traits" : [ "commercial", "industrious" ]
+  }, {
+    "id" : "india",
+    "traits" : [ "commercial", "religious" ]
+  }, {
+    "id" : "persia",
+    "traits" : [ "industrious", "scientific" ]
+  }, {
+    "id" : "aztecs",
+    "traits" : [ "agricultural", "militaristic" ]
+  }, {
+    "id" : "zululand",
+    "traits" : [ "expansionist", "militaristic" ]
+  }, {
+    "id" : "iroquois",
+    "traits" : [ "agricultural", "commercial" ]
+  }, {
+    "id" : "england",
+    "traits" : [ "commercial", "seafaring" ]
+  }, {
+    "id" : "mongols",
+    "traits" : [ "expansionist", "militaristic" ]
+  }, {
+    "id" : "spain",
+    "traits" : [ "religious", "seafaring" ]
+  }, {
+    "id" : "scandinavia",
+    "traits" : [ "militaristic", "seafaring" ]
+  }, {
+    "id" : "ottomans",
+    "traits" : [ "industrious", "scientific" ]
+  }, {
+    "id" : "celts",
+    "traits" : [ "agricultural", "religious" ]
+  }, {
+    "id" : "arabia",
+    "traits" : [ "expansionist", "religious" ]
+  }, {
+    "id" : "carthage",
+    "traits" : [ "industrious", "seafaring" ]
+  }, {
+    "id" : "korea",
+    "traits" : [ "commercial", "scientific" ]
+  }, {
+    "id" : "sumeria",
+    "traits" : [ "agricultural", "scientific" ]
+  }, {
+    "id" : "hittites",
+    "traits" : [ "commercial", "expansionist" ]
+  }, {
+    "id" : "netherlands",
+    "traits" : [ "agricultural", "seafaring" ]
+  }, {
+    "id" : "portugal",
+    "traits" : [ "expansionist", "seafaring" ]
+  }, {
+    "id" : "byzantines",
+    "traits" : [ "scientific", "seafaring" ]
+  }, {
+    "id" : "inca",
+    "traits" : [ "agricultural", "expansionist" ]
+  }, {
+    "id" : "maya",
+    "traits" : [ "agricultural", "industrious" ]
+  } ],
+  "governments" : [ {
+    "id" : "anarchy",
+    "requiresTech" : null,
+    "start" : false,
+    "transition" : true
+  }, {
+    "id" : "despotism",
+    "requiresTech" : null,
+    "start" : true,
+    "transition" : false
+  }, {
+    "id" : "monarchy",
+    "requiresTech" : "monarchy",
+    "start" : false,
+    "transition" : false
+  }, {
+    "id" : "communism",
+    "requiresTech" : "communism",
+    "start" : false,
+    "transition" : false
+  }, {
+    "id" : "republic",
+    "requiresTech" : "the_republic",
+    "start" : false,
+    "transition" : false
+  }, {
+    "id" : "democracy",
+    "requiresTech" : "democracy",
+    "start" : false,
+    "transition" : false
+  }, {
+    "id" : "fascism",
+    "requiresTech" : "fascism",
+    "start" : false,
+    "transition" : false
+  }, {
+    "id" : "feudalism",
+    "requiresTech" : "feudalism",
+    "start" : false,
+    "transition" : false
+  } ],
+  "victory" : {
+    "modes" : 0,
+    "turnLimit" : 540,
+    "pointLimit" : 50000,
+    "citiesLost" : 1,
+    "cityCulture" : 20000,
+    "civCulture" : 100000,
+    "dominationLandPercent" : 66,
+    "dominationPopulationPercent" : 66,
+    "wonderPoints" : 10,
+    "unitPoints" : 5,
+    "techPoints" : 5,
+    "cityPoints" : 100,
+    "locationPoints" : 25,
+    "coalition" : false
+  },
+  "victoryModes" : [ ]
+}
