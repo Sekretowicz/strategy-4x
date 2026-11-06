@@ -1,6 +1,7 @@
 package dev.game4x.playtest;
 
 import dev.game4x.core.ai.Campaign;
+import dev.game4x.core.ai.CitizenOracle;
 import dev.game4x.core.ai.CitySites;
 import dev.game4x.core.ai.MilitaryPower;
 import dev.game4x.core.ai.MilitaryTrace;
@@ -42,7 +43,8 @@ import java.util.TreeMap;
  * Всё, что плейтест собирает о партии: замеры метрик раз в несколько ходов, число юнитов каждого типа в те же
  * моменты, ряды по городам, итоги по типам, журнал событий и журнал решений (что построено и почему город
  * взялся за это). Читает мир и планировщики напрямую — это инструмент, а не клиент границы ядра. Слушает события
- * мира и трассу военного ИИ; в мире ничего не меняет.
+ * мира и трассу военного ИИ, а после хода каждого игрока сверяет расстановку жителей ({@link #playerMoved}); в
+ * мире ничего не меняет.
  * <p>
  * В сохранение партии ({@link PlaytestRun#save}) запись идёт целиком, по полям: все, кроме {@code transient} — ими
  * помечены мир и рабочая память. Новое поле-счётчик сохранится само; поле-ссылку на объект — пометить.
@@ -110,6 +112,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     private int[] cityOwners = new int[0];
     private String[] cityNames = new String[0];
     private int[] cityProduction = new int[0];
+    private int[] cityStock = new int[0];
+    /** Поле «шахта или орошение» каждой клетки на конец прошлого хода ({@code Job.Layer.FIELD}). */
+    private final byte[] fields;
+    private final transient CitizenOracle oracle = new CitizenOracle();
     /** Гарнизон города на конец прошлого хода: при переходе города он пропадает раньше, чем это видно. */
     private int[] cityGarrison = new int[0];
     private boolean[][] cityBuildings = new boolean[0][];
@@ -193,6 +199,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         pathfinder = new Pathfinder(grid);
         scratch = pathfinder.newScratch();
         reach = new Reach(grid);
+        fields = new byte[grid.tileCount()];
+        for (int tile = 0; tile < fields.length; tile++) {
+            fields[tile] = (byte) Job.Layer.FIELD.of(world.tileImprovements(tile));
+        }
         remember();
     }
 
@@ -381,6 +391,25 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         return job == null ? "-" : job.name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    // ---- После хода каждого игрока
+
+    /**
+     * Ход ИИ игрока только что кончился: расстановка жителей его городов — та, что выбрал ИИ, конец хода её ещё
+     * не тронул. Сверяет её с точным перебором ({@link CitizenOracle}).
+     */
+    void playerMoved(int player) {
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player || MoodRules.disorder(world, city)) {
+                continue;
+            }
+            oracle.check(world, city);
+            count(player, Metric.ORACLE_CHECKS);
+            add(player, Metric.ORACLE_WORSE, oracle.loss() > 0 ? 1 : 0);
+            add(player, Metric.ORACLE_LOSS, oracle.loss());
+            add(player, Metric.ORACLE_MISSED_GROWTH, oracle.missedGrowth(world, city) ? 1 : 0);
+        }
+    }
+
     // ---- После каждого хода
 
     /** Сравнивает мир с концом прошлого хода и пишет случившееся в журналы. */
@@ -409,6 +438,11 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     event("city_taken", "player", label(owner), "from", label(cityOwners[old]), "city",
                             world.cityName(city), "how", world.cityConquered(city) ? "captured" : "defected",
                             "population", world.cityPopulation(city), "garrison", cityGarrison[old]);
+                }
+                // Смена, а не достройка: достроенное забирает щиты из ящика, при смене они остаются.
+                if (cityOwners[old] == owner && cityProduction[old] != production(city) && cityStock[old] > 0
+                        && world.cityShieldStock(city) >= cityStock[old]) {
+                    count(owner, Metric.PRODUCTION_SWITCHES);
                 }
                 for (int building = 0; building < world.buildings().size(); building++) {
                     if (world.hasBuilding(city, building) && !cityBuildings[old][building]) {
@@ -465,6 +499,16 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
             if (!defeated[player] && world.playerDefeated(player)) {
                 event("defeated", "player", label(player));
+            }
+        }
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            int field = Job.Layer.FIELD.of(world.tileImprovements(tile));
+            if (field != fields[tile]) {
+                int owner = world.tileOwner(tile);
+                if (fields[tile] != 0 && field != 0 && owner >= 0 && owner < players) {
+                    count(owner, Metric.FIELD_REPLACED);
+                }
+                fields[tile] = (byte) field;
             }
         }
         int claimed = (land - freeLand()) * 100 / Math.max(1, land);
@@ -661,6 +705,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         cityOwners = new int[cities];
         cityNames = new String[cities];
         cityProduction = new int[cities];
+        cityStock = new int[cities];
         cityGarrison = new int[cities];
         cityBuildings = new boolean[cities][world.buildings().size()];
         for (int city = 0; city < cities; city++) {
@@ -668,6 +713,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             cityOwners[city] = world.cityOwner(city);
             cityNames[city] = world.cityName(city);
             cityProduction[city] = production(city);
+            cityStock[city] = world.cityShieldStock(city);
             cityGarrison[city] = OccupationRules.garrison(world, city);
             for (int building = 0; building < cityBuildings[city].length; building++) {
                 cityBuildings[city][building] = world.hasBuilding(city, building);
@@ -1026,6 +1072,12 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     private void count(int owner, Metric metric) {
         if (owner >= 0 && owner < owners) {
             counters[owner][metric.ordinal()]++;
+        }
+    }
+
+    private void add(int owner, Metric metric, int amount) {
+        if (owner >= 0 && owner < owners) {
+            counters[owner][metric.ordinal()] += amount;
         }
     }
 

@@ -379,6 +379,7 @@ public final class PlaytestRun {
     private void play(boolean started) {
         world.setEvents(recorder);
         Autoplay autoplay = new Autoplay(world, random, recorder, true);
+        autoplay.afterPlayer(recorder::playerMoved);
         boolean over = played >= spec.turns();
         while (!over) {
             if (!started) {
