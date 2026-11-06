@@ -152,6 +152,29 @@ class LandCampaignTest {
     }
 
     @Test
+    void enemyFortressIsBesiegedInWavesButNoWarIsStartedForIt() {
+        World world = world();
+        TargetPlanner planner = new TargetPlanner(MilitaryAi.Weights.DEFAULT);
+        int target = fixture.at(24, 10);
+        int city = world.cityAt(target);
+        for (int i = 0; i < 12; i++) {
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+        }
+        long capacity = Forces.groupCapacity(world, 0, MilitaryAi.Weights.DEFAULT.maxGroup());
+        assertThat(planner.need(world, city)).isGreaterThan(capacity);
+
+        // В мире полной группой не взять — не цель: ради неприступного города войну не начинают.
+        Campaign peace = planner.plan(world, 0);
+        assertThat(peace == null || peace.targetTile() != target).isTrue();
+
+        // В войне — осада волнами: полная группа идёт на крепость, нужная атака похода — полная группа.
+        DiplomacyRules.declareWar(world, 0, 1);
+        Campaign war = planner.plan(world, 0);
+        assertThat(war.targetTile()).isEqualTo(target);
+        assertThat(war.need()).isEqualTo(capacity);
+    }
+
+    @Test
     void peacefulPlannerOnlyFightsExistingWars() {
         World world = world();
         MilitaryAi.Weights calm = new MilitaryAi.Weights(false, 3, 250, 100, 35, 550, 250, 200, 200, 3, 10, 4, 1, 2, 8, 100, 3, 4, 3, 50, 2, 6, 3, 10);
@@ -283,9 +306,12 @@ class LandCampaignTest {
             // Выступая, группа объявляет войну; выступившая в мире бросается (город перешёл к тому, с кем мир).
             DiplomacyRules.declareWar(world, 0, 1);
         }
-        Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
-        assertThat(campaign.need()).isGreaterThan(Forces.groupCapacity(world, 0,
-                MilitaryAi.Weights.DEFAULT.maxGroup()));
+        TargetPlanner planner = new TargetPlanner(MilitaryAi.Weights.DEFAULT);
+        Campaign campaign = planner.describe(world, 0, world.cityAt(target));
+        long capacity = Forces.groupCapacity(world, 0, MilitaryAi.Weights.DEFAULT.maxGroup());
+        assertThat(planner.need(world, world.cityAt(target))).isGreaterThan(capacity);
+        // В войне поход — волна осады: нужная атака не больше полной группы; в мире — вся.
+        assertThat(campaign.need()).isEqualTo(launched ? capacity : planner.need(world, world.cityAt(target)));
         assertThat(Forces.power(world, 0, target) * 100)
                 .isGreaterThanOrEqualTo(campaign.need() * MilitaryAi.Weights.DEFAULT.abortPercent());
         for (int i = 0; i < idle; i++) {

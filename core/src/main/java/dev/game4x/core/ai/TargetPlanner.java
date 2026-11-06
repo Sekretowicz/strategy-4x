@@ -23,9 +23,12 @@ import dev.game4x.core.world.World;
  * <p>Новую цель игрок ищет, когда у него достаточно городов. Своя защита не сравнивается с чужой
  * угрозой: во время войны та растёт с обеих сторон, и сравнение запрещало бы наступать навсегда; города
  * без гарнизона не остаются и так — в поход уходят только лишние бойцы ({@link ForceRecruiter}).
- * Город, для которого нужной атаки не набрать и полной группой ({@link Forces#groupCapacity}: на каждое место
- * нападающего в {@code maxGroup} — свой боец или лучший тип, какой строят города), целью не бывает; ставший таким до
- * выступления — бросается, выступивший поход за это не бросается.
+ * Город того, с кем мир, для которого нужной атаки не набрать и полной группой ({@link Forces#groupCapacity}: на
+ * каждое место нападающего в {@code maxGroup} — свой боец или лучший тип, какой строят города), целью не бывает: ради
+ * неприступного города новой войны ИИ не начинает; ставший таким до выступления — бросается, выступивший поход за это
+ * не бросается. Город того, с кем уже война, берётся осадой волнами ({@link #wave}): нужная атака похода — не больше
+ * полной группы, группа выступает полной и бьёт, пока не иссякнет, следующий поход — на тот же город, где защитников
+ * уже меньше. Ценность цели — по всей нужной атаке ({@link #need}), поэтому крепость выбирается, когда целей легче нет.
  */
 public final class TargetPlanner implements WarPlanner {
 
@@ -45,7 +48,8 @@ public final class TargetPlanner implements WarPlanner {
             if (order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.FERRY.ordinal()
                     || order == UnitOrder.ESCORT.ordinal()) {
                 int tile = world.unitGoal(unit);
-                Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes());
+                Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes(),
+                        Forces.groupCapacity(world, player, weights.maxGroup()));
                 return campaign != null ? campaign
                         : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0, 0, 0);
             }
@@ -57,6 +61,7 @@ public final class TargetPlanner implements WarPlanner {
     public Campaign[] running(World world, int player) {
         Campaign[] found = new Campaign[4];
         int count = 0;
+        long capacity = -1;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
                 continue;
@@ -77,7 +82,10 @@ public final class TargetPlanner implements WarPlanner {
             if (count == found.length) {
                 found = java.util.Arrays.copyOf(found, count * 2);
             }
-            Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes());
+            if (capacity < 0) {
+                capacity = Forces.groupCapacity(world, player, weights.maxGroup());
+            }
+            Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes(), capacity);
             found[count++] = campaign != null ? campaign
                     : new Campaign(player, World.NONE, tile, World.NONE, false, World.NONE, World.NONE, World.NONE, 0, 0, 0);
         }
@@ -136,7 +144,7 @@ public final class TargetPlanner implements WarPlanner {
                     || DealRules.bound(world, player, owner))) {
                 continue;
             }
-            Campaign campaign = describe(world, player, city, routes);
+            Campaign campaign = describe(world, player, city, routes, capacity);
             if (campaign == null || campaign.need() > capacity || busy(world, campaign, busy)) {
                 continue;
             }
@@ -186,10 +194,14 @@ public final class TargetPlanner implements WarPlanner {
         return false;
     }
 
-    /** Чем выше, тем лучше цель: ценность за нужную атаку и путь (каждый шаг пути стоит {@code distanceCost} атаки). */
+    /**
+     * Чем выше, тем лучше цель: ценность за всю нужную атаку ({@link #need}, а не волну похода) и путь (каждый шаг пути
+     * стоит {@code distanceCost} атаки).
+     */
     private long score(World world, Campaign campaign, boolean war) {
         int value = world.cityPopulation(campaign.city()) + 2 + (world.isCapital(campaign.city()) ? 2 : 0);
-        long score = value * 1_000_000L / (campaign.need() + (long) campaign.steps() * weights.distanceCost() + 1);
+        long score = value * 1_000_000L / (need(world, campaign.city()) + (long) campaign.steps() * weights.distanceCost()
+                + 1);
         if (campaign.overseas()) {
             score = score * 100 / weights.overseasPercent();
         }
@@ -202,17 +214,36 @@ public final class TargetPlanner implements WarPlanner {
      * @return {@code null} — города нет, он свой или добраться до него нечем
      */
     Campaign describe(World world, int player, int city) {
-        return describe(world, player, city, new LandRoutes());
+        return describe(world, player, city, new LandRoutes(), Forces.groupCapacity(world, player, weights.maxGroup()));
     }
 
-    /** @param routes память о разливе от места сбора: одна на перебор целей одного игрока */
-    private Campaign describe(World world, int player, int city, LandRoutes routes) {
+    /**
+     * Вся нужная атака на город: {@code siegePercent} от его защиты вместе с подмогой вокруг ({@link #relief}).
+     */
+    long need(World world, int city) {
+        return Math.max(1, (CombatRules.defensePower(world, world.cityTile(city)) + relief(world, city))
+                * weights.siegePercent() / 100);
+    }
+
+    /**
+     * Нужная атака похода: на город того, с кем уже война, — не больше полной группы ({@code capacity}): осада волнами,
+     * каждая группа бьёт, пока не иссякнет, и измотанный ею гарнизон добивает следующая. На город того, с кем мир, —
+     * вся: новой войны ради неприступного города ИИ не начинает.
+     */
+    private static long wave(World world, int player, int city, long need, long capacity) {
+        return DiplomacyRules.atWar(world, player, world.cityOwner(city)) ? Math.max(1, Math.min(need, capacity)) : need;
+    }
+
+    /**
+     * @param routes   память о разливе от места сбора: одна на перебор целей одного игрока
+     * @param capacity сколько атаки соберёт полная группа игрока ({@link Forces#groupCapacity}) — предел волны
+     */
+    private Campaign describe(World world, int player, int city, LandRoutes routes, long capacity) {
         if (city == World.NONE || world.cityOwner(city) == player) {
             return null;
         }
         int tile = world.cityTile(city);
-        long need = Math.max(1, (CombatRules.defensePower(world, tile) + relief(world, city))
-                * weights.siegePercent() / 100);
+        long need = wave(world, player, city, need(world, city), capacity);
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         int muster = World.NONE;
