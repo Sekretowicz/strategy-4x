@@ -15,12 +15,12 @@ import dev.game4x.core.world.World;
  * перевеса сил с союзниками {@code 2 × своя / (своя + чужая) − 1}. На кону ({@link #stakes}) — успехи обеих сторон,
  * убыль клеток и соприкасающиеся клетки (по одной на {@link Weights#contestedPerKill}).
  *
- * <p>Желание мира ({@link #desire}): {@code усталость × (затишье + weary) + проигрыш × (1 − затишье) − пыл × (1 −
- * усталость)}. Затишье — {@code calm / (calm + на кону)}: без общей границы и без потерь оно — единица, и формальная
- * война кончается миром даром через несколько ходов. Усталость — {@code ходы / (ходы + tireTurns)}. Проигрыш — минус
- * перевес; проигрывающий ценит мир в {@link Weights#lossPercent} процентов (ему есть что терять: города), выигрывающий —
- * хочет за мир плату. Пыл — {@link Weights#zealPercent}, у того, чей поход на врага уже выступил, — вдвое: свежая
- * война, а тем более идущий поход, миром сразу не кончаются.
+ * <p>Желание мира ({@link #desire}): {@code затишье + проигрыш × (1 − затишье) − пыл}. Затишье —
+ * {@code calm / (calm + на кону)}: без общей границы и без потерь оно — единица, и формальная война кончается миром
+ * даром. Проигрыш — минус перевес; проигрывающий ценит мир в {@link Weights#lossPercent} процентов (ему есть что
+ * терять: города), выигрывающий — хочет за мир плату. Пыл — {@link Weights#zealPercent}, у того, чей поход на врага уже
+ * выступил, — вдвое: идущий поход миром не кончается. От длины войны желание не зависит: усталости от войны пока нет
+ * (будет недовольством граждан, как в оригинале), и война идёт, пока одна сторона не проигрывает.
  *
  * <p>В золоте ({@link #peaceGain}) — желание × цена мира ({@code DiplomacyParams.peaceWorth}) за каждый свой город:
  * плюс — ИИ мир хочет и готов за него платить, минус — хочет плату.
@@ -35,15 +35,13 @@ public final class WarScore {
      * @param tilesPerKill     сколько отнятых клеток — один убитый
      * @param contestedPerKill сколько соприкасающихся клеток добавляют на кону одного убитого
      * @param calm             при скольких «убитых» на кону затишье — половина
-     * @param tireTurns        за сколько ходов войны усталость — половина
-     * @param wearyPercent     сколько процентов цены мира усталость прибавляет и без затишья
-     * @param zealPercent      пыл свежей войны в процентах цены мира
+     * @param zealPercent      пыл воюющего в процентах цены мира
      * @param lossPercent      во сколько процентов проигрывающий ценит свой проигрыш
      */
     public record Weights(int cityKills, int razeKills, int tilesPerKill, int contestedPerKill, int calm,
-                          int tireTurns, int wearyPercent, int zealPercent, int lossPercent) {
+                          int zealPercent, int lossPercent) {
 
-        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 10, 30, 50, 200);
+        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 50, 200);
     }
 
     private WarScore() {
@@ -92,12 +90,10 @@ public final class WarScore {
     /** Желание мира у {@code player} в войне с {@code enemy}, в долях цены мира (см. класс). */
     public static double desire(World world, int player, int enemy, MilitaryPower power, Weights weights) {
         double calm = weights.calm() / (weights.calm() + stakes(world, player, enemy, weights));
-        int turns = WarRules.turns(world, player, enemy);
-        double tired = turns / (double) (turns + weights.tireTurns());
         double balance = balance(world, player, enemy, power, weights);
         double loss = balance < 0 ? -balance * weights.lossPercent() / 100.0 : -balance;
         double zeal = weights.zealPercent() / 100.0 * (attacking(world, player, enemy) ? 2 : 1);
-        return tired * (calm + weights.wearyPercent() / 100.0) + loss * (1 - calm) - zeal * (1 - tired);
+        return calm + loss * (1 - calm) - zeal;
     }
 
     /**

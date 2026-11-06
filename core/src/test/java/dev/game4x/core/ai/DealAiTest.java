@@ -301,19 +301,12 @@ class DealAiTest {
     }
 
     @Test
-    void formalWarEndsInPeaceForNothingAfterAFewTurns() {
+    void formalWarEndsInPeaceForNothing() {
         fixture.players = 2;
         World world = acquainted();
         DiplomacyRules.declareWar(world, 0, 1);
 
-        // Свежая война миром сразу не кончается: пыл.
-        DealAi.negotiate(world, 0);
-        assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
-
-        // Общей границы нет, никого не убили: через несколько ходов — мир даром.
-        for (int turn = 0; turn < 6; turn++) {
-            world.advanceTurn();
-        }
+        // Общей границы нет, никого не убили, похода нет: мир даром.
         DealAi.negotiate(world, 0);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
         assertThat(world.playerGold(0)).isEqualTo(1000);
@@ -344,6 +337,30 @@ class DealAiTest {
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
         assertThat(world.playerGold(0)).isGreaterThan(1000);
         assertThat(world.playerGold(0) + world.playerGold(1)).isEqualTo(2000);
+    }
+
+    @Test
+    void longWarDoesNotTireTheWinner() {
+        World world = acquainted();
+        for (int i = 0; i < 3; i++) {
+            world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
+        }
+        world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 8));
+        DiplomacyRules.declareWar(world, 0, 1);
+        for (int i = 0; i < 8; i++) {
+            world.addWarKill(0, 1);
+        }
+        MilitaryPower power = new MilitaryPower(world, 100, 100);
+        long fresh = WarScore.peaceGain(world, 0, 1, power);
+        long losing = WarScore.peaceGain(world, 1, 0, power);
+
+        // Усталости от войны нет: через сотню ходов выигрывающий просит за мир столько же, проигрывающий — столько же
+        // предлагает.
+        for (int turn = 0; turn < 100; turn++) {
+            world.advanceTurn();
+        }
+        assertThat(WarScore.peaceGain(world, 0, 1, power)).isEqualTo(fresh).isNegative();
+        assertThat(WarScore.peaceGain(world, 1, 0, power)).isEqualTo(losing);
     }
 
     @Test
