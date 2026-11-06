@@ -104,6 +104,12 @@
   столе (`PlaytestRun.offer`: `ask` — `accept`, `counter`, `bid`; `answer` — ступень `Verdict`, `reply` или `none`;
   `reply` — встречная сделка). В выжимке — строка `deals` (сделки и технологии по игрокам) и строки торга человека,
   в `versus` — раздел `trades`.
+- Счётчики войны и сделок (накопительные метрики): `deals_broken` (сорвал этот игрок — отменил или порвал войной до
+  срока; событие `deal_broken` с `atWar`) и `deals_ended` (`WorldEvents.dealEnded` из `DealRules`); авиация — `sorties`,
+  `sorties_hit` (долетел), `planes_shot_down`, `air_kills` (`MilitaryTrace.bombed`); обстрел — `volleys`, `volley_kills`
+  (`bombarded`); десант — `convoys` (событие `convoy_departed` с числом транспортов и охраны), `landings`, `ship_attacks`;
+  поселенцы — `colonists_sailed` (событие `colonists_sailed`: корабль, клетка места), `settlers_joined`. В итоге партии —
+  `win` (вид победы, `VictoryRules.win` строчными) рядом с `winner`.
 - Наука: события `tech` (с эпохой технологии) и `era` (игрок перешёл в эпоху); раздел `science.<игрок>` —
   `learned`, `era`, `eraOnTurn` и `techs` (ход, технология, эпоха, сколько ходов на неё ушло); в выжимке — строка
   `science` на игрока.

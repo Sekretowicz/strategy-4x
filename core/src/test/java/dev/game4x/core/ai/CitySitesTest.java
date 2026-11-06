@@ -151,6 +151,16 @@ class CitySitesTest {
     }
 
     @Test
+    void playerWhoLostEveryCitySettlesEvenPoorLand() {
+        Arrays.fill(fixture.ground, AiFixture.TUNDRA);
+        World world = fixture.world();
+        world.countCityFounded(0);
+        int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
+
+        assertThat(new CitySites(world, 0).best(settler, new Reach(fixture.grid))).isNotEqualTo(GridTopology.NO_TILE);
+    }
+
+    @Test
     void firstSettlerFoundsWhereItStandsOnEvenLand() {
         World world = fixture.world();
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));

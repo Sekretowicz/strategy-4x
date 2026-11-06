@@ -77,12 +77,14 @@ public final class AiPlayer {
                                 WarDecision.Weights war) {
         // Сначала переговоры: заключённый мир меняет и военные планы.
         DealAi.negotiate(world, player, random);
+        budget(world, player);
         research(world, player, research);
         // Новую войну — только с тем, на кого в этот ход выпал кубик войны.
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player,
                 WarDecision.rival(world, player, random, war), trace);
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
+        sites.seaSafety(Colonists.safety(world, player, forces));
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) == player) {
                 CitizenPlanner.assign(world, city);
@@ -95,10 +97,14 @@ public final class AiPlayer {
         }
         // Поселенцы раньше рабочих: новый город меняет то, что рабочим стоит улучшать.
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (mine(world, player, unit) && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            // На борту поселенца ведёт Colonists: высадит у места за морем.
+            if (mine(world, player, unit) && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && world.unitCarrier(unit) == World.NONE) {
                 settle(world, unit, sites, pathfinder, scratch, reach);
             }
         }
+        // Кому места на своём материке нет — за море или жителем в город.
+        Colonists.play(world, player, sites, pathfinder, scratch, trace == null ? MilitaryTrace.NONE : trace);
         // Рабочий, до которого дойдёт враг, бросает работу и уходит в безопасное место: рабочего варвары
         // убивают, а новый стоит жителя.
         int[] risk = new int[world.map().grid().tileCount()];
@@ -163,6 +169,38 @@ public final class AiPlayer {
         if (tech != World.NONE) {
             ResearchRules.setResearch(world, player, tech);
         }
+    }
+
+    /**
+     * На сколько ходов всей торговли игрока казна считается «полной» наполовину: при казне, равной торговле за
+     * столько ходов, наука берёт половину того, что сверх доли по умолчанию.
+     */
+    static final int RESERVE_TURNS = 20;
+
+    /**
+     * Доля науки ИИ — от казны: {@code база + (100 − база − развлечения) × казна / (казна + RESERVE_TURNS × торговля)},
+     * база — доля правил по умолчанию ({@code GameRules.scienceRatePercent}), торговля — всех городов игрока за ход.
+     * Пустая казна — доля по умолчанию, казна во много раз больше торговли — почти вся торговля в науку; между ними —
+     * плавно, без порогов. Растёт казна — растёт наука и падают налоги, и казна перестаёт расти там, где налоги
+     * покрывают содержание построек, а траты (сделки, ускорение) сдвигают равновесие обратно. Без этого ИИ всю партию
+     * держал долю по умолчанию и копил десятки тысяч золотых (standard3: медиана казны живой державы к 540-му ходу —
+     * 6200, верхняя четверть — от 31 600): при деспотии ускорять за золото нельзя, а наука упиралась в половину
+     * торговли. Человеку долю не трогает.
+     */
+    static void budget(World world, int player) {
+        if (world.playerHuman(player)) {
+            return;
+        }
+        long commerce = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            commerce += world.cityOwner(city) == player ? CityRules.cityCommerce(world, city) : 0;
+        }
+        long gold = Math.max(0, world.playerGold(player));
+        int base = world.rules().scienceRatePercent();
+        int room = Math.max(0, 100 - base - world.playerLuxuryRate(player));
+        long reserve = RESERVE_TURNS * commerce;
+        int rate = base + (gold + reserve <= 0 ? 0 : (int) (room * gold / (gold + reserve)));
+        ResearchRules.setScienceRate(world, player, rate);
     }
 
     /** За золото ИИ ускоряет стройку, если после платы в казне останется хотя бы столько же. */

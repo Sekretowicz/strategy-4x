@@ -199,6 +199,28 @@ class DealRulesTest {
         assertThat(world.brokeDeal(0, 2)).isFalse();
     }
 
+    @Test
+    void endedDealsAreReportedWithWhoBrokeThem() {
+        World world = fixture.acquainted();
+        java.util.List<String> ended = new java.util.ArrayList<>();
+        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+            @Override
+            public void dealEnded(int first, int second, int by, boolean broken) {
+                ended.add(first + "-" + second + " by " + by + (broken ? " broken" : ""));
+            }
+        });
+        long[] items = {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 1)};
+        DealRules.sign(world, 0, 1, items);
+        DealRules.cancel(world, DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG), 1);
+        DealRules.sign(world, 0, 2, items);
+        for (int turn = 0; turn < 20; turn++) {
+            world.advanceTurn();
+        }
+        DealRules.cancel(world, DealRules.find(world, 0, 2, Kind.GOLD_PER_TURN, DealRules.NO_ARG), 0);
+
+        assertThat(ended).containsExactly("0-1 by 1 broken", "0-2 by 0");
+    }
+
     /** Конец хода для сделок {@code turns} раз подряд. */
     private static void turns(World world, int turns) {
         for (int turn = 0; turn < turns; turn++) {

@@ -1002,6 +1002,27 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         return id;
     }
 
+    /**
+     * После загрузки сохранения: снятое раньше, чем появились новые счётчики, короче нынешнего списка метрик —
+     * недостающие счётчики начинаются с нуля.
+     */
+    void loaded() {
+        int metrics = Metric.values().length;
+        for (int owner = 0; owner < counters.length; owner++) {
+            if (counters[owner].length < metrics) {
+                counters[owner] = java.util.Arrays.copyOf(counters[owner], metrics);
+            }
+        }
+        // Замеры до сохранения — тоже без новых метрик: в рядах у них ноль.
+        for (int[][] sample : samples) {
+            for (int owner = 0; owner < sample.length; owner++) {
+                if (sample[owner].length < metrics) {
+                    sample[owner] = java.util.Arrays.copyOf(sample[owner], metrics);
+                }
+            }
+        }
+    }
+
     private void count(int owner, Metric metric) {
         if (owner >= 0 && owner < owners) {
             counters[owner][metric.ordinal()]++;
@@ -1043,6 +1064,17 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
         }
         event("deal", "player", label(first), "with", label(second), "items", items(items));
+    }
+
+    @Override
+    public void dealEnded(int first, int second, int by, boolean broken) {
+        count(first, Metric.DEALS_ENDED);
+        count(second, Metric.DEALS_ENDED);
+        if (broken) {
+            count(by, Metric.DEALS_BROKEN);
+            event("deal_broken", "player", label(by), "with", label(by == first ? second : first),
+                    "atWar", world.atWar(first, second));
+        }
     }
 
     @Override
@@ -1139,6 +1171,63 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (won) {
             count(owner, barbarian ? Metric.BARBARIAN_BATTLES_WON : Metric.PLAYER_BATTLES_WON);
         }
+    }
+
+    @Override
+    public void bombed(int player, int type, int tile, int stopped, boolean shotDown, boolean interceptorLost,
+                       int hits, int kills) {
+        count(player, Metric.SORTIES);
+        if (stopped == 0) {
+            count(player, Metric.SORTIES_HIT);
+        }
+        if (shotDown) {
+            count(player, Metric.PLANES_SHOT_DOWN);
+        }
+        if (player >= 0 && player < owners) {
+            counters[player][Metric.AIR_KILLS.ordinal()] += kills;
+        }
+    }
+
+    @Override
+    public void bombarded(int player, int type, int tile, int hits, int kills) {
+        count(player, Metric.VOLLEYS);
+        if (player >= 0 && player < owners) {
+            counters[player][Metric.VOLLEY_KILLS.ordinal()] += kills;
+        }
+    }
+
+    @Override
+    public void departed(Campaign campaign, int transports, int escorts, boolean selfEscorting) {
+        count(campaign.player(), Metric.CONVOYS);
+        campaign("convoy_departed", campaign);
+        events.get(events.size() - 1).put("transports", transports);
+        events.get(events.size() - 1).put("escorts", escorts);
+    }
+
+    @Override
+    public void landed(Campaign campaign, int unit, int tile) {
+        count(campaign.player(), Metric.LANDINGS);
+    }
+
+    @Override
+    public void attacked(Campaign campaign, int unit, int tile, boolean fromShip, boolean won) {
+        if (fromShip) {
+            count(campaign.player(), Metric.SHIP_ATTACKS);
+        }
+    }
+
+    @Override
+    public void colonistsSailed(int player, int ship, int settlers, int site) {
+        if (player >= 0 && player < owners) {
+            counters[player][Metric.COLONISTS_SAILED.ordinal()] += settlers;
+        }
+        event("colonists_sailed", "player", label(player), "ship", world.unitDef(ship).id(), "settlers", settlers,
+                "x", grid.x(site), "y", grid.y(site));
+    }
+
+    @Override
+    public void settlerJoined(int player, int city) {
+        count(player, Metric.SETTLERS_JOINED);
     }
 
     /** Замысел с тем, как игрок в этот момент видит свои и чужие силы. */

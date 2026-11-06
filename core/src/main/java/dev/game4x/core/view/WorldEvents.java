@@ -64,6 +64,12 @@ public interface WorldEvents {
                 first.dealSigned(firstPlayer, secondPlayer, items);
                 second.dealSigned(firstPlayer, secondPlayer, items);
             }
+
+            @Override
+            public void dealEnded(int firstPlayer, int secondPlayer, int by, boolean broken) {
+                first.dealEnded(firstPlayer, secondPlayer, by, broken);
+                second.dealEnded(firstPlayer, secondPlayer, by, broken);
+            }
         };
     }
 
@@ -73,6 +79,16 @@ public interface WorldEvents {
      * Клетки не обязательно соседние.
      */
     default void unitMoved(int unit, int from, int to) {
+    }
+
+    /**
+     * Действующая сделка кончилась ({@code DealRules}): отменена, порвана войной, оборвалась без платы, пути или
+     * источника либо отслужила срок. Зовётся до того, как сделка убрана из мира.
+     *
+     * @param by     кто её кончил ({@code World.NONE} — никто: оборвалась или вышел срок)
+     * @param broken кончил раньше срока — это срыв ({@code World.brokeDeal})
+     */
+    default void dealEnded(int firstPlayer, int secondPlayer, int by, boolean broken) {
     }
 
     /** Юнит заведён в мире (построен, появился у варваров, расставлен до партии); его уже можно читать. */

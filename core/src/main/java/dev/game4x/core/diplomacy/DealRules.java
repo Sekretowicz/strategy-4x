@@ -737,9 +737,11 @@ public final class DealRules {
 
     /** Убирает сделку; если её отменил кто-то раньше срока, это срыв. {@code by} — {@link World#NONE}: никто не виноват. */
     private static void end(World world, int deal, int by) {
-        if (by != World.NONE && turnsLeft(world, deal) > 0) {
+        boolean broken = by != World.NONE && turnsLeft(world, deal) > 0;
+        if (broken) {
             AttitudeRules.offend(world, partner(world, deal, by), by, AttitudeParams.Grievance.BROKEN_DEAL);
         }
+        world.events().dealEnded(world.dealFirst(deal), world.dealSecond(deal), by, broken);
         world.removeDeal(deal);
     }
 
@@ -767,6 +769,7 @@ public final class DealRules {
                 continue;
             }
             if (!holds(world, deal) || expired(world, deal)) {
+                world.events().dealEnded(world.dealFirst(deal), world.dealSecond(deal), World.NONE, false);
                 world.removeDeal(deal);
                 continue;
             }

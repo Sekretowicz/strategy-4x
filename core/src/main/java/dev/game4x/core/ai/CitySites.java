@@ -137,6 +137,11 @@ public final class CitySites {
                     && canFound(world.unitGoal(unit))) {
                 reserve(world.unitGoal(unit));
             }
+            // И транспорты, везущие поселенцев за море ({@link Colonists}), — место, куда плывут.
+            if (holdGoals && world.unitExists(unit) && world.unitOwner(unit) == player
+                    && world.unitOrder(unit) == UnitOrder.COLONIZE.ordinal() && canFound(world.unitGoal(unit))) {
+                reserve(world.unitGoal(unit));
+            }
         }
     }
 
@@ -204,17 +209,36 @@ public final class CitySites {
      * @return оценка — чем больше, тем лучше — или {@link #NO_SITE}, если город здесь основать нельзя
      */
     public int score(int tile) {
+        return score(tile, false);
+    }
+
+    /**
+     * Оценка места за морем: та же, но «далеко от своих городов» считается только от своих городов и обещанных мест
+     * на материке самого места. Первый город на чужом берегу ничем не дальше первого города партии: путь туда — ходы
+     * плавания, их вычитает {@link #overseas}, а не шаги по карте до ближнего своего города.
+     */
+    public int overseasScore(int tile) {
+        return score(tile, true);
+    }
+
+    private int score(int tile, boolean overseas) {
         if (!canFound(tile)) {
             return NO_SITE;
         }
         int minDistance = world.rules().minCityDistance();
         int nearest = Integer.MAX_VALUE;
+        int continent = world.continentOf(tile);
+        int counted = 0;
         for (int i = 0; i < anchorCount; i++) {
             int distance = grid.distance(tile, anchors[i]);
             // Обещанное место — уже почти город: вплотную к нему не селимся.
             if (i >= anchorCount - reserved && distance < minDistance) {
                 return NO_SITE;
             }
+            if (overseas && world.continentOf(anchors[i]) != continent) {
+                continue;
+            }
+            counted++;
             nearest = Math.min(nearest, distance);
         }
         int score = resourceValue(tile);
@@ -225,7 +249,7 @@ public final class CitySites {
             }
         }
         score = score * (100 + waterPercent(tile)) / 100;
-        if (anchorCount > 0 && nearest > weights.spacing()) {
+        if (counted > 0 && nearest > weights.spacing()) {
             score -= weights.sprawl() * (nearest - weights.spacing());
         }
         return score;
@@ -287,14 +311,21 @@ public final class CitySites {
      */
     public int best(int unit, Reach reach) {
         int full = world.unitDef(unit).moves() * world.moveScale();
-        reach.flood(world, unit, weights.searchTurns() * full);
-        int turnCost = world.cityCountOf(player) == 0 ? weights.firstCityTurn() : weights.turn();
+        boolean homeless = world.cityCountOf(player) == 0;
+        // Державе, у которой были города и не осталось ни одного, любой город лучше никакого: нижней оценки места
+        // для неё нет, и место она ищет дальше обычного — по всему, куда дойдёт. Иначе поселенец последней державы
+        // стоял часовым сотни ходов в чужих границах (standard3: 23 державы без городов к концу партии). Первый
+        // город партии по-прежнему ищет место не хуже нижней оценки и не дальше searchTurns.
+        boolean lost = homeless && world.playerCitiesFounded(player) > 0;
+        reach.flood(world, unit, lost ? Integer.MAX_VALUE / 2 : weights.searchTurns() * full);
+        int turnCost = homeless ? weights.firstCityTurn() : weights.turn();
+        int minScore = minScore();
         int best = GridTopology.NO_TILE;
         int bestScore = NO_SITE;
         for (int i = 0; i < reach.count(); i++) {
             int tile = reach.tile(i);
             int score = score(tile);
-            if (score == NO_SITE || score < weights.minScore()) {
+            if (score == NO_SITE || score < minScore) {
                 continue;
             }
             score -= turnCost * Reach.turns(world, unit, reach.cost(tile));
@@ -330,7 +361,14 @@ public final class CitySites {
     public boolean anyNear(int center, int radius) {
         int[] around = new int[(2 * radius + 1) * (2 * radius + 1)];
         int count = grid.area(center, radius, around);
+        boolean ferry = canFerry();
+        int continent = world.continentOf(center);
         for (int i = 0; i < count; i++) {
+            // Место на другом берегу — только когда есть на чём туда плыть ({@link Colonists}): иначе поселенец
+            // стоял бы часовым без дела.
+            if (!ferry && world.continentOf(around[i]) != continent) {
+                continue;
+            }
             int score = score(around[i]);
             if (score != NO_SITE && score >= weights.minScore()) {
                 return true;
@@ -338,4 +376,113 @@ public final class CitySites {
         }
         return false;
     }
+
+    /**
+     * Лучшее место под город за морем для поселенцев из порта: на другом материке, у воды, что касается порта,
+     * по {@link #overseasScore} минус ходы плавания ({@code turn} за ход по прямой со скоростью {@code speed} клеток за
+     * ход). Пути корабля не проверяет — это дело {@link Colonists}.
+     *
+     * @param skip место, которое уже пробовали и куда не доплыть, или {@link GridTopology#NO_TILE}
+     * @return клетка или {@link GridTopology#NO_TILE}
+     */
+    public int overseas(int port, int speed, int skip) {
+        int[] candidates = overseasCandidates();
+        int continent = world.continentOf(port);
+        int best = GridTopology.NO_TILE;
+        int bestScore = NO_SITE;
+        for (int candidate : candidates) {
+            if (candidate == skip || world.continentOf(candidate) == continent || !Forces.sharesWater(world, port, candidate)
+                    || Colonists.occupied(world, player, candidate)) {
+                continue;
+            }
+            int score = overseasScore(candidate);
+            if (score == NO_SITE) {
+                continue;
+            }
+            // Место за морем стоит столько, сколько стоит, если доплыть: на долю риска потерять транспорт меньше.
+            score = (int) ((long) score * seaSafePercent / 100);
+            if (score < minScore()) {
+                continue;
+            }
+            int distance = grid.distance(port, candidate);
+            score -= weights.turn() * ((distance + Math.max(1, speed) - 1) / Math.max(1, speed));
+            if (score > bestScore) {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Ниже какой оценки место города не стоит: {@code minScore}, а державе, у которой были города и не осталось ни
+     * одного, — любое место, где город основать можно.
+     */
+    private int minScore() {
+        return world.cityCountOf(player) == 0 && world.playerCitiesFounded(player) > 0 ? NO_SITE + 1
+                : weights.minScore();
+    }
+
+    /**
+     * Какая доля мест за морем доходит до берега: {@code 100 − риск} в процентах ({@link Colonists#safety}). По
+     * умолчанию — все.
+     */
+    public void seaSafety(int percent) {
+        seaSafePercent = Math.max(0, Math.min(100, percent));
+    }
+
+    private int seaSafePercent = 100;
+
+    /** Клетки суши, где город игрока стоит своих денег по {@link #overseasScore}; считаются раз на ход игрока. */
+    private int[] overseasCandidates() {
+        if (overseasCandidates == null) {
+            int[] found = new int[16];
+            int count = 0;
+            for (int tile = 0; tile < grid.tileCount(); tile++) {
+                if (map.isWater(tile)) {
+                    continue;
+                }
+                int score = overseasScore(tile);
+                if (score != NO_SITE && score >= minScore()) {
+                    if (count == found.length) {
+                        found = Arrays.copyOf(found, count * 2);
+                    }
+                    found[count++] = tile;
+                }
+            }
+            overseasCandidates = Arrays.copyOf(found, count);
+        }
+        return overseasCandidates;
+    }
+
+    private int[] overseasCandidates;
+
+    /**
+     * Может ли игрок возить поселенцев морем: у него есть транспорт ИИ ({@link Forces#transport}) или его город может
+     * такой построить.
+     */
+    public boolean canFerry() {
+        if (canFerry == 0) {
+            canFerry = 2;
+            for (int unit = 0; unit < world.unitSlots() && canFerry == 2; unit++) {
+                if (world.unitExists(unit) && world.unitOwner(unit) == player && Forces.transport(world.unitDef(unit))) {
+                    canFerry = 1;
+                }
+            }
+            for (int type = 0; type < world.unitTypes().size() && canFerry == 2; type++) {
+                if (Forces.transport(world.unitTypes().get(type))) {
+                    for (int city = 0; city < world.cityCount(); city++) {
+                        if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                            canFerry = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return canFerry == 1;
+    }
+
+    /** 0 — не считали, 1 — да, 2 — нет. */
+    private byte canFerry;
 }

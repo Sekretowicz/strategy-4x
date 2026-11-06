@@ -118,6 +118,18 @@ public interface MilitaryTrace {
                 first.abandoned(campaign);
                 second.abandoned(campaign);
             }
+
+            @Override
+            public void colonistsSailed(int player, int ship, int settlers, int site) {
+                first.colonistsSailed(player, ship, settlers, site);
+                second.colonistsSailed(player, ship, settlers, site);
+            }
+
+            @Override
+            public void settlerJoined(int player, int city) {
+                first.settlerJoined(player, city);
+                second.settlerJoined(player, city);
+            }
         };
     }
 
@@ -236,5 +248,17 @@ public interface MilitaryTrace {
 
     /** Замысел брошен: цель пропала или сил не осталось. */
     default void abandoned(Campaign campaign) {
+    }
+
+    /**
+     * Транспорт игрока взял поселенцев к месту под город за морем ({@link Colonists}).
+     *
+     * @param site клетка места
+     */
+    default void colonistsSailed(int player, int ship, int settlers, int site) {
+    }
+
+    /** Поселенцу некуда селиться ни на своём материке, ни за морем: он влился жителем в город ({@link Colonists}). */
+    default void settlerJoined(int player, int city) {
     }
 }
