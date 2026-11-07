@@ -101,7 +101,8 @@ def main():
             s = r["series"][p]
             if p not in defeated and s["cities"][last] == 0:
                 units = s["units"][last]
-                ghosts.append((seed, p, zero_since.get(p, "?"), end, units, s["settlers"][last], settlers_left[p]))
+                where = "; ".join(f"{x['x']},{x['y']} {x['in']} {x['order']}" for x in r.get("settlersLeft", []) if x["player"] == p)
+                ghosts.append((seed, p, zero_since.get(p, "?"), end, units, s["settlers"][last], where or "—"))
             if p not in defeated:
                 gold_all.append((s["gold"][last], seed, p, end, s["gold"]))
             govs = sorted(set(s["government"]))
@@ -156,7 +157,7 @@ def main():
     pr()
     pr("## Державы без городов, но не выбывшие (к концу партии)\n")
     pr(f"всего {len(ghosts)} в {len({x[0] for x in ghosts})} партиях\n")
-    pr("| seed | держава | без городов с хода | конец | юнитов | поселенцев | поселенцев без дела |")
+    pr("| seed | держава | без городов с хода | конец | юнитов | поселенцев | поселенец без дела: клетка, где, приказ |")
     pr("|---|---|---|---|---|---|---|")
     for x in ghosts:
         pr("| " + " | ".join(map(str, x)) + " |")
@@ -186,6 +187,13 @@ def main():
        f"нижняя оценка) — {len(no_battle_wars)} из {len(wars)}\n")
     for x in no_battle_wars[:30]:
         pr(f"- seed {x[0]}: {x[1]}–{x[2]}, ходы {x[3]}–{x[4]}, {x[5]}")
+    pr()
+    long_wars = sorted([w for w in wars if int(w["duration"]) >= 100], key=lambda w: -int(w["duration"]))
+    pr("## Затяжные войны: 100 ходов и дольше\n")
+    pr(f"{len(long_wars)} из {len(wars)}\n")
+    for w in long_wars[:30]:
+        pr(f"- seed {w['seed']}: {w['a']}–{w['b']}, ходы {w['start']}–{w['end']} ({w['duration']}), {w['outcome']}, "
+           f"городов сменило хозяина {w['citiesChangedHands']}")
     pr()
     pr("## Замыслы\n")
     pr(f"события: {dict(campaigns)}; брошенные — на войне {abandoned_reason['atWar']}, без войны {abandoned_reason['peace']}\n")
