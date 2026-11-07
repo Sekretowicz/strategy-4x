@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Сравнение двух серий standard3 «до/после» по сводкам summarize.py и сырым отчётам партий.
 
+С --unpaired серии сравниваются распределениями по всем seed каждой (seed у серий разные: v3 — 101–200, v4 — 1–100),
+иначе — по общим seed.
+
     python3 compare.py --before <sum до> --after <sum после> --before-runs <отчёты до> --after-runs <отчёты после>
 
 Сводки — каталоги, которые пишет summarize.py (games.csv, players.csv, wars.csv, units.csv, deals.csv.gz); отчёты —
@@ -88,11 +91,17 @@ def main():
     ap.add_argument("--after", required=True)
     ap.add_argument("--before-runs", required=True)
     ap.add_argument("--after-runs", required=True)
+    ap.add_argument("--unpaired", action="store_true")
     a = ap.parse_args()
     gb = {int(r["seed"]): r for r in rows(a.before, "games.csv")}
     ga = {int(r["seed"]): r for r in rows(a.after, "games.csv")}
     seeds = sorted(set(gb) & set(ga))
-    print(f"Общих seed: {len(seeds)} ({seeds[0]}–{seeds[-1]})\n" if seeds else "Общих seed нет\n")
+    if a.unpaired:
+        sb, sa = sorted(gb), sorted(ga)
+        print(f"Распределения: до — {len(sb)} seed ({sb[0]}–{sb[-1]}), после — {len(sa)} seed ({sa[0]}–{sa[-1]})\n")
+    else:
+        sb = sa = seeds
+        print(f"Общих seed: {len(seeds)} ({seeds[0]}–{seeds[-1]})\n" if seeds else "Общих seed нет\n")
 
     # --- Итоги партий
     print("## Итоги партий\n")
@@ -103,12 +112,12 @@ def main():
                 "overseasCampaignsWon", "campaignsPlanned", "campaignsWon", "freeLandPctT200", "freeLandPctEnd",
                 "lastCityFounded", "maxTechs", "minTechs", "firstModernOn", "modernPlayers", "spacePartsBuilt",
                 "airBuilt", "airGone", "settlersLeft", "unitsEnd", "cities"]:
-        b = [num(gb[s].get(key)) for s in seeds]
-        f = [num(ga[s].get(key)) for s in seeds]
+        b = [num(gb[s].get(key)) for s in sb]
+        f = [num(ga[s].get(key)) for s in sa]
         print(f"| {key} | {fmt(med(b))} ({fmt(q(b, .25))}–{fmt(q(b, .75))}) | "
               f"{fmt(med(f))} ({fmt(q(f, .25))}–{fmt(q(f, .75))}) |")
     print()
-    for label, g in (("до", gb), ("после", ga)):
+    for label, g, seeds in (("до", gb, sb), ("после", ga, sa)):
         kinds = collections.Counter((g[s].get("winKind") or "нет") for s in seeds)
         winners = collections.Counter(g[s].get("winner") or "-" for s in seeds)
         apollo = sum(1 for s in seeds if g[s].get("apolloOn"))
@@ -121,13 +130,15 @@ def main():
 
     # --- Ряды по ходам из сырых отчётов
     rb, ra = reports(a.before_runs), reports(a.after_runs)
-    common = [s for s in seeds if s in rb and s in ra]
-    keys = ["techs", "era", "cities", "citizens", "gold", "science_rate", "units", "settlers", "army_attack", "naval"]
+    pairs = [(s, s) for s in seeds if s in rb and s in ra]
+    if a.unpaired:
+        pairs = list(zip(sorted(rb), sorted(ra)))
+    keys = ["techs", "era", "cities", "citizens", "gold", "income", "science_rate", "units", "settlers", "army_attack", "naval"]
     vals = {lab: {k: {t: [] for t in TURNS} for k in keys} for lab in ("до", "после")}
     new_tot = {k: [] for k in NEW}
     new_players = {k: [] for k in NEW}
-    for s in common:
-        for lab, f in (("до", rb[s]), ("после", ra[s])):
+    for s_b, s_a in pairs:
+        for lab, f in (("до", rb[s_b]), ("после", ra[s_a])):
             r = load(f)
             st = r["sampleTurns"]
             for p, ser in r["series"].items():
@@ -171,8 +182,8 @@ def main():
     print()
 
     # --- Войны
-    for lab, d in (("до", a.before), ("после", a.after)):
-        ws = [w for w in rows(d, "wars.csv") if int(w["seed"]) in set(seeds)]
+    for lab, d, ss in (("до", a.before, sb), ("после", a.after, sa)):
+        ws = [w for w in rows(d, "wars.csv") if int(w["seed"]) in set(ss)]
         dur = [int(w["duration"]) for w in ws]
         out = collections.Counter(w["outcome"].split(":")[0] for w in ws)
         twenty = sum(1 for x in dur if x == 20)
