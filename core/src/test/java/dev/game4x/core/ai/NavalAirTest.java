@@ -254,22 +254,50 @@ class NavalAirTest {
     }
 
     @Test
-    void productionWantsBombersAlwaysAndFightersOnlyUnderThreat() {
+    void productionWantsBombersAlwaysAndFightersMostlyUnderThreat() {
         World world = world();
         int city = world.cityAt(port);
         assertThat(term(world, city, BOMBER, ProductionPlanner.Term.STRIKE)).isPositive();
-        assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isZero();
+        // Без угрозы с воздуха — нижняя доля: прикрытие нужно и в мире, но немного.
+        long calm = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        assertThat(calm).isPositive();
 
+        // Вражеский бомбардировщик далеко: городу он не грозит.
         world.addUnit(BOMBER, 1, target);
-        long open = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
-        assertThat(open).isZero();
+        assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isEqualTo(calm);
 
-        // Вражеский бомбардировщик у самого города: чужая авиация есть, истребитель нужен; свой её отнимает.
+        // Вражеский бомбардировщик у самого города: истребитель нужнее; свой его нужду отнимает.
         world.addUnit(BOMBER, 1, fixture.at(22, 10));
         long exposed = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
-        assertThat(exposed).isPositive();
+        assertThat(exposed).isGreaterThan(calm);
         world.addUnit(FIGHTER, 0, port);
         assertThat(term(world, city, FIGHTER, ProductionPlanner.Term.COVER)).isLessThan(exposed);
+    }
+
+    @Test
+    void fighterOverACalmCityIsWantedLessWithEachOne() {
+        World world = world();
+        int city = world.cityAt(port);
+        long none = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        world.addUnit(FIGHTER, 0, port);
+        long one = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        world.addUnit(FIGHTER, 0, port);
+        long two = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        assertThat(one).isPositive().isLessThan(none);
+        assertThat(two).isPositive().isLessThan(one);
+    }
+
+    @Test
+    void decksAreWantedAsMuchAsPlanesHaveSomethingToStrike() {
+        // Без врагов бить нечего: нажим удара — нижняя доля, палубы для своих самолётов нужны меньше.
+        World world = world();
+        int city = world.cityAt(port);
+        world.addUnit(BOMBER, 0, port);
+        long idle = term(world, city, CARRIER, ProductionPlanner.Term.CARRIER);
+        world.addUnit(SPEARMAN, 1, fixture.at(22, 10));
+        world.addUnit(DESTROYER, 1, fixture.at(26, 10));
+        long busy = term(world, city, CARRIER, ProductionPlanner.Term.CARRIER);
+        assertThat(idle).isPositive().isLessThan(busy);
     }
 
     @Test
@@ -288,6 +316,20 @@ class NavalAirTest {
         AirWing.rebase(world, 0, false);
         assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
         assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isPositive().isLessThan(empty);
+    }
+
+    @Test
+    void bomberBoardsTheWaitingCarrierEvenWithNothingToStrike() {
+        World world = world();
+        world.setWar(0, 1, false);
+        int city = world.cityAt(port);
+        int carrier = world.addUnit(CARRIER, 0, port);
+        long empty = term(world, city, BOMBER, ProductionPlanner.Term.CARRIER);
+        int bomber = world.addUnit(BOMBER, 0, port);
+        AirWing.rebase(world, 0, false);
+        // Целей нет, а палубы в порту ждут: иначе порт строил бы им крыло без конца.
+        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+        assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isLessThan(empty);
     }
 
     @Test

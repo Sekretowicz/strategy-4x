@@ -91,4 +91,34 @@ class MilitaryPowerTest {
         world.setUnitCarrier(across, galley);
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(2 * one);
     }
+
+    @Test
+    void lockedPeaceIsNoThreat() {
+        fixture.units = SeaCampaignTest.UNITS;
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            fixture.ground[tile] = fixture.grid.x(tile) >= 24 && fixture.grid.x(tile) < 28
+                    ? AiFixture.COAST : AiFixture.GRASSLAND;
+        }
+        World world = fixture.world();
+        int home = fixture.at(20, 20);
+        CityRules.place(world, 0, home, 3, "Home", true);
+        CityRules.place(world, 1, fixture.at(16, 20), 3, "Rival", true);
+        world.addUnit(AiFixture.ARCHER, 1, fixture.at(22, 20));
+        world.addUnit(SeaCampaignTest.FRIGATE, 1, fixture.at(24, 20));
+        MilitaryPower before = new MilitaryPower(world, 25, 300);
+        assertThat(before.threat(0)).isPositive();
+        assertThat(before.resistance(0)).isPositive();
+        assertThat(before.rivalFleet(0, 50)).isPositive();
+        assertThat(before.navalThreat(0)).isPositive();
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isPositive();
+
+        // Мир навсегда: сосед не нападёт и на него не напасть — ни армия, ни флот его не в счёт.
+        dev.game4x.core.diplomacy.DiplomacyRules.lock(world, 0, 1, false);
+        MilitaryPower locked = new MilitaryPower(world, 25, 300);
+        assertThat(locked.threat(0)).isZero();
+        assertThat(locked.resistance(0)).isZero();
+        assertThat(locked.rivalFleet(0, 50)).isZero();
+        assertThat(locked.navalThreat(0)).isZero();
+        assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isZero();
+    }
 }

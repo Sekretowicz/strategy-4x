@@ -254,15 +254,16 @@ public final class MilitaryPower {
      * Атака чужих сухопутных юнитов не дальше {@code radius} клеток от клетки игрока: то, от чего городу
      * защищаться сейчас. С другого материка считаются только те, кого уже везут корабли: войско за проливом
      * без транспорта до города не дойдёт. Враг и варвары считаются целиком, с кем мир — долей
-     * {@code peacePercent}. Сила — {@link CombatRules#attackPower}, в тех же единицах, что
-     * {@link CombatRules#defensePower}.
+     * {@code peacePercent}, с кем мир закреплён ({@link DiplomacyRules#lockedPeace}) — никак: напасть он не может.
+     * Сила — {@link CombatRules#attackPower}, в тех же единицах, что {@link CombatRules#defensePower}.
      */
     public static long attackNear(World world, int player, int tile, int radius, int peacePercent) {
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         long power = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) == player) {
+            if (!world.unitExists(unit) || world.unitOwner(unit) == player
+                    || DiplomacyRules.lockedPeace(world, player, world.unitOwner(unit))) {
                 continue;
             }
             UnitDef def = world.unitDef(unit);
@@ -290,12 +291,12 @@ public final class MilitaryPower {
 
     /**
      * С каким флотом игроку тягаться на море: сильнейший чужой, флот врага — с надбавкой войны. Моря общие:
-     * доли «с другого материка» здесь нет — флот за проливом как раз и доплывёт.
+     * доли «с другого материка» здесь нет — флот за проливом как раз и доплывёт. С кем мир закреплён — не в счёт.
      */
     public long navalThreat(int player) {
         long worst = 0;
         for (int rival = 0; rival < navy.length; rival++) {
-            if (rival != player) {
+            if (rival != player && !DiplomacyRules.lockedPeace(world, player, rival)) {
                 worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100 : navy[rival]);
             }
         }
@@ -305,12 +306,13 @@ public final class MilitaryPower {
     /**
      * Сильнейший чужой флот, с которым игроку мериться, строя корабли: флот врага — целиком, того, с кем мир, —
      * долей {@code peacePercent}. Без надбавки войны: с ней флот врага втрое и «своего хватает» не наступало
-     * никогда («WWII in the Pacific»: у морских держав нажим на море весь бой держался на 75–90 %).
+     * никогда («WWII in the Pacific»: у морских держав нажим на море весь бой держался на 75–90 %). С кем мир
+     * закреплён — не в счёт: его флот не нападёт никогда (союзник по сценарию, вечный мир плейтеста).
      */
     public long rivalFleet(int player, int peacePercent) {
         long worst = 0;
         for (int rival = 0; rival < navy.length; rival++) {
-            if (rival != player) {
+            if (rival != player && !DiplomacyRules.lockedPeace(world, player, rival)) {
                 worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] : navy[rival] * peacePercent / 100);
             }
         }
@@ -332,12 +334,18 @@ public final class MilitaryPower {
         return attack[player] * 3 / 2 + defense[player];
     }
 
-    /** От какой атаки игроку защищаться: наибольшая среди соперников; заморская — долей, врага — с надбавкой. */
+    /**
+     * От какой атаки игроку защищаться: наибольшая среди соперников; заморская — долей, врага — с надбавкой; с кем мир
+     * закреплён — не в счёт.
+     */
     public long threat(int player) {
         return worst(player, attack);
     }
 
-    /** Какую защиту игроку пробивать, вздумай он напасть: наибольшая среди соперников, с теми же поправками. */
+    /**
+     * Какую защиту игроку пробивать, вздумай он напасть: наибольшая среди соперников, с теми же поправками; на того, с
+     * кем мир закреплён, напасть нельзя — не в счёт.
+     */
     public long resistance(int player) {
         return worst(player, defense);
     }
@@ -345,7 +353,7 @@ public final class MilitaryPower {
     private long worst(int player, long[] power) {
         long worst = 0;
         for (int rival = 0; rival < power.length; rival++) {
-            if (rival == player || power[rival] == 0) {
+            if (rival == player || power[rival] == 0 || DiplomacyRules.lockedPeace(world, player, rival)) {
                 continue;
             }
             long weighed = neighbors(player, rival) ? power[rival] : power[rival] * overseasPercent / 100;

@@ -115,9 +115,6 @@ final class AirWing {
     /** Самолёты игрока с ходом перелетают. Зовётся после вылетов, когда ясно, кому нечего делать. */
     static void rebase(World world, int player, boolean threatened) {
         int[] targets = targets(world, player);
-        if (targets.length == 0) {
-            return;
-        }
         GridTopology grid = world.map().grid();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!idleBomber(world, player, unit)) {
@@ -126,8 +123,11 @@ final class AirWing {
             UnitDef def = world.unitDef(unit);
             int here = world.unitTile(unit);
             // Авианосец с местом в том же порту ждёт крыло: без него он не выйдет, а база на суше найдётся и потом.
+            // И без целей: иначе палубы в порту стояли пустыми, а порт без конца строил им крыло (ancient, вечный мир:
+            // тысячи бомбардировщиков на земле у десятка авианосцев).
             int waiting = TransportRules.carrierFor(world, unit, here);
-            if (waiting != World.NONE && TransportRules.board(world, unit, waiting) == TransportRules.Board.OK) {
+            if (waiting != World.NONE && TransportRules.board(world, unit, waiting) == TransportRules.Board.OK
+                    || targets.length == 0) {
                 continue;
             }
             long hereScore = (long) inRange(grid, targets, here, def.range()) * stack(world, player, here);

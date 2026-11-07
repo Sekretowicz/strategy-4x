@@ -347,6 +347,7 @@ public final class ProductionPlanner {
         int bestNaval = 0;
         long freshNaval = 0;
         int bestBomb = 0;
+        long freshBomb = 0;
         int bestFighter = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
@@ -357,7 +358,10 @@ public final class ProductionPlanner {
                 bestNaval = MilitaryPower.naval(def);
                 freshNaval = bestNaval * MilitaryPower.fresh(world, def);
             }
-            bestBomb = AirRules.bomber(def) ? Math.max(bestBomb, MilitaryPower.bomb(def)) : bestBomb;
+            if (AirRules.bomber(def) && MilitaryPower.bomb(def) > bestBomb) {
+                bestBomb = MilitaryPower.bomb(def);
+                freshBomb = bestBomb * MilitaryPower.fresh(world, def);
+            }
             bestFighter = AirRules.fighter(def) ? Math.max(bestFighter, def.attack()) : bestFighter;
         }
 
@@ -393,18 +397,37 @@ public final class ProductionPlanner {
         int seaPressure = seaSum <= 0 ? weights.armyFloorPercent()
                 : (int) ((100 * rivalSquare + weights.armyFloorPercent() * coastSquare + seaSum - 1) / seaSum);
 
-        // Удар с воздуха — тем же нажимом против всего, что есть бомбить. Истребители — по угрозе этому городу, палубы —
-        // по числу самолётов.
+        // Удар с воздуха — нажимом против всего, что есть бомбить: (100·цели + нижняя доля·(свои·цели / (цели + м) + м))
+        // / (цели + свои + м). Здесь м — мирная мерка: свежий лучший бомбардировщик на каждый свой город, тающая
+        // при целях (мерка² / (мерка + цели)). Целей много — как прежде и как у сухопутных нападающих: от полного до
+        // нижней доли, без «нужной численности». Бомбить нечего — нижняя доля, тающая с каждым своим бомбардировщиком,
+        // но не до нуля (округление вверх). С постоянной нижней долей бомбардировщики в вечном мире (ancient,
+        // seed 31–41) копились сотнями; с формой флота (в квадратах, при перевесе — к нулю) в WW2 самолётов строили на
+        // треть меньше. Истребители — по угрозе этому городу, палубы — по числу самолётов и этому же нажиму.
         long airNeed = forces.resistance(owner) + forces.navalThreat(owner);
         long airOwn = forces.strike(owner);
-        int airPressure = airNeed + airOwn <= 0 ? weights.armyFloorPercent()
-                : (int) ((100 * airNeed + weights.armyFloorPercent() * airOwn) / (airNeed + airOwn));
+        long airMark = peaceMark(cities * freshBomb, airNeed);
+        long airSum = airNeed + airOwn + airMark;
+        long airFloor = (airNeed + airMark <= 0 ? 0 : airOwn * airNeed / (airNeed + airMark)) + airMark;
+        int airPressure = airSum <= 0 ? weights.armyFloorPercent()
+                : (int) ((100 * airNeed + weights.armyFloorPercent() * airFloor + airSum - 1) / airSum);
+        // Истребитель — нажимом против угрозы с воздуха этому городу: (100·угроза + нижняя доля·м) /
+        // (угроза + прикрытие + м), м — мирная мерка от прикрытия одного лучшего истребителя. Без угрозы — нижняя
+        // доля, тающая с каждым истребителем над городом: прикрытие нужно и в мире, но немного; под угрозой — как
+        // прежде. Прежде без угрозы нажим был нулём, и в вечном мире держава строила сотни бомбардировщиков и ни одного
+        // истребителя.
         long skyThreat = bestFighter > 0 ? forces.airThreat(owner, tile) : 0;
         long skyCover = MilitaryPower.airCover(world, owner, tile) * weights.coverPercent() / 100;
-        int skyPressure = skyThreat <= 0 ? 0 : (int) (100 * skyThreat / (skyThreat + skyCover));
+        long skyMark = peaceMark((long) bestFighter * weights.coverPercent() / 100, skyThreat);
+        int skyPressure = skyThreat + skyMark <= 0 ? 0
+                : (int) ((100 * skyThreat + weights.armyFloorPercent() * skyMark) / (skyThreat + skyMark + skyCover));
         int planes = forces.planes(owner);
         int decks = forces.decks(owner);
-        int deckPressure = planes + decks <= 0 ? 0 : (100 * planes + weights.armyFloorPercent() * decks) / (planes + decks);
+        // Палубы нужны самолётам, которым есть куда лететь: нехватка палуб — на нажим удара. Прежде палубы шли по одному
+        // числу самолётов, и без целей круг замыкался: самолёты просят авианосец, пустые палубы — крыло (ancient:
+        // две трети выборов бомбардировщика и все авианосцы в вечном мире).
+        int deckPressure = planes + decks <= 0 ? 0
+                : (100 * planes + weights.armyFloorPercent() * decks) / (planes + decks) * airPressure / 100;
         // Пустые палубы своих авианосцев в этом порту: самолёт отсюда сядет на них сразу, а без него авианосец не выйдет.
         int emptyDecks = 0;
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
@@ -604,6 +627,14 @@ public final class ProductionPlanner {
             return fallback == World.NONE ? Choice.NOTHING : new Choice(fallback, World.NONE);
         }
         return bestIsBuilding ? new Choice(World.NONE, best) : new Choice(best, World.NONE);
+    }
+
+    /**
+     * Мирная мерка: {@code мерка² / (мерка + нужда)} — без нужды вся мерка, при нужде много больше мерки — к нулю.
+     * Так нижняя доля нажима тает с числом своих юнитов только в мире, а на войне нажим тот же, что без мерки.
+     */
+    static long peaceMark(long mark, long need) {
+        return mark + need <= 0 ? 0 : mark * mark / (mark + need);
     }
 
     /** Сколько процентов нужного не хватает. */
