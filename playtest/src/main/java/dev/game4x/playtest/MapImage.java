@@ -28,6 +28,11 @@ final class MapImage {
     }
 
     static void write(World world, Path file) throws IOException {
+        ImageIO.write(image(world), "png", file.toFile());
+    }
+
+    /** Картинка карты: для файла и для мини-карты окна запуска. */
+    static BufferedImage image(World world) {
         GridTopology grid = world.map().grid();
         int width = 0;
         int height = 0;
@@ -51,13 +56,21 @@ final class MapImage {
         for (int camp = 0; camp < world.campCount(); camp++) {
             fill(image, grid.x(world.campTile(camp)), grid.y(world.campTile(camp)), CAMP, 1);
         }
+        if (world.cityCount() == 0) {
+            // Мир до первого хода (мини-карта окна запуска): вместо городов — стартовые клетки игроков.
+            for (int player = 0; player < Math.min(world.playerCount(), world.map().startCount()); player++) {
+                int tile = world.map().startTile(player);
+                fill(image, grid.x(tile), grid.y(tile), CITY, 0);
+                fill(image, grid.x(tile), grid.y(tile), PLAYERS[player % PLAYERS.length], 2);
+            }
+        }
         for (int city = 0; city < world.cityCount(); city++) {
             int tile = world.cityTile(city);
             int owner = world.cityOwner(city);
             fill(image, grid.x(tile), grid.y(tile), CITY, 0);
             fill(image, grid.x(tile), grid.y(tile), PLAYERS[owner % PLAYERS.length], 2);
         }
-        ImageIO.write(image, "png", file.toFile());
+        return image;
     }
 
     private static int mix(int color, int base) {

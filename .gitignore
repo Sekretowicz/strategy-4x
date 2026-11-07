@@ -1,6 +1,8 @@
 # Build
 target/
 out/
+# EXE окна плейтестов (playtest/package-launcher.cmd)
+/dist/
 
 # IDE
 .idea/

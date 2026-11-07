@@ -165,6 +165,16 @@ public final class BiqRules {
         return Civ3Scenario.optimalCities(biq, width, height);
     }
 
+    /** Размеры мира файла (WSIZ): Tiny … Huge в стандартных правилах. */
+    public List<Civ3Scenario.WorldSize> worldSizes() {
+        return Civ3Scenario.worldSizes(biq);
+    }
+
+    /** Стартовые юниты файла (RULE): общие для всех и разведчик экспансионистов. */
+    public Civ3Scenario.StartUnits startUnits() {
+        return Civ3Scenario.startUnits(biq);
+    }
+
     /** Цивилизации, которые достаются игрокам (без варваров). */
     public List<CivDef> playableCivs() {
         return civs.subList(1, civs.size());

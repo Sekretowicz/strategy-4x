@@ -79,6 +79,8 @@ public final class PlaytestRun {
     private SeededRandom random;
     /** Что загрузка сохранения не нашла в файле или в коде ({@link #resume}); у новой партии пусто. */
     private WorldSave.Loaded loaded = new WorldSave.Loaded(List.of(), List.of());
+    /** Наблюдатель партии ИИ ({@link #play(PlaytestSpec, long, BiqRules, Watch)}). */
+    private Watch watch = run -> true;
 
     private PlaytestRun(PlaytestSpec spec, long seed, BiqRules biq) {
         this.spec = spec;
@@ -88,10 +90,69 @@ public final class PlaytestRun {
 
     /** Играет партию спеки с этим seed. */
     public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq) {
+        return play(spec, seed, biq, run -> true);
+    }
+
+    /**
+     * Играет партию спеки с этим seed, показывая каждый ход наблюдателю: прогресс в окне запуска, сохранения и
+     * картинки по ходу партии ({@link #snapshots}), остановка.
+     */
+    public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq, Watch watch) {
         PlaytestRun run = new PlaytestRun(spec, seed, biq);
         run.setUp(World.NONE);
+        run.watch = watch;
         run.play(false);
         return run;
+    }
+
+    /**
+     * Мир партии до первого хода — тот же, что у {@link #play} с этим seed: для мини-карты окна запуска. Имена спеки
+     * проверяются так же, как у партии.
+     */
+    public static World preview(PlaytestSpec spec, long seed, BiqRules biq) {
+        PlaytestRun run = new PlaytestRun(spec, seed, biq);
+        run.setUp(World.NONE);
+        return run.world;
+    }
+
+    /**
+     * Наблюдатель партии ИИ: зовётся в начале каждого хода, после {@link #turnStarting()} — в этот момент партию
+     * можно сохранить так же, как прототип ({@link #save}). Не меняет мир.
+     */
+    @FunctionalInterface
+    public interface Watch {
+        /** @return играть дальше; {@code false} — остановить партию (конец — {@code stopped}) */
+        boolean turn(PlaytestRun run);
+
+        /** Сначала этот наблюдатель, потом {@code next}; партия идёт дальше, только если оба согласны. */
+        default Watch then(Watch next) {
+            return run -> turn(run) & next.turn(run);
+        }
+    }
+
+    /**
+     * Наблюдатель, который по ходу партии пишет в {@code dir} сохранения ({@code <base>-t<ход>.save}, каждые
+     * {@code saveEvery} ходов спеки) и картинки карты ({@code <base>-t<ход>.png}, каждые {@code mapEvery}). Ход в
+     * имени — сколько ходов сыграно.
+     */
+    public static Watch snapshots(Path dir, String base) {
+        return run -> {
+            int played = run.played;
+            Integer saves = run.spec.saveEvery();
+            Integer maps = run.spec.mapEvery();
+            try {
+                if (played > 0 && saves != null && played % saves == 0) {
+                    run.save(dir.resolve(base + "-t" + played + ".save"));
+                }
+                if (played > 0 && maps != null && played % maps == 0) {
+                    Files.createDirectories(dir);
+                    MapImage.write(run.world, dir.resolve(base + "-t" + played + ".png"));
+                }
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException("Cannot write a snapshot of " + base, e);
+            }
+            return true;
+        };
     }
 
     /**
@@ -343,9 +404,13 @@ public final class PlaytestRun {
         for (String name : spec.civs()) {
             civs.add(biq.civ(name));
         }
-        int[] startTypes = new int[spec.startUnits().size()];
-        for (int i = 0; i < startTypes.length; i++) {
-            startTypes[i] = biq.unitIndex(spec.startUnits().get(i));
+        int[][] startTypes = new int[civs.size()][];
+        for (int player = 0; player < civs.size(); player++) {
+            List<String> names = startUnits(spec, biq, civs.get(player));
+            startTypes[player] = new int[names.size()];
+            for (int i = 0; i < names.size(); i++) {
+                startTypes[player][i] = biq.unitIndex(names.get(i));
+            }
         }
         for (PlaytestSpec.Criterion criterion : spec.criteria()) {
             boolean global = criterion.metric().startsWith("world.");
@@ -364,6 +429,7 @@ public final class PlaytestRun {
 
         random = new SeededRandom(seed);
         recorder = new Recorder(world);
+        recorder.checkOracle = spec.log().oracle();
         if (human != World.NONE) {
             recorder.human = human;
             header.put("human", recorder.label(human));
@@ -386,6 +452,10 @@ public final class PlaytestRun {
                 turnStarting();
             }
             started = false;
+            if (!watch.turn(this)) {
+                end = "stopped";
+                break;
+            }
             try {
                 autoplay.playTurn();
             } catch (RuntimeException e) {
@@ -435,7 +505,7 @@ public final class PlaytestRun {
         leftovers();
         science();
         result.set("choices", JSON.valueToTree(recorder.choices()));
-        result.set("events", JSON.valueToTree(recorder.events));
+        result.set("events", JSON.valueToTree(logged(recorder.events, "type", spec.log().events())));
         criteria(recorder);
         result.put("passed", passed);
         return result;
@@ -453,12 +523,86 @@ public final class PlaytestRun {
         String summary = Summary.of(result());
         Files.writeString(dir.resolve(base + ".txt"), summary, StandardCharsets.UTF_8);
         StringBuilder lines = new StringBuilder();
-        for (java.util.Map<String, Object> decision : decisions()) {
+        for (java.util.Map<String, Object> decision : logged(decisions(), "kind", spec.log().decisions())) {
             lines.append(JSON.writeValueAsString(decision)).append('\n');
         }
         Files.writeString(dir.resolve(base + ".decisions.jsonl"), lines, StandardCharsets.UTF_8);
         MapImage.write(world, dir.resolve(base + ".png"));
         return summary;
+    }
+
+    /** Метрика попадает в ряды: её назвал фильтр, её читает выжимка или критерий. */
+    private boolean logged(Metric metric) {
+        List<String> metrics = spec.log().metrics();
+        if (metrics == null || metrics.contains(metric.key()) || Metric.REQUIRED.contains(metric)) {
+            return true;
+        }
+        for (PlaytestSpec.Criterion criterion : spec.criteria()) {
+            if (criterion.metric().equals(metric.key())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Записи журнала, которые пропускает фильтр спеки: вид ({@code field} — {@code type} или {@code kind}) из
+     * {@code kinds}, ход в окне, игрок из названных (запись без игрока проходит).
+     */
+    private List<java.util.Map<String, Object>> logged(List<java.util.Map<String, Object>> entries, String field,
+                                                       List<String> kinds) {
+        PlaytestSpec.LogSpec log = spec.log();
+        if (kinds == null && log.players() == null && log.from() == null && log.to() == null) {
+            return entries;
+        }
+        List<String> players = log.players() == null ? null : playerLabels(log.players());
+        List<java.util.Map<String, Object>> kept = new ArrayList<>();
+        for (java.util.Map<String, Object> entry : entries) {
+            if (kinds != null && !kinds.contains(String.valueOf(entry.get(field)))) {
+                continue;
+            }
+            if (entry.get("turn") instanceof Integer turn && !log.turn(turn)) {
+                continue;
+            }
+            if (players != null && !concerns(entry, players)) {
+                continue;
+            }
+            kept.add(entry);
+        }
+        return kept;
+    }
+
+    /** Запись касается одного из игроков: он в {@code player}, {@code with} или {@code against}, или игрока нет. */
+    private static boolean concerns(java.util.Map<String, Object> entry, List<String> players) {
+        boolean anyone = false;
+        for (String field : List.of("player", "with", "against")) {
+            Object value = entry.get(field);
+            if (value != null) {
+                anyone = true;
+                if (players.contains(String.valueOf(value))) {
+                    return true;
+                }
+            }
+        }
+        return !anyone;
+    }
+
+    /** Метки игроков в отчёте ({@code Recorder.label}) по именам цивилизаций из файла; «barbarians» — варвары. */
+    private List<String> playerLabels(List<String> names) {
+        List<String> labels = new ArrayList<>();
+        for (String name : names) {
+            if (name.equalsIgnoreCase("barbarians")) {
+                labels.add("barbarians");
+                continue;
+            }
+            CivDef civ = biq.civ(name);
+            for (int player = 0; player < world.playerCount(); player++) {
+                if (world.playerCiv(player) == civ) {
+                    labels.add(recorder.label(player));
+                }
+            }
+        }
+        return labels;
     }
 
     /** Правила файла с подменами, которые назвала спека; подмены записаны в отчёте. */
@@ -507,7 +651,23 @@ public final class PlaytestRun {
         return rules;
     }
 
-    private World world(List<CivDef> civs, int[] startTypes, GameRules rules) {
+    /**
+     * Стартовые юниты игрока этой цивилизации: названные спекой — всем одинаково, а без них — как в оригинале: «Start
+     * Unit 1» и «Start Unit 2» правил файла, экспансионистам ещё «Scout». Добавок за уровень сложности (у Civ3 — ИИ
+     * на высоких уровнях) нет: уровня сложности у плейтеста нет.
+     */
+    static List<String> startUnits(PlaytestSpec spec, BiqRules biq, CivDef civ) {
+        if (spec.startUnits() != null) {
+            return spec.startUnits();
+        }
+        List<String> units = new ArrayList<>(biq.startUnits().units());
+        if (biq.startUnits().scout() != null && civ.traits().contains(CivDef.EXPANSIONIST)) {
+            units.add(biq.startUnits().scout());
+        }
+        return units;
+    }
+
+    private World world(List<CivDef> civs, int[][] startTypes, GameRules rules) {
         PlaytestSpec.MapSpec map = spec.map();
         MapGenParams params = MapGenParams.builder(seed).continents(map.continents()).landPercent(map.land())
                 .islandsPercent(map.islands()).waterBodiesPercent(map.waters()).hillsPercent(map.hills())
@@ -521,7 +681,7 @@ public final class PlaytestRun {
         }
         World world = new World(generated, rules, biq.units(), biq.techs(), civs, biq.buildings());
         for (int player = 0; player < civs.size(); player++) {
-            for (int type : startTypes) {
+            for (int type : startTypes[player]) {
                 world.addUnit(type, player, generated.startTile(player));
             }
             for (int other = player + 1; spec.peace() && other < civs.size(); other++) {
@@ -566,10 +726,18 @@ public final class PlaytestRun {
             node.put("startX", grid.x(start));
             node.put("startY", grid.y(start));
         }
+        // Стартовые юниты: общие из спеки или «как в файле» — тогда по цивилизации (разведчик экспансионистов).
         ArrayNode start = header.putArray("startUnits");
-        for (String name : spec.startUnits()) {
-            start.add(unit(biq.unit(name)));
+        java.util.TreeSet<String> listed = new java.util.TreeSet<>();
+        for (CivDef civ : civs) {
+            for (String name : startUnits(spec, biq, civ)) {
+                if (listed.add(name)) {
+                    start.add(unit(biq.unit(name)));
+                }
+            }
         }
+        header.put("startUnitsFrom", spec.startUnits() == null
+                ? "file (Start Unit 1, Start Unit 2; Scout for expansionists)" : "spec");
         ObjectNode barbarians = header.putObject("barbarians");
         barbarians.put("active", rules.barbarians().basicUnit() != null);
         barbarians.put("basicUnit", rules.barbarians().basicUnit());
@@ -617,6 +785,9 @@ public final class PlaytestRun {
         for (int player = 0; player < recorder.players; player++) {
             ObjectNode node = series.putObject(recorder.label(player));
             for (Metric metric : Metric.values()) {
+                if (!logged(metric)) {
+                    continue;
+                }
                 ArrayNode values = node.putArray(metric.key());
                 for (int sample = 0; sample < count; sample++) {
                     values.add(recorder.samples.get(sample)[player][metric.ordinal()]);
@@ -731,15 +902,17 @@ public final class PlaytestRun {
             node.put("producing", world.cityConstruction(city) != World.NONE
                     ? world.buildings().get(world.cityConstruction(city)).id()
                     : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-");
-            // Ряды города в моменты sampleTurns; null — города ещё не было.
+            // Ряды города в моменты sampleTurns; null — города ещё не было. Фильтр спеки может их выключить.
             String[] names = {"population", "foodSurplus", "shields", "commerce", "producing"};
             List<Object[]> samples = recorder.citySamples.getOrDefault(world.cityTile(city), List.of());
-            ObjectNode series = node.putObject("series");
-            for (int value = 0; value < names.length; value++) {
-                ArrayNode values = series.putArray(names[value]);
-                for (int sample = 0; sample < recorder.sampleTurns.size(); sample++) {
-                    Object[] at = sample < samples.size() ? samples.get(sample) : null;
-                    values.addPOJO(at == null ? null : at[value]);
+            if (spec.log().cities()) {
+                ObjectNode series = node.putObject("series");
+                for (int value = 0; value < names.length; value++) {
+                    ArrayNode values = series.putArray(names[value]);
+                    for (int sample = 0; sample < recorder.sampleTurns.size(); sample++) {
+                        Object[] at = sample < samples.size() ? samples.get(sample) : null;
+                        values.addPOJO(at == null ? null : at[value]);
+                    }
                 }
             }
             ArrayNode buildings = node.putArray("buildings");

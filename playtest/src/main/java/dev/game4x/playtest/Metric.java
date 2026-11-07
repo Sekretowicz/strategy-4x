@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -147,6 +148,43 @@ public enum Metric {
 
     /** Первая накопительная метрика: всё до неё читается из мира в момент замера. */
     static final Metric FIRST_COUNTER = UNITS_BUILT;
+
+    /**
+     * Группы метрик для выбора, что писать в отчёт (окно запуска, {@code PlaytestSpec.LogSpec.metrics}): каждая
+     * метрика — ровно в одной группе (тест {@code MetricGroupsTest}).
+     */
+    static final java.util.Map<String, List<Metric>> GROUPS = groups();
+
+    /**
+     * Метрики, которые остаются в рядах при любом фильтре: их читают выжимка ({@code Summary}) и сравнения
+     * ({@code Compare}).
+     */
+    static final java.util.Set<Metric> REQUIRED = java.util.Collections.unmodifiableSet(java.util.EnumSet.of(
+            CITIES, CITIZENS, WORKERS, RAW_PERCENT, UNITS, LUXURIES, STRATEGIC, TECHS, GOLD, UNITS_BUILT, UNITS_GONE,
+            BARBARIAN_BATTLES, BARBARIAN_BATTLES_WON, PLAYER_BATTLES, PLAYER_BATTLES_WON, CITIES_TAKEN, CITIES_LOST,
+            TRADES, TECHS_GOT, TECHS_GIVEN));
+
+    private static java.util.Map<String, List<Metric>> groups() {
+        java.util.Map<String, List<Metric>> groups = new java.util.LinkedHashMap<>();
+        groups.put("Cities", List.of(CITIES, CITIZENS, TERRITORY, DISORDER, BUILDINGS, CULTURE, STARVING,
+                ENTERTAINERS, COLONIES, FLIP_RISK, CITIES_FOUNDED, CITIES_TAKEN, CITIES_LOST, BUILDINGS_BUILT,
+                PRODUCTION_SWITCHES));
+        groups.put("Economy", List.of(FOOD_SURPLUS, SHIELDS, COMMERCE, SCIENCE, TAXES, GOLD, INCOME, GOVERNMENT,
+                SCIENCE_RATE, TECHS, ERA, SCORE, LUXURIES, STRATEGIC));
+        groups.put("Workers", List.of(WORKED_TILES, RAW_TILES, RAW_PERCENT, WORKERS_WANTED, WORKERS_IDLE,
+                WORKERS_IN_CITY, DANGER_TILES, FIELD_REPLACED));
+        groups.put("Citizen oracle", List.of(ORACLE_CHECKS, ORACLE_WORSE, ORACLE_LOSS, ORACLE_MISSED_GROWTH));
+        groups.put("Army", List.of(UNITS, SETTLERS, WORKERS, OFFENSE, DEFENSE, ARTILLERY, NAVAL, OTHER_UNITS,
+                UNITS_BUILT, UNITS_GONE, UNITS_CAPTURED, SETTLERS_LOST, SETTLERS_JOINED, COLONISTS_SAILED));
+        groups.put("War", List.of(WARS, ON_CAMPAIGN, ON_HUNT, ARMY_ATTACK, ARMY_DEFENSE, THREAT, RESISTANCE,
+                BARBARIAN_BATTLES, BARBARIAN_BATTLES_WON, PLAYER_BATTLES, PLAYER_BATTLES_WON, CAMPAIGNS, HUNTS,
+                HUNTS_DROPPED, CAMPS_CLEARED));
+        groups.put("Air, sea, bombard", List.of(SORTIES, SORTIES_HIT, PLANES_SHOT_DOWN, AIR_KILLS, VOLLEYS,
+                VOLLEY_KILLS, CONVOYS, LANDINGS, SHIP_ATTACKS));
+        groups.put("Diplomacy", List.of(DEALS, RESOURCE_DEALS, TRADES, TECHS_GOT, TECHS_GIVEN, DEALS_BROKEN,
+                DEALS_ENDED));
+        return java.util.Collections.unmodifiableMap(groups);
+    }
 
     public String key() {
         return name().toLowerCase(Locale.ROOT);

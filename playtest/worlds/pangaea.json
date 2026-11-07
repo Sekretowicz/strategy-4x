@@ -1,0 +1,2 @@
+// Один большой материк, мало островов. Наши числа генератора, не Civ3: накладываются на текущие поля окна.
+{"description": "One big continent, few islands", "map": {"continents": 1, "land": 40, "islands": 30}}

@@ -55,6 +55,16 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     static final int[] CLAIM_MARKS = {25, 50, 75, 90, 95, 100};
     /** Сколько лучших вариантов производства остаётся в записи о решении. */
     private static final int ALTERNATIVES = 3;
+    /** Все типы событий журнала (поле {@code type}); каждый, что пишет {@link #event}, здесь — тест это сверяет. */
+    static final List<String> EVENT_TYPES = List.of("city_founded", "city_taken", "city_destroyed", "defeated",
+            "unit_captured", "tech", "era", "war", "peace", "deal", "deal_broken", "campaign_planned",
+            "campaign_launched", "campaign_won", "campaign_abandoned", "convoy_departed", "colonists_sailed",
+            "hunt_planned", "camp_cleared", "hunt_dropped", "proposal", "offer", "note");
+    /** Все виды записей журнала решений (поле {@code kind}). */
+    static final List<String> DECISION_KINDS = List.of("built", "gone", "production", "work");
+
+    /** Сверять ли расстановку жителей точным перебором: это дорого, а на ход партии не влияет. Из спеки. */
+    transient boolean checkOracle = true;
 
     final transient World world;
     final int players;
@@ -398,6 +408,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
      * не тронул. Сверяет её с точным перебором ({@link CitizenOracle}).
      */
     void playerMoved(int player) {
+        if (!checkOracle) {
+            return;
+        }
         for (int city = 0; city < world.cityCount(); city++) {
             if (world.cityOwner(city) != player || MoodRules.disorder(world, city)) {
                 continue;

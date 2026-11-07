@@ -1,0 +1,2 @@
+// Несколько материков, острова как обычно.
+{"description": "Three continents, normal islands", "map": {"continents": 3, "land": 35, "islands": 100}}

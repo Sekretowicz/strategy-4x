@@ -889,6 +889,61 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * число своей записи, любая другая — оценку {@link #estimateOptimalCities}. Нулевой размер — «обычный» мир,
      * как цена технологий (ноль — в файле размеров нет).
      */
+    /**
+     * Размер мира из файла (запись WSIZ): название, ширина и высота в координатах карты, сколько держав по
+     * умолчанию, расстояние между их стартами, оптимальное число городов (OCN) и множитель цены технологий.
+     */
+    public record WorldSize(String name, int width, int height, int civs, int civDistance, int optimalCities,
+                            int techRate) {
+    }
+
+    /**
+     * Размеры мира файла по порядку записей WSIZ (в стандартных правилах — Tiny, Small, Standard, Large, Huge).
+     * Запись: OCN, цена технологий, 24 байта запаса, название (32), высота, расстояние между державами, число
+     * держав, ширина.
+     */
+    public static List<WorldSize> worldSizes(BiqFile biq) {
+        List<WorldSize> sizes = new ArrayList<>();
+        for (BiqFile.Record size : biq.section("WSIZ")) {
+            sizes.add(new WorldSize(size.string(32, 32).trim(), size.int32(76), size.int32(64), size.int32(72),
+                    size.int32(68), size.int32(0), size.int32(4)));
+        }
+        return sizes;
+    }
+
+    /**
+     * Стартовые юниты правил (секция RULE): «Start Unit 1» и «Start Unit 2» — у каждой державы, «Scout» — ещё и у
+     * экспансионистов ({@link CivDef#EXPANSIONIST}). Пустое поле (-1) пропускается.
+     *
+     * @param units id типов, которые получает каждая держава, по порядку полей
+     * @param scout id разведчика экспансионистов; {@code null} — поля нет
+     */
+    public record StartUnits(List<String> units, String scout) {
+        public StartUnits {
+            units = List.copyOf(units);
+        }
+    }
+
+    /** Стартовые юниты из RULE: после списка частей корабля — разведчик (+108), «Start Unit 1/2» (+120, +124). */
+    public static StartUnits startUnits(BiqFile biq) {
+        List<BiqFile.Record> rules = biq.section("RULE");
+        if (rules.isEmpty()) {
+            return new StartUnits(List.of(), null);
+        }
+        BiqFile.Record rule = rules.get(0);
+        int numbers = 100 + 4 * rule.int32(96);
+        String[] ids = ids(biq.section("PRTO"), 4, 32, "unit_");
+        List<String> units = new ArrayList<>();
+        for (int field : new int[] {numbers + 120, numbers + 124}) {
+            int type = rule.int32(field);
+            if (type >= 0 && type < ids.length) {
+                units.add(ids[type]);
+            }
+        }
+        int scout = rule.int32(numbers + 108);
+        return new StartUnits(units, scout >= 0 && scout < ids.length ? ids[scout] : null);
+    }
+
     public static int optimalCities(BiqFile biq, int width, int height) {
         List<BiqFile.Record> sizes = biq.section("WSIZ");
         if (width <= 0 || height <= 0) {

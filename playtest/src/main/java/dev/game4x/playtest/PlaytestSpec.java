@@ -3,10 +3,12 @@ package dev.game4x.playtest;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -17,7 +19,8 @@ import java.util.List;
  * @param seeds      по партии на каждое число: оно задаёт и карту, и кубики
  * @param size       сторона карты в координатах сетки (ромбы, заворот по X)
  * @param civs       цивилизации игроков по порядку
- * @param startUnits типы юнитов, которые каждый игрок получает на стартовой клетке
+ * @param startUnits типы юнитов, которые каждый игрок получает на стартовой клетке; {@code null} — как в файле
+ *                   ({@link PlaytestRun#startUnits}: «Start Unit 1/2» правил, экспансионистам ещё «Scout»)
  * @param turns      предел ходов
  * @param every      раз во сколько ходов снимать метрики
  * @param barbarians агрессивность варваров (0 — нет, 50, 100, 150, 200 — уровни Civ3); {@code null} — как в файле
@@ -35,11 +38,67 @@ import java.util.List;
  * @param wins       какими победами из файла партия может кончиться — имена {@code VictoryParams.Mode} строчными
  *                   ({@code conquest}, {@code domination}); прочие режимы и предел ходов файла выключены, конец по
  *                   времени — {@code turns}; {@code null} — все условия файла. Только при {@code victory}
+ * @param log        что попадает в отчёт ({@link LogSpec}); {@code null} — всё
+ * @param saveEvery  сохранять партию каждые столько ходов ({@code <имя>-t<ход>.save}); {@code null} — нет
+ * @param mapEvery   картинка карты каждые столько ходов ({@code <имя>-t<ход>.png}); {@code null} — только в конце
  */
 public record PlaytestSpec(String name, long[] seeds, int size, List<String> civs, List<String> startUnits,
                            int turns, int every, Integer barbarians, boolean peace, Boolean victory,
                            Integer untilSettled, Integer untilClaimed, Boolean untilFull, MapSpec map,
-                           List<Criterion> criteria, List<String> wins) {
+                           List<Criterion> criteria, List<String> wins, LogSpec log, Integer saveEvery,
+                           Integer mapEvery) {
+
+    /**
+     * Что из записанного попадает в отчёт. Запись идёт полностью (сохранение и вердикты от фильтра не зависят),
+     * фильтр — на выходе; только {@code oracle} выключает сам счёт, он дорогой.
+     *
+     * @param metrics   метрики игрока в рядах {@code series}; {@code null} — все. Метрики выжимки
+     *                  ({@link Metric#REQUIRED}) и критериев остаются всегда
+     * @param events    типы событий журнала ({@link Recorder#EVENT_TYPES}); {@code null} — все
+     * @param decisions виды записей журнала решений ({@link Recorder#DECISION_KINDS}); {@code null} — все
+     * @param players   цивилизации, чьи события и решения пишутся; {@code null} — все. События без игрока
+     *                  остаются; на ряды метрик не действует
+     * @param from      первый ход событий и решений; {@code null} — с начала
+     * @param to        последний ход событий и решений; {@code null} — до конца
+     * @param cities    ряды каждого города ({@code cities[].series}); {@code null} — да
+     * @param oracle    сверка жителей с точным перебором ({@code oracle_*}); {@code null} — да
+     */
+    public record LogSpec(List<String> metrics, List<String> events, List<String> decisions, List<String> players,
+                          Integer from, Integer to, Boolean cities, Boolean oracle) {
+
+        static final LogSpec ALL = new LogSpec(null, null, null, null, null, null, null, null);
+
+        public LogSpec {
+            metrics = metrics == null ? null : List.copyOf(metrics);
+            events = events == null ? null : List.copyOf(events);
+            decisions = decisions == null ? null : List.copyOf(decisions);
+            players = players == null ? null : List.copyOf(players);
+            cities = cities == null || cities;
+            oracle = oracle == null || oracle;
+            for (String metric : metrics == null ? List.<String>of() : metrics) {
+                if (Metric.of(metric) == null) {
+                    throw new IllegalArgumentException("Unknown metric " + metric + " in log");
+                }
+            }
+            for (String type : events == null ? List.<String>of() : events) {
+                if (!Recorder.EVENT_TYPES.contains(type)) {
+                    throw new IllegalArgumentException("Unknown event " + type + " in log; known: "
+                            + Recorder.EVENT_TYPES);
+                }
+            }
+            for (String kind : decisions == null ? List.<String>of() : decisions) {
+                if (!Recorder.DECISION_KINDS.contains(kind)) {
+                    throw new IllegalArgumentException("Unknown decision " + kind + " in log; known: "
+                            + Recorder.DECISION_KINDS);
+                }
+            }
+        }
+
+        /** Ход {@code turn} в окне {@code from..to}. */
+        boolean turn(int turn) {
+            return (from == null || turn >= from) && (to == null || turn <= to);
+        }
+    }
 
     /** Параметры генератора карты; ноль или пропуск — умолчание. */
     public record MapSpec(Integer continents, Integer land, Integer islands, Integer waters, Integer hills,
@@ -81,6 +140,9 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         }
     }
 
+    /** Подмены и запись спеки — через дерево JSON: поля спеки перечислены в одном месте — в самом record. */
+    private static final ObjectMapper TREE = JsonMapper.builder().enable(JsonReadFeature.ALLOW_JAVA_COMMENTS).build();
+
     public PlaytestSpec {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Spec without a name");
@@ -91,7 +153,7 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         seeds = seeds == null || seeds.length == 0 ? new long[] {1} : seeds.clone();
         size = size == 0 ? 80 : size;
         civs = List.copyOf(civs);
-        startUnits = startUnits == null ? List.of("settler", "worker") : List.copyOf(startUnits);
+        startUnits = startUnits == null ? null : List.copyOf(startUnits);
         turns = turns == 0 ? 200 : turns;
         every = every == 0 ? 10 : every;
         victory = victory == null || victory;
@@ -99,6 +161,10 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         map = map == null ? MapSpec.DEFAULT : map;
         criteria = criteria == null ? List.of() : List.copyOf(criteria);
         wins = wins == null ? null : List.copyOf(wins);
+        log = log == null ? LogSpec.ALL : log;
+        if (saveEvery != null && saveEvery <= 0 || mapEvery != null && mapEvery <= 0) {
+            throw new IllegalArgumentException("saveEvery and mapEvery are positive or absent");
+        }
     }
 
     /** Читает спеку; в файле допустимы комментарии, неизвестное поле — ошибка. */
@@ -111,59 +177,98 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         }
     }
 
-    /** Та же спека с одним параметром, заданным из командной строки. */
+    /**
+     * Та же спека с одним параметром, заданным из командной строки: ключ — из {@link #OVERRIDES}, значение —
+     * строкой ({@code seeds} — {@code 1,4,9} и диапазоны {@code 1-5}; {@code settled}, {@code claimed},
+     * {@code saves}, {@code maps} — число или {@code off}; флаги — {@code on}/{@code off}).
+     */
     public PlaytestSpec with(String key, String value) {
-        return switch (key) {
+        ObjectNode tree = TREE.valueToTree(this);
+        switch (key) {
             case "seeds" -> {
-                String[] parts = value.split(",");
-                long[] list = new long[parts.length];
-                for (int i = 0; i < parts.length; i++) {
-                    list[i] = Long.parseLong(parts[i].trim());
+                ArrayNode list = tree.putArray("seeds");
+                for (long seed : seeds(value)) {
+                    list.add(seed);
                 }
-                yield new PlaytestSpec(name, list, size, civs, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, untilFull, map, criteria, wins);
             }
-            case "size" -> new PlaytestSpec(name, seeds, Integer.parseInt(value), civs, startUnits, turns, every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "civs" -> {
-                List<String> list = new ArrayList<>();
+            case "civs", "wins" -> {
+                if (key.equals("wins") && value.equals("all")) {
+                    tree.putNull("wins");
+                    break;
+                }
+                ArrayNode list = tree.putArray(key);
                 for (String part : value.split(",")) {
                     list.add(part.trim());
                 }
-                yield new PlaytestSpec(name, seeds, size, list, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, untilFull, map, criteria, wins);
             }
-            case "turns" -> new PlaytestSpec(name, seeds, size, civs, startUnits, Integer.parseInt(value), every,
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "every" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, Integer.parseInt(value),
-                    barbarians, peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "barbarians" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every,
-                    Integer.valueOf(value), peace, victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "peace" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians,
-                    on(value), victory, untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "victory" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    on(value), untilSettled, untilClaimed, untilFull, map, criteria, wins);
-            case "settled" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, value.equals("off") ? null : Integer.valueOf(value), untilClaimed, untilFull, map, criteria, wins);
-            case "claimed" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, untilSettled, value.equals("off") ? null : Integer.valueOf(value), untilFull, map, criteria, wins);
-            case "full" -> new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace,
-                    victory, untilSettled, untilClaimed, on(value), map, criteria, wins);
-            case "wins" -> {
-                List<String> list = new ArrayList<>();
-                for (String part : value.split(",")) {
-                    list.add(part.trim());
+            case "size", "turns", "every" -> tree.put(key, Integer.parseInt(value.trim()));
+            case "barbarians" -> tree.put(key, Integer.valueOf(value.trim()));
+            case "peace", "victory" -> tree.put(key, on(value));
+            case "full" -> tree.put("untilFull", on(value));
+            case "settled", "claimed", "saves", "maps" -> {
+                String field = switch (key) {
+                    case "settled" -> "untilSettled";
+                    case "claimed" -> "untilClaimed";
+                    case "saves" -> "saveEvery";
+                    default -> "mapEvery";
+                };
+                if (value.equals("off")) {
+                    tree.putNull(field);
+                } else {
+                    tree.put(field, Integer.parseInt(value.trim()));
                 }
-                yield new PlaytestSpec(name, seeds, size, civs, startUnits, turns, every, barbarians, peace, victory,
-                        untilSettled, untilClaimed, untilFull, map, criteria, value.equals("all") ? null : list);
             }
             default -> throw new IllegalArgumentException("Unknown playtest parameter " + key);
-        };
+        }
+        try {
+            return TREE.treeToValue(tree, PlaytestSpec.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Cannot set " + key + " to " + value + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Список seed'ов: числа через запятую и диапазоны «от-до» ({@code 1-5,9}), без повторов, по порядку записи. */
+    public static long[] seeds(String value) {
+        java.util.LinkedHashSet<Long> list = new java.util.LinkedHashSet<>();
+        for (String part : value.split(",")) {
+            String item = part.trim();
+            if (item.isEmpty()) {
+                continue;
+            }
+            int dash = item.indexOf('-', 1);
+            if (dash < 0) {
+                list.add(Long.parseLong(item));
+                continue;
+            }
+            long from = Long.parseLong(item.substring(0, dash).trim());
+            long to = Long.parseLong(item.substring(dash + 1).trim());
+            if (to < from || to - from > 10_000) {
+                throw new IllegalArgumentException("Bad seed range " + item);
+            }
+            for (long seed = from; seed <= to; seed++) {
+                list.add(seed);
+            }
+        }
+        if (list.isEmpty()) {
+            throw new IllegalArgumentException("No seeds in \"" + value + "\"");
+        }
+        long[] seeds = new long[list.size()];
+        int i = 0;
+        for (long seed : list) {
+            seeds[i++] = seed;
+        }
+        return seeds;
+    }
+
+    /** Пишет спеку файлом, который читает {@link #load}. */
+    public void save(Path file) throws IOException {
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        TREE.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), this);
     }
 
     /** Параметры, которые можно задать из командной строки. */
     public static final List<String> OVERRIDES = List.of("seeds", "size", "civs", "turns", "every", "barbarians",
-            "peace", "victory", "wins", "settled", "claimed", "full");
+            "peace", "victory", "wins", "settled", "claimed", "full", "saves", "maps");
 
     /** Параметры, которые можно сменить у сохранённой партии: предел ходов, шаг замера и условия конца. */
     public static final List<String> AFTER_LOAD = List.of("turns", "every", "settled", "claimed", "full");

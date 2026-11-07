@@ -31,6 +31,21 @@ class BiqRulesTest {
         assertThat(biq.rules().optimalCities()).isEqualTo(20);
     }
 
+    /**
+     * Размеры мира и стартовые юниты стандартных правил: пять размеров с числом держав оригинала, поселенец и
+     * рабочий у всех, разведчик (Scout) у экспансионистов. Сходятся все поля — значит, смещения записей прочитаны верно.
+     */
+    @Test
+    void worldSizesAndStartUnitsAreTheOriginalOnes() {
+        assertThat(biq.worldSizes()).extracting(size -> size.name() + " " + size.width() + "x" + size.height()
+                        + " " + size.civs() + " civs, OCN " + size.optimalCities())
+                .containsExactly("Tiny 60x60 4 civs, OCN 14", "Small 80x80 6 civs, OCN 17",
+                        "Standard 100x100 8 civs, OCN 20", "Large 130x130 12 civs, OCN 28",
+                        "Huge 160x160 16 civs, OCN 36");
+        assertThat(biq.startUnits().units()).containsExactly("settler", "worker");
+        assertThat(biq.startUnits().scout()).isEqualTo("scout");
+    }
+
     @Test
     void loadsTheStockRulesFile() {
         assertThat(biq.sha256()).isEqualTo(BiqRules.SHA256);

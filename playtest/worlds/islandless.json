@@ -1,0 +1,2 @@
+// Как в спеках tiny и rivals4: без островков, вся суша — материки (untilClaimed доходит до 100 %).
+{"description": "No islands: all land is continents", "map": {"islands": 0}}

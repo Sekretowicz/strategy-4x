@@ -1,0 +1,2 @@
+// Много мелкой суши: материков много, островов втрое больше обычного.
+{"description": "Many small landmasses and islands", "map": {"continents": 8, "land": 30, "islands": 300}}

@@ -32,6 +32,10 @@ import java.util.List;
  * всех до конца спеки, отчёт — рядом, {@code <имя сохранения>-ai-from<ход>.*}. С ним можно сменить предел ходов и
  * условия конца ({@link PlaytestSpec#AFTER_LOAD}: {@code turns:200 full:off}).
  * <p>
+ * {@code s4x.threads=N} — партии серии в N потоков (итог тот же). {@code s4x.saves=N} и {@code s4x.maps=N} —
+ * сохранение и картинка карты каждые N ходов ({@code <спека>-<seed>-t<ход>.*}). {@code s4x.ui=on} — окно запуска
+ * ({@link Launcher}).
+ * <p>
  * {@code s4x.save=on} — сохранить каждую партию на последнем ходу ({@code <спека>-<seed>.save} рядом с отчётом):
  * так снимается точка, от которой потом гоняются партии ({@code untilFull} — конец расселения).
  */
@@ -41,6 +45,10 @@ public final class Playtest {
     }
 
     public static void main(String[] args) throws IOException {
+        if ("on".equals(System.getProperty("s4x.ui"))) {
+            Launcher.main(args);
+            return;
+        }
         // Правила грузятся первыми: без файла правил плейтест не начинается вовсе.
         BiqRules biq = BiqRules.conquests();
         Path root = biq.file().getParent().getParent();
@@ -77,7 +85,10 @@ public final class Playtest {
         boolean passed = true;
         boolean several = spec.seeds().length > 1;
         List<JsonNode> results = new ArrayList<>();
-        for (long seed : spec.seeds()) {
+        int threads = Integer.parseInt(System.getProperty("s4x.threads", "1"));
+        List<Finished> games = play ? playAll(spec, biq, dir, save, threads, seed -> run -> true) : List.of();
+        for (int index = 0; index < spec.seeds().length; index++) {
+            long seed = spec.seeds()[index];
             String base = spec.name() + "-" + seed;
             Path json = dir.resolve(base + ".json");
             if (!play) {
@@ -90,15 +101,10 @@ public final class Playtest {
                 results.add(result);
                 continue;
             }
-            PlaytestRun run = PlaytestRun.play(spec, seed, biq);
+            PlaytestRun run = games.get(index).run();
             passed &= run.passed();
             results.add(run.result());
-            String summary = run.write(dir, base);
-            if (save) {
-                // Сохранение — как у прототипа: следующий ход уже начат, загрузка продолжит с него.
-                run.turnStarting();
-                run.save(dir.resolve(base + ".save"));
-            }
+            String summary = games.get(index).summary();
             Path decisions = dir.resolve(base + ".decisions.jsonl");
             Path map = dir.resolve(base + ".png");
             if (several) {
@@ -133,6 +139,62 @@ public final class Playtest {
             System.out.println(diff);
         }
         System.exit(passed ? 0 : 1);
+    }
+
+    /** Сыгранная и записанная партия серии: её прогон и выжимка. */
+    record Finished(long seed, PlaytestRun run, String summary) {
+    }
+
+    /**
+     * Играет партии спеки по всем её seed и пишет их файлы в {@code dir} ({@code <спека>-<seed>.*}, сохранения и
+     * картинки по ходу — {@link PlaytestRun#snapshots}); {@code save} — ещё и сохранение на последнем ходу. Партии
+     * независимы, поэтому идут в {@code threads} потоков: у каждой свой мир и свои кубики, общие только неизменяемые
+     * правила файла, и итог от числа потоков не зависит. Результат — по порядку seed'ов спеки.
+     *
+     * @param watch наблюдатель партии по seed (окно запуска: прогресс и остановка)
+     */
+    static List<Finished> playAll(PlaytestSpec spec, BiqRules biq, Path dir, boolean save, int threads,
+                                  java.util.function.LongFunction<PlaytestRun.Watch> watch) throws IOException {
+        Files.createDirectories(dir);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+                Math.max(1, Math.min(threads, spec.seeds().length)));
+        try {
+            List<java.util.concurrent.Future<Finished>> futures = new ArrayList<>();
+            for (long seed : spec.seeds()) {
+                futures.add(pool.submit(() -> {
+                    String base = spec.name() + "-" + seed;
+                    PlaytestRun run = PlaytestRun.play(spec, seed, biq,
+                            PlaytestRun.snapshots(dir, base).then(watch.apply(seed)));
+                    String summary = run.write(dir, base);
+                    if (save) {
+                        // Сохранение — как у прототипа: следующий ход уже начат, загрузка продолжит с него.
+                        run.turnStarting();
+                        run.save(dir.resolve(base + ".save"));
+                    }
+                    return new Finished(seed, run, summary);
+                }));
+            }
+            List<Finished> finished = new ArrayList<>();
+            for (java.util.concurrent.Future<Finished> future : futures) {
+                try {
+                    finished.add(future.get());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted", e);
+                } catch (java.util.concurrent.ExecutionException e) {
+                    if (e.getCause() instanceof IOException io) {
+                        throw io;
+                    }
+                    if (e.getCause() instanceof RuntimeException runtime) {
+                        throw runtime;
+                    }
+                    throw new IllegalStateException(e.getCause());
+                }
+            }
+            return finished;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     /** Сохранённая партия, которую доигрывает ИИ за всех; отчёт — рядом с сохранением. */
