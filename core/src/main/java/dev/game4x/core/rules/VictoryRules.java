@@ -144,11 +144,12 @@ public final class VictoryRules {
      * @param population сколько жителей было в городе, когда его взяли
      */
     static void cityTaken(World world, int from, int to, int population) {
+        // Потерю считать и без победы: по ней держава без городов выбывает (destroyed).
+        world.countCityLost(from);
         VictoryParams params = world.rules().victory();
         if (!params.enabled()) {
             return;
         }
-        world.countCityLost(from);
         if (params.has(Mode.VICTORY_POINTS) && !allied(world, from, to)) {
             world.addPlayerPoints(to, params.cityPoints() * population);
         }
@@ -226,14 +227,15 @@ public final class VictoryRules {
     // ---- Конец хода
 
     /**
-     * Конец хода: очки за точки победы, счёт за ход, выбывание и поиск победителя. Звать после
-     * {@link UnitRules#endTurn}: номер хода уже следующий.
+     * Конец хода: очки за точки победы, выбывание, счёт за ход и поиск победителя. Звать после
+     * {@link UnitRules#endTurn}: номер хода уже следующий. Уничтоженная держава ({@link #destroyed})
+     * выбывает и в партии без победы ({@link VictoryParams#NONE}): это правило мира, а не режим.
      *
      * @return чем выиграна партия в этот ход; {@link Win#NONE} — никем, либо она выиграна раньше
      */
     public static Win endTurn(World world) {
         VictoryParams params = world.rules().victory();
-        if (!params.enabled() || world.winner() != World.NONE) {
+        if (world.winner() != World.NONE) {
             return Win.NONE;
         }
         int players = world.playerCount();
@@ -244,6 +246,9 @@ public final class VictoryRules {
             if (inGame(world, player) && !settle(world, player) && destroyed(world, player)) {
                 defeat(world, player);
             }
+        }
+        if (!params.enabled()) {
+            return Win.NONE;
         }
         // Клетки и жители по игрокам: и на счёт, и на господство.
         WorldMap map = world.map();

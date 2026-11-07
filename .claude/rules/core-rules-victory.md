@@ -11,7 +11,8 @@ paths:
 
 `core.rules.VictoryRules` — победа и выбывание (`GameRules.victory`, `VictoryParams`: режимы `Mode`, предел ходов,
 пределы и цены очков; `NONE` — победы нет): `endTurn` (последним в `UnitRules.endTurn`) начисляет очки за точки
-победы (`World.victoryLocations`, `holder`), ведёт счёт, стирает выбывших (`defeat`: юниты и колонии пропадают,
+победы (`World.victoryLocations`, `holder`), ведёт счёт, стирает выбывших (уничтоженных — `destroyed` — и при `NONE`;
+потерю города `cityTaken` считает тоже всегда) (`defeat`: юниты и колонии пропадают,
 города сносятся — `CityRules.raze`, `World.removeCity`, после него номера городов непостоянны) и ищет победителя
 (`World.winner`, `Win`: господство, завоевание, культура, очки, время); события сообщают правила сами —
 `unitDefeated`, `cityTaken`, `techLearned`, `wonderBuilt` (всегда последним действием: выбывание меняет номера

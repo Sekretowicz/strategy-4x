@@ -71,6 +71,25 @@ class VictoryRulesTest {
     }
 
     @Test
+    void destroyedPlayerIsOutEvenWithoutVictory() {
+        World world = fixture.world();
+        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
+        int straggler = world.addUnit(WARRIOR, 1, at(30, 30));
+        int tank = world.addUnit(TANK, 0, at(18, 20));
+        UnitRules.endTurn(world);
+        assertThat(world.playerDefeated(1)).isFalse();
+
+        assertThat(UnitRules.move(world, tank, at(20, 20))).isEqualTo(UnitRules.Move.OK);
+        UnitRules.endTurn(world);
+
+        // Победы нет, но держава без городов и поселенцев, у которой города отбирали, выбывает.
+        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.unitExists(straggler)).isFalse();
+        assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
+    }
+
+    @Test
     void settlerKeepsACitylessPlayerAlive() {
         fixture.victory = modes(Mode.CONQUEST);
         World world = fixture.world();
