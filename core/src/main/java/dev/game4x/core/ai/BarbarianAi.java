@@ -181,13 +181,21 @@ public final class BarbarianAi {
             return;
         }
         int goal = risen || power >= CombatRules.defensePower(world, target) ? target : World.NONE;
+        // Город не по силам, а разорять в досягаемости нечего: отряд ждёт в лагере. Вышедший без дела кончил бы
+        // набег сразу (см. raid).
+        if (goal == World.NONE && pathToSpoils(world, world.nextUnit(guard), pathfinder, scratch).length < 2) {
+            return;
+        }
         for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
             world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, risen ? RECKLESS : 0);
         }
         world.setCampUprising(camp, risen ? 0 : world.campUprising(camp));
     }
 
-    /** Юнит в набеге действует, пока есть чем ходить: грабит, нападает, идёт к цели, разоряет. */
+    /**
+     * Юнит в набеге действует, пока есть чем ходить: грабит, нападает, идёт к цели, разоряет. Без цели и без
+     * добычи в досягаемости набег кончен — юнит уходит (исчезает).
+     */
     private static void raid(World world, int unit, SharedPaths paths, Pathfinder pathfinder,
                              Pathfinder.Scratch scratch, RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
@@ -259,6 +267,13 @@ public final class BarbarianAi {
                     || world.tileImprovements(route[route.length - 1]) == 0) {
                 route = pathToSpoils(world, unit, pathfinder, scratch);
                 at = 0;
+                if (route.length < 2) {
+                    // Разорять в досягаемости нечего: набег кончился, варвар уходит, как с добычей. Иначе он
+                    // стоял бы у города без дела сколько угодно, а вся земля вокруг была бы опасной для рабочих
+                    // (плейтест ancient-31: Персия 150 ходов с одним городом и без улучшений).
+                    world.removeUnit(unit);
+                    return;
+                }
             }
             if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
                 return;

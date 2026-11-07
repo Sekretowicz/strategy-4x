@@ -1,5 +1,6 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
@@ -135,5 +136,35 @@ class BarbarianHuntTest {
 
         assertThat(log.barbarianBattles).isPositive();
         assertThat(world.unitExists(raider) && world.unitHitPoints(raider) == world.unitMaxHitPoints(raider)).isFalse();
+    }
+
+    /**
+     * Варвар в двух шагах — на земле города, но не вплотную. Лучник с одним ходом дойдёт до него по дороге и ещё
+     * ударит — и бьёт; без дороги не дотянется в этот ход и из города не выходит.
+     */
+    @Test
+    void cityStrikesBarbariansOnItsLandWhenItCanReachThem() {
+        int near = fixture.at(11, 31);
+        int raiderTile = fixture.at(12, 32);
+
+        Log idle = new Log();
+        World world = world(idle);
+        world.setWar(0, 1, true);
+        assertThat(world.map().grid().distance(home, raiderTile)).isEqualTo(2)
+                .isLessThanOrEqualTo(world.rules().workRadius());
+        int raider = world.addUnit(WARRIOR, world.barbarianPlayer(), raiderTile);
+        fixture.play(world, 1, new SplittableRandom(3), idle);
+        assertThat(idle.barbarianBattles).isZero();
+        assertThat(world.unitHitPoints(raider)).isEqualTo(world.unitMaxHitPoints(raider));
+
+        Log log = new Log();
+        World roads = world(log);
+        roads.setWar(0, 1, true);
+        roads.setTileImprovements(home, Job.ROAD.addTo(roads.tileImprovements(home)));
+        roads.setTileImprovements(near, Job.ROAD.addTo(0));
+        int target = roads.addUnit(WARRIOR, roads.barbarianPlayer(), raiderTile);
+        fixture.play(roads, 1, new SplittableRandom(3), log);
+        assertThat(log.barbarianBattles).isPositive();
+        assertThat(roads.unitExists(target) && roads.unitHitPoints(target) == roads.unitMaxHitPoints(target)).isFalse();
     }
 }

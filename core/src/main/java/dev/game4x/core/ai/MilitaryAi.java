@@ -340,7 +340,7 @@ public final class MilitaryAi {
         Barrage.fire(world, player, false, random, trace);
         commandCampaign(world, player, pathfinder, scratch, random, trace);
         hunt.command(world, player, pathfinder, scratch, random, trace);
-        hunt.sally(world, player, random, trace);
+        hunt.sally(world, player, pathfinder, scratch, random, trace);
         fleet.command(world, player, pathfinder, scratch, random, trace);
         Garrison.reinforce(world, player, weights.occupationGarrison(), pathfinder, scratch);
         Barrage.fire(world, player, true, random, trace);

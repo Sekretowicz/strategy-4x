@@ -127,47 +127,97 @@ final class BarbarianHunt {
     }
 
     /**
-     * Вылазка: варвары, подошедшие вплотную к своему городу, получают удар от бойцов этого города, которых он
-     * может отпустить ({@link ForceRecruiter#spare}), — по одному, пока шанс не ниже {@code attackPermille}.
-     * Не ждёт ни мира, ни конца замыслов: это защита своего города, а не поход.
+     * Вылазка: варваров на земле своего города (не дальше {@code workRadius} от него) бьют бойцы этого города,
+     * которых он может отпустить ({@link ForceRecruiter#spare}) и которые дойдут до них и ударят в этот же ход, —
+     * по одному, пока шанс не ниже {@code attackPermille}; из пар «боец — цель» берётся лучший шанс, при равном —
+     * ближний путь. Не ждёт ни мира, ни конца замыслов: это защита своего города, а не поход. Раньше били только
+     * стоящих вплотную, и отряд в двух шагах от города держал опасной для рабочих всю его землю (плейтест
+     * ancient-31). Вышедший боец возвращается в город следующим ходом, как всякий свободный боец вне города.
      */
-    void sally(World world, int player, RandomGenerator random, MilitaryTrace trace) {
-        GridTopology grid = world.map().grid();
-        int[] neighbors = grid.neighborTable();
-        int directions = grid.directions();
+    void sally(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch, RandomGenerator random,
+               MilitaryTrace trace) {
         int barbarians = world.barbarianPlayer();
         if (world.unitCountOf(barbarians) == 0) {
             return;
         }
+        GridTopology grid = world.map().grid();
+        int[] neighbors = grid.neighborTable();
+        int directions = grid.directions();
+        int radius = world.rules().workRadius();
+        Reach reach = null;
         for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+            if (world.cityOwner(city) != player || !barbarianNear(world, world.cityTile(city), radius)) {
                 continue;
             }
             int home = world.cityTile(city);
-            for (int d = 0; d < directions; d++) {
-                int next = neighbors[home * directions + d];
-                while (next != GridTopology.NO_TILE && world.firstUnitAt(next) != World.NONE
-                        && world.unitOwner(world.firstUnitAt(next)) == barbarians) {
-                    int best = World.NONE;
-                    double bestChance = 0;
-                    for (int unit = world.firstUnitAt(home); unit != World.NONE; unit = world.nextUnit(unit)) {
-                        if (!Forces.free(world, player, unit) || !Forces.attacker(world.unitDef(unit))) {
-                            continue;
-                        }
-                        double chance = CombatRules.winChance(world, unit, next);
-                        if (chance * 1000 >= military.attackPermille() && chance > bestChance
-                                && ForceRecruiter.spare(world, player, unit, military.occupationGarrison())) {
-                            best = unit;
-                            bestChance = chance;
+            while (true) {
+                int best = World.NONE;
+                int bestTarget = GridTopology.NO_TILE;
+                int bestStand = GridTopology.NO_TILE;
+                int bestCost = Integer.MAX_VALUE;
+                double bestChance = 0;
+                for (int unit = world.firstUnitAt(home); unit != World.NONE; unit = world.nextUnit(unit)) {
+                    if (!Forces.free(world, player, unit) || !Forces.attacker(world.unitDef(unit))
+                            || world.unitMoves(unit) <= 0
+                            || !ForceRecruiter.spare(world, player, unit, military.occupationGarrison())) {
+                        continue;
+                    }
+                    if (reach == null) {
+                        reach = new Reach(grid);
+                    }
+                    // Где боец встанет и ещё сможет ударить: на удар нужно хоть одно очко движения.
+                    reach.flood(world, unit, world.unitMoves(unit) - 1);
+                    for (int i = 0; i < reach.count(); i++) {
+                        int stand = reach.tile(i);
+                        for (int d = 0; d < directions; d++) {
+                            int next = neighbors[stand * directions + d];
+                            if (next == GridTopology.NO_TILE || grid.distance(home, next) > radius
+                                    || world.map().isWater(next) || world.firstUnitAt(next) == World.NONE
+                                    || world.unitOwner(world.firstUnitAt(next)) != barbarians) {
+                                continue;
+                            }
+                            double chance = CombatRules.winChanceFrom(world, unit, stand, next);
+                            int cost = reach.cost(stand);
+                            if (chance * 1000 >= military.attackPermille()
+                                    && (chance > bestChance || chance == bestChance && cost < bestCost)) {
+                                best = unit;
+                                bestTarget = next;
+                                bestStand = stand;
+                                bestCost = cost;
+                                bestChance = chance;
+                            }
                         }
                     }
-                    if (best == World.NONE) {
+                }
+                if (best == World.NONE) {
+                    break;
+                }
+                if (bestStand != home) {
+                    int[] path = UnitRules.path(world, best, bestStand, pathfinder, scratch);
+                    for (int i = 1; i < path.length && UnitRules.move(world, best, path[i]) == UnitRules.Move.OK; i++) {
+                        // Шаги до места удара; разлив обещал, что очки на удар останутся.
+                    }
+                    if (world.unitTile(best) != bestStand || world.unitMoves(best) <= 0) {
+                        // Не дошёл (путь перекрыли): до следующего хода город других вылазок не делает.
                         break;
                     }
-                    Forces.fight(world, best, next, random, new CombatRules.Rounds(), trace);
                 }
+                Forces.fight(world, best, bestTarget, random, new CombatRules.Rounds(), trace);
             }
         }
+    }
+
+    /** Есть ли сухопутный юнит варваров не дальше {@code radius} шагов от клетки. */
+    private static boolean barbarianNear(World world, int tile, int radius) {
+        GridTopology grid = world.map().grid();
+        int barbarians = world.barbarianPlayer();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == barbarians && world.unitLand(unit)
+                    && grid.distance(tile, world.unitTile(unit)) <= radius) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- Выбор цели

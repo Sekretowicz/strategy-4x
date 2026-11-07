@@ -90,6 +90,21 @@ class CombatRulesTest {
         assertThat(UnitRules.canStand(world, warrior, at(21, 21))).isEqualTo(Move.FOREIGN);
     }
 
+    /** Шанс с клетки, куда юнит ещё дойдёт, — тот же, что у юнита, уже стоящего там; не рядом с целью — нельзя. */
+    @Test
+    void chanceFromAnotherTileIsTheChanceOfStandingThere() {
+        World world = world();
+        int attacker = world.addUnit(WARRIOR, 0, at(18, 18));
+        world.addUnit(SPEARMAN, 1, at(21, 21));
+        double from = CombatRules.winChanceFrom(world, attacker, at(20, 20), at(21, 21));
+
+        assertThat(CombatRules.winChance(world, attacker, at(21, 21))).isEqualTo(-1);
+        assertThat(CombatRules.winChanceFrom(world, attacker, at(18, 18), at(21, 21))).isEqualTo(-1);
+        assertThat(CombatRules.winChanceFrom(world, attacker, at(20, 20), at(19, 19))).isEqualTo(-1);
+        world.setUnitTile(attacker, at(20, 20));
+        assertThat(from).isPositive().isEqualTo(CombatRules.winChance(world, attacker, at(21, 21)));
+    }
+
     @Test
     void bestDefenderOfTheStackAnswers() {
         World world = world();

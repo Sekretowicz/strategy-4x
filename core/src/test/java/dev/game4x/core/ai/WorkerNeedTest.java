@@ -102,6 +102,29 @@ class WorkerNeedTest {
         assertThat(WorkerNeed.priority(world(6), 0, 1, STAFFED)).isEqualTo(100);
     }
 
+    /**
+     * Житель без дела отдаётся даром: молодая держава, город в четыре жителя — рабочего он почти не строит, но
+     * когда один из четырёх в развлекателях, готовность полная, как у доросшего до предела посёлка.
+     */
+    @Test
+    void idleCitizenGoesToAWorkerWhateverTheSize() {
+        optimal = 8;
+        World world = world(4);
+        assertThat(WorkerNeed.priority(world, 0, 1, STAFFED)).isLessThan(5);
+
+        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int count = CityRules.workArea(world, home, area);
+        for (int i = 0; i < count; i++) {
+            if (area[i] != home && world.tileWorker(area[i]) == 0) {
+                world.setTileWorker(area[i], World.NONE);
+                break;
+            }
+        }
+        assertThat(CityRules.workingCitizens(world, 0)).isEqualTo(3);
+        // Готовность — единица; трое на неулучшенных клетках из четырёх жителей.
+        assertThat(WorkerNeed.priority(world, 0, 1, STAFFED)).isEqualTo(75);
+    }
+
     @Test
     void fewerWorkersPerCityRaiseThePriority() {
         // Нехватка — (1 + k) / (1 + k × штат) при k = 9: без рабочих вдесятеро, при полном штате единица,

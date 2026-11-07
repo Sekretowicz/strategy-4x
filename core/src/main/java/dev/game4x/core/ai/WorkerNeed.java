@@ -4,6 +4,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -22,8 +23,8 @@ import dev.game4x.core.world.World;
  *
  * <p><b>Кому строить</b> ({@link #priority}):
  * <pre>
- * приоритет = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость)
- *             × доля жителей на неулучшенных клетках × нехватка
+ * приоритет = готовность × доля жителей на неулучшенных клетках × нехватка
+ * готовность = доля + без дела × max(0, 1 − доля),  доля = ((жители − 1) / (townMaxSize − 1)) ^ (1 + 1 / зрелость)
  * зрелость = города / OCN
  * нехватка = (1 + k) / (1 + k × штат),  штат = рабочие / (города × workersPerCityPercent / 100),
  *            k = shortagePercent / 100
@@ -33,6 +34,11 @@ import dev.game4x.core.world.World;
  * степень (у державы с оптимальным числом городов — во вторую). Чем моложе держава, тем степень круче — у неё
  * рабочего строит только город, доросший до предела посёлка; у зрелой кривая спрямляется. Город крупнее посёлка
  * получает приоритет больше единицы. Город, где все жители стоят на улучшенных клетках, рабочего не строит вовсе.
+ *
+ * <p>Житель без дела (развлекатель: клетки ему нет или он усмиряет беспорядки) отдаётся даром — каждый прибавляет
+ * готовности целую долю, недостающую до единицы, каков бы ни был город. Иначе город, упёршийся в свой предел
+ * раньше предела посёлка (Персеполь в {@code ancient} seed 31: пять жителей, один в развлекателях, излишек еды ноль
+ * на неулучшенной земле), считался бы молодым и маленьким и не строил рабочего, без которого ему не вырасти.
  *
  * <p>Нехватка — множитель от того, сколько рабочих у державы уже есть (живые и строящиеся в других городах) на
  * её города: без рабочих — {@code 1 + k} (вдесятеро при k = 9), при полном штате
@@ -102,8 +108,11 @@ public final class WorkerNeed {
         double boost = weights.shortagePercent() / 100.0;
         double shortage = (1 + boost) / (1 + boost * staffed);
         // StrictMath: степень обязана совпадать на любой машине, от неё зависит выбор производства.
-        return (int) Math.round(100 * StrictMath.pow(size, steepness) * shortage * rawWorked(world, city)
-                / Math.max(1, population));
+        double share = StrictMath.pow(size, steepness);
+        // Жители без дела отдаются даром: каждый — целая доля, недостающая до единицы.
+        int idle = MoodRules.entertainers(MoodRules.mood(world, city));
+        double ready = share + idle * Math.max(0, 1 - share);
+        return (int) Math.round(100 * ready * shortage * rawWorked(world, city) / Math.max(1, population));
     }
 
     /** Оптимальное число городов мира; правила без него считают державу зрелой с первого города. */

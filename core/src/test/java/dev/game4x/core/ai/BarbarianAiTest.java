@@ -260,13 +260,36 @@ class BarbarianAiTest {
         assertThat(world.tileImprovements(at(22, 24))).isZero();
         assertThat(world.playerGold(0)).isEqualTo(100);
         assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(3);
-        assertThat(barbarians(world)).isEqualTo(3);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitOwner(unit) == world.barbarianPlayer() && world.unitTile(unit) != at(20, 20)) {
-                assertThat(world.unitOrder(unit)).isEqualTo(UnitOrder.RAID.ordinal());
-                assertThat(world.unitGoal(unit)).isEqualTo(World.NONE);
-            }
+        // Разорять больше нечего: набег кончился, оба ушли; в лагере остался сторож.
+        assertThat(barbarians(world)).isEqualTo(1);
+        assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(1);
+    }
+
+    /**
+     * Городу отряд не по силам, а разорять нечего: отряд не выходит, а ждёт в лагере. Вышедший без цели и без
+     * добычи стоял бы у города без дела, и вся земля вокруг была бы опасной для рабочих.
+     */
+    @Test
+    void squadWithNothingToTakeWaitsInTheCamp() {
+        World world = world(0, 0, 0);
+        RandomGenerator random = new SplittableRandom(7);
+        CityRules.place(world, 0, at(26, 26), 3, "Town", false);
+        for (int n = 0; n < 3; n++) {
+            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
+        camp(world, at(20, 20), 2);
+
+        for (int n = 0; n < 5; n++) {
+            turn(world, random);
+        }
+
+        assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(3);
+        assertThat(raider(world, at(20, 20))).isEqualTo(World.NONE);
+
+        // Появилась добыча — отряд выходит её разорять.
+        world.setTileImprovements(at(22, 24), Job.MINE.addTo(0));
+        BarbarianAi.playTurn(world, pathfinder, scratch, random);
+        assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(1);
     }
 
     @Test

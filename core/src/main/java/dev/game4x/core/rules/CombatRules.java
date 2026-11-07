@@ -341,9 +341,14 @@ public final class CombatRules {
     }
 
     private static CombatContext context(World world, int attacker, int defender) {
+        return context(world, attacker, world.unitTile(attacker), defender);
+    }
+
+    /** Бой нападающего, бьющего с клетки {@code from}: от неё зависит прибавка защитнику (река между клетками). */
+    private static CombatContext context(World world, int attacker, int from, int defender) {
         return new CombatContext(world.unitDef(attacker), world.unitHitPoints(attacker),
                 barbarianBanePercent(world, attacker, defender), world.unitDef(defender), world.unitHitPoints(defender),
-                defenseBonusPercent(world, world.unitTile(attacker), world.unitTile(defender), defender)
+                defenseBonusPercent(world, from, world.unitTile(defender), defender)
                         + barbarianBanePercent(world, defender, attacker));
     }
 
@@ -364,6 +369,40 @@ public final class CombatRules {
             return -1;
         }
         return CombatCalculator.attackerWinProbability(context(world, unit, defender(world, unit, tile)));
+    }
+
+    /**
+     * Шанс нападающего победить, если он дойдёт до клетки {@code from} рядом с целью и нападёт оттуда с тем
+     * здоровьем, что у него сейчас: для ИИ, который выбирает, куда выйти и кого бить. Дошёл ли бы он и останутся ли
+     * очки на удар — не проверяется.
+     *
+     * @return вероятность от 0 до 1; -1, если оттуда напасть нельзя (не рядом, нет врага, мир, не тот род войск)
+     */
+    public static double winChanceFrom(World world, int unit, int from, int tile) {
+        if (!world.unitExists(unit) || world.map().grid().distance(from, tile) != 1
+                || !hasEnemy(world, world.unitOwner(unit), tile)
+                || DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.unitOwner(world.firstUnitAt(tile)))) {
+            return -1;
+        }
+        UnitDef def = world.unitDef(unit);
+        if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)
+                || world.map().isWater(tile) != def.tags().contains(UnitRules.TAG_SEA)) {
+            return -1;
+        }
+        int best = World.NONE;
+        double chance = 2;
+        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+            if (TransportRules.atSea(world, other)) {
+                continue;
+            }
+            // Ответит тот, против кого шансов меньше всего, — как в defender.
+            double odds = CombatCalculator.attackerWinProbability(context(world, unit, from, other));
+            if (odds < chance) {
+                chance = odds;
+                best = other;
+            }
+        }
+        return best == World.NONE ? -1 : chance;
     }
 
     /**
