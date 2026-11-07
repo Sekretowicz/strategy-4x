@@ -65,6 +65,38 @@ class LauncherTest {
         assertThatThrownBy(() -> spec.with("colour", "red")).hasMessageContaining("colour");
     }
 
+    /**
+     * Победы выбираются, как при начале партии в оригинале: в {@code conquests.biq} режимы не включены, есть только
+     * предел ходов. Отмеченные режимы включаются с порогами файла, время — с его пределом, без «time» предела нет;
+     * окно показывает условия файла как одно «time».
+     */
+    @Test
+    void victoriesAreChosenLikeAtGameStart() {
+        dev.game4x.core.data.VictoryParams file = biq.rules().victory();
+        assertThat(file.modes()).isZero();
+        assertThat(file.turnLimit()).isEqualTo(540);
+
+        PlaytestSpec base = pair(10, null, null, null).with("victory", "on");
+        assertThat(pair(10, null, null, null).with("wins", "conquest").victory()).isTrue();
+        assertThat(base.with("wins", "off").victory()).isFalse();
+        dev.game4x.core.data.VictoryParams chosen = PlaytestRun.preview(base.with("wins", "conquest,space_race"), 1,
+                biq).rules().victory();
+        assertThat(chosen.has(dev.game4x.core.data.VictoryParams.Mode.CONQUEST)).isTrue();
+        assertThat(chosen.has(dev.game4x.core.data.VictoryParams.Mode.SPACE_RACE)).isTrue();
+        assertThat(chosen.has(dev.game4x.core.data.VictoryParams.Mode.DOMINATION)).isFalse();
+        assertThat(chosen.turnLimit()).isZero();
+        assertThat(chosen.dominationLandPercent()).isEqualTo(file.dominationLandPercent());
+        dev.game4x.core.data.VictoryParams time = PlaytestRun.preview(base.with("wins", "time"), 1, biq).rules()
+                .victory();
+        assertThat(time.modes()).isZero();
+        assertThat(time.turnLimit()).isEqualTo(540);
+
+        assertThat(Launcher.chosenWins(base, file)).containsExactly("time");
+        assertThat(Launcher.chosenWins(base.with("victory", "off"), file)).isEmpty();
+        assertThat(Launcher.chosenWins(base.with("wins", "culture"), file)).containsExactly("culture");
+        assertThatThrownBy(() -> base.with("wins", "diplomatic")).hasMessageContaining("diplomatic");
+    }
+
     @Test
     void specWrittenByTheWindowReadsBack(@TempDir Path dir) throws IOException {
         PlaytestSpec spec = pair(10, Launcher.logPreset("Military"), 5, null);

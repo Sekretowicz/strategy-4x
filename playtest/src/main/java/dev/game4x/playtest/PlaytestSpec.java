@@ -35,9 +35,11 @@ import java.util.List;
  *                   ({@code s4x.save}) начинаются партии «после расселения»
  * @param map        параметры генератора карты
  * @param criteria   критерии успеха
- * @param wins       какими победами из файла партия может кончиться — имена {@code VictoryParams.Mode} строчными
- *                   ({@code conquest}, {@code domination}); прочие режимы и предел ходов файла выключены, конец по
- *                   времени — {@code turns}; {@code null} — все условия файла. Только при {@code victory}
+ * @param wins       какими победами партия может кончиться — выбор при начале партии, как в оригинале (в
+ *                   {@code .biq} режимы не включены): имена {@code VictoryParams.Mode} строчными ({@code conquest},
+ *                   {@code domination}) и {@code time} — победа по времени на пределе ходов файла; невыбранные
+ *                   выключены, пороги и цены — из файла; {@code null} — условия файла как есть. Только при
+ *                   {@code victory}
  * @param log        что попадает в отчёт ({@link LogSpec}); {@code null} — всё
  * @param saveEvery  сохранять партию каждые столько ходов ({@code <имя>-t<ход>.save}); {@code null} — нет
  * @param mapEvery   картинка карты каждые столько ходов ({@code <имя>-t<ход>.png}); {@code null} — только в конце
@@ -161,11 +163,31 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
         map = map == null ? MapSpec.DEFAULT : map;
         criteria = criteria == null ? List.of() : List.copyOf(criteria);
         wins = wins == null ? null : List.copyOf(wins);
+        for (String win : wins == null ? List.<String>of() : wins) {
+            if (!WINS.contains(win)) {
+                throw new IllegalArgumentException("Unknown victory " + win + ", known: " + WINS);
+            }
+        }
         log = log == null ? LogSpec.ALL : log;
         if (saveEvery != null && saveEvery <= 0 || mapEvery != null && mapEvery <= 0) {
             throw new IllegalArgumentException("saveEvery and mapEvery are positive or absent");
         }
     }
+
+    /** Имена побед в {@code wins}: режимы {@code VictoryParams.Mode} строчными и {@code time}. */
+    public static final List<String> WINS = winNames();
+
+    private static List<String> winNames() {
+        List<String> names = new java.util.ArrayList<>();
+        for (dev.game4x.core.data.VictoryParams.Mode mode : dev.game4x.core.data.VictoryParams.Mode.values()) {
+            names.add(mode.name().toLowerCase(java.util.Locale.ROOT));
+        }
+        names.add(TIME);
+        return List.copyOf(names);
+    }
+
+    /** Победа по времени: на пределе ходов файла побеждает лучший по очкам победы или по счёту. */
+    public static final String TIME = "time";
 
     /** Читает спеку; в файле допустимы комментарии, неизвестное поле — ошибка. */
     public static PlaytestSpec load(Path file) {
@@ -192,9 +214,13 @@ public record PlaytestSpec(String name, long[] seeds, int size, List<String> civ
                 }
             }
             case "civs", "wins" -> {
-                if (key.equals("wins") && value.equals("all")) {
-                    tree.putNull("wins");
-                    break;
+                if (key.equals("wins")) {
+                    // Названные победы включают победу и в спеке, где она выключена; «off» — победы нет.
+                    tree.put("victory", !value.equals("off"));
+                    if (value.equals("all") || value.equals("off")) {
+                        tree.putNull("wins");
+                        break;
+                    }
                 }
                 ArrayNode list = tree.putArray(key);
                 for (String part : value.split(",")) {

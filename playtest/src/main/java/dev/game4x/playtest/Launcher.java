@@ -100,9 +100,8 @@ public final class Launcher extends JFrame {
     private final JSpinner every = spinner(10, 1, 500, 1);
     private final JComboBox<String> barbarians = new JComboBox<>(new String[] {"as in file", "0", "50", "100", "150", "200"});
     private final JCheckBox peace = new JCheckBox("Eternal peace between players");
-    private final JCheckBox victory = new JCheckBox("Victory conditions");
-    private final Map<VictoryParams.Mode, JCheckBox> wins = new LinkedHashMap<>();
-    private final JCheckBox onlyWins = new JCheckBox("Only these victories:");
+    /** Галочки побед по именам {@link PlaytestSpec#WINS}: как выбор условий при начале партии в оригинале. */
+    private final Map<String, JCheckBox> wins = new LinkedHashMap<>();
     private final JCheckBox settled = new JCheckBox("Stop when no new cities for");
     private final JSpinner settledTurns = spinner(20, 1, 500, 5);
     private final JCheckBox claimed = new JCheckBox("Stop when land claimed, %");
@@ -325,17 +324,16 @@ public final class Launcher extends JFrame {
         form.row("Sample every, turns", every);
         form.row("Barbarians", barbarians);
         form.wide(peace);
-        form.wide(victory);
+        form.section("Victory (none checked — nobody wins)");
         JPanel modes = new JPanel(new GridLayout(0, 2));
-        for (VictoryParams.Mode mode : VictoryParams.Mode.values()) {
-            JCheckBox box = new JCheckBox(mode.name().toLowerCase(Locale.ROOT));
-            wins.put(mode, box);
+        VictoryParams file = biq.rules().victory();
+        for (String name : PlaytestSpec.WINS) {
+            JCheckBox box = new JCheckBox(winLabel(name, file));
+            box.setToolTipText(winHint(name, file));
+            wins.put(name, box);
             modes.add(box);
         }
-        form.wide(onlyWins);
         form.wide(modes);
-        victory.addActionListener(e -> enableWins());
-        onlyWins.addActionListener(e -> enableWins());
         form.section("Stop early");
         form.row(settled, settledTurns);
         form.row(claimed, claimedPercent);
@@ -667,13 +665,8 @@ public final class Launcher extends JFrame {
         every.setValue(spec.every());
         barbarians.setSelectedItem(spec.barbarians() == null ? "as in file" : String.valueOf(spec.barbarians()));
         peace.setSelected(spec.peace());
-        victory.setSelected(spec.victory());
-        onlyWins.setSelected(spec.wins() != null);
-        for (Map.Entry<VictoryParams.Mode, JCheckBox> mode : wins.entrySet()) {
-            mode.getValue().setSelected(spec.wins() != null
-                    && spec.wins().contains(mode.getKey().name().toLowerCase(Locale.ROOT)));
-        }
-        enableWins();
+        List<String> chosen = chosenWins(spec, biq.rules().victory());
+        wins.forEach((name, box) -> box.setSelected(chosen.contains(name)));
         settled.setSelected(spec.untilSettled() != null);
         if (spec.untilSettled() != null) {
             settledTurns.setValue(spec.untilSettled());
@@ -758,14 +751,16 @@ public final class Launcher extends JFrame {
             tree.put("barbarians", Integer.parseInt(barbs));
         }
         tree.put("peace", peace.isSelected());
-        tree.put("victory", victory.isSelected());
-        if (victory.isSelected() && onlyWins.isSelected()) {
-            ArrayNode modes = tree.putArray("wins");
-            wins.forEach((mode, box) -> {
-                if (box.isSelected()) {
-                    modes.add(mode.name().toLowerCase(Locale.ROOT));
-                }
-            });
+        // Ни одной галочки — победы нет; иначе ровно отмеченные (условия файла как есть окно не пишет).
+        ArrayNode chosenWins = tree.arrayNode();
+        wins.forEach((name, box) -> {
+            if (box.isSelected()) {
+                chosenWins.add(name);
+            }
+        });
+        tree.put("victory", !chosenWins.isEmpty());
+        if (!chosenWins.isEmpty()) {
+            tree.set("wins", chosenWins);
         }
         if (settled.isSelected()) {
             tree.put("untilSettled", (Integer) settledTurns.getValue());
@@ -832,11 +827,51 @@ public final class Launcher extends JFrame {
         }
     }
 
-    private void enableWins() {
-        onlyWins.setEnabled(victory.isSelected());
-        for (JCheckBox box : wins.values()) {
-            box.setEnabled(victory.isSelected() && onlyWins.isSelected());
+    /**
+     * Какие победы спеки отмечены: без победы — ни одной, со списком — он, «как в файле» — режимы файла и время, если у
+     * файла есть предел ходов (в {@code conquests.biq} — только время).
+     */
+    static List<String> chosenWins(PlaytestSpec spec, VictoryParams file) {
+        if (!spec.victory()) {
+            return List.of();
         }
+        if (spec.wins() != null) {
+            return spec.wins();
+        }
+        List<String> names = new ArrayList<>();
+        for (VictoryParams.Mode mode : VictoryParams.Mode.values()) {
+            if (file.has(mode)) {
+                names.add(mode.name().toLowerCase(Locale.ROOT));
+            }
+        }
+        if (file.turnLimit() > 0) {
+            names.add(PlaytestSpec.TIME);
+        }
+        return names;
+    }
+
+    private static String winLabel(String name, VictoryParams file) {
+        String label = Character.toUpperCase(name.charAt(0)) + name.substring(1).replace('_', ' ');
+        return name.equals(PlaytestSpec.TIME) ? label + " (turn " + file.turnLimit() + ")" : label;
+    }
+
+    /** Пороги из файла — подсказка к галочке. */
+    private static String winHint(String name, VictoryParams file) {
+        return switch (name) {
+            case "domination" -> file.dominationLandPercent() + "% of land and " + file.dominationPopulationPercent()
+                    + "% of population";
+            case "conquest" -> "No rivals left alive";
+            case "culture" -> file.cityCulture() + " culture in one city, or " + file.civCulture()
+                    + " for the civ and twice any rival";
+            case "victory_points" -> file.pointLimit() + " victory points";
+            case "elimination" -> "A civ is out after losing " + file.citiesLost() + " cities";
+            case "regicide" -> "A civ is out when it loses its king (no kings are placed at start)";
+            case "mass_regicide" -> "A civ is out when it loses all its kings (no kings are placed at start)";
+            case "space_race" -> "Build the spaceship; its parts can be built only with this victory";
+            case PlaytestSpec.TIME -> "At turn " + file.turnLimit()
+                    + " the best by victory points (if on) or score wins; reached only if Turns is at least that";
+            default -> null;
+        };
     }
 
     /** Выбор в строках игроков сейчас; строк меньше числа игроков — недостающие «Random». */

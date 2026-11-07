@@ -624,17 +624,21 @@ public final class PlaytestRun {
             overrides.put("victory", "off");
         } else if (spec.wins() != null) {
             // Только названные победы — включены, даже если файл их не включает (в conquests.biq режимов нет: их
-            // выбирают при начале партии); прочие режимы и предел ходов файла выключены, время — предел спеки.
+            // выбирают при начале партии); прочие режимы выключены, предел ходов файла — только с «time».
             VictoryParams stock = rules.victory();
             int modes = 0;
             for (String name : spec.wins()) {
-                modes |= VictoryParams.Mode.valueOf(name.toUpperCase(Locale.ROOT)).bit();
+                if (!name.equals(PlaytestSpec.TIME)) {
+                    modes |= VictoryParams.Mode.valueOf(name.toUpperCase(Locale.ROOT)).bit();
+                }
             }
-            rules = rules.withVictory(new VictoryParams(modes, 0, stock.pointLimit(),
+            int limit = spec.wins().contains(PlaytestSpec.TIME) ? stock.turnLimit() : 0;
+            rules = rules.withVictory(new VictoryParams(modes, limit, stock.pointLimit(),
                     stock.citiesLost(), stock.cityCulture(), stock.civCulture(), stock.dominationLandPercent(),
                     stock.dominationPopulationPercent(), stock.wonderPoints(), stock.unitPoints(), stock.techPoints(),
                     stock.cityPoints(), stock.locationPoints(), stock.coalition()));
-            overrides.put("victory", String.join(",", spec.wins()) + " only, no turn limit of the file (file modes "
+            overrides.put("victory", (spec.wins().isEmpty() ? "none" : String.join(",", spec.wins()))
+                    + " only, turn limit " + limit + " (file modes "
                     + stock.modes() + ", limit " + stock.turnLimit() + "; domination " + stock.dominationLandPercent()
                     + "% land, " + stock.dominationPopulationPercent() + "% population)");
         }
