@@ -314,8 +314,8 @@ class DealAiTest {
         DealAi.negotiate(world, 0);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
 
-        // Общей границы нет, никого не убили, похода нет: через три десятка тихих ходов — мир даром.
-        for (int turn = 0; turn < 27; turn++) {
+        // Общей границы нет, никого не убили, похода нет: через полсотни тихих ходов — мир даром.
+        for (int turn = 0; turn < 47; turn++) {
             world.advanceTurn();
         }
         DealAi.negotiate(world, 0);
@@ -335,7 +335,7 @@ class DealAiTest {
         for (int i = 0; i < 8; i++) {
             world.addWarKill(0, 1);
         }
-        for (int turn = 0; turn < 25; turn++) {
+        for (int turn = 0; turn < 50; turn++) {
             world.advanceTurn();
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
