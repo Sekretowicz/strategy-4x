@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Сравнение серий «до/после» по войне и военным победам: виды побед, войны (число, длительность, исход), выбывшие,
-пик лидера по min(доля суши, доля жителей) — мерке господства, и итоги выбранных держав.
+пик доли жителей лидера (господству нужно 66 %), и итоги выбранных держав.
 
     python3 war_compare.py --runs до=<каталог> после=<каталог> [--civs germany,zululand]
 
@@ -49,13 +49,14 @@ def wars(r):
 
 def game(r, civs):
     P = list(r["series"])
-    land = r["milestones"]["landTiles"]
     peak, peak_civ, peak_turn = 0, "", 0
     for i, t in enumerate(r["sampleTurns"]):
         tc = sum(r["series"][p]["citizens"][i] for p in P) or 1
         for p in P:
             s = r["series"][p]
-            v = min(100 * s["territory"][i] / land, 100 * s["citizens"][i] / tc)
+            # Доля жителей: господство упирается в неё (метрика territory считает и воду в границах, а правило
+            # господства — только сушу, поэтому долю суши из отчёта не взять).
+            v = 100 * s["citizens"][i] / tc
             if v > peak:
                 peak, peak_civ, peak_turn = v, p, t
     defeated = [e["player"] for e in r["events"] if e["type"] == "defeated"]
@@ -101,8 +102,8 @@ def main():
     row("исходы войн", lambda g: dict(sum((x["outcome"] for x in g), collections.Counter())))
     row("городов взято на партию: медиана", lambda g: med([x["taken"] for x in g]))
     row("выбыло держав: всего / медиана на партию / max", lambda g: f"{sum(len(x['defeated']) for x in g)} / {med([len(x['defeated']) for x in g])} / {max(len(x['defeated']) for x in g)}")
-    row("пик лидера min(суша, жители), %: медиана / max", lambda g: f"{med([x['peak'] for x in g]):.1f} / {max(x['peak'] for x in g):.1f}")
-    row("партий с пиком ≥ 50 % / ≥ 66 %", lambda g: f"{sum(x['peak'] >= 50 for x in g)} / {sum(x['peak'] >= 66 for x in g)}")
+    row("пик доли жителей лидера, %: медиана / max", lambda g: f"{med([x['peak'] for x in g]):.1f} / {max(x['peak'] for x in g):.1f}")
+    row("партий с пиком жителей ≥ 50 % / ≥ 66 %", lambda g: f"{sum(x['peak'] >= 50 for x in g)} / {sum(x['peak'] >= 66 for x in g)}")
     for c in civs:
         row(f"{c}: побед / выбыл / городов к концу (медиана) / войн объявил (сумма)",
             lambda g, c=c: f"{sum(x['winner'] == c for x in g)} / {sum(x['civ'][c]['out'] for x in g)} / "
