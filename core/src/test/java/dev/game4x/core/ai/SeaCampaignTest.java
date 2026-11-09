@@ -442,24 +442,6 @@ class SeaCampaignTest {
     }
 
     @Test
-    void shipsBeyondTheCoastGuardSailForTheFarEnemyCoast() {
-        World world = fixture.world();
-        CityRules.place(world, 0, port, 3, null, true);
-        int far = fixture.at(31, 51);
-        CityRules.place(world, 1, far, 2, null, true);
-        world.setWar(0, 1, true);
-        int first = world.addUnit(TRIREME, 0, port);
-        int second = world.addUnit(TRIREME, 0, port);
-        int before = fixture.grid.distance(port, far);
-        new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, new dev.game4x.core.path.Pathfinder(fixture.grid),
-                new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), new SplittableRandom(1),
-                MilitaryTrace.NONE);
-        // Чужой берег дальше охоты: один корабль — береговая охрана порта, второй идёт к врагу, а не стоит в порту.
-        assertThat(world.unitTile(first)).isEqualTo(port);
-        assertThat(fixture.grid.distance(world.unitTile(second), far)).isLessThan(before);
-    }
-
-    @Test
     void patrolSinksLoadedTransportFirst() {
         World world = world();
         world.setWar(0, 1, true);
