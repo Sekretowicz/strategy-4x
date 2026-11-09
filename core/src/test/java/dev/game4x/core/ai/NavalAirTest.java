@@ -275,6 +275,25 @@ class NavalAirTest {
     }
 
     @Test
+    void neighbourBombersInReachCallForFightersBeforeTheWar() {
+        World world = world();
+        world.setWar(0, 1, false);
+        int city = world.cityAt(port);
+        long calm = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        // У соседа город в радиусе его бомбардировщиков от нашего и бомбардировщики в нём: истребитель нужен заранее, а
+        // не после первого налёта; мирный сосед — долей, враг — целиком.
+        int base = fixture.at(14, 10);
+        CityRules.place(world, 1, base, 2, null, false);
+        world.addUnit(BOMBER, 1, base);
+        world.addUnit(BOMBER, 1, base);
+        long peace = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        world.setWar(0, 1, true);
+        long war = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
+        assertThat(peace).isGreaterThan(calm);
+        assertThat(war).isGreaterThan(peace);
+    }
+
+    @Test
     void fighterOverACalmCityIsWantedLessWithEachOne() {
         World world = world();
         int city = world.cityAt(port);

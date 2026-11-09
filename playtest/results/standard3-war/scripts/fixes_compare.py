@@ -48,6 +48,16 @@ def game(r):
             ships[g + "_attacks"] += v.get("attacked", 0)
             if k == "curragh":
                 ships["curragh_built"] += v["built"]
+            ships[g + "_attacks_on_players"] += v.get("attacked", 0) - v.get("attackedBarbarians", 0)
+            ships[g + "_gone"] += v["gone"]
+            if k == "carrier":
+                ships["carrier_built"] += v["built"]
+                ships["carrier_gone"] += v["gone"]
+        for k, v in d.items():
+            if k in ("fighter", "jet_fighter", "stealth_fighter"):
+                ships["fighters_built"] += v["built"]
+            if k in ("bomber", "stealth_bomber"):
+                ships["bombers_built"] += v["built"]
     s = r["series"]
     return {
         "win": r.get("win") or "none", "turns": r["turnsPlayed"],
@@ -59,6 +69,10 @@ def game(r):
         "unitsEnd": sum(x["units"][-1] for x in s.values()),
         "defeated": sum(1 for e in ev if e["type"] == "defeated"),
         "wars": sum(1 for e in ev if e["type"] == "war"),
+        "sorties": sum(x.get("sorties", [0])[-1] for x in s.values()),
+        "airBattles": sum(x.get("air_battles", [0])[-1] for x in s.values()),
+        "interceptorsLost": sum(x.get("interceptors_lost", [0])[-1] for x in s.values()),
+        "shotDown": sum(x.get("planes_shot_down", [0])[-1] for x in s.values()),
         **ships,
     }
 
@@ -95,6 +109,18 @@ def main():
                   f"{sum(x.get('warship_attacks', 0) for x in g) / max(1, sum(x.get('warship_built', 0) for x in g)):.2f}")
     row("из них курраг, медиана", lambda g: med([x.get("curragh_built", 0) for x in g]))
     row("транспортов на партию (медиана)", lambda g: med([x.get("transport_built", 0) for x in g]))
+    row("атак кораблей на корабли держав, медиана на партию",
+        lambda g: med([x.get("warship_attacks_on_players", 0) for x in g]))
+    row("транспортов потоплено (пропало) / построено, всего",
+        lambda g: f"{sum(x.get('transport_gone', 0) for x in g)} / {sum(x.get('transport_built', 0) for x in g)}")
+    row("авианосцев потеряно / построено, всего",
+        lambda g: f"{sum(x.get('carrier_gone', 0) for x in g)} / {sum(x.get('carrier_built', 0) for x in g)}")
+    row("бомбардировщиков / истребителей на партию (медиана)",
+        lambda g: f"{med([x.get('bombers_built', 0) for x in g])} / {med([x.get('fighters_built', 0) for x in g])}")
+    row("вылетов на партию (медиана)", lambda g: med([x["sorties"] for x in g]))
+    row("воздушных боёв (перехватов) / истребителей в них погибло / сбито самолётов всего, всего",
+        lambda g: f"{sum(x['airBattles'] for x in g)} / {sum(x['interceptorsLost'] for x in g)} / "
+                  f"{sum(x['shotDown'] for x in g)}")
     row("технологий у лучшей, медиана", lambda g: med([x["techsMax"] for x in g]))
     row("юнитов к концу, медиана", lambda g: med([x["unitsEnd"] for x in g]))
     row("войн / выбыло (всего)", lambda g: f"{sum(x['wars'] for x in g)} / {sum(x['defeated'] for x in g)}")

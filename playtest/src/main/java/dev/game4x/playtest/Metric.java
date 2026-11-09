@@ -122,6 +122,9 @@ public enum Metric {
     SORTIES_HIT,
     PLANES_SHOT_DOWN,
     AIR_KILLS,
+    /** Накопительно: воздушных боёв — вылетов игрока, встреченных перехватчиком, и из них сбитых перехватчиков. */
+    AIR_BATTLES,
+    INTERCEPTORS_LOST,
     /** Накопительно: залпов стрелков (обстрел) и убитых ими юнитов. */
     VOLLEYS,
     VOLLEY_KILLS,
@@ -179,7 +182,8 @@ public enum Metric {
         groups.put("War", List.of(WARS, ON_CAMPAIGN, ON_HUNT, ARMY_ATTACK, ARMY_DEFENSE, THREAT, RESISTANCE,
                 BARBARIAN_BATTLES, BARBARIAN_BATTLES_WON, PLAYER_BATTLES, PLAYER_BATTLES_WON, CAMPAIGNS, HUNTS,
                 HUNTS_DROPPED, CAMPS_CLEARED));
-        groups.put("Air, sea, bombard", List.of(SORTIES, SORTIES_HIT, PLANES_SHOT_DOWN, AIR_KILLS, VOLLEYS,
+        groups.put("Air, sea, bombard", List.of(SORTIES, SORTIES_HIT, PLANES_SHOT_DOWN, AIR_KILLS, AIR_BATTLES,
+                INTERCEPTORS_LOST, VOLLEYS,
                 VOLLEY_KILLS, CONVOYS, LANDINGS, SHIP_ATTACKS));
         groups.put("Diplomacy", List.of(DEALS, RESOURCE_DEALS, TRADES, TECHS_GOT, TECHS_GIVEN, DEALS_BROKEN,
                 DEALS_ENDED));

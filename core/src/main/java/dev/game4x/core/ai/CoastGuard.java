@@ -19,7 +19,9 @@ import java.util.random.RandomGenerator;
  * Береговая охрана: пока игрок воюет с тем, до кого можно доплыть, ему нужен боевой корабль на каждые
  * {@code coastPerShip} своих городов у общей с врагом воды (не больше {@code maxPatrols}). Свободный боевой
  * корабль ищет вражеский корабль не дальше {@code huntRange} клеток в той же воде, который ему по силам
- * (атака не меньше {@code huntPercent} защиты клетки), — сначала гружёный транспорт — и бьёт его, если шанс не ниже {@code attackPermille}; добычи нет — корабль с
+ * (шанс победы не ниже {@link #need}: гружёный транспорт и авианосец — {@link #VALUABLE_PERMILLE}, корабль у своего
+ * берега — {@link #DEFEND_PERMILLE}, иначе {@code attackPermille}; атака меньше половины {@code huntPercent} защиты
+ * клетки, приведённой к порогу, отсеивается без расчёта шанса), — сначала гружёный транспорт — и бьёт его; добычи нет — корабль с
  * обстрелом и целым корпусом идёт к вражескому городу у той же воды и встаёт рядом: по городу бьёт
  * {@link Barrage} после всех передвижений (сначала по цели своего похода, иначе по ближнему городу; корабль у
  * чужих стен размягчает оборону штурму и без похода). Остальные и раненые идут в ближайший свой порт у этой воды и
@@ -46,6 +48,15 @@ public final class CoastGuard implements Fleet {
     private static final int IMPROVEMENT_SHORE = 300;
     /** Авианосец держится на такой доле радиуса самолётов от цели, в процентах. */
     private static final int STANDOFF_PERCENT = 70;
+    /**
+     * Гружёный транспорт и авианосец бьют уже при таком шансе, в тысячных: размен боевого корабля на транспорт с
+     * войсками или на авианосец с крылом выгоден.
+     */
+    private static final int VALUABLE_PERMILLE = 300;
+    /** Вражеский корабль у своего берега бьют уже при таком шансе, в тысячных: берег защищают, а не ждут. */
+    private static final int DEFEND_PERMILLE = 350;
+    /** «У своего берега» — не дальше стольких клеток от своего города. */
+    private static final int DEFEND_RADIUS = 4;
 
     private final MilitaryAi.Weights weights;
 
@@ -284,8 +295,15 @@ public final class CoastGuard implements Fleet {
             }
             int tile = world.unitTile(other);
             int distance = grid.distance(from, tile);
-            if (distance > weights.huntRange() || !world.map().isWater(tile) || world.waterBodyOf(tile) != body
-                    || power * 100 < (long) CombatRules.defensePower(world, tile) * weights.huntPercent()) {
+            if (distance > weights.huntRange() || !world.map().isWater(tile) || world.waterBodyOf(tile) != body) {
+                continue;
+            }
+            // Шанс, а не «атака не меньше защиты»: с прежним фильтром броненосец (5.6) никогда не шёл на броненосец и
+            // конвой под охраной не трогали — морских боёв было ~90 на партию standard3 при ~1300 боевых кораблях.
+            int need = need(world, player, tile);
+            if (power * 100 < (long) CombatRules.defensePower(world, tile) * weights.huntPercent() * need
+                    / weights.attackPermille() / 2
+                    || chanceFrom(world, ship, tile) * 1000 < need) {
                 continue;
             }
             UnitDef def = world.unitDef(other);
@@ -448,7 +466,7 @@ public final class CoastGuard implements Fleet {
             }
         }
         if (grid.distance(world.unitTile(ship), prey) != 1 || world.unitMoves(ship) <= 0
-                || CombatRules.winChance(world, ship, prey) * 1000 < weights.attackPermille()) {
+                || CombatRules.winChance(world, ship, prey) * 1000 < need(world, world.unitOwner(ship), prey)) {
             return;
         }
         CombatRules.Rounds rounds = new CombatRules.Rounds();
@@ -456,6 +474,32 @@ public final class CoastGuard implements Fleet {
         Forces.fight(world, ship, prey, random, rounds, trace);
         trace.hunted(player, ship, prey,
                 world.unitExists(ship) && rounds.retreated() != CombatRules.Rounds.ATTACKER);
+    }
+
+    /**
+     * Какой шанс победы нужен, чтобы бить корабли на клетке, в тысячных: гружёный транспорт или авианосец —
+     * {@link #VALUABLE_PERMILLE}, корабль у своего берега — {@link #DEFEND_PERMILLE}, иначе — {@code attackPermille}.
+     */
+    private int need(World world, int player, int tile) {
+        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            if (world.unitOwner(unit) != player && (world.cargoCount(unit) > 0
+                    || TransportRules.isCarrier(world.unitDef(unit)))) {
+                return Math.min(VALUABLE_PERMILLE, weights.attackPermille());
+            }
+        }
+        GridTopology grid = world.map().grid();
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) == player && grid.distance(world.cityTile(city), tile) <= DEFEND_RADIUS) {
+                return Math.min(DEFEND_PERMILLE, weights.attackPermille());
+            }
+        }
+        return weights.attackPermille();
+    }
+
+    /** Шанс победы над кораблями на клетке, если подойти к ней ({@link #approach}); подойти некуда — ноль. */
+    private static double chanceFrom(World world, int ship, int tile) {
+        int from = approach(world, ship, tile);
+        return from == World.NONE ? 0 : CombatRules.winChanceFrom(world, ship, from, tile);
     }
 
     /** Свободная клетка воды рядом с добычей, ближайшая к кораблю. */

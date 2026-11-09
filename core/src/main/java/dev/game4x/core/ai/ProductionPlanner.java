@@ -166,6 +166,7 @@ public final class ProductionPlanner {
      *                         гонка (не подогнаны плейтестом: партий до космической эпохи пока нет)
      * @param fleetPeacePercent какой долей считается во флоте ({@code fleet}) флот того, с кем мир (враг — целиком)
      * @param fleetFloorPercent нижняя доля нажима на море без чужого флота: корабль — когда больше строить нечего
+     * @param strikePeacePercent какой долей бомбардировщику ({@code bomber}) считаются защита и флот того, с кем мир
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker,
@@ -175,11 +176,12 @@ public final class ProductionPlanner {
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
                           int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
                           int bomber, int interceptor, int carrier, int wing, int coverPercent, int shipyardReach,
-                          int space, int fleetPeacePercent, int fleetFloorPercent) {
+                          int space, int fleetPeacePercent, int fleetFloorPercent,
+                          int strikePeacePercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
                 200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 1000, 450, 45,
-                1000, 10, 5);
+                1000, 10, 5, 25);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -410,7 +412,10 @@ public final class ProductionPlanner {
         // но не до нуля (округление вверх). С постоянной нижней долей бомбардировщики в вечном мире (ancient,
         // seed 31–41) копились сотнями; с формой флота (в квадратах, при перевесе — к нулю) в WW2 самолётов строили на
         // треть меньше. Истребители — по угрозе этому городу, палубы — по числу самолётов и этому же нажиму.
-        long airNeed = forces.resistance(owner) + forces.navalThreat(owner);
+        // Защита и флот того, с кем мир, — долей strikePeacePercent: с полной долей бомбардировщик выигрывал выбор почти в
+        // каждом городе вглубь суши и в мирное время — ~720 на партию standard3 против ~7 истребителей.
+        long airNeed = forces.resistance(owner, weights.strikePeacePercent())
+                + forces.navalThreat(owner, weights.strikePeacePercent());
         long airOwn = forces.strike(owner);
         long airMark = peaceMark(cities * freshBomb, airNeed);
         long airSum = airNeed + airOwn + airMark;
@@ -422,7 +427,11 @@ public final class ProductionPlanner {
         // доля, тающая с каждым истребителем над городом: прикрытие нужно и в мире, но немного; под угрозой — как
         // прежде. Прежде без угрозы нажим был нулём, и в вечном мире держава строила сотни бомбардировщиков и ни одного
         // истребителя.
-        long skyThreat = bestFighter > 0 ? forces.airThreat(owner, tile) : 0;
+        // Угроза — не только бомбардировщики врага в радиусе сейчас (airThreat), но и все бомбардировщики соседей, кто
+        // дотянется до города со своих городов (airMenace; мирный — долей peaceThreatPercent): истребители нужны до
+        // первого налёта. Только по airThreat истребители появлялись, когда война уже шла, — ~7 на партию standard3.
+        long skyThreat = bestFighter > 0 ? Math.max(forces.airThreat(owner, tile),
+                forces.airMenace(owner, tile, weights.peaceThreatPercent())) : 0;
         long skyCover = MilitaryPower.airCover(world, owner, tile) * weights.coverPercent() / 100;
         long skyMark = peaceMark((long) bestFighter * weights.coverPercent() / 100, skyThreat);
         int skyPressure = skyThreat + skyMark <= 0 ? 0

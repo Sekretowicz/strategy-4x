@@ -1250,6 +1250,12 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (shotDown) {
             count(player, Metric.PLANES_SHOT_DOWN);
         }
+        if (stopped == dev.game4x.core.rules.AirRules.Sortie.INTERCEPTOR) {
+            count(player, Metric.AIR_BATTLES);
+        }
+        if (interceptorLost) {
+            count(player, Metric.INTERCEPTORS_LOST);
+        }
         if (player >= 0 && player < owners) {
             counters[player][Metric.AIR_KILLS.ordinal()] += kills;
         }

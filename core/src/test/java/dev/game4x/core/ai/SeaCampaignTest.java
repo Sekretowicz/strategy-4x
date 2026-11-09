@@ -419,6 +419,29 @@ class SeaCampaignTest {
     }
 
     @Test
+    void guardMeetsAnEqualShipOffItsOwnCoastButNotFarAway() {
+        // Трирема на трирему — около половины шансов: меньше обычного порога (attackPermille), но у своего берега
+        // корабль бьют (DEFEND_PERMILLE), а вдали — нет.
+        World world = world();
+        world.setWar(0, 1, true);
+        world.addUnit(TRIREME, 0, fixture.at(20, 10));
+        world.addUnit(TRIREME, 1, fixture.at(22, 12));
+        LandCampaignTest.Log log = new LandCampaignTest.Log();
+        new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, new dev.game4x.core.path.Pathfinder(fixture.grid),
+                new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), new SplittableRandom(1), log);
+        assertThat(log.hunts).isEqualTo(1);
+
+        World far = world();
+        far.setWar(0, 1, true);
+        far.addUnit(TRIREME, 0, fixture.at(26, 10));
+        far.addUnit(TRIREME, 1, fixture.at(28, 12));
+        LandCampaignTest.Log quiet = new LandCampaignTest.Log();
+        new CoastGuard(MilitaryAi.Weights.DEFAULT).command(far, 0, new dev.game4x.core.path.Pathfinder(fixture.grid),
+                new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), new SplittableRandom(1), quiet);
+        assertThat(quiet.hunts).isZero();
+    }
+
+    @Test
     void patrolSinksLoadedTransportFirst() {
         World world = world();
         world.setWar(0, 1, true);

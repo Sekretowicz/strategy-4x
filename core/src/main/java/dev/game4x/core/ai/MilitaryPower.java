@@ -45,6 +45,8 @@ public final class MilitaryPower {
     /** Сильнейший бомбардировщик, которого игрок может строить: сила вылета и радиус. */
     private final int[] bestBomber;
     private final int[] bestReach;
+    /** Дальность самых дальних бомбардировщиков игрока, какие у него уже есть. */
+    private final int[] strikeReach;
 
     /**
      * @param overseasPercent какую долю силы соперника считать, когда у него нет города (у варваров —
@@ -63,6 +65,7 @@ public final class MilitaryPower {
         decks = new int[world.playerCount() + 1];
         bestBomber = new int[world.playerCount() + 1];
         bestReach = new int[world.playerCount() + 1];
+        strikeReach = new int[world.playerCount() + 1];
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit)) {
                 continue;
@@ -79,6 +82,10 @@ public final class MilitaryPower {
                 planes[world.unitOwner(unit)]++;
                 strike[world.unitOwner(unit)] += AirRules.bomber(world.unitDef(unit))
                         ? bomb(world.unitDef(unit)) * factor(world, unit) : 0;
+                if (AirRules.bomber(world.unitDef(unit))) {
+                    strikeReach[world.unitOwner(unit)] = Math.max(strikeReach[world.unitOwner(unit)],
+                            world.unitDef(unit).range());
+                }
                 continue;
             }
             UnitDef def = world.unitDef(unit);
@@ -148,6 +155,32 @@ public final class MilitaryPower {
             }
         }
         return threat;
+    }
+
+    /**
+     * Сколько бомбардировщиков соседей может дотянуться до клетки: вся бомбёжка ({@link #strike}, в силе вылета)
+     * каждого соперника, у которого есть город в радиусе его бомбардировщиков (уже построенных или лучших, каких он
+     * может строить), — враг целиком, тот, с кем мир, — долей {@code peacePercent}, с кем мир закреплён, — никак. Не
+     * где самолёты сейчас ({@link #airThreat}), а чем город могут бомбить: истребители нужны заранее, а не после
+     * первого налёта.
+     */
+    public long airMenace(int player, int tile, int peacePercent) {
+        GridTopology grid = world.map().grid();
+        long menace = 0;
+        for (int rival = 0; rival < world.playerCount(); rival++) {
+            int reach = Math.max(strikeReach[rival], bestReach[rival]);
+            if (rival == player || strike[rival] == 0 || reach == 0 || DiplomacyRules.lockedPeace(world, player, rival)) {
+                continue;
+            }
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == rival && grid.distance(world.cityTile(city), tile) <= reach) {
+                    long sum = strike[rival] / 100;
+                    menace += world.atWar(player, rival) ? sum : sum * peacePercent / 100;
+                    break;
+                }
+            }
+        }
+        return menace;
     }
 
     /** {@link #airThreat} всех клеток сразу, по номеру клетки: так стоянку флота ищут без обхода юнитов на клетку. */
@@ -294,10 +327,16 @@ public final class MilitaryPower {
      * доли «с другого материка» здесь нет — флот за проливом как раз и доплывёт. С кем мир закреплён — не в счёт.
      */
     public long navalThreat(int player) {
+        return navalThreat(player, 100);
+    }
+
+    /** {@link #navalThreat}, где флот того, с кем мир, считается долей {@code peacePercent}. */
+    public long navalThreat(int player, int peacePercent) {
         long worst = 0;
         for (int rival = 0; rival < navy.length; rival++) {
             if (rival != player && !DiplomacyRules.lockedPeace(world, player, rival)) {
-                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100 : navy[rival]);
+                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100
+                        : navy[rival] * peacePercent / 100);
             }
         }
         return worst;
@@ -339,7 +378,7 @@ public final class MilitaryPower {
      * закреплён — не в счёт.
      */
     public long threat(int player) {
-        return worst(player, attack);
+        return worst(player, attack, 100);
     }
 
     /**
@@ -347,17 +386,23 @@ public final class MilitaryPower {
      * кем мир закреплён, напасть нельзя — не в счёт.
      */
     public long resistance(int player) {
-        return worst(player, defense);
+        return worst(player, defense, 100);
     }
 
-    private long worst(int player, long[] power) {
+    /** {@link #resistance}, где защита того, с кем мир, считается долей {@code peacePercent}. */
+    public long resistance(int player, int peacePercent) {
+        return worst(player, defense, peacePercent);
+    }
+
+    private long worst(int player, long[] power, int peacePercent) {
         long worst = 0;
         for (int rival = 0; rival < power.length; rival++) {
             if (rival == player || power[rival] == 0 || DiplomacyRules.lockedPeace(world, player, rival)) {
                 continue;
             }
             long weighed = neighbors(player, rival) ? power[rival] : power[rival] * overseasPercent / 100;
-            worst = Math.max(worst, world.atWar(player, rival) ? weighed * warPercent / 100 : weighed);
+            worst = Math.max(worst, world.atWar(player, rival) ? weighed * warPercent / 100
+                    : weighed * peacePercent / 100);
         }
         return worst;
     }
