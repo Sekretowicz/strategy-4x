@@ -99,6 +99,7 @@ public final class CoastGuard implements Fleet {
         int[] area = new int[side * side];
         boolean[] guards = new boolean[world.unitSlots()];
         sailCarriers(world, player, guards, pathfinder, scratch);
+        int home = wanted(world, player);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!patrol(world, player, unit) || world.unitMoves(unit) <= 0 || guards[unit]) {
                 continue;
@@ -113,6 +114,9 @@ public final class CoastGuard implements Fleet {
                 if (near != World.NONE && near != world.unitTile(unit)) {
                     UnitRules.moveToward(world, unit, near, pathfinder, scratch);
                 }
+            } else if (home-- <= 0 && raid(world, unit, pathfinder, scratch)) {
+                // Сверх береговой охраны — к чужому берегу: там корабль начнёт обстрел, а флот врага выйдет на него.
+                continue;
             } else if (world.unitOrder(unit) != UnitOrder.SENTRY.ordinal()
                     || world.cityAt(world.unitTile(unit)) == World.NONE) {
                 goHome(world, unit, pathfinder, scratch);
@@ -500,6 +504,43 @@ public final class CoastGuard implements Fleet {
     private static double chanceFrom(World world, int ship, int tile) {
         int from = approach(world, ship, tile);
         return from == World.NONE ? 0 : CombatRules.winChanceFrom(world, ship, from, tile);
+    }
+
+    /**
+     * Вылазка: целый корабль идёт к ближнему прибрежному городу врага у той же воды, как бы далеко тот ни был. Без
+     * неё флоты стояли по своим портам и не встречались: охота ({@code huntRange}) и обстрел берега видят только на
+     * 12 клеток, а враг — в 14–17 (standard3, seed 5, ход 330), и морских боёв было ~0,7 на корабль за партию.
+     *
+     * @return пошёл ли корабль
+     */
+    private static boolean raid(World world, int ship, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (world.unitHitPoints(ship) < world.unitMaxHitPoints(ship)) {
+            return false;
+        }
+        GridTopology grid = world.map().grid();
+        int player = world.unitOwner(ship);
+        int from = world.unitTile(ship);
+        int body = Forces.bodyOf(world, from);
+        int best = World.NONE;
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            int tile = world.cityTile(city);
+            if (owner != player && owner < world.playerCount() && DiplomacyRules.atWar(world, player, owner)
+                    && Forces.touches(world, tile, body)
+                    && (best == World.NONE || grid.distance(from, tile) < grid.distance(from, best))) {
+                best = tile;
+            }
+        }
+        int water = best == World.NONE ? World.NONE : approach(world, ship, best);
+        if (water == World.NONE) {
+            return false;
+        }
+        if (water == from) {
+            // Уже у чужого берега: стоит там, а не уходит домой, чтобы назавтра вернуться.
+            return true;
+        }
+        UnitRules.moveToward(world, ship, water, pathfinder, scratch);
+        return true;
     }
 
     /** Свободная клетка воды рядом с добычей, ближайшая к кораблю. */
