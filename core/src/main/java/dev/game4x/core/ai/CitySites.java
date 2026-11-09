@@ -369,6 +369,12 @@ public final class CitySites {
             if (!ferry && world.continentOf(around[i]) != continent) {
                 continue;
             }
+            if (Colonists.occupied(world, player, around[i])) {
+                // На месте чужой юнит — поселенцу туда не встать. Без этой проверки шесть городов Египта строили
+                // поселенцев ради клетки, где стоял немецкий поселенец, и те вливались обратно: 310 за партию
+                // (standard3 v4, seed 53).
+                continue;
+            }
             int score = score(around[i]);
             if (score != NO_SITE && score >= weights.minScore()) {
                 return true;

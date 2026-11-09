@@ -40,6 +40,20 @@ class CitySitesTest {
     }
 
     @Test
+    void siteUnderAForeignUnitIsNotNear() {
+        World world = fixture.world();
+        CitySites sites = new CitySites(world, 0);
+        int site = fixture.at(20, 20);
+        assertThat(sites.anyNear(site, 0)).isTrue();
+
+        // Чужой юнит на месте: поселенцу туда не встать, и городу незачем строить поселенца ради него
+        // (standard3 v4, seed 53: немецкий поселенец в границах Египта, 310 египетских поселенцев влились обратно).
+        world.addUnit(AiFixture.SETTLER, 1, site);
+        assertThat(new CitySites(world, 0).anyNear(site, 0)).isFalse();
+        assertThat(new CitySites(world, 1).anyNear(site, 0)).isTrue();
+    }
+
+    @Test
     void riverMultipliesScore() {
         fixture.river(40, 40);
         World world = fixture.world();
