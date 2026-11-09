@@ -647,6 +647,26 @@ class DealAiTest {
     }
 
     @Test
+    void peaceSignedThisTurnIsNotBrokenByAnAllianceAtAnyPrice() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 2, 1);
+        DiplomacyRules.declareWar(world, 0, 1);
+        assertThat(DealRules.sign(world, 2, 1, new long[] {DealRules.item(Kind.PEACE, 2)})).isEqualTo(Offer.OK);
+        long[] alliance = {DealRules.item(Kind.ALLIANCE, 0, 1, 0), gold(0, 1000)};
+
+        // В тот же ход союз против того, с кем только что помирился, — ни за какие деньги: он сорвал бы мир, не дав
+        // ему и хода (standard3 v4, seed 100, ход 280).
+        assertThat(DealAi.judge(world, 2, 0, alliance)).isEqualTo(Verdict.NEVER);
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 2, 1)).isFalse();
+
+        // Ходом позже — уже не запрет, а цена (recentPeaceIsNotBrokenForAnAlliance).
+        world.advanceTurn();
+        assertThat(DealAi.judge(world, 2, 0, alliance)).isNotEqualTo(Verdict.NEVER);
+    }
+
+    @Test
     void aiAtWarDoesNotJoinAnotherOne() {
         fixture.players = 4;
         World world = acquainted();

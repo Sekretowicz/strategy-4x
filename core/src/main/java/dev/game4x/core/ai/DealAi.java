@@ -349,9 +349,9 @@ public final class DealAi {
     }
 
     /**
-     * Сделку не подписать, или в ней то, чего ИИ не отдаст ни за что, или союз, который втянул бы в войну ИИ,
-     * которому ещё есть куда расселяться, который уже воюет или связан с целью сделкой в её сроке (мир — тоже), или
-     * сепаратный мир с тем, против кого у ИИ союз в его сроке.
+     * Сделку не подписать, или в ней то, чего ИИ не отдаст ни за что, или союз против того, с кем ИИ подписал мир
+     * в этот же ход, или союз, который втянул бы в войну ИИ, уже воюющего (свободная земля и сделки с целью — не
+     * запрет, а цена, {@link #allianceGain}), или сепаратный мир с тем, против кого у ИИ союз в его сроке.
      */
     private static boolean blocked(World world, int ai, int other, long[] items) {
         if (DealRules.canSign(world, ai, other, items) != Offer.OK) {
@@ -366,6 +366,13 @@ public final class DealAi {
             return true;
         }
         for (long item : items) {
+            if (DealRules.kind(item) == Kind.ALLIANCE && !DiplomacyRules.atWar(world, ai, DealRules.arg(item))
+                    && peaceThisTurn(world, ai, DealRules.arg(item))) {
+                // Мир, подписанный в этот же ход, союзом не рвут: иначе в один ход подписывали мир с целью и союз против
+                // неё, и союз тут же рвал мир, не дав ему и хода (standard3 v4: seed 100, ходы 280 и 311; seed 85, 250;
+                // seed 86, 381). Мир постарше сорвать можно, но дорого (allianceGain) — решение от 2026-11-03.
+                return true;
+            }
             if (never(world, ai, item) || DealRules.kind(item) == Kind.ALLIANCE
                     && !DiplomacyRules.atWar(world, ai, DealRules.arg(item))
                     && WarDecision.willingness(world, ai, DealRules.arg(item), forces(world)) <= 0) {
@@ -382,6 +389,12 @@ public final class DealAi {
     private static boolean never(World world, int ai, long item) {
         return DealRules.giver(item) == ai && DealRules.kind(item) == Kind.RESOURCE
                 && TradeRules.exportable(world, ai, DealRules.arg(item)) <= 1;
+    }
+
+    /** Подписал ли ИИ мир с {@code other} в этот ход. */
+    private static boolean peaceThisTurn(World world, int ai, int other) {
+        int deal = DealRules.find(world, ai, other, Kind.PEACE, DealRules.NO_ARG);
+        return deal != World.NONE && world.dealSigned(deal) == world.turn();
     }
 
     /** Связан ли ИИ союзом против {@code enemy}, не отслужившим срок. */
