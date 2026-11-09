@@ -1,8 +1,8 @@
 package dev.game4x.core.rules;
 
-import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.data.VictoryParams.Mode;
+import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.VictoryRules.Win;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -87,6 +87,9 @@ class VictoryRulesTest {
         assertThat(world.playerDefeated(1)).isTrue();
         assertThat(world.unitExists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
+        // Война с выбывшим кончилась: добивший свободен для новой войны и союза.
+        assertThat(world.atWar(0, 1)).isFalse();
+        assertThat(DiplomacyRules.atWar(world, 0)).isFalse();
     }
 
     @Test
