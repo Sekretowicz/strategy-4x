@@ -502,6 +502,19 @@ class SeaCampaignTest {
         assertThat(surplus).isLessThan(even / 4).isPositive();
     }
 
+    @Test
+    void peacefulFleetWeighsFarLessThanAnEnemyOne() {
+        World world = world();
+        world.addUnit(TRIREME, 1, fixture.at(26, 10));
+        int city = world.cityAt(port);
+        long peace = fleetTerm(world, city);
+        world.setWar(0, 1, true);
+        long war = fleetTerm(world, city);
+        // Флот того, с кем мир, — малая доля: корабль строят, когда больше нечего, а не наперегонки с соседями
+        // (standard3, seed 1–40: ~1200 боевых кораблей на партию, по 0,1–0,4 атаки на корабль).
+        assertThat(peace).isPositive().isLessThan(war / 2);
+    }
+
     private long fleetTerm(World world, int city) {
         long[] fleet = new long[1];
         ProductionPlanner.choose(world, city, new CitySites(world, 0), ProductionPlanner.Weights.DEFAULT.forces(world),
