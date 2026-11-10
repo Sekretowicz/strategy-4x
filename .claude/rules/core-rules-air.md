@@ -19,4 +19,4 @@ paths:
 шанс — `BombardParams.interceptPercent`, по невидимке `stealth` — свой; бой насмерть, перехваченный не бомбит),
 зенитная батарея города (`battery`, `Stat.AIR_DEFENSE`), юниты ПВО клетки (`UnitDef.airDefense`,
 `flakPermille`); дежурство (`patrol`, `patrolling`, метка `air_intercept`) — приказ `UnitOrder.INTERCEPT`,
-перехват в половине радиуса раз за ход. Точной бомбёжки и разведки нет. ИИ — `Barrage.fly`.
+перехват во всём радиусе истребителя раз за ход. Точной бомбёжки и разведки нет. ИИ — `Barrage.fly`.

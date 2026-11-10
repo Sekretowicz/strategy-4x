@@ -62,7 +62,7 @@ public class AirMissionsTest {
     /** Свой город — база; до чужого пять клеток. */
     private final int home = at(10, 10);
     private final int rival = at(20, 10);
-    /** Поле в трёх клетках от своей базы и в двух от чужой: истребитель оттуда достаёт (половина радиуса — 3). */
+    /** Поле в трёх клетках от своей базы и в двух от чужой: истребитель оттуда достаёт (радиус — 6). */
     private final int field = at(16, 10);
 
     private int at(int x, int y) {
@@ -139,7 +139,7 @@ public class AirMissionsTest {
     }
 
     @Test
-    void patrollingFighterInterceptsOnceATurnWithinHalfItsRange() {
+    void patrollingFighterInterceptsOnceATurnWithinItsRange() {
         World world = world(grid);
         int first = world.addUnit(BOMBER, 0, home);
         int second = world.addUnit(BOMBER, 0, home);
@@ -151,8 +151,9 @@ public class AirMissionsTest {
         assertThat(AirRules.interceptor(world, 0, field)).isEqualTo(World.NONE);
         assertThat(AirRules.patrol(world, fighter)).isTrue();
         assertThat(AirRules.interceptor(world, 0, field)).isEqualTo(fighter);
-        // В четырёх клетках от его базы — уже за половиной радиуса (6 / 2 = 3).
-        assertThat(AirRules.interceptor(world, 0, at(12, 10))).isEqualTo(World.NONE);
+        // Весь радиус: в шести клетках от его базы ещё перехватывает, в семи — уже нет.
+        assertThat(AirRules.interceptor(world, 0, at(8, 10))).isEqualTo(fighter);
+        assertThat(AirRules.interceptor(world, 0, at(6, 10))).isEqualTo(World.NONE);
 
         // Перехват состоялся, истребитель выиграл все раунды: бомбардировщик сбит, цель цела.
         AirRules.bomb(world, first, field, dice(0, 0), sortie);
