@@ -80,6 +80,8 @@ final class Civ3Hud implements Disposable {
      */
     static final int COMMAND_DIPLOMACY = 33;
     static final int COMMAND_ESPIONAGE = 34;
+    /** Улучшить устаревший юнит в своём городе за золото: кнопка с молнией, как в оригинале (U). */
+    static final int COMMAND_UPGRADE = 35;
     static final int CONSOLE_DIPLOMACY = 1;
     static final int CONSOLE_ESPIONAGE = 2;
     /** Что выбранный юнит может сделать прямо сейчас: биты для {@code abilities}; кнопки остального не видны. */
@@ -107,13 +109,17 @@ final class Civ3Hud implements Disposable {
     static final int CAN_REBASE = 2097152;
     static final int CAN_CLEAR_FOREST = 4194304;
     static final int CAN_CLEAR_WETLANDS = 8388608;
+    static final int CAN_UPGRADE = 16777216;
     /**
      * Где кнопка команды лежит в листе кнопок: столбец и строка; у конца хода своя картинка.
      * Раскладка — листа из Conquests (он перекрывает лист базовой игры, а устроен иначе).
      */
     private static final int[][] COMMAND_CELL = {{0, 0}, {1, 0}, {3, 0}, {5, 2}, {0, 0}, {6, 2}, {1, 3}, {2, 3},
             {2, 0}, {6, 0}, {4, 0}, {2, 1}, {0, 4}, {0, 3}, {5, 5}, {4, 2}, {7, 2}, {6, 5}, {6, 4}, {5, 0}, {5, 4}, {7, 4}, {0, 5},
-            {3, 3}, {4, 3}};
+            {3, 3}, {4, 3},
+            // 25..34 — кнопки над панелью и на её колонне, у них свои листы.
+            null, null, null, null, null, null, null, null, null, null,
+            {7, 1}};
     /**
      * Ряды кнопок: бит возможности и её команда, слева направо. Внизу обычные приказы, над ними
      * умения юнита.
@@ -121,7 +127,7 @@ final class Civ3Hud implements Disposable {
     private static final int[][][] ROWS = {
             {{CAN_SKIP, COMMAND_SKIP}, {CAN_WAIT, COMMAND_WAIT}, {CAN_FORTIFY, COMMAND_FORTIFY},
                     {CAN_SENTRY, COMMAND_SENTRY}, {CAN_GOTO, COMMAND_GOTO}, {CAN_DISBAND, COMMAND_DISBAND}},
-            {{CAN_BOMBARD, COMMAND_BOMBARD}, {CAN_BOMBING, COMMAND_BOMBING}, {CAN_INTERCEPT, COMMAND_INTERCEPT},
+            {{CAN_UPGRADE, COMMAND_UPGRADE}, {CAN_BOMBARD, COMMAND_BOMBARD}, {CAN_BOMBING, COMMAND_BOMBING}, {CAN_INTERCEPT, COMMAND_INTERCEPT},
                     {CAN_REBASE, COMMAND_REBASE},
                     {CAN_FOUND_CITY, COMMAND_FOUND_CITY}, {CAN_COLONY, COMMAND_COLONY}, {CAN_JOIN_CITY, COMMAND_JOIN_CITY},
                     {CAN_ROAD, COMMAND_ROAD},
@@ -485,6 +491,7 @@ final class Civ3Hud implements Disposable {
             case COMMAND_GOTO -> "Go to (G)";
             case COMMAND_PILLAGE -> "Pillage (P)";
             case COMMAND_JOIN_CITY -> "Join city (Shift+J)";
+            case COMMAND_UPGRADE -> "Upgrade unit (U)";
             case COMMAND_FORTRESS -> "Build fortress (Ctrl+F)";
             case COMMAND_AIRFIELD -> "Build airfield (Ctrl+A)";
             case COMMAND_BOMBARD -> "Bombard (B)";

@@ -88,10 +88,15 @@ public record BuildingDef(
     public static final String TAG_SIZE_CITY = "size_city";
     /** Позволяет городу вырасти в мегаполис (больница). */
     public static final String TAG_SIZE_METROPOLIS = "size_metropolis";
-    /** Сухопутные, морские, воздушные юниты, построенные в городе, появляются на уровень опытнее. */
+    /**
+     * Сухопутные, морские, воздушные юниты, построенные в городе, появляются на уровень опытнее; в городе с такой
+     * постройкой юниты той же стихии улучшаются ({@code UnitRules.upgrade}) — казармы, гавань, аэропорт.
+     */
     public static final String TAG_VETERAN_LAND = "veteran_land";
     public static final String TAG_VETERAN_SEA = "veteran_sea";
     public static final String TAG_VETERAN_AIR = "veteran_air";
+    /** Чудо на всю державу: улучшение юнитов вдвое дешевле (Leonardo's Workshop). */
+    public static final String TAG_HALF_UPGRADE_COST = "half_upgrade_cost";
     /** Роскошь радует город сильнее: каждый следующий её вид даёт больше счастливых лиц (рынок). */
     public static final String TAG_LUXURY_TRADE = "luxury_trade";
     /** Город торгует по морю: его торговая сеть соединена с сетями других таких городов на том же море (гавань). */

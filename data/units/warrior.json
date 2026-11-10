@@ -4,6 +4,6 @@
   "attack": 1,
   "defense": 1,
   "moves": 1,
-  "tags": ["infantry", "ancient", "melee"],
+  "tags": ["infantry", "ancient", "melee", "upgrades"],
   "upgradesTo": ["spearman", "archer"]
 }

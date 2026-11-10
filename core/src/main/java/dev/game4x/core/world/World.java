@@ -2289,6 +2289,26 @@ public final class World {
         freeUnits[freeUnitCount++] = unit;
     }
 
+    /**
+     * Меняет тип юнита без проверки правил (улучшение устаревшего): опыт, приказ, очки движения остаются, урон —
+     * тот же в очках здоровья, но не ниже одного; обзор пересчитывается по новому типу (радар).
+     */
+    public void setUnitType(int unit, int type) {
+        if (type < 0 || type >= unitTypes.size()) {
+            throw new IllegalArgumentException("Unknown unit type " + type);
+        }
+        int lost = unitMaxHitPoints(unit) - unitHitPoints[unit];
+        int owner = unitOwner[unit];
+        int tile = unitTile[unit];
+        unitSight(unit, owner, tile, -1);
+        playerKings[owner] -= (short) (Bits.get(unitTypeKing, unitType[unit]) ? 1 : 0);
+        unitType[unit] = (short) type;
+        playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
+        int max = unitMaxHitPoints(unit);
+        unitHitPoints[unit] = (short) (max == 0 ? 0 : Math.max(1, max - lost));
+        unitSight(unit, owner, tile, 1);
+    }
+
     /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке своего корабля. */
     public int unitCarrier(int unit) {
         return unitCarrier[unit];

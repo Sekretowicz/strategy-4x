@@ -858,7 +858,8 @@ public final class CityRules {
                 && (civ == null || def.civs().isEmpty() || def.civs().contains(civ.id()));
     }
 
-    private static Build canBuildIgnoringUpgrades(World world, int city, int unitType) {
+    /** Может ли город строить тип, не глядя на устаревание: технология, ресурсы, цивилизация, берег. */
+    static Build canBuildIgnoringUpgrades(World world, int city, int unitType) {
         if (city < 0 || city >= world.cityCount()) {
             return Build.NO_CITY;
         }

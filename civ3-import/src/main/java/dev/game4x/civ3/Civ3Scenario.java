@@ -373,6 +373,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if ((type.u8(168) & 0x08) != 0) {
                 tags.add(UnitRules.TAG_PILLAGE);
             }
+            // «Upgrade Unit» — девятый бит тех же действий: в стандартных правилах стоит ровно у типов с «Upgrades To».
+            if ((type.u8(169) & 0x01) != 0) {
+                tags.add(UnitRules.TAG_UPGRADES);
+            }
             // Кому юнит доступен — биты 140..143 по номеру цивилизации (нулевая — варвары). Армии,
             // лидеры и короли в городах не строятся.
             int available = type.int32(140);
@@ -782,6 +786,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         return icons;
     }
 
+    /** Цена улучшения юнита, когда в файле нет RULE: как в стандартных правилах, 3 золотых за щит разницы. */
+    private static final int DEFAULT_UPGRADE_COST = 3;
+
     /** Числа правил: что записано в файле — оттуда, остальное — как зашито в Civ3. */
     public static GameRules gameRules(BiqFile biq) {
         int foodPerCitizen = DEFAULT_FOOD_PER_CITIZEN;
@@ -824,6 +831,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         int maxResearch = DEFAULT_MAX_RESEARCH_TURNS;
         int borderFactor = DEFAULT_BORDER_FACTOR;
         int borderLevels = DEFAULT_BORDER_LEVELS;
+        int upgradeCost = DEFAULT_UPGRADE_COST;
         if (!rules.isEmpty()) {
             BiqFile.Record rule = rules.get(0);
             int numbers = 100 + 4 * rule.int32(96);
@@ -835,6 +843,10 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             if (rule.int32(tail + 4) >= 2 && rule.int32(numbers + 160) > 0) {
                 borderFactor = rule.int32(tail + 4);
                 borderLevels = rule.int32(numbers + 160);
+            }
+            // Последнее число записи — «Unit Upgrade Cost»: золотых за щит разницы в цене типов (за юнитом-флагом).
+            if (tail + 32 <= rule.length() && rule.int32(tail + 28) >= 0) {
+                upgradeCost = rule.int32(tail + 28);
             }
             int max = rule.int32(tail + 16);
             int min = rule.int32(tail + 20);
@@ -881,7 +893,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY.withMissions(missions(biq)))
                 .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
                 .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0))
-                .withDisease(DiseaseParams.standard());
+                .withDisease(DiseaseParams.standard()).withUpgradeCost(upgradeCost);
     }
 
     /**

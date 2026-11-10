@@ -1,8 +1,10 @@
 package dev.game4x.civ3;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
+import dev.game4x.core.rules.UnitRules;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -54,5 +56,16 @@ class WondersImportTest {
         assertThat(flat(named("Theory of Evolution"), Stat.FREE_TECHS)).isEqualTo(2);
         assertThat(named("The Great Library").tags()).contains(BuildingDef.TAG_SHARED_KNOWLEDGE);
         assertThat(named("Smith's Trading Company").tags()).contains(BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP);
+    }
+
+    @Test
+    void unitUpgradesCostThreeGoldPerShieldAndLeonardoHalvesThem() {
+        assertThat(Civ3Scenario.gameRules(RULES).upgradeGoldPerShield()).isEqualTo(3);
+        assertThat(named("Leonardo's Workshop").tags()).contains(BuildingDef.TAG_HALF_UPGRADE_COST);
+        List<UnitDef> units = Civ3Scenario.unitTypes(RULES);
+        // «Upgrade Unit» стоит ровно у тех, кому есть во что улучшаться.
+        assertThat(units).allSatisfy(unit -> assertThat(unit.tags().contains(UnitRules.TAG_UPGRADES))
+                .as(unit.id()).isEqualTo(!unit.upgradesTo().isEmpty()));
+        assertThat(units).filteredOn(unit -> unit.tags().contains(UnitRules.TAG_UPGRADES)).hasSizeGreaterThan(30);
     }
 }

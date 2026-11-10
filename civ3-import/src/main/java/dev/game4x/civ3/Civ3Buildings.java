@@ -104,6 +104,8 @@ public final class Civ3Buildings {
     private static final int SHIP_MOVEMENT = 0x8;
     private static final int DOUBLES_RESEARCH = 0x10;
     private static final int TRADE_TILES = 0x20;
+    /** «Halves Unit Upgrade Cost» (Leonardo's Workshop в Conquests). */
+    private static final int HALF_UPGRADE_COST = 0x40;
     private static final int PAYS_TRADE_MAINTENANCE = 0x80;
     private static final int GROWTH_TWO = 0x200;
     private static final int FREE_ADVANCES = 0x400;
@@ -188,6 +190,7 @@ public final class Civ3Buildings {
             int wonderFlags = record.int32(WONDER_FLAGS);
             tag(tags, wonderFlags, SHARED_KNOWLEDGE, BuildingDef.TAG_SHARED_KNOWLEDGE);
             tag(tags, wonderFlags, PAYS_TRADE_MAINTENANCE, BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP);
+            tag(tags, wonderFlags, HALF_UPGRADE_COST, BuildingDef.TAG_HALF_UPGRADE_COST);
             int part = record.int32(SPACESHIP_PART);
             // Чего в ядре нет, то и построить нельзя: строй, армии; часть корабля без числа в RULE.
             boolean unsupported = part >= partCounts.length || record.int32(GOVERNMENT) >= 0

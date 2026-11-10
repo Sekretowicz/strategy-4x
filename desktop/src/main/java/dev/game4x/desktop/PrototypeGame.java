@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3Script;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.GovernmentRules;
@@ -73,7 +74,8 @@ import java.util.zip.Deflater;
  *       {@code s4x.wrapY} (true/false), {@code s4x.continents}, {@code s4x.land}, {@code s4x.islands},
  *       {@code s4x.waters}, {@code s4x.bonus}, {@code s4x.players}; {@code s4x.found=x,y;x,y} — основать
  *       города на этих клетках; затем по порядку {@code s4x.turns=N} — закончить N ходов,
- *       {@code s4x.place=игрок:тип:x,y;...} — поставить юнитов, {@code s4x.select=x,y} и
+ *       {@code s4x.place=игрок:тип:x,y;...} — поставить юнитов, {@code s4x.upgradeprep=on} — казармы (гавань,
+ *       аэропорт) в своих городах, золото и технологии для улучшения своих юнитов, {@code s4x.select=x,y} и
  *       {@code s4x.move=x,y} — щелчки по этим клеткам в режиме игры (щелчок по врагу — нападение;
  *       кубики боя — {@code s4x.combatseed}; {@code s4x.anim=секунды} — на каком моменте сцены этого
  *       действия снять кадр, без него сцена доиграна); со снимком в консоль печатаются стартовые
@@ -572,6 +574,29 @@ public final class PrototypeGame extends ApplicationAdapter {
                     break;
                 }
             }
+        }
+        // s4x.upgradeprep=on — для проверки улучшения по кадру: в городах активного игрока казармы, гавань и аэропорт,
+        // 5000 золотых и технологии следующих по цепочке типов его юнитов.
+        if ("on".equals(System.getProperty("s4x.upgradeprep"))) {
+            for (int city = 0; city < world.cityCount(); city++) {
+                for (int building = 0; city < world.cityCount() && world.cityOwner(city) == activePlayer
+                        && building < world.buildings().size(); building++) {
+                    java.util.Set<String> tags = world.buildings().get(building).tags();
+                    if (tags.contains(BuildingDef.TAG_VETERAN_LAND) || tags.contains(BuildingDef.TAG_VETERAN_SEA)
+                            || tags.contains(BuildingDef.TAG_VETERAN_AIR)) {
+                        world.addBuilding(city, building);
+                    }
+                }
+            }
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                int next = world.unitExists(unit) && world.unitOwner(unit) == activePlayer
+                        ? world.unitTypeUpgrade(world.unitTypeIndex(unit)) : World.NONE;
+                if (next != World.NONE && world.unitTypeTech(next) != World.NONE) {
+                    world.learn(activePlayer, world.unitTypeTech(next));
+                }
+            }
+            world.setPlayerGold(activePlayer, 5000);
+            refresh();
         }
         if (System.getProperty("s4x.screenshot") != null) {
             for (int player = 0; player < map.startCount(); player++) {
@@ -2838,6 +2863,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             runCommand(Civ3Hud.COMMAND_GOTO);
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.U) && !shift) runCommand(Civ3Hud.COMMAND_UPGRADE);
         // X и J — приказ идти всей стопке, с Ctrl — юнитам того же типа; влиться в город — Shift+J.
         if (Gdx.input.isKeyJustPressed(Input.Keys.J) && shift) {
             runCommand(Civ3Hud.COMMAND_JOIN_CITY);
@@ -3553,6 +3579,29 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.showNote(Civ3UnitRenderer.displayName(type) + " pillaged the tile");
                 selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
+            case Civ3Hud.COMMAND_UPGRADE -> {
+                int target = UnitRules.upgradeTarget(world, unit);
+                int cost = target == World.NONE ? 0 : UnitRules.upgradeCost(world, unit, target);
+                UnitRules.Upgrade verdict = UnitRules.upgrade(world, unit);
+                if (verdict != UnitRules.Upgrade.OK) {
+                    panel.showError(switch (verdict) {
+                        case CANNOT -> "This unit cannot be upgraded";
+                        case NO_CITY -> "The unit must stand in one of our cities";
+                        case NO_FACILITY -> world.unitSea(unit) ? "Upgrading ships needs a Harbor"
+                                : world.unitAir(unit) ? "Upgrading aircraft needs an Airport"
+                                : "Upgrading needs Barracks";
+                        case NOT_OBSOLETE -> "There is nothing to upgrade this unit to yet";
+                        case NO_MOVES -> "This unit has already moved";
+                        case NO_GOLD -> "We need " + cost + " gold for this upgrade";
+                        default -> "The unit cannot be upgraded";
+                    });
+                    return;
+                }
+                refresh();
+                panel.showNote(Civ3UnitRenderer.displayName(type) + " upgraded to "
+                        + Civ3UnitRenderer.displayName(world.unitDef(unit).id()) + " for " + cost + " gold");
+                selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
+            }
             case Civ3Hud.COMMAND_JOIN_CITY -> {
                 int city = world.cityAt(world.unitTile(unit));
                 UnitRules.Join verdict = UnitRules.joinCity(world, unit);
@@ -3610,6 +3659,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 | (WorkRules.able(world, unit, Job.RAILROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_RAILROAD_TO : 0)
                 | (UnitRules.canPillage(world, unit) == UnitRules.Pillage.OK ? Civ3Hud.CAN_PILLAGE : 0)
                 | (UnitRules.canJoinCity(world, unit) == UnitRules.Join.OK ? Civ3Hud.CAN_JOIN_CITY : 0)
+                | (UnitRules.canUpgrade(world, unit) == UnitRules.Upgrade.OK ? Civ3Hud.CAN_UPGRADE : 0)
                 | (moves ? Civ3Hud.CAN_SKIP : 0)
                 | (UnitRules.nextUnitToMove(world, activePlayer, unit) != unit
                         && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Civ3Hud.CAN_WAIT : 0)

@@ -3,6 +3,7 @@ package dev.game4x.core.rules;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
@@ -46,6 +47,8 @@ public final class UnitRules {
     public static final String TAG_AMPHIBIOUS = "amphibious";
     /** Юнит умеет влиться в свой город жителями (сколько — его цена в жителях). */
     public static final String TAG_JOINS_CITY = "joins_city";
+    /** Устаревший юнит можно улучшить до типа из его цепочки {@code upgradesTo} («Upgrade Unit» в Civ3). */
+    public static final String TAG_UPGRADES = "upgrades";
 
     /** Почему юнит не может разорить клетку; {@link #OK} — может. */
     public enum Pillage {
@@ -68,6 +71,22 @@ public final class UnitRules {
         NO_CITY,
         /** Город больше не вместит: нужен акведук или больница. */
         FULL
+    }
+
+    /** Почему юнит не может улучшиться; {@link #OK} — может. */
+    public enum Upgrade {
+        OK,
+        NO_UNIT,
+        /** Юнит этого не умеет или улучшаться ему не во что. */
+        CANNOT,
+        /** Юнит стоит не в своём городе. */
+        NO_CITY,
+        /** В городе нет постройки для юнитов этой стихии: казарм, гавани, аэропорта. */
+        NO_FACILITY,
+        /** Ни один тип дальше по цепочке городу не доступен: нет технологии или ресурса. */
+        NOT_OBSOLETE,
+        NO_MOVES,
+        NO_GOLD
     }
 
     /** Почему юнит не может сделать шаг; {@link #OK} — может. */
@@ -429,6 +448,88 @@ public final class UnitRules {
         world.removeUnit(unit);
         CityRules.assignWorkers(world, city);
         return Join.OK;
+    }
+
+    /**
+     * Во что улучшится юнит в своём городе: как в Civ3, через всю цепочку {@code upgradesTo} до последнего типа,
+     * который город мог бы строить (технология, ресурсы до города, тип положен цивилизации); недоступные звенья
+     * (чужой уникальный юнит) пропускаются. {@link World#NONE} — некуда или юнит не в своём городе.
+     */
+    public static int upgradeTarget(World world, int unit) {
+        int city = world.cityAt(world.unitTile(unit));
+        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+            return World.NONE;
+        }
+        int target = World.NONE;
+        // Цепочка не длиннее числа типов: защита от круга в данных.
+        int next = world.unitTypeUpgrade(world.unitTypeIndex(unit));
+        for (int guard = world.unitTypes().size(); next != World.NONE && guard > 0; guard--) {
+            if (CityRules.canBuildIgnoringUpgrades(world, city, next) == CityRules.Build.OK) {
+                target = next;
+            }
+            next = world.unitTypeUpgrade(next);
+        }
+        return target;
+    }
+
+    /**
+     * Сколько золота стоит улучшить юнит до типа {@code target}: разница в цене типов в щитах, умноженная на
+     * {@code GameRules.upgradeGoldPerShield}; с чудом {@link BuildingDef#TAG_HALF_UPGRADE_COST} — вдвое меньше.
+     */
+    public static int upgradeCost(World world, int unit, int target) {
+        int shields = Math.max(0, world.unitTypes().get(target).cost() - world.unitDef(unit).cost());
+        int gold = shields * world.rules().upgradeGoldPerShield();
+        return BuildingRules.empireHas(world, world.unitOwner(unit), BuildingDef.TAG_HALF_UPGRADE_COST) ? gold / 2 : gold;
+    }
+
+    /**
+     * Может ли юнит улучшиться прямо сейчас: умеет ({@link #TAG_UPGRADES}), стоит в своём городе с постройкой для
+     * своей стихии ({@link BuildingDef#TAG_VETERAN_LAND}, {@code _SEA}, {@code _AIR}), городу доступен тип дальше по
+     * цепочке ({@link #upgradeTarget}), у юнита есть очки движения, а в казне — золото на {@link #upgradeCost}.
+     */
+    public static Upgrade canUpgrade(World world, int unit) {
+        if (!world.unitExists(unit)) {
+            return Upgrade.NO_UNIT;
+        }
+        UnitDef def = world.unitDef(unit);
+        if (!def.tags().contains(TAG_UPGRADES) || world.unitTypeUpgrade(world.unitTypeIndex(unit)) == World.NONE) {
+            return Upgrade.CANNOT;
+        }
+        int city = world.cityAt(world.unitTile(unit));
+        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+            return Upgrade.NO_CITY;
+        }
+        String facility = world.unitSea(unit) ? BuildingDef.TAG_VETERAN_SEA
+                : world.unitAir(unit) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
+        if (!BuildingRules.hasTag(world, city, facility)) {
+            return Upgrade.NO_FACILITY;
+        }
+        int target = upgradeTarget(world, unit);
+        if (target == World.NONE) {
+            return Upgrade.NOT_OBSOLETE;
+        }
+        if (world.unitMoves(unit) <= 0) {
+            return Upgrade.NO_MOVES;
+        }
+        return world.playerGold(world.unitOwner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
+    }
+
+    /**
+     * Улучшает юнит в своём городе за золото до {@link #upgradeTarget}: опыт и приказ остаются, ход юнита кончается.
+     *
+     * @return {@link Upgrade#OK} или причина отказа; при отказе ничего не меняется
+     */
+    public static Upgrade upgrade(World world, int unit) {
+        Upgrade verdict = canUpgrade(world, unit);
+        if (verdict != Upgrade.OK) {
+            return verdict;
+        }
+        int target = upgradeTarget(world, unit);
+        int owner = world.unitOwner(unit);
+        world.setPlayerGold(owner, world.playerGold(owner) - upgradeCost(world, unit, target));
+        world.setUnitType(unit, target);
+        world.setUnitMoves(unit, 0);
+        return Upgrade.OK;
     }
 
     /** Сколько мелких очков движения стоит юниту шаг с клетки, где он стоит, на соседнюю. */
