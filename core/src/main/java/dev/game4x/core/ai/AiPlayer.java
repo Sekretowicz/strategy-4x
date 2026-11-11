@@ -154,6 +154,99 @@ public final class AiPlayer {
             }
         }
         work(world, idle, idleCount, sites, works, pathfinder, scratch, reach);
+        toBarracks(world, player, pathfinder, scratch);
+        // В конце хода: улучшение кончает ход юнита, а так оно достаётся тем, кто и так остался в городе.
+        upgrade(world, player);
+    }
+
+    /** Улучшает ли ИИ юниты при нынешней форме правления: не тогда, когда стройку ускоряют золотом. */
+    private static boolean upgrades(World world, int player) {
+        return !world.playerHuman(player) && GovernmentRules.hurry(world, player) != GovernmentDef.Hurry.GOLD;
+    }
+
+    /**
+     * Устаревший сухопутный юнит без дела (без приказа или укрепившийся) идёт в ближайший свой город на том же
+     * материке, где его улучшат ({@link UnitRules#upgradeTarget(World, int, int)}: казармы, технология, ресурсы),
+     * если на цену хватает казны за вычетом тех, кто уже идёт на улучшение. Гарнизон уходит, только если в городе
+     * остаётся другой защитник. Улучшается юнит уже там, в {@link #upgrade}; домой не возвращается — дальше его, как
+     * любого свободного бойца, берут в гарнизон или поход.
+     */
+    static void toBarracks(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
+        if (!upgrades(world, player)) {
+            return;
+        }
+        int budget = world.playerGold(player);
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            int goal = mine(world, player, unit) && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
+                    ? world.cityAt(world.unitGoal(unit)) : World.NONE;
+            int target = goal == World.NONE ? World.NONE : UnitRules.upgradeTarget(world, unit, goal);
+            if (target != World.NONE && UnitRules.upgradesIn(world, unit, goal)) {
+                budget -= UnitRules.upgradeCost(world, unit, target);
+            }
+        }
+        GridTopology grid = world.map().grid();
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!mine(world, player, unit) || !world.unitLand(unit) || world.unitCarrier(unit) != World.NONE
+                    || !world.unitDef(unit).tags().contains(UnitRules.TAG_UPGRADES)
+                    || world.unitOrder(unit) != UnitOrder.NONE.ordinal()
+                    && world.unitOrder(unit) != UnitOrder.FORTIFY.ordinal()) {
+                continue;
+            }
+            int tile = world.unitTile(unit);
+            int here = world.cityAt(tile);
+            if (here != World.NONE && (UnitRules.upgradesIn(world, unit, here)
+                    && UnitRules.upgradeTarget(world, unit, here) != World.NONE || !otherDefender(world, unit))) {
+                continue;
+            }
+            int best = World.NONE;
+            int bestCost = 0;
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (city == here || world.cityOwner(city) != player
+                        || world.continentOf(world.cityTile(city)) != world.continentOf(tile)
+                        || !UnitRules.upgradesIn(world, unit, city)) {
+                    continue;
+                }
+                int target = UnitRules.upgradeTarget(world, unit, city);
+                int cost = target == World.NONE ? 0 : UnitRules.upgradeCost(world, unit, target);
+                if (target != World.NONE && cost <= budget && (best == World.NONE
+                        || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(best)))) {
+                    best = city;
+                    bestCost = cost;
+                }
+            }
+            if (best != World.NONE) {
+                budget -= bestCost;
+                UnitRules.goTo(world, unit, world.cityTile(best), pathfinder, scratch);
+            }
+        }
+    }
+
+    /** Остаётся ли в клетке юнита другой свой защитник, который никуда не идёт. */
+    private static boolean otherDefender(World world, int unit) {
+        for (int other = world.firstUnitAt(world.unitTile(unit)); other != World.NONE; other = world.nextUnit(other)) {
+            if (other != unit && world.unitOwner(other) == world.unitOwner(unit) && UnitRole.garrison(world.unitDef(other))
+                    && world.unitOrder(other) != UnitOrder.GO_TO.ordinal()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * ИИ улучшает все устаревшие юниты, какие может ({@link UnitRules#upgrade}: свой город с казармами, гаванью или
+     * аэропортом, очки движения, золото на цену — казна в минус не уходит), по порядку номеров. Кроме форм правления,
+     * при которых стройку ускоряют золотом ({@link GovernmentDef.Hurry#GOLD}): там золото нужнее городам. Когда
+     * выгоднее распустить устаревший юнит ради щитов городу, ИИ пока не решает.
+     */
+    static void upgrade(World world, int player) {
+        if (!upgrades(world, player)) {
+            return;
+        }
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (mine(world, player, unit)) {
+                UnitRules.upgrade(world, unit);
+            }
+        }
     }
 
     /**

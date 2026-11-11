@@ -456,7 +456,11 @@ public final class UnitRules {
      * (чужой уникальный юнит) пропускаются. {@link World#NONE} — некуда или юнит не в своём городе.
      */
     public static int upgradeTarget(World world, int unit) {
-        int city = world.cityAt(world.unitTile(unit));
+        return upgradeTarget(world, unit, world.cityAt(world.unitTile(unit)));
+    }
+
+    /** Во что улучшился бы юнит, приди он в город {@code city} игрока: {@link #upgradeTarget} без казны и хода. */
+    public static int upgradeTarget(World world, int unit, int city) {
         if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
             return World.NONE;
         }
@@ -499,9 +503,7 @@ public final class UnitRules {
         if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
             return Upgrade.NO_CITY;
         }
-        String facility = world.unitSea(unit) ? BuildingDef.TAG_VETERAN_SEA
-                : world.unitAir(unit) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
-        if (!BuildingRules.hasTag(world, city, facility)) {
+        if (!upgradesIn(world, unit, city)) {
             return Upgrade.NO_FACILITY;
         }
         int target = upgradeTarget(world, unit);
@@ -512,6 +514,16 @@ public final class UnitRules {
             return Upgrade.NO_MOVES;
         }
         return world.playerGold(world.unitOwner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
+    }
+
+    /**
+     * Улучшает ли город юнитов этой стихии: в нём постройка с меткой ветеранов той же стихии (казармы, гавань,
+     * аэропорт). Умеет ли юнит улучшаться и чей город, не проверяет.
+     */
+    public static boolean upgradesIn(World world, int unit, int city) {
+        String facility = world.unitSea(unit) ? BuildingDef.TAG_VETERAN_SEA
+                : world.unitAir(unit) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
+        return BuildingRules.hasTag(world, city, facility);
     }
 
     /**
