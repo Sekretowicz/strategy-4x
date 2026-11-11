@@ -72,6 +72,52 @@ class CityPlannersTest {
         assertThat(CityRules.cityFoodSurplus(world, city)).isNotNegative();
     }
 
+    /** Луг и лес пополам: еда без щитов или щиты почти без еды — ни один набор весов не даёт смеси. */
+    private World grassAndForest() {
+        for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
+            if (fixture.grid.x(tile) > 20) {
+                fixture.cover[tile] = AiFixture.FOREST;
+            }
+        }
+        return fixture.world();
+    }
+
+    /** Щиты города, если все жители встанут на еду. */
+    private static int shieldsOnFood(World world, int city) {
+        CityRules.assignWorkers(world, city, YieldWeights.food(YieldWeights.FEED),
+                YieldWeights.shields(YieldWeights.FEED), YieldWeights.commerce(YieldWeights.FEED));
+        return CityRules.cityShields(world, city);
+    }
+
+    @Test
+    void settlerCityMixesFoodAndShieldTiles() {
+        World world = grassAndForest();
+        // Жителей на поселенца уже хватает (seed 1384 tiny: Рим в четыре жителя на лугах и лесах).
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 4, "Capital", true);
+        int onFood = shieldsOnFood(world, city);
+
+        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CitizenPlanner.assign(world, city);
+
+        // Все в лесу — голод, все на лугу — щит с клетки города; смесь — щиты без голода.
+        assertThat(CityRules.cityFoodSurplus(world, city)).isNotNegative();
+        assertThat(CityRules.cityShields(world, city)).isGreaterThan(onFood);
+    }
+
+    @Test
+    void cappedCityMixesFoodAndShieldTiles() {
+        fixture.buildings = AiFixture.BUILDINGS;
+        World world = grassAndForest();
+        int city = CityRules.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
+        int onFood = shieldsOnFood(world, city);
+
+        assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.WORK);
+
+        // Расти некуда: лес, сколько можно без голода, а не все на лугах ради ненужного роста.
+        assertThat(CityRules.cityFoodSurplus(world, city)).isZero();
+        assertThat(CityRules.cityShields(world, city)).isGreaterThan(onFood);
+    }
+
     /** Пшеница и лес вокруг: на обычных весах жители берут пшеницу, на щитах — лес. */
     private World wheatAndForest() {
         for (int[] xy : new int[][] {{19, 19}, {19, 21}, {18, 20}, {20, 18}}) {
