@@ -1148,6 +1148,13 @@ final class AdvisorScreen implements Disposable {
             }
             text(smallFont, batch, rates[slider] + "%", 757, SLIDER_TRACK_Y[slider] - 6, 30, Align.center, INK);
         }
+        // Под ползунком науки — изучаемая технология и срок при нынешней доле, чтобы видеть, что даёт ползунок.
+        int research = map.playerResearch(player);
+        int researchTurns = map.playerResearchTurns(player);
+        text(smallFont, batch, research == MapSnapshot.NONE ? "No research"
+                        : map.techs().get(research).name() + (researchTurns < 0 ? " (never)"
+                        : " (" + researchTurns + (researchTurns == 1 ? " turn)" : " turns)")),
+                SLIDER_X + 12, 116, SLIDER_W - 24, Align.center, research == MapSnapshot.NONE ? FAINT_INK : INK);
         text(smallFont, batch, "Government", 560, 192, 90, Align.left, INK);
         // Форма правления; щелчок по строке — революция. Во время анархии — сколько её осталось.
         int government = map.playerGovernment(player);
