@@ -60,8 +60,10 @@ import java.util.stream.Stream;
 /**
  * Окно запуска игры для человека ({@code ./playtest.cmd ui:game}, EXE {@code dist/Game/Game.exe}): три закладки.
  * <ul>
- * <li>«New game» — партия с записью: основа — спека из {@code playtest/specs} (стартовые юниты, карта, критерии),
- * поверх — цивилизация игрока, соперники, размер и вид мира, варвары, мир, победы, предел ходов и seed. Спека
+ * <li>«New game» — партия с записью, игра «как есть»: цивилизация игрока, соперники («All random» — все случайные),
+ * размер мира, «World settings…» (пресет мира и поля генератора карты), варвары, победы; карта каждый раз новая
+ * («Another map»). «Developer settings…» — спека-основа из {@code playtest/specs} (стартовые юниты, критерии), seed,
+ * предел ходов, вечный мир, туман, автоигра. Спека
  * пишется в {@code playtest/recorded/setups/<имя>.json} и играется в прототипе ({@code run.cmd spec:<файл>}); игрок —
  * первый в списке цивилизаций.</li>
  * <li>«Continue» — сохранения из {@code playtest/recorded} с цивилизацией и ходом из заголовка
@@ -78,6 +80,14 @@ public final class GameLauncher extends JFrame {
     private static final String TITLE = "strategy-4x";
     private static final String RANDOM = "Random";
     private static final String AS_SETUP = "As in setup";
+    private static final String CUSTOM = "Custom";
+    /** Поля генератора: имя в спеке, подпись, нижняя и верхняя граница, шаг (как в окне плейтестов). */
+    private static final Object[][] MAP_LABELS = {
+            {"continents", "Continents", 1, 20, 1}, {"land", "Land, %", 5, 95, 5}, {"islands", "Islands, %", 0, 500, 25},
+            {"waters", "Lakes, rivers, inland seas, %", 0, 500, 25}, {"hills", "Hills, %", 0, 60, 2},
+            {"mountains", "Mountains, %", 0, 40, 2}, {"wetness", "Wetness (dry − / wet +)", -100, 100, 5},
+            {"temperature", "Temperature (cold − / warm +)", -100, 100, 5},
+            {"bonus", "Bonus resources, %", 0, 500, 25}};
     private static final int PREVIEW = 300;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH);
     /** Варвары: подпись и число спеки ({@code barbarians}, агрессивность в процентах); {@code null} — как в основе. */
@@ -107,7 +117,11 @@ public final class GameLauncher extends JFrame {
     private final List<JComboBox<String>> opponentSlots = new ArrayList<>();
     private final JComboBox<String> size = new JComboBox<>();
     private final List<dev.game4x.civ3.Civ3Scenario.WorldSize> sizes;
+    /** Пресет мира в окне «World settings»: «Custom» и файлы {@code playtest/worlds}; выбор кладёт его числа в поля. */
     private final JComboBox<String> world = new JComboBox<>();
+    /** Поля генератора карты ({@link PlaytestSpec.MapSpec}) по имени в спеке; подписи — {@link #MAP_LABELS}. */
+    private final Map<String, JSpinner> mapFields = new LinkedHashMap<>();
+    private final JLabel worldSummary = new JLabel();
     private final JComboBox<String> barbarians = new JComboBox<>(BARBARIANS.keySet().toArray(String[]::new));
     private final JCheckBox peace = new JCheckBox("Players never go to war with each other");
     private final Map<String, JCheckBox> wins = new LinkedHashMap<>();
@@ -176,54 +190,48 @@ public final class GameLauncher extends JFrame {
             size.addItem(each.name() + " (" + each.width() + " × " + each.width() + ", " + each.civs() + " civs)");
         }
         size.addItem(AS_SETUP);
-        world.addItem(AS_SETUP);
+        world.addItem(CUSTOM);
         loadWorlds();
         worlds.forEach((name, preset) -> world.addItem(name + " — " + preset.path("description").asText()));
+        for (Object[] field : MAP_LABELS) {
+            JSpinner spinner = new JSpinner(new SpinnerNumberModel((int) field[2], (int) field[2], (int) field[3], (int) field[4]));
+            spinner.addChangeListener(e -> worldChanged());
+            mapFields.put((String) field[0], spinner);
+        }
         for (String name : PlaytestSpec.WINS) {
             wins.put(name, new JCheckBox(label(name)));
         }
 
         JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(3, 6, 3, 6);
-        c.anchor = GridBagConstraints.WEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        int[] row = {0};
-        java.util.function.BiConsumer<String, JComponent> add = (label, field) -> {
-            c.gridy = row[0]++;
-            c.gridx = 0;
-            c.weightx = 0;
-            form.add(new JLabel(label), c);
-            c.gridx = 1;
-            c.weightx = 1;
-            form.add(field, c);
-        };
-        add.accept("Base setup", setup);
-        add.accept("Your civilization", civ);
-        add.accept("Opponents", opponents);
-        c.gridy = row[0]++;
-        c.gridx = 1;
-        form.add(opponentPanel, c);
-        add.accept("World size", size);
-        add.accept("Land", world);
-        add.accept("Barbarians", barbarians);
-        add.accept("", peace);
+        Rows add = new Rows(form);
+        add.row("Your civilization", civ);
+        JButton allRandom = new JButton("All random");
+        allRandom.setToolTipText("Your civilization and every opponent are picked at random");
+        allRandom.addActionListener(e -> {
+            civ.setSelectedItem(RANDOM);
+            opponentSlots.forEach(slot -> slot.setSelectedItem(RANDOM));
+        });
+        JPanel opponentRow = new JPanel(new BorderLayout(6, 0));
+        opponentRow.add(opponents, BorderLayout.CENTER);
+        opponentRow.add(allRandom, BorderLayout.EAST);
+        add.row("Opponents", opponentRow);
+        add.row("", opponentPanel);
+        add.row("World size", size);
+        JButton worldButton = new JButton("World settings…");
+        worldButton.addActionListener(e -> showWorldSettings());
+        JPanel worldRow = new JPanel(new BorderLayout(6, 0));
+        worldRow.add(worldSummary, BorderLayout.CENTER);
+        worldRow.add(worldButton, BorderLayout.EAST);
+        add.row("World", worldRow);
+        add.row("Barbarians", barbarians);
         JPanel winPanel = new JPanel(new GridLayout(0, 3, 6, 0));
         wins.values().forEach(winPanel::add);
-        add.accept("Victory", winPanel);
-        add.accept("Turn limit", turns);
-        JButton reroll = new JButton("Random");
-        reroll.addActionListener(e -> seed.setValue(new Random().nextInt(100_000)));
-        JPanel seedRow = new JPanel(new BorderLayout(6, 0));
-        seedRow.add(seed, BorderLayout.CENTER);
-        seedRow.add(reroll, BorderLayout.EAST);
-        add.accept("Map seed", seedRow);
+        add.row("Victory", winPanel);
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        options.add(fog);
-        options.add(autoplay);
         options.add(sound);
-        add.accept("Options", options);
-        add.accept("Window", window);
+        options.add(new JLabel("   Window "));
+        options.add(window);
+        add.row("Options", options);
 
         setup.addActionListener(e -> loadSetup());
         opponents.addChangeListener(e -> rebuildOpponents());
@@ -235,33 +243,216 @@ public final class GameLauncher extends JFrame {
             }
             schedulePreview();
         });
-        world.addActionListener(e -> schedulePreview());
         seed.addChangeListener(e -> schedulePreview());
+        peace.addActionListener(e -> schedulePreview());
 
         preview.setPreferredSize(new Dimension(PREVIEW, PREVIEW));
         preview.setBorder(BorderFactory.createEtchedBorder());
+        JButton another = new JButton("Another map");
+        another.setToolTipText("The same settings, a new random map");
+        another.addActionListener(e -> seed.setValue(new Random().nextInt(100_000)));
+        JPanel previewBottom = new JPanel(new BorderLayout(6, 0));
+        previewBottom.add(previewInfo, BorderLayout.CENTER);
+        previewBottom.add(another, BorderLayout.EAST);
         JPanel right = new JPanel(new BorderLayout(0, 6));
         right.add(preview, BorderLayout.CENTER);
-        right.add(previewInfo, BorderLayout.SOUTH);
+        right.add(previewBottom, BorderLayout.SOUTH);
         right.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
 
+        JButton developer = new JButton("Developer settings…");
+        developer.addActionListener(e -> showDeveloperSettings());
         JButton start = new JButton("Start game");
         start.setFont(start.getFont().deriveFont(Font.BOLD, start.getFont().getSize() + 2f));
         start.addActionListener(e -> startNewGame());
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottom.add(new JLabel("In game: Esc — menu (save, load, notes, statistics), F10 — turn note, Ctrl+S — save turn"));
-        bottom.add(start);
+        JPanel bottom = new JPanel(new BorderLayout());
+        JPanel bottomLeft = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        bottomLeft.add(developer);
+        JPanel bottomRight = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        bottomRight.add(new JLabel("In game: Esc — menu (save, load, notes, statistics), F10 — turn note"));
+        bottomRight.add(start);
+        bottom.add(bottomLeft, BorderLayout.WEST);
+        bottom.add(bottomRight, BorderLayout.EAST);
 
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(form, BorderLayout.NORTH);
+        seed.setEditor(new JSpinner.NumberEditor(seed, "#"));
         JPanel panel = new JPanel(new BorderLayout());
-        panel.add(new JScrollPane(form), BorderLayout.CENTER);
+        panel.add(new JScrollPane(top), BorderLayout.CENTER);
         panel.add(right, BorderLayout.EAST);
         panel.add(bottom, BorderLayout.SOUTH);
-        String preferred = specNames().contains("babylon-iroquois") ? "babylon-iroquois" : null;
-        if (preferred != null) {
-            setup.setSelectedItem(preferred);
+        if (specNames().contains("babylon-iroquois")) {
+            setup.setSelectedItem("babylon-iroquois");
         }
         loadSetup();
+        // Игра «как есть»: каждый раз новая карта; seed основы — только в настройках разработчика.
+        seed.setValue(new Random().nextInt(100_000));
         return panel;
+    }
+
+    /** Строки формы «подпись — поле». */
+    private static final class Rows {
+        private final JPanel form;
+        private final GridBagConstraints c = new GridBagConstraints();
+        private int row;
+
+        Rows(JPanel form) {
+            this.form = form;
+            c.insets = new Insets(3, 6, 3, 6);
+            c.anchor = GridBagConstraints.WEST;
+            c.fill = GridBagConstraints.HORIZONTAL;
+        }
+
+        void row(String label, JComponent field) {
+            c.gridy = row++;
+            c.gridx = 0;
+            c.weightx = 0;
+            form.add(new JLabel(label), c);
+            c.gridx = 1;
+            c.weightx = 1;
+            form.add(field, c);
+        }
+    }
+
+    /**
+     * «World settings…»: пресет мира и все поля генератора карты. Пресет кладёт свои числа поверх полей (и размер,
+     * если он в нём есть); «Reset» — числа генератора по умолчанию; «Cancel» возвращает прежние.
+     */
+    private void showWorldSettings() {
+        List<JComponent> state = new ArrayList<>(mapFields.values());
+        state.add(world);
+        state.add(size);
+        JPanel form = new JPanel(new GridBagLayout());
+        Rows add = new Rows(form);
+        add.row("Preset", world);
+        for (Object[] field : MAP_LABELS) {
+            add.row((String) field[1], mapFields.get((String) field[0]));
+        }
+        JButton reset = new JButton("Reset to standard");
+        reset.addActionListener(e -> {
+            setMap(PlaytestSpec.MapSpec.DEFAULT);
+            world.setSelectedItem(CUSTOM);
+        });
+        add.row("", reset);
+        java.awt.event.ActionListener apply = e -> {
+            int index = world.getSelectedIndex() - 1;
+            if (index < 0) {
+                return;
+            }
+            JsonNode preset = new ArrayList<>(worlds.values()).get(index);
+            if (preset.has("size")) {
+                for (int i = 0; i < sizes.size(); i++) {
+                    if (sizes.get(i).width() == preset.get("size").asInt()) {
+                        size.setSelectedIndex(i);
+                    }
+                }
+            }
+            preset.path("map").fields().forEachRemaining(field -> {
+                JSpinner spinner = mapFields.get(field.getKey());
+                if (spinner != null) {
+                    spinner.setValue(field.getValue().asInt());
+                }
+            });
+            // Числа поставлены, а название пресета остаётся выбранным: видно, откуда они.
+        };
+        world.addActionListener(apply);
+        dialog("World settings", form, state);
+        world.removeActionListener(apply);
+    }
+
+    /**
+     * «Developer settings…»: то, чего в игре «как есть» нет — спека-основа, туман, автоигра, вечный мир, предел ходов,
+     * seed карты.
+     */
+    private void showDeveloperSettings() {
+        JPanel form = new JPanel(new GridBagLayout());
+        Rows add = new Rows(form);
+        add.row("Base setup (playtest spec)", setup);
+        JButton reroll = new JButton("Random");
+        reroll.addActionListener(e -> seed.setValue(new Random().nextInt(100_000)));
+        JPanel seedRow = new JPanel(new BorderLayout(6, 0));
+        seedRow.add(seed, BorderLayout.CENTER);
+        seedRow.add(reroll, BorderLayout.EAST);
+        add.row("Map seed", seedRow);
+        add.row("Turn limit", turns);
+        add.row("", peace);
+        add.row("", fog);
+        add.row("", autoplay);
+        dialog("Developer settings", form, List.of(setup, seed, turns, peace, fog, autoplay));
+    }
+
+    /** Модальное окно с полями; «Cancel» (и крестик) возвращает поля {@code state} к прежним значениям. */
+    private void dialog(String title, JComponent form, List<JComponent> state) {
+        List<Object> before = new ArrayList<>();
+        for (JComponent each : state) {
+            before.add(valueOf(each));
+        }
+        javax.swing.JDialog dialog = new javax.swing.JDialog(this, title, true);
+        boolean[] ok = {false};
+        JButton accept = new JButton("OK");
+        accept.addActionListener(e -> {
+            ok[0] = true;
+            dialog.dispose();
+        });
+        JButton cancel = new JButton("Cancel");
+        cancel.addActionListener(e -> dialog.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(cancel);
+        buttons.add(accept);
+        JPanel content = new JPanel(new BorderLayout());
+        content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        content.add(form, BorderLayout.CENTER);
+        content.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(content);
+        dialog.getRootPane().setDefaultButton(accept);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        if (!ok[0]) {
+            for (int i = 0; i < state.size(); i++) {
+                restore(state.get(i), before.get(i));
+            }
+        }
+        schedulePreview();
+    }
+
+    private static Object valueOf(JComponent field) {
+        if (field instanceof JSpinner spinner) {
+            return spinner.getValue();
+        }
+        if (field instanceof JCheckBox box) {
+            return box.isSelected();
+        }
+        return ((JComboBox<?>) field).getSelectedItem();
+    }
+
+    private static void restore(JComponent field, Object value) {
+        if (field instanceof JSpinner spinner) {
+            spinner.setValue(value);
+        } else if (field instanceof JCheckBox box) {
+            box.setSelected((Boolean) value);
+        } else if (!java.util.Objects.equals(((JComboBox<?>) field).getSelectedItem(), value)) {
+            ((JComboBox<?>) field).setSelectedItem(value);
+        }
+    }
+
+    private void setMap(PlaytestSpec.MapSpec map) {
+        mapFields.get("continents").setValue(map.continents());
+        mapFields.get("land").setValue(map.land());
+        mapFields.get("islands").setValue(map.islands());
+        mapFields.get("waters").setValue(map.waters());
+        mapFields.get("hills").setValue(map.hills());
+        mapFields.get("mountains").setValue(map.mountains());
+        mapFields.get("wetness").setValue(map.wetness());
+        mapFields.get("temperature").setValue(map.temperature());
+        mapFields.get("bonus").setValue(map.bonus());
+    }
+
+    /** Строка сводки мира на главной закладке и новая мини-карта. */
+    private void worldChanged() {
+        int continents = (Integer) mapFields.get("continents").getValue();
+        worldSummary.setText(continents + (continents == 1 ? " continent" : " continents") + ", land "
+                + mapFields.get("land").getValue() + "%, islands " + mapFields.get("islands").getValue() + "%");
+        schedulePreview();
     }
 
     private static String label(String win) {
@@ -322,7 +513,8 @@ public final class GameLauncher extends JFrame {
         for (int i = 1; i < names.size() && i - 1 < opponentSlots.size(); i++) {
             opponentSlots.get(i - 1).setSelectedItem(names.get(i));
         }
-        world.setSelectedItem(AS_SETUP);
+        world.setSelectedItem(CUSTOM);
+        setMap(spec.map());
         barbarians.setSelectedItem(AS_SETUP);
         for (Map.Entry<String, Integer> entry : BARBARIANS.entrySet()) {
             if (entry.getValue() != null && entry.getValue().equals(spec.barbarians())) {
@@ -402,15 +594,8 @@ public final class GameLauncher extends JFrame {
         if (sizeIndex >= 0 && sizeIndex < sizes.size()) {
             tree.put("size", sizes.get(sizeIndex).width());
         }
-        int worldIndex = world.getSelectedIndex() - 1;
-        if (worldIndex >= 0) {
-            JsonNode preset = new ArrayList<>(worlds.values()).get(worldIndex);
-            if (preset.has("size") && sizeIndex >= sizes.size()) {
-                tree.put("size", preset.get("size").asInt());
-            }
-            ObjectNode map = tree.path("map").isObject() ? (ObjectNode) tree.get("map") : tree.putObject("map");
-            preset.path("map").fields().forEachRemaining(field -> map.set(field.getKey(), field.getValue()));
-        }
+        ObjectNode map = tree.putObject("map");
+        mapFields.forEach((key, spinner) -> map.put(key, (Integer) spinner.getValue()));
         Integer barbs = BARBARIANS.get((String) barbarians.getSelectedItem());
         if (barbs != null) {
             tree.put("barbarians", barbs);
@@ -872,13 +1057,20 @@ public final class GameLauncher extends JFrame {
             System.out.flush();
             String shot = System.getProperty("s4x.shot");
             if (shot != null) {
-                // Кадр окна без глаз (playtest.cmd ui:game shot:файл.png, tab:N — закладка): через 6 с в файл и выход.
+                // Кадр окна без глаз (playtest.cmd ui:game shot:файл.png, tab:N — закладка, dialog:world|developer —
+                // открытое окно настроек): через 6 с в файл и выход.
                 JTabbedPane tabs = (JTabbedPane) launcher.getContentPane().getComponent(0);
                 tabs.setSelectedIndex(Integer.getInteger("s4x.tab", 0));
                 new Timer(6000, e -> {
-                    BufferedImage image = new BufferedImage(launcher.getContentPane().getWidth(),
-                            launcher.getContentPane().getHeight(), BufferedImage.TYPE_INT_RGB);
-                    launcher.getContentPane().paint(image.getGraphics());
+                    java.awt.Container shown = launcher.getContentPane();
+                    for (java.awt.Window owned : launcher.getOwnedWindows()) {
+                        if (owned.isShowing() && owned instanceof javax.swing.JDialog dialog) {
+                            shown = dialog.getContentPane();
+                        }
+                    }
+                    BufferedImage image = new BufferedImage(shown.getWidth(), shown.getHeight(),
+                            BufferedImage.TYPE_INT_RGB);
+                    shown.paint(image.getGraphics());
                     try {
                         javax.imageio.ImageIO.write(image, "png", Path.of(shot).toFile());
                     } catch (IOException ex) {
@@ -886,6 +1078,12 @@ public final class GameLauncher extends JFrame {
                     }
                     System.exit(0);
                 }).start();
+                String dialog = System.getProperty("s4x.dialog");
+                if ("world".equals(dialog)) {
+                    SwingUtilities.invokeLater(launcher::showWorldSettings);
+                } else if ("developer".equals(dialog)) {
+                    SwingUtilities.invokeLater(launcher::showDeveloperSettings);
+                }
             }
         });
     }
