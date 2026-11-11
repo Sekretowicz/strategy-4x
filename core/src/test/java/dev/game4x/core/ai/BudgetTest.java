@@ -1,63 +1,108 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.MoodParams;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Доля науки ИИ от казны ({@link AiPlayer#budget}). */
+/** Доли торговли ИИ ({@link AiPlayer#budget}): наука без минуса в казне, развлечения вместо развлекателей. */
 class BudgetTest {
 
     final AiFixture fixture = new AiFixture();
 
-    private World world() {
+    /** Город на лугу посреди воды: каждая клетка округи даёт торговлю. */
+    private World world(int population) {
+        Arrays.fill(fixture.ground, AiFixture.COAST);
+        fixture.ground[fixture.at(20, 20)] = AiFixture.GRASSLAND;
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        world.setCityPopulation(city, 6);
+        int city = CityRules.place(world, 0, fixture.at(20, 20), population, "Capital", true);
         CityRules.assignWorkers(world, city);
         return world;
     }
 
     @Test
-    void emptyTreasuryKeepsTheDefaultRate() {
-        World world = world();
+    void scienceIsTheHighestRateWithoutDeficit() {
+        fixture.buildings = AiFixture.BUILDINGS;
+        World world = world(6);
+        world.addBuilding(0, AiFixture.TEMPLE);
+        world.addBuilding(0, AiFixture.FACTORY);
+        world.setPlayerGold(0, 1_000_000);
+
+        AiPlayer.budget(world, 0);
+
+        // Казна полна, но в минус наука её не ведёт: на шаг больше — и содержание построек не покрыто.
+        int rate = world.playerScienceRate(0);
+        assertThat(ResearchRules.income(world, 0)).isNotNegative();
+        assertThat(rate).isLessThan(100).isPositive();
+        ResearchRules.setScienceRate(world, 0, rate + ResearchRules.RATE_STEP);
+        assertThat(ResearchRules.income(world, 0)).isNegative();
+    }
+
+    @Test
+    void withoutUpkeepAllCommerceGoesToScience() {
+        World world = world(6);
         world.setPlayerGold(0, 0);
         AiPlayer.budget(world, 0);
-        assertThat(world.playerScienceRate(0)).isEqualTo(world.rules().scienceRatePercent());
+        assertThat(world.playerScienceRate(0)).isEqualTo(100);
     }
 
     @Test
-    void fullerTreasuryGivesMoreToScienceSmoothly() {
-        World world = world();
-        int[] rates = new int[4];
-        int[] gold = {100, 1000, 10_000, 1_000_000};
-        for (int i = 0; i < gold.length; i++) {
-            world.setPlayerGold(0, gold[i]);
-            AiPlayer.budget(world, 0);
-            rates[i] = world.playerScienceRate(0);
+    void lastTurnOfResearchTakesOnlyWhatItNeeds() {
+        fixture.techs = List.of(new TechDef("pottery", "Pottery", 20, 0, List.of(), false));
+        World world = world(6);
+        ResearchRules.setResearch(world, 0, 0);
+        world.setPlayerBeakers(0, ResearchRules.cost(world, 0) - 1);
+        world.setPlayerResearchTurns(0, world.rules().maxResearchTurns() - 2);
+
+        AiPlayer.budget(world, 0);
+
+        // Колбы почти набраны: технология выйдет в этот ход и при малой доле, остальное — в казну.
+        int rate = world.playerScienceRate(0);
+        assertThat(rate).isLessThan(100);
+        assertThat(ResearchRules.turnsLeft(world, 0, 0)).isEqualTo(1);
+        if (rate > 0) {
+            ResearchRules.setScienceRate(world, 0, rate - ResearchRules.RATE_STEP);
+            assertThat(ResearchRules.turnsLeft(world, 0, 0)).isGreaterThan(1);
         }
-        assertThat(rates).isSorted();
-        assertThat(rates[0]).isGreaterThanOrEqualTo(world.rules().scienceRatePercent());
-        assertThat(rates[3]).isEqualTo(100).isGreaterThan(rates[1]);
-        assertThat(rates[3] % ResearchRules.RATE_STEP).isZero();
     }
 
     @Test
-    void luxuryStaysAndHumanRateIsUntouched() {
-        World world = world();
-        world.setPlayerGold(0, 1_000_000);
+    void luxuryReplacesEntertainersWhenCheaper() {
+        // Довольны двое: город в четыре жителя без развлечений держал бы развлекателя, а с ним терял бы клетку.
+        fixture.mood = new MoodParams(2, 0, 2, 0);
+        World world = world(4);
+
+        AiPlayer.budget(world, 0);
+        CitizenPlanner.assign(world, 0);
+
+        assertThat(world.playerLuxuryRate(0)).isPositive();
+        assertThat(MoodRules.disorder(world, 0)).isFalse();
+        assertThat(MoodRules.entertainers(MoodRules.mood(world, 0))).isZero();
+        assertThat(world.playerScienceRate(0) + world.playerLuxuryRate(0)).isLessThanOrEqualTo(100);
+    }
+
+    @Test
+    void noLuxuryWithoutUnrestAndHumanRatesAreUntouched() {
+        World world = world(4);
         ResearchRules.setLuxuryRate(world, 0, 20);
         AiPlayer.budget(world, 0);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(20);
-        assertThat(world.playerScienceRate(0)).isEqualTo(80);
+        assertThat(world.playerLuxuryRate(0)).isZero();
+        assertThat(world.playerScienceRate(0)).isEqualTo(100);
 
-        World human = world();
+        World human = world(4);
         human.setPlayerHuman(0, true);
-        human.setPlayerGold(0, 1_000_000);
         ResearchRules.setScienceRate(human, 0, 30);
+        ResearchRules.setLuxuryRate(human, 0, 20);
         AiPlayer.budget(human, 0);
         assertThat(human.playerScienceRate(0)).isEqualTo(30);
+        assertThat(human.playerLuxuryRate(0)).isEqualTo(20);
     }
 }

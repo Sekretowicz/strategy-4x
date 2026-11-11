@@ -9,6 +9,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.WorkRules;
@@ -77,8 +78,8 @@ public final class AiPlayer {
                                 WarDecision.Weights war) {
         // Сначала переговоры: заключённый мир меняет и военные планы.
         DealAi.negotiate(world, player, random);
-        budget(world, player);
         research(world, player, research);
+        budget(world, player);
         // Новую войну — только с тем, на кого в этот ход выпал кубик войны.
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player,
                 WarDecision.rival(world, player, random, war), trace);
@@ -172,35 +173,137 @@ public final class AiPlayer {
     }
 
     /**
-     * На сколько ходов всей торговли игрока казна считается «полной» наполовину: при казне, равной торговле за
-     * столько ходов, наука берёт половину того, что сверх доли по умолчанию.
-     */
-    static final int RESERVE_TURNS = 20;
-
-    /**
-     * Доля науки ИИ — от казны: {@code база + (100 − база − развлечения) × казна / (казна + RESERVE_TURNS × торговля)},
-     * база — доля правил по умолчанию ({@code GameRules.scienceRatePercent}), торговля — всех городов игрока за ход.
-     * Пустая казна — доля по умолчанию, казна во много раз больше торговли — почти вся торговля в науку; между ними —
-     * плавно, без порогов. Растёт казна — растёт наука и падают налоги, и казна перестаёт расти там, где налоги
-     * покрывают содержание построек, а траты (сделки, ускорение) сдвигают равновесие обратно. Без этого ИИ всю партию
-     * держал долю по умолчанию и копил десятки тысяч золотых (standard3: медиана казны живой державы к 540-му ходу —
-     * 6200, верхняя четверть — от 31 600): при деспотии ускорять за золото нельзя, а наука упиралась в половину
-     * торговли. Человеку долю не трогает.
+     * Доли торговли ИИ: сначала развлечения ({@link #luxury}), потом наука ({@link #science}) из того, что осталось.
+     * Человеку доли не трогает. Зовётся после выбора технологии: доля науки зависит от того, что изучается.
      */
     static void budget(World world, int player) {
         if (world.playerHuman(player)) {
             return;
         }
-        long commerce = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            commerce += world.cityOwner(city) == player ? CityRules.cityCommerce(world, city) : 0;
+        luxury(world, player);
+        science(world, player);
+    }
+
+    /**
+     * Доля науки: наибольшая, при которой казна не уходит в минус ({@link ResearchRules#income} не меньше нуля, —
+     * значит, небольшой плюс меньше шага доли), а потом наименьшая, при которой изучаемая технология выходит за то же
+     * число ходов: последний ход-два, когда колбы почти набраны, торговля уходит в казну, а не в пропадающий излишек
+     * колб. Если и без науки казна в минусе — вся торговля в налоги. Прежде доля росла с казной
+     * ({@code база + свободное × казна / (казна + 20 × торговля)}) — и при полной казне наука шла в минус к ней, а при
+     * пустой стояла на доле по умолчанию, оставляя торговлю в казне без дела.
+     */
+    static void science(World world, int player) {
+        int step = ResearchRules.RATE_STEP;
+        int rate = 0;
+        for (int percent = (100 - world.playerLuxuryRate(player)) / step * step; percent > 0; percent -= step) {
+            ResearchRules.setScienceRate(world, player, percent);
+            if (ResearchRules.income(world, player) >= 0) {
+                rate = percent;
+                break;
+            }
         }
-        long gold = Math.max(0, world.playerGold(player));
-        int base = world.rules().scienceRatePercent();
-        int room = Math.max(0, 100 - base - world.playerLuxuryRate(player));
-        long reserve = RESERVE_TURNS * commerce;
-        int rate = base + (gold + reserve <= 0 ? 0 : (int) (room * gold / (gold + reserve)));
         ResearchRules.setScienceRate(world, player, rate);
+        int tech = world.playerResearch(player);
+        if (rate == 0 || tech == World.NONE) {
+            return;
+        }
+        int turns = ResearchRules.turnsLeft(world, player, tech);
+        int lowest = rate;
+        for (int percent = rate - step; percent >= 0; percent -= step) {
+            ResearchRules.setScienceRate(world, player, percent);
+            if (ResearchRules.turnsLeft(world, player, tech) != turns) {
+                break;
+            }
+            lowest = percent;
+        }
+        ResearchRules.setScienceRate(world, player, lowest);
+    }
+
+    /**
+     * Доля развлечений: та, при которой урожай всех городов в весах {@link YieldWeights#BALANCED} больше всего —
+     * торговля за вычетом развлечений плюс еда и щиты жителей, которых не пришлось снимать с клеток. Сравниваются
+     * не формулы, а настоящие расстановки: при каждой доле города, которым без развлечений нужны были развлекатели
+     * (или которые всё равно в беспорядках), расставляют жителей заново ({@link CitizenPlanner#assign}, с
+     * усмирением), и считается, что вышло. Так в начале партии, когда торговли мало, а каждый житель на клетке дорог,
+     * пять–десять процентов развлечений выгоднее развлекателя; а беспорядки от войны (обиженные жители захваченных
+     * городов) гасятся долей, если она дешевле. Перебор идёт с нуля шагами {@link ResearchRules#RATE_STEP} и кончается,
+     * когда потеря торговли больше, чем могли бы дать все снятые жители на лучших клетках своих городов.
+     * Расстановку жителей оставляет как есть: ход ИИ всё равно расставляет их заново при выбранной доле.
+     */
+    static void luxury(World world, int player) {
+        ResearchRules.setLuxuryRate(world, player, 0);
+        if (!world.rules().mood().active()) {
+            return;
+        }
+        int weights = YieldWeights.BALANCED;
+        int[] troubled = new int[world.cityCount()];
+        int troubledCount = 0;
+        long calmCommerce = 0;
+        long maxGain = 0;
+        int[] area = new int[CityRules.MAX_WORK_AREA];
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player) {
+                continue;
+            }
+            CitizenPlanner.assign(world, city);
+            int idle = MoodRules.entertainers(MoodRules.mood(world, city));
+            if (idle == 0 && !MoodRules.disorder(world, city)) {
+                calmCommerce += CityRules.cityCommerce(world, city);
+                continue;
+            }
+            troubled[troubledCount++] = city;
+            int best = 0;
+            int count = CityRules.workArea(world, world.cityTile(city), area);
+            for (int i = 0; i < count; i++) {
+                int tile = area[i];
+                best = Math.max(best, YieldWeights.value(weights,
+                        CityRules.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0),
+                        CityRules.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1),
+                        CityRules.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2)));
+            }
+            // Снятые жители и, если город в беспорядках, клетка под ним — больше доля не вернёт.
+            maxGain += (long) (idle + 1) * best;
+        }
+        if (troubledCount == 0) {
+            return;
+        }
+        int step = ResearchRules.RATE_STEP;
+        long base = troubledValue(world, troubled, troubledCount, 0, weights);
+        long bestValue = base;
+        int bestRate = 0;
+        for (int percent = step; percent <= 100; percent += step) {
+            // Спокойные города расставлять заново незачем: им доля стоит только торговли.
+            long calmLoss = YieldWeights.commerce(weights) * (calmCommerce * percent / 100);
+            // Дальше доля могла бы обогнать лучшую, только вернув больше, чем снято.
+            if (calmLoss >= maxGain - (bestValue - base)) {
+                break;
+            }
+            ResearchRules.setLuxuryRate(world, player, percent);
+            for (int i = 0; i < troubledCount; i++) {
+                CitizenPlanner.assign(world, troubled[i]);
+            }
+            long value = troubledValue(world, troubled, troubledCount, percent, weights) - calmLoss;
+            if (value > bestValue) {
+                bestValue = value;
+                bestRate = percent;
+            }
+        }
+        ResearchRules.setLuxuryRate(world, player, bestRate);
+    }
+
+    /** Урожай городов при нынешней расстановке в весах: торговля — без доли развлечений; в беспорядках — ничего. */
+    private static long troubledValue(World world, int[] cities, int count, int luxuryPercent, int weights) {
+        long sum = 0;
+        for (int i = 0; i < count; i++) {
+            int city = cities[i];
+            if (MoodRules.disorder(world, city)) {
+                continue;
+            }
+            int commerce = CityRules.cityCommerce(world, city);
+            sum += YieldWeights.value(weights, CityRules.cityFood(world, city), CityRules.cityShields(world, city),
+                    commerce - commerce * luxuryPercent / 100);
+        }
+        return sum;
     }
 
     /** За золото ИИ ускоряет стройку, если после платы в казне останется хотя бы столько же. */
