@@ -166,10 +166,20 @@
   `worldPresetsAreValidGeneratorSettings`. Спека прогона пишется рядом с отчётом (`<имя>.spec.json`). «Open save in game» открывает в
   прототипе копию из `view/` (`run.cmd load:`): прототип пишет поверх загруженного файла. Кадр окна без глаз —
   `./playtest.cmd ui:on shot:файл.png` (рисует себя в PNG через 6 с и выходит).
-- EXE: `playtest/package-launcher.cmd` → `dist/Playtest/Playtest.exe` (jpackage, свой рантайм, `dist/` в `.gitignore`).
-  В EXE только `Bootstrap` (собирается одним файлом, без классов проекта): ищет репозиторий выше себя, запускает
-  `playtest.cmd ui:on` (свежая сборка — окно не играет на старом коде), пока идёт сборка — заставка, ошибка — конец
-  лога `playtest/target/launcher.log`. Строки `RULES`/`READY` в нём — копии, их сверяет `LauncherTest`.
+- Окно запуска игры для человека `GameLauncher` (Swing; `./playtest.cmd ui:game`, `Game.exe`; кадр —
+  `ui:game shot:файл.png tab:N`): «New game» — спека-основа из `specs/` и поверх неё цивилизация игрока (первой),
+  соперники («Random» — из не выбранных, повторимо от seed карты), размер WSIZ, пресет мира, варвары, мир, победы,
+  предел ходов, seed; остановки партии ИИ (`untilSettled`/`Claimed`/`Full`) снимаются. Спека пишется в
+  `recorded/setups/<цивилизация>-<основа>.json` и играется `run.cmd spec:<файл>` (вывод — `target/game.log`, упал —
+  окно с концом лога). «Continue» — `.save` из `recorded/` с цивилизацией и ходом из `PlaytestRun.saveHeader`
+  (заголовок без мира), `run.cmd load:`. «Recorded games» — отчёты с `human` (кроме `-ai`): выжимка, комментарии,
+  карта, «Compare with AI» (`playtest.cmd versus:` в фоне, потом открывает `<спека>-<seed>-versus.txt`). Под каким
+  именем продолжается загруженная партия — `PlaytestRun.continuedName` (автосохранение — тем же, иначе ветка).
+- EXE: `playtest/package-launcher.cmd` → `dist/Game/Game.exe` и `dist/Playtest/Playtest.exe` (jpackage, свой рантайм,
+  `dist/` в `.gitignore`). В EXE только `Bootstrap` (собирается одним файлом, без классов проекта): ищет репозиторий
+  выше себя, запускает `playtest.cmd ui:game` (`Game.exe`, аргумент `game` зашит `--arguments`) или `ui:on` (свежая
+  сборка — окно не играет на старом коде), пока идёт сборка — заставка, ошибка — конец лога
+  `playtest/target/game-launcher.log` или `launcher.log`. Строки `RULES`/`READY` в нём — копии, их сверяет `LauncherTest`.
 
 Ход в отчёте — номер сыгранного хода с единицы; замер «0» — до первого хода. `World.turn()` на единицу больше.
 

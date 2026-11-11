@@ -200,6 +200,38 @@ class PlaytestRunTest {
         assertThat(byAi.passed()).as(Summary.of(byAi.result())).isTrue();
     }
 
+    /**
+     * Окно запуска читает из сохранения только заголовок (спека, seed, игрок, ход), а загрузка продолжает
+     * автосохранение под его именем, снимок же — новой веткой, не трогая сам файл.
+     */
+    @Test
+    void saveHeaderAndContinuedName(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("alone", new long[] {7}, 50, List.of("Rome", "Greece"),
+                List.of("Settler"), 30, 10, 0, false, false, null, null, null, null, List.of(), null, null, null, null);
+        PlaytestRun run = PlaytestRun.start(spec, 7, biq, 0);
+        Autoplay play = new Autoplay(run.world(), run.random(), run.trace(), true);
+        for (int turn = 1; turn <= 3; turn++) {
+            play.playTurn();
+            run.turnPlayed();
+            run.turnStarting();
+        }
+        run.write(dir, "game");
+        Path autosave = dir.resolve("game.save");
+        Path snapshot = dir.resolve("game-turn4.save");
+        run.save(autosave);
+        run.save(snapshot);
+
+        JsonNode header = PlaytestRun.saveHeader(snapshot);
+        assertThat(header.path("specification").path("name").asText()).isEqualTo("alone");
+        assertThat(header.path("seed").asLong()).isEqualTo(7);
+        assertThat(header.path("human").asInt()).isEqualTo(0);
+        assertThat(header.path("played").asInt()).isEqualTo(3);
+        assertThat(header.has("recorder")).isFalse();
+
+        assertThat(PlaytestRun.continuedName(autosave, "now")).isEqualTo("game");
+        assertThat(PlaytestRun.continuedName(snapshot, "now")).isEqualTo("game-turn4-now");
+    }
+
     /** Торг в записи партии человека: подписанная сделка, предложение ИИ и вопрос человека на столе. */
     @Test
     void humanRecordShowsTrades() {

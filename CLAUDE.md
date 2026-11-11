@@ -28,8 +28,11 @@ LibGDX (LWJGL3) только в `desktop`; Jackson; JUnit 5 + AssertJ. Lua — �
   `test:AutoplayBenchmarkTest bench:on` (параметры — javadoc теста). Напрямую — `./mvnw -q`; в PowerShell
   аргументы с `-D` в кавычках.
 - Тесты `core` идут из каталога `core/`, данные в тестах — `Path.of("../data")`.
+- Игра для человека: `dist/Game/Game.exe` (или `./playtest.cmd ui:game`) — окно запуска: новая партия с записью,
+  продолжение сохранения, записанные партии (выжимка, комментарии, сравнение с ИИ); в игре Esc — меню (Save as, Load,
+  комментарий, статистика). Оба EXE собирает `playtest/package-launcher.cmd`.
 - Плейтест: `./playtest.cmd spec:ancient seeds:31,32` — подробности в скилле `/playtest`; окно запуска —
-  `./playtest.cmd ui:on` (EXE — `playtest/package-launcher.cmd` → `dist/Playtest/Playtest.exe`). Партия человека с записью:
+  `./playtest.cmd ui:on` (EXE — `dist/Playtest/Playtest.exe`). Партия человека с записью:
   `./run.cmd spec:settle seed:31` (F10 — комментарий к ходу), затем `./playtest.cmd versus:<файл .json>` — ИИ на том
   же мире и сравнение. Сохранение — `<имя>.save` после каждого хода (Ctrl+S — файл хода); продолжить —
   `./run.cmd load:<файл .save>`, доиграть за ИИ — `./playtest.cmd load:<файл .save>`.

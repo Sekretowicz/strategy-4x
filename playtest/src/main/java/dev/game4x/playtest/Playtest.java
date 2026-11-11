@@ -49,6 +49,11 @@ public final class Playtest {
             Launcher.main(args);
             return;
         }
+        // ui:game — окно запуска игры для человека (GameLauncher, EXE Game.exe).
+        if ("game".equals(System.getProperty("s4x.ui"))) {
+            GameLauncher.main(args);
+            return;
+        }
         // Правила грузятся первыми: без файла правил плейтест не начинается вовсе.
         BiqRules biq = BiqRules.conquests();
         Path root = biq.file().getParent().getParent();

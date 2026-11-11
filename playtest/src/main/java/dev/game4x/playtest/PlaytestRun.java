@@ -176,6 +176,38 @@ public final class PlaytestRun {
      *
      * @throws WorldSave.Mismatch мир из спеки не тот, что в сохранении (сменились генератор карты или правила)
      */
+    /**
+     * Заголовок сохранения без мира — для списка сохранений в окне запуска: {@code specification}, {@code seed},
+     * {@code human} (номер игрока или -1), {@code played} (сыгранных ходов), {@code end}. Мира не строит.
+     */
+    public static JsonNode saveHeader(Path file) throws IOException {
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(
+                new GZIPInputStream(Files.newInputStream(file))))) {
+            if (in.readInt() != SAVE_MAGIC) {
+                throw new WorldSave.Mismatch("Not a saved playtest game: " + file);
+            }
+            int version = in.readInt();
+            if (version != SAVE_VERSION) {
+                throw new WorldSave.Mismatch("Saved game version " + version + ", this code reads " + SAVE_VERSION);
+            }
+            byte[] json = new byte[in.readInt()];
+            in.readFully(json);
+            ObjectNode state = (ObjectNode) JSON.readTree(json);
+            state.remove("recorder");
+            return state;
+        }
+    }
+
+    /**
+     * Под каким именем идёт дальше партия, загруженная из {@code save}: автосохранение ({@code <имя>.save}, рядом его
+     * отчёт {@code <имя>.json}) — под тем же, его отчёт продолжается; любое другое (снимок хода, «Save as…», копия) —
+     * веткой {@code <имя>-<stamp>}, чтобы следующий ход не переписал загруженный файл.
+     */
+    public static String continuedName(Path save, String stamp) {
+        String name = save.getFileName().toString().replaceFirst("\\.save$", "");
+        return Files.isRegularFile(save.resolveSibling(name + ".json")) ? name : name + "-" + stamp;
+    }
+
     public static PlaytestRun resume(Path file, BiqRules biq) throws IOException {
         return resume(file, biq, java.util.Map.of());
     }

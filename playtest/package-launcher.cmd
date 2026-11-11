@@ -1,8 +1,9 @@
 @echo off
-rem Builds the playtest launcher: dist\Playtest\Playtest.exe (a folder with its own Java runtime).
-rem The EXE carries no game code: it finds the repository above itself, builds the current code and opens
-rem the window (playtest.cmd ui:on). Keep the folder inside the repository. Needs a JDK 21+ with jpackage:
-rem JAVA_HOME, or the newest "%ProgramFiles%\Java\jdk-*".
+rem Builds the launchers: dist\Game\Game.exe (start, continue and review your games) and
+rem dist\Playtest\Playtest.exe (AI playtests). Each is a folder with its own Java runtime.
+rem The EXEs carry no game code: they find the repository above themselves, build the current code and open
+rem the window (playtest.cmd ui:game or ui:on). Keep the folders inside the repository. Needs a JDK 21+ with
+rem jpackage: JAVA_HOME, or the newest "%ProgramFiles%\Java\jdk-*".
 setlocal
 set ROOT=%~dp0..\
 set JDK=
@@ -22,3 +23,7 @@ if exist "%ROOT%dist\Playtest" rmdir /s /q "%ROOT%dist\Playtest"
 "%JDK%\bin\jpackage" --type app-image --name Playtest --input "%WORK%\input" --main-jar launcher.jar ^
   --main-class dev.game4x.playtest.Bootstrap --add-modules java.base,java.desktop --dest "%ROOT%dist" || exit /b 1
 echo Built %ROOT%dist\Playtest\Playtest.exe
+if exist "%ROOT%dist\Game" rmdir /s /q "%ROOT%dist\Game"
+"%JDK%\bin\jpackage" --type app-image --name Game --input "%WORK%\input" --main-jar launcher.jar ^
+  --main-class dev.game4x.playtest.Bootstrap --arguments game --add-modules java.base,java.desktop --dest "%ROOT%dist" || exit /b 1
+echo Built %ROOT%dist\Game\Game.exe

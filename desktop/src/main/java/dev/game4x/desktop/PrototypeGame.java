@@ -154,6 +154,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private GameRecord record;
     /** Партия ИИ кончилась бы на этом ходу: о том сказано один раз. */
     private boolean recordEndShown;
+    /** Экран статистики записанной партии (меню игры → «Statistics»). */
+    private StatsScreen stats;
     private GeneratorPanel panel;
     private boolean panelVisible;
     /**
@@ -358,6 +360,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         citizenHeads = new CitizenHeads(civ3);
         leaderArt = new LeaderArt(civ3);
         advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads, leaderArt);
+        stats = new StatsScreen(panel.font());
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
         sounds = new SoundPlayer(civ3, "off".equals(sound));
@@ -371,9 +374,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
                 debug::on);
         // Вопросы игрока на столе торга — в запись партии по спеке.
-        if (record != null) {
-            diplomacy.onAsked(record::offer);
-        }
+        // Запись берётся в момент вопроса: загрузка в том же окне подменяет её.
+        diplomacy.onAsked((with, items, ask, answer, reply) -> {
+            if (record != null) {
+                record.offer(with, items, ask, answer, reply);
+            }
+        });
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
@@ -502,6 +508,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'T' -> popups.nextTab();
                 case 'X' -> popups.focus(0);
                 case '#' -> openNote();
+                case '~' -> openGameMenu();
+                case '$' -> openStats();
                 case '1', '2', '3', '4' -> popups.choose(action - '1');
                 case 'U' -> openUnitMenu();
                 case 'L' -> openPlayerMenu();
@@ -1343,6 +1351,167 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Трасса военного ИИ: удары по игроку на экране и запись партии, если она идёт. */
     private dev.game4x.core.ai.MilitaryTrace militaryTrace() {
         return record == null ? strikesOnUs : dev.game4x.core.ai.MilitaryTrace.both(strikesOnUs, record.trace());
+    }
+
+    /**
+     * Меню игры (Esc, когда отменять нечего): сохранение под своим именем, загрузка, комментарий к ходу, статистика,
+     * выход. Без записи партии ({@code s4x.spec}) сохранять нечего: остаются загрузка и выход.
+     */
+    private void openGameMenu() {
+        if (record == null) {
+            popups.show(Popup.text("Game").title("Game").width(360).cancellable()
+                    .items("Load game...", "Quit"), (closed, ok) -> {
+                        if (ok && closed.item() == 0) {
+                            openLoadMenu();
+                        } else if (ok && closed.item() == 1) {
+                            Gdx.app.exit();
+                        }
+                    });
+            return;
+        }
+        popups.show(Popup.text("Turn " + record.turn() + ". The game is saved after every turn to "
+                        + record.file().getFileName().toString().replaceFirst("\\.json$", ".save") + ".")
+                .title("Game").width(440).cancellable()
+                .items("Save game as...", "Load game... (Ctrl+L)", "Turn note (F10)", "Statistics", "Quit"),
+                (closed, ok) -> {
+                    if (!ok) {
+                        return;
+                    }
+                    switch (closed.item()) {
+                        case 0 -> openSaveAs();
+                        case 1 -> openLoadMenu();
+                        case 2 -> openNote();
+                        case 3 -> openStats();
+                        case 4 -> Gdx.app.exit();
+                        default -> {
+                        }
+                    }
+                });
+    }
+
+    /** «Save game as…»: имя файла в каталоге партии; файл не перепишется следующими ходами. */
+    private void openSaveAs() {
+        popups.show(Popup.text("Save the game in " + record.dir().getFileName() + "/ as:").title("Save Game")
+                .width(520).cancellable().row("Name").field(record.file().getFileName().toString()
+                        .replaceFirst("\\.json$", "") + "-turn" + record.turn(), 60), (closed, ok) -> {
+                    if (ok) {
+                        try {
+                            panel.showNote("Saved to " + record.saveAs(closed.field(0)).getFileName());
+                        } catch (RuntimeException e) {
+                            panel.showError("Cannot save: " + e.getMessage());
+                        }
+                    }
+                });
+        popups.focus(0);
+    }
+
+    /** Сколько последних сохранений предлагает «Load game…». */
+    private static final int LOAD_CHOICES = 10;
+
+    /**
+     * «Load game…» (и Ctrl+L): последние сохранения каталога партии (без записи — {@code playtest/recorded}), новые
+     * первыми. Загрузка — в том же окне ({@link #loadGame}).
+     */
+    private void openLoadMenu() {
+        Path dir = record != null ? record.dir() : GameRecord.defaultDir();
+        java.util.List<Path> saves = GameRecord.saves(dir);
+        if (saves.size() > LOAD_CHOICES) {
+            saves = saves.subList(0, LOAD_CHOICES);
+        }
+        if (saves.isEmpty()) {
+            panel.showNote("No saved games in " + dir);
+            return;
+        }
+        java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("MMM d HH:mm",
+                java.util.Locale.ENGLISH);
+        String[] labels = new String[saves.size()];
+        for (int i = 0; i < labels.length; i++) {
+            java.time.LocalDateTime time = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(
+                    saves.get(i).toFile().lastModified()), java.time.ZoneId.systemDefault());
+            labels[i] = saves.get(i).getFileName().toString().replaceFirst("\\.save$", "")
+                    + "  (" + when.format(time) + ")";
+        }
+        java.util.List<Path> shown = saves;
+        popups.show(Popup.text("Load which game? A snapshot loads as a new branch and stays as it was.")
+                .title("Load Game").width(640).cancellable().items(labels), (closed, ok) -> {
+                    if (ok) {
+                        loadGame(shown.get(closed.item()));
+                    }
+                });
+    }
+
+    /**
+     * Партия из сохранения в том же окне ({@link GameRecord#load}): мир, запись и кубики меняются целиком, как при
+     * запуске с {@code s4x.load}; ИИ состояния между ходами не держит, поэтому подменять больше нечего.
+     */
+    private void loadGame(Path file) {
+        GameRecord loaded;
+        try {
+            loaded = GameRecord.load(file);
+        } catch (RuntimeException e) {
+            panel.showError("Cannot load " + file.getFileName() + ": " + (e.getCause() != null
+                    ? e.getCause().getMessage() : e.getMessage()));
+            return;
+        }
+        settle();
+        record = loaded;
+        recordEndShown = false;
+        generatorAvailable = false;
+        panelVisible = false;
+        targeting = TARGET_NONE;
+        stats.close();
+        if (tileInfo.isOpen()) {
+            tileInfo.close();
+        }
+        if (contextMenu.isOpen()) {
+            contextMenu.close();
+        }
+        showRecorded();
+        refresh();
+        // Камера — на первый свой город, иначе на первый свой юнит.
+        int look = World.NONE;
+        for (int city = 0; city < world.cityCount() && look == World.NONE; city++) {
+            if (world.cityOwner(city) == activePlayer) {
+                look = world.cityTile(city);
+            }
+        }
+        for (int unit = 0; unit < world.unitSlots() && look == World.NONE; unit++) {
+            if (world.unitExists(unit) && world.unitOwner(unit) == activePlayer) {
+                look = world.unitTile(unit);
+            }
+        }
+        if (look != World.NONE) {
+            lookAt(grid.posAt(look));
+            camera.zoom = 1;
+        }
+        panel.showNote("Loaded " + file.getFileName() + "; recording to " + record.file().getFileName());
+    }
+
+    /** Экран статистики записанной партии. */
+    private void openStats() {
+        if (record == null) {
+            panel.showNote("Statistics need a game record: start a game from the launcher or with -Ds4x.spec=<name>");
+            return;
+        }
+        String human = world.playerCount() == 0 || world.playerCiv(activePlayer) == null ? ""
+                : world.playerCiv(activePlayer).id();
+        stats.open(record, human);
+    }
+
+    private void handleStatsInput() {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            stats.close();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) {
+            stats.step(-1);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) {
+            stats.step(1);
+        }
+        if (leftReleased) {
+            stats.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getHeight());
+        }
     }
 
     /** Окно комментария к ходу (F10): текст идёт в запись партии событием {@code note}. */
@@ -2549,6 +2718,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     forcedMouse == null ? Gdx.input.getX() : forcedMouse[0],
                     forcedMouse == null ? Gdx.input.getY() : forcedMouse[1]);
         }
+        stats.draw(shapes, batch, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 
         finishFrame();
     }
@@ -2743,6 +2913,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             handleAdvisorInput();
             return;
         }
+        if (stats.isOpen()) {
+            handleStatsInput();
+            return;
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) {
             showVictoryStatus();
             return;
@@ -2754,6 +2928,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.S) && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
                 || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT))) {
             saveTurn();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.L) && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
+                || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT))) {
+            openLoadMenu();
             return;
         }
         for (int advisor = 0; advisor < 6; advisor++) {
@@ -2892,9 +3071,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                 cancelTargeting();
             } else if (openCity != World.NONE) {
                 openCity = World.NONE;
-            } else {
+            } else if (selectedUnit != World.NONE) {
                 selectedUnit = World.NONE;
                 path = new int[0];
+            } else {
+                // Отменять больше нечего: меню игры.
+                openGameMenu();
             }
         }
 

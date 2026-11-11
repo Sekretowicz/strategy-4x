@@ -24,6 +24,9 @@ import java.util.Deque;
  * собирает свежий код и открывает окно запуска ({@code Launcher}, {@code playtest.cmd ui:on}). Так окно никогда не играет на
  * устаревшей сборке. Пока идёт сборка — заставка; не собралось — окно с концом лога
  * ({@code playtest/target/launcher.log}). Только JDK: зависимостей проекта у EXE нет.
+ * <p>
+ * Аргумент {@code game} ({@code Game.exe}) — окно запуска игры ({@code GameLauncher}, {@code playtest.cmd ui:game})
+ * вместо окна плейтестов; остальное то же.
  */
 public final class Bootstrap {
 
@@ -39,16 +42,19 @@ public final class Bootstrap {
     }
 
     public static void main(String[] args) throws Exception {
+        // Аргумент game зашит в Game.exe (jpackage --arguments game): окно запуска игры вместо окна плейтестов.
+        boolean game = args.length > 0 && "game".equals(args[0]);
+        String title = game ? "strategy-4x" : "Playtest launcher";
         Path root = root();
         if (root == null) {
             JOptionPane.showMessageDialog(null, "Cannot find the strategy-4x folder (with biq/conquests.biq and "
                     + "playtest.cmd) above " + here() + ".\nPut the launcher folder inside the repository.",
-                    "Playtest launcher", JOptionPane.ERROR_MESSAGE);
+                    title, JOptionPane.ERROR_MESSAGE);
             System.exit(2);
         }
         JWindow splash = new JWindow();
         SwingUtilities.invokeAndWait(() -> {
-            JLabel label = new JLabel("Building the playtest from " + root + "…");
+            JLabel label = new JLabel((game ? "Building the game from " : "Building the playtest from ") + root + "…");
             label.setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
             label.setFont(label.getFont().deriveFont(Font.PLAIN, 14f));
             splash.add(label);
@@ -56,9 +62,10 @@ public final class Bootstrap {
             splash.setLocationRelativeTo(null);
             splash.setVisible(true);
         });
-        Path log = root.resolve("playtest").resolve("target").resolve("launcher.log");
+        Path log = root.resolve("playtest").resolve("target").resolve(game ? "game-launcher.log" : "launcher.log");
         Files.createDirectories(log.getParent());
-        ProcessBuilder builder = new ProcessBuilder("cmd", "/c", root.resolve("playtest.cmd").toString(), "ui:on");
+        ProcessBuilder builder = new ProcessBuilder("cmd", "/c", root.resolve("playtest.cmd").toString(),
+                game ? "ui:game" : "ui:on");
         builder.directory(root.toFile());
         builder.redirectErrorStream(true);
         Process process = builder.start();
@@ -86,7 +93,7 @@ public final class Bootstrap {
             JTextArea text = new JTextArea(String.join("\n", tail), 24, 100);
             text.setEditable(false);
             text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-            JOptionPane.showMessageDialog(null, new JScrollPane(text), "Playtest launcher stopped (exit " + code
+            JOptionPane.showMessageDialog(null, new JScrollPane(text), title + " stopped (exit " + code
                     + "); full log: " + log, JOptionPane.ERROR_MESSAGE);
         }
         System.exit(0);
