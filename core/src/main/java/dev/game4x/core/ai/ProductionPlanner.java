@@ -151,7 +151,7 @@ public final class ProductionPlanner {
      * @param amphibiousPercent во сколько процентов ценнее для группы, которая поплывёт, морская пехота
      * @param patrol           очки боевому кораблю, когда береговой охране его не хватает; сильнейшему — полные
      * @param fleet            очки сильнейшему боевому кораблю во флот при полном нажиме на море (чужой флот есть,
-     *                         своего нет); нижняя доля нажима — та же {@code armyFloorPercent}
+     *                         своего нет); нижняя доля нажима — {@code fleetFloorPercent}
      * @param urgentPercent    во сколько процентов ценнее транспорты и охрана, когда бойцы набраны и ждут только их
      * @param bomber           очки сильнейшему бомбардировщику при полном нажиме; слабейшему — меньше в квадрат
      * @param interceptor      очки сильнейшему истребителю при полной угрозе городу с воздуха
@@ -164,6 +164,9 @@ public final class ProductionPlanner {
      *                         транспорт издалека до порта не доходит
      * @param space            очки космической программе и каждой части корабля, когда в партии космическая
      *                         гонка (не подогнаны плейтестом: партий до космической эпохи пока нет)
+     * @param fleetPeacePercent какой долей считается во флоте ({@code fleet}) флот того, с кем мир (враг — целиком)
+     * @param fleetFloorPercent нижняя доля нажима на море без чужого флота: корабль — когда больше строить нечего
+     * @param strikePeacePercent какой долей бомбардировщику ({@code bomber}) считаются защита и флот того, с кем мир
      */
     public record Weights(int patience, int oftenPercent, int neverPercent, int empty, int escort, int defense,
                           int offense, int settle, int worker,
@@ -173,11 +176,12 @@ public final class ProductionPlanner {
                           int wonderCities, int settleRadius, int threatRadius, int peaceThreatPercent, int campaign,
                           int transport, int navy, int patrol, int fleet, int amphibiousPercent, int urgentPercent,
                           int bomber, int interceptor, int carrier, int wing, int coverPercent, int shipyardReach,
-                          int space) {
+                          int space, int fleetPeacePercent, int fleetFloorPercent,
+                          int strikePeacePercent) {
 
         public static final Weights DEFAULT = new Weights(10, 150, 30, 1000, 400, 60, 50, 350, 300,
                 200, 50, 50, 25, 300, 25, 20, 250, 80, 10, 4, 300, 60, 30, 80, 8, 2, 7, 6, 50, 120, 120, 300, 150, 1000, 200, 300, 100, 120, 120, 1000, 450, 45,
-                1000);
+                1000, 10, 5, 25);
 
         /** Оценка армий с поправками из этих чисел. */
         public MilitaryPower forces(World world) {
@@ -387,15 +391,19 @@ public final class ProductionPlanner {
         // к нулю, но не до нуля. С прежней постоянной нижней долей сильнейший корабль стоил не меньше четверти
         // полных очков — больше любой постройки, и порты строили корабли без конца (WW2: 76 городов из 108
         // к концу боя).
-        long rivalNavy = forces.rivalFleet(owner, weights.peaceThreatPercent());
+        // Мирный флот — малой долей (fleetPeacePercent), и нижняя доля — малая (fleetFloorPercent): с долей
+        // peaceThreatPercent (50) и нижней долей сухопутных (25) нажим при равных флотах не падал ниже пятой части, корабль
+        // во флот перевешивал любую постройку, и все строили флоты друг против друга — ~1200 боевых кораблей на партию,
+        // по 0,1–0,4 атаки на корабль за партию (standard3, seed 1–40; у 605 держав из 800 — 15 курраг и больше разом).
+        long rivalNavy = forces.rivalFleet(owner, weights.fleetPeacePercent());
         long ownNavy = forces.navy(owner);
         long coastNavy = coastal * freshNaval / MilitaryAi.Weights.DEFAULT.coastPerShip();
         long rivalSquare = rivalNavy * rivalNavy;
         long coastSquare = coastNavy * coastNavy;
         long seaSum = rivalSquare + coastSquare + ownNavy * ownNavy;
         // Округление вверх: при любом перевесе нужда не падает до нуля.
-        int seaPressure = seaSum <= 0 ? weights.armyFloorPercent()
-                : (int) ((100 * rivalSquare + weights.armyFloorPercent() * coastSquare + seaSum - 1) / seaSum);
+        int seaPressure = seaSum <= 0 ? weights.fleetFloorPercent()
+                : (int) ((100 * rivalSquare + weights.fleetFloorPercent() * coastSquare + seaSum - 1) / seaSum);
 
         // Удар с воздуха — нажимом против всего, что есть бомбить: (100·цели + нижняя доля·(свои·цели / (цели + м) + м))
         // / (цели + свои + м). Здесь м — мирная мерка: свежий лучший бомбардировщик на каждый свой город, тающая
@@ -404,7 +412,10 @@ public final class ProductionPlanner {
         // но не до нуля (округление вверх). С постоянной нижней долей бомбардировщики в вечном мире (ancient,
         // seed 31–41) копились сотнями; с формой флота (в квадратах, при перевесе — к нулю) в WW2 самолётов строили на
         // треть меньше. Истребители — по угрозе этому городу, палубы — по числу самолётов и этому же нажиму.
-        long airNeed = forces.resistance(owner) + forces.navalThreat(owner);
+        // Защита и флот того, с кем мир, — долей strikePeacePercent: с полной долей бомбардировщик выигрывал выбор почти в
+        // каждом городе вглубь суши и в мирное время — ~720 на партию standard3 против ~7 истребителей.
+        long airNeed = forces.resistance(owner, weights.strikePeacePercent())
+                + forces.navalThreat(owner, weights.strikePeacePercent());
         long airOwn = forces.strike(owner);
         long airMark = peaceMark(cities * freshBomb, airNeed);
         long airSum = airNeed + airOwn + airMark;
@@ -416,7 +427,11 @@ public final class ProductionPlanner {
         // доля, тающая с каждым истребителем над городом: прикрытие нужно и в мире, но немного; под угрозой — как
         // прежде. Прежде без угрозы нажим был нулём, и в вечном мире держава строила сотни бомбардировщиков и ни одного
         // истребителя.
-        long skyThreat = bestFighter > 0 ? forces.airThreat(owner, tile) : 0;
+        // Угроза — не только бомбардировщики врага в радиусе сейчас (airThreat), но и все бомбардировщики соседей, кто
+        // дотянется до города со своих городов (airMenace; мирный — долей peaceThreatPercent): истребители нужны до
+        // первого налёта. Только по airThreat истребители появлялись, когда война уже шла, — ~7 на партию standard3.
+        long skyThreat = bestFighter > 0 ? Math.max(forces.airThreat(owner, tile),
+                forces.airMenace(owner, tile, weights.peaceThreatPercent())) : 0;
         long skyCover = MilitaryPower.airCover(world, owner, tile) * weights.coverPercent() / 100;
         long skyMark = peaceMark((long) bestFighter * weights.coverPercent() / 100, skyThreat);
         int skyPressure = skyThreat + skyMark <= 0 ? 0

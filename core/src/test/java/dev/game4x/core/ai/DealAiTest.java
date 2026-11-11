@@ -314,8 +314,8 @@ class DealAiTest {
         DealAi.negotiate(world, 0);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
 
-        // Общей границы нет, никого не убили, похода нет: через три десятка тихих ходов — мир даром.
-        for (int turn = 0; turn < 27; turn++) {
+        // Общей границы нет, никого не убили, похода нет: через полсотни тихих ходов — мир даром.
+        for (int turn = 0; turn < 47; turn++) {
             world.advanceTurn();
         }
         DealAi.negotiate(world, 0);
@@ -335,7 +335,7 @@ class DealAiTest {
         for (int i = 0; i < 8; i++) {
             world.addWarKill(0, 1);
         }
-        for (int turn = 0; turn < 25; turn++) {
+        for (int turn = 0; turn < 50; turn++) {
             world.advanceTurn();
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
@@ -644,6 +644,26 @@ class DealAiTest {
         assertThat(DealAi.allianceGain(world, 2, 0, 1, new MilitaryPower(world, 100, 100))).isEqualTo(expected);
         assertThat(DealAi.judge(world, 2, 0, new long[] {DealRules.item(Kind.ALLIANCE, 0, 1, 0), gold(0, 1000)}))
                 .isNotEqualTo(Verdict.ACCEPT);
+    }
+
+    @Test
+    void peaceSignedThisTurnIsNotBrokenByAnAllianceAtAnyPrice() {
+        World world = acquainted();
+        world.setPlayerHuman(1, true);
+        DiplomacyRules.declareWar(world, 2, 1);
+        DiplomacyRules.declareWar(world, 0, 1);
+        assertThat(DealRules.sign(world, 2, 1, new long[] {DealRules.item(Kind.PEACE, 2)})).isEqualTo(Offer.OK);
+        long[] alliance = {DealRules.item(Kind.ALLIANCE, 0, 1, 0), gold(0, 1000)};
+
+        // В тот же ход союз против того, с кем только что помирился, — ни за какие деньги: он сорвал бы мир, не дав
+        // ему и хода (standard3 v4, seed 100, ход 280).
+        assertThat(DealAi.judge(world, 2, 0, alliance)).isEqualTo(Verdict.NEVER);
+        DealAi.negotiate(world, 0);
+        assertThat(DiplomacyRules.atWar(world, 2, 1)).isFalse();
+
+        // Ходом позже — уже не запрет, а цена (recentPeaceIsNotBrokenForAnAlliance).
+        world.advanceTurn();
+        assertThat(DealAi.judge(world, 2, 0, alliance)).isNotEqualTo(Verdict.NEVER);
     }
 
     @Test

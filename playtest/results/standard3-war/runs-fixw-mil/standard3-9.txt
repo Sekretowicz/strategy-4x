@@ -1,0 +1,182 @@
+== standard3 seed 9: victory after 540 turns, PASSED
+commit: 912035f
+rules: biq/conquests.biq sha256 1bd610ab1420... (124 unit types, 83 techs, 31 civs, 83 buildings)
+overrides: {"barbarians":"aggression 100 (BarbarianScale.standard)","victory":"domination,conquest,time only, turn limit 540 (file modes 0, limit 540; domination 66% land, 66% population)"}
+player 0: Rome (Caesar), unique: legionary 3.3.1
+player 1: Greece (Alexander), unique: hoplite 1.3.1
+player 2: Babylon (Hammurabi), unique: bowman 2.2.1
+player 3: Persia (Xerxes), unique: immortals 4.2.1
+player 4: Egypt (Cleopatra), unique: war_chariot 2.1.2
+player 5: Zululand (Shaka), unique: scout 0.0.2, impi 1.2.2
+player 6: Germany (Bismarck), unique: panzer 16.8.3
+player 7: Aztecs (Montezuma), unique: jaguar_warrior 1.1.2
+winner: egypt
+pass world.violations on turn 540 <= 0: 0
+settling: last city on turn 457 {"rome":168,"greece":150,"babylon":173,"persia":163,"egypt":457,"zululand":127,"germany":372,"aztecs":305}, land claimed % on turn {"25":74,"50":115,"75":154,"90":187,"95":213}, free land at end 1 of 1873 tiles
+left: 0 camps, 5 settlers, 5 ruins
+science rome: 63 techs learned, era 3, eras on turn {"1":160,"2":268,"3":443}
+science greece: 41 techs learned, era 2, eras on turn {"1":165,"2":267}
+science babylon: 64 techs learned, era 3, eras on turn {"1":173,"2":272,"3":462}
+science persia: 69 techs learned, era 3, eras on turn {"1":160,"2":265,"3":409}
+science egypt: 81 techs learned, era 3, eras on turn {"1":148,"2":266,"3":390}
+science zululand: 48 techs learned, era 2, eras on turn {"1":175,"2":265}
+science germany: 81 techs learned, era 3, eras on turn {"1":150,"2":264,"3":387}
+science aztecs: 42 techs learned, era 2, eras on turn {"1":160,"2":267}
+rome choices: production 808 (AI's top pick 460, median rank 1, unranked 159); cities 16 (7 at AI's site, site score 493% of AI's)
+greece choices: production 338 (AI's top pick 205, median rank 1, unranked 70); cities 10 (6 at AI's site, site score 136% of AI's)
+babylon choices: production 793 (AI's top pick 473, median rank 1, unranked 244); cities 12 (9 at AI's site, site score 100% of AI's)
+persia choices: production 2155 (AI's top pick 1356, median rank 1, unranked 269); cities 24 (15 at AI's site, site score 106% of AI's)
+egypt choices: production 2562 (AI's top pick 1489, median rank 1, unranked 180); cities 21 (11 at AI's site, site score 101% of AI's)
+zululand choices: production 216 (AI's top pick 139, median rank 1, unranked 29); cities 6 (6 at AI's site, site score 100% of AI's)
+germany choices: production 1866 (AI's top pick 1165, median rank 1, unranked 173); cities 20 (15 at AI's site, site score 102% of AI's)
+aztecs choices: production 141 (AI's top pick 96, median rank 1, unranked 30); cities 4 (3 at AI's site, site score 100% of AI's)
+deals: rome 125 (techs got 33, given 14), greece 48 (techs got 16, given 11), babylon 176 (techs got 31, given 11), persia 209 (techs got 12, given 61), egypt 191 (techs got 18, given 24), zululand 60 (techs got 29, given 13), germany 179 (techs got 15, given 45), aztecs 76 (techs got 26, given 1)
+
+turn                                  0     80    160    240    300    380    460    540
+rome cities                           0      4     14     15      9      9      0      0
+rome citizens                         0     12     42    112     61     96      0      0
+rome workers                          1      3     10     14     34      3      0      0
+rome raw_percent                      0     54     30      7     24      3      0      0
+rome units                            3     20     86    159    182    217      0      0
+rome luxuries                         0      0      4      4      5      4      0      0
+rome strategic                        0      2      2      3      4      5      0      0
+rome techs                            2      9     20     30     45     55     65     65
+rome gold                             0    559    780     13    490     41      0      0
+rome units_built                      0     22    104    194    326    481    678    678
+rome units_gone                       0      5     21     38    147    267    681    681
+rome barbarian_battles                0     10     32     34     34     34     34     34
+rome barbarian_battles_won            0      9     25     27     27     27     27     27
+rome player_battles                   0      0      0      0     92    178    261    261
+rome player_battles_won               0      0      0      0     33     60     80     80
+rome cities_taken                     0      0      0      0      7      9     12     12
+rome cities_lost                      0      0      0      1     14     16     28     28
+greece cities                         0      4     12     11      1      0      0      0
+greece citizens                       0      8     38     71      4      0      0      0
+greece workers                        1      3      9      8      0      0      0      0
+greece raw_percent                    0      0     18      0      0      0      0      0
+greece units                          3     28     73     92     32      0      0      0
+greece luxuries                       0      0      5      4      1      0      0      0
+greece strategic                      0      3      6      7      1      0      0      0
+greece techs                          2      9     18     31     41     43     43     43
+greece gold                           0    419    896    223      0     20     20     20
+greece units_built                    0     29     87    113    133    143    143    143
+greece units_gone                     0      4     17     24    104    146    146    146
+greece barbarian_battles              0      1     11     11     11     11     11     11
+greece barbarian_battles_won          0      1      5      5      5      5      5      5
+greece player_battles                 0      0      0      0     68    110    110    110
+greece player_battles_won             0      0      0      0     20     20     20     20
+greece cities_taken                   0      0      2      2      7      7      7      7
+greece cities_lost                    0      0      0      1     16     17     17     17
+babylon cities                        0      3     11     10     11     10     12     12
+babylon citizens                      0      9     36     91     96    126    157    160
+babylon workers                       1      1      8     11     33      0      0      0
+babylon raw_percent                   0     37     25      0     14      0      0      0
+babylon units                         3     21     72     93    141    194    383    578
+babylon luxuries                      0      0      4      4      3      6      4      4
+babylon strategic                     0      0      2      2      3      3      3      3
+babylon techs                         2      7     16     30     49     58     63     66
+babylon gold                          0    305   1385   2622      0      0     79      4
+babylon units_built                   0     21     81    116    237    394    596    791
+babylon units_gone                    0      3     12     26     99    203    216    216
+babylon barbarian_battles             0      1      3      5      5      5      5      5
+babylon barbarian_battles_won         0      1      3      4      4      4      4      4
+babylon player_battles                0      0      0      7     66    204    255    255
+babylon player_battles_won            0      0      0      4     30    110    147    147
+babylon cities_taken                  0      0      0      0      4      8     11     11
+babylon cities_lost                   0      0      0      2      5     10     11     11
+persia cities                         0      7     22     25     29     31     27     27
+persia citizens                       0     15     51    199    274    424    340    422
+persia workers                        1      2     16     26     77      2      0      0
+persia raw_percent                    0     50     37      2      7      0      0      0
+persia units                          3     43    118    187    324    401    121    355
+persia luxuries                       0      1      3      6      5      5      7      6
+persia strategic                      0      0      4      6      6      6      6      7
+persia techs                          2      7     20     35     47     60     66     71
+persia gold                           0    653    932   6112   6396   5025     35     81
+persia units_built                    0     47    170    252    550    983   1298   1532
+persia units_gone                     0      7     55     68    229    585   1180   1180
+persia barbarian_battles              0      2     52     64     64     66     66     66
+persia barbarian_battles_won          0      2     27     36     36     38     38     38
+persia player_battles                 0      0      0      7    260    715    875    875
+persia player_battles_won             0      0      0      3    148    376    446    446
+persia cities_taken                   0      0      0      1     20     31     34     34
+persia cities_lost                    0      0      0      0     15     24     31     31
+egypt cities                          0      6     18     20     27     29     39     39
+egypt citizens                        0     18     83    165    218    393    537    634
+egypt workers                         1      3     23      5     50      8     14      1
+egypt raw_percent                     0     47      7      2     45      0      2      0
+egypt units                           3     25     94    112    189    279    434    548
+egypt luxuries                        0      1      4      6      7      6      7      8
+egypt strategic                       0      1      5      6      8      8      8      8
+egypt techs                           2      8     21     36     49     62     74     83
+egypt gold                            0    498   1942    917   1226   4516   7558  13170
+egypt units_built                     0     30    121    163    297    615    820    953
+egypt units_gone                      0      8     30     54    111    339    389    408
+egypt barbarian_battles               0      8     27     31     31     31     31     32
+egypt barbarian_battles_won           0      6     17     20     20     20     20     21
+egypt player_battles                  0      0      0      0    144    477    568    568
+egypt player_battles_won              0      0      0      0     85    272    348    348
+egypt cities_taken                    0      0      0      1     17     23     34     34
+egypt cities_lost                     0      0      0      0      9     13     16     16
+zululand cities                       0      4      6      6      0      0      0      0
+zululand citizens                     0      6     21     53      0      0      0      0
+zululand workers                      1      1      7      7      5      5      2      2
+zululand raw_percent                  0     50     23      0      0      0      0      0
+zululand units                        3     19     63     87     20     20     17     17
+zululand luxuries                     0      1      2      6      0      0      0      0
+zululand strategic                    0      1      2      2      0      0      0      0
+zululand techs                        2      7     17     29     45     46     48     50
+zululand gold                         0    332   1054   2816      0      0      0      0
+zululand units_built                  0     20     67     92    115    115    115    115
+zululand units_gone                   0      4      7      8     98     98    101    101
+zululand barbarian_battles            0      2      4      6      6      6      6      6
+zululand barbarian_battles_won        0      2      3      5      5      5      5      5
+zululand player_battles               0      0      0      0     92     92     92     92
+zululand player_battles_won           0      0      0      0     38     38     38     38
+zululand cities_taken                 0      0      0      0      6      6      6      6
+zululand cities_lost                  0      0      0      0     12     12     12     12
+germany cities                        0      7     16     18     30     29     30     30
+germany citizens                      0     14     62    133    245    301    320    369
+germany workers                       1      2     22     22      1      1      0      1
+germany raw_percent                   0     92     29      0      0      0      0      0
+germany units                         3     25     86    151    227    449    254    420
+germany luxuries                      0      1      5      5      7      8      8      8
+germany strategic                     0      0      6      7      7      8      8      8
+germany techs                         2      9     21     35     49     63     74     83
+germany gold                          0    460   1475   1966   9685  12918  12612   2071
+germany units_built                   0     30    109    174    338    690    904   1078
+germany units_gone                    0      8     26     26    114    244    653    661
+germany barbarian_battles             0      6     12     12     12     12     12     12
+germany barbarian_battles_won         0      5      9      9      9      9      9      9
+germany player_battles                0      0      0      0    145    287    422    422
+germany player_battles_won            0      0      0      0     87    175    232    232
+germany cities_taken                  0      0      0      2     21     24     27     27
+germany cities_lost                   0      0      2      2     10     15     17     17
+aztecs cities                         0      3      3      3      1      1      0      0
+aztecs citizens                       0      8     26     36      9      1      0      0
+aztecs workers                        1      1      4      0      1      1      0      0
+aztecs raw_percent                    0    100      0      0      0    100      0      0
+aztecs units                          3     11     37     48     30      3      0      0
+aztecs luxuries                       0      0      3      4      3      2      0      0
+aztecs strategic                      0      1      2      3      3      0      0      0
+aztecs techs                          2      7     20     28     42     44     44     44
+aztecs gold                           0    343    995    946     12      0      8      8
+aztecs units_built                    0     15     44     59     77     79     82     82
+aztecs units_gone                     0      7     10     14     50     79     85     85
+aztecs barbarian_battles              0     15     15     16     16     16     16     16
+aztecs barbarian_battles_won          0     11     11     12     12     12     12     12
+aztecs player_battles                 0      0      0      0     27     57     57     57
+aztecs player_battles_won             0      0      0      0      6      9      9      9
+aztecs cities_taken                   0      0      0      0      1      1      1      1
+aztecs cities_lost                    0      0      0      0      3      4      5      5
+world camps                           0      5      1      0      0      0      1      0
+world barbarians                      0     16      2      0      0      0      1      0
+world barbarians_spawned              0     61    132    166    167    169    170    172
+world barbarians_gone                 0     45    130    166    167    169    169    172
+world camps_appeared                  0     13     19     29     30     32     33     35
+world camps_gone                      0      8     18     29     30     32     32     35
+world land                         1873   1873   1873   1873   1873   1873   1873   1873
+world free_land                    1873   1342    398     56     24     20     23      1
+world city_sites                   1675   1390   1002    975    975    966    977    977
+world cities                          0     38    102    108    108    109    108    108
+world ruins                           0      0      0      0      1      2      5      5

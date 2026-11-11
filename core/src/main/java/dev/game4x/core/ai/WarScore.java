@@ -50,7 +50,7 @@ public final class WarScore {
     public record Weights(int cityKills, int razeKills, int tilesPerKill, int contestedPerKill, int calm,
                           int zealPercent, int lossPercent, int stallTurns, int lossesHalf) {
 
-        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 50, 200, 35, 10);
+        public static final Weights DEFAULT = new Weights(4, 6, 4, 8, 3, 50, 200, 60, 20);
     }
 
     private WarScore() {

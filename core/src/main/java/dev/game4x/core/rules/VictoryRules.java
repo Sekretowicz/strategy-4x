@@ -197,8 +197,8 @@ public final class VictoryRules {
     }
 
     /**
-     * Игрок выбывает из партии: его юниты и колонии пропадают, города сносятся. Сделки с ним оборвутся
-     * сами, когда за них станет нечем платить.
+     * Игрок выбывает из партии: его юниты и колонии пропадают, города сносятся, войны с ним кончаются. Сделки с ним
+     * оборвутся сами, когда за них станет нечем платить.
      */
     public static void defeat(World world, int player) {
         if (world.playerDefeated(player)) {
@@ -220,6 +220,14 @@ public final class VictoryRules {
         for (int city = world.cityCount() - 1; city >= 0; city--) {
             if (world.cityOwner(city) == player) {
                 CityRules.raze(world, city);
+            }
+        }
+        // Война с выбывшим кончается: иначе его враги до конца партии числились бы воюющими
+        // (DiplomacyRules.atWar), и ИИ не начинал бы новых войн и не вступал в союзы — добивший соседа терял
+        // войну навсегда (standard3 v4: 232 державы из 800, медиана — 193 хода до конца партии).
+        for (int other = 0; other < world.playerCount(); other++) {
+            if (other != player && world.atWar(player, other)) {
+                world.setWar(player, other, false);
             }
         }
     }
