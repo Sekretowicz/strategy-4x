@@ -193,6 +193,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Экран шпионажа (кнопка E на правой панели) и открыто ли окно выбора державы для переговоров (кнопка D). */
     private EspionageScreen espionage;
     private boolean pickingCiv;
+    /**
+     * В начале хода ИИ может прийти со сделкой: стол торга открывается, когда закрыты все окна и экраны начала
+     * хода (выбор исследования, советник «What's the big picture?»...), — по одному, а не поверх них.
+     */
+    private boolean proposalPending;
     /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
     private PopupWindow popups;
     private Civ3Script script;
@@ -2855,6 +2860,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             lookAt(grid.posAt(battlefield));
         }
         showPendingNote();
+        if (proposalPending && !animator.busy() && !popups.isOpen() && !diplomacy.isOpen() && !espionage.isOpen()
+                && !stats.isOpen() && !tileInfo.isOpen() && advisors.kind() == AdvisorScreen.NONE && !cityScreenOpen()) {
+            proposalPending = false;
+            aiProposal();
+        }
         sounds.update(dt);
         if (fightResult != null && !animator.busy()) {
             if (fightWon) {
@@ -5026,6 +5036,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int city = openCity;
+        // Не дождавшееся своего часа предложение прошлого хода устарело.
+        proposalPending = false;
         tileNotes.clear();
         sounds.ui(SoundPlayer.END_TURN);
         int slotsBefore = world.unitSlots();
@@ -5150,7 +5162,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             reportVictory(defeatedBefore, decided);
             if (!"off".equals(ai) && !"all".equals(ai)) {
-                aiProposal();
+                // Стол торга — после всех окон и экранов начала хода, а не поверх них ({@link #proposalPending}).
+                proposalPending = true;
             }
         });
     }
