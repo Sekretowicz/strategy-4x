@@ -1,0 +1,15 @@
+// Стресс: 16 держав на 90 × 90 (у части seed генератору не хватает места — seed пропускается).
+{
+  "name": "stress-crowd16",
+  "seeds": [1],
+  "size": 90,
+  "civs": ["Rome", "Egypt", "Greece", "Babylon", "Germany", "Russia", "China", "Japan", "Persia", "Aztecs", "Zululand", "Iroquois", "Mongols", "Celts", "Inca", "Korea"],
+  "turns": 300,
+  "every": 10,
+  "barbarians": 200,
+  "peace": false,
+  "victory": true,
+  "wins": ["conquest", "domination"],
+  "map": {"continents": 1, "land": 80, "islands": 0},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

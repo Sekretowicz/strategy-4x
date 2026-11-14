@@ -1,0 +1,15 @@
+// Стресс: двое на самой малой карте, где генератор их ставит (32 × 32), война и завоевание.
+{
+  "name": "stress-micro",
+  "seeds": [1],
+  "size": 32,
+  "civs": ["Rome", "Persia"],
+  "turns": 200,
+  "every": 10,
+  "barbarians": 100,
+  "peace": false,
+  "victory": true,
+  "wins": ["conquest"],
+  "map": {"continents": 1, "land": 60, "islands": 0},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

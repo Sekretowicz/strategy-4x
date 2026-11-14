@@ -1,0 +1,15 @@
+// Стресс: 12 держав на 80 × 80 почти без воды, война разрешена, злые варвары; победа завоеванием или господством.
+{
+  "name": "stress-crowd",
+  "seeds": [1],
+  "size": 80,
+  "civs": ["Rome", "Egypt", "Greece", "Babylon", "Germany", "Russia", "China", "Japan", "Persia", "Aztecs", "Zululand", "Iroquois"],
+  "turns": 300,
+  "every": 10,
+  "barbarians": 200,
+  "peace": false,
+  "victory": true,
+  "wins": ["conquest", "domination"],
+  "map": {"continents": 1, "land": 80, "islands": 0},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

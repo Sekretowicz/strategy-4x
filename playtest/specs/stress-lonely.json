@@ -1,0 +1,13 @@
+// Стресс: одна держава на 120 × 120 все 540 ходов — конец дерева технологий, казна, предел городов.
+{
+  "name": "stress-lonely",
+  "seeds": [1],
+  "size": 120,
+  "civs": ["China"],
+  "turns": 540,
+  "every": 20,
+  "barbarians": 0,
+  "victory": false,
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

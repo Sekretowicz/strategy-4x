@@ -1,0 +1,14 @@
+// Стресс: суша 80 % (предел генератора), много холмов и гор, сухо и жарко, почти без бонусов.
+{
+  "name": "stress-dryland",
+  "seeds": [1],
+  "size": 60,
+  "civs": ["Egypt", "Arabia", "Sumeria", "Hittites"],
+  "turns": 300,
+  "every": 20,
+  "barbarians": 100,
+  "peace": false,
+  "victory": false,
+  "map": {"continents": 1, "land": 80, "islands": 0, "hills": 40, "mountains": 30, "wetness": 1, "temperature": 60, "bonus": 1},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}
