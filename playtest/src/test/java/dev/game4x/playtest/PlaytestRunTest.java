@@ -258,6 +258,24 @@ class PlaytestRunTest {
         return values.get(values.size() - 1).asInt();
     }
 
+    /**
+     * Серия не обрывается на seed, где генератор не строит карту ({@code Unsatisfiable}): такой seed пропущен с причиной,
+     * остальные сыграны. Карта 32 × 32 почти без воды для двоих: на seed 12 им нет места, на 11 — есть.
+     */
+    @Test
+    void seriesSkipsSeedWithoutMap(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("tight", new long[] {11, 12}, 32, List.of("Rome", "Persia"),
+                List.of("Settler"), 3, 1, 0, false, false, null, null, null,
+                new PlaytestSpec.MapSpec(1, 60, 0, null, null, null, null, null, null), List.of(), null, null, null,
+                null);
+        List<Playtest.Finished> games = Playtest.playAll(spec, biq, dir, false, 2, seed -> run -> true);
+        assertThat(games).extracting(Playtest.Finished::seed).containsExactly(11L, 12L);
+        assertThat(games.get(0).run()).isNotNull();
+        assertThat(games.get(1).run()).isNull();
+        assertThat(games.get(1).summary()).contains("skipped").contains("no room for 2 players");
+        assertThat(java.nio.file.Files.readString(dir.resolve("tight-12.txt"))).contains("skipped");
+    }
+
     /** Снятые точки из {@code saves/} грузятся и играют ход: устаревшую точку надо снять заново. */
     @Test
     void checkedInSavesLoadAndPlay() throws Exception {

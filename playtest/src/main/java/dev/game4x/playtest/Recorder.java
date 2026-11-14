@@ -518,8 +518,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     boolean war = world.atWar(player, other);
                     event(war ? "war" : "peace", "player", label(player), "with",
                             label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land),
-                            "playerFreeSites", WarDecision.freeSites(world, player, Integer.MAX_VALUE),
-                            "withFreeSites", WarDecision.freeSites(world, other, Integer.MAX_VALUE),
+                            "playerFreeSites", freeSites(player), "withFreeSites", freeSites(other),
                             "aggressor", !war ? "-" : aggressor(player, other));
                 }
             }
@@ -757,6 +756,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
             defeated[player] = world.playerDefeated(player);
         }
+    }
+
+    /**
+     * Мест под город у игрока по мерке решения о войне; у державы без городов мерки нет ({@code WarDecision.freeSites}
+     * отдаёт предел счёта) — {@code null}, а не 2147483647 в событии.
+     */
+    private Integer freeSites(int player) {
+        return world.cityCountOf(player) == 0 ? null : WarDecision.freeSites(world, player, Integer.MAX_VALUE);
     }
 
     private static int[] each(int cities, java.util.function.IntUnaryOperator of) {

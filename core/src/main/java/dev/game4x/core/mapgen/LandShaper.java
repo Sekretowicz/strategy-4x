@@ -627,7 +627,7 @@ final class LandShaper {
         return true;
     }
 
-    private static IllegalArgumentException impossible(String reason) {
-        return new IllegalArgumentException("Map parameters cannot be satisfied: " + reason);
+    private static Unsatisfiable impossible(String reason) {
+        return new Unsatisfiable(reason);
     }
 }
