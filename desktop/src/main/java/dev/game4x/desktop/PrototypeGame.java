@@ -919,7 +919,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     ? Popup.text("A corrupt official has been executed in " + name
                             + ". They say people in other cities have even started stealing less!")
                             .advisor(Popup.DOMESTIC, Popup.SURPRISED)
-                    : Popup.text("The investigation has shown that the mayor of " + name + " is stealing...")
+                    : Popup.text("The investigation has shown that officials in " + name + " are stealing...")
                             .advisor(Popup.DOMESTIC, Popup.SAD));
         });
     }
@@ -934,7 +934,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         String name = map.cityName(city);
-        String[] sources = {"National treasury", "City taxes", "Mayor's pocket"};
+        String[] sources = {"National treasury", "City taxes", "Governor's pocket"};
         String[] terms = {"5 turns", "10 turns", "20 turns"};
         String[] plans = {"in full", "by half", "on paper only"};
         Popup funding = Popup.text("How shall we support " + name + "?").title("City Funding").width(680)
@@ -950,7 +950,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 .row("Audit every").slider(5, 20).label("turns")
                 .row("If gold goes missing").choice(0, "Look away", "Investigate", "Execute")
                 .checkbox("Report spending to the people", true)
-                .checkbox("Let the mayor handle it", false);
+                .checkbox("Let the governor handle it", false);
         popups.show(funding, (closed, ok) -> {
             if (!ok) {
                 return;
@@ -961,7 +961,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                             + terms[closed.choice(1)] + " from the " + sources[closed.choice(0)].toLowerCase() + ".",
                     "Audited by " + auditor + " every " + closed.slider(1) + " turns. "
                             + (closed.checked(0) ? "The people will be told." : "The people need not know.")
-                            + (closed.checked(1) ? " The mayor is delighted." : ""))
+                            + (closed.checked(1) ? " The governor is delighted." : ""))
                     .advisor(Popup.DOMESTIC, closed.checked(1) ? Popup.SURPRISED : Popup.HAPPY));
         });
     }
