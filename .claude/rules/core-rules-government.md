@@ -23,4 +23,6 @@ paths:
 записи GOVT): `freeUnits` — бесплатные на державу и по размеру каждого города (посёлок, город, мегаполис),
 `unitSupport` — золото за ход сверх них (входит в `ResearchRules.income`), `nextUnitSupport` — во что обойдётся ещё
 один (`ProductionPlanner`, `Term.UPKEEP`); `ResearchRules.disbandUnpaid` в начале `ResearchRules.endTurn` распускает
-юнитов, пока казна и доход до платы за юнитов не покроют её (дешёвые первыми). Тест — `UnitSupportTest`.
+юнитов, пока казна и доход до платы за юнитов не покроют её (дешёвые первыми; TODO — в оригинале, возможно,
+продаются постройки). Флаг `GovernmentDef.buildingUpkeep` (анархия — нет) обнуляет `BuildingRules.maintenance`.
+Тест — `UnitSupportTest`.

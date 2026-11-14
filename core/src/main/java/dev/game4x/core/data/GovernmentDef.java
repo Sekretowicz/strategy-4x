@@ -15,22 +15,31 @@ package dev.game4x.core.data;
  * @param resistance     поправка в процентах к шансу сопротивления в городе, взятом у державы с формой
  *                       правления под этим номером; короче списка форм — остальным ноль
  * @param support        содержание юнитов: сколько бесплатно и почём каждый сверх того; {@code null} — все бесплатно
+ * @param buildingUpkeep  платит ли держава за содержание построек (флаг записи GOVT; у анархии — нет)
  */
 public record GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                             boolean start, boolean transition, int assimilation, int[] resistance,
-                            UnitSupport support) {
+                            UnitSupport support, boolean buildingUpkeep) {
+
+    /** Форма правления, при которой постройки содержатся. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition, int assimilation, int[] resistance,
+                         UnitSupport support) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance, support,
+                true);
+    }
 
     /** Форма правления без ассимиляции и поправок к сопротивлению; юниты бесплатны. */
     public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                          boolean start, boolean transition) {
-        this(id, name, requiresTech, hurry, militaryPolice, start, transition, 0, new int[0], UnitSupport.FREE);
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, 0, new int[0], UnitSupport.FREE, true);
     }
 
     /** Форма правления, при которой юниты бесплатны. */
     public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                          boolean start, boolean transition, int assimilation, int[] resistance) {
         this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance,
-                UnitSupport.FREE);
+                UnitSupport.FREE, true);
     }
 
     /**
@@ -39,7 +48,8 @@ public record GovernmentDef(String id, String name, String requiresTech, Hurry h
      * {@code GameRules.townMaxSize}, {@code cityMaxSize}); каждый юнит сверх этого стоит {@code goldPerUnit} золота
      * за ход.
      *
-     * @param free          бесплатных на всю державу; меньше нуля — бесплатны все юниты
+     * @param free          бесплатных на всю державу; меньше нуля — бесплатны все юниты (так в записи GOVT отмечена
+     *                      анархия)
      * @param goldPerUnit   золота за ход с каждого юнита сверх бесплатных; ноль — бесплатны все
      */
     public record UnitSupport(int free, int perTown, int perCity, int perMetropolis, int goldPerUnit) {

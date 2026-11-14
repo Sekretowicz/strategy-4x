@@ -1111,7 +1111,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             result.add(new GovernmentDef(ids[i], record.string(24, 64).trim(),
                     tech >= 0 && tech < techIds.length ? techIds[tech] : null, hurry,
                     Math.max(0, record.int32(tail + 12)), record.int32(0) == 1, record.int32(4) == 1,
-                    Math.max(0, Math.min(100, record.int32(tail + 4))), resistance, unitSupport(record, tail)));
+                    Math.max(0, Math.min(100, record.int32(tail + 4))), resistance, unitSupport(record, tail),
+                    // Третье число записи — «требует содержания построек»: у анархии ноль.
+                    record.int32(8) != 0));
         }
         return result;
     }
@@ -1120,7 +1122,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * Содержание юнитов из записи GOVT: после чисел о ресурсах, науке и рабочих (44 байта от конца списка отношений) —
      * бесплатных на державу, на посёлок, город и мегаполис и цена юнита сверх них в золоте. В {@code conquests.biq}:
      * деспотия 0 / 4 / 4 / 4 и 1, монархия 0 / 2 / 4 / 8 и 1, республика 0 / 1 / 3 / 4 и 2, демократия — все
-     * платные по 1, феодализм 0 / 5 / 2 / 1 и 3; у анархии бесплатных на державу −1 — все бесплатны.
+     * платные по 1, феодализм 0 / 5 / 2 / 1 и 3; у анархии бесплатных на державу −1 — флаг «все бесплатны».
      * Запись короче — юниты бесплатны.
      */
     static GovernmentDef.UnitSupport unitSupport(BiqFile.Record record, int tail) {

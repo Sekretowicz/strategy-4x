@@ -1,5 +1,6 @@
 package dev.game4x.core.rules;
 
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.GovernmentDef;
@@ -37,7 +38,7 @@ class UnitSupportTest {
     /** Числа — как в записях GOVT стандартных правил Conquests. */
     private static final List<GovernmentDef> GOVERNMENTS = List.of(
             new GovernmentDef("anarchy", "Anarchy", null, GovernmentDef.Hurry.NONE, 0, false, true, 0, new int[0],
-                    new GovernmentDef.UnitSupport(-1, 0, 0, 0, 1)),
+                    new GovernmentDef.UnitSupport(-1, 0, 0, 0, 1), false),
             new GovernmentDef("despotism", "Despotism", null, GovernmentDef.Hurry.LABOR, 2, true, false, 0,
                     new int[0], new GovernmentDef.UnitSupport(0, 4, 4, 4, 1)),
             new GovernmentDef("monarchy", "Monarchy", null, GovernmentDef.Hurry.GOLD, 3, false, false, 0, new int[0],
@@ -145,6 +146,26 @@ class UnitSupportTest {
         assertThat(GovernmentRules.unitSupport(world, 0)).isZero();
         ResearchRules.endTurn(world, 0);
         assertThat(world.unitCountOf(0)).isEqualTo(6);
+    }
+
+    /** При анархии постройки не содержатся (флаг записи GOVT), а юниты бесплатны. */
+    @Test
+    void anarchyPaysNoUpkeepForBuildings() {
+        // Храм: 30 щитов, 2 золотых содержания, 1 культуры.
+        BuildingDef temple = new BuildingDef("temple", 30, 2, 1, Set.of(BuildingDef.TAG_BUILDABLE), List.of());
+        byte[] none = new byte[grid.tileCount()];
+        Arrays.fill(none, WorldMap.NONE);
+        WorldMap map = new WorldMap(grid, TERRAINS, new byte[grid.tileCount()], none, none,
+                new byte[grid.tileCount()], Rivers.none(grid));
+        World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), List.of(temple));
+        world.setPlayerGovernment(0, DESPOTISM);
+        int city = CityRules.place(world, 0, at(10, 10), 3, "Town", true);
+        world.addBuilding(city, 0);
+
+        assertThat(BuildingRules.maintenance(world, city)).isEqualTo(2);
+        world.setPlayerGovernment(0, ANARCHY);
+        assertThat(BuildingRules.maintenance(world, city)).isZero();
+        assertThat(ResearchRules.maintenance(world, 0)).isZero();
     }
 
     @Test
