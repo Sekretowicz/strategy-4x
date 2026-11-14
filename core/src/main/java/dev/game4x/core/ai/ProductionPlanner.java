@@ -15,6 +15,7 @@ import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.GovernmentRules;
+import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.MoodRules;
 import dev.game4x.core.rules.TransportRules;
 import dev.game4x.core.rules.UnitRules;
@@ -494,6 +495,7 @@ public final class ProductionPlanner {
         long[] terms = new long[Term.COUNT];
         // Юнит сверх бесплатных стоит золота каждый ход (GovernmentRules.unitSupport) — как содержание постройки.
         long unitUpkeep = (long) weights.gold() * GovernmentRules.nextUnitSupport(world, owner);
+        Army army = army(world, owner);
         int best = World.NONE;
         boolean bestIsBuilding = false;
         long bestScore = 0;
@@ -581,6 +583,9 @@ public final class ProductionPlanner {
             if (type == worker && work) {
                 add(terms, Term.WORK, (long) weights.worker() * workPercent / 100, BuildFocus.WORKERS, civ, weights);
             }
+            if (army != Army.FREE && !UnitRole.SETTLE.of(def) && !UnitRole.TERRAFORM.of(def)) {
+                army.restrain(terms, deficit > 0);
+            }
             terms[Term.UPKEEP.ordinal()] -= unitUpkeep;
             int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
             long score = score(terms, turns, weights);
@@ -645,6 +650,92 @@ public final class ProductionPlanner {
             return fallback == World.NONE ? Choice.NOTHING : new Choice(fallback, World.NONE);
         }
         return bestIsBuilding ? new Choice(World.NONE, best) : new Choice(best, World.NONE);
+    }
+
+    /**
+     * Что в мирное время армии не положено (решение пользователя от 2026-11-14: в стресс-серии ИИ платил за тысячу
+     * юнитов наукой — доля науки падала до нуля). Пустому городу боец, провожатый поселенцу и защита городу, которому
+     * не хватает гарнизона (угроза рядом), нужны всегда.
+     */
+    enum Army {
+        /** Война или нет причины сдерживать: армия спорит со всем на общих основаниях. */
+        FREE {
+            @Override
+            void restrain(long[] terms, boolean garrisonShort) {
+            }
+        },
+        /**
+         * Мир, гарнизонов хватает всем городам, а науке есть куда расти (срок технологии длиннее наименьшего, и доля
+         * науки не упёрлась в сто процентов с развлечениями): стоящая армия — нападающие, лишняя оборона, флот,
+         * авиация — не в счёт; нужды замысла (бойцы, транспорты, охрана) остаются: иначе ИИ не готовился бы к войне.
+         * Строится что-либо кроме армии, а нечего — «богатство» или защитник, как без нужд.
+         */
+        STANDING {
+            @Override
+            void restrain(long[] terms, boolean garrisonShort) {
+                for (Term term : new Term[] {Term.OFFENSE, Term.DEFENSE, Term.FLEET, Term.STRIKE, Term.COVER,
+                        Term.CARRIER}) {
+                    if (term != Term.DEFENSE || !garrisonShort) {
+                        terms[term.ordinal()] = 0;
+                    }
+                }
+            }
+        },
+        /** Мир, а новый юнит сверх бесплатных увёл бы доход в минус: армия — только пустому городу и провожатым. */
+        UNPAID {
+            @Override
+            void restrain(long[] terms, boolean garrisonShort) {
+                for (Term term : Term.values()) {
+                    if (term != Term.EMPTY && term != Term.ESCORT && term != Term.UPKEEP
+                            && (term != Term.DEFENSE || !garrisonShort)) {
+                        terms[term.ordinal()] = 0;
+                    }
+                }
+            }
+        };
+
+        /**
+         * Снимает слагаемые, которых армии не положено.
+         *
+         * @param garrisonShort городу не хватает гарнизона (угроза рядом, порядок): защита ему остаётся
+         */
+        abstract void restrain(long[] terms, boolean garrisonShort);
+    }
+
+    /** Сдерживать ли армию игрока сейчас ({@link Army}). */
+    static Army army(World world, int player) {
+        for (int other = 0; other < world.playerCount(); other++) {
+            if (other != player && world.playerAlive(other) && world.atWar(player, other)) {
+                return Army.FREE;
+            }
+        }
+        int upkeep = GovernmentRules.nextUnitSupport(world, player);
+        if (upkeep > 0 && ResearchRules.income(world, player) < upkeep) {
+            return Army.UNPAID;
+        }
+        int tech = world.playerResearch(player);
+        boolean slow = tech != World.NONE && (long) ResearchRules.science(world, player)
+                * world.rules().minResearchTurns() < ResearchRules.cost(world, tech);
+        boolean room = world.playerScienceRate(player) + world.playerLuxuryRate(player) < 100;
+        return slow && room && garrisoned(world, player) ? Army.STANDING : Army.FREE;
+    }
+
+    /** Хватает ли каждому городу игрока бойцов в нём ({@link Garrison#wanted}). */
+    private static boolean garrisoned(World world, int player) {
+        int cap = MilitaryAi.Weights.DEFAULT.occupationGarrison();
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player) {
+                continue;
+            }
+            int soldiers = 0;
+            for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+                soldiers += world.unitOwner(unit) == player && Garrison.soldier(world, unit) ? 1 : 0;
+            }
+            if (soldiers < Garrison.wanted(world, city, cap)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
