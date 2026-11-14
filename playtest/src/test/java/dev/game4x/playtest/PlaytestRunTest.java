@@ -200,6 +200,70 @@ class PlaytestRunTest {
         assertThat(byAi.passed()).as(Summary.of(byAi.result())).isTrue();
     }
 
+    /**
+     * Сохранение, снятое до того, как в {@code Recorder} появилось поле состояния городов, грузится и играется
+     * дальше той же партией: недостающее снимается с мира (так падал {@code settled4-1.save} без {@code cityStock}).
+     */
+    @Test
+    void saveWithoutNewRecorderFieldGoesOn(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("old", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler", "Worker"), 40, 10, 0, false, false, null, null, null, null, List.of(), null, null,
+                20, null);
+        PlaytestRun whole = PlaytestRun.play(spec, 1, biq, PlaytestRun.snapshots(dir, "old"));
+        Path save = dir.resolve("old-t20.save");
+        dropRecorderField(save, "cityStock");
+
+        PlaytestRun resumed = PlaytestRun.resume(save, biq);
+        resumed.playOn();
+        assertThat(resumed.played()).isEqualTo(40);
+        assertThat(resumed.result().get("fingerprint")).isEqualTo(whole.result().get("fingerprint"));
+    }
+
+    /** Снятые точки из {@code saves/} грузятся и играют ход: устаревшую точку надо снять заново. */
+    @Test
+    void checkedInSavesLoadAndPlay() throws Exception {
+        List<Path> saves;
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.list(Path.of("saves"))) {
+            saves = files.filter(file -> file.toString().endsWith(".save")).sorted().toList();
+        }
+        assertThat(saves).isNotEmpty();
+        for (Path save : saves) {
+            int played = PlaytestRun.resume(save, biq).played();
+            PlaytestRun run = PlaytestRun.resume(save, biq, java.util.Map.of("turns", String.valueOf(played + 1)));
+            run.playOn();
+            assertThat(run.played()).as(save.toString()).isEqualTo(played + 1);
+            assertThat(run.result().has("crash")).as(save.toString()).isFalse();
+        }
+    }
+
+    /** Вырезает поле записи из сохранения — как будто оно снято кодом, где этого поля ещё не было. */
+    private static void dropRecorderField(Path save, String field) throws java.io.IOException {
+        byte[] json;
+        byte[] world;
+        int magic;
+        int version;
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(
+                java.nio.file.Files.newInputStream(save)))) {
+            magic = in.readInt();
+            version = in.readInt();
+            json = new byte[in.readInt()];
+            in.readFully(json);
+            world = in.readAllBytes();
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode state =
+                (com.fasterxml.jackson.databind.node.ObjectNode) PlaytestRun.JSON.readTree(json);
+        assertThat(((com.fasterxml.jackson.databind.node.ObjectNode) state.get("recorder")).remove(field)).isNotNull();
+        json = PlaytestRun.JSON.writeValueAsBytes(state);
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(
+                java.nio.file.Files.newOutputStream(save)))) {
+            out.writeInt(magic);
+            out.writeInt(version);
+            out.writeInt(json.length);
+            out.write(json);
+            out.write(world);
+        }
+    }
+
     /** Торг в записи партии человека: подписанная сделка, предложение ИИ и вопрос человека на столе. */
     @Test
     void humanRecordShowsTrades() {

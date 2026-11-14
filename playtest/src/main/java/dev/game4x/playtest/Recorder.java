@@ -32,6 +32,7 @@ import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
+import dev.game4x.core.world.WorldSave;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -749,6 +750,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
     }
 
+    private static int[] each(int cities, java.util.function.IntUnaryOperator of) {
+        int[] values = new int[cities];
+        for (int city = 0; city < cities; city++) {
+            values[city] = of.applyAsInt(city);
+        }
+        return values;
+    }
+
     void violation(String kind, String detail) {
         violations++;
         if (firstViolations.size() < 20) {
@@ -1065,9 +1074,35 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /**
      * После загрузки сохранения: снятое раньше, чем появились новые счётчики, короче нынешнего списка метрик —
-     * недостающие счётчики начинаются с нуля.
+     * недостающие счётчики начинаются с нуля. Состояние городов на конец прошлого хода, которого в старом
+     * сохранении нет (массив пуст), снимается с мира: сохранение снято в начале хода, мир тот же, что в конце
+     * прошлого (без этого первый ход после загрузки падал — {@code settled4-1.save} без {@code cityStock}).
      */
     void loaded() {
+        int cities = cityTiles.length;
+        if (cities != world.cityCount()) {
+            throw new WorldSave.Mismatch("The saved record knows " + cities + " cities, the world has "
+                    + world.cityCount());
+        }
+        cityOwners = cityOwners.length == cities ? cityOwners : each(cities, world::cityOwner);
+        cityProduction = cityProduction.length == cities ? cityProduction : each(cities, this::production);
+        cityStock = cityStock.length == cities ? cityStock : each(cities, world::cityShieldStock);
+        cityGarrison = cityGarrison.length == cities ? cityGarrison
+                : each(cities, city -> OccupationRules.garrison(world, city));
+        if (cityNames.length != cities) {
+            cityNames = new String[cities];
+            for (int city = 0; city < cities; city++) {
+                cityNames[city] = world.cityName(city);
+            }
+        }
+        if (cityBuildings.length != cities) {
+            cityBuildings = new boolean[cities][world.buildings().size()];
+            for (int city = 0; city < cities; city++) {
+                for (int building = 0; building < cityBuildings[city].length; building++) {
+                    cityBuildings[city][building] = world.hasBuilding(city, building);
+                }
+            }
+        }
         int metrics = Metric.values().length;
         for (int owner = 0; owner < counters.length; owner++) {
             if (counters[owner].length < metrics) {
