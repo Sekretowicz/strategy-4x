@@ -17,7 +17,8 @@ paths:
 гарнизон (`garrison`: сухопутные с атакой или защитой) усмиряет по одному на юнита за ход; `aggrieved` — жители,
 с чьей державой владелец воюет (рождённые довольными недовольны); ассимиляция — `GovernmentDef.assimilation`;
 переход города — `flipPressure`, `flipDivisor`, `flipChance`, `safeGarrison`, `garrisonFor`, сам переход —
-`CityRules.defect` (гарнизон пропадает). Всё случайное — `OccupationRules.endTurn(world, random)`: звать после
+`CityRules.defect` (гарнизон пропадает, новый владелец получает в городе `CityRules.bestDefender` — сильнейшего
+сухопутного защитника, которого город может для него строить). Всё случайное — `OccupationRules.endTurn(world, random)`: звать после
 `UnitRules.endTurn`, как `BarbarianRules.endTurn`; `settle` решает о сопротивлении сразу (клиенту для окна
 советника). У экспансионистов (`CivDef.EXPANSIONIST`) ассимиляция вдвое быстрее. Что цивилизация меняет числом —
 `CivDef.modifiers` (та же система эффектов): `Stat.BUILDING_COST` — цена построек по меткам и id, кроме великих чудес

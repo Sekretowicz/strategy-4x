@@ -719,7 +719,9 @@ public final class CityRules {
 
     /**
      * Город сам уходит к другой державе ({@link OccupationRules}): как при захвате, но гарнизон прежнего
-     * владельца пропадает, жители не сопротивляются, а очков победы за город никто не получает.
+     * владельца пропадает, жители не сопротивляются, а очков победы за город никто не получает. Новый владелец
+     * получает в городе сильнейшего защитника, какого город мог бы для него строить ({@link #bestDefender}), —
+     * иначе перешедший город стоял пустым и его брали первым же шагом (решение пользователя от 2026-11-14).
      */
     public static void defect(World world, int city, int newOwner) {
         int tile = world.cityTile(city);
@@ -727,6 +729,10 @@ public final class CityRules {
             world.removeUnit(unit);
         }
         transfer(world, city, newOwner, false);
+        int defender = bestDefender(world, city);
+        if (defender != World.NONE) {
+            world.addUnit(defender, newOwner, world.cityTile(city));
+        }
     }
 
     /**
@@ -947,23 +953,38 @@ public final class CityRules {
      * @return номер типа юнита или {@link World#NONE}, если строить городу нечего
      */
     public static int defaultProduction(World world, int city) {
-        int best = World.NONE;
-        boolean bestDefends = false;
+        int defender = bestDefender(world, city);
+        if (defender != World.NONE) {
+            return defender;
+        }
+        int cheapest = World.NONE;
         for (int type = 0; type < world.unitTypes().size(); type++) {
-            if (canBuild(world, city, type) != Build.OK) {
+            if (canBuild(world, city, type) == Build.OK && (cheapest == World.NONE
+                    || world.unitTypes().get(type).cost() < world.unitTypes().get(cheapest).cost())) {
+                cheapest = type;
+            }
+        }
+        return cheapest;
+    }
+
+    /**
+     * Лучший сухопутный защитник, которого город может строить ({@link #canBuild}: технология, ресурсы,
+     * цивилизация владельца): с наибольшей защитой, при равной — дешевле, при равной цене — первый по номеру.
+     *
+     * @return номер типа юнита или {@link World#NONE}, если защищаться городу некем
+     */
+    public static int bestDefender(World world, int city) {
+        int best = World.NONE;
+        for (int type = 0; type < world.unitTypes().size(); type++) {
+            UnitDef def = world.unitTypes().get(type);
+            if (def.defense() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
+                    || canBuild(world, city, type) != Build.OK) {
                 continue;
             }
-            UnitDef def = world.unitTypes().get(type);
-            boolean defends = def.defense() > 0 && !def.tags().contains(UnitRules.TAG_SEA)
-                    && !def.tags().contains(UnitRules.TAG_AIR);
             UnitDef current = best == World.NONE ? null : world.unitTypes().get(best);
-            boolean better = current == null || defends && !bestDefends
-                    || defends && bestDefends && (def.defense() > current.defense()
-                            || def.defense() == current.defense() && def.cost() < current.cost())
-                    || !defends && !bestDefends && def.cost() < current.cost();
-            if (better) {
+            if (current == null || def.defense() > current.defense()
+                    || def.defense() == current.defense() && def.cost() < current.cost()) {
                 best = type;
-                bestDefends = defends;
             }
         }
         return best;
