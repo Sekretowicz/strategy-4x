@@ -219,6 +219,45 @@ class PlaytestRunTest {
         assertThat(resumed.result().get("fingerprint")).isEqualTo(whole.result().get("fingerprint"));
     }
 
+    /**
+     * Город, основанный и перешедший к другой державе в тот же ход, записан основателю: у него основан и потерян,
+     * у нового владельца — взят; поселенцев «пропало сверх основанных» ни у кого не меньше нуля.
+     */
+    @Test
+    void cityFlippedOnItsFoundingTurnCountsForTheFounder() {
+        PlaytestSpec spec = new PlaytestSpec("flip", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler"), 5, 1, 0, false, false, null, null, null, null, List.of(), null, null, null, null);
+        PlaytestRun run = PlaytestRun.start(spec, 1, biq, 0);
+        World world = run.world();
+        world.setEvents(run.events());
+        int settler = World.NONE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            settler = world.unitExists(unit) && world.unitOwner(unit) == 0 ? unit : settler;
+        }
+        int city = dev.game4x.core.rules.UnitRules.foundCity(world, settler, null);
+        assertThat(city).isNotEqualTo(World.NONE);
+        dev.game4x.core.rules.CityRules.defect(world, city, 1);
+        run.turnPlayed();
+
+        JsonNode series = run.result().get("series");
+        assertThat(last(series, "rome", "cities_founded")).isEqualTo(1);
+        assertThat(last(series, "rome", "cities_lost")).isEqualTo(1);
+        assertThat(last(series, "rome", "settlers_lost")).isZero();
+        assertThat(last(series, "greece", "cities_founded")).isZero();
+        assertThat(last(series, "greece", "cities_taken")).isEqualTo(1);
+        assertThat(last(series, "greece", "settlers_lost")).isZero();
+        assertThat(run.result().get("events")).anySatisfy(event -> {
+            assertThat(event.get("type").asText()).isEqualTo("city_taken");
+            assertThat(event.get("from").asText()).isEqualTo("rome");
+            assertThat(event.get("sameTurn").asBoolean()).isTrue();
+        });
+    }
+
+    private static int last(JsonNode series, String player, String metric) {
+        JsonNode values = series.get(player).get(metric);
+        return values.get(values.size() - 1).asInt();
+    }
+
     /** Снятые точки из {@code saves/} грузятся и играют ход: устаревшую точку надо снять заново. */
     @Test
     void checkedInSavesLoadAndPlay() throws Exception {

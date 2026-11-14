@@ -438,12 +438,22 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 old = cityTiles[i] == tile ? i : old;
             }
             if (old < 0) {
-                count(owner, Metric.CITIES_FOUNDED);
+                // Основан за ход — тем, кто основал: город мог тут же перейти к другой державе (культурой), и
+                // владелец уже не тот (иначе у нового владельца settlers_lost уходил в минус).
+                int founder = world.cityFounder(city);
+                count(founder, Metric.CITIES_FOUNDED);
                 lastCityTurn = turn;
-                if (owner < players) {
-                    lastCityTurnOf[owner] = turn;
+                if (founder < players) {
+                    lastCityTurnOf[founder] = turn;
                 }
-                founded(city);
+                founded(city, founder);
+                if (founder != owner) {
+                    count(owner, Metric.CITIES_TAKEN);
+                    count(founder, Metric.CITIES_LOST);
+                    event("city_taken", "player", label(owner), "from", label(founder), "city", world.cityName(city),
+                            "how", world.cityConquered(city) ? "captured" : "defected", "population",
+                            world.cityPopulation(city), "garrison", 0, "sameTurn", true);
+                }
             } else {
                 still[old] = true;
                 if (cityOwners[old] != owner) {
@@ -573,9 +583,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     /** Новый город: где, чем богата округа, далеко ли от своих. */
-    private void founded(int city) {
+    private void founded(int city, int owner) {
         int tile = world.cityTile(city);
-        int owner = world.cityOwner(city);
         int[] area = new int[64];
         int count = grid.area(tile, 2, area);
         int food = 0;
