@@ -192,19 +192,40 @@ public final class CityRules {
         return place(world, player, tile, 1, given, world.cityCountOf(player) == 0);
     }
 
+    /** Слово перед именем города, которое на карте уже носит другой город. */
+    public static final String NEW_NAME_PREFIX = "New ";
+
     /**
      * Имя для следующего города игрока: по порядку из списка его цивилизации; когда список
      * кончился, имена идут по второму кругу с номером. У игрока без цивилизации — «City N».
+     * Имя, которое на карте уже носит другой город (списки цивилизаций пересекаются: Lugdunum у римлян и
+     * кельтов; одна цивилизация у двух игроков), получает впереди «New » — столько раз, сколько нужно.
      */
     public static String nextCityName(World world, int player) {
         CivDef civ = world.playerCiv(player);
         int founded = world.playerCitiesFounded(player);
+        String name;
         if (civ == null || civ.cityNames().isEmpty()) {
-            return "City " + (founded + 1);
+            name = "City " + (founded + 1);
+        } else {
+            int count = civ.cityNames().size();
+            name = civ.cityNames().get(founded % count);
+            name = founded < count ? name : name + " " + (founded / count + 1);
         }
-        int count = civ.cityNames().size();
-        String name = civ.cityNames().get(founded % count);
-        return founded < count ? name : name + " " + (founded / count + 1);
+        while (cityNamed(world, name)) {
+            name = NEW_NAME_PREFIX + name;
+        }
+        return name;
+    }
+
+    /** Носит ли это имя какой-нибудь город на карте. */
+    private static boolean cityNamed(World world, String name) {
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (name.equals(world.cityName(city))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
