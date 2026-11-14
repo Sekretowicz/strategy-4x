@@ -21,6 +21,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
@@ -919,6 +920,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 }
             }
             now[player][Metric.INCOME.ordinal()] = ResearchRules.income(world, player);
+            now[player][Metric.UNIT_SUPPORT.ordinal()] = GovernmentRules.unitSupport(world, player);
             now[player][Metric.ERA.ordinal()] = ResearchRules.era(world, player);
             now[player][Metric.SCORE.ordinal()] = VictoryRules.score(world, player);
             now[player][Metric.ARMY_ATTACK.ordinal()] = (int) (forces.attack(player) / MilitaryPower.SCALE);

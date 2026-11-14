@@ -60,8 +60,10 @@ public enum Metric {
     LUXURIES,
     STRATEGIC,
     GOLD,
-    /** Прирост казны за ход. */
+    /** Прирост казны за ход (за вычетом содержания построек и юнитов). */
     INCOME,
+    /** Золота за ход на юнитов сверх бесплатных по форме правления ({@code GovernmentRules.unitSupport}). */
+    UNIT_SUPPORT,
     /** Известных технологий. */
     TECHS,
     ERA,
@@ -172,7 +174,7 @@ public enum Metric {
         groups.put("Cities", List.of(CITIES, CITIZENS, TERRITORY, DISORDER, BUILDINGS, CULTURE, STARVING,
                 ENTERTAINERS, COLONIES, FLIP_RISK, CITIES_FOUNDED, CITIES_TAKEN, CITIES_LOST, BUILDINGS_BUILT,
                 PRODUCTION_SWITCHES));
-        groups.put("Economy", List.of(FOOD_SURPLUS, SHIELDS, COMMERCE, SCIENCE, TAXES, GOLD, INCOME, GOVERNMENT,
+        groups.put("Economy", List.of(FOOD_SURPLUS, SHIELDS, COMMERCE, SCIENCE, TAXES, GOLD, INCOME, UNIT_SUPPORT, GOVERNMENT,
                 SCIENCE_RATE, TECHS, ERA, SCORE, LUXURIES, STRATEGIC));
         groups.put("Workers", List.of(WORKED_TILES, RAW_TILES, RAW_PERCENT, WORKERS_WANTED, WORKERS_IDLE,
                 WORKERS_IN_CITY, DANGER_TILES, FIELD_REPLACED));

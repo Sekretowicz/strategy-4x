@@ -492,6 +492,8 @@ public final class ProductionPlanner {
         boolean work = workPercent > 0 && GrowthPlan.ready(world, city, worker);
 
         long[] terms = new long[Term.COUNT];
+        // Юнит сверх бесплатных стоит золота каждый ход (GovernmentRules.unitSupport) — как содержание постройки.
+        long unitUpkeep = (long) weights.gold() * GovernmentRules.nextUnitSupport(world, owner);
         int best = World.NONE;
         boolean bestIsBuilding = false;
         long bestScore = 0;
@@ -579,6 +581,7 @@ public final class ProductionPlanner {
             if (type == worker && work) {
                 add(terms, Term.WORK, (long) weights.worker() * workPercent / 100, BuildFocus.WORKERS, civ, weights);
             }
+            terms[Term.UPKEEP.ordinal()] -= unitUpkeep;
             int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
             long score = score(terms, turns, weights);
             if (trace != null) {

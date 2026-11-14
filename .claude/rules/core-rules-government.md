@@ -18,5 +18,9 @@ paths:
 `World.cityResentment` в ходах, `MoodRules.resentful`; или золото (`MoodParams.hurryGold` за щит, вдвое с
 пустым ящиком). `core.rules.GovernmentRules` — формы правления (`GovernmentDef` в `GameRules.governments`,
 у игрока — `World.playerGovernment`, без них действуют числа `MoodParams`): `revolt` уводит в переходную форму
-(анархию) на `GameRules.anarchyTurns` ходов, после неё `adopt` принимает выбранную; от формы зависят только
-способ ускорения и предел военной полиции (`militaryPolice`).
+(анархию) на `GameRules.anarchyTurns` ходов, после неё `adopt` принимает выбранную; от формы зависят
+способ ускорения, предел военной полиции (`militaryPolice`) и содержание юнитов (`GovernmentDef.UnitSupport` из
+записи GOVT): `freeUnits` — бесплатные на державу и по размеру каждого города (посёлок, город, мегаполис),
+`unitSupport` — золото за ход сверх них (входит в `ResearchRules.income`), `nextUnitSupport` — во что обойдётся ещё
+один (`ProductionPlanner`, `Term.UPKEEP`); `ResearchRules.disbandUnpaid` в начале `ResearchRules.endTurn` распускает
+юнитов, пока казна и доход до платы за юнитов не покроют её (дешёвые первыми). Тест — `UnitSupportTest`.

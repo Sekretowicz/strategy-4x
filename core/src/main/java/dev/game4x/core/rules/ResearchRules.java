@@ -190,13 +190,16 @@ public final class ResearchRules {
         return sum;
     }
 
-    /** Сколько золота за ход казна игрока получает: налоги его городов за вычетом содержания построек. */
+    /**
+     * Сколько золота за ход казна игрока получает: налоги его городов за вычетом содержания построек и юнитов сверх
+     * бесплатных ({@link GovernmentRules#unitSupport}).
+     */
     public static int income(World world, int player) {
         int sum = 0;
         for (int city = 0; city < world.cityCount(); city++) {
             sum += world.cityOwner(city) == player ? CityRules.cityTaxes(world, city) : 0;
         }
-        return sum - maintenance(world, player);
+        return sum - maintenance(world, player) - GovernmentRules.unitSupport(world, player);
     }
 
     /** Сколько золота за ход игрок платит за содержание построек во всех своих городах. */
@@ -293,6 +296,7 @@ public final class ResearchRules {
      * @return номер технологии, изученной в этот ход, или {@link World#NONE}
      */
     public static int endTurn(World world, int player) {
+        disbandUnpaid(world, player);
         // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
         world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
         if (world.playerDefeated(player)) {
@@ -318,6 +322,53 @@ public final class ResearchRules {
         world.setPlayerBeakers(player, beakers);
         world.setPlayerResearchTurns(player, turns);
         return World.NONE;
+    }
+
+    /**
+     * Казне не хватает на содержание юнитов: распускаются юниты, пока хватит или пока платить не за кого. Хватает —
+     * значит, казна и доход до платы за юнитов (налоги без содержания построек, не меньше нуля: долг за постройки
+     * казна пока прощает) покрывают плату за юнитов. Первым —
+     * самый дешёвый в щитах (при равной цене — последний по номеру, то есть новее); корабль с грузом — последним из
+     * равных: с ним пропал бы и груз. Порядок роспуска — наш; что юниты распускаются за неуплату — как в Civ3.
+     *
+     * @return сколько юнитов распущено
+     */
+    static int disbandUnpaid(World world, int player) {
+        int disbanded = 0;
+        while (true) {
+            int support = GovernmentRules.unitSupport(world, player);
+            long beforeUnits = Math.max(0, (long) income(world, player) + support);
+            if (support == 0 || world.playerGold(player) + beforeUnits >= support) {
+                break;
+            }
+            int worst = World.NONE;
+            for (int unit = 0; unit < world.unitSlots(); unit++) {
+                if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+                    continue;
+                }
+                if (worst == World.NONE || cheaperToLose(world, unit, worst)) {
+                    worst = unit;
+                }
+            }
+            if (worst == World.NONE) {
+                break;
+            }
+            world.removeUnit(worst);
+            disbanded++;
+        }
+        return disbanded;
+    }
+
+    /** Распустить ли {@code unit} раньше, чем {@code other}: без груза, дешевле, новее. */
+    private static boolean cheaperToLose(World world, int unit, int other) {
+        boolean loaded = world.cargoCount(unit) > 0;
+        boolean otherLoaded = world.cargoCount(other) > 0;
+        if (loaded != otherLoaded) {
+            return !loaded;
+        }
+        int cost = world.unitDef(unit).cost();
+        int otherCost = world.unitDef(other).cost();
+        return cost < otherCost || cost == otherCost && unit > other;
     }
 
     /** Игрок, который ничего не изучает, берётся за следующую из очереди, а без очереди — за {@link #defaultResearch}. */

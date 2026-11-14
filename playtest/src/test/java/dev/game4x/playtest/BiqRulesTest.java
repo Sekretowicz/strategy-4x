@@ -89,6 +89,18 @@ class BiqRulesTest {
                 .containsExactly(attack, defense, moves, cost);
     }
 
+    /** Содержание юнитов — из записей GOVT: бесплатных на державу, посёлок, город, мегаполис и золото за юнита. */
+    @Test
+    void unitSupportIsTheOriginalOne() {
+        assertThat(biq.rules().governments()).extracting(government -> government.name() + " "
+                        + government.support().free() + "/" + government.support().perTown() + "/"
+                        + government.support().perCity() + "/" + government.support().perMetropolis() + " "
+                        + government.support().goldPerUnit())
+                .containsExactly("Anarchy -1/0/0/0 1", "Despotism 0/4/4/4 1", "Monarchy 0/2/4/8 1",
+                        "Communism 0/6/6/6 1", "Republic 0/1/3/4 2", "Democracy 0/0/0/0 1", "Fascism 0/4/7/10 1",
+                        "Feudalism 0/5/2/1 3");
+    }
+
     @Test
     void uniqueUnitsBelongToTheirCivilizations() {
         assertThat(biq.uniqueUnits(biq.civ("Rome"))).extracting(UnitDef::id).containsExactly("legionary");
