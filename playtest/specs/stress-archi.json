@@ -1,0 +1,14 @@
+// Стресс: архипелаг — 8 материков и втрое больше островов: флот, десант, державы без городов.
+{
+  "name": "stress-archi",
+  "seeds": [1],
+  "size": 80,
+  "civs": ["England", "Japan", "Carthage", "Netherlands", "Portugal", "Scandinavia"],
+  "turns": 400,
+  "every": 20,
+  "barbarians": 150,
+  "peace": false,
+  "victory": false,
+  "map": {"continents": 8, "land": 30, "islands": 300},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

@@ -16,7 +16,8 @@
   «элемент на клетку»; в `Bits` из нескольких потоков писать нельзя.
 - Случайность по клеткам — только `PositionNoise` (хеш от seed, слоя, позиции); новый шум = новая
   константа в `Layer` с шагом 10. Последовательный `SplittableRandom` — только в `LandShaper`.
-- Невыполнимые параметры — `IllegalArgumentException` с объяснением.
+- Невыполнимые параметры — `IllegalArgumentException` с объяснением; невыполнимые на этом seed (суше не вырасти,
+  игрокам нет места) — его подтип `Unsatisfiable`: серия плейтеста такой seed пропускает.
 - Типы рельефа приходят списком и ищутся по id; нужны desert, plains, grassland, tundra,
   flood_plain, hills, mountains, forest, jungle, marsh, coast, sea, ocean. В прототипе список
   берётся из `conquests.biq`.

@@ -2,8 +2,8 @@ package dev.game4x.core.data;
 
 /**
  * Неизменяемое описание формы правления. Пока приходит из импорта Civ3, позже — из
- * data/governments/*.json. От формы правления пока зависят только способ ускорения производства и
- * предел военной полиции.
+ * data/governments/*.json. От формы правления зависят способ ускорения производства, предел военной
+ * полиции, ассимиляция, сопротивление захваченных и содержание юнитов.
  *
  * @param name           отображаемое имя
  * @param requiresTech   id технологии, без которой форму не выбрать; {@code null} — не нужна
@@ -14,14 +14,59 @@ package dev.game4x.core.data;
  * @param assimilation   шанс в процентах, что за ход один чужой житель города станет своим
  * @param resistance     поправка в процентах к шансу сопротивления в городе, взятом у державы с формой
  *                       правления под этим номером; короче списка форм — остальным ноль
+ * @param support        содержание юнитов: сколько бесплатно и почём каждый сверх того; {@code null} — все бесплатно
+ * @param buildingUpkeep  платит ли держава за содержание построек (флаг записи GOVT; у анархии — нет)
  */
 public record GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
-                            boolean start, boolean transition, int assimilation, int[] resistance) {
+                            boolean start, boolean transition, int assimilation, int[] resistance,
+                            UnitSupport support, boolean buildingUpkeep) {
 
-    /** Форма правления без ассимиляции и поправок к сопротивлению. */
+    /** Форма правления, при которой постройки содержатся. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition, int assimilation, int[] resistance,
+                         UnitSupport support) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance, support,
+                true);
+    }
+
+    /** Форма правления без ассимиляции и поправок к сопротивлению; юниты бесплатны. */
     public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                          boolean start, boolean transition) {
-        this(id, name, requiresTech, hurry, militaryPolice, start, transition, 0, new int[0]);
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, 0, new int[0], UnitSupport.FREE, true);
+    }
+
+    /** Форма правления, при которой юниты бесплатны. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition, int assimilation, int[] resistance) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance,
+                UnitSupport.FREE, true);
+    }
+
+    /**
+     * Содержание юнитов, как в Civ3 (запись GOVT): держава содержит бесплатно {@code free} юнитов и ещё по
+     * {@code perTown}, {@code perCity}, {@code perMetropolis} на каждый свой посёлок, город и мегаполис (по размеру —
+     * {@code GameRules.townMaxSize}, {@code cityMaxSize}); каждый юнит сверх этого стоит {@code goldPerUnit} золота
+     * за ход.
+     *
+     * @param free          бесплатных на всю державу; меньше нуля — бесплатны все юниты (так в записи GOVT отмечена
+     *                      анархия)
+     * @param goldPerUnit   золота за ход с каждого юнита сверх бесплатных; ноль — бесплатны все
+     */
+    public record UnitSupport(int free, int perTown, int perCity, int perMetropolis, int goldPerUnit) {
+
+        /** Все юниты бесплатны. */
+        public static final UnitSupport FREE = new UnitSupport(-1, 0, 0, 0, 0);
+
+        public UnitSupport {
+            if (perTown < 0 || perCity < 0 || perMetropolis < 0 || goldPerUnit < 0) {
+                throw new IllegalArgumentException("Unit support numbers must not be negative");
+            }
+        }
+
+        /** Бесплатны ли все юниты. */
+        public boolean allFree() {
+            return free < 0 || goldPerUnit == 0;
+        }
     }
 
     @Override
@@ -51,6 +96,7 @@ public record GovernmentDef(String id, String name, String requiresTech, Hurry h
         name = name == null || name.isBlank() ? id : name;
         hurry = hurry == null ? Hurry.NONE : hurry;
         resistance = resistance == null ? new int[0] : resistance.clone();
+        support = support == null ? UnitSupport.FREE : support;
         if (assimilation < 0 || assimilation > 100) {
             throw new IllegalArgumentException("GovernmentDef.assimilation must be a percent: " + id);
         }

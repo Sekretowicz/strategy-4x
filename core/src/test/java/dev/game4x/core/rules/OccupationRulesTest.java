@@ -34,7 +34,8 @@ class OccupationRulesTest {
     private static final int WORKER = 1;
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
     private static final int DESPOTISM = 0;
     private static final int REPUBLIC = 1;
     /** Числа стандартных правил Civ3: шесть ступеней отношения к культуре, юнит усмиряет одного за ход. */
@@ -404,7 +405,14 @@ class OccupationRulesTest {
         OccupationRules.endTurn(world, always(0));
 
         assertThat(world.cityOwner(city)).isEqualTo(1);
-        assertThat(world.unitExists(warrior)).isFalse();
+        // Воин прежнего владельца пропал (его номер может достаться новому юниту — номера переиспользуются).
+        assertThat(world.unitExists(warrior) && world.unitOwner(warrior) == 0).isFalse();
+        // Новому владельцу — сильнейший защитник, какого город может строить: копейщик, а не воин и не рабочий.
+        int defender = world.firstUnitAt(at(20, 20));
+        assertThat(defender).isNotEqualTo(World.NONE);
+        assertThat(world.unitOwner(defender)).isEqualTo(1);
+        assertThat(world.unitDef(defender).id()).isEqualTo("spearman");
+        assertThat(world.nextUnit(defender)).isEqualTo(World.NONE);
         // Вернувшийся город никому не сопротивляется и очков победы не приносит.
         assertThat(world.cityUnsettled(city)).isFalse();
         assertThat(VictoryRules.points(world, 1)).isEqualTo(points);

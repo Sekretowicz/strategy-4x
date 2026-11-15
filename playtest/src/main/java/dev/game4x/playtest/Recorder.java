@@ -21,6 +21,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
@@ -32,6 +33,7 @@ import dev.game4x.core.rules.VictoryRules;
 import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
+import dev.game4x.core.world.WorldSave;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -437,12 +439,22 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 old = cityTiles[i] == tile ? i : old;
             }
             if (old < 0) {
-                count(owner, Metric.CITIES_FOUNDED);
+                // Основан за ход — тем, кто основал: город мог тут же перейти к другой державе (культурой), и
+                // владелец уже не тот (иначе у нового владельца settlers_lost уходил в минус).
+                int founder = world.cityFounder(city);
+                count(founder, Metric.CITIES_FOUNDED);
                 lastCityTurn = turn;
-                if (owner < players) {
-                    lastCityTurnOf[owner] = turn;
+                if (founder < players) {
+                    lastCityTurnOf[founder] = turn;
                 }
-                founded(city);
+                founded(city, founder);
+                if (founder != owner) {
+                    count(owner, Metric.CITIES_TAKEN);
+                    count(founder, Metric.CITIES_LOST);
+                    event("city_taken", "player", label(owner), "from", label(founder), "city", world.cityName(city),
+                            "how", world.cityConquered(city) ? "captured" : "defected", "population",
+                            world.cityPopulation(city), "garrison", 0, "sameTurn", true);
+                }
             } else {
                 still[old] = true;
                 if (cityOwners[old] != owner) {
@@ -507,8 +519,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     boolean war = world.atWar(player, other);
                     event(war ? "war" : "peace", "player", label(player), "with",
                             label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land),
-                            "playerFreeSites", WarDecision.freeSites(world, player, Integer.MAX_VALUE),
-                            "withFreeSites", WarDecision.freeSites(world, other, Integer.MAX_VALUE),
+                            "playerFreeSites", freeSites(player), "withFreeSites", freeSites(other),
                             "aggressor", !war ? "-" : aggressor(player, other));
                 }
             }
@@ -572,9 +583,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     /** Новый город: где, чем богата округа, далеко ли от своих. */
-    private void founded(int city) {
+    private void founded(int city, int owner) {
         int tile = world.cityTile(city);
-        int owner = world.cityOwner(city);
         int[] area = new int[64];
         int count = grid.area(tile, 2, area);
         int food = 0;
@@ -749,6 +759,22 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
     }
 
+    /**
+     * Мест под город у игрока по мерке решения о войне; у державы без городов мерки нет ({@code WarDecision.freeSites}
+     * отдаёт предел счёта) — {@code null}, а не 2147483647 в событии.
+     */
+    private Integer freeSites(int player) {
+        return world.cityCountOf(player) == 0 ? null : WarDecision.freeSites(world, player, Integer.MAX_VALUE);
+    }
+
+    private static int[] each(int cities, java.util.function.IntUnaryOperator of) {
+        int[] values = new int[cities];
+        for (int city = 0; city < cities; city++) {
+            values[city] = of.applyAsInt(city);
+        }
+        return values;
+    }
+
     void violation(String kind, String detail) {
         violations++;
         if (firstViolations.size() < 20) {
@@ -894,6 +920,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 }
             }
             now[player][Metric.INCOME.ordinal()] = ResearchRules.income(world, player);
+            now[player][Metric.UNIT_SUPPORT.ordinal()] = GovernmentRules.unitSupport(world, player);
             now[player][Metric.ERA.ordinal()] = ResearchRules.era(world, player);
             now[player][Metric.SCORE.ordinal()] = VictoryRules.score(world, player);
             now[player][Metric.ARMY_ATTACK.ordinal()] = (int) (forces.attack(player) / MilitaryPower.SCALE);
@@ -1065,9 +1092,35 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /**
      * После загрузки сохранения: снятое раньше, чем появились новые счётчики, короче нынешнего списка метрик —
-     * недостающие счётчики начинаются с нуля.
+     * недостающие счётчики начинаются с нуля. Состояние городов на конец прошлого хода, которого в старом
+     * сохранении нет (массив пуст), снимается с мира: сохранение снято в начале хода, мир тот же, что в конце
+     * прошлого (без этого первый ход после загрузки падал — {@code settled4-1.save} без {@code cityStock}).
      */
     void loaded() {
+        int cities = cityTiles.length;
+        if (cities != world.cityCount()) {
+            throw new WorldSave.Mismatch("The saved record knows " + cities + " cities, the world has "
+                    + world.cityCount());
+        }
+        cityOwners = cityOwners.length == cities ? cityOwners : each(cities, world::cityOwner);
+        cityProduction = cityProduction.length == cities ? cityProduction : each(cities, this::production);
+        cityStock = cityStock.length == cities ? cityStock : each(cities, world::cityShieldStock);
+        cityGarrison = cityGarrison.length == cities ? cityGarrison
+                : each(cities, city -> OccupationRules.garrison(world, city));
+        if (cityNames.length != cities) {
+            cityNames = new String[cities];
+            for (int city = 0; city < cities; city++) {
+                cityNames[city] = world.cityName(city);
+            }
+        }
+        if (cityBuildings.length != cities) {
+            cityBuildings = new boolean[cities][world.buildings().size()];
+            for (int city = 0; city < cities; city++) {
+                for (int building = 0; building < cityBuildings[city].length; building++) {
+                    cityBuildings[city][building] = world.hasBuilding(city, building);
+                }
+            }
+        }
         int metrics = Metric.values().length;
         for (int owner = 0; owner < counters.length; owner++) {
             if (counters[owner].length < metrics) {

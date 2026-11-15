@@ -232,6 +232,127 @@ class PlaytestRunTest {
         assertThat(PlaytestRun.continuedName(snapshot, "now")).isEqualTo("game-turn4-now");
     }
 
+    /**
+     * Сохранение, снятое до того, как в {@code Recorder} появилось поле состояния городов, грузится и играется
+     * дальше той же партией: недостающее снимается с мира (так падал {@code settled4-1.save} без {@code cityStock}).
+     */
+    @Test
+    void saveWithoutNewRecorderFieldGoesOn(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("old", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler", "Worker"), 40, 10, 0, false, false, null, null, null, null, List.of(), null, null,
+                20, null);
+        PlaytestRun whole = PlaytestRun.play(spec, 1, biq, PlaytestRun.snapshots(dir, "old"));
+        Path save = dir.resolve("old-t20.save");
+        dropRecorderField(save, "cityStock");
+
+        PlaytestRun resumed = PlaytestRun.resume(save, biq);
+        resumed.playOn();
+        assertThat(resumed.played()).isEqualTo(40);
+        assertThat(resumed.result().get("fingerprint")).isEqualTo(whole.result().get("fingerprint"));
+    }
+
+    /**
+     * Город, основанный и перешедший к другой державе в тот же ход, записан основателю: у него основан и потерян,
+     * у нового владельца — взят; поселенцев «пропало сверх основанных» ни у кого не меньше нуля.
+     */
+    @Test
+    void cityFlippedOnItsFoundingTurnCountsForTheFounder() {
+        PlaytestSpec spec = new PlaytestSpec("flip", new long[] {1}, 50, List.of("Rome", "Greece"),
+                List.of("Settler"), 5, 1, 0, false, false, null, null, null, null, List.of(), null, null, null, null);
+        PlaytestRun run = PlaytestRun.start(spec, 1, biq, 0);
+        World world = run.world();
+        world.setEvents(run.events());
+        int settler = World.NONE;
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            settler = world.unitExists(unit) && world.unitOwner(unit) == 0 ? unit : settler;
+        }
+        int city = dev.game4x.core.rules.UnitRules.foundCity(world, settler, null);
+        assertThat(city).isNotEqualTo(World.NONE);
+        dev.game4x.core.rules.CityRules.defect(world, city, 1);
+        run.turnPlayed();
+
+        JsonNode series = run.result().get("series");
+        assertThat(last(series, "rome", "cities_founded")).isEqualTo(1);
+        assertThat(last(series, "rome", "cities_lost")).isEqualTo(1);
+        assertThat(last(series, "rome", "settlers_lost")).isZero();
+        assertThat(last(series, "greece", "cities_founded")).isZero();
+        assertThat(last(series, "greece", "cities_taken")).isEqualTo(1);
+        assertThat(last(series, "greece", "settlers_lost")).isZero();
+        assertThat(run.result().get("events")).anySatisfy(event -> {
+            assertThat(event.get("type").asText()).isEqualTo("city_taken");
+            assertThat(event.get("from").asText()).isEqualTo("rome");
+            assertThat(event.get("sameTurn").asBoolean()).isTrue();
+        });
+    }
+
+    private static int last(JsonNode series, String player, String metric) {
+        JsonNode values = series.get(player).get(metric);
+        return values.get(values.size() - 1).asInt();
+    }
+
+    /**
+     * Серия не обрывается на seed, где генератор не строит карту ({@code Unsatisfiable}): такой seed пропущен с причиной,
+     * остальные сыграны. Карта 32 × 32 почти без воды для двоих: на seed 12 им нет места, на 11 — есть.
+     */
+    @Test
+    void seriesSkipsSeedWithoutMap(@TempDir Path dir) throws Exception {
+        PlaytestSpec spec = new PlaytestSpec("tight", new long[] {11, 12}, 32, List.of("Rome", "Persia"),
+                List.of("Settler"), 3, 1, 0, false, false, null, null, null,
+                new PlaytestSpec.MapSpec(1, 60, 0, null, null, null, null, null, null), List.of(), null, null, null,
+                null);
+        List<Playtest.Finished> games = Playtest.playAll(spec, biq, dir, false, 2, seed -> run -> true);
+        assertThat(games).extracting(Playtest.Finished::seed).containsExactly(11L, 12L);
+        assertThat(games.get(0).run()).isNotNull();
+        assertThat(games.get(1).run()).isNull();
+        assertThat(games.get(1).summary()).contains("skipped").contains("no room for 2 players");
+        assertThat(java.nio.file.Files.readString(dir.resolve("tight-12.txt"))).contains("skipped");
+    }
+
+    /** Снятые точки из {@code saves/} грузятся и играют ход: устаревшую точку надо снять заново. */
+    @Test
+    void checkedInSavesLoadAndPlay() throws Exception {
+        List<Path> saves;
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.list(Path.of("saves"))) {
+            saves = files.filter(file -> file.toString().endsWith(".save")).sorted().toList();
+        }
+        assertThat(saves).isNotEmpty();
+        for (Path save : saves) {
+            int played = PlaytestRun.resume(save, biq).played();
+            PlaytestRun run = PlaytestRun.resume(save, biq, java.util.Map.of("turns", String.valueOf(played + 1)));
+            run.playOn();
+            assertThat(run.played()).as(save.toString()).isEqualTo(played + 1);
+            assertThat(run.result().has("crash")).as(save.toString()).isFalse();
+        }
+    }
+
+    /** Вырезает поле записи из сохранения — как будто оно снято кодом, где этого поля ещё не было. */
+    private static void dropRecorderField(Path save, String field) throws java.io.IOException {
+        byte[] json;
+        byte[] world;
+        int magic;
+        int version;
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(
+                java.nio.file.Files.newInputStream(save)))) {
+            magic = in.readInt();
+            version = in.readInt();
+            json = new byte[in.readInt()];
+            in.readFully(json);
+            world = in.readAllBytes();
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode state =
+                (com.fasterxml.jackson.databind.node.ObjectNode) PlaytestRun.JSON.readTree(json);
+        assertThat(((com.fasterxml.jackson.databind.node.ObjectNode) state.get("recorder")).remove(field)).isNotNull();
+        json = PlaytestRun.JSON.writeValueAsBytes(state);
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(
+                java.nio.file.Files.newOutputStream(save)))) {
+            out.writeInt(magic);
+            out.writeInt(version);
+            out.writeInt(json.length);
+            out.write(json);
+            out.write(world);
+        }
+    }
+
     /** Торг в записи партии человека: подписанная сделка, предложение ИИ и вопрос человека на столе. */
     @Test
     void humanRecordShowsTrades() {

@@ -1,0 +1,15 @@
+// Стресс: шесть держав на пангее, война разрешена, до 540 ходов, победа завоеванием или господством.
+{
+  "name": "stress-warworld",
+  "seeds": [1],
+  "size": 70,
+  "civs": ["Rome", "Mongols", "Zululand", "Aztecs", "Germany", "Persia"],
+  "turns": 540,
+  "every": 20,
+  "barbarians": 50,
+  "peace": false,
+  "victory": true,
+  "wins": ["conquest", "domination"],
+  "map": {"continents": 1, "islands": 0},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

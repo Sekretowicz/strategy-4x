@@ -1,0 +1,14 @@
+// Стресс: суша 15 %, четыре материка и много островков, холодно и мокро (у большинства seed места на четверых нет).
+{
+  "name": "stress-waterworld",
+  "seeds": [1],
+  "size": 80,
+  "civs": ["England", "Scandinavia", "Portugal", "Korea"],
+  "turns": 300,
+  "every": 20,
+  "barbarians": 150,
+  "peace": false,
+  "victory": false,
+  "map": {"continents": 4, "land": 15, "islands": 400, "wetness": 80, "temperature": -80},
+  "criteria": [{"metric": "world.violations", "max": 0}]
+}

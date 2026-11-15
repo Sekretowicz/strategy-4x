@@ -1,6 +1,7 @@
 package dev.game4x.playtest;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.game4x.core.mapgen.Unsatisfiable;
 
 import java.io.File;
 import java.io.IOException;
@@ -89,6 +90,7 @@ public final class Playtest {
         boolean save = "on".equals(System.getProperty("s4x.save"));
         boolean passed = true;
         boolean several = spec.seeds().length > 1;
+        int skipped = 0;
         List<JsonNode> results = new ArrayList<>();
         int threads = Integer.parseInt(System.getProperty("s4x.threads", "1"));
         List<Finished> games = play ? playAll(spec, biq, dir, save, threads, seed -> run -> true) : List.of();
@@ -97,6 +99,12 @@ public final class Playtest {
             String base = spec.name() + "-" + seed;
             Path json = dir.resolve(base + ".json");
             if (!play) {
+                Path text = dir.resolve(base + ".txt");
+                if (!Files.isRegularFile(json) && Files.isRegularFile(text)
+                        && Files.readString(text, StandardCharsets.UTF_8).contains(": " + SKIPPED + ", ")) {
+                    skipped++;
+                    continue;
+                }
                 if (!Files.isRegularFile(json)) {
                     System.err.println("No result to compare: " + json);
                     System.exit(2);
@@ -107,6 +115,11 @@ public final class Playtest {
                 continue;
             }
             PlaytestRun run = games.get(index).run();
+            if (run == null) {
+                skipped++;
+                System.out.println(games.get(index).summary());
+                continue;
+            }
             passed &= run.passed();
             results.add(run.result());
             String summary = games.get(index).summary();
@@ -123,6 +136,13 @@ public final class Playtest {
             System.out.println("decisions: " + decisions + " (" + run.decisions().size() + " lines)");
             System.out.println("map: " + map);
             System.out.println();
+        }
+        if (skipped > 0) {
+            System.out.println(skipped + " of " + spec.seeds().length + " seeds skipped: the map generator could not"
+                    + " build the map (reasons in <spec>-<seed>.txt)");
+        }
+        if (results.isEmpty()) {
+            System.exit(1);
         }
         if (several) {
             String series = Compare.series(results);
@@ -146,7 +166,13 @@ public final class Playtest {
         System.exit(passed ? 0 : 1);
     }
 
-    /** Сыгранная и записанная партия серии: её прогон и выжимка. */
+    /** Слово выжимки партии, которую генератор не смог начать. */
+    static final String SKIPPED = "skipped";
+
+    /**
+     * Сыгранная и записанная партия серии: её прогон и выжимка; {@code run} — {@code null}, если карту на этом seed
+     * не построить ({@link Unsatisfiable}), тогда выжимка — причина.
+     */
     record Finished(long seed, PlaytestRun run, String summary) {
     }
 
@@ -168,8 +194,18 @@ public final class Playtest {
             for (long seed : spec.seeds()) {
                 futures.add(pool.submit(() -> {
                     String base = spec.name() + "-" + seed;
-                    PlaytestRun run = PlaytestRun.play(spec, seed, biq,
-                            PlaytestRun.snapshots(dir, base).then(watch.apply(seed)));
+                    PlaytestRun run;
+                    try {
+                        run = PlaytestRun.play(spec, seed, biq,
+                                PlaytestRun.snapshots(dir, base).then(watch.apply(seed)));
+                    } catch (Unsatisfiable e) {
+                        // Генератор не построил карту на этом seed (суше не вырасти, игрокам нет места): серия
+                        // идёт дальше, вместо выжимки — причина.
+                        String summary = "== " + spec.name() + " seed " + seed + ": " + SKIPPED + ", " + e.getMessage();
+                        Files.writeString(dir.resolve(base + ".txt"), summary + System.lineSeparator(),
+                                StandardCharsets.UTF_8);
+                        return new Finished(seed, null, summary);
+                    }
                     String summary = run.write(dir, base);
                     if (save) {
                         // Сохранение — как у прототипа: следующий ход уже начат, загрузка продолжит с него.

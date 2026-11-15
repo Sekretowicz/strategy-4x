@@ -13,9 +13,10 @@ import java.util.List;
  * (анархию), а когда та кончается, игрок выбирает новую из тех, чьи технологии знает
  * ({@link #adopt}). Пока он не выбрал, анархия продолжается.
  *
- * <p>От формы правления пока зависят только способ ускорения производства ({@link #hurry}) и
- * предел военной полиции ({@link #militaryPolice}). В правилах без форм правления действуют числа
- * из {@code MoodParams}.
+ * <p>От формы правления зависят способ ускорения производства ({@link #hurry}), предел военной полиции
+ * ({@link #militaryPolice}) и содержание юнитов ({@link #unitSupport}: сколько бесплатно, почём сверх того;
+ * платит казна в {@code ResearchRules.endTurn}). В правилах без форм правления действуют числа из
+ * {@code MoodParams}, а юниты бесплатны.
  */
 public final class GovernmentRules {
 
@@ -63,6 +64,56 @@ public final class GovernmentRules {
     public static int militaryPolice(World world, int player) {
         GovernmentDef government = of(world, player);
         return government != null ? government.militaryPolice() : world.rules().mood().militaryPolice();
+    }
+
+    /**
+     * Сколько юнитов держава содержит бесплатно ({@link GovernmentDef.UnitSupport}): бесплатные на державу и по числу
+     * на каждый посёлок, город и мегаполис (размер до {@code GameRules.townMaxSize} — посёлок, до
+     * {@code cityMaxSize} — город, больше — мегаполис).
+     *
+     * Держава без городов не платит ни за кого: содержание идёт с городов, а до первого города (и после последнего)
+     * его не с чего брать — иначе поселенец, ещё не основавший столицу, распускался бы за неуплату.
+     *
+     * @return число юнитов; {@link Integer#MAX_VALUE} — бесплатны все (форма правления так велит, форм нет или нет
+     *         городов)
+     */
+    public static int freeUnits(World world, int player) {
+        if (player < 0 || player >= world.playerCount() || world.cityCountOf(player) == 0) {
+            return Integer.MAX_VALUE;
+        }
+        GovernmentDef government = of(world, player);
+        if (government == null || government.support().allFree()) {
+            return Integer.MAX_VALUE;
+        }
+        GovernmentDef.UnitSupport support = government.support();
+        GameRules rules = world.rules();
+        long free = support.free();
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player) {
+                continue;
+            }
+            int size = world.cityPopulation(city);
+            free += size <= rules.townMaxSize() ? support.perTown()
+                    : size <= rules.cityMaxSize() ? support.perCity() : support.perMetropolis();
+        }
+        return (int) Math.min(Integer.MAX_VALUE, free);
+    }
+
+    /** Сколько золота за ход держава платит за юнитов сверх бесплатных. */
+    public static int unitSupport(World world, int player) {
+        int free = freeUnits(world, player);
+        if (free == Integer.MAX_VALUE || player >= world.playerCount()) {
+            return 0;
+        }
+        long over = Math.max(0, world.unitCountOf(player) - free);
+        return (int) Math.min(Integer.MAX_VALUE, over * of(world, player).support().goldPerUnit());
+    }
+
+    /** Во сколько золота за ход обойдётся ещё один юнит: ноль, пока бесплатные не кончились. */
+    public static int nextUnitSupport(World world, int player) {
+        int free = freeUnits(world, player);
+        return free == Integer.MAX_VALUE || world.unitCountOf(player) < free ? 0
+                : of(world, player).support().goldPerUnit();
     }
 
     /** Может ли игрок жить при этой форме правления: она не переходная и её технология известна. */

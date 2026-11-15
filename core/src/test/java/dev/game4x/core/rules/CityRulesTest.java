@@ -1,6 +1,7 @@
 package dev.game4x.core.rules;
 
 import dev.game4x.core.data.GameRules;
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
@@ -60,6 +61,30 @@ class CityRulesTest {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
                 Rivers.of(grid, List.of(rivers))).withResources(RESOURCES, resource);
         return new World(map, rules, 2);
+    }
+
+    /**
+     * Имя, которое на карте уже носит другой город, получает «New »: списки цивилизаций пересекаются (Lugdunum у
+     * римлян и кельтов), одну цивилизацию могут взять двое.
+     */
+    @Test
+    void takenCityNameGetsNewInFront() {
+        CivDef rome = new CivDef("rome", "Rome", "Roman", "Caesar", Set.of(), List.of("Roma", "Lugdunum"), List.of());
+        CivDef celts = new CivDef("celts", "Celts", "Celtic", "Brennus", Set.of(), List.of("Lugdunum", "Alesia"),
+                List.of());
+        WorldMap map = new WorldMap(grid, TERRAINS, ground, relief, cover, new byte[grid.tileCount()],
+                Rivers.of(grid, List.of())).withResources(RESOURCES, resource);
+        World world = new World(map, RULES, List.of(), List.of(), List.of(rome, celts, rome));
+
+        assertThat(CityRules.found(world, 1, at(10, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(CityRules.found(world, 0, at(20, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(CityRules.nextCityName(world, 0)).isEqualTo("New Lugdunum");
+        assertThat(CityRules.found(world, 0, at(30, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(world.cityName(2)).isEqualTo("New Lugdunum");
+        // Третий игрок той же цивилизации: «Roma» уже есть.
+        assertThat(CityRules.found(world, 2, at(20, 30), null)).isNotEqualTo(World.NONE);
+        assertThat(world.cityName(3)).isEqualTo("New Roma");
+        assertThat(CityRules.nextCityName(world, 2)).isEqualTo("New New Lugdunum");
     }
 
     @Test

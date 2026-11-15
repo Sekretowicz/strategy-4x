@@ -1,6 +1,7 @@
 package dev.game4x.core.rules;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.VictoryParams;
@@ -283,9 +284,15 @@ public final class BuildingRules {
 
     /**
      * Сколько золота за ход владелец платит за содержание построек города. Постройку, которую дало чудо, он не
-     * содержит; торговые не содержит, если у него есть чудо с {@link BuildingDef#TAG_PAYS_COMMERCIAL_UPKEEP}.
+     * содержит; торговые не содержит, если у него есть чудо с {@link BuildingDef#TAG_PAYS_COMMERCIAL_UPKEEP}; при
+     * форме правления без содержания построек (анархия, {@code GovernmentDef.buildingUpkeep}) не платит ничего.
      */
     public static int maintenance(World world, int city) {
+        int owner = world.cityOwner(city);
+        GovernmentDef government = owner < world.playerCount() ? GovernmentRules.of(world, owner) : null;
+        if (government != null && !government.buildingUpkeep()) {
+            return 0;
+        }
         int sum = 0;
         int commercialFree = -1;
         for (int building = 0; building < world.buildings().size(); building++) {

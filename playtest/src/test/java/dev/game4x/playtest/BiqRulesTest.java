@@ -1,6 +1,7 @@
 package dev.game4x.playtest;
 
 import dev.game4x.core.data.BuildingDef;
+import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
@@ -87,6 +88,21 @@ class BiqRulesTest {
         UnitDef unit = biq.unit(name);
         assertThat(new int[] {unit.attack(), unit.defense(), unit.moves(), unit.cost()}).as(name)
                 .containsExactly(attack, defense, moves, cost);
+    }
+
+    /** Содержание юнитов — из записей GOVT: бесплатных на державу, посёлок, город, мегаполис и золото за юнита. */
+    @Test
+    void unitSupportIsTheOriginalOne() {
+        assertThat(biq.rules().governments()).extracting(government -> government.name() + " "
+                        + government.support().free() + "/" + government.support().perTown() + "/"
+                        + government.support().perCity() + "/" + government.support().perMetropolis() + " "
+                        + government.support().goldPerUnit())
+                .containsExactly("Anarchy -1/0/0/0 1", "Despotism 0/4/4/4 1", "Monarchy 0/2/4/8 1",
+                        "Communism 0/6/6/6 1", "Republic 0/1/3/4 2", "Democracy 0/0/0/0 1", "Fascism 0/4/7/10 1",
+                        "Feudalism 0/5/2/1 3");
+        // Постройки не содержатся только при анархии.
+        assertThat(biq.rules().governments()).filteredOn(government -> !government.buildingUpkeep())
+                .extracting(GovernmentDef::name).containsExactly("Anarchy");
     }
 
     @Test

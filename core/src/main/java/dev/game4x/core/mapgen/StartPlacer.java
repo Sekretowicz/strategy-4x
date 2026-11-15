@@ -113,7 +113,7 @@ final class StartPlacer {
                 }
             }
             if (best == GridTopology.NO_TILE || player > 0 && nearest[best] < MIN_DISTANCE) {
-                throw new IllegalArgumentException("Map parameters cannot be satisfied: no room for "
+                throw new Unsatisfiable("no room for "
                         + players + " players, only " + player + " fit");
             }
             starts[player] = best;

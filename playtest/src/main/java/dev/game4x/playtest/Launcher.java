@@ -1240,7 +1240,12 @@ public final class Launcher extends JFrame {
                             return !stopping.get();
                         });
                 List<JsonNode> results = new ArrayList<>();
+                int skipped = 0;
                 for (Playtest.Finished game : games) {
+                    if (game.run() == null) {
+                        skipped++;
+                        continue;
+                    }
                     JsonNode result = game.run().result();
                     results.add(result);
                     SwingUtilities.invokeLater(() -> runs.finished(game.seed(), result));
@@ -1248,9 +1253,10 @@ public final class Launcher extends JFrame {
                 if (results.size() > 1) {
                     Files.writeString(dir.resolve(spec.name() + "-series.txt"), Compare.series(results),
                             StandardCharsets.UTF_8);
-                    return "Done: " + results.size() + " games; spread in " + spec.name() + "-series.txt";
+                    return "Done: " + results.size() + " games; spread in " + spec.name() + "-series.txt"
+                            + (skipped > 0 ? "; " + skipped + " seed(s) skipped: no map" : "");
                 }
-                return "Done";
+                return skipped > 0 ? "Done; " + skipped + " seed(s) skipped: the map could not be built" : "Done";
             }
 
             @Override

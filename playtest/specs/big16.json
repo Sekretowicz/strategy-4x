@@ -1,0 +1,19 @@
+// Большой мир: 16 держав на «Huge» (160 × 160 — запись WSIZ файла, рассчитанная на 16 цивилизаций), мир не
+// закреплён, варвары — как в файле. Как ведут себя ИИ и механики на большой карте с большим числом игроков:
+// время хода, расселение, войны и союзы, сделки, наука. Цивилизации — первые 16 играбельных из conquests.biq.
+// Стартовые юниты — как в rivals4 (поселенец, рабочий, воин), чтобы партии были сравнимы с ней.
+{
+  "name": "big16",
+  "seeds": [1],
+  "size": 160,
+  "civs": ["Rome", "Egypt", "Greece", "Babylon", "Germany", "Russia", "China", "America",
+           "Japan", "France", "India", "Persia", "Aztecs", "Zululand", "Iroquois", "England"],
+  "startUnits": ["Settler", "Worker", "Warrior"],
+  "turns": 250,
+  "every": 10,
+  "victory": false,
+  "mapEvery": 50,
+  "criteria": [
+    {"metric": "world.violations", "max": 0}
+  ]
+}
