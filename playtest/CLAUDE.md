@@ -169,9 +169,10 @@
 - Окно запуска игры для человека `GameLauncher` (Swing; `./playtest.cmd ui:game`, `Game.exe`; кадр —
   `ui:game shot:файл.png tab:N`, открытое окно настроек — `dialog:world|developer`): «New game» — игра «как есть»:
   цивилизация игрока (первой), соперники («Random» — из не выбранных, повторимо от seed карты; «All random»), размер
-  WSIZ, «World settings…» (пресет мира кладёт числа в поля генератора `MapSpec`), варвары, победы; seed при открытии
-  случайный («Another map»). «Developer settings…» — спека-основа из `specs/`, seed, предел ходов, вечный мир, туман,
-  автоигра. Остановки партии ИИ (`untilSettled`/`Claimed`/`Full`) снимаются. Спека пишется в
+  WSIZ, «World settings…» (пресет мира кладёт числа в поля генератора `MapSpec`), варвары, победы, seed карты (при
+  открытии случайный; новый — «Another map»). «Developer settings…» — спека-основа из `specs/`, предел ходов (по
+  умолчанию — из правил файла), вечный мир (выключен), туман, автоигра; основа их и seed не трогает: неочевидное
+  включают только руками. Остановки партии ИИ (`untilSettled`/`Claimed`/`Full`) снимаются. Спека пишется в
   `recorded/setups/<цивилизация>-<основа>.json` и играется `run.cmd spec:<файл>` (вывод — `target/game.log`, упал —
   окно с концом лога). «Continue» — `.save` из `recorded/` с цивилизацией и ходом из `PlaytestRun.saveHeader`
   (заголовок без мира), `run.cmd load:`. «Recorded games» — отчёты с `human` (кроме `-ai`): выжимка, комментарии,

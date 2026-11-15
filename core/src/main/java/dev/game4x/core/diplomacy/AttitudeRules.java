@@ -65,11 +65,12 @@ public final class AttitudeRules {
     }
 
     /**
-     * Точное отношение {@code holder} к {@code subject} в сотых очка; к себе — ноль. У союзников, чей мир задан
-     * сценарием ({@link DiplomacyRules#lockedPeace}), оно всегда наивысшее: верх шкалы, ярлык — лучший.
+     * Точное отношение {@code holder} к {@code subject} в сотых очка; к себе — ноль. У союзников сценария
+     * ({@link DiplomacyRules#scenarioAllies}) оно всегда наивысшее: верх шкалы, ярлык — лучший. Просто
+     * зафиксированный мир (партия без войн) отношение не трогает.
      */
     public static int score(World world, int holder, int subject) {
-        if (DiplomacyRules.lockedPeace(world, holder, subject)) {
+        if (DiplomacyRules.scenarioAllies(world, holder, subject)) {
             AttitudeParams params = world.rules().diplomacy().attitude();
             return Math.max(params.goodwill().max(), params.levels().gracious()) * SCALE;
         }

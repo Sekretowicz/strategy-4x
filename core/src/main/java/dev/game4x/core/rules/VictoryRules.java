@@ -70,12 +70,12 @@ public final class VictoryRules {
     }
 
     /**
-     * Делят ли игроки победу: это один игрок, либо победа коалиционная, а мир между ними зафиксирован
-     * сценарием.
+     * Делят ли игроки победу: это один игрок, либо победа коалиционная, а они союзники сценария
+     * ({@link DiplomacyRules#scenarioAllies}).
      */
     public static boolean allied(World world, int player, int other) {
         return player == other || world.rules().victory().coalition()
-                && world.relationLocked(player, other) && !world.atWar(player, other);
+                && DiplomacyRules.scenarioAllies(world, player, other);
     }
 
     /** Очки победы игрока вместе с союзниками по коалиции. */

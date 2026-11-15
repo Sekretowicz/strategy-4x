@@ -178,6 +178,17 @@ public final class World {
     /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
     /** Отношения пары заданы сценарием и не меняются: ни объявить войну, ни помириться. */
     private final long[] lockedRelations;
+    /**
+     * Союзники сценария: бит на пару, отмечены обе стороны. Мир между ними тоже зафиксирован ({@link #lockedRelations}),
+     * но не всякий зафиксированный мир — союз: мир партии без войн ({@code PlaytestSpec.peace}) союзом не делает.
+     */
+    private final long[] scenarioAllies;
+    /**
+     * С чем ИИ последний раз сам приходил к человеку: отпечаток сделки на направленную пару {@code [ai * owners + human]}
+     * (ноль — не приходил) и ход ({@code proposalTurn}). Хранилище для {@code DealAi.proposal}.
+     */
+    private final long[] proposalPrint;
+    private final int[] proposalTurn;
     private final long[] contacts;
     /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
     private final long[] playerHuman;
@@ -519,6 +530,9 @@ public final class World {
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
         this.lockedRelations = Bits.create(owners * owners);
+        this.scenarioAllies = Bits.create(owners * owners);
+        this.proposalPrint = new long[owners * owners];
+        this.proposalTurn = new int[owners * owners];
         this.contacts = Bits.create(owners * owners);
         this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
@@ -1384,6 +1398,34 @@ public final class World {
         int owners = playerCount + 1;
         Bits.set(lockedRelations, player * owners + other);
         Bits.set(lockedRelations, other * owners + player);
+    }
+
+    /** Союзники ли игроки по сценарию (их мир при этом зафиксирован — {@link #relationLocked}). */
+    public boolean scenarioAllied(int player, int other) {
+        return Bits.get(scenarioAllies, player * (playerCount + 1) + other);
+    }
+
+    /** Отмечает игроков союзниками сценария — для обеих сторон разом. */
+    public void setScenarioAllies(int player, int other) {
+        int owners = playerCount + 1;
+        Bits.set(scenarioAllies, player * owners + other);
+        Bits.set(scenarioAllies, other * owners + player);
+    }
+
+    /** Отпечаток сделки, с которой ИИ {@code ai} последний раз сам приходил к {@code human}; ноль — не приходил. */
+    public long proposalPrint(int ai, int human) {
+        return proposalPrint[ai * (playerCount + 1) + human];
+    }
+
+    /** Ход, когда ИИ {@code ai} последний раз сам приходил к {@code human}. */
+    public int proposalTurn(int ai, int human) {
+        return proposalTurn[ai * (playerCount + 1) + human];
+    }
+
+    /** Запоминает, с чем ИИ {@code ai} пришёл к {@code human} в этот ход. */
+    public void setProposal(int ai, int human, long print) {
+        proposalPrint[ai * (playerCount + 1) + human] = print;
+        proposalTurn[ai * (playerCount + 1) + human] = turn;
     }
 
     // ---- Дипломатия: хранилище для DiplomacyRules и DealRules
@@ -2837,6 +2879,9 @@ public final class World {
             case PRINT_RELATIONS -> {
                 hash = mix(hash, wars);
                 hash = mix(hash, lockedRelations);
+                hash = mix(hash, scenarioAllies);
+                hash = mix(hash, proposalPrint);
+                hash = mix(hash, proposalTurn);
                 hash = mix(hash, contacts);
                 hash = mix(hash, embassies);
                 hash = mix(hash, spies);

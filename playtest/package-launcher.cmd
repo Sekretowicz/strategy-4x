@@ -14,6 +14,13 @@ if not defined JDK (
   exit /b 2
 )
 echo JDK: %JDK%
+rem A running EXE locks its folder: deleting it then fails halfway and leaves a launcher without its .cfg.
+for %%n in (Game Playtest) do (
+  tasklist /fi "imagename eq %%n.exe" 2>nul | find /i "%%n.exe" >nul && (
+    echo %%n.exe is running: close it and run this again.
+    exit /b 1
+  )
+)
 set WORK=%ROOT%playtest\target\launcher-build
 if exist "%WORK%" rmdir /s /q "%WORK%"
 mkdir "%WORK%\classes" "%WORK%\input" || exit /b 1

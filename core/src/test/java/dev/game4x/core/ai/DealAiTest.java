@@ -170,9 +170,9 @@ class DealAiTest {
 
     @Test
     void aScenarioAllyGetsTheFloorPrice() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 2, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 2, 0, 0));
         World world = bronzeAtFirst();
-        DiplomacyRules.lock(world, 0, 1, false);
+        DiplomacyRules.allyForever(world, 0, 1);
         AttitudeRules.offend(world, 0, 1, AttitudeParams.Grievance.BROKEN_DEAL);
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
 
@@ -180,6 +180,19 @@ class DealAiTest {
         assertThat(DealAi.monopoly(world, 0, 1, DiplomacyFixture.BRONZE)).isFalse();
         // Цена 32: нижняя граница 10% — 3,2, до целого — 4; золото по номиналу, надбавки за технологию нет.
         assertThat(DealAi.counter(world, 0, 1, new long[] {tech})).containsExactly(tech, gold(1, 4));
+    }
+
+    @Test
+    void aLockedPeaceAloneIsNoAlliance() {
+        World world = bronzeAtFirst();
+        // Партия без войн (PlaytestSpec.peace): мир зафиксирован, но союза нет — отношение и цена обычные.
+        DiplomacyRules.lock(world, 0, 1, false);
+        long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+
+        assertThat(AttitudeRules.level(world, 0, 1)).isEqualTo(AttitudeRules.Level.CAUTIOUS);
+        assertThat(DealAi.givePercent(world, 0, 1)).isEqualTo(100);
+        assertThat(DealAi.monopoly(world, 0, 1, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(DealAi.judge(world, 0, 1, new long[] {tech, gold(1, 4)})).isEqualTo(Verdict.NEVER);
     }
 
     @Test
@@ -244,7 +257,7 @@ class DealAiTest {
 
     @Test
     void techForGoldCostsMoreThanTheAiPays() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 0, 0));
         World world = bronzeAtFirstAndThird();
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
 
@@ -255,7 +268,7 @@ class DealAiTest {
 
     @Test
     void grudgeRaisesThePrice() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 2, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 2, 0, 0));
         World world = bronzeAtFirstAndThird();
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
         AttitudeRules.offend(world, 0, 1, AttitudeParams.Grievance.BROKEN_DEAL);
@@ -507,7 +520,7 @@ class DealAiTest {
 
     @Test
     void aisDoNotBuyTechsDearerThanTheyValueThem() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 0, 0));
         World world = bronzeAtFirstAndThird();
 
         // Продавец хочет 27 золотых за бронзу, которую покупатель ценит в 16: не сладилось.
@@ -518,7 +531,7 @@ class DealAiTest {
 
     @Test
     void aiComesToHumanWithASwap() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 100));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 100, 0));
         World world = bronzeAtFirst();
         world.setPlayerHuman(1, true);
         long bronze = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
@@ -535,8 +548,26 @@ class DealAiTest {
     }
 
     @Test
+    void aiDoesNotRepeatAProposalTheHumanLeftUnsigned() {
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(60, 0, 100, 3));
+        World world = bronzeAtFirst();
+        world.setPlayerHuman(1, true);
+        world.learn(1, DiplomacyFixture.MAP_MAKING);
+        long bronze = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
+        long map = DealRules.item(Kind.TECH, 1, DiplomacyFixture.MAP_MAKING, 0);
+
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).containsExactly(map, bronze);
+        // Человек не подписал: та же сделка — не раньше чем через три хода, а другой у ИИ нет.
+        world.advanceTurn();
+        world.advanceTurn();
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).isEmpty();
+        world.advanceTurn();
+        assertThat(DealAi.proposal(world, 0, 1, new SplittableRandom(1))).containsExactly(map, bronze);
+    }
+
+    @Test
     void aiSellsAHumanWhatHeNeedsAndTheDiceDecideWhen() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0, 0));
         World world = bronzeAtFirstAndThird();
         world.setPlayerHuman(1, true);
         long bronze = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
@@ -547,13 +578,13 @@ class DealAiTest {
 
     @Test
     void theDiceDecideWhetherAisTrade() {
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 0, 0));
         World world = bronzeAtFirstAndThird();
 
         DealAi.negotiate(world, 1, new SplittableRandom(1));
         assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isFalse();
 
-        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 100));
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withBargain(new BargainParams(100, 0, 100, 0));
         World sure = bronzeAtFirstAndThird();
         DealAi.negotiate(sure, 1, new SplittableRandom(1));
         assertThat(sure.knows(1, DiplomacyFixture.BRONZE)).isTrue();

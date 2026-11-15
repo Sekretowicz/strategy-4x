@@ -61,9 +61,10 @@ import java.util.stream.Stream;
  * Окно запуска игры для человека ({@code ./playtest.cmd ui:game}, EXE {@code dist/Game/Game.exe}): три закладки.
  * <ul>
  * <li>«New game» — партия с записью, игра «как есть»: цивилизация игрока, соперники («All random» — все случайные),
- * размер мира, «World settings…» (пресет мира и поля генератора карты), варвары, победы; карта каждый раз новая
- * («Another map»). «Developer settings…» — спека-основа из {@code playtest/specs} (стартовые юниты, критерии), seed,
- * предел ходов, вечный мир, туман, автоигра. Спека
+ * размер мира, «World settings…» (пресет мира и поля генератора карты), варвары, победы, seed карты — каждый раз
+ * новый («Another map»). «Developer settings…» — спека-основа из {@code playtest/specs} (стартовые юниты, критерии),
+ * предел ходов, вечный мир, туман, автоигра. Неочевидное по умолчанию выключено, и основа его не включает: вечный мир
+ * и предел ходов — только руками в этом окне (решение пользователя от 2026-11-11). Спека
  * пишется в {@code playtest/recorded/setups/<имя>.json} и играется в прототипе ({@code run.cmd spec:<файл>}); игрок —
  * первый в списке цивилизаций.</li>
  * <li>«Continue» — сохранения из {@code playtest/recorded} с цивилизацией и ходом из заголовка
@@ -190,6 +191,11 @@ public final class GameLauncher extends JFrame {
             size.addItem(each.name() + " (" + each.width() + " × " + each.width() + ", " + each.civs() + " civs)");
         }
         size.addItem(AS_SETUP);
+        // Предел ходов по умолчанию — из правил файла (как в игре без надстроек).
+        int limit = biq.rules().victory().turnLimit();
+        if (limit > 0) {
+            turns.setValue(Math.min(limit, 2000));
+        }
         world.addItem(CUSTOM);
         loadWorlds();
         worlds.forEach((name, preset) -> world.addItem(name + " — " + preset.path("description").asText()));
@@ -224,6 +230,7 @@ public final class GameLauncher extends JFrame {
         worldRow.add(worldButton, BorderLayout.EAST);
         add.row("World", worldRow);
         add.row("Barbarians", barbarians);
+        add.row("Map seed", seed);
         JPanel winPanel = new JPanel(new GridLayout(0, 3, 6, 0));
         wins.values().forEach(winPanel::add);
         add.row("Victory", winPanel);
@@ -284,7 +291,7 @@ public final class GameLauncher extends JFrame {
             setup.setSelectedItem("babylon-iroquois");
         }
         loadSetup();
-        // Игра «как есть»: каждый раз новая карта; seed основы — только в настройках разработчика.
+        // Игра «как есть»: каждый раз новая карта.
         seed.setValue(new Random().nextInt(100_000));
         return panel;
     }
@@ -360,24 +367,17 @@ public final class GameLauncher extends JFrame {
     }
 
     /**
-     * «Developer settings…»: то, чего в игре «как есть» нет — спека-основа, туман, автоигра, вечный мир, предел ходов,
-     * seed карты.
+     * «Developer settings…»: то, чего в игре «как есть» нет — спека-основа, туман, автоигра, вечный мир, предел ходов.
      */
     private void showDeveloperSettings() {
         JPanel form = new JPanel(new GridBagLayout());
         Rows add = new Rows(form);
         add.row("Base setup (playtest spec)", setup);
-        JButton reroll = new JButton("Random");
-        reroll.addActionListener(e -> seed.setValue(new Random().nextInt(100_000)));
-        JPanel seedRow = new JPanel(new BorderLayout(6, 0));
-        seedRow.add(seed, BorderLayout.CENTER);
-        seedRow.add(reroll, BorderLayout.EAST);
-        add.row("Map seed", seedRow);
         add.row("Turn limit", turns);
         add.row("", peace);
         add.row("", fog);
         add.row("", autoplay);
-        dialog("Developer settings", form, List.of(setup, seed, turns, peace, fog, autoplay));
+        dialog("Developer settings", form, List.of(setup, turns, peace, fog, autoplay));
     }
 
     /** Модальное окно с полями; «Cancel» (и крестик) возвращает поля {@code state} к прежним значениям. */
@@ -483,7 +483,10 @@ public final class GameLauncher extends JFrame {
         return PlaytestSpec.load(root.resolve("playtest").resolve("specs").resolve(setup.getSelectedItem() + ".json"));
     }
 
-    /** Поля из основы: цивилизации, размер, варвары, мир, победы, ходы, seed. */
+    /**
+     * Поля из основы: цивилизации, размер, варвары, мир, победы. Вечный мир, предел ходов и seed основа не трогает:
+     * для игры они неочевидны — мир не вечный, предел — из правил, карта своя.
+     */
     private void loadSetup() {
         if (setup.getSelectedItem() == null) {
             return;
@@ -521,11 +524,8 @@ public final class GameLauncher extends JFrame {
                 barbarians.setSelectedItem(entry.getKey());
             }
         }
-        peace.setSelected(spec.peace());
         List<String> chosen = Launcher.chosenWins(spec, biq.rules().victory());
         wins.forEach((name, box) -> box.setSelected(chosen.contains(name)));
-        turns.setValue(spec.turns());
-        seed.setValue((int) spec.seeds()[0]);
         schedulePreview();
     }
 

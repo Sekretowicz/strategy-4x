@@ -1524,7 +1524,11 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                         ? alliances[playerCiv[other]] : 0;
                 boolean war = theirs > 0 && theirs != mine && alliancesAtWar(biq, mine, theirs);
                 if (theirs == mine || war) {
-                    DiplomacyRules.lock(world, player, other, war);
+                    if (war) {
+                        DiplomacyRules.lock(world, player, other, true);
+                    } else {
+                        DiplomacyRules.allyForever(world, player, other);
+                    }
                     world.setContact(player, other);
                 }
             }

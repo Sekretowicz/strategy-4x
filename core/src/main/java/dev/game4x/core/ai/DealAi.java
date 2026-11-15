@@ -177,7 +177,7 @@ public final class DealAi {
      */
     public static boolean monopoly(World world, int ai, int other, int tech) {
         if (!world.knows(ai, tech) || commonEnemyCities(world, ai, other) > 0
-                || DiplomacyRules.lockedPeace(world, ai, other)) {
+                || DiplomacyRules.scenarioAllies(world, ai, other)) {
             return false;
         }
         for (int player = 0; player < world.playerCount(); player++) {
@@ -246,7 +246,7 @@ public final class DealAi {
      * врагов)}; общих врагов нет — 100. Союзнику сценария — тоже 100: его скидка уже предельная ({@link #givePercent}).
      */
     static long rivalryPercent(World world, int ai, int other) {
-        long enemies = DiplomacyRules.lockedPeace(world, ai, other) ? 0 : commonEnemyCities(world, ai, other);
+        long enemies = DiplomacyRules.scenarioAllies(world, ai, other) ? 0 : commonEnemyCities(world, ai, other);
         long mine = world.cityCountOf(ai);
         return enemies == 0 ? 100 : Math.max(1, 100 * mine / (mine + enemies));
     }
@@ -279,7 +279,7 @@ public final class DealAi {
      * дешевле при хорошем, не ниже {@link #MIN_GIVE_PERCENT}; союзнику сценария — сразу по нижней границе.
      */
     static long givePercent(World world, int ai, int other) {
-        if (DiplomacyRules.lockedPeace(world, ai, other)) {
+        if (DiplomacyRules.scenarioAllies(world, ai, other)) {
             return MIN_GIVE_PERCENT;
         }
         long per = world.rules().diplomacy().bargain().attitudePercent();
@@ -295,7 +295,7 @@ public final class DealAi {
      */
     static long goldPercent(World world, int ai, int other, long[] items) {
         return gives(ai, items, Kind.TECH) && !gives(other, items, Kind.TECH)
-                && !DiplomacyRules.lockedPeace(world, ai, other)
+                && !DiplomacyRules.scenarioAllies(world, ai, other)
                 ? world.rules().diplomacy().bargain().goldPercent() : 100;
     }
 
@@ -1008,8 +1008,35 @@ public final class DealAi {
      * @param random кубик торга; {@code null} — приходит без кубика
      */
     public static long[] proposal(World world, int ai, int human, RandomGenerator random) {
-        return !mayApproach(world, ai, human) || !rolled(world, ai, human, random) ? new long[0]
+        long[] deal = !mayApproach(world, ai, human) || !rolled(world, ai, human, random) ? new long[0]
                 : offerTo(world, ai, human);
+        if (deal.length > 0) {
+            world.setProposal(ai, human, print(deal));
+        }
+        return deal;
+    }
+
+    /**
+     * Приходил ли уже ИИ к человеку с этой сделкой за последние {@link BargainParams#repeatTurns} ходов. Принятая
+     * сделка сама не повторится (технология уже у ИИ, ресурс идёт по сделке), так что повтор — значит, человек отказал
+     * или не ответил: с ней ИИ не приходит, пока срок не выйдет, а ищет другую.
+     */
+    private static boolean repeated(World world, int ai, int human, long[] deal) {
+        int turns = world.rules().diplomacy().bargain().repeatTurns();
+        return turns > 0 && world.proposalPrint(ai, human) == print(deal)
+                && world.turn() - world.proposalTurn(ai, human) < turns;
+    }
+
+    /** Отпечаток сделки, не зависящий от порядка пунктов; не ноль. */
+    private static long print(long[] deal) {
+        long print = 0;
+        for (long item : deal) {
+            long z = item + 0x9E3779B97F4A7C15L;
+            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+            print += z ^ (z >>> 31);
+        }
+        return print | 1;
     }
 
     /** Может ли ИИ прийти к человеку: дипломатия есть, ИИ жив и с ним знаком. */
@@ -1036,14 +1063,14 @@ public final class DealAi {
         }
         for (long want : wishes(world, ai, human)) {
             long[] deal = bargain(world, ai, human, want);
-            if (deal.length > 0) {
+            if (deal.length > 0 && !repeated(world, ai, human, deal)) {
                 return deal;
             }
         }
         // ИИ от человека ничего не нужно — предлагает своё, что нужно человеку.
         for (long want : wishes(world, human, ai)) {
             long[] deal = bargain(world, human, ai, want);
-            if (deal.length > 0) {
+            if (deal.length > 0 && !repeated(world, ai, human, deal)) {
                 return deal;
             }
         }

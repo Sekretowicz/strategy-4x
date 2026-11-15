@@ -361,8 +361,9 @@ public final class DiplomacyRules {
     }
 
     /**
-     * Фиксированный союз сценария: отношения пары — война или мир — записываются и больше не меняются.
-     * Ни {@link #declareWar}, ни {@link #makePeace}, ни сделка о мире, ни чужой пакт их не тронут.
+     * Фиксированные отношения: война или мир пары записываются и больше не меняются. Ни {@link #declareWar}, ни
+     * {@link #makePeace}, ни сделка о мире, ни чужой пакт их не тронут. Зафиксированный так мир — ещё не союз: отношение
+     * и торг идут как обычно; союз сценария — {@link #allyForever}.
      */
     public static void lock(World world, int player, int other, boolean war) {
         if (war && !world.atWar(player, other)) {
@@ -371,6 +372,20 @@ public final class DiplomacyRules {
         }
         world.setWar(player, other, war);
         world.lockRelation(player, other);
+    }
+
+    /**
+     * Союз сценария: мир пары зафиксирован ({@link #lock}), и они союзники — отношение друг к другу наивысшее, ИИ
+     * отдаёт союзнику всё по нижней границе цены, победа при коалиционных правилах общая.
+     */
+    public static void allyForever(World world, int player, int other) {
+        lock(world, player, other, false);
+        world.setScenarioAllies(player, other);
+    }
+
+    /** Союзники ли игроки по сценарию ({@link #allyForever}): мир их зафиксирован, и они союзники. */
+    public static boolean scenarioAllies(World world, int player, int other) {
+        return lockedPeace(world, player, other) && world.scenarioAllied(player, other);
     }
 
     /** Мир между двумя задан навсегда: напасть друг на друга и занять город друг друга они не могут. */

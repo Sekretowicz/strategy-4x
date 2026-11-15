@@ -1,5 +1,6 @@
 {
   "goldPercent":     60,
   "attitudePercent": 2,
-  "dealPercent":     20
+  "dealPercent":     20,
+  "repeatTurns":     20
 }

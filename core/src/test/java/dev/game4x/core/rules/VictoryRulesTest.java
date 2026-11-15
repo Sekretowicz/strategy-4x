@@ -296,7 +296,7 @@ class VictoryRulesTest {
     void coalitionSharesPointsAndVictory() {
         fixture.victory = points(60, 0, true);
         World world = fixture.world();
-        DiplomacyRules.lock(world, 0, 1, false);
+        DiplomacyRules.allyForever(world, 0, 1);
         DiplomacyRules.lock(world, 0, 2, true);
         DiplomacyRules.lock(world, 1, 2, true);
         world.addVictoryLocation(at(14, 14));
@@ -316,11 +316,22 @@ class VictoryRulesTest {
     }
 
     @Test
+    void aLockedPeaceWithoutAllianceSharesNoVictory() {
+        fixture.victory = points(60, 0, true);
+        World world = fixture.world();
+        DiplomacyRules.lock(world, 0, 1, false);
+
+        assertThat(VictoryRules.allied(world, 0, 1)).isFalse();
+        DiplomacyRules.allyForever(world, 0, 2);
+        assertThat(VictoryRules.allied(world, 0, 2)).isTrue();
+    }
+
+    @Test
     void conquestIsSharedByACoalition() {
         VictoryParams conquest = modes(Mode.CONQUEST);
         fixture.victory = new VictoryParams(conquest.modes(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, true);
         World world = fixture.world();
-        DiplomacyRules.lock(world, 0, 1, false);
+        DiplomacyRules.allyForever(world, 0, 1);
         world.addUnit(WARRIOR, 0, at(10, 10));
         world.addUnit(WARRIOR, 1, at(12, 12));
         world.addUnit(WARRIOR, 2, at(24, 24));
