@@ -208,6 +208,16 @@ public final class UnitRules {
         return verdict;
     }
 
+    /**
+     * Переносит юнит на клетку без очков движения и проверок шага (выдворение по требованию, {@code PassageRules}):
+     * работа и приказ отменяются, груз корабля едет с ним, сухопутный на воде садится на корабль, на суше — сходит.
+     */
+    public static void teleport(World world, int unit, int tile) {
+        world.setUnitJob(unit, 0);
+        wake(world, unit);
+        TransportRules.relocate(world, unit, tile);
+    }
+
     // ---- Постоянные приказы
 
     /** Отменяет приказ юнита: игрок снова распоряжается им сам. Работу на клетке юнит не бросает. */

@@ -5176,6 +5176,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (!diplomacy.available() || diplomacy.isOpen()) {
             return;
         }
+        // Требование убрать войска из своих границ — прежде предложений.
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (dev.game4x.core.diplomacy.PassageRules.demands(world, player, activePlayer, combatRandom)) {
+                advisors.close();
+                openCity = World.NONE;
+                hud.closeMenu();
+                diplomacy.demand(world, activePlayer, player);
+                return;
+            }
+        }
         for (int player = 0; player < world.playerCount(); player++) {
             long[] deal = dev.game4x.core.ai.DealAi.proposal(world, player, activePlayer, combatRandom);
             if (deal.length > 0) {

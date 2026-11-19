@@ -189,6 +189,9 @@ public final class World {
      */
     private final long[] proposalPrint;
     private final int[] proposalTurn;
+    /** Сколько раз подряд {@code host} требовал от {@code intruder} убрать войска ({@code [host * owners + intruder]}) и когда в последний. */
+    private final int[] withdrawDemands;
+    private final int[] withdrawTurn;
     private final long[] contacts;
     /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
     private final long[] playerHuman;
@@ -533,6 +536,8 @@ public final class World {
         this.scenarioAllies = Bits.create(owners * owners);
         this.proposalPrint = new long[owners * owners];
         this.proposalTurn = new int[owners * owners];
+        this.withdrawDemands = new int[owners * owners];
+        this.withdrawTurn = new int[owners * owners];
         this.contacts = Bits.create(owners * owners);
         this.playerHuman = Bits.create(owners);
         this.embassies = Bits.create(owners * owners);
@@ -1426,6 +1431,22 @@ public final class World {
     public void setProposal(int ai, int human, long print) {
         proposalPrint[ai * (playerCount + 1) + human] = print;
         proposalTurn[ai * (playerCount + 1) + human] = turn;
+    }
+
+    /** Сколько раз {@code host} требовал от {@code intruder} убрать войска из своих границ; хранилище для {@code PassageRules}. */
+    public int withdrawDemands(int host, int intruder) {
+        return withdrawDemands[host * (playerCount + 1) + intruder];
+    }
+
+    /** Ход последнего требования {@code host} к {@code intruder}. */
+    public int withdrawTurn(int host, int intruder) {
+        return withdrawTurn[host * (playerCount + 1) + intruder];
+    }
+
+    /** Записывает требование хода: счётчик и ход; ноль в счётчике сбрасывает память. */
+    public void setWithdrawDemands(int host, int intruder, int count) {
+        withdrawDemands[host * (playerCount + 1) + intruder] = count;
+        withdrawTurn[host * (playerCount + 1) + intruder] = count == 0 ? 0 : turn;
     }
 
     // ---- Дипломатия: хранилище для DiplomacyRules и DealRules
@@ -2882,6 +2903,8 @@ public final class World {
                 hash = mix(hash, scenarioAllies);
                 hash = mix(hash, proposalPrint);
                 hash = mix(hash, proposalTurn);
+                hash = mix(hash, withdrawDemands);
+                hash = mix(hash, withdrawTurn);
                 hash = mix(hash, contacts);
                 hash = mix(hash, embassies);
                 hash = mix(hash, spies);

@@ -69,16 +69,9 @@ public final class AttitudeRules {
         }
         boolean[] done = new boolean[players * players];
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitDef(unit).attack() <= 0) {
-                continue;
-            }
+            int host = PassageRules.intrusion(world, unit);
             int owner = world.unitOwner(unit);
-            int host = world.tileOwner(world.unitTile(unit));
-            if (owner >= players || host < 0 || host >= players || host == owner || done[host * players + owner]) {
-                continue;
-            }
-            if (!world.atWar(host, owner) && !DiplomacyRules.lockedPeace(world, host, owner)
-                    && !DiplomacyRules.rightOfPassage(world, owner, host)) {
+            if (host != World.NONE && !done[host * players + owner]) {
                 done[host * players + owner] = true;
                 offend(world, host, owner, Grievance.TRESPASS);
             }

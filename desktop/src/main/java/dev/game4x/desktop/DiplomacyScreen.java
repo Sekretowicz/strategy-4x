@@ -14,6 +14,7 @@ import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.ai.DealAi;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.DealRules;
+import dev.game4x.core.diplomacy.PassageRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.rules.TradeRules;
@@ -110,6 +111,8 @@ final class DiplomacyScreen implements Disposable {
     private static final int TABLE = 2;
     /** Стол показывает действующие сделки пары, а не новую. */
     private static final int ACTIVE = 3;
+    /** Собеседник требует убрать войска из его границ ({@code PassageRules}): разговор с двумя ответами, как {@link #TALK}. */
+    private static final int DEMAND = 4;
 
     /** Ответы игрока: что значит строка под курсором. */
     private static final int SAY_DEAL = 0;
@@ -120,6 +123,8 @@ final class DiplomacyScreen implements Disposable {
     private static final int SAY_WANT = 5;
     private static final int SAY_GIVE = 6;
     private static final int SAY_BACK = 8;
+    private static final int SAY_WITHDRAW = 9;
+    private static final int SAY_REFUSE = 10;
 
     private final LeaderArt leaders;
     private final PopupWindow popups;
@@ -262,6 +267,18 @@ final class DiplomacyScreen implements Disposable {
             reply = "\"" + (given.isEmpty() ? "This war serves neither of us. Let us make peace."
                     : "This war serves neither of us. Let us make peace, and we will give you " + given + ".") + "\"";
         }
+    }
+
+    /**
+     * {@code with} требует от игрока {@code player} убрать войска из его границ, куда они вошли без права прохода
+     * ({@code PassageRules.demands}). Со второй жалобы «да» выдворяет войска сразу — собеседник говорит об этом прямо.
+     */
+    void demand(World inWorld, int player, int with) {
+        open(inWorld, player, with);
+        mode = DEMAND;
+        reply = "\"" + (PassageRules.forces(world, other, me)
+                ? "Your soldiers are on our land again! Withdraw them now, or we will see them out ourselves."
+                : "Your soldiers have entered our borders without permission. Withdraw them.") + "\"";
     }
 
     // ---- Реплики из Text/diplomacy.txt
@@ -632,6 +649,10 @@ final class DiplomacyScreen implements Disposable {
     /** Ответы игрока сейчас: тексты в {@link #lines}, смысл в {@link #says}. */
     private int answers() {
         int count = 0;
+        if (mode == DEMAND) {
+            count = answer(count, SAY_WITHDRAW, "Very well, we will withdraw our troops.");
+            return answer(count, SAY_REFUSE, "No. Our army goes where it pleases.");
+        }
         if (mode == TALK) {
             if (world.atWar(me, other)) {
                 if (DealRules.canOffer(world, me, other, DealRules.item(Kind.PEACE, me)) == DealRules.Offer.OK) {
@@ -667,7 +688,7 @@ final class DiplomacyScreen implements Disposable {
 
     /** Низ окна ответов в текущем режиме. */
     private int answersBottom() {
-        return mode == TALK ? TALK_BOTTOM : ANSWERS_BOTTOM;
+        return mode == TALK || mode == DEMAND ? TALK_BOTTOM : ANSWERS_BOTTOM;
     }
 
     private int answerAt(float fx, float fy, int count) {
@@ -696,6 +717,20 @@ final class DiplomacyScreen implements Disposable {
                 }
             });
             case SAY_FAREWELL -> close();
+            case SAY_WITHDRAW -> {
+                int moved = PassageRules.agree(world, other, me);
+                String host = playerName(other);
+                close();
+                if (moved > 0) {
+                    changed.run();
+                    popups.show(Popup.text(moved + (moved == 1 ? " unit was" : " units were") + " escorted out of "
+                            + host + " territory.").advisor(Popup.FOREIGN, Popup.SURPRISED), (closed, ok) -> { });
+                }
+            }
+            case SAY_REFUSE -> {
+                PassageRules.refuse(world, other, me);
+                close();
+            }
             case SAY_ACCEPT -> propose();
             case SAY_WANT -> {
                 long[] asking = dealItems();
@@ -796,7 +831,9 @@ final class DiplomacyScreen implements Disposable {
 
     /** Esc: со стола — назад к разговору, из разговора — прочь. */
     void back() {
-        if (mode == TALK) {
+        if (mode == DEMAND) {
+            say(SAY_REFUSE);
+        } else if (mode == TALK) {
             close();
         } else {
             say(SAY_BACK);
@@ -825,7 +862,7 @@ final class DiplomacyScreen implements Disposable {
             say(says[said]);
             return;
         }
-        if (mode == TALK) {
+        if (mode == TALK || mode == DEMAND) {
             return;
         }
         if (fy >= BAR_Y - 6 && fy < BAR_Y + 22) {
@@ -885,7 +922,7 @@ final class DiplomacyScreen implements Disposable {
         layout(screenWidth, screenHeight);
         float fx = (mouseX - originX) / scale;
         float fy = HEIGHT - (screenHeight - mouseYDown - originY) / scale;
-        boolean table = mode != TALK;
+        boolean table = mode != TALK && mode != DEMAND;
         shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         shapes.updateMatrices();
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);

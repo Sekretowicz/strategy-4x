@@ -25,11 +25,20 @@ import java.nio.file.Path;
  *                        приходит с предложением); общий враг его поднимает; ноль — не ищет
  * @param repeatTurns     сколько ходов ИИ не приходит к человеку с той же сделкой, с которой уже приходил: тот отказал
  *                        или не ответил; ноль — приходит снова, когда выпадет кубик
+ * @param withdrawPercent шанс за ход, что ИИ требует убрать войска из его границ, куда игрок вошёл без права прохода
+ *                        ({@code PassageRules.demands}); ноль — не требует
+ * @param withdrawTurns   сколько ходов ИИ не повторяет требование после прошлого
  */
-public record BargainParams(int goldPercent, int attitudePercent, int dealPercent, int repeatTurns) {
+public record BargainParams(int goldPercent, int attitudePercent, int dealPercent, int repeatTurns,
+                            int withdrawPercent, int withdrawTurns) {
 
     /** Торга сверх цен пунктов нет: золото равно технологиям, отношение на цену не влияет, предложений нет. */
     public static final BargainParams NONE = new BargainParams(100, 0, 0, 0);
+
+    /** Без требований убрать войска. */
+    public BargainParams(int goldPercent, int attitudePercent, int dealPercent, int repeatTurns) {
+        this(goldPercent, attitudePercent, dealPercent, repeatTurns, 0, 0);
+    }
 
     /** Где стандартные числа лежат в classpath: сборка {@code core} копирует туда {@code data/rules}. */
     private static final String RESOURCE = "/rules/bargain.json";
@@ -40,7 +49,8 @@ public record BargainParams(int goldPercent, int attitudePercent, int dealPercen
             .build();
 
     public BargainParams {
-        if (goldPercent < 1 || goldPercent > 100 || attitudePercent < 0 || dealPercent < 0 || repeatTurns < 0) {
+        if (goldPercent < 1 || goldPercent > 100 || attitudePercent < 0 || dealPercent < 0 || repeatTurns < 0
+                || withdrawPercent < 0 || withdrawPercent > 100 || withdrawTurns < 0) {
             throw new IllegalArgumentException("Bargain numbers must be 1 <= goldPercent <= 100, others not negative: "
                     + goldPercent + ", " + attitudePercent + ", " + dealPercent + ", " + repeatTurns);
         }

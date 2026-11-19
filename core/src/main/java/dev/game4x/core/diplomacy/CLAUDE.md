@@ -13,7 +13,7 @@
 просто зафиксированный мир (партия без войн, `PlaytestSpec.peace`) их не даёт; из `.biq` — секция GAME (`Civ3Scenario.civAlliances`, `allianceNames`). Знакомство — бит на пару
 (`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
 направленную пару (`canEstablishEmbassy`/`establishEmbassy`, причина отказа — `Embassy`), `capital`, `knowsTag`
-(умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — флаг сделки; без него боевой юнит в чужих границах при мире обижает хозяина (`AttitudeRules.trespass`, обида `Grievance.TRESPASS`, зовётся в `UnitRules.endTurn`), запрета входить нет.
+(умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — флаг сделки; без него боевой юнит в чужих границах при мире обижает хозяина (`AttitudeRules.trespass`, обида `Grievance.TRESPASS`, зовётся в `UnitRules.endTurn`), запрета входить нет. `PassageRules` — вторжение (`intrusion`, `trespassers`) и требование убрать войска: `demands` (кубик `BargainParams.withdrawPercent`, повтор `withdrawTurns`, счёт жалоб в `World.withdrawDemands`), `agree` (со второй жалобы — `UnitRules.teleport` за границу), `refuse` (обида). Окно — `DiplomacyScreen.demand`, зовёт `PrototypeGame.aiProposal`.
 Числа — `GameRules.diplomacy` (`DiplomacyParams`; `NONE` — сделок и посольств нет), метки технологий —
 `TechDef.TAG_EMBASSY`, `TAG_PROTECTION`, `TAG_PASSAGE`, `TAG_ALLIANCE`, `TAG_EMBARGO`, `TAG_MAP_TRADE`,
 `TAG_CONTACT_TRADE` (из `.biq` — биты 0, 8–11, 15, 16 флагов TECH, `Civ3Scenario.TECH_FLAG_TAGS`).

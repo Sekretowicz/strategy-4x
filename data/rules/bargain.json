@@ -2,5 +2,7 @@
   "goldPercent":     60,
   "attitudePercent": 2,
   "dealPercent":     20,
-  "repeatTurns":     20
+  "repeatTurns":     20,
+  "withdrawPercent": 30,
+  "withdrawTurns":   5
 }
