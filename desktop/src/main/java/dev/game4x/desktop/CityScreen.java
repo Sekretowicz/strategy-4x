@@ -1121,12 +1121,12 @@ final class CityScreen implements Disposable {
                     FAINT_INK);
             int surplus = map.cityFoodSurplus(other);
             for (int cell = 0; cell < LIST_CELLS; cell++) {
-                // Потерь щитов и коррупции в игре нет: вторые числа этих пар — нули.
+                // Пары «значок и два числа»: щиты — произведено и потеряно на waste, торговля — осталось и ушло на коррупцию.
                 String value = switch (cell) {
                     case 0 -> (map.cityFood(other) - surplus) + "." + Math.max(0, surplus);
-                    case 1 -> map.cityShields(other) + ".0";
+                    case 1 -> map.cityShields(other) + "." + map.cityShieldsLost(other);
                     case 2 -> Integer.toString(map.cityScience(other));
-                    default -> map.cityCommerce(other) + ".0";
+                    default -> map.cityCommerce(other) + "." + map.cityCommerceLost(other);
                 };
                 float x = textX + cell % LIST_GRID_COLUMNS * cellW;
                 float y = top + LIST_GRID_Y + cell / LIST_GRID_COLUMNS * LIST_GRID_ROW;

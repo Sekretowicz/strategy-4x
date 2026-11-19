@@ -1121,7 +1121,7 @@ final class AdvisorScreen implements Disposable {
         text(smallFont, batch, "Income: " + income, 250, 106, 120, Align.left, GREEN_INK);
         int luxury = map.playerLuxury(player);
         String[] costs = {"-" + map.playerScience(player) + ": Science", "-" + luxury + ": Entertainment",
-                "-0: Corruption", "-0: Maintenance", "-0: Unit costs", "-0: To other civs"};
+                "-" + map.playerCorruptionLost(player) + ": Corruption", "-0: Maintenance", "-0: Unit costs", "-0: To other civs"};
         for (int line = 0; line < costs.length; line++) {
             text(smallFont, batch, costs[line], 384, 90 + line * 16, 160, Align.left, INK);
         }
@@ -1198,9 +1198,9 @@ final class AdvisorScreen implements Disposable {
             text(smallFont, batch, map.cityName(city), 111, y, 120, Align.left,
                     map.cityDisorder(city) ? Color.RED : Color.BLACK);
             // Еда: съедено жителями и излишек через точку, как в оригинале; голод — красным.
-            // Потерь щитов и коррупции в игре нет: первые числа этих пар — нули.
-            String[] values = {(map.cityFood(city) - surplus) + "." + Math.max(0, surplus), "0." + map.cityShields(city),
-                    "0." + map.cityCommerce(city), Integer.toString(map.cityMaintenance(city)),
+            // Пары: щиты — потеряно на waste и осталось, торговля — ушло на коррупцию и осталось.
+            String[] values = {(map.cityFood(city) - surplus) + "." + Math.max(0, surplus), map.cityShieldsLost(city) + "." + map.cityShields(city),
+                    map.cityCommerceLost(city) + "." + map.cityCommerce(city), Integer.toString(map.cityMaintenance(city)),
                     map.cityHappy(city) + "." + map.cityContent(city), Integer.toString(map.cityScience(city)),
                     Integer.toString(map.cityTaxes(city))};
             Color[] inks = {surplus < 0 ? Color.RED : HOT_INK, BLUE_INK, Color.BLACK, HOT_INK, BLUE_INK, PURPLE_INK,

@@ -79,20 +79,21 @@ public final class CorruptionRules {
         }
         GridTopology grid = world.map().grid();
         int maxDistance = grid.corruptionMaxDistance();
-        int distance = distanceToPalace(world, city, maxDistance);
+        refresh(world);
+        int distance = world.cityCorruptionDistance(city) < 0 ? maxDistance : world.cityCorruptionDistance(city);
         int cities = world.cityCountOf(owner);
         // OCN мира с поправкой на уровень сложности (L в формуле Civ3).
         int ocn = (int) ((long) world.rules().optimalCities() * world.rules().optimalCitiesPercent() / 100);
         boolean celebrating = waste && world.cityCelebrating(city);
         int nopt = ocn <= 0 ? Math.max(1, cities)
                 : Model.nopt(weights, ocn, bonusPm(world, owner) + (celebrating ? weights.celebrationNoptPm() : 0),
-                        wonders(world, owner));
+                        world.playerCorruptionWonders(owner));
         int distancePercent = celebrating ? weights.celebrationDistancePercent() : 100;
         // Оптимума нет в правилах — платы за размер нет, а армия меряется по числу городов.
         int sizeCities = ocn <= 0 ? 0 : cities;
         long armyFree = Model.armyFree(weights, cities);
-        int reduction = -BuildingRules.percent(world, city, Stat.CORRUPTION) * 100;
-        int capReduction = -BuildingRules.percent(world, city, Stat.CORRUPTION_CAP) * 100;
+        int reduction = world.cityCorruptionReduction(city);
+        int capReduction = world.cityCorruptionCapReduction(city);
         boolean inNetwork = TradeRules.connected(world, city);
         if (!withLevel) {
             int total = Model.totalBp(weights, distance, maxDistance, inNetwork, sizeCities, nopt,
@@ -104,39 +105,53 @@ public final class CorruptionRules {
     }
 
     /**
-     * Расстояние от города до ближайшего центра державы — дворца или чуда с меткой второго дворца; без дворца — наибольшее
-     * (потери от расстояния полные).
+     * Пересчитывает кэш коррупции мира, когда он устарел ({@code World.corruptionStale}): расстояние каждого города до
+     * ближайшего центра державы — дворца или чуда с меткой второго дворца, действие построек города
+     * ({@link Stat#CORRUPTION}, {@link Stat#CORRUPTION_CAP}) и число чудес против коррупции у каждой державы. Без кэша эти
+     * числа считались бы заново на каждый запрос торговли или щитов города.
      */
-    static int distanceToPalace(World world, int city, int maxDistance) {
-        int owner = world.cityOwner(city);
-        GridTopology grid = world.map().grid();
-        int tile = world.cityTile(city);
-        int best = Integer.MAX_VALUE;
-        int capital = DiplomacyRules.capital(world, owner);
-        if (capital != World.NONE) {
-            best = grid.corruptionDistance(tile, world.cityTile(capital));
+    private static void refresh(World world) {
+        if (!world.corruptionStale()) {
+            return;
         }
-        for (int building = 0; building < world.buildings().size() && best > 0; building++) {
-            if (world.buildings().get(building).tags().contains(BuildingDef.TAG_SECOND_PALACE)) {
-                int home = BuildingRules.cityWith(world, owner, building);
-                if (home != World.NONE) {
-                    best = Math.min(best, grid.corruptionDistance(tile, world.cityTile(home)));
+        GridTopology grid = world.map().grid();
+        int cities = world.cityCount();
+        int players = world.playerCount() + 1;
+        int[] distance = new int[Math.max(1, cities)];
+        int[] reduction = new int[Math.max(1, cities)];
+        int[] capReduction = new int[Math.max(1, cities)];
+        int[] wonders = new int[players];
+        int[] centers = new int[Math.max(1, cities)];
+        for (int player = 0; player < players; player++) {
+            int count = 0;
+            int capital = DiplomacyRules.capital(world, player);
+            if (capital != World.NONE) {
+                centers[count++] = capital;
+            }
+            for (int building = 0; building < world.buildings().size(); building++) {
+                if (world.buildings().get(building).tags().contains(BuildingDef.TAG_SECOND_PALACE)) {
+                    int home = BuildingRules.cityWith(world, player, building);
+                    if (home != World.NONE) {
+                        wonders[player]++;
+                        centers[count++] = home;
+                    }
                 }
             }
-        }
-        return best == Integer.MAX_VALUE ? maxDistance : best;
-    }
-
-    /** Сколько действующих чудес против коррупции у державы (Gp оригинала поднимает оптимум городов). */
-    static int wonders(World world, int player) {
-        int count = 0;
-        for (int building = 0; building < world.buildings().size(); building++) {
-            if (world.buildings().get(building).tags().contains(BuildingDef.TAG_SECOND_PALACE)
-                    && BuildingRules.cityWith(world, player, building) != World.NONE) {
-                count++;
+            for (int city = 0; city < cities; city++) {
+                if (world.cityOwner(city) != player) {
+                    continue;
+                }
+                int best = -1;
+                for (int i = 0; i < count; i++) {
+                    int d = grid.corruptionDistance(world.cityTile(city), world.cityTile(centers[i]));
+                    best = best < 0 ? d : Math.min(best, d);
+                }
+                distance[city] = best;
+                reduction[city] = -BuildingRules.percent(world, city, Stat.CORRUPTION) * 100;
+                capReduction[city] = -BuildingRules.percent(world, city, Stat.CORRUPTION_CAP) * 100;
             }
         }
-        return count;
+        world.setCorruptionCache(distance, reduction, capReduction, wonders);
     }
 
     /** Прибавка к оптимальному числу городов от черт цивилизации, в тысячных (торговые — 250). */

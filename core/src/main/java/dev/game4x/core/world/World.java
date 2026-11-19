@@ -258,6 +258,12 @@ public final class World {
     /** Торговая сеть города по последнему пересчёту: номер города, с которого начался её разлив. */
     private int[] cityNetworks = new int[0];
     private boolean tradeStale = true;
+    /** Кэш коррупции устарел: менялись города, постройки, столицы или технологии ({@code CorruptionRules}). Не сохраняется. */
+    private transient boolean corruptionStale = true;
+    private transient int[] corruptionDistance = new int[0];
+    private transient int[] corruptionReduction = new int[0];
+    private transient int[] corruptionCapReduction = new int[0];
+    private transient int[] corruptionWonders = new int[0];
     /** Сколько раз менялся список городов: растёт, когда город появляется или стирается. */
     private int cityVersion;
     /** Колонии: клетка и владелец; номер колонии непостоянен. */
@@ -867,6 +873,7 @@ public final class World {
             wonderBuilder[building] = cityOwner[city];
         }
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Кто построил великое чудо; {@link #NONE} — его не строили или это не великое чудо. */
@@ -877,6 +884,7 @@ public final class World {
     public void removeBuilding(int city, int building) {
         Bits.clear(cityBuildings, city * buildings.size() + building);
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE} (тогда он строит юнита). */
@@ -1229,6 +1237,7 @@ public final class World {
     public void learn(int player, int tech) {
         Bits.set(playerTechs, player * techs.size() + tech);
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
@@ -1306,6 +1315,7 @@ public final class World {
                 - (Job.RAILROAD.in(tileImprovements[tile] & 0xFFFF) ? 1 : 0);
         tileImprovements[tile] = (short) improvements;
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Есть ли в мире хоть одна клетка с железной дорогой: шаг по ней ничего не стоит. */
@@ -1717,6 +1727,7 @@ public final class World {
         dealSigned[deal] = turn;
         dealItems[deal] = items.clone();
         tradeStale = true;
+        corruptionStale = true;
         return deal;
     }
 
@@ -1726,6 +1737,7 @@ public final class World {
         dealSecond[deal] = (byte) NONE;
         dealItems[deal] = null;
         tradeStale = true;
+        corruptionStale = true;
     }
 
     // ---- Торговая сеть: хранилище для TradeRules
@@ -1756,6 +1768,40 @@ public final class World {
         cityLuxuries = luxuries;
         cityNetworks = networks;
         tradeStale = false;
+    }
+
+    /** Устарел ли кэш коррупции. */
+    public boolean corruptionStale() {
+        return corruptionStale;
+    }
+
+    /**
+     * Кладёт пересчитанный кэш коррупции ({@code CorruptionRules}): по городу — расстояние до ближайшего центра (минус
+     * один — центров нет), сколько пунктов потерь и потолка снимают постройки города (в десятитысячных); по игроку — число
+     * его чудес против коррупции. Массивы хранятся как есть.
+     */
+    public void setCorruptionCache(int[] distance, int[] reduction, int[] capReduction, int[] wonders) {
+        corruptionDistance = distance;
+        corruptionReduction = reduction;
+        corruptionCapReduction = capReduction;
+        corruptionWonders = wonders;
+        corruptionStale = false;
+    }
+
+    public int cityCorruptionDistance(int city) {
+        return corruptionDistance[city];
+    }
+
+    public int cityCorruptionReduction(int city) {
+        return corruptionReduction[city];
+    }
+
+    public int cityCorruptionCapReduction(int city) {
+        return corruptionCapReduction[city];
+    }
+
+    public int playerCorruptionWonders(int player) {
+        return corruptionWonders[player];
     }
 
     /** Дошёл ли ресурс до города, по последнему пересчёту. */
@@ -1820,6 +1866,7 @@ public final class World {
         colonyTile[colonyCount] = tile;
         colonyOwner[colonyCount] = (byte) owner;
         tradeStale = true;
+        corruptionStale = true;
         return colonyCount++;
     }
 
@@ -1829,6 +1876,7 @@ public final class World {
         colonyTile[colony] = colonyTile[colonyCount];
         colonyOwner[colony] = colonyOwner[colonyCount];
         tradeStale = true;
+        corruptionStale = true;
     }
 
     // ---- Наместник и память о принуждении
@@ -2611,6 +2659,7 @@ public final class World {
         cityFounder[city] = (byte) owner;
         cityFoundedTurn[city] = turn();
         tradeStale = true;
+        corruptionStale = true;
         Bits.set(playerSeen, owner);
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
@@ -2699,6 +2748,7 @@ public final class World {
         }
         cityCount--;
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Отдаёт клетку в территорию города (и его владельца). */
@@ -2711,6 +2761,7 @@ public final class World {
         }
         tileBorderCity[tile] = (short) city;
         tradeStale = true;
+        corruptionStale = true;
     }
 
     /** Отмечает, какой город обрабатывает клетку; {@link #NONE} — никакой. */
@@ -2724,6 +2775,7 @@ public final class World {
         cityOwner[city] = (byte) owner;
         cityCapital[city >>> 6] &= ~(1L << city);
         tradeStale = true;
+        corruptionStale = true;
         if (previous != owner) {
             look(owner, cityTile[city], vision.cityRadius(), false, 1);
         }
@@ -2743,6 +2795,7 @@ public final class World {
     }
 
     public void setCapital(int city, boolean capital) {
+        corruptionStale = true;
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
         } else {

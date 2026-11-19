@@ -1363,6 +1363,16 @@ public final class CityRules {
                 : BuildingRules.boosted(world, city, Stat.SHIELDS, afterWaste(world, city));
     }
 
+    /** Сколько торговли город теряет на коррупцию за ход; в беспорядках торговли нет, и терять нечего. */
+    public static int commerceLost(World world, int city) {
+        return MoodRules.disorder(world, city) ? 0 : CorruptionRules.lostCommerce(world, city, cityYield(world, city, 2));
+    }
+
+    /** Сколько щитов город теряет на waste за ход; в беспорядках щитов нет, и терять нечего. */
+    public static int shieldsLost(World world, int city) {
+        return MoodRules.disorder(world, city) ? 0 : CorruptionRules.lostShields(world, city, cityYield(world, city, 1));
+    }
+
     /** Щиты с клеток города за вычетом waste: потери считаются от сырых щитов, до процентов построек. */
     private static int afterWaste(World world, int city) {
         int raw = cityYield(world, city, 1);

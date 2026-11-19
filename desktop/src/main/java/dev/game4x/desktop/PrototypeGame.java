@@ -902,14 +902,20 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /**
      * Борьба с коррупцией в городе — пока только окна: выбор меры и реплика внутреннего советника
-     * о том, чем она кончилась. В мире ничего не меняется: коррупции в правилах ещё нет.
+     * о том, чем она кончилась. В мире ничего не меняется; в первом окне — настоящие числа коррупции города
+     * ({@code MapSnapshot.cityCorruption}): из чего она сложилась и сколько торговли и щитов город теряет.
      */
     private void fightCorruption(int city) {
         if (city == World.NONE) {
             return;
         }
         String name = map.cityName(city);
-        Popup measures = Popup.text("Corruption is eating away at " + name + ". What shall we do?").width(480)
+        var corruption = map.cityCorruption(city);
+        String detail = corruption.total() == 0 ? "" : " (" + corruption.level() + ": " + corruption.total() / 100 + "%"
+                + ", distance " + corruption.distance() / 100 + "%, empire size " + corruption.size() / 100
+                + "%, army " + corruption.army() / 100 + "%; " + map.cityCommerceLost(city) + " commerce and "
+                + map.cityShieldsLost(city) + " shields lost per turn)";
+        Popup measures = Popup.text("Corruption is eating away at " + name + detail + ". What shall we do?").width(480)
                 .cancellable().items("Execute the corrupt official.", "Launch an investigation.");
         popups.show(measures, (closed, ok) -> {
             if (!ok) {

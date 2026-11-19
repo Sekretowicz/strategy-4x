@@ -12,6 +12,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CorruptionRules;
+import dev.game4x.corruption.Breakdown;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -113,6 +115,13 @@ public final class MapSnapshot {
     private final List<GovernmentDef> governments;
     /** По два числа на игрока: форма правления (номер в {@link #governments()} или {@link #NONE}) и ходы анархии. */
     private final byte[] playerGovernment;
+    /** Коррупция города: разбивка слагаемых, потолок и итог (торговля). */
+    private final Breakdown[] cityCorruption;
+    /** По два числа на город: потерянные торговля и щиты за ход; по доле waste в десятитысячных — {@link #cityWasteBp}. */
+    private final int[] cityLost;
+    private final short[] cityWaste;
+    /** Сколько торговли каждая держава теряет на коррупцию за ход. */
+    private final int[] playerCorruptionLost;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     /** По три числа на город: культура, сколько раз она раздвинула границы, порог следующего расширения. */
@@ -418,6 +427,10 @@ public final class MapSnapshot {
         this.cityYield = new int[cities * 3];
         this.cityGrowth = new int[cities * 3];
         this.cityMoney = new int[cities * 2];
+        this.cityCorruption = new Breakdown[cities];
+        this.cityLost = new int[cities * 2];
+        this.cityWaste = new short[cities];
+        this.playerCorruptionLost = new int[playerCount];
         this.cityLuxury = new int[cities];
         this.cityContinent = new short[cities];
         this.cityMood = new short[cities * 8];
@@ -512,6 +525,13 @@ public final class MapSnapshot {
                     | (TradeRules.connected(world, city) ? 4 : 0)
                     | (MoodRules.celebration(world, city) ? 2 : 0));
             playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
+            cityCorruption[city] = CorruptionRules.breakdown(world, city);
+            cityLost[city * 2] = CityRules.commerceLost(world, city);
+            cityLost[city * 2 + 1] = CityRules.shieldsLost(world, city);
+            cityWaste[city] = (short) Math.min(Short.MAX_VALUE, CorruptionRules.wasteBp(world, city));
+            if (world.cityOwner(city) < playerCount) {
+                playerCorruptionLost[world.cityOwner(city)] += cityLost[city * 2];
+            }
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
             cityCulture[city * 3] = world.cityCulture(city);
@@ -1047,6 +1067,34 @@ public final class MapSnapshot {
             }
         }
         return owner;
+    }
+
+    /**
+     * Коррупция города (потеря торговли): слагаемые от расстояния до дворца, размера державы и армии, снятое
+     * постройками, потолок, итог в десятитысячных и слово уровня («Nuisance», «Rampant»).
+     */
+    public Breakdown cityCorruption(int city) {
+        return cityCorruption[city];
+    }
+
+    /** Сколько торговли город теряет на коррупцию за ход. */
+    public int cityCommerceLost(int city) {
+        return cityLost[city * 2];
+    }
+
+    /** Сколько щитов город теряет на waste за ход. */
+    public int cityShieldsLost(int city) {
+        return cityLost[city * 2 + 1];
+    }
+
+    /** Доля waste города в десятитысячных; от коррупции отличается только праздником. */
+    public int cityWasteBp(int city) {
+        return cityWaste[city];
+    }
+
+    /** Сколько торговли держава теряет на коррупцию во всех городах за ход. */
+    public int playerCorruptionLost(int player) {
+        return playerCorruptionLost[player];
     }
 
     public int cityEntertainers(int city) {
