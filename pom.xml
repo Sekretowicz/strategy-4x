@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>corruption</module>
         <module>core</module>
         <module>assets</module>
         <module>civ3-import</module>
@@ -36,6 +37,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>dev.game4x</groupId>
+                <artifactId>corruption</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>dev.game4x</groupId>
                 <artifactId>core</artifactId>

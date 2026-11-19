@@ -1,0 +1,17 @@
+{
+  "presets": [
+    { "name": "none",        "baseBp": 0,    "distanceBp": 0,    "sizeBp": 0,    "armyBp": 0, "capBp": 0,    "offNetworkPercent": 100, "noptGrPm": 0,    "noptGpPm": 0,    "armyPerOptCity": 100 },
+    { "name": "minimal",     "baseBp": 0,    "distanceBp": 3750, "sizeBp": 6000, "armyBp": 0, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 100 },
+    { "name": "nuisance",    "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 0, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 100 },
+    { "name": "problematic", "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 0, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 100 },
+    { "name": "rampant",     "baseBp": 0,    "distanceBp": 7500, "sizeBp": 6000, "armyBp": 0, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 100 },
+    { "name": "communal",    "baseBp": 2500, "distanceBp": 0,    "sizeBp": 6000, "armyBp": 0, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 2000, "noptGpPm": 3000, "armyPerOptCity": 100 }
+  ],
+  "levels": [
+    { "name": "None",        "upToBp": 0 },
+    { "name": "Minimal",     "upToBp": 1500 },
+    { "name": "Nuisance",    "upToBp": 3000 },
+    { "name": "Problematic", "upToBp": 5000 },
+    { "name": "Rampant",     "upToBp": 10000 }
+  ]
+}

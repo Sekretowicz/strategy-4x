@@ -11,7 +11,7 @@
   прежде чем считать что-то существующим;
 - справочные, не решения: `REFERENCE_OPENCIV3.md` (OpenCiv3 и форматы Civ3), `REFERENCE_CIV3_MECHANICS.md`
   (формулы оригинала), `REFERENCE_C3X_THREAD.md` (находки с форума C3X), `TODO_MECHANICS.md` (идеи к этапу 2).
-- `CLAUDE.md` модулей и пакетов (`core`, `core/.../{rules,diplomacy,ai,mapgen}`, `civ3-import`, `assets`,
+- `CLAUDE.md` модулей и пакетов (`core`, `corruption`, `core/.../{rules,diplomacy,ai,mapgen}`, `civ3-import`, `assets`,
   `desktop`, `playtest`) — что в модуле есть и как устроено. Подгружаются сами при чтении файлов модуля;
   берясь за задачу в модуле, прочитай его файл целиком. Новое знание о модуле — туда, а не сюда.
 
@@ -51,7 +51,8 @@ desktop ──► core ◄── civ3-import ◄── playtest
    ├──────► civ3-import                  │
    └─────────────────────────────────────┘
 ```
-- `core` — чистая симуляция, единственный долгоживущий модуль; зависит только от Jackson.
+- `core` — чистая симуляция, единственный долгоживущий модуль; зависит от Jackson и `corruption`.
+- `corruption` — чистая математика коррупции и waste (числа в числа, без `World`); зависит только от Jackson.
 - `assets` — абстракция графики и загрузчик Civ3; AWT только здесь, наружу — `RgbaImage`.
 - `desktop` — рендер LibGDX; `IsoProjection` — единственное место изометрии, логика в координатах сетки.
 - `civ3-import` — `.biq` → определения и состояние `core` (каталог `civ3/` закрыт в `.gitignore`).
