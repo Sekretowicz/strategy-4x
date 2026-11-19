@@ -47,6 +47,11 @@ final class LandReach {
         }
     }
 
+    /** Шагов до клетки; {@link #UNREACHED} — не дойти. */
+    int steps(int tile) {
+        return steps[tile];
+    }
+
     /** Дойдёт ли игрок до самой клетки. */
     boolean covers(int tile) {
         return steps[tile] != UNREACHED;

@@ -104,6 +104,8 @@ public final class AiPlayer {
                 settle(world, unit, sites, pathfinder, scratch, reach);
             }
         }
+        // Разведка: знакомство нужно для переговоров и войны.
+        Scouting.play(world, player, pathfinder, scratch);
         // Кому места на своём материке нет — за море или жителем в город.
         Colonists.play(world, player, sites, pathfinder, scratch, trace == null ? MilitaryTrace.NONE : trace);
         // Рабочий, до которого дойдёт враг, бросает работу и уходит в безопасное место: рабочего варвары

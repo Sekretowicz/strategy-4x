@@ -85,6 +85,8 @@ public final class ProductionPlanner {
         /** Авианосец: палубы самолётам; бомбардировщик — пустым палубам в этом порту. */
         CARRIER,
         SETTLE,
+        /** Разведчик: знакомство с другими державами (экспансионистам). */
+        SCOUT,
         WORK,
         CULTURE,
         /** Довольные лица. */
@@ -287,6 +289,7 @@ public final class ProductionPlanner {
         int settlers = 0;
         int workers = 0;
         int defenders = 0;
+        int scouts = 0;
         boolean waiting = false;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
@@ -300,6 +303,7 @@ public final class ProductionPlanner {
             } else if (WorkerPlanner.isWorker(world, unit)) {
                 workers++;
             } else {
+                scouts += Scouting.isScout(def) ? 1 : 0;
                 defenders += world.unitTile(unit) == tile && UnitRole.garrison(def) ? 1 : 0;
             }
         }
@@ -322,6 +326,7 @@ public final class ProductionPlanner {
                 UnitDef def = world.unitTypes().get(build);
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
+                scouts += Scouting.isScout(def) ? 1 : 0;
                 // Нужду замысла закрывает только то, что другой город достроит не позже этого: иначе островок,
                 // которому строить транспорт тридцать ходов, держал бы без кораблей всю верфь страны.
                 int theirs = CityRules.turnsToBuild(world, other);
@@ -579,6 +584,9 @@ public final class ProductionPlanner {
             }
             if (type == settler && settle && defenders > 1) {
                 add(terms, Term.SETTLE, weights.settle(), BuildFocus.SETTLERS, civ, weights);
+            }
+            if (scouts == 0 && defenders > 0 && Scouting.isScout(def) && Scouting.wantsScout(world, owner)) {
+                terms[Term.SCOUT.ordinal()] = Scouting.SCOUT_VALUE;
             }
             if (type == worker && work) {
                 add(terms, Term.WORK, (long) weights.worker() * workPercent / 100, BuildFocus.WORKERS, civ, weights);

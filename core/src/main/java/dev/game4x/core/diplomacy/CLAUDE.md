@@ -11,7 +11,7 @@
 город (`lockedPeace`); союз сценария — `allyForever` (мир зафиксирован и бит `World.scenarioAllied`, проверка —
 `scenarioAllies`): только у него наивысшее отношение, цены союзника в `DealAi` и общая коалиционная победа, а
 просто зафиксированный мир (партия без войн, `PlaytestSpec.peace`) их не даёт; из `.biq` — секция GAME (`Civ3Scenario.civAlliances`, `allianceNames`). Знакомство — бит на пару
-(`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
+(`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись; с туманом ещё и «увидел юнит или город другого»), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
 направленную пару (`canEstablishEmbassy`/`establishEmbassy`, причина отказа — `Embassy`), `capital`, `knowsTag`
 (умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — только флаг.
 Числа — `GameRules.diplomacy` (`DiplomacyParams`; `NONE` — сделок и посольств нет), метки технологий —

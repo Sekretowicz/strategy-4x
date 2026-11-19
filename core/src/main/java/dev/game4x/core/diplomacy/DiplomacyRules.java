@@ -93,6 +93,9 @@ public final class DiplomacyRules {
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int tiles = grid.tileCount();
+        if (world.fog()) {
+            meetBySight(world);
+        }
         // Юниты одной клетки — всегда одного владельца (чужие в стопку не встают), поэтому за всю стопку говорит
         // первый: так обход не растёт квадратом от размера стопок.
         for (int tile = 0; tile < tiles; tile++) {
@@ -111,6 +114,32 @@ public final class DiplomacyRules {
                 }
                 meetTile(world, owner, next);
                 meetTile(world, units, next);
+            }
+        }
+    }
+
+    /**
+     * Знакомство по зрению (только с туманом войны): игрок видит юнит или город другого — они знакомы, даже если
+     * границы не сошлись. Без тумана видно всё, и это знакомило бы всех с первого хода.
+     */
+    private static void meetBySight(World world) {
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (world.unitExists(unit)) {
+                seenBy(world, world.unitOwner(unit), world.unitTile(unit));
+            }
+        }
+        for (int city = 0; city < world.cityCount(); city++) {
+            seenBy(world, world.cityOwner(city), world.cityTile(city));
+        }
+    }
+
+    private static void seenBy(World world, int owner, int tile) {
+        if (owner < 0 || owner >= world.playerCount()) {
+            return;
+        }
+        for (int player = 0; player < world.playerCount(); player++) {
+            if (player != owner && !world.hasContact(player, owner) && world.visible(player, tile)) {
+                meet(world, player, owner);
             }
         }
     }
