@@ -106,10 +106,14 @@ public final class GovernmentRules {
      *         городов)
      */
     public static int freeUnits(World world, int player) {
+        return freeUnits(world, player, of(world, player));
+    }
+
+    /** То же при другой форме правления: для оценки смены правления ({@code ai.GovernmentChoice}). */
+    public static int freeUnits(World world, int player, GovernmentDef government) {
         if (player < 0 || player >= world.playerCount() || world.cityCountOf(player) == 0) {
             return Integer.MAX_VALUE;
         }
-        GovernmentDef government = of(world, player);
         if (government == null || government.support().allFree()) {
             return Integer.MAX_VALUE;
         }
@@ -129,12 +133,17 @@ public final class GovernmentRules {
 
     /** Сколько золота за ход держава платит за юнитов сверх бесплатных. */
     public static int unitSupport(World world, int player) {
-        int free = freeUnits(world, player);
+        return unitSupport(world, player, of(world, player));
+    }
+
+    /** То же при другой форме правления. */
+    public static int unitSupport(World world, int player, GovernmentDef government) {
+        int free = freeUnits(world, player, government);
         if (free == Integer.MAX_VALUE || player >= world.playerCount()) {
             return 0;
         }
         long over = Math.max(0, world.unitCountOf(player) - free);
-        return (int) Math.min(Integer.MAX_VALUE, over * of(world, player).support().goldPerUnit());
+        return (int) Math.min(Integer.MAX_VALUE, over * government.support().goldPerUnit());
     }
 
     /** Во сколько золота за ход обойдётся ещё один юнит: ноль, пока бесплатные не кончились. */
@@ -171,8 +180,7 @@ public final class GovernmentRules {
     }
 
     /**
-     * Революция: держава уходит в анархию на {@link GameRules#anarchyTurns} ходов (у религиозных —
-     * не дольше двух). В правилах без переходной формы анархии нет: новую форму можно выбирать сразу.
+     * Революция: держава уходит в анархию на {@link GameRules#anarchyTurns} ходов (у религиозных — один ход, решение пользователя от 2026-11-19). В правилах без переходной формы анархии нет: новую форму можно выбирать сразу.
      *
      * @return {@link Revolt#OK} или причина отказа; при отказе ничего не меняется
      */
@@ -188,7 +196,7 @@ public final class GovernmentRules {
                 int turns = world.rules().anarchyTurns();
                 world.setPlayerGovernment(player, government);
                 world.setPlayerAnarchy(player,
-                        civ != null && civ.traits().contains(CivDef.RELIGIOUS) ? Math.min(2, turns) : turns);
+                        civ != null && civ.traits().contains(CivDef.RELIGIOUS) ? Math.min(1, turns) : turns);
                 break;
             }
         }

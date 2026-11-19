@@ -79,6 +79,7 @@ public final class AiPlayer {
         // Сначала переговоры: заключённый мир меняет и военные планы.
         DealAi.negotiate(world, player, random);
         research(world, player, research);
+        GovernmentChoice.play(world, player);
         budget(world, player);
         // Новую войну — только с тем, на кого в этот ход выпал кубик войны.
         MilitaryDemand demand = random == null ? MilitaryDemand.NONE : MilitaryAi.DEFAULT.prepare(world, player,

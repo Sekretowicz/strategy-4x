@@ -279,14 +279,14 @@ class GovernmentAndTradeTest {
     }
 
     @Test
-    void religiousCivGetsOverAnarchyInTwoTurns() {
+    void religiousCivGetsOverAnarchyInOneTurn() {
         CivDef pious = new CivDef("pious", "Pious", "Pious", "Nobody", Set.of(CivDef.RELIGIOUS), List.of(), List.of());
         World world = world(pious, null);
         world.learn(0, REPUBLIC_TECH);
 
         GovernmentRules.revolt(world, 0);
 
-        assertThat(world.playerAnarchy(0)).isEqualTo(2);
+        assertThat(world.playerAnarchy(0)).isEqualTo(1);
     }
 
     @Test

@@ -1363,6 +1363,16 @@ public final class CityRules {
                 : BuildingRules.boosted(world, city, Stat.SHIELDS, afterWaste(world, city));
     }
 
+    /** Сырая торговля с клеток города — до коррупции и беспорядков (для оценки форм правления). */
+    public static int rawCommerce(World world, int city) {
+        return cityYield(world, city, 2);
+    }
+
+    /** Сырые щиты с клеток города — до waste, процентов построек и беспорядков. */
+    public static int rawShields(World world, int city) {
+        return cityYield(world, city, 1);
+    }
+
     /** Сколько торговли город теряет на коррупцию за ход; в беспорядках торговли нет, и терять нечего. */
     public static int commerceLost(World world, int city) {
         return MoodRules.disorder(world, city) ? 0 : CorruptionRules.lostCommerce(world, city, cityYield(world, city, 2));

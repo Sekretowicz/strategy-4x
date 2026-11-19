@@ -72,8 +72,11 @@ public final class CorruptionRules {
     }
 
     private static Breakdown breakdown(World world, int city, boolean withLevel, boolean waste) {
+        return breakdown(world, city, withLevel, waste, weights(world, world.cityOwner(city)));
+    }
+
+    private static Breakdown breakdown(World world, int city, boolean withLevel, boolean waste, Weights weights) {
         int owner = world.cityOwner(city);
-        Weights weights = weights(world, owner);
         if (weights == Weights.NONE || weights.capBp() == 0) {
             return new Breakdown(0, 0, 0, 0, 0, 0, 0, TABLE.levelOf(0));
         }
@@ -166,5 +169,64 @@ public final class CorruptionRules {
             }
         }
         return percent * 10;
+    }
+
+    /** Сколько торговли и щитов за ход выгадала бы держава от нового центра в городе, в сотых долях (оценка для ИИ). */
+    public record Saving(long commerce, long shields) {
+    }
+
+    /**
+     * Во сколько торговли и щитов за ход обойдётся державе нехватка второго дворца в городе {@code center}: на столько
+     * меньше терял бы каждый её город, будь центр там, если расстояние до дворца сокращается (потолок города с чудом и
+     * рост оптимума городов не в счёте). Оценка для ИИ, мир не меняет.
+     */
+    public static Saving centerSaving(World world, int center) {
+        int owner = world.cityOwner(center);
+        Weights weights = weights(world, owner);
+        if (weights == Weights.NONE || weights.capBp() == 0) {
+            return new Saving(0, 0);
+        }
+        refresh(world);
+        GridTopology grid = world.map().grid();
+        int maxDistance = grid.corruptionMaxDistance();
+        long commerce = 0;
+        long shields = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != owner) {
+                continue;
+            }
+            int now = world.cityCorruptionDistance(city) < 0 ? maxDistance : world.cityCorruptionDistance(city);
+            int next = Math.min(now, grid.corruptionDistance(world.cityTile(city), world.cityTile(center)));
+            if (next >= now) {
+                continue;
+            }
+            boolean inNetwork = TradeRules.connected(world, city);
+            int delta = Model.distanceBp(weights, now, maxDistance, inNetwork)
+                    - Model.distanceBp(weights, next, maxDistance, inNetwork);
+            int bp = bp(world, city);
+            int waste = wasteBp(world, city);
+            commerce += bp <= 0 ? 0 : (long) CityRules.commerceLost(world, city) * 100 * Math.min(delta, bp) / bp;
+            shields += waste <= 0 ? 0 : (long) CityRules.shieldsLost(world, city) * 100 * Math.min(delta, waste) / waste;
+        }
+        return new Saving(commerce, shields);
+    }
+
+    /**
+     * Сколько торговли и щитов за ход держава теряла бы на коррупцию при другой форме правления (в сотых долях; праздник
+     * не в счёте). Оценка для ИИ ({@code ai.GovernmentChoice}); мир не меняет. Города в беспорядках не считаются.
+     */
+    public static Saving lostUnder(World world, int player, GovernmentDef government) {
+        Weights weights = government == null ? Weights.NONE : TABLE.preset(government.corruption());
+        long commerce = 0;
+        long shields = 0;
+        for (int city = 0; city < world.cityCount(); city++) {
+            if (world.cityOwner(city) != player || MoodRules.disorder(world, city)) {
+                continue;
+            }
+            int bp = breakdown(world, city, false, false, weights).total();
+            commerce += (long) Model.lost(CityRules.rawCommerce(world, city), bp) * 100;
+            shields += (long) Model.lost(CityRules.rawShields(world, city), bp) * 100;
+        }
+        return new Saving(commerce, shields);
     }
 }

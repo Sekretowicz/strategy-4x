@@ -289,4 +289,20 @@ class CorruptionRulesTest {
         assertThat(MoodRules.celebration(world, 1)).isFalse();
         assertThat(seen).containsExactly("start 1", "end 1");
     }
+
+    @Test
+    void centerSavingGrowsWithDistanceFromTheCapital() {
+        World world = empire();
+        int near = 1;
+        int far = 2;
+        CorruptionRules.Saving atFar = CorruptionRules.centerSaving(world, far);
+        CorruptionRules.Saving atNear = CorruptionRules.centerSaving(world, near);
+        // Второй центр в далёком городе возвращает ему много потерь, а рядом со столицей почти ничего.
+        assertThat(atFar.shields() + atFar.commerce()).isGreaterThan(atNear.shields() + atNear.commerce());
+        assertThat(atFar.shields() + atFar.commerce()).isPositive();
+        // Без форм правления выгоды нет.
+        World bare = world(BASE);
+        int capital = CityRules.found(bare, 0, at(10, 10), "Capital");
+        assertThat(CorruptionRules.centerSaving(bare, capital)).isEqualTo(new CorruptionRules.Saving(0L, 0L));
+    }
 }

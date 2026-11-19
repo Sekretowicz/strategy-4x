@@ -13,6 +13,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.AirRules;
 import dev.game4x.core.rules.BuildingRules;
 import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.rules.CorruptionRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.ResearchRules;
@@ -93,6 +94,8 @@ public final class ProductionPlanner {
         YIELD,
         /** Снятие предела роста, амбар. */
         GROWTH,
+        /** Меньше коррупции и waste: суд, полицейский участок, второй дворец. */
+        CORRUPTION,
         WALLS,
         /** Казармы. */
         VETERANS,
@@ -846,6 +849,21 @@ public final class ProductionPlanner {
                         / 100, BuildFocus.HAPPINESS, civ, weights);
                 case FOOD_KEPT -> add(terms, Term.GROWTH, population >= limit ? 0 : weights.granary(),
                         BuildFocus.GROWTH, civ, weights);
+                case CORRUPTION -> {
+                    // Суд снимает часть потерь города: выгода — сколько торговли и щитов он вернёт.
+                    int reduction = Math.max(0, -modifier.percent()) * 100;
+                    int commerceBp = CorruptionRules.bp(world, city);
+                    int wasteBp = CorruptionRules.wasteBp(world, city);
+                    // В сотых долях, чтобы малые города не округляли выгоду до нуля.
+                    long commerce = commerceBp <= 0 ? 0 : (long) CityRules.commerceLost(world, city) * 100
+                            * Math.min(reduction, commerceBp) / commerceBp;
+                    long shields = wasteBp <= 0 ? 0 : (long) CityRules.shieldsLost(world, city) * 100
+                            * Math.min(reduction, wasteBp) / wasteBp;
+                    add(terms, Term.CORRUPTION, (long) weights.yield() * YieldWeights.commerce(prices) * commerce / 100,
+                            BuildFocus.WEALTH, civ, weights);
+                    add(terms, Term.CORRUPTION, (long) weights.yield() * YieldWeights.shields(prices) * shields / 100,
+                            BuildFocus.PRODUCTION, civ, weights);
+                }
                 case DEFENSE -> add(terms, Term.WALLS, (long) weights.walls() * defenseShort / 100,
                         BuildFocus.DEFENSE, civ, weights);
                 case TILE_FOOD, TILE_SHIELDS, TILE_COMMERCE -> {
@@ -871,6 +889,14 @@ public final class ProductionPlanner {
                 default -> {
                 }
             }
+        }
+        if (def.tags().contains(BuildingDef.TAG_SECOND_PALACE)) {
+            // Второй центр: всем городам державы ближе до дворца — меньше теряют.
+            CorruptionRules.Saving saving = CorruptionRules.centerSaving(world, city);
+            add(terms, Term.CORRUPTION, (long) weights.yield() * YieldWeights.commerce(prices) * saving.commerce() / 100,
+                    BuildFocus.WEALTH, civ, weights);
+            add(terms, Term.CORRUPTION, (long) weights.yield() * YieldWeights.shields(prices) * saving.shields() / 100,
+                    BuildFocus.PRODUCTION, civ, weights);
         }
         terms[Term.UPKEEP.ordinal()] -= (long) weights.gold() * def.maintenance();
     }
