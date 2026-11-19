@@ -233,7 +233,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
         WorldMap map = map(biq, terrains, resourceTypes(biq));
         // Оптимальное число городов — по размеру карты сценария, а не «обычного» мира.
         GameRules rules = gameRules(biq);
-        rules = rules.withOptimalCities(optimalCities(biq, map.grid().width(), map.grid().height()));
+        rules = rules.withOptimalCities(optimalCities(biq, map.grid().width(), map.grid().height()))
+                .withOptimalCitiesPercent(optimalCitiesPercent(biq));
         return new Civ3Scenario(biq.title(), world(biq, map, rules, unitTypes(biq), techs(biq), civs(biq)),
                 resourceIcons(biq), unitIcons(biq), rangedUnits(biq), civColors(biq), civCultures(biq),
                 techPositions(biq), techPediaKeys(biq), unitPediaKeys(biq), techBuildings(biq),
@@ -896,6 +897,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                 .withGovernments(governments(biq), ANARCHY_TURNS).withDiplomacy(DIPLOMACY.withMissions(missions(biq)))
                 .withRailroadBonus(RAILROAD_BONUS).withVictory(victory(biq)).withBombard(bombard(biq))
                 .withVision(VISION).withOptimalCities(optimalCities(biq, 0, 0))
+                .withOptimalCitiesPercent(optimalCitiesPercent(biq))
                 .withDisease(DiseaseParams.standard()).withUpgradeCost(upgradeCost);
     }
 
@@ -1117,8 +1119,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     Math.max(0, Math.min(100, record.int32(tail + 4))), resistance, unitSupport(record, tail),
                     // Третье число записи — «требует содержания построек»: у анархии ноль.
                     record.int32(8) != 0,
-                    // Тип коррупции в записи не найден (поле не опознано): набор — по id формы, таблица в data/corruption.
-                    CORRUPTION.presetNameFor(ids[i])));
+                    // Тип коррупции записи GOVT — смещение 376 (перед числом форм правления): 0 Minimal, 1 Nuisance,
+                    // 2 Problematic, 3 Rampant, 4 Wasteful, 5 Communal. Числа набора — наши (data/corruption).
+                    corruptionPreset(record.int32(CORRUPTION_TYPE))));
         }
         return result;
     }
@@ -1153,6 +1156,27 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      */
     private static final int HURRY_SHIELDS = 20;
     private static final dev.game4x.corruption.Table CORRUPTION = dev.game4x.corruption.Table.standard();
+    /** Смещение типа коррупции в записи GOVT. Сверено по известным формам: деспотизм — Rampant, коммунизм — Communal, демократия — Minimal. */
+    private static final int CORRUPTION_TYPE = 376;
+    /** Типы коррупции записи GOVT по номеру и имена наборов {@code data/corruption/presets.json}. */
+    private static final String[] CORRUPTION_TYPES = {"minimal", "nuisance", "problematic", "rampant", "wasteful",
+            "communal"};
+    /** Поле уровня сложности DIFF: процент от оптимального числа городов (OCN), на который рассчитана коррупция. */
+    private static final int DIFFICULTY_OPTIMAL_CITIES_PERCENT = 104;
+
+    /** Набор коррупции по типу записи GOVT; неизвестный номер — «problematic». */
+    static String corruptionPreset(int type) {
+        String name = type >= 0 && type < CORRUPTION_TYPES.length ? CORRUPTION_TYPES[type] : "problematic";
+        CORRUPTION.preset(name);
+        return name;
+    }
+
+    /** Процент оптимального числа городов выбранного уровня сложности (DIFF); без уровней — сто. */
+    static int optimalCitiesPercent(BiqFile biq) {
+        List<BiqFile.Record> levels = biq.section("DIFF");
+        return levels.size() > DIFFICULTY ? Math.max(1, levels.get(DIFFICULTY).int32(DIFFICULTY_OPTIMAL_CITIES_PERCENT))
+                : 100;
+    }
 
     private static final int RESENTMENT_TURNS = 20;
     /** За золото недостающий щит стоит два золотых (с пустым ящиком — четыре); тоже зашито в игру. */

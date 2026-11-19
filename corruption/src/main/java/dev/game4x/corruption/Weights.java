@@ -14,8 +14,9 @@ package dev.game4x.corruption;
  * @param offNetworkPercent во сколько процентов растёт расстояние у города вне торговой сети (в оригинале 125)
  * @param noptGrPm          прибавка к оптимальному числу городов от этого уровня, в тысячных (Gr оригинала)
  * @param noptGpPm          прибавка к оптимальному числу городов за каждый дворец-чудо державы, в тысячных (Gp)
- * @param armyPerOptCity    военная сила (щиты юнитов), которая в расчёте на один оптимальный город считается «единицей»
- * @param armyFreePerCity   военная сила на каждый город державы, которая не крадёт (гарнизон)
+ * @param armyPerOptCity    сколько юнитов сверх бесплатных приходится на один оптимальный город, чтобы плата за армию
+ *                         достигла половины предела (щиты и цена юнитов не в счёте — считается их число)
+ * @param armyFreePerCity   сколько юнитов на каждый город державы не крадёт (гарнизон)
  */
 public record Weights(String name, int baseBp, int distanceBp, int sizeBp, int armyBp, int capBp,
                       int offNetworkPercent, int noptGrPm, int noptGpPm, int armyPerOptCity,

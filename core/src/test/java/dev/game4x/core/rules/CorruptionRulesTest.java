@@ -173,18 +173,18 @@ class CorruptionRulesTest {
     }
 
     @Test
-    void armyPowerFollowsUnitsAcrossTypeOwnerAndRemoval() {
+    void armyUnitsFollowUnitsAcrossTypeOwnerAndRemoval() {
         World world = empire();
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        assertThat(world.armyPower(0)).isEqualTo(10);
+        assertThat(world.armyUnits(0)).isEqualTo(1);
         world.setUnitOwner(unit, 1);
-        assertThat(world.armyPower(0)).isZero();
-        assertThat(world.armyPower(1)).isEqualTo(10);
+        assertThat(world.armyUnits(0)).isZero();
+        assertThat(world.armyUnits(1)).isEqualTo(1);
         world.setUnitType(unit, WORKER);
-        assertThat(world.armyPower(1)).isZero();
+        assertThat(world.armyUnits(1)).isZero();
         world.setUnitType(unit, WARRIOR);
         world.removeUnit(unit);
-        assertThat(world.armyPower(1)).isZero();
+        assertThat(world.armyUnits(1)).isZero();
     }
 
     @Test

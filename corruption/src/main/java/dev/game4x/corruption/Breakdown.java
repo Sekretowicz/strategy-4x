@@ -10,11 +10,11 @@ public record Breakdown(int base, int distance, int size, int army, int reductio
 
     /** Собирает разбивку теми же функциями, что считают итог. */
     public static Breakdown of(Weights w, Table table, int distance, int maxDistance, boolean inNetwork, int cities,
-                               int nopt, long armyPower, long armyFree, int reductionBp, int capReductionBp) {
-        int total = Model.totalBp(w, distance, maxDistance, inNetwork, cities, nopt, armyPower, armyFree,
+                               int nopt, long armyUnits, long armyFree, int reductionBp, int capReductionBp) {
+        int total = Model.totalBp(w, distance, maxDistance, inNetwork, cities, nopt, armyUnits, armyFree,
                 reductionBp, capReductionBp);
         return new Breakdown(w.baseBp(), Model.distanceBp(w, distance, maxDistance, inNetwork),
-                Model.sizeBp(w, cities, nopt), Model.armyBp(w, armyPower, armyFree, nopt), Math.max(0, reductionBp),
+                Model.sizeBp(w, cities, nopt), Model.armyBp(w, armyUnits, armyFree, nopt), Math.max(0, reductionBp),
                 Model.cap(w, capReductionBp), total, table.levelOf(total));
     }
 }

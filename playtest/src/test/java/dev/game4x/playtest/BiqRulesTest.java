@@ -106,20 +106,26 @@ class BiqRulesTest {
     }
 
     /**
-     * Коррупция: набор чисел у каждой формы правления есть (тип коррупции в записи GOVT не опознан — набор по таблице
-     * {@code data/corruption}, числа не сверены с оригиналом), дворец снимает все потери в своём городе, второй дворец
+     * Коррупция: тип записи GOVT (смещение 376) даёт набор чисел из {@code data/corruption}, суд и полицейский участок
+     * найдены по биту 0x100 поля улучшений, процент оптимального числа городов — из уровня сложности DIFF; дворец снимает все потери в своём городе, второй дворец
      * снижает потолок потерь, торговые цивилизации терпят на четверть больше городов.
      */
     @Test
     void corruptionComesFromTheTableAndTheBuildings() {
         assertThat(biq.rules().governments()).extracting(government -> government.name() + " "
                         + government.corruption())
-                .containsExactly("Anarchy rampant", "Despotism rampant", "Monarchy problematic",
+                .containsExactly("Anarchy wasteful", "Despotism rampant", "Monarchy problematic",
                         "Communism communal", "Republic nuisance", "Democracy minimal", "Fascism nuisance",
                         "Feudalism problematic");
         BuildingDef palace = biq.building("Palace");
         assertThat(palace.modifiers()).extracting(Modifier::stat, Modifier::percent)
                 .contains(tuple(Stat.CORRUPTION, -100), tuple(Stat.CORRUPTION_CAP, -100));
+        for (String name : new String[] {"Courthouse", "Police Station"}) {
+            assertThat(biq.building(name).modifiers()).extracting(Modifier::stat, Modifier::percent)
+                    .contains(tuple(Stat.CORRUPTION, -20), tuple(Stat.CORRUPTION_CAP, -10));
+        }
+        assertThat(biq.building("Library").modifiers()).extracting(Modifier::stat).doesNotContain(Stat.CORRUPTION);
+        assertThat(biq.rules().optimalCitiesPercent()).isEqualTo(90);
         BuildingDef forbidden = biq.building("Forbidden Palace");
         assertThat(forbidden.modifiers()).extracting(Modifier::stat, Modifier::percent)
                 .contains(tuple(Stat.CORRUPTION_CAP, -70));

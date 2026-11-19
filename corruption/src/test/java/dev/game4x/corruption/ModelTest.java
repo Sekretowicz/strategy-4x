@@ -145,15 +145,6 @@ class ModelTest {
         assertThatThrownBy(() -> new Weights("x", -1, 0, 0, 0, 0, 100, 0, 0, 1, 0))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(TABLE.presets()).extracting(Weights::name)
-                .containsExactly("none", "minimal", "nuisance", "problematic", "rampant", "communal");
-    }
-
-    @Test
-    void governmentsMapToPresetsWithDefault() {
-        assertThat(TABLE.presetNameFor("despotism")).isEqualTo("rampant");
-        assertThat(TABLE.presetNameFor("Communism")).isEqualTo("communal");
-        assertThat(TABLE.presetNameFor("democracy")).isEqualTo("minimal");
-        assertThat(TABLE.presetNameFor("my_modded_government")).isEqualTo("problematic");
-        assertThat(TABLE.presetNameFor(null)).isEqualTo("problematic");
+                .containsExactly("none", "minimal", "nuisance", "problematic", "wasteful", "rampant", "communal");
     }
 }

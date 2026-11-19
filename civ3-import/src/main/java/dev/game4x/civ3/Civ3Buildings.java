@@ -81,6 +81,8 @@ public final class Civ3Buildings {
     private static final int NEAR_RIVER = 0x8000;
     private static final int VETERAN_SEA = 0x20000;
     private static final int VETERAN_AIR = 0x40000;
+    /** «Reduces corruption»: стоит ровно на суде и полицейском участке (проверено по conquests.biq). */
+    private static final int REDUCES_CORRUPTION_HERE = 0x100;
     private static final int WATER_TRADE = 0x100000;
     private static final int AIR_TRADE = 0x200000;
     private static final int CAPITALIZATION = 0x80000;
@@ -111,6 +113,10 @@ public final class Civ3Buildings {
     private static final int FREE_ADVANCES = 0x400;
     /** Бит поля {@link #SMALL_WONDER}: «reduces corruption» — второй дворец (Forbidden Palace, Secret Police HQ). */
     private static final int REDUCES_CORRUPTION = 0x20;
+    /** Суд и полицейский участок снимают столько процентных пунктов потерь города (в Civ3 — вдвое сокращают расстояние); число наше. */
+    private static final int COURTHOUSE_CORRUPTION_PERCENT = 20;
+    /** И снижают потолок потерь на 0.1, как в формуле Civ3. */
+    private static final int COURTHOUSE_CAP_PERCENT = 10;
     /** Дворец снимает все потери в своём городе. */
     private static final int PALACE_CORRUPTION_PERCENT = 100;
     /** Второй дворец (Forbidden Palace и ему подобные) снижает потолок потерь города на 0.7 (Nwc в Civ3). */
@@ -210,6 +216,10 @@ public final class Civ3Buildings {
             if ((improvements & CAPITAL) != 0) {
                 modifiers.add(new Modifier(Stat.CORRUPTION, null, -PALACE_CORRUPTION_PERCENT));
                 modifiers.add(new Modifier(Stat.CORRUPTION_CAP, null, -PALACE_CORRUPTION_PERCENT));
+            }
+            if ((improvements & REDUCES_CORRUPTION_HERE) != 0) {
+                modifiers.add(new Modifier(Stat.CORRUPTION, null, -COURTHOUSE_CORRUPTION_PERCENT));
+                modifiers.add(new Modifier(Stat.CORRUPTION_CAP, null, -COURTHOUSE_CAP_PERCENT));
             }
             // Чудо «reduces corruption» снижает потолок потерь своего города на 70 п. п. (Nwc в формуле Civ3).
             if ((record.int32(SMALL_WONDER) & REDUCES_CORRUPTION) != 0) {

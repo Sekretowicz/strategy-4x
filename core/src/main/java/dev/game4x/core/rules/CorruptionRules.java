@@ -71,7 +71,8 @@ public final class CorruptionRules {
         int maxDistance = grid.corruptionMaxDistance();
         int distance = distanceToPalace(world, city, maxDistance);
         int cities = world.cityCountOf(owner);
-        int ocn = world.rules().optimalCities();
+        // OCN мира с поправкой на уровень сложности (L в формуле Civ3).
+        int ocn = (int) ((long) world.rules().optimalCities() * world.rules().optimalCitiesPercent() / 100);
         int nopt = ocn <= 0 ? Math.max(1, cities)
                 : Model.nopt(weights, ocn, bonusPm(world, owner), wonders(world, owner));
         // Оптимума нет в правилах — платы за размер нет, а армия меряется по числу городов.
@@ -82,11 +83,11 @@ public final class CorruptionRules {
         boolean inNetwork = TradeRules.connected(world, city);
         if (!withLevel) {
             int total = Model.totalBp(weights, distance, maxDistance, inNetwork, sizeCities, nopt,
-                    world.armyPower(owner), armyFree, reduction, capReduction);
+                    world.armyUnits(owner), armyFree, reduction, capReduction);
             return new Breakdown(0, 0, 0, 0, 0, 0, total, "");
         }
         return Breakdown.of(weights, TABLE, distance, maxDistance, inNetwork, sizeCities, nopt,
-                world.armyPower(owner), armyFree, reduction, capReduction);
+                world.armyUnits(owner), armyFree, reduction, capReduction);
     }
 
     /**

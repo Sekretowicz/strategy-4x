@@ -48,21 +48,21 @@ public final class Model {
         return saturating(w.sizeBp(), (long) Math.max(0, cities) * PM / Math.max(1, nopt));
     }
 
-    /** Военная сила державы, которая не крадёт: {@code armyFreePerCity} на каждый город (гарнизоны). */
+    /** Численность армии, которая не крадёт: {@code armyFreePerCity} на каждый город (гарнизоны). */
     public static long armyFree(Weights w, int cities) {
         return (long) w.armyFreePerCity() * Math.max(0, cities);
     }
 
     /**
-     * Плата за армию, той же формы, что за размер: {@code r = (сила − бесплатная) / (Nopt × armyPerOptCity)}.
+     * Плата за армию, той же формы, что за размер: {@code r = (юниты − бесплатные) / (Nopt × armyPerOptCity)}.
      * Действует при любой форме правления; нулевой {@code armyBp} только у набора {@code none}.
      */
-    public static int armyBp(Weights w, long armyPower, long armyFree, int nopt) {
-        if (w.armyBp() == 0 || armyPower <= armyFree) {
+    public static int armyBp(Weights w, long armyUnits, long armyFree, int nopt) {
+        if (w.armyBp() == 0 || armyUnits <= armyFree) {
             return 0;
         }
         long scale = (long) Math.max(1, nopt) * w.armyPerOptCity();
-        return saturating(w.armyBp(), (armyPower - armyFree) * PM / scale);
+        return saturating(w.armyBp(), (armyUnits - armyFree) * PM / scale);
     }
 
     private static int saturating(int limitBp, long ratioPm) {
@@ -77,9 +77,9 @@ public final class Model {
 
     /** Итоговая доля потерь города в десятитысячных. */
     public static int totalBp(Weights w, int distance, int maxDistance, boolean inNetwork, int cities, int nopt,
-                              long armyPower, long armyFree, int reductionBp, int capReductionBp) {
+                              long armyUnits, long armyFree, int reductionBp, int capReductionBp) {
         long sum = (long) w.baseBp() + distanceBp(w, distance, maxDistance, inNetwork) + sizeBp(w, cities, nopt)
-                + armyBp(w, armyPower, armyFree, nopt) - Math.max(0, reductionBp);
+                + armyBp(w, armyUnits, armyFree, nopt) - Math.max(0, reductionBp);
         return (int) Math.max(0, Math.min(sum, cap(w, capReductionBp)));
     }
 
