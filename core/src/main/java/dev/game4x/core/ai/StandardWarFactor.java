@@ -55,6 +55,22 @@ public enum StandardWarFactor implements WarFactor {
     },
 
     /**
+     * Нрав: агрессивность цивилизации ({@code CivDef.aggression}, {@link AttitudeRules#aggression}). В оригинале ИИ
+     * задумывает войну, только если выпало 1 из (12 − 2 × агрессивность) ({@code docs/REFERENCE_C3X_THREAD.md}, §3.2);
+     * здесь — тот же шанс против средней цивилизации: {@code temperOdds / (temperOdds − temperStep × агрессивность)}.
+     * Средняя — единица, самая агрессивная — полтора, самая миролюбивая — три четверти. Только в наборе нападения:
+     * в оригинале это проверка замысла своей войны. Отношение к цели агрессивность портит отдельно — через
+     * {@link #GRUDGE}.
+     */
+    TEMPER {
+        @Override
+        public double readiness(Situation s) {
+            int odds = s.weights().temperOdds();
+            return (double) odds / (odds - s.weights().temperStep() * AttitudeRules.aggression(s.world(), s.player()));
+        }
+    },
+
+    /**
      * Свободная земля снижает шанс, но не запрещает войну: {@code 1 / (1 + landPercent/100 × места / города)}.
      * Места — по мерке поселенцев ({@link WarDecision#freeSites}). Мест нет — единица; мест столько же, сколько
      * городов, при {@code landPercent} 300 — четверть. Раньше при любом месте войны не было вовсе (решение от
@@ -303,7 +319,7 @@ public enum StandardWarFactor implements WarFactor {
     };
 
     /** Набор нападения ({@link WarDecision#rival}) в порядке счёта. */
-    public static final List<WarFactor> ATTACK = List.of(AT_WAR, CITIES, LAND, HUNGER, BOUND, PACTS, ODDS, GRUDGE,
+    public static final List<WarFactor> ATTACK = List.of(AT_WAR, CITIES, TEMPER, LAND, HUNGER, BOUND, PACTS, ODDS, GRUDGE,
             OVERSEAS, REVANCHE, HISTORY, DAMAGE, COMRADES, TREATIES, PARTNERS);
 
     /**

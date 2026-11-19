@@ -6,11 +6,13 @@ import dev.game4x.core.data.AttitudeParams.Gift;
 import dev.game4x.core.data.AttitudeParams.Goodwill;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.data.AttitudeParams.Grudge;
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.world.World;
 
 /**
  * Отношение одного игрока к другому — направленное: у каждого своё к каждому, одни правила для человека и ИИ.
- * Шкала прямая: выше нуля хорошее отношение, ниже плохое. Отношение — расположение минус обиды. Расположение
+ * Шкала прямая: выше нуля хорошее отношение, ниже плохое. Отношение — расположение минус обиды минус основа: агрессивность
+ * цивилизации ({@link #temper}, как в Civ3). Расположение
  * ({@link Goodwill}): недавний обмен ({@link Favor#TRADE}, не копится), подарок ({@link Favor#GIFT}: золото весит
  * меньше, технология больше) и ресурс, который получатель берёт у другого по действующей сделке; всё вместе — не выше
  * предела. Обиды ({@link Grievance}): война — у жертвы к агрессору, сорванная до срока сделка, пойманный шпион или дипломат,
@@ -73,11 +75,31 @@ public final class AttitudeRules {
             AttitudeParams params = world.rules().diplomacy().attitude();
             return Math.max(params.goodwill().max(), params.levels().gracious()) * SCALE;
         }
-        int score = goodwill(world, holder, subject);
+        if (holder == subject) {
+            return 0;
+        }
+        int score = goodwill(world, holder, subject) - temper(world, holder);
         for (Grievance kind : GRIEVANCES) {
             score -= grievance(world, holder, subject, kind);
         }
         return score;
+    }
+
+    /**
+     * Агрессивность игрока: {@code CivDef.aggression} его цивилизации, у безымянного игрока — ноль (средняя).
+     */
+    public static int aggression(World world, int player) {
+        CivDef civ = player < 0 || player >= world.playerCount() ? null : world.playerCiv(player);
+        return civ == null ? 0 : civ.aggression();
+    }
+
+    /**
+     * Основа отношения {@code holder} ко всем в сотых очка: агрессивность его цивилизации ({@link #aggression}) ×
+     * {@code AttitudeParams.aggression}. Больше — хуже; у миролюбивого — отрицательная, то есть отношение лучше.
+     * Как в оригинале, к основе прибавляется всё остальное; ни от кого не зависит и не тает.
+     */
+    public static int temper(World world, int holder) {
+        return aggression(world, holder) * world.rules().diplomacy().attitude().aggression() * SCALE;
     }
 
     /** Расположение {@code holder} к {@code subject} вида {@code kind} в сотых очка. */

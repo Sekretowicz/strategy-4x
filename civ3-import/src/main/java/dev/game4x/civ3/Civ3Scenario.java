@@ -619,7 +619,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
     }
 
     /**
-     * Цивилизации из правил файла: названия, правитель, черты, города, начальные технологии.
+     * Цивилизации из правил файла: названия, правитель, черты, города, начальные технологии, агрессивность.
      * Нулевая запись — варвары; она в списке есть, чтобы номера совпадали с номерами в файле.
      */
     public static List<CivDef> civs(BiqFile biq) {
@@ -648,10 +648,12 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     startTechs.add(techIds[tech]);
                 }
             }
-            // «Build never» и «build often» — два набора флагов подряд, биты в порядке BuildFocus.
+            // «Build never» и «build often» — два набора флагов подряд, биты в порядке BuildFocus. Агрессивность
+            // (+12, от −2 до +2) — после культурной группы и пола правителя и цивилизации.
             result.add(new CivDef(ids[i], race.string(text + 128, 40).trim(), race.string(text + 88, 40).trim(),
                     race.string(text, 32).trim(), traits, cities, startTechs, buildFocus(race.int32(numbers + 64)),
-                    buildFocus(race.int32(numbers + 60)), traitModifiers(traits)));
+                    buildFocus(race.int32(numbers + 60)), traitModifiers(traits),
+                    Math.clamp(race.int32(numbers + 12), CivDef.MIN_AGGRESSION, CivDef.MAX_AGGRESSION)));
         }
         return result;
     }

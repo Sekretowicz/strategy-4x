@@ -1,5 +1,6 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.rules.BuildingRules;
@@ -82,20 +83,31 @@ public final class WarDecision {
      *                         договоры)} ({@link StandardWarFactor#TREATIES})
      * @param tradePercent     насколько реже война с торговым партнёром: {@code 1 / (1 + tradePercent/100 ×
      *                         log₂(1 + обмены))} ({@link StandardWarFactor#PARTNERS})
+     * @param temperOdds       N в «1 из N» оригинала у цивилизации средней агрессивности: в Civ3 ИИ задумывает войну
+     *                         с шансом 1 из (12 − 2 × агрессивность) ({@link StandardWarFactor#TEMPER})
+     * @param temperStep       на сколько N меньше за каждый уровень агрессивности; ноль — агрессивность не в счёт
      */
     public record Weights(boolean dice, int chancePerMillion, int minCitiesPercent, int landPercent,
                           int landSitesPerCity, int hungerPower, int oddsPower, int maxOddsPercent,
                           int overseasPercent, int grudgePercent, int revanchePercent, int preyPercent,
                           int memoryTurns, int damagePercent, int razedPercent, int unitsPerCity,
                           int strangerPercent, int boundPercent, int dominancePercent, int allianceOddsPower,
-                          int comradePercent, int peacePercent, int tradePercent) {
+                          int comradePercent, int peacePercent, int tradePercent, int temperOdds,
+                          int temperStep) {
 
         public static final Weights DEFAULT = new Weights(true, 20_000, 25, 300, 8, 2, 2, 400, 30, 10, 100, 50, 50,
-                100, 150, 8, 50, 1, 200, 1, 300, 100, 50);
+                100, 150, 8, 50, 1, 200, 1, 300, 100, 50, 12, 2);
 
         /** Без кубика и без оглядки на землю: война с любым, на кого есть замысел. */
         public static final Weights NO_DICE = new Weights(false, 0, 0, 0, 1, 0, 0, 100, 100, 0, 0, 0, 1,
-                0, 100, 1, 100, 100, 0, 0, 0, 0, 0);
+                0, 100, 1, 100, 100, 0, 0, 0, 0, 0, 12, 0);
+
+        public Weights {
+            if (temperOdds - temperStep * CivDef.MAX_AGGRESSION <= 0) {
+                throw new IllegalArgumentException("temperOdds must stay positive at the top aggression: "
+                        + temperOdds + " - " + temperStep + " x " + CivDef.MAX_AGGRESSION);
+            }
+        }
     }
 
     private WarDecision() {

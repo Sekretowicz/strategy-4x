@@ -17,10 +17,25 @@ import java.util.Set;
  * @param buildOften на что цивилизация под управлением ИИ налегает в производстве
  * @param buildNever чего ИИ этой цивилизации не строит, пока есть что строить ещё
  * @param modifiers  что цивилизация меняет в правилах числом: {@code Stat.BUILDING_COST}, {@code Stat.BORDER_CULTURE}
+ * @param aggression агрессивность правителя, от {@link #MIN_AGGRESSION} до {@link #MAX_AGGRESSION}, ноль — средняя;
+ *                   как в Civ3 (поле RACE): основа отношения к другим ({@code AttitudeRules}) и шанс задумать войну
+ *                   ({@code StandardWarFactor.TEMPER})
  */
 public record CivDef(String id, String name, String adjective, String leader, Set<String> traits,
                      List<String> cityNames, List<String> startTechs, Set<BuildFocus> buildOften,
-                     Set<BuildFocus> buildNever, List<Modifier> modifiers) {
+                     Set<BuildFocus> buildNever, List<Modifier> modifiers, int aggression) {
+
+    /** Самая миролюбивая цивилизация. */
+    public static final int MIN_AGGRESSION = -2;
+    /** Самая агрессивная цивилизация. */
+    public static final int MAX_AGGRESSION = 2;
+
+    /** Цивилизация средней агрессивности. */
+    public CivDef(String id, String name, String adjective, String leader, Set<String> traits,
+                  List<String> cityNames, List<String> startTechs, Set<BuildFocus> buildOften,
+                  Set<BuildFocus> buildNever, List<Modifier> modifiers) {
+        this(id, name, adjective, leader, traits, cityNames, startTechs, buildOften, buildNever, modifiers, 0);
+    }
 
     /** Цивилизация, ничего не меняющая в правилах числом. */
     public CivDef(String id, String name, String adjective, String leader, Set<String> traits,
@@ -61,5 +76,9 @@ public record CivDef(String id, String name, String adjective, String leader, Se
         buildOften = buildOften == null ? Set.of() : Set.copyOf(buildOften);
         buildNever = buildNever == null ? Set.of() : Set.copyOf(buildNever);
         modifiers = modifiers == null ? List.of() : List.copyOf(modifiers);
+        if (aggression < MIN_AGGRESSION || aggression > MAX_AGGRESSION) {
+            throw new IllegalArgumentException("CivDef.aggression must be " + MIN_AGGRESSION + ".." + MAX_AGGRESSION
+                    + ": " + aggression);
+        }
     }
 }

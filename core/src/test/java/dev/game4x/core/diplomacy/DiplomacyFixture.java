@@ -98,6 +98,8 @@ public final class DiplomacyFixture {
     public int players = 3;
     /** Оптимальное число городов (OCN); ноль — не задано. */
     public int optimalCities;
+    /** Цивилизации игроков по номерам; {@code null} — безымянные игроки. */
+    public CivDef[] civs;
 
     public DiplomacyFixture() {
         Arrays.fill(resources, WorldMap.NONE);
@@ -121,8 +123,8 @@ public final class DiplomacyFixture {
         if (optimalCities > 0) {
             rules = rules.withOptimalCities(optimalCities);
         }
-        CivDef[] civs = new CivDef[players];
-        return new World(map, rules, UNITS, TECHS, Arrays.asList(civs), BUILDINGS);
+        CivDef[] named = civs != null ? civs : new CivDef[players];
+        return new World(map, rules, UNITS, TECHS, Arrays.asList(named), BUILDINGS);
     }
 
     /** Мир, где у каждого игрока столица в своём углу, все знакомы и у всех есть деньги и письменность. */

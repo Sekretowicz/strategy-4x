@@ -2,12 +2,16 @@ package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.AttitudeParams.Grievance;
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.diplomacy.AttitudeRules.Level;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +40,41 @@ class AttitudeRulesTest {
         for (int turn = 0; turn < count; turn++) {
             AttitudeRules.endTurn(world);
         }
+    }
+
+    private static CivDef civ(String id, int aggression) {
+        return new CivDef(id, id, id, id, Set.of(), List.of(), List.of(), null, null, null, aggression);
+    }
+
+    @Test
+    void aggressionIsTheBaseOfAttitudeTowardsEveryone() {
+        AttitudeParams base = DiplomacyFixture.ATTITUDE;
+        fixture.diplomacy = DiplomacyFixture.DIPLOMACY.withAttitude(new AttitudeParams(base.war(), base.brokenDeal(),
+                base.caughtSpying(), base.razedCity(), base.levels(), base.peaceReliefPercent(), base.goodwill(), 1));
+        fixture.civs = new CivDef[] {civ("zulus", 2), civ("india", -2), civ("america", 0)};
+        World world = fixture.acquainted();
+
+        // Как в оригинале: уровень агрессивности — очко отношения ко всем, у миролюбивого — в лучшую сторону.
+        assertThat(AttitudeRules.attitude(world, 0, 1)).isEqualTo(-2);
+        assertThat(AttitudeRules.attitude(world, 0, 2)).isEqualTo(-2);
+        assertThat(AttitudeRules.level(world, 0, 1)).isEqualTo(Level.ANNOYED);
+        assertThat(AttitudeRules.attitude(world, 1, 0)).isEqualTo(2);
+        assertThat(AttitudeRules.level(world, 1, 0)).isEqualTo(Level.POLITE);
+        assertThat(AttitudeRules.attitude(world, 2, 0)).isZero();
+        assertThat(AttitudeRules.attitude(world, 0, 0)).isZero();
+
+        // Основа складывается с обидами.
+        DiplomacyRules.declareWar(world, 2, 0);
+        assertThat(AttitudeRules.attitude(world, 0, 2)).isEqualTo(-10);
+    }
+
+    @Test
+    void aggressionIsIgnoredWithoutPointsPerLevel() {
+        fixture.civs = new CivDef[] {civ("zulus", 2), civ("india", -2), civ("america", 0)};
+        World world = fixture.acquainted();
+
+        assertThat(AttitudeRules.attitude(world, 0, 1)).isZero();
+        assertThat(AttitudeRules.attitude(world, 1, 0)).isZero();
     }
 
     @Test

@@ -26,9 +26,19 @@ import java.nio.file.Path;
  * @param peaceReliefPercent какую долю обиды за войну на принявшего мир снимает мир с предложившего, когда принявший
  *                     ничего за мир не просит; чем больше просит, тем меньше доля ({@code AttitudeRules.peaceSigned})
  * @param goodwill     расположение: что улучшает отношение (сделки, подарки, ресурсы по сделке)
+ * @param aggression   на сколько очков хуже отношение ко всем за каждый уровень агрессивности цивилизации
+ *                     ({@code CivDef.aggression}; у миролюбивой — лучше). Как в оригинале: агрессивность — основа
+ *                     отношения, уровень — очко ({@code docs/REFERENCE_CIV3_MECHANICS.md}, «Исходные слагаемые», столбец
+ *                     Regent–Monarch; {@code docs/REFERENCE_C3X_THREAD.md}, §3.2). Ноль — агрессивность не в счёт
  */
 public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
-                             int peaceReliefPercent, Goodwill goodwill) {
+                             int peaceReliefPercent, Goodwill goodwill, int aggression) {
+
+    /** Агрессивность цивилизации на отношение не влияет. */
+    public AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
+                          int peaceReliefPercent, Goodwill goodwill) {
+        this(war, brokenDeal, caughtSpying, razedCity, levels, peaceReliefPercent, goodwill, 0);
+    }
 
     /** Без расположения: отношение складывается только из обид. */
     public AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
@@ -159,6 +169,9 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
         }
         if (peaceReliefPercent < 0 || peaceReliefPercent > 100) {
             throw new IllegalArgumentException("Peace relief must be 0..100 percent: " + peaceReliefPercent);
+        }
+        if (aggression < 0) {
+            throw new IllegalArgumentException("Aggression points must not be negative: " + aggression);
         }
     }
 

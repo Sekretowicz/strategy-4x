@@ -1,5 +1,6 @@
 package dev.game4x.core.ai;
 
+import dev.game4x.core.data.CivDef;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyFixture;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -8,6 +9,8 @@ import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +29,7 @@ class WarDecisionTest {
     private static WarDecision.Weights weights(int chance, int minCitiesPercent, int landPercent, int oddsPower,
                                                int grudgePercent) {
         return new WarDecision.Weights(true, chance, minCitiesPercent, landPercent, 8, 0, oddsPower, 400, 30,
-                grudgePercent, 0, 0, 50, 0, 100, 1, 100, 0, 0, oddsPower, 0, 0, 0);
+                grudgePercent, 0, 0, 50, 0, 100, 1, 100, 0, 0, oddsPower, 0, 0, 0, 12, 0);
     }
 
     /** Двое на материке заготовки ИИ; оптимум городов — {@code optimal} (ноль — не задан). */
@@ -126,6 +129,26 @@ class WarDecisionTest {
 
         assertThat(WarDecision.freeSites(world, 0, Integer.MAX_VALUE)).isZero();
         assertThat(WarDecision.freeLand(world, 0)).isFalse();
+    }
+
+    @Test
+    void aggressionScalesTheChanceToPlotWarAsInTheOriginal() {
+        DiplomacyFixture fixture = new DiplomacyFixture();
+        fixture.civs = new CivDef[] {civ("zulus", 2), civ("india", -2), civ("america", 0)};
+        World world = fixture.acquainted();
+        WarDecision.Weights weights = WarDecision.Weights.DEFAULT;
+
+        // В Civ3 — 1 из (12 − 2 × агрессивность): против средней 12/8 у самой агрессивной и 12/16 у миролюбивой.
+        assertThat(StandardWarFactor.TEMPER.readiness(new WarFactor.Situation(world, 0, weights))).isEqualTo(1.5);
+        assertThat(StandardWarFactor.TEMPER.readiness(new WarFactor.Situation(world, 1, weights))).isEqualTo(0.75);
+        assertThat(StandardWarFactor.TEMPER.readiness(new WarFactor.Situation(world, 2, weights))).isEqualTo(1.0);
+        // Без шага агрессивность не в счёт.
+        assertThat(StandardWarFactor.TEMPER.readiness(new WarFactor.Situation(world, 0, WarDecision.Weights.NO_DICE)))
+                .isEqualTo(1.0);
+    }
+
+    private static CivDef civ(String id, int aggression) {
+        return new CivDef(id, id, id, id, Set.of(), List.of(), List.of(), null, null, null, aggression);
     }
 
     @Test
