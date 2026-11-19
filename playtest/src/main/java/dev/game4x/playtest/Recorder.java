@@ -21,6 +21,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.rules.CombatRules;
 import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.rules.CorruptionRules;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.core.rules.OccupationRules;
 import dev.game4x.core.diplomacy.AttitudeRules;
@@ -936,6 +937,30 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             for (int metric = Metric.FIRST_COUNTER.ordinal(); metric < Metric.values().length; metric++) {
                 now[player][metric] = counters[player][metric];
             }
+        }
+        // Коррупция и армия — из мира, поверх счётчиков (эти метрики стоят в конце перечисления, счётчиков у них нет).
+        long[] corruptionSum = new long[players];
+        long[] wasteSum = new long[players];
+        int[] cityCount = new int[players];
+        for (int city = 0; city < world.cityCount(); city++) {
+            int owner = world.cityOwner(city);
+            if (owner < 0 || owner >= players) {
+                continue;
+            }
+            int corruption = CorruptionRules.bp(world, city);
+            cityCount[owner]++;
+            corruptionSum[owner] += corruption;
+            wasteSum[owner] += CorruptionRules.wasteBp(world, city);
+            now[owner][Metric.CORRUPTION_MAX.ordinal()] = Math.max(now[owner][Metric.CORRUPTION_MAX.ordinal()],
+                    corruption / 100);
+            now[owner][Metric.CELEBRATING.ordinal()] += world.cityCelebrating(city) ? 1 : 0;
+        }
+        for (int player = 0; player < players; player++) {
+            if (cityCount[player] > 0) {
+                now[player][Metric.CORRUPTION.ordinal()] = (int) (corruptionSum[player] / cityCount[player] / 100);
+                now[player][Metric.WASTE.ordinal()] = (int) (wasteSum[player] / cityCount[player] / 100);
+            }
+            now[player][Metric.ARMY_UNITS.ordinal()] = (int) world.armyUnits(player);
         }
         int[] global = new int[Metric.Global.values().length];
         int barbarian = world.barbarianPlayer();

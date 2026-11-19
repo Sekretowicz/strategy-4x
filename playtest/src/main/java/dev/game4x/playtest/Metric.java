@@ -149,9 +149,20 @@ public enum Metric {
     /** Накопительно: город сменил то, что строит, не достроив, при начатом ящике щитов. */
     PRODUCTION_SWITCHES,
     /** Накопительно: на клетке в своих границах шахту сменило орошение или наоборот — прежняя работа выброшена. */
-    FIELD_REPLACED;
+    FIELD_REPLACED,
+    /**
+     * Коррупция и армия, читаются из мира в момент замера (стоят в конце перечисления, чтобы не сдвигать накопительные в
+     * сохранённых партиях; замер пишет их после счётчиков): средняя доля потерянной торговли городов державы и самого
+     * потерявшего города, в процентах; средняя доля потерянных щитов (waste); городов, где сейчас праздник; юнитов с атакой —
+     * от них растёт коррупция.
+     */
+    CORRUPTION,
+    CORRUPTION_MAX,
+    WASTE,
+    CELEBRATING,
+    ARMY_UNITS;
 
-    /** Первая накопительная метрика: всё до неё читается из мира в момент замера. */
+    /** Первая накопительная метрика: всё до неё читается из мира в момент замера, кроме последних пяти — они тоже из мира. */
     static final Metric FIRST_COUNTER = UNITS_BUILT;
 
     /**
@@ -167,7 +178,7 @@ public enum Metric {
     static final java.util.Set<Metric> REQUIRED = java.util.Collections.unmodifiableSet(java.util.EnumSet.of(
             CITIES, CITIZENS, WORKERS, RAW_PERCENT, UNITS, LUXURIES, STRATEGIC, TECHS, GOLD, UNITS_BUILT, UNITS_GONE,
             BARBARIAN_BATTLES, BARBARIAN_BATTLES_WON, PLAYER_BATTLES, PLAYER_BATTLES_WON, CITIES_TAKEN, CITIES_LOST,
-            TRADES, TECHS_GOT, TECHS_GIVEN));
+            TRADES, TECHS_GOT, TECHS_GIVEN, CORRUPTION, WASTE, ARMY_UNITS));
 
     private static java.util.Map<String, List<Metric>> groups() {
         java.util.Map<String, List<Metric>> groups = new java.util.LinkedHashMap<>();
@@ -176,6 +187,7 @@ public enum Metric {
                 PRODUCTION_SWITCHES));
         groups.put("Economy", List.of(FOOD_SURPLUS, SHIELDS, COMMERCE, SCIENCE, TAXES, GOLD, INCOME, UNIT_SUPPORT, GOVERNMENT,
                 SCIENCE_RATE, TECHS, ERA, SCORE, LUXURIES, STRATEGIC));
+        groups.put("Corruption", List.of(CORRUPTION, CORRUPTION_MAX, WASTE, CELEBRATING, ARMY_UNITS));
         groups.put("Workers", List.of(WORKED_TILES, RAW_TILES, RAW_PERCENT, WORKERS_WANTED, WORKERS_IDLE,
                 WORKERS_IN_CITY, DANGER_TILES, FIELD_REPLACED));
         groups.put("Citizen oracle", List.of(ORACLE_CHECKS, ORACLE_WORSE, ORACLE_LOSS, ORACLE_MISSED_GROWTH));

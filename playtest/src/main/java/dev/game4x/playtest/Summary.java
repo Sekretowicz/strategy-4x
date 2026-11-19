@@ -15,7 +15,8 @@ final class Summary {
     static final Metric[] TABLE = {Metric.CITIES, Metric.CITIZENS, Metric.WORKERS, Metric.RAW_PERCENT,
             Metric.UNITS, Metric.LUXURIES, Metric.STRATEGIC, Metric.TECHS, Metric.GOLD,
             Metric.UNITS_BUILT, Metric.UNITS_GONE, Metric.BARBARIAN_BATTLES, Metric.BARBARIAN_BATTLES_WON,
-            Metric.PLAYER_BATTLES, Metric.PLAYER_BATTLES_WON, Metric.CITIES_TAKEN, Metric.CITIES_LOST};
+            Metric.PLAYER_BATTLES, Metric.PLAYER_BATTLES_WON, Metric.CITIES_TAKEN, Metric.CITIES_LOST,
+            Metric.CORRUPTION, Metric.WASTE, Metric.ARMY_UNITS};
     private static final int COLUMNS = 8;
 
     private Summary() {
