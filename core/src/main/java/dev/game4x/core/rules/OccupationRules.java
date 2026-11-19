@@ -137,7 +137,7 @@ public final class OccupationRules {
         long ours = Math.max(1, culture(world, owner));
         int local = world.cityPastCulture(city, rival) > world.cityCulture(city) ? 2 : 1;
         // Настроение удваивает или делит давление пополам: считаем в половинах.
-        int halves = MoodRules.disorder(world, city) ? 4 : MoodRules.celebrating(world, city) ? 1 : 2;
+        int halves = MoodRules.disorder(world, city) ? 4 : MoodRules.celebration(world, city) ? 1 : 2;
         return foreign * local * halves * theirs * PRESSURE_SCALE / (2 * ours);
     }
 

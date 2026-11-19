@@ -26,7 +26,8 @@ import dev.game4x.corruption.Weights;
  * {@link Stat#CORRUPTION_CAP}, особого случая для столицы нет. Чудеса против коррупции у державы повышают её
  * оптимальное число городов (Gp оригинала) — но ранга, от которого в оригинале растёт плата, у нас нет вовсе.
  *
- * <p>Остаётся сделать: кэш расстояний до дворца (сейчас считается на каждый запрос города), эффекты праздника.
+ * <p>Праздник города ({@code World.cityCelebrating}) сокращает только waste, не коррупцию (см. {@link #wasteBp}).
+ * Остаётся сделать: кэш расстояний до дворца (сейчас считается на каждый запрос города).
  */
 public final class CorruptionRules {
 
@@ -41,9 +42,18 @@ public final class CorruptionRules {
         return government == null ? Weights.NONE : TABLE.preset(government.corruption());
     }
 
-    /** Доля потерь города в десятитысячных (10000 = всё). Расстояния, размер державы и армия — из мира. */
+    /** Доля потерь торговли (коррупции) города в десятитысячных (10000 = всё). Расстояния, размер державы и армия — из мира. */
     public static int bp(World world, int city) {
-        return breakdown(world, city, false).total();
+        return breakdown(world, city, false, false).total();
+    }
+
+    /**
+     * Доля потерянных щитов (waste) города. От коррупции отличается только праздником: у празднующего города плата за
+     * расстояние ниже, а оптимальное число городов державы выше ({@link Weights#celebrationDistancePercent},
+     * {@link Weights#celebrationNoptPm}) — как в Civ3, где праздник сокращает только waste.
+     */
+    public static int wasteBp(World world, int city) {
+        return breakdown(world, city, false, true).total();
     }
 
     /** Потерянная торговля города из сырой. */
@@ -53,15 +63,15 @@ public final class CorruptionRules {
 
     /** Потерянные щиты города из сырых. */
     public static int lostShields(World world, int city, int raw) {
-        return Model.lost(raw, bp(world, city));
+        return Model.lost(raw, wasteBp(world, city));
     }
 
     /** Разбивка потерь города для экрана: слагаемые, потолок, итог и слово уровня. */
     public static Breakdown breakdown(World world, int city) {
-        return breakdown(world, city, true);
+        return breakdown(world, city, true, false);
     }
 
-    private static Breakdown breakdown(World world, int city, boolean withLevel) {
+    private static Breakdown breakdown(World world, int city, boolean withLevel, boolean waste) {
         int owner = world.cityOwner(city);
         Weights weights = weights(world, owner);
         if (weights == Weights.NONE || weights.capBp() == 0) {
@@ -73,8 +83,11 @@ public final class CorruptionRules {
         int cities = world.cityCountOf(owner);
         // OCN мира с поправкой на уровень сложности (L в формуле Civ3).
         int ocn = (int) ((long) world.rules().optimalCities() * world.rules().optimalCitiesPercent() / 100);
+        boolean celebrating = waste && world.cityCelebrating(city);
         int nopt = ocn <= 0 ? Math.max(1, cities)
-                : Model.nopt(weights, ocn, bonusPm(world, owner), wonders(world, owner));
+                : Model.nopt(weights, ocn, bonusPm(world, owner) + (celebrating ? weights.celebrationNoptPm() : 0),
+                        wonders(world, owner));
+        int distancePercent = celebrating ? weights.celebrationDistancePercent() : 100;
         // Оптимума нет в правилах — платы за размер нет, а армия меряется по числу городов.
         int sizeCities = ocn <= 0 ? 0 : cities;
         long armyFree = Model.armyFree(weights, cities);
@@ -83,11 +96,11 @@ public final class CorruptionRules {
         boolean inNetwork = TradeRules.connected(world, city);
         if (!withLevel) {
             int total = Model.totalBp(weights, distance, maxDistance, inNetwork, sizeCities, nopt,
-                    world.armyUnits(owner), armyFree, reduction, capReduction);
+                    world.armyUnits(owner), armyFree, reduction, capReduction, distancePercent);
             return new Breakdown(0, 0, 0, 0, 0, 0, total, "");
         }
         return Breakdown.of(weights, TABLE, distance, maxDistance, inNetwork, sizeCities, nopt,
-                world.armyUnits(owner), armyFree, reduction, capReduction);
+                world.armyUnits(owner), armyFree, reduction, capReduction, distancePercent);
     }
 
     /**

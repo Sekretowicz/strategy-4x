@@ -14,7 +14,9 @@
 - `CorruptionRules` — коррупция и waste города: сбор входных чисел из мира для модуля `corruption` (расстояние до дворца,
   города и военная сила державы `World.armyPower`, постройки с `Stat.CORRUPTION`/`CORRUPTION_CAP`, черта `CORRUPTION_OCN`);
   потери вычитаются из сырых торговли и щитов в `CityRules` до процентов построек; нет форм правления — нет коррупции;
-  набор чисел — `GovernmentDef.corruption`; армия крадёт при любой форме правления; план — `docs/PLAN_CORRUPTION.md`
+  набор чисел — `GovernmentDef.corruption`; армия крадёт при любой форме правления; праздник города (`World.cityCelebrating`,
+  фиксируется в конце хода `MoodRules.updateCelebration`, события `celebrationStarted/Ended`) сокращает только waste
+  (`wasteBp`) и даёт форме правления прибавки клеткам (`GovernmentDef.celebration`, `GovernmentRules.celebrationBonus`); план — `docs/PLAN_CORRUPTION.md`
 - `TransportRules` — корабли с грузом, посадка, высадка — `.claude/rules/core-rules-transport.md`
 - `WorkRules` — работы (`Job`), поля улучшений клетки, железная дорога — `.claude/rules/core-rules-work.md`
 - `VictoryRules` — режимы победы, очки, выбывание — `.claude/rules/core-rules-victory.md`

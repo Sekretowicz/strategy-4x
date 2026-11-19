@@ -70,6 +70,18 @@ public interface WorldEvents {
                 first.dealEnded(firstPlayer, secondPlayer, by, broken);
                 second.dealEnded(firstPlayer, secondPlayer, by, broken);
             }
+
+            @Override
+            public void celebrationStarted(int city) {
+                first.celebrationStarted(city);
+                second.celebrationStarted(city);
+            }
+
+            @Override
+            public void celebrationEnded(int city) {
+                first.celebrationEnded(city);
+                second.celebrationEnded(city);
+            }
         };
     }
 
@@ -112,6 +124,14 @@ public interface WorldEvents {
      * или отдать их некому.
      */
     default void coverCleared(int tile, int player, int city, int shields) {
+    }
+
+    /** Город начал праздновать («We Love the King Day»): с этого хода действуют эффекты праздника. */
+    default void celebrationStarted(int city) {
+    }
+
+    /** Город перестал праздновать. */
+    default void celebrationEnded(int city) {
     }
 
     /** От болезни в округе умер житель города {@code city}; размер уже меньше. */

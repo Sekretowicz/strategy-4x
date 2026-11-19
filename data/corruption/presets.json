@@ -1,12 +1,12 @@
 {
   "presets": [
-    { "name": "none",        "baseBp": 0,    "distanceBp": 0,    "sizeBp": 0,    "armyBp": 0, "capBp": 0,    "offNetworkPercent": 100, "noptGrPm": 0,    "noptGpPm": 0,    "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "minimal",     "baseBp": 0,    "distanceBp": 3750, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "nuisance",    "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "problematic", "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "wasteful",    "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "rampant",     "baseBp": 0,    "distanceBp": 7500, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2 },
-    { "name": "communal",    "baseBp": 2500, "distanceBp": 0,    "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 2000, "noptGpPm": 3000, "armyPerOptCity": 3, "armyFreePerCity": 2 }
+    { "name": "none",        "baseBp": 0,    "distanceBp": 0,    "sizeBp": 0,    "armyBp": 0, "capBp": 0,    "offNetworkPercent": 100, "noptGrPm": 0,    "noptGpPm": 0,    "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "minimal",     "baseBp": 0,    "distanceBp": 3750, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "nuisance",    "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 100,  "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "problematic", "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "wasteful",    "baseBp": 0,    "distanceBp": 5000, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "rampant",     "baseBp": 0,    "distanceBp": 7500, "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 0,    "noptGpPm": 375,  "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 },
+    { "name": "communal",    "baseBp": 2500, "distanceBp": 0,    "sizeBp": 6000, "armyBp": 3000, "capBp": 9000, "offNetworkPercent": 125, "noptGrPm": 2000, "noptGpPm": 3000, "armyPerOptCity": 3, "armyFreePerCity": 2, "celebrationDistancePercent": 50, "celebrationNoptPm": 250 }
   ],
   "levels": [
     { "name": "None",        "upToBp": 0 },

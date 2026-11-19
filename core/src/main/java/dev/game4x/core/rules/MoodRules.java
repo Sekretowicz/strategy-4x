@@ -128,8 +128,23 @@ public final class MoodRules {
     }
 
     /**
-     * Празднует ли город («We Love the King Day»): он достаточно велик, не голодает, недовольных нет,
-     * а счастливых больше, чем довольных. Пока праздник ничего не даёт.
+     * Празднует ли город сейчас: состояние, зафиксированное в конце прошлого хода ({@link #updateCelebration}). По нему
+     * считаются эффекты праздника — прибавки клеткам формы правления, меньшие потери от waste, шанс переворота города.
+     * Само условие ({@link #celebrating}) зависит от развлечений, а те — от торговли, которую праздник прибавляет, поэтому
+     * считать эффекты по условию напрямую нельзя: цикл. Так же и в Civ3 — праздник наступает со сменой хода.
+     */
+    public static boolean celebration(World world, int city) {
+        return world.cityCelebrating(city);
+    }
+
+    /** Фиксирует праздник города по его настроению к концу хода; зовёт {@code CityRules.endTurn}. */
+    public static void updateCelebration(World world, int city) {
+        world.setCityCelebrating(city, celebrating(world, city));
+    }
+
+    /**
+     * Выполняется ли условие праздника («We Love the King Day»): город достаточно велик, не голодает, недовольных нет,
+     * а счастливых больше, чем довольных. Эффекты праздника ({@link #celebration}) идут по зафиксированному состоянию.
      */
     public static boolean celebrating(World world, int city) {
         MoodParams params = world.rules().mood();

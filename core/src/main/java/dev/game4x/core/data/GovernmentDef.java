@@ -1,5 +1,9 @@
 package dev.game4x.core.data;
 
+import dev.game4x.core.effect.Modifier;
+
+import java.util.List;
+
 /**
  * Неизменяемое описание формы правления. Пока приходит из импорта Civ3, позже — из
  * data/governments/*.json. От формы правления зависят способ ускорения производства, предел военной
@@ -18,20 +22,31 @@ package dev.game4x.core.data;
  * @param buildingUpkeep  платит ли держава за содержание построек (флаг записи GOVT; у анархии — нет)
  * @param corruption     имя набора чисел коррупции из {@code data/corruption/presets.json} (модуль {@code corruption});
  *                       {@code none} — коррупции нет
+ * @param celebration    что даёт празднующему городу эта форма правления: {@code Stat.TRADE_TILE_COMMERCE} — плоская
+ *                       прибавка торговли клеткам, уже дающим торговлю, {@code Stat.SHIELD_TILE_SHIELDS} — то же щитам
  */
 public record GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                             boolean start, boolean transition, int assimilation, int[] resistance,
-                            UnitSupport support, boolean buildingUpkeep, String corruption) {
+                            UnitSupport support, boolean buildingUpkeep, String corruption,
+                            List<Modifier> celebration) {
 
     /** Набор чисел коррупции, которого нет: потерь нет. */
     public static final String NO_CORRUPTION = "none";
+
+    /** Форма правления, чей праздник ничего не даёт. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition, int assimilation, int[] resistance,
+                         UnitSupport support, boolean buildingUpkeep, String corruption) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance, support,
+                buildingUpkeep, corruption, List.of());
+    }
 
     /** Форма правления без коррупции. */
     public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                          boolean start, boolean transition, int assimilation, int[] resistance,
                          UnitSupport support, boolean buildingUpkeep) {
         this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance, support,
-                buildingUpkeep, NO_CORRUPTION);
+                buildingUpkeep, NO_CORRUPTION, List.of());
     }
 
     /** Форма правления, при которой постройки содержатся. */
@@ -111,6 +126,7 @@ public record GovernmentDef(String id, String name, String requiresTech, Hurry h
         resistance = resistance == null ? new int[0] : resistance.clone();
         support = support == null ? UnitSupport.FREE : support;
         corruption = corruption == null || corruption.isBlank() ? NO_CORRUPTION : corruption;
+        celebration = celebration == null ? List.of() : List.copyOf(celebration);
         if (assimilation < 0 || assimilation > 100) {
             throw new IllegalArgumentException("GovernmentDef.assimilation must be a percent: " + id);
         }

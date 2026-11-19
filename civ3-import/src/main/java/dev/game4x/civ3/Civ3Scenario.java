@@ -1121,7 +1121,7 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     record.int32(8) != 0,
                     // Тип коррупции записи GOVT — смещение 376 (перед числом форм правления): 0 Minimal, 1 Nuisance,
                     // 2 Problematic, 3 Rampant, 4 Wasteful, 5 Communal. Числа набора — наши (data/corruption).
-                    corruptionPreset(record.int32(CORRUPTION_TYPE))));
+                    corruptionPreset(record.int32(CORRUPTION_TYPE)), celebration(ids[i])));
         }
         return result;
     }
@@ -1163,6 +1163,19 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             "communal"};
     /** Поле уровня сложности DIFF: процент от оптимального числа городов (OCN), на который рассчитана коррупция. */
     private static final int DIFFICULTY_OPTIMAL_CITIES_PERCENT = 104;
+
+    /**
+     * Что праздник даёт городу при форме правления: монархия, коммунизм и фашизм — щит клетке, уже дающей щиты;
+     * республика и демократия — торговлю клетке, уже дающей торговлю. НЕ из файла (поля записи GOVT не опознаны) и не
+     * сверено с оригиналом — по памяти об игре; в данных формы правления, поэтому правится без кода.
+     */
+    static List<Modifier> celebration(String governmentId) {
+        return switch (governmentId) {
+            case "monarchy", "communism", "fascism" -> List.of(new Modifier(Stat.SHIELD_TILE_SHIELDS, null, 0, 1));
+            case "republic", "democracy" -> List.of(new Modifier(Stat.TRADE_TILE_COMMERCE, null, 0, 1));
+            default -> List.of();
+        };
+    }
 
     /** Набор коррупции по типу записи GOVT; неизвестный номер — «problematic». */
     static String corruptionPreset(int type) {

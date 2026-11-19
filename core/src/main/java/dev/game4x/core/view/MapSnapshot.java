@@ -510,7 +510,7 @@ public final class MapSnapshot {
             cityMood[city * 8 + 6] = (short) MoodRules.luxuryFaces(world, city);
             cityMood[city * 8 + 7] = (short) ((MoodRules.disorder(world, city) ? 1 : 0)
                     | (TradeRules.connected(world, city) ? 4 : 0)
-                    | (MoodRules.celebrating(world, city) ? 2 : 0));
+                    | (MoodRules.celebration(world, city) ? 2 : 0));
             playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);

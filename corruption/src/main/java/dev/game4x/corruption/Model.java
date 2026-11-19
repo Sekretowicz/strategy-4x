@@ -78,7 +78,19 @@ public final class Model {
     /** Итоговая доля потерь города в десятитысячных. */
     public static int totalBp(Weights w, int distance, int maxDistance, boolean inNetwork, int cities, int nopt,
                               long armyUnits, long armyFree, int reductionBp, int capReductionBp) {
-        long sum = (long) w.baseBp() + distanceBp(w, distance, maxDistance, inNetwork) + sizeBp(w, cities, nopt)
+        return totalBp(w, distance, maxDistance, inNetwork, cities, nopt, armyUnits, armyFree, reductionBp,
+                capReductionBp, 100);
+    }
+
+    /**
+     * То же с поправкой платы за расстояние: {@code distancePercent} — сколько процентов её остаётся (праздник у waste —
+     * {@link Weights#celebrationDistancePercent()}).
+     */
+    public static int totalBp(Weights w, int distance, int maxDistance, boolean inNetwork, int cities, int nopt,
+                              long armyUnits, long armyFree, int reductionBp, int capReductionBp,
+                              int distancePercent) {
+        long sum = (long) w.baseBp() + (long) distanceBp(w, distance, maxDistance, inNetwork) * distancePercent / 100
+                + sizeBp(w, cities, nopt)
                 + armyBp(w, armyUnits, armyFree, nopt) - Math.max(0, reductionBp);
         return (int) Math.max(0, Math.min(sum, cap(w, capReductionBp)));
     }

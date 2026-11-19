@@ -225,4 +225,68 @@ class CorruptionRulesTest {
         assertThat(raw).isPositive();
         assertThat(CityRules.cityShields(world, far)).isLessThanOrEqualTo(raw);
     }
+
+    // ---- Праздник
+
+    private static final List<GovernmentDef> CELEBRATING = List.of(
+            new GovernmentDef("anarchy", "Anarchy", null, GovernmentDef.Hurry.NONE, 0, false, true),
+            new GovernmentDef("monarchy", "Monarchy", null, GovernmentDef.Hurry.GOLD, 3, true, false, 0, new int[0],
+                    GovernmentDef.UnitSupport.FREE, true, "none",
+                    List.of(new Modifier(Stat.SHIELD_TILE_SHIELDS, null, 0, 1))));
+
+    @Test
+    void celebratingCityGetsTheGovernmentsTileBonusOnTilesThatAlreadyProduce() {
+        World world = world(BASE.withGovernments(CELEBRATING, 3));
+        int city = CityRules.found(world, 0, at(10, 10), "Capital");
+        int calm = CityRules.cityShields(world, city);
+        assertThat(calm).isPositive();
+        world.setCityCelebrating(city, true);
+        // Клетки без щитов бонуса не получают: прибавка равна числу обрабатываемых клеток с щитами.
+        int celebrating = CityRules.cityShields(world, city);
+        assertThat(celebrating).isGreaterThan(calm);
+        world.setCityCelebrating(city, false);
+        assertThat(CityRules.cityShields(world, city)).isEqualTo(calm);
+        // Торговлю эта форма правления не трогает.
+        int commerce = CityRules.cityCommerce(world, city);
+        world.setCityCelebrating(city, true);
+        assertThat(CityRules.cityCommerce(world, city)).isEqualTo(commerce);
+    }
+
+    @Test
+    void celebrationCutsWasteButNotCorruption() {
+        World world = empire();
+        int far = 2;
+        int corruption = CorruptionRules.bp(world, far);
+        int waste = CorruptionRules.wasteBp(world, far);
+        assertThat(waste).isEqualTo(corruption);
+        world.setCityCelebrating(far, true);
+        assertThat(CorruptionRules.bp(world, far)).isEqualTo(corruption);
+        assertThat(CorruptionRules.wasteBp(world, far)).isLessThan(waste);
+        // Потеря щитов следует за waste, а не за коррупцией.
+        assertThat(CorruptionRules.lostShields(world, far, 100)).isLessThan(CorruptionRules.lostCommerce(world, far, 100));
+    }
+
+    @Test
+    void celebrationIsFixedAtTheEndOfTheTurnAndReportedToTheListener() {
+        World world = empire();
+        List<String> seen = new java.util.ArrayList<>();
+        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+            @Override
+            public void celebrationStarted(int city) {
+                seen.add("start " + city);
+            }
+
+            @Override
+            public void celebrationEnded(int city) {
+                seen.add("end " + city);
+            }
+        });
+        world.setCityCelebrating(1, true);
+        world.setCityCelebrating(1, true);
+        assertThat(MoodRules.celebration(world, 1)).isTrue();
+        // Маленькому городу праздновать нечем: ход его кончает.
+        CityRules.endTurn(world, 1);
+        assertThat(MoodRules.celebration(world, 1)).isFalse();
+        assertThat(seen).containsExactly("start 1", "end 1");
+    }
 }

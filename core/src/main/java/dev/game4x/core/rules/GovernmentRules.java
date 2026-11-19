@@ -34,6 +34,34 @@ public final class GovernmentRules {
     private GovernmentRules() {
     }
 
+    /**
+     * Что праздник формы правления прибавляет клетке, которую обрабатывает празднующий город
+     * ({@link GovernmentDef#celebration()}): плоская прибавка щитов клетке, уже дающей щиты, или торговли — уже дающей
+     * торговлю.
+     *
+     * @param kind 0 — еда, 1 — щиты, 2 — торговля
+     */
+    public static int celebrationBonus(World world, int city, int tile, int kind) {
+        if (kind == 0 || !world.cityCelebrating(city)) {
+            return 0;
+        }
+        GovernmentDef government = of(world, world.cityOwner(city));
+        if (government == null || government.celebration().isEmpty()) {
+            return 0;
+        }
+        int sum = 0;
+        for (dev.game4x.core.effect.Modifier modifier : government.celebration()) {
+            if (kind == 1 && modifier.stat() == dev.game4x.core.effect.Stat.SHIELD_TILE_SHIELDS
+                    && CityRules.shields(world, tile) > 0) {
+                sum += modifier.flat();
+            } else if (kind == 2 && modifier.stat() == dev.game4x.core.effect.Stat.TRADE_TILE_COMMERCE
+                    && CityRules.commerce(world, tile) > 0) {
+                sum += modifier.flat();
+            }
+        }
+        return sum;
+    }
+
     /** Форма правления игрока или {@code null}, если форм правления в правилах нет. */
     public static GovernmentDef of(World world, int player) {
         int government = world.playerGovernment(player);

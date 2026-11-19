@@ -269,6 +269,8 @@ public final class World {
     private final byte[] playerGovernor;
     /** Сколько ходов город ещё помнит принудительный труд. */
     private short[] cityResentment = new short[16];
+    /** Празднует ли город («We Love the King Day»): состояние, зафиксированное в конце хода; по нему считаются эффекты праздника. */
+    private byte[] cityCelebrating = new byte[16];
     /**
      * Сопротивление в захваченном городе одним числом: младшие 8 бит — сколько жителей сопротивляется,
      * следующие 8 — их держава плюс один (ноль — никакая), бит 16 — город взят в этом ходу и жители ещё
@@ -1849,6 +1851,24 @@ public final class World {
         playerGovernor[player] = (byte) flags;
     }
 
+    /** Празднует ли город: состояние на конец прошлого хода ({@code MoodRules.updateCelebration}). */
+    public boolean cityCelebrating(int city) {
+        return cityCelebrating[city] != 0;
+    }
+
+    /** Меняет состояние праздника города и сообщает слушателю о начале и конце. */
+    public void setCityCelebrating(int city, boolean celebrating) {
+        if (cityCelebrating(city) == celebrating) {
+            return;
+        }
+        cityCelebrating[city] = (byte) (celebrating ? 1 : 0);
+        if (celebrating) {
+            events.celebrationStarted(city);
+        } else {
+            events.celebrationEnded(city);
+        }
+    }
+
     /** Сколько ходов город ещё помнит принудительный труд; ноль — обиды нет. */
     public int cityResentment(int city) {
         return cityResentment[city];
@@ -2454,6 +2474,11 @@ public final class World {
         return playerArmy[owner];
     }
 
+    /** Приводит массив праздника к длине массивов городов (для сохранений, в которых его ещё не было). */
+    void resizeCelebration() {
+        cityCelebrating = Arrays.copyOf(cityCelebrating, cityResentment.length);
+    }
+
     /** Считает численность армий всех держав заново по юнитам (для сохранений, в которых её ещё не было). */
     void rebuildArmy() {
         Arrays.fill(playerArmy, 0);
@@ -2558,6 +2583,7 @@ public final class World {
             cityConstruction = Arrays.copyOf(cityConstruction, size);
             cityGovernor = Arrays.copyOf(cityGovernor, size);
             cityResentment = Arrays.copyOf(cityResentment, size);
+            cityCelebrating = Arrays.copyOf(cityCelebrating, size);
             cityUnrest = Arrays.copyOf(cityUnrest, size);
             cityLoot = Arrays.copyOf(cityLoot, size);
             cityTakenFrom = Arrays.copyOf(cityTakenFrom, size);
@@ -2579,6 +2605,7 @@ public final class World {
         cityBuild[city] = (short) NONE;
         cityGovernor[city] = playerGovernor[owner];
         cityResentment[city] = 0;
+        cityCelebrating[city] = 0;
         cityUnrest[city] = 0;
         cityLoot[city] = 0;
         cityFounder[city] = (byte) owner;
@@ -2632,6 +2659,7 @@ public final class World {
             cityConstruction[city] = cityConstruction[last];
             cityGovernor[city] = cityGovernor[last];
             cityResentment[city] = cityResentment[last];
+            cityCelebrating[city] = cityCelebrating[last];
             cityUnrest[city] = cityUnrest[last];
             cityLoot[city] = cityLoot[last];
             cityTakenFrom[city] = cityTakenFrom[last];
@@ -2859,7 +2887,7 @@ public final class World {
                     hash = mix(hash, cityShieldStock[city]);
                     hash = mix(hash, (long) cityBuild[city] << 32 | cityConstruction[city] & 0xFFFF);
                     hash = mix(hash, cityCulture[city]);
-                    hash = mix(hash, (long) cityGovernor[city] << 32 | cityResentment[city] & 0xFFFF);
+                    hash = mix(hash, (long) cityGovernor[city] << 32 | (long) cityCelebrating[city] << 16 | cityResentment[city] & 0xFFFF);
                     hash = mix(hash, cityUnrest[city]);
                     hash = mix(hash, (long) cityLoot[city] << 8 | cityTakenFrom[city] & 0xFF);
                     hash = mix(hash, (long) cityFoundedTurn[city] << 8 | cityFounder[city] & 0xFF);

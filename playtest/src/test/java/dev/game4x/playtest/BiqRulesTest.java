@@ -117,6 +117,12 @@ class BiqRulesTest {
                 .containsExactly("Anarchy wasteful", "Despotism rampant", "Monarchy problematic",
                         "Communism communal", "Republic nuisance", "Democracy minimal", "Fascism nuisance",
                         "Feudalism problematic");
+        // Праздник (по памяти об игре, не из файла): щиты клеткам со щитами — монархия, коммунизм, фашизм; торговля — республика и демократия.
+        assertThat(biq.rules().governments()).extracting(government -> government.name() + " "
+                        + government.celebration().stream().map(Modifier::stat).toList())
+                .containsExactly("Anarchy []", "Despotism []", "Monarchy [SHIELD_TILE_SHIELDS]",
+                        "Communism [SHIELD_TILE_SHIELDS]", "Republic [TRADE_TILE_COMMERCE]",
+                        "Democracy [TRADE_TILE_COMMERCE]", "Fascism [SHIELD_TILE_SHIELDS]", "Feudalism []");
         BuildingDef palace = biq.building("Palace");
         assertThat(palace.modifiers()).extracting(Modifier::stat, Modifier::percent)
                 .contains(tuple(Stat.CORRUPTION, -100), tuple(Stat.CORRUPTION_CAP, -100));

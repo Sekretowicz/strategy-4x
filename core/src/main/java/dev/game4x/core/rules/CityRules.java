@@ -1049,6 +1049,8 @@ public final class CityRules {
         }
         // Построенный юнит или постройка могли успокоить город: наместник возвращает жителей на клетки.
         keepOrder(world, city);
+        // Праздник наступает и кончается со сменой хода, по настроению на её конец.
+        MoodRules.updateCelebration(world, city);
     }
 
     /**
@@ -1428,6 +1430,7 @@ public final class CityRules {
             }
             if (world.tileWorker(tile) == city) {
                 sum += BuildingRules.tileBonus(world, city, tile, kind);
+                sum += GovernmentRules.celebrationBonus(world, city, tile, kind);
             }
         }
         return sum;

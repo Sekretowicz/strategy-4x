@@ -191,6 +191,10 @@ public final class WorldSave {
             // Сохранение старше счёта численности армии: считаем её заново по юнитам.
             world.rebuildArmy();
         }
+        if (byName.containsKey("cityCelebrating")) {
+            // Сохранение старше праздника: массив города нужной длины, никто не празднует.
+            world.resizeCelebration();
+        }
         return new Loaded(new ArrayList<>(byName.keySet()), unknown);
     }
 

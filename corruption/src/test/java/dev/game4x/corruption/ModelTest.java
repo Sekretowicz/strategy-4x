@@ -66,7 +66,7 @@ class ModelTest {
 
     @Test
     void armyTakesOnlyWhatExceedsFreeAllowance() {
-        Weights armed = new Weights("armed", 0, 0, 0, 4000, 9000, 125, 0, 0, 100, 10);
+        Weights armed = new Weights("armed", 0, 0, 0, 4000, 9000, 125, 0, 0, 100, 10, 50, 250);
         assertThat(Model.armyFree(armed, 5)).isEqualTo(50);
         assertThat(Model.armyBp(armed, 500, 500, 10)).isZero();
         assertThat(Model.armyBp(armed, 1000, 0, 10)).isEqualTo(2000);       // r = 1 → половина предела
@@ -142,9 +142,22 @@ class ModelTest {
     @Test
     void tableRejectsUnknownPresetAndBadWeights() {
         assertThatThrownBy(() -> TABLE.preset("rampnt")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Weights("x", -1, 0, 0, 0, 0, 100, 0, 0, 1, 0))
+        assertThatThrownBy(() -> new Weights("x", -1, 0, 0, 0, 0, 100, 0, 0, 1, 0, 100, 0))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(TABLE.presets()).extracting(Weights::name)
                 .containsExactly("none", "minimal", "nuisance", "problematic", "wasteful", "rampant", "communal");
+    }
+
+    @Test
+    void celebrationCutsDistancePartAndRaisesOptimum() {
+        // Праздник: плата за расстояние вдвое ниже (waste), оптимум городов +OCN/4.
+        int plain = Model.totalBp(NUISANCE, 20, 20, true, 20, 20, 0, 0, 0, 0);
+        int celebrating = Model.totalBp(NUISANCE, 20, 20, true, 20, 20, 0, 0, 0, 0, NUISANCE.celebrationDistancePercent());
+        assertThat(plain - celebrating).isEqualTo(2500);
+        assertThat(Model.nopt(NUISANCE, 24, NUISANCE.celebrationNoptPm(), 0))
+                .isGreaterThan(Model.nopt(NUISANCE, 24, 0, 0));
+        // Дальше от оптимума плата за размер ниже.
+        int nopt = Model.nopt(NUISANCE, 20, NUISANCE.celebrationNoptPm(), 0);
+        assertThat(Model.sizeBp(NUISANCE, 20, nopt)).isLessThan(Model.sizeBp(NUISANCE, 20, Model.nopt(NUISANCE, 20, 0, 0)));
     }
 }
