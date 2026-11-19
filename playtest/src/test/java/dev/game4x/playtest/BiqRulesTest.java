@@ -105,6 +105,28 @@ class BiqRulesTest {
                 .extracting(GovernmentDef::name).containsExactly("Anarchy");
     }
 
+    /**
+     * Коррупция: набор чисел у каждой формы правления есть (тип коррупции в записи GOVT не опознан — набор по таблице
+     * {@code data/corruption}, числа не сверены с оригиналом), дворец снимает все потери в своём городе, второй дворец
+     * снижает потолок потерь, торговые цивилизации терпят на четверть больше городов.
+     */
+    @Test
+    void corruptionComesFromTheTableAndTheBuildings() {
+        assertThat(biq.rules().governments()).extracting(government -> government.name() + " "
+                        + government.corruption())
+                .containsExactly("Anarchy rampant", "Despotism rampant", "Monarchy problematic",
+                        "Communism communal", "Republic nuisance", "Democracy minimal", "Fascism nuisance",
+                        "Feudalism problematic");
+        BuildingDef palace = biq.building("Palace");
+        assertThat(palace.modifiers()).extracting(Modifier::stat, Modifier::percent)
+                .contains(tuple(Stat.CORRUPTION, -100), tuple(Stat.CORRUPTION_CAP, -100));
+        BuildingDef forbidden = biq.building("Forbidden Palace");
+        assertThat(forbidden.modifiers()).extracting(Modifier::stat, Modifier::percent)
+                .contains(tuple(Stat.CORRUPTION_CAP, -70));
+        assertThat(biq.civ("Rome").modifiers()).extracting(Modifier::stat, Modifier::percent)
+                .contains(tuple(Stat.CORRUPTION_OCN, 25));
+    }
+
     @Test
     void uniqueUnitsBelongToTheirCivilizations() {
         assertThat(biq.uniqueUnits(biq.civ("Rome"))).extracting(UnitDef::id).containsExactly("legionary");
@@ -123,9 +145,9 @@ class BiqRulesTest {
         assertThat(biq.building("Temple").tags()).doesNotContain(BuildingDef.TAG_COMMERCIAL);
 
         assertThat(biq.civ("Rome").modifiers()).extracting(Modifier::stat, Modifier::percent)
-                .containsExactly(tuple(Stat.BUILDING_COST, -50));
+                .containsExactly(tuple(Stat.BUILDING_COST, -50), tuple(Stat.CORRUPTION_OCN, 25));
         assertThat(biq.civ("France").modifiers()).extracting(Modifier::stat).containsExactly(Stat.BUILDING_COST,
-                Stat.BUILDING_COST);
+                Stat.CORRUPTION_OCN, Stat.BUILDING_COST);
         assertThat(biq.civ("Mongols").modifiers()).extracting(Modifier::stat, Modifier::percent)
                 .containsExactly(tuple(Stat.BORDER_CULTURE, -20));
         assertThat(biq.civ("Aztecs").modifiers()).isEmpty();

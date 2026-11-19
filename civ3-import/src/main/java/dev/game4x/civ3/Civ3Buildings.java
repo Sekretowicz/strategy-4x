@@ -111,6 +111,10 @@ public final class Civ3Buildings {
     private static final int FREE_ADVANCES = 0x400;
     /** Бит поля {@link #SMALL_WONDER}: «reduces corruption» — второй дворец (Forbidden Palace, Secret Police HQ). */
     private static final int REDUCES_CORRUPTION = 0x20;
+    /** Дворец снимает все потери в своём городе. */
+    private static final int PALACE_CORRUPTION_PERCENT = 100;
+    /** Второй дворец (Forbidden Palace и ему подобные) снижает потолок потерь города на 0.7 (Nwc в Civ3). */
+    private static final int SECOND_PALACE_CAP_PERCENT = 70;
     /** Бит поля {@link #SMALL_WONDER}: «allows spy missions» — разведуправление (Intelligence Agency). */
     private static final int SPY_MISSIONS = 0x80;
     /** Бит поля {@link #SMALL_WONDER}: нужна армия, выигравшая бой. */
@@ -202,6 +206,15 @@ public final class Civ3Buildings {
             }
 
             List<Modifier> modifiers = new ArrayList<>();
+            // Дворец: ни коррупции, ни потерь (в Civ3 — отдельное правило для столицы, у нас — обычный эффект постройки).
+            if ((improvements & CAPITAL) != 0) {
+                modifiers.add(new Modifier(Stat.CORRUPTION, null, -PALACE_CORRUPTION_PERCENT));
+                modifiers.add(new Modifier(Stat.CORRUPTION_CAP, null, -PALACE_CORRUPTION_PERCENT));
+            }
+            // Чудо «reduces corruption» снижает потолок потерь своего города на 70 п. п. (Nwc в формуле Civ3).
+            if ((record.int32(SMALL_WONDER) & REDUCES_CORRUPTION) != 0) {
+                modifiers.add(new Modifier(Stat.CORRUPTION_CAP, null, -SECOND_PALACE_CAP_PERCENT));
+            }
             percent(modifiers, Stat.SHIELDS, record.int32(PRODUCTION) * PRODUCTION_UNIT);
             percent(modifiers, Stat.DEFENSE, record.int32(DEFENSE));
             if (record.int32(AIR_POWER) > 0) {

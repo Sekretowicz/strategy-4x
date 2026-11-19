@@ -48,9 +48,14 @@ public final class Model {
         return saturating(w.sizeBp(), (long) Math.max(0, cities) * PM / Math.max(1, nopt));
     }
 
+    /** Военная сила державы, которая не крадёт: {@code armyFreePerCity} на каждый город (гарнизоны). */
+    public static long armyFree(Weights w, int cities) {
+        return (long) w.armyFreePerCity() * Math.max(0, cities);
+    }
+
     /**
      * Плата за армию, той же формы, что за размер: {@code r = (сила − бесплатная) / (Nopt × armyPerOptCity)}.
-     * Нулевой {@code armyBp} выключает слагаемое.
+     * Действует при любой форме правления; нулевой {@code armyBp} только у набора {@code none}.
      */
     public static int armyBp(Weights w, long armyPower, long armyFree, int nopt) {
         if (w.armyBp() == 0 || armyPower <= armyFree) {

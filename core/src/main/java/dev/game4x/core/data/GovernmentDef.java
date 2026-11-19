@@ -16,10 +16,23 @@ package dev.game4x.core.data;
  *                       правления под этим номером; короче списка форм — остальным ноль
  * @param support        содержание юнитов: сколько бесплатно и почём каждый сверх того; {@code null} — все бесплатно
  * @param buildingUpkeep  платит ли держава за содержание построек (флаг записи GOVT; у анархии — нет)
+ * @param corruption     имя набора чисел коррупции из {@code data/corruption/presets.json} (модуль {@code corruption});
+ *                       {@code none} — коррупции нет
  */
 public record GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
                             boolean start, boolean transition, int assimilation, int[] resistance,
-                            UnitSupport support, boolean buildingUpkeep) {
+                            UnitSupport support, boolean buildingUpkeep, String corruption) {
+
+    /** Набор чисел коррупции, которого нет: потерь нет. */
+    public static final String NO_CORRUPTION = "none";
+
+    /** Форма правления без коррупции. */
+    public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
+                         boolean start, boolean transition, int assimilation, int[] resistance,
+                         UnitSupport support, boolean buildingUpkeep) {
+        this(id, name, requiresTech, hurry, militaryPolice, start, transition, assimilation, resistance, support,
+                buildingUpkeep, NO_CORRUPTION);
+    }
 
     /** Форма правления, при которой постройки содержатся. */
     public GovernmentDef(String id, String name, String requiresTech, Hurry hurry, int militaryPolice,
@@ -97,6 +110,7 @@ public record GovernmentDef(String id, String name, String requiresTech, Hurry h
         hurry = hurry == null ? Hurry.NONE : hurry;
         resistance = resistance == null ? new int[0] : resistance.clone();
         support = support == null ? UnitSupport.FREE : support;
+        corruption = corruption == null || corruption.isBlank() ? NO_CORRUPTION : corruption;
         if (assimilation < 0 || assimilation > 100) {
             throw new IllegalArgumentException("GovernmentDef.assimilation must be a percent: " + id);
         }

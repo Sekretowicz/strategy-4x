@@ -53,13 +53,32 @@ class ModelTest {
     }
 
     @Test
-    void armyIsOffByDefaultAndTakesOnlyWhatExceedsFreeAllowance() {
-        assertThat(Model.armyBp(NUISANCE, 10_000, 0, 20)).isZero();
-        Weights armed = new Weights("armed", 0, 0, 0, 4000, 9000, 125, 0, 0, 100);
+    void armyStealsUnderEveryGovernmentExceptNone() {
+        for (Weights w : TABLE.presets()) {
+            int part = Model.armyBp(w, 5000, Model.armyFree(w, 5), 10);
+            if (w.name().equals("none")) {
+                assertThat(part).isZero();
+            } else {
+                assertThat(part).as(w.name()).isPositive();
+            }
+        }
+    }
+
+    @Test
+    void armyTakesOnlyWhatExceedsFreeAllowance() {
+        Weights armed = new Weights("armed", 0, 0, 0, 4000, 9000, 125, 0, 0, 100, 10);
+        assertThat(Model.armyFree(armed, 5)).isEqualTo(50);
         assertThat(Model.armyBp(armed, 500, 500, 10)).isZero();
         assertThat(Model.armyBp(armed, 1000, 0, 10)).isEqualTo(2000);       // r = 1 → половина предела
         assertThat(Model.armyBp(armed, 3000, 2000, 10)).isEqualTo(2000);    // свободное не считается
         assertThat(Model.armyBp(armed, 1_000_000, 0, 10)).isLessThanOrEqualTo(4000);
+        // Гладко: прибавка щита не даёт скачка.
+        int previous = 0;
+        for (long power = 0; power <= 20_000; power += 25) {
+            int part = Model.armyBp(armed, power, 0, 10);
+            assertThat(part - previous).isLessThanOrEqualTo(100);
+            previous = part;
+        }
     }
 
     @Test
@@ -123,9 +142,18 @@ class ModelTest {
     @Test
     void tableRejectsUnknownPresetAndBadWeights() {
         assertThatThrownBy(() -> TABLE.preset("rampnt")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Weights("x", -1, 0, 0, 0, 0, 100, 0, 0, 1))
+        assertThatThrownBy(() -> new Weights("x", -1, 0, 0, 0, 0, 100, 0, 0, 1, 0))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(TABLE.presets()).extracting(Weights::name)
                 .containsExactly("none", "minimal", "nuisance", "problematic", "rampant", "communal");
+    }
+
+    @Test
+    void governmentsMapToPresetsWithDefault() {
+        assertThat(TABLE.presetNameFor("despotism")).isEqualTo("rampant");
+        assertThat(TABLE.presetNameFor("Communism")).isEqualTo("communal");
+        assertThat(TABLE.presetNameFor("democracy")).isEqualTo("minimal");
+        assertThat(TABLE.presetNameFor("my_modded_government")).isEqualTo("problematic");
+        assertThat(TABLE.presetNameFor(null)).isEqualTo("problematic");
     }
 }

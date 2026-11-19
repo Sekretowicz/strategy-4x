@@ -10,6 +10,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Таблица уровней коррупции: наборы чисел по имени ({@link Weights}) и слова для интерфейса ({@link Level}). Форма
@@ -18,8 +20,12 @@ import java.util.List;
  *
  * @param presets наборы чисел; порядок как в файле
  * @param levels  слова для интерфейса от меньшей коррупции к большей; последнее — без предела
+ * @param governments какой набор у формы правления с таким id (для импорта из {@code .biq}, где тип коррупции записан
+ *                    числом, смысл которого не сверен); может быть пустым
+ * @param defaultPreset набор для формы правления, которой нет в {@code governments}
  */
-public record Table(List<Weights> presets, List<Level> levels) {
+public record Table(List<Weights> presets, List<Level> levels, Map<String, String> governments,
+                    String defaultPreset) {
 
     private static final String RESOURCE = "/corruption/presets.json";
 
@@ -30,6 +36,8 @@ public record Table(List<Weights> presets, List<Level> levels) {
     public Table {
         presets = List.copyOf(presets);
         levels = List.copyOf(levels);
+        governments = governments == null ? Map.of() : Map.copyOf(new TreeMap<>(governments));
+        defaultPreset = defaultPreset == null ? Weights.NONE.name() : defaultPreset;
         if (levels.isEmpty()) {
             throw new IllegalArgumentException("Corruption table needs levels");
         }
@@ -55,6 +63,14 @@ public record Table(List<Weights> presets, List<Level> levels) {
             }
         }
         throw new IllegalArgumentException("Unknown corruption preset '" + name + "'");
+    }
+
+    /** Имя набора для формы правления с таким id: из {@code governments}, иначе {@code defaultPreset}; проверяется на существование. */
+    public String presetNameFor(String governmentId) {
+        String name = governmentId == null ? null : governments.get(governmentId.toLowerCase(java.util.Locale.ROOT));
+        name = name == null ? defaultPreset : name;
+        preset(name);
+        return name;
     }
 
     /** Слово для интерфейса: первый уровень, чей предел не меньше итога; выше всех — последний. */

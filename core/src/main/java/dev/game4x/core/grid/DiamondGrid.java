@@ -122,6 +122,27 @@ public final class DiamondGrid implements GridTopology, CornerTopology {
         return steps(x(a) - x(b), y(a) - y(b));
     }
 
+    @Override
+    public int corruptionDistance(int a, int b) {
+        int dx = Math.abs(x(a) - x(b));
+        if (wrapX) {
+            dx = Math.min(dx, width - dx);
+        }
+        int dy = Math.abs(y(a) - y(b));
+        if (wrapY) {
+            dy = Math.min(dy, height - dy);
+        }
+        // Оси ромба — экранные диагонали: вдоль СЗ/ЮВ и вдоль СВ/ЮЗ.
+        int along = (dx + dy) / 2;
+        int across = Math.abs(dx - dy) / 2;
+        return Math.max(along, across) + Math.min(along, across) / 2;
+    }
+
+    @Override
+    public int corruptionMaxDistance() {
+        return Math.max(1, (width + height) / 4);
+    }
+
     /** Расстояние между позициями одной чётности по разности их координат. */
     private int steps(int dx, int dy) {
         dx = Math.abs(dx);

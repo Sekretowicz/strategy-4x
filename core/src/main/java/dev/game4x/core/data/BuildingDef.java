@@ -56,8 +56,8 @@ public record BuildingDef(
     public static final String TAG_CAPITAL = "capital";
     /**
      * Второй дворец против коррупции (Forbidden Palace, Secret Police HQ; в .biq — флаг малого чуда «reduces
-     * corruption»). Пока коррупции в ядре нет, все постройки с этой меткой отключены
-     * ({@code BuildingRules.Construct.DISABLED}); включить вместе с механикой коррупции.
+     * corruption»). Такое чудо — второй центр отсчёта расстояния для коррупции ({@code CorruptionRules}); его
+     * действие в своём городе задают модификаторы {@code Stat.CORRUPTION_CAP}.
      */
     public static final String TAG_SECOND_PALACE = "second_palace";
     /**

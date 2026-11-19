@@ -10,10 +10,15 @@
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
-    <!-- core — чистая симуляция. НИКАКИХ зависимостей от LibGDX, AWT, ассетов. -->
+    <!-- core — чистая симуляция. НИКАКИХ зависимостей от LibGDX, AWT, ассетов. Кроме Jackson — только свой чистый
+         модуль corruption (математика коррупции без World). -->
     <artifactId>core</artifactId>
 
     <dependencies>
+        <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>corruption</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

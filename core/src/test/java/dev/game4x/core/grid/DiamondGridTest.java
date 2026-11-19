@@ -190,4 +190,30 @@ class DiamondGridTest {
     void rejectsOddWidth() {
         assertThatThrownBy(() -> new DiamondGrid(9, 5, false)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void corruptionDistanceCountsDiagonalAxesWithHalfOfTheShorterOne() {
+        var grid = new DiamondGrid(20, 20, false);
+        int origin = grid.indexOf(4, 4);
+        // Вдоль одной диагонали — по шагу на клетку.
+        assertThat(grid.corruptionDistance(origin, grid.indexOf(6, 6))).isEqualTo(2);
+        assertThat(grid.corruptionDistance(origin, grid.indexOf(6, 2))).isEqualTo(2);
+        // Строго вправо на 4 удвоенных — по два шага вдоль обеих осей: 2 + 2/2.
+        assertThat(grid.corruptionDistance(origin, grid.indexOf(8, 4))).isEqualTo(3);
+        assertThat(grid.corruptionDistance(origin, grid.indexOf(4, 8))).isEqualTo(3);
+        assertThat(grid.corruptionDistance(origin, origin)).isZero();
+        assertThat(grid.corruptionDistance(origin, grid.indexOf(8, 4)))
+                .isEqualTo(grid.corruptionDistance(grid.indexOf(8, 4), origin));
+        assertThat(grid.corruptionMaxDistance()).isEqualTo(10);
+    }
+
+    @Test
+    void corruptionDistanceWrapsAroundTheMap() {
+        var grid = new DiamondGrid(10, 10, true, true);
+        // По краям карты 0 и 8 соседи через шов: 2 удвоенных единицы, а не 8.
+        assertThat(grid.corruptionDistance(grid.indexOf(0, 4), grid.indexOf(8, 4)))
+                .isEqualTo(grid.corruptionDistance(grid.indexOf(0, 4), grid.indexOf(2, 4)));
+        assertThat(grid.corruptionDistance(grid.indexOf(0, 0), grid.indexOf(0, 8)))
+                .isEqualTo(grid.corruptionDistance(grid.indexOf(0, 0), grid.indexOf(0, 2)));
+    }
 }

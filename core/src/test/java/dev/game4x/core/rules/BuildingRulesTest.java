@@ -199,22 +199,26 @@ class BuildingRulesTest {
     }
 
     /**
-     * Второй дворец отключён, пока нет коррупции: ни Forbidden Palace, ни Secret Police HQ не строятся нигде — ни в
-     * столице, ни в другом городе большой державы. Иначе единственный город строил его без пользы десятки ходов.
+     * Второй дворец (правила C3C): не в столице и не там, где уже есть такой центр, и не раньше половины оптимального
+     * числа городов державы.
      */
     @Test
-    void secondPalaceIsDisabledUntilCorruption() {
-        World world = world(RULES.withOptimalCities(2));
+    void secondPalaceNeedsHalfOfOptimalCitiesAndNoPalaceInTheCity() {
+        World world = world(RULES.withOptimalCities(6));
         int capital = CityRules.found(world, 0, at(10, 10), "Capital");
         world.addBuilding(capital, PALACE);
         BuildingRules.makeCapital(world, capital);
         int second = CityRules.found(world, 0, at(20, 10), "Second");
-        CityRules.found(world, 0, at(30, 10), "Third");
 
-        for (int city : new int[] {capital, second}) {
-            assertThat(BuildingRules.canConstruct(world, city, FORBIDDEN)).isEqualTo(Construct.DISABLED);
-            assertThat(BuildingRules.canConstruct(world, city, SECRET_POLICE)).isEqualTo(Construct.DISABLED);
-        }
+        // Два города из шести — мало (нужно три).
+        assertThat(BuildingRules.canConstruct(world, second, FORBIDDEN)).isEqualTo(Construct.TOO_FEW_CITIES);
+        int third = CityRules.found(world, 0, at(30, 10), "Third");
+
+        assertThat(BuildingRules.canConstruct(world, second, FORBIDDEN)).isEqualTo(Construct.OK);
+        assertThat(BuildingRules.canConstruct(world, capital, FORBIDDEN)).isEqualTo(Construct.PALACE_HERE);
+        // Secret Police HQ — тоже второй центр: два центра в одном городе бесполезны.
+        world.addBuilding(third, FORBIDDEN);
+        assertThat(BuildingRules.canConstruct(world, third, SECRET_POLICE)).isNotEqualTo(Construct.OK);
     }
 
     @Test

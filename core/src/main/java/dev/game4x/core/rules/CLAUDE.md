@@ -11,6 +11,10 @@
 - `BombardRules` — обстрел и ракеты; руины разрушенных городов — `.claude/rules/core-rules-bombard.md`
 - `TradeRules` — торговая сеть по дорогам, воде и воздуху; колонии — `.claude/rules/core-rules-trade.md`
 - наместник (`CityGovernor`, `keepOrder`), ускорение (`hurry`), `GovernmentRules` — формы правления и анархия — `.claude/rules/core-rules-government.md`
+- `CorruptionRules` — коррупция и waste города: сбор входных чисел из мира для модуля `corruption` (расстояние до дворца,
+  города и военная сила державы `World.armyPower`, постройки с `Stat.CORRUPTION`/`CORRUPTION_CAP`, черта `CORRUPTION_OCN`);
+  потери вычитаются из сырых торговли и щитов в `CityRules` до процентов построек; нет форм правления — нет коррупции;
+  набор чисел — `GovernmentDef.corruption`; армия крадёт при любой форме правления; план — `docs/PLAN_CORRUPTION.md`
 - `TransportRules` — корабли с грузом, посадка, высадка — `.claude/rules/core-rules-transport.md`
 - `WorkRules` — работы (`Job`), поля улучшений клетки, железная дорога — `.claude/rules/core-rules-work.md`
 - `VictoryRules` — режимы победы, очки, выбывание — `.claude/rules/core-rules-victory.md`
@@ -66,8 +70,9 @@
 (`setScienceRate`, `setLuxuryRate`) идут шагами по `RATE_STEP` = 5 %, а лишнее сверх ста уступает другая доля.
 `core.rules.BuildingRules` — постройки (`BuildingDef`: обычные, малые и великие чудеса): что город
 может строить (`canConstruct` возвращает причину отказа; чудо держава строит в одном городе за раз — `WONDER_IN_PROGRESS`;
-второй дворец — метка `BuildingDef.TAG_SECOND_PALACE` (Forbidden Palace, Secret Police HQ) — временно не строится нигде
-(`DISABLED`, `TODO(коррупция)` в `canConstruct`): коррупции, ради которой он нужен, в ядре нет) и что построенное даёт — культура и
+второй дворец — метка `BuildingDef.TAG_SECOND_PALACE` (Forbidden Palace, Secret Police HQ): не в городе, где уже есть дворец или такой
+же центр (`PALACE_HERE`), и не раньше половины оптимального числа городов (`TOO_FEW_CITIES`); он — второй центр отсчёта расстояния
+для коррупции) и что построенное даёт — культура и
 содержание за ход, проценты к щитам, колбам, налогам (`Stat` + `Modifier`), прибавки клеткам воды,
 амбар, предел роста без акведука и больницы, стены, ветераны из казарм, дворец как признак
 столицы, «богатство» (`Stat.WEALTH`, `shieldsPerGold`: не достраивается, щиты уходят в казну). Действует ли

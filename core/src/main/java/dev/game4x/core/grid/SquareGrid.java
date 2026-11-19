@@ -84,6 +84,22 @@ public final class SquareGrid implements GridTopology {
     }
 
     @Override
+    public int corruptionDistance(int a, int b) {
+        int dx = Math.abs(a % width - b % width);
+        if (wrapX) {
+            dx = Math.min(dx, width - dx);
+        }
+        int dy = Math.abs(a / width - b / width);
+        return Math.max(dx, dy) + Math.min(dx, dy) / 2;
+    }
+
+    @Override
+    public int corruptionMaxDistance() {
+        // Ширина в клетках; в удвоенных координатах ромбовой карты она вдвое больше.
+        return Math.max(1, (2 * width + height) / 4);
+    }
+
+    @Override
     public int area(int center, int radius, int[] out) {
         int cx = center % width;
         int cy = center / width;

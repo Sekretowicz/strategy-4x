@@ -37,4 +37,12 @@ class SquareGridTest {
         var grid = new SquareGrid(20, 20, false);
         assertThat(grid.area(new TilePos(10, 10), 2)).hasSize(25);
     }
+
+    @Test
+    void corruptionDistanceIsMaxPlusHalfOfMin() {
+        var grid = new SquareGrid(10, 10, false);
+        assertThat(grid.corruptionDistance(grid.indexOf(1, 1), grid.indexOf(5, 3))).isEqualTo(5);
+        assertThat(grid.corruptionDistance(grid.indexOf(1, 1), grid.indexOf(1, 1))).isZero();
+        assertThat(grid.corruptionMaxDistance()).isEqualTo(7);
+    }
 }

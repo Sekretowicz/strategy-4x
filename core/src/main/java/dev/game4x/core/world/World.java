@@ -373,6 +373,8 @@ public final class World {
     private int[] unitPathAt = new int[16];
     /** Сколько юнитов у владельца (варвары — под своим номером): считается при каждом появлении и уходе юнита. */
     private final int[] playerUnits;
+    /** Военная сила державы: сумма цен в щитах её юнитов с атакой (для коррупции от армии); ведётся при каждой смене юнитов. */
+    private final long[] playerArmy;
     /** Сколько клеток суши на карте. */
     private final transient int landTiles;
     /** Свободные номера юнитов: стек. */
@@ -526,6 +528,7 @@ public final class World {
         }
         this.landTiles = dry;
         this.playerUnits = new int[owners];
+        this.playerArmy = new long[owners];
         this.playerGovernment = new byte[owners];
         this.playerAnarchy = new byte[owners];
         this.wars = Bits.create(owners * owners);
@@ -2277,6 +2280,7 @@ public final class World {
         unitType[unit] = (short) type;
         unitOwner[unit] = (byte) owner;
         playerUnits[owner]++;
+        playerArmy[owner] += armyCost(type);
         unitNation[unit] = (byte) owner;
         // Варвары — всегда низший уровень опыта.
         unitLevel[unit] = (byte) (owner == playerCount ? 0 : rules.startExperience());
@@ -2323,6 +2327,7 @@ public final class World {
             playerKingsLost[unitOwner[unit]]++;
         }
         playerUnits[unitOwner[unit]]--;
+        playerArmy[unitOwner[unit]] -= armyCost(unitType[unit]);
         unitPath[unit] = null;
         unitType[unit] = (short) NONE;
         if (freeUnitCount == freeUnits.length) {
@@ -2344,6 +2349,7 @@ public final class World {
         int tile = unitTile[unit];
         unitSight(unit, owner, tile, -1);
         playerKings[owner] -= (short) (Bits.get(unitTypeKing, unitType[unit]) ? 1 : 0);
+        playerArmy[owner] += armyCost(type) - armyCost(unitType[unit]);
         unitType[unit] = (short) type;
         playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
         int max = unitMaxHitPoints(unit);
@@ -2409,6 +2415,8 @@ public final class World {
         Bits.set(playerSeen, owner);
         playerUnits[unitOwner[unit]]--;
         playerUnits[owner]++;
+        playerArmy[unitOwner[unit]] -= armyCost(unitType[unit]);
+        playerArmy[owner] += armyCost(unitType[unit]);
         int previous = unitOwner[unit];
         unitOwner[unit] = (byte) owner;
         if (previous != owner) {
@@ -2436,6 +2444,29 @@ public final class World {
     /** Сколько юнитов у владельца; номер варваров — {@link #barbarianPlayer()}. */
     public int unitCountOf(int owner) {
         return playerUnits[owner];
+    }
+
+    /**
+     * Военная сила державы: сумма цен в щитах её юнитов с атакой, вместе с теми, что внутри городов и кораблей.
+     * Невоенные (рабочие, поселенцы) не в счёте. От неё растёт коррупция ({@code CorruptionRules}).
+     */
+    public long armyPower(int owner) {
+        return playerArmy[owner];
+    }
+
+    /** Считает военную силу всех держав заново по юнитам (для сохранений, в которых её ещё не было). */
+    void rebuildArmy() {
+        Arrays.fill(playerArmy, 0);
+        for (int unit = 0; unit < unitSlots; unit++) {
+            if (unitExists(unit)) {
+                playerArmy[unitOwner[unit]] += armyCost(unitType[unit]);
+            }
+        }
+    }
+
+    private long armyCost(int type) {
+        UnitDef def = unitTypes.get(type);
+        return def.attack() > 0 ? Math.max(0, def.cost()) : 0;
     }
 
     /** Сколько клеток суши на карте. */

@@ -187,6 +187,10 @@ public final class WorldSave {
                 }
             }
         }
+        if (byName.containsKey("playerArmy")) {
+            // Сохранение старше счёта военной силы: считаем её заново по юнитам.
+            world.rebuildArmy();
+        }
         return new Loaded(new ArrayList<>(byName.keySet()), unknown);
     }
 

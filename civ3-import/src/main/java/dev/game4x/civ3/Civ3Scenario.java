@@ -590,12 +590,15 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      */
     private static final int TRAIT_BUILDING_COST_PERCENT = -50;
     private static final int EXPANSIONIST_BORDER_PERCENT = -20;
+    private static final int COMMERCIAL_OCN_PERCENT = 25;
 
     private static List<Modifier> traitModifiers(Set<String> traits) {
         List<Modifier> modifiers = new ArrayList<>();
         if (traits.contains(CivDef.COMMERCIAL)) {
             modifiers.add(new Modifier(Stat.BUILDING_COST, TagQuery.any(BuildingDef.TAG_COMMERCIAL),
                     TRAIT_BUILDING_COST_PERCENT));
+            // Торговая цивилизация терпит на четверть больше городов до платы за размер (c = 0.25 в формуле Civ3).
+            modifiers.add(new Modifier(Stat.CORRUPTION_OCN, null, COMMERCIAL_OCN_PERCENT));
         }
         if (traits.contains(CivDef.INDUSTRIOUS)) {
             modifiers.add(new Modifier(Stat.BUILDING_COST, TagQuery.any(BuildingDef.TAG_INDUSTRIOUS),
@@ -1113,7 +1116,9 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
                     Math.max(0, record.int32(tail + 12)), record.int32(0) == 1, record.int32(4) == 1,
                     Math.max(0, Math.min(100, record.int32(tail + 4))), resistance, unitSupport(record, tail),
                     // Третье число записи — «требует содержания построек»: у анархии ноль.
-                    record.int32(8) != 0));
+                    record.int32(8) != 0,
+                    // Тип коррупции в записи не найден (поле не опознано): набор — по id формы, таблица в data/corruption.
+                    CORRUPTION.presetNameFor(ids[i])));
         }
         return result;
     }
@@ -1147,6 +1152,8 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
      * щитов, и город помнит его 20 ходов. Оба числа в оригинале зашиты в игру.
      */
     private static final int HURRY_SHIELDS = 20;
+    private static final dev.game4x.corruption.Table CORRUPTION = dev.game4x.corruption.Table.standard();
+
     private static final int RESENTMENT_TURNS = 20;
     /** За золото недостающий щит стоит два золотых (с пустым ящиком — четыре); тоже зашито в игру. */
     private static final int HURRY_GOLD = 2;

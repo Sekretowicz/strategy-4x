@@ -55,11 +55,10 @@ public final class BuildingRules {
         NEEDS_SPACE_PROGRAM,
         /** Часть корабля: таких у владельца уже столько, сколько нужно кораблю (с теми, что строятся). */
         PART_DONE,
-        /**
-         * Второй дворец ({@link BuildingDef#TAG_SECOND_PALACE}) временно не строится нигде: он нужен против
-         * коррупции, а её в ядре нет. Вернуть вместе с механикой коррупции.
-         */
-        DISABLED
+        /** Второй дворец ({@link BuildingDef#TAG_SECOND_PALACE}) не строят в городе, где уже есть дворец или такой же центр. */
+        PALACE_HERE,
+        /** Второго дворца ещё рано: городов меньше половины оптимального числа. */
+        TOO_FEW_CITIES
     }
 
     private BuildingRules() {
@@ -116,11 +115,15 @@ public final class BuildingRules {
             }
         }
         if (def.tags().contains(BuildingDef.TAG_SECOND_PALACE)) {
-            // TODO(коррупция): все чудеса с меткой второго дворца отключены, пока в ядре нет коррупции, — без неё они
-            // дают только культуру, а ИИ строил их в единственном городе десятки ходов и не расселялся. Когда займёмся
-            // коррупцией — включить по правилам C3C (docs/design/cities-buildings.md: не в городе с дворцом, не раньше
-            // половины оптимального числа городов).
-            return Construct.DISABLED;
+            // Правила C3C: не в городе, где уже есть дворец или другой центр, и не раньше половины оптимального числа
+            // городов (в Civ3 порог умножен на процент сложности; у нас его нет). Иначе единственный город строил его
+            // десятки ходов ради культуры и не расселялся (плейтест settle, seed 33).
+            if (world.isCapital(city) || hasTag(world, city, BuildingDef.TAG_SECOND_PALACE)) {
+                return Construct.PALACE_HERE;
+            }
+            if (world.cityCountOf(owner) * 2 < world.rules().optimalCities()) {
+                return Construct.TOO_FEW_CITIES;
+            }
         }
         int tech = world.buildingTech(building);
         if (tech != World.NONE && !world.knows(owner, tech)) {

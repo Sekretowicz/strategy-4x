@@ -1358,12 +1358,24 @@ public final class CityRules {
     /** Щиты города за ход вместе с процентами построек (фабрика); в беспорядках — ноль. */
     public static int cityShields(World world, int city) {
         return MoodRules.disorder(world, city) ? 0
-                : BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
+                : BuildingRules.boosted(world, city, Stat.SHIELDS, afterWaste(world, city));
+    }
+
+    /** Щиты с клеток города за вычетом waste: потери считаются от сырых щитов, до процентов построек. */
+    private static int afterWaste(World world, int city) {
+        int raw = cityYield(world, city, 1);
+        return raw - CorruptionRules.lostShields(world, city, raw);
+    }
+
+    /** Торговля с клеток города за вычетом коррупции — какой она была бы без беспорядков. */
+    private static int afterCorruption(World world, int city) {
+        int raw = cityYield(world, city, 2);
+        return raw - CorruptionRules.lostCommerce(world, city, raw);
     }
 
     /** Торговля города за ход; в беспорядках — ноль, а с ней нет ни науки, ни налогов. */
     public static int cityCommerce(World world, int city) {
-        return MoodRules.disorder(world, city) ? 0 : cityYield(world, city, 2);
+        return MoodRules.disorder(world, city) ? 0 : afterCorruption(world, city);
     }
 
     /** Колбы города за ход: доля его торговли, которую владелец отдаёт науке. */
@@ -1378,7 +1390,7 @@ public final class CityRules {
 
     /** Доля торговли на развлечения — от торговли, какой она была бы без беспорядков: по ней и судят о настроении. */
     private static int luxuryShare(World world, int city) {
-        return cityYield(world, city, 2) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
+        return afterCorruption(world, city) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
     }
 
     /**
