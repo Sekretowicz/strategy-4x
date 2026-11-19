@@ -767,6 +767,7 @@ public final class UnitRules {
         }
         DealRules.endTurn(world);
         AttitudeRules.endTurn(world);
+        AttitudeRules.trespass(world);
         WorkRules.endTurn(world);
         int[] shipMoves = new int[world.playerCount() + 1];
         for (int player = 0; player < world.playerCount(); player++) {

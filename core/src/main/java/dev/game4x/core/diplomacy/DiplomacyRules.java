@@ -403,7 +403,10 @@ public final class DiplomacyRules {
         return declareWar(world, player, target) == War.OK;
     }
 
-    /** Есть ли у двоих право прохода ({@link DealRules.Kind#ROP}). Запрета входить в чужие границы пока нет. */
+    /**
+     * Есть ли у двоих право прохода ({@link DealRules.Kind#ROP}). Входить в чужие границы можно и без него, но
+     * хозяин обижается ({@link AttitudeRules#trespass}).
+     */
     public static boolean rightOfPassage(World world, int player, int other) {
         return player != other && player < world.playerCount() && other < world.playerCount()
                 && DealRules.find(world, player, other, DealRules.Kind.ROP, DealRules.NO_ARG) != World.NONE;

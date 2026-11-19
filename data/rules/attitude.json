@@ -3,6 +3,7 @@
   "brokenDeal":   { "points": 4, "turns": 20, "max": 12 },
   "caughtSpying": { "points": 4, "turns": 20, "max": 12 },
   "razedCity":    { "points": 6, "turns": 0,  "max": 24 },
+  "trespass":     { "points": 1, "turns": 10, "max": 8 },
   "levels": { "gracious": 11, "polite": 1, "annoyed": -1, "furious": -11 },
   "peaceReliefPercent": 75,
   "goodwill": {

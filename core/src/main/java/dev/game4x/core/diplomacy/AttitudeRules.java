@@ -55,6 +55,36 @@ public final class AttitudeRules {
         world.setGrievance(kind.ordinal(), holder, offender, Math.min(grudge.max() * SCALE, now + grudge.points() * SCALE));
     }
 
+    /**
+     * Вторжение без спроса: боевой юнит стоит в границах того, с кем мир и нет права прохода
+     * ({@link DiplomacyRules#rightOfPassage}), — хозяин границ обижается ({@link Grievance#TRESPASS}). Один раз
+     * за пару за ход, сколько бы юнитов ни стояло; на войне, при мире, зафиксированном сценарием, и у варваров
+     * не бывает. Рабочие, поселенцы и прочие безоружные не в счёт. Зовётся в конце хода, после {@link #endTurn}:
+     * обида за ход, проведённый в чужих землях, остаётся полной.
+     */
+    public static void trespass(World world) {
+        int players = world.playerCount();
+        if (world.rules().diplomacy().attitude().trespass().points() == 0) {
+            return;
+        }
+        boolean[] done = new boolean[players * players];
+        for (int unit = 0; unit < world.unitSlots(); unit++) {
+            if (!world.unitExists(unit) || world.unitDef(unit).attack() <= 0) {
+                continue;
+            }
+            int owner = world.unitOwner(unit);
+            int host = world.tileOwner(world.unitTile(unit));
+            if (owner >= players || host < 0 || host >= players || host == owner || done[host * players + owner]) {
+                continue;
+            }
+            if (!world.atWar(host, owner) && !DiplomacyRules.lockedPeace(world, host, owner)
+                    && !DiplomacyRules.rightOfPassage(world, owner, host)) {
+                done[host * players + owner] = true;
+                offend(world, host, owner, Grievance.TRESPASS);
+            }
+        }
+    }
+
     /** Обида {@code holder} на {@code offender} вида {@code kind} в сотых очка. */
     public static int grievance(World world, int holder, int offender, Grievance kind) {
         if (holder == offender || holder < 0 || offender < 0 || holder >= world.playerCount()

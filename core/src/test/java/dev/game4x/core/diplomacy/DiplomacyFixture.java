@@ -78,11 +78,12 @@ public final class DiplomacyFixture {
 
     /**
      * Обиды: война — 8 очков на 20 ходов (до 16), срыв сделки и пойманный шпион — по 4 на 20 ходов (до 12), разрушенный
-     * город — 6 навсегда (до 24); ярлыки — как в оригинале; мир без условий снимает 75 % обиды за войну.
+     * город — 6 навсегда (до 24), вторжение без права прохода — 1 на 10 ходов (до 8); ярлыки — как в оригинале; мир без условий снимает 75 % обиды за войну.
      */
     public static final AttitudeParams ATTITUDE = new AttitudeParams(new AttitudeParams.Grudge(8, 20, 16),
             new AttitudeParams.Grudge(4, 20, 12), new AttitudeParams.Grudge(4, 20, 12),
-            new AttitudeParams.Grudge(6, 0, 24), new AttitudeParams.Levels(11, 1, -1, -11), 75);
+            new AttitudeParams.Grudge(6, 0, 24), new AttitudeParams.Levels(11, 1, -1, -11), 75,
+            AttitudeParams.Goodwill.NONE, new AttitudeParams.Grudge(1, 10, 8));
 
     /** Срок сделки 20 ходов, посольство за 30 золотых; цены ИИ — как у импортёра. */
     public static final DiplomacyParams DIPLOMACY = new DiplomacyParams(20, 30, 100, 20, 30, 150, 200, 100, 150, 50, 50,

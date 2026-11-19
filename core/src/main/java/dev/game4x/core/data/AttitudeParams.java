@@ -22,18 +22,26 @@ import java.nio.file.Path;
  * @param brokenDeal   обида на сорвавшего сделку до её срока
  * @param caughtSpying обида на пойманного на шпионаже
  * @param razedCity    обида на разрушившего город: в стандартных числах вечная
+ * @param trespass     обида на того, чей боевой юнит стоит в границах без права прохода при мире; начисляется за каждый
+ *                     конец хода, который юнит там провёл ({@code AttitudeRules.trespass})
  * @param levels       границы ярлыков шкалы
  * @param peaceReliefPercent какую долю обиды за войну на принявшего мир снимает мир с предложившего, когда принявший
  *                     ничего за мир не просит; чем больше просит, тем меньше доля ({@code AttitudeRules.peaceSigned})
  * @param goodwill     расположение: что улучшает отношение (сделки, подарки, ресурсы по сделке)
  */
 public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
-                             int peaceReliefPercent, Goodwill goodwill) {
+                             int peaceReliefPercent, Goodwill goodwill, Grudge trespass) {
+
+    /** Без обиды за вторжение в границы. */
+    public AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
+                          int peaceReliefPercent, Goodwill goodwill) {
+        this(war, brokenDeal, caughtSpying, razedCity, levels, peaceReliefPercent, goodwill, Grudge.NONE);
+    }
 
     /** Без расположения: отношение складывается только из обид. */
     public AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying, Grudge razedCity, Levels levels,
                           int peaceReliefPercent) {
-        this(war, brokenDeal, caughtSpying, razedCity, levels, peaceReliefPercent, Goodwill.NONE);
+        this(war, brokenDeal, caughtSpying, razedCity, levels, peaceReliefPercent, Goodwill.NONE, Grudge.NONE);
     }
 
     /** Виды хранимого расположения; номер — место в хранилище {@code World}. */
@@ -96,7 +104,9 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
         WAR,
         BROKEN_DEAL,
         CAUGHT_SPYING,
-        RAZED_CITY;
+        RAZED_CITY,
+        /** Боевой юнит в чужих границах без права прохода. */
+        TRESPASS;
 
         public static final int COUNT = values().length;
     }
@@ -154,6 +164,7 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
         // Обиды за разрушенный город в старых файлах чисел нет: её нет и в игре.
         razedCity = razedCity == null ? Grudge.NONE : razedCity;
         goodwill = goodwill == null ? Goodwill.NONE : goodwill;
+        trespass = trespass == null ? Grudge.NONE : trespass;
         if (war == null || brokenDeal == null || caughtSpying == null || levels == null) {
             throw new IllegalArgumentException("Every grievance and the levels need numbers");
         }
@@ -168,6 +179,7 @@ public record AttitudeParams(Grudge war, Grudge brokenDeal, Grudge caughtSpying,
             case BROKEN_DEAL -> brokenDeal;
             case CAUGHT_SPYING -> caughtSpying;
             case RAZED_CITY -> razedCity;
+            case TRESPASS -> trespass;
         };
     }
 
