@@ -19,7 +19,7 @@ public final class ProcEmoji {
             "1f575", "1f451", "1f9ed", "26fa", "26cf", "1f33e", "1f404", "1f41f", "1f40b", "1f529", "1faa8", "1f6e2",
             "1fa99", "1f4b0", "1f48e", "1f347", "1f336", "1f98a", "1f3a8", "1f9f5", "1f36c", "1f342", "1f9c2", "2622",
             "1f98c", "1f411", "1f416", "1f34e", "1f33d", "1f34c", "1f528", "1f52c", "1f3e0", "2b50", "1f332", "1f9f1",
-            "1f3db", "1f4a5", "1f3f0", "1f6a9", "2753", "1f525", "1f480", "1f4a7"
+            "1f3db", "1f4a5", "1f3f0", "1f6a9", "2753", "1f525", "1f480", "1f4a7", "coal", "1f96b", "1f6de", "1f6ac", "1fa94"
     };
 
     private ProcEmoji() {
@@ -127,10 +127,28 @@ public final class ProcEmoji {
         if (has(s, "oasis")) {
             return "1f4a7";
         }
-        if (has(s, "iron", "alumin")) {
+        if (has(s, "saltpeter", "nitrate")) {
+            return "1f4a5";
+        }
+        if (has(s, "alumin")) {
+            return "1f96b";
+        }
+        if (has(s, "rubber")) {
+            return "1f6de";
+        }
+        if (has(s, "tobacco")) {
+            return "1f6ac";
+        }
+        if (has(s, "incense")) {
+            return "1fa94";
+        }
+        if (has(s, "coal")) {
+            return "coal";
+        }
+        if (has(s, "iron")) {
             return "1f529";
         }
-        if (has(s, "coal", "stone", "marble", "copper")) {
+        if (has(s, "stone", "marble", "copper")) {
             return "1faa8";
         }
         if (has(s, "oil", "petrol")) {
@@ -163,7 +181,7 @@ public final class ProcEmoji {
         if (has(s, "sugar")) {
             return "1f36c";
         }
-        if (has(s, "tobacco", "incense", "tea", "coffee")) {
+        if (has(s, "tea", "coffee")) {
             return "1f342";
         }
         if (has(s, "salt")) {
@@ -187,11 +205,8 @@ public final class ProcEmoji {
         if (has(s, "banana")) {
             return "1f34c";
         }
-        if (has(s, "wood", "lumber", "rubber", "timber")) {
+        if (has(s, "wood", "lumber", "timber")) {
             return "1f332";
-        }
-        if (has(s, "saltpeter", "nitrate")) {
-            return "1f4a5";
         }
         return "2b50";
     }

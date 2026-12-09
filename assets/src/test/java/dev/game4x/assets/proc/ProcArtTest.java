@@ -79,6 +79,12 @@ class ProcArtTest {
         assertThat(ProcEmoji.forUnit("something_unknown")).isEqualTo("2694");
         assertThat(ProcEmoji.forResource("whales", "Whales")).isEqualTo("1f40b");
         assertThat(ProcEmoji.forResource("wines", "Wines")).isEqualTo("1f347");
+        assertThat(ProcEmoji.forResource("saltpeter", "Saltpeter")).isEqualTo("1f4a5");
+        assertThat(ProcEmoji.forResource("aluminum", "Aluminum")).isEqualTo("1f96b");
+        assertThat(ProcEmoji.forResource("rubber", "Rubber")).isEqualTo("1f6de");
+        assertThat(ProcEmoji.forResource("tobacco", "Tobacco")).isEqualTo("1f6ac");
+        assertThat(ProcEmoji.forResource("incense", "Incense")).isEqualTo("1fa94");
+        assertThat(ProcEmoji.forResource("coal", "Coal")).isEqualTo("coal");
         assertThat(ProcEmoji.forResource("zzz", "Zzz")).isEqualTo("2b50");
         for (String id : new String[] {"settler", "worker", "archer", "horseman", "galley", "fighter", "icbm", "army"}) {
             assertThat(ProcEmoji.CODES).contains(ProcEmoji.forUnit(id));
