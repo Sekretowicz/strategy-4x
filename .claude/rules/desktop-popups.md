@@ -1,7 +1,7 @@
 ---
 paths:
-  - "desktop/src/main/java/dev/game4x/desktop/Popup.java"
-  - "desktop/src/main/java/dev/game4x/desktop/PopupWindow.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Popup.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/PopupWindow.java"
 ---
 
 # desktop: всплывающие окна

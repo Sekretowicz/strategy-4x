@@ -52,8 +52,14 @@ desktop ──► core ◄── civ3-import ◄── playtest
    └─────────────────────────────────────┘
 ```
 - `core` — чистая симуляция, единственный долгоживущий модуль; зависит только от Jackson.
+- `render-proc` — собственная графика без Civ3 (LibGDX): рисует по `MapSnapshot` и портам, о Civ3 и `desktop` не знает
+  (`ArchitectureTest` в `core` держит границы: ядро не знает клиентов, `render-proc` — Civ3 и живого мира);
+  подробности — `render-proc/CLAUDE.md`.
+- `render-common` — общее двух рендеров: проекция, `FallbackPainter`, шрифты (`render-common/CLAUDE.md`).
+- `render-civ3` — рендер на ассетах Civ3 (листы, экраны, окна, звук); о `render-proc` и `desktop` не знает
+  (`render-civ3/CLAUDE.md`).
 - `assets` — абстракция графики и загрузчик Civ3; AWT только здесь, наружу — `RgbaImage`.
-- `desktop` — рендер LibGDX; `IsoProjection` — единственное место изометрии, логика в координатах сетки.
+- `desktop` — оболочка: ввод, `PrototypeGame`, выбор рендера; `IsoProjection` (в `render-common`) — единственное место изометрии, логика в координатах сетки.
 - `civ3-import` — `.biq` → определения и состояние `core` (каталог `civ3/` закрыт в `.gitignore`).
 - `playtest` — партии ИИ без окна на `biq/conquests.biq`: метрики, критерии, JSON; запись партии человека из
   `desktop` (`s4x.spec`) в тот же отчёт и сравнение с ИИ.

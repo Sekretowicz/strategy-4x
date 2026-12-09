@@ -27,6 +27,18 @@
         </dependency>
         <dependency>
             <groupId>dev.game4x</groupId>
+            <artifactId>render-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>render-proc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>render-civ3</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
             <artifactId>civ3-import</artifactId>
         </dependency>
         <!-- Партия по спеке плейтеста и её запись (s4x.spec): тот же мир и тот же отчёт, что у партии ИИ. -->

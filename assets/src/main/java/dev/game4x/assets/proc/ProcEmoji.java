@@ -19,7 +19,11 @@ public final class ProcEmoji {
             "1f575", "1f451", "1f9ed", "26fa", "26cf", "1f33e", "1f404", "1f41f", "1f40b", "1f529", "1faa8", "1f6e2",
             "1fa99", "1f4b0", "1f48e", "1f347", "1f336", "1f98a", "1f3a8", "1f9f5", "1f36c", "1f342", "1f9c2", "2622",
             "1f98c", "1f411", "1f416", "1f34e", "1f33d", "1f34c", "1f528", "1f52c", "1f3e0", "2b50", "1f332", "1f9f1",
+<<<<<<< HEAD
             "1f3db", "1f4a5", "1f3f0", "1f6a9", "2753", "1f525", "1f480", "1f4a7", "coal", "1f96b", "1f6de", "1f6ac", "1fa94"
+=======
+            "1f3db", "1f4a5", "1f3f0", "1f6a9", "2753", "1f525", "1f480", "1f4a7", "270b", "23f3"
+>>>>>>> origin/claude/vigilant-knuth-kb9lao
     };
 
     private ProcEmoji() {

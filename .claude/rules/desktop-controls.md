@@ -2,13 +2,13 @@
 paths:
   - "desktop/src/main/java/dev/game4x/desktop/PrototypeGame.java"
   - "desktop/src/main/java/dev/game4x/desktop/Hud.java"
-  - "desktop/src/main/java/dev/game4x/desktop/Civ3Hud.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3Hud.java"
   - "desktop/src/main/java/dev/game4x/desktop/ContextMenu.java"
-  - "desktop/src/main/java/dev/game4x/desktop/PathOverlay.java"
-  - "desktop/src/main/java/dev/game4x/desktop/StrikeOverlay.java"
-  - "desktop/src/main/java/dev/game4x/desktop/UnitAnimator.java"
-  - "desktop/src/main/java/dev/game4x/desktop/Civ3UnitRenderer.java"
-  - "desktop/src/main/java/dev/game4x/desktop/Civ3UnitSprites.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/PathOverlay.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/StrikeOverlay.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/UnitAnimator.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3UnitRenderer.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3UnitSprites.java"
 ---
 
 # desktop: управление, команды, низ экрана

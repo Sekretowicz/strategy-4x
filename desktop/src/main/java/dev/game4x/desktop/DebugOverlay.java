@@ -1,5 +1,8 @@
 package dev.game4x.desktop;
 
+import dev.game4x.civ3render.Civ3UnitRenderer;
+import dev.game4x.rendercommon.IsoProjection;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;

@@ -1,5 +1,42 @@
 package dev.game4x.desktop;
 
+import dev.game4x.civ3render.Civ3Hud;
+import dev.game4x.civ3render.Popup;
+import dev.game4x.civ3render.CitizenHeads;
+import dev.game4x.civ3render.Civ3UnitSprites;
+import dev.game4x.civ3render.Civ3OverlayRenderer;
+import dev.game4x.civ3render.PathOverlay;
+import dev.game4x.civ3render.Civ3RiverRenderer;
+import dev.game4x.civ3render.Civ3ResourceRenderer;
+import dev.game4x.civ3render.DiplomacyScreen;
+import dev.game4x.civ3render.CityView;
+import dev.game4x.civ3render.Civ3ImprovementRenderer;
+import dev.game4x.civ3render.StrikeOverlay;
+import dev.game4x.civ3render.Civ3FogRenderer;
+import dev.game4x.civ3render.SoundPlayer;
+import dev.game4x.civ3render.CityLabels;
+import dev.game4x.civ3render.BuildingIcons;
+import dev.game4x.civ3render.AdvisorScreen;
+import dev.game4x.civ3render.ForeignAdvisor;
+import dev.game4x.civ3render.Civ3CityRenderer;
+import dev.game4x.civ3render.LeaderArt;
+import dev.game4x.civ3render.PopupWindow;
+import dev.game4x.civ3render.Civ3UnitRenderer;
+import dev.game4x.civ3render.EspionageScreen;
+import dev.game4x.civ3render.CityScreen;
+import dev.game4x.civ3render.TileInfoWindow;
+import dev.game4x.civ3render.UnitAnimator;
+import dev.game4x.civ3render.Civ3TerrainRenderer;
+import dev.game4x.rendercommon.IsoProjection;
+
+import dev.game4x.renderproc.ProcAdvisorScreen;
+import dev.game4x.renderproc.ProcTileInfo;
+import dev.game4x.renderproc.ProcCityScreen;
+import dev.game4x.renderproc.ProcCommandBar;
+import dev.game4x.renderproc.ProcDiplomacyScreen;
+import dev.game4x.renderproc.ProcMinimap;
+import dev.game4x.renderproc.ProcSprites;
+import dev.game4x.renderproc.ProcTerrainRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.ApplicationAdapter;
@@ -154,6 +191,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcTerrainRenderer procTerrain;
     private ProcCommandBar commandBar;
     private ProcMinimap procMinimap;
+    private ProcCityScreen procCity;
+    private ProcAdvisorScreen procAdvisors;
+    private ProcTileInfo procTileInfo;
+    private ProcDiplomacyScreen procDiplomacy;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
     private GeneratedMap generatedMaps;
@@ -351,8 +392,15 @@ public final class PrototypeGame extends ApplicationAdapter {
     public void create() {
         civ3 = findCiv3();
         proc = civ3.isEmpty() ? ProcSprites.create() : null;
-        commandBar = proc == null ? null : new ProcCommandBar(proc);
+        commandBar = proc == null ? null : new ProcCommandBar(proc, procCommands(), Civ3Hud.NO_COMMAND);
         procMinimap = proc == null ? null : new ProcMinimap();
+        procCity = proc == null ? null : new ProcCityScreen(proc);
+        procAdvisors = proc == null ? null : new ProcAdvisorScreen(proc);
+        procTileInfo = proc == null ? null : new ProcTileInfo();
+        if (procCity != null) {
+            procCity.setOffset(this::procTileOffset);
+        }
+        procDiplomacy = proc == null ? null : new ProcDiplomacyScreen(this::refresh);
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
         // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
@@ -423,6 +471,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
+            if (procAdvisors != null) {
+                procAdvisors.setTechPositions(loaded.techPositions());
+            }
             advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
@@ -732,6 +783,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             openAdvisor(java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
                     .indexOf(advisor));
             advisors.shiftEra(Integer.getInteger("s4x.era", 0));
+            if (procAdvisors != null && Integer.getInteger("s4x.era") != null) {
+                procAdvisors.showEra(Integer.getInteger("s4x.era"));
+            }
             // s4x.army=city|unit — как военный советник разбивает армии; s4x.rival=N — с каким игроком
             // сравнивает, s4x.rival=menu — раскрыть список игроков.
             advisors.setArmyView("unit".equals(System.getProperty("s4x.army")));
@@ -891,6 +945,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                     diplomacy.scroll((int) Math.signum(amountY), Gdx.input.getX());
                     return true;
                 }
+                if (procDiplomacy != null && procDiplomacy.isOpen()) {
+                    procDiplomacy.scroll((int) Math.signum(amountY), Gdx.input.getX(), Gdx.graphics.getWidth());
+                    return true;
+                }
                 if (espionage.isOpen()) {
                     espionage.scroll((int) Math.signum(amountY), Gdx.input.getX());
                     return true;
@@ -898,6 +956,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (advisors.kind() != AdvisorScreen.NONE) {
                     // У советника колесо листает список городов.
                     advisors.scroll((int) Math.signum(amountY), map, activePlayer, Gdx.input.getX());
+                    return true;
+                }
+                if (procAdvisors != null && procAdvisors.isOpen()) {
+                    procAdvisors.scroll((int) Math.signum(amountY));
+                    return true;
+                }
+                if (procCityOpen()) {
+                    procCity.scroll((int) Math.signum(amountY), map, openCity);
                     return true;
                 }
                 if (cityScreenOpen()) {
@@ -1310,6 +1376,26 @@ public final class PrototypeGame extends ApplicationAdapter {
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
     }
 
+    /**
+     * Места рамок технологий для собственного экрана советника: из установки Civ3 (если есть), иначе из
+     * {@code biq/conquests.biq} — те же правила, что у партии по спеке.
+     */
+    private java.util.Map<String, int[]> procTechPositions() {
+        if (!generatedMaps.techPositions().isEmpty()) {
+            return generatedMaps.techPositions();
+        }
+        Path rules = Path.of("biq", "conquests.biq");
+        if (!java.nio.file.Files.isRegularFile(rules)) {
+            rules = Path.of("..", "biq", "conquests.biq");
+        }
+        try {
+            return java.nio.file.Files.isRegularFile(rules)
+                    ? Civ3Scenario.techPositions(dev.game4x.civ3.BiqFile.read(rules)) : java.util.Map.of();
+        } catch (RuntimeException e) {
+            return java.util.Map.of();
+        }
+    }
+
     private Optional<Path> scenarioFile(String name) {
         Path direct = Path.of(name);
         if (Files.isRegularFile(direct)) {
@@ -1336,6 +1422,9 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void showRecorded() {
         advisors.setTechPositions(generatedMaps.techPositions());
+        if (procAdvisors != null) {
+            procAdvisors.setTechPositions(procTechPositions());
+        }
         buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
         advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                 generatedMaps.techBuildings());
@@ -1493,6 +1582,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (tileInfo.isOpen()) {
             tileInfo.close();
         }
+        if (procTileInfo != null) {
+            procTileInfo.close();
+        }
         if (contextMenu.isOpen()) {
             contextMenu.close();
         }
@@ -1585,6 +1677,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             advisors.setTechPositions(generatedMaps.techPositions());
+        if (procAdvisors != null) {
+            procAdvisors.setTechPositions(procTechPositions());
+        }
             buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
             advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                     generatedMaps.techBuildings());
@@ -1768,6 +1863,13 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
+        if (!advisors.available() && procAdvisors != null && world.playerCount() > 0 && advisor >= 0) {
+            sounds.ui(SoundPlayer.CLICK);
+            openCity = World.NONE;
+            hud.closeMenu();
+            procAdvisors.open(advisor);
+            return;
+        }
         if (!advisors.available() || world.playerCount() == 0) {
             panel.showError("Advisor screens need the Civilization III art and at least one player");
             return;
@@ -1879,6 +1981,17 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Начинает переговоры активного игрока с другим: экран поверх карты, советник закрывается. */
     private void openDiplomacy(int other) {
+        if (!diplomacy.available() && procDiplomacy != null && other != activePlayer && other >= 0
+                && other < world.playerCount()) {
+            sounds.ui(SoundPlayer.CLICK);
+            if (procAdvisors != null) {
+                procAdvisors.close();
+            }
+            openCity = World.NONE;
+            hud.closeMenu();
+            procDiplomacy.open(new ProcDiplomacyPort(world, activePlayer, other), activePlayer, other);
+            return;
+        }
         if (!diplomacy.available() || other == activePlayer || other < 0 || other >= world.playerCount()) {
             return;
         }
@@ -1947,6 +2060,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Кнопка E: экран шпионажа активного игрока; {@code target} — какую державу выбрать сразу. */
     private void openEspionage(int target) {
+        if (!espionage.available() && procDiplomacy != null && world.playerCount() > 0) {
+            procEspionage(target);
+            return;
+        }
         if (!espionage.available() || world.playerCount() == 0) {
             return;
         }
@@ -1955,6 +2072,119 @@ public final class PrototypeGame extends ApplicationAdapter {
         openCity = World.NONE;
         hud.closeMenu();
         espionage.open(world, activePlayer, target);
+    }
+
+    /**
+     * Шпионаж без листов Civ3: цепочка окон «держава → миссия → город → режим риска», затем та же
+     * {@code EspionageRules.perform}, что у {@code EspionageScreen}, и тот же {@code missionDone}.
+     */
+    private void procEspionage(int chosenTarget) {
+        if (!EspionageRules.canConduct(world, activePlayer)) {
+            popups.show(Popup.text("We have no diplomats or spies able to work abroad. Learn the technology for "
+                    + "embassies or build an intelligence center.").title("Espionage"));
+            return;
+        }
+        int[] known = knownCivilizations();
+        if (known.length == 0) {
+            popups.show(Popup.text("We don't know of any other civilizations.").title("Espionage"));
+            return;
+        }
+        if (chosenTarget != World.NONE) {
+            procMission(chosenTarget);
+            return;
+        }
+        String[] labels = new String[known.length];
+        for (int i = 0; i < known.length; i++) {
+            labels[i] = map.playerName(known[i]);
+        }
+        popups.show(Popup.titled("Espionage: choose the civilization").width(400).items(labels).cancellable(),
+                (closed, ok) -> {
+                    if (ok && closed.item() >= 0 && closed.item() < known.length) {
+                        procMission(known[closed.item()]);
+                    }
+                });
+    }
+
+    private void procMission(int target) {
+        boolean spy = !EspionageRules.diplomaticAdvance(world, activePlayer)
+                && EspionageRules.intelligenceCenter(world, activePlayer);
+        var missions = world.rules().diplomacy().missions();
+        java.util.List<Integer> open = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < missions.size(); i++) {
+            EspionageRules.Mission verdict = EspionageRules.canPerform(world, activePlayer, target, i, spy,
+                    World.NONE);
+            if (verdict == EspionageRules.Mission.OK || verdict == EspionageRules.Mission.NO_GOLD) {
+                open.add(i);
+                int price = EspionageRules.cost(world, activePlayer, target, i, World.NONE,
+                        EspionageRules.IMMEDIATELY);
+                labels.add(missions.get(i).name() + (price < 0 ? "" : " (" + price + " gold)"));
+            }
+        }
+        if (open.isEmpty()) {
+            popups.show(Popup.text("No mission against " + map.playerName(target) + " is possible now.")
+                    .title("Espionage"));
+            return;
+        }
+        popups.show(Popup.titled("Mission against " + map.playerName(target)).width(460)
+                .items(labels.toArray(new String[0])).cancellable(), (closed, ok) -> {
+            if (!ok || closed.item() < 0 || closed.item() >= open.size()) {
+                return;
+            }
+            int mission = open.get(closed.item());
+            if (!EspionageRules.needsCity(missions.get(mission))) {
+                procRisk(target, mission, World.NONE, spy);
+                return;
+            }
+            java.util.List<Integer> cities = new java.util.ArrayList<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (int city = 0; city < world.cityCount(); city++) {
+                if (world.cityOwner(city) == target) {
+                    cities.add(city);
+                    names.add(world.cityName(city));
+                }
+            }
+            if (cities.isEmpty()) {
+                return;
+            }
+            popups.show(Popup.titled("Which city?").width(400).items(names.toArray(new String[0])).cancellable(),
+                    (second, okCity) -> {
+                        if (okCity && second.item() >= 0 && second.item() < cities.size()) {
+                            procRisk(target, mission, cities.get(second.item()), spy);
+                        }
+                    });
+        });
+    }
+
+    private void procRisk(int target, int mission, int city, boolean spy) {
+        if (!EspionageRules.risky(world.rules().diplomacy().missions().get(mission))) {
+            procPerform(target, mission, city, spy, EspionageRules.IMMEDIATELY);
+            return;
+        }
+        String[] labels = new String[3];
+        String[] names = {"Immediately", "Carefully", "Safely"};
+        for (int level = 0; level < 3; level++) {
+            labels[level] = names[level] + " (" + EspionageRules.cost(world, activePlayer, target, mission, city,
+                    level) + " gold)";
+        }
+        popups.show(Popup.titled("How much risk?").width(400).items(labels).cancellable(), (closed, ok) -> {
+            if (ok && closed.item() >= 0 && closed.item() < 3) {
+                procPerform(target, mission, city, spy, closed.item());
+            }
+        });
+    }
+
+    private void procPerform(int target, int mission, int city, boolean spy, int risk) {
+        EspionageRules.Mission verdict = EspionageRules.canPerform(world, activePlayer, target, mission, spy, city,
+                risk);
+        if (verdict != EspionageRules.Mission.OK) {
+            popups.show(Popup.text(verdict == EspionageRules.Mission.NO_GOLD ? "We do not have enough gold."
+                    : verdict == EspionageRules.Mission.NOT_IMPLEMENTED ? "This mission is not in the game yet."
+                    : "This mission cannot be carried out now.").title("Espionage"));
+            return;
+        }
+        int result = EspionageRules.perform(world, activePlayer, target, mission, spy, city, risk, combatRandom);
+        missionDone(target, mission, city, result);
     }
 
     /** Ввод на экране шпионажа: щелчки — по самому экрану, Esc закрывает. */
@@ -2125,6 +2355,178 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Левый край кнопок меню: вверху слева, а при открытой панели генератора — сразу за ней. */
     private int menuLeft() {
         return panelVisible ? 412 : 21;
+    }
+
+    /** Где клетка относительно города на экране экрана города: проекция карты, с заворотом по краям. */
+    private float[] procTileOffset(int city, int tile) {
+        int from = world.cityTile(city);
+        float dx = iso.worldX(grid.x(tile), grid.y(tile)) - iso.worldX(grid.x(from), grid.y(from));
+        float dy = iso.worldY(grid.x(tile), grid.y(tile)) - iso.worldY(grid.x(from), grid.y(from));
+        if (grid.wrapsX()) {
+            dx -= Math.round(dx / mapWidthPixels()) * mapWidthPixels();
+        }
+        if (grid.wrapsY()) {
+            dy -= Math.round(dy / mapHeightPixels()) * mapHeightPixels();
+        }
+        return new float[] {dx, dy};
+    }
+
+    /** Ввод при собственном экране советника: F1–F6 и закладки меняют советника, Esc и крестик закрывают. */
+    private void handleProcAdvisorInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            procAdvisors.close();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            endTurn();
+            return;
+        }
+        boolean click = leftJustDown;
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) {
+            procAdvisors.scroll(-1);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) {
+            procAdvisors.scroll(1);
+        }
+        if (!click) {
+            return;
+        }
+        int hit = procAdvisors.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                Gdx.graphics.getHeight(), map, activePlayer);
+        if (hit == ProcAdvisorScreen.ACTION_CLOSE) {
+            sounds.ui(SoundPlayer.CANCEL);
+            procAdvisors.close();
+        } else if (hit == ProcAdvisorScreen.RATE_SCIENCE || hit == ProcAdvisorScreen.RATE_LUXURY) {
+            boolean science = hit == ProcAdvisorScreen.RATE_SCIENCE;
+            int before = science ? map.playerScienceRate(activePlayer) : map.playerLuxuryRate(activePlayer);
+            if (science) {
+                ResearchRules.setScienceRate(world, activePlayer, before + 10);
+            } else {
+                ResearchRules.setLuxuryRate(world, activePlayer, before + 10);
+            }
+            refresh();
+            int after = science ? map.playerScienceRate(activePlayer) : map.playerLuxuryRate(activePlayer);
+            if (after == before) {
+                if (science) {
+                    ResearchRules.setScienceRate(world, activePlayer, 0);
+                } else {
+                    ResearchRules.setLuxuryRate(world, activePlayer, 0);
+                }
+                refresh();
+            }
+        } else if (hit == ProcAdvisorScreen.REVOLUTION) {
+            startRevolution();
+        } else if (hit >= ProcAdvisorScreen.ERA_TAB) {
+            procAdvisors.showEra(hit - ProcAdvisorScreen.ERA_TAB);
+        } else if (hit >= ProcAdvisorScreen.TALK) {
+            procAdvisors.close();
+            openDiplomacy(hit - ProcAdvisorScreen.TALK);
+        } else if (hit >= ProcAdvisorScreen.TECH) {
+            if (ResearchRules.setResearch(world, activePlayer, hit - ProcAdvisorScreen.TECH)) {
+                refresh();
+            }
+        } else if (hit >= ProcAdvisorScreen.CITY) {
+            procAdvisors.close();
+            selectedUnit = World.NONE;
+            openCity = hit - ProcAdvisorScreen.CITY;
+            lookAt(grid.posAt(world.cityTile(openCity)));
+        } else if (hit >= ProcAdvisorScreen.TAB) {
+            procAdvisors.open(hit - ProcAdvisorScreen.TAB);
+        }
+    }
+
+    /** Кнопки панели команд собственного рендера: что умеет юнит (биты Civ3Hud.CAN_*) → команда → значок и подпись. */
+    private static java.util.List<ProcCommandBar.Entry> procCommands() {
+        return java.util.List.of(
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FOUND_CITY, Civ3Hud.COMMAND_FOUND_CITY, "1f3e0", "Found city"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_COLONY, Civ3Hud.COMMAND_COLONY, "26fa", "Colony"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_JOIN_CITY, Civ3Hud.COMMAND_JOIN_CITY, "1f3db", "Join city"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_ROAD, Civ3Hud.COMMAND_ROAD, "1f9f1", "Road"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_RAILROAD, Civ3Hud.COMMAND_RAILROAD, "2699", "Railroad"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_MINE, Civ3Hud.COMMAND_MINE, "26cf", "Mine"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_IRRIGATE, Civ3Hud.COMMAND_IRRIGATE, "1f4a7", "Irrigate"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_FOREST, Civ3Hud.COMMAND_CLEAR_FOREST, "1f332", "Clear"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_WETLANDS, Civ3Hud.COMMAND_CLEAR_WETLANDS, "1f4a7", "Drain"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTRESS, Civ3Hud.COMMAND_FORTRESS, "1f3f0", "Fortress"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_AIRFIELD, Civ3Hud.COMMAND_AIRFIELD, "2708", "Airfield"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_GOTO, Civ3Hud.COMMAND_GOTO, "1f9ed", "Go to"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTIFY, Civ3Hud.COMMAND_FORTIFY, "1f6e1", "Fortify"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_SENTRY, Civ3Hud.COMMAND_SENTRY, "1f6a9", "Sentry"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_SKIP, Civ3Hud.COMMAND_SKIP, "270b", "Hold"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_WAIT, Civ3Hud.COMMAND_WAIT, "23f3", "Wait"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBARD, Civ3Hud.COMMAND_BOMBARD, "1f4a3", "Bombard"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBING, Civ3Hud.COMMAND_BOMBING, "1f4a5", "Bomb"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_INTERCEPT, Civ3Hud.COMMAND_INTERCEPT, "2708", "Intercept"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_REBASE, Civ3Hud.COMMAND_REBASE, "2708", "Rebase"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_UPGRADE, Civ3Hud.COMMAND_UPGRADE, "2b50", "Upgrade"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_PILLAGE, Civ3Hud.COMMAND_PILLAGE, "1f525", "Pillage"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_DISBAND, Civ3Hud.COMMAND_DISBAND, "1f480", "Disband"));
+    }
+
+    /** Открыт ли собственный экран города (режим без листов Civ3). */
+    private boolean procCityOpen() {
+        return procCity != null && openCity != World.NONE && !cityScreen.available()
+                && !(procAdvisors != null && procAdvisors.isOpen());
+    }
+
+    /** Ввод при собственном экране города: строка списка меняет производство, кнопки — остальное. */
+    private void handleProcCityInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            openCity = World.NONE;
+            procCity.reset();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            endTurn();
+            return;
+        }
+        if (!leftJustDown) {
+            return;
+        }
+        int hit = procCity.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                Gdx.graphics.getHeight(), map, openCity);
+        switch (hit) {
+            case ProcCityScreen.NONE -> {
+                if (!procCity.contains(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                        Gdx.graphics.getHeight())) {
+                    openCity = World.NONE;
+                    procCity.reset();
+                }
+            }
+            case ProcCityScreen.ACTION_CLOSE -> {
+                sounds.ui(SoundPlayer.CANCEL);
+                openCity = World.NONE;
+                procCity.reset();
+            }
+            case ProcCityScreen.ACTION_PREVIOUS, ProcCityScreen.ACTION_NEXT -> {
+                int other = CityScreen.neighborCity(map, openCity, hit == ProcCityScreen.ACTION_NEXT ? 1 : -1);
+                if (other != World.NONE) {
+                    openCity = other;
+                    procCity.reset();
+                }
+            }
+            case ProcCityScreen.ACTION_HURRY -> hurryProduction(openCity);
+            case ProcCityScreen.ACTION_WORKERS -> {
+                CityRules.assignWorkers(world, openCity);
+                int shown = openCity;
+                refresh();
+                openCity = shown;
+            }
+            default -> {
+                if (hit >= ProcCityScreen.AREA) {
+                    clickInCity(hit - ProcCityScreen.AREA);
+                    return;
+                }
+                int item = procCity.itemAt(hit, map, openCity);
+                if (item != ProcCityScreen.NONE) {
+                    sounds.ui(SoundPlayer.CLICK);
+                    chooseProduction(openCity, item);
+                }
+            }
+        }
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -2758,15 +3160,36 @@ public final class PrototypeGame extends ApplicationAdapter {
                     pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
                             : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
         }
-        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen()) {
+        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen() && !procCityOpen()
+                && !(procAdvisors != null && procAdvisors.isOpen())) {
             commandBar.draw(shapes, batch, panel.smallFont(), abilities(), hoveredProcCommand, pressedProcCommand);
         }
-        if (procMinimap != null && !civ3Panels && !cityScreenOpen()) {
+        if (procMinimap != null && !civ3Panels && !cityScreenOpen() && !procCityOpen()
+                && !(procAdvisors != null && procAdvisors.isOpen())) {
             procMinimap.draw(shapes, batch, civ3Hud.minimap(), camera, Gdx.graphics.getWidth(),
                     Gdx.graphics.getHeight(), mapWidthPixels(), mapHeightPixels());
         }
+        if (procAdvisors != null && procAdvisors.isOpen()) {
+            procAdvisors.draw(shapes, batch, panel.font(), panel.smallFont(), map, activePlayer,
+                    Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), procAdvisors.hit(Gdx.input.getX(),
+                            Gdx.input.getY(), Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer));
+        }
+        if (procCityOpen()) {
+            procCity.draw(shapes, batch, panel.font(), panel.smallFont(), map, openCity,
+                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length], Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight(), procCity.hit(Gdx.input.getX(), Gdx.input.getY(),
+                            Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity));
+        }
         if (tileInfo.isOpen()) {
             drawTileInfo();
+        }
+        if (procTileInfo != null && procTileInfo.isOpen()) {
+            procTileInfo.draw(shapes, batch, panel.font(), panel.smallFont(), Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight());
+        }
+        if (procDiplomacy != null && procDiplomacy.isOpen()) {
+            procDiplomacy.draw(shapes, batch, panel.font(), panel.smallFont(), map, PLAYER_COLORS,
+                    Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), Gdx.input.getX(), Gdx.input.getY());
         }
         if (diplomacy.isOpen()) {
             // Переговоры идут поверх карты и панелей, как в оригинале.
@@ -2857,7 +3280,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает сведения о клетке над ней самой; о неразведанной клетке сказать нечего. */
     private void openTileInfo(int tile, float nearX, float nearYDown) {
-        if (!map.explored(viewer(), tile) || !tileInfo.available()) {
+        if (!map.explored(viewer(), tile) || !tileInfo.available() && procTileInfo == null && popups.isOpen()) {
             return;
         }
         String name = map.terrainAt(tile).name();
@@ -2871,11 +3294,37 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         String[] right = {"Food: " + map.tileFood(tile) + "   Gold: " + map.tileCommerce(tile),
                 "Shields: " + map.tileShields(tile)};
+        if (!tileInfo.available() && procTileInfo != null) {
+            procTileInfo.open(map, viewer(), tile, grid.x(tile), grid.y(tile), nearX, nearYDown);
+            contextMenu.close();
+            targeting = TARGET_NONE;
+            path = new int[0];
+            return;
+        }
+        if (!tileInfo.available()) {
+            // Без листа окна сведения идут обычным окном-сообщением.
+            popups.show(Popup.text(String.join("\n", left) + "\n" + String.join("\n", right)
+                    + (map.cityAt(tile) != World.NONE ? "\nCity: " + map.cityName(map.cityAt(tile)) : ""))
+                    .title("Tile " + grid.x(tile) + "," + grid.y(tile)));
+            contextMenu.close();
+            return;
+        }
         tileInfo.open(tile, left.toArray(new String[0]), right);
         tileInfoNear = new float[] {nearX, nearYDown};
         contextMenu.close();
         targeting = TARGET_NONE;
         path = new int[0];
+    }
+
+    /** Карточка «Tile Info» собственного рендера: любой щелчок, Esc или Enter закрывают её. */
+    private void handleProcTileInfo() {
+        boolean rightJust = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
+                || leftJustDown || rightJust) {
+            procTileInfo.close();
+            // Щелчок, закрывший карточку, ни карте, ни меню не достаётся.
+            rightWasDown = false;
+        }
     }
 
     /** Ввод при открытом окне сведений о клетке: крестик, Esc, Enter или щелчок мимо окна закрывают его. */
@@ -2905,6 +3354,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             fogShown = !fogShown;
             refresh();
         }
+        if (procDiplomacy != null && !popups.isOpen() && mode == Hud.Mode.PLAY) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) {
+                pickCivilization();
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.F12)) {
+                openEspionage(World.NONE);
+            }
+        }
         animator.frame(dt);
         if (!animator.busy()) {
             scenesDone();
@@ -2915,7 +3371,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             lookAt(grid.posAt(battlefield));
         }
         showPendingNote();
-        if (proposalPending && !animator.busy() && !popups.isOpen() && !diplomacy.isOpen() && !espionage.isOpen()
+        if (proposalPending && !animator.busy() && !popups.isOpen() && !diplomacy.isOpen()
+                && !(procDiplomacy != null && procDiplomacy.isOpen()) && !espionage.isOpen()
                 && !stats.isOpen() && !tileInfo.isOpen() && advisors.kind() == AdvisorScreen.NONE && !cityScreenOpen()) {
             proposalPending = false;
             aiProposal();
@@ -2966,6 +3423,18 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             return;
         }
+        if (procDiplomacy != null && procDiplomacy.isOpen()) {
+            hovered = null;
+            path = new int[0];
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                procDiplomacy.back();
+            } else if (leftJustDown) {
+                sounds.ui(SoundPlayer.CLICK);
+                procDiplomacy.click(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                        Gdx.graphics.getHeight());
+            }
+            return;
+        }
         if (diplomacy.isOpen()) {
             handleDiplomacyInput();
             return;
@@ -3008,6 +3477,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (cityScreenOpen()) {
             handleCityScreenInput();
+            return;
+        }
+        if (procAdvisors != null && procAdvisors.isOpen()) {
+            handleProcAdvisorInput();
+            return;
+        }
+        if (procCityOpen()) {
+            handleProcCityInput();
+            return;
+        }
+        if (procTileInfo != null && procTileInfo.isOpen()) {
+            handleProcTileInfo();
             return;
         }
         if (tileInfo.isOpen()) {
@@ -3290,7 +3771,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * {@link World#NONE}. Без экрана переговоров — никого.
      */
     private int contactable(int tile) {
-        if (!diplomacy.available() || world.playerCount() == 0) {
+        if (!(diplomacy.available() || procDiplomacy != null) || world.playerCount() == 0) {
             return World.NONE;
         }
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
@@ -5247,7 +5728,8 @@ public final class PrototypeGame extends ApplicationAdapter {
      * не больше одного, первый по номеру игрока.
      */
     private void aiProposal() {
-        if (!diplomacy.available() || diplomacy.isOpen()) {
+        if (!(diplomacy.available() || procDiplomacy != null) || diplomacy.isOpen()
+                || procDiplomacy != null && procDiplomacy.isOpen()) {
             return;
         }
         for (int player = 0; player < world.playerCount(); player++) {
@@ -5256,7 +5738,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 advisors.close();
                 openCity = World.NONE;
                 hud.closeMenu();
-                diplomacy.offer(world, activePlayer, player, deal);
+                if (diplomacy.available()) {
+                    diplomacy.offer(world, activePlayer, player, deal);
+                } else {
+                    procDiplomacy.offer(new ProcDiplomacyPort(world, activePlayer, player), activePlayer, player, deal);
+                }
                 if (record != null) {
                     record.proposal(player, deal);
                 }

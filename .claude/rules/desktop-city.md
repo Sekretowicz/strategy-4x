@@ -1,9 +1,9 @@
 ---
 paths:
-  - "desktop/src/main/java/dev/game4x/desktop/CityScreen.java"
-  - "desktop/src/main/java/dev/game4x/desktop/CityView.java"
-  - "desktop/src/main/java/dev/game4x/desktop/CitizenHeads.java"
-  - "desktop/src/main/java/dev/game4x/desktop/BuildingIcons.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/CityScreen.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/CityView.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/CitizenHeads.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/BuildingIcons.java"
 ---
 
 # desktop: экран города
