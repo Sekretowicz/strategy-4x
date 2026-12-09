@@ -154,6 +154,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcTerrainRenderer procTerrain;
     private ProcCommandBar commandBar;
     private ProcMinimap procMinimap;
+    private ProcCityScreen procCity;
+    private ProcAdvisorScreen procAdvisors;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
     private GeneratedMap generatedMaps;
@@ -353,6 +355,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         proc = civ3.isEmpty() ? ProcSprites.create() : null;
         commandBar = proc == null ? null : new ProcCommandBar(proc);
         procMinimap = proc == null ? null : new ProcMinimap();
+        procCity = proc == null ? null : new ProcCityScreen(proc);
+        procAdvisors = proc == null ? null : new ProcAdvisorScreen(proc);
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
         // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
@@ -898,6 +902,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (advisors.kind() != AdvisorScreen.NONE) {
                     // У советника колесо листает список городов.
                     advisors.scroll((int) Math.signum(amountY), map, activePlayer, Gdx.input.getX());
+                    return true;
+                }
+                if (procAdvisors != null && procAdvisors.isOpen()) {
+                    procAdvisors.scroll((int) Math.signum(amountY));
+                    return true;
+                }
+                if (procCityOpen()) {
+                    procCity.scroll((int) Math.signum(amountY), map, openCity);
                     return true;
                 }
                 if (cityScreenOpen()) {
@@ -1768,6 +1780,13 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
+        if (!advisors.available() && procAdvisors != null && world.playerCount() > 0 && advisor >= 0) {
+            sounds.ui(SoundPlayer.CLICK);
+            openCity = World.NONE;
+            hud.closeMenu();
+            procAdvisors.open(advisor);
+            return;
+        }
         if (!advisors.available() || world.playerCount() == 0) {
             panel.showError("Advisor screens need the Civilization III art and at least one player");
             return;
@@ -2125,6 +2144,101 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Левый край кнопок меню: вверху слева, а при открытой панели генератора — сразу за ней. */
     private int menuLeft() {
         return panelVisible ? 412 : 21;
+    }
+
+    /** Ввод при собственном экране советника: F1–F6 и закладки меняют советника, Esc и крестик закрывают. */
+    private void handleProcAdvisorInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            procAdvisors.close();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            endTurn();
+            return;
+        }
+        if (!leftJustDown) {
+            return;
+        }
+        int hit = procAdvisors.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                Gdx.graphics.getHeight(), map, activePlayer);
+        if (hit == ProcAdvisorScreen.ACTION_CLOSE) {
+            sounds.ui(SoundPlayer.CANCEL);
+            procAdvisors.close();
+        } else if (hit >= ProcAdvisorScreen.TECH) {
+            if (ResearchRules.setResearch(world, activePlayer, hit - ProcAdvisorScreen.TECH)) {
+                refresh();
+            }
+        } else if (hit >= ProcAdvisorScreen.CITY) {
+            procAdvisors.close();
+            selectedUnit = World.NONE;
+            openCity = hit - ProcAdvisorScreen.CITY;
+            lookAt(grid.posAt(world.cityTile(openCity)));
+        } else if (hit >= ProcAdvisorScreen.TAB) {
+            procAdvisors.open(hit - ProcAdvisorScreen.TAB);
+        }
+    }
+
+    /** Открыт ли собственный экран города (режим без листов Civ3). */
+    private boolean procCityOpen() {
+        return procCity != null && openCity != World.NONE && !cityScreen.available()
+                && !(procAdvisors != null && procAdvisors.isOpen());
+    }
+
+    /** Ввод при собственном экране города: строка списка меняет производство, кнопки — остальное. */
+    private void handleProcCityInput() {
+        hovered = null;
+        path = new int[0];
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            openCity = World.NONE;
+            procCity.reset();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            endTurn();
+            return;
+        }
+        if (!leftJustDown) {
+            return;
+        }
+        int hit = procCity.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                Gdx.graphics.getHeight(), map, openCity);
+        switch (hit) {
+            case ProcCityScreen.NONE -> {
+                if (!procCity.contains(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                        Gdx.graphics.getHeight())) {
+                    openCity = World.NONE;
+                    procCity.reset();
+                }
+            }
+            case ProcCityScreen.ACTION_CLOSE -> {
+                sounds.ui(SoundPlayer.CANCEL);
+                openCity = World.NONE;
+                procCity.reset();
+            }
+            case ProcCityScreen.ACTION_PREVIOUS, ProcCityScreen.ACTION_NEXT -> {
+                int other = CityScreen.neighborCity(map, openCity, hit == ProcCityScreen.ACTION_NEXT ? 1 : -1);
+                if (other != World.NONE) {
+                    openCity = other;
+                    procCity.reset();
+                }
+            }
+            case ProcCityScreen.ACTION_HURRY -> hurryProduction(openCity);
+            case ProcCityScreen.ACTION_WORKERS -> {
+                CityRules.assignWorkers(world, openCity);
+                int shown = openCity;
+                refresh();
+                openCity = shown;
+            }
+            default -> {
+                int item = procCity.itemAt(hit, map, openCity);
+                if (item != ProcCityScreen.NONE) {
+                    sounds.ui(SoundPlayer.CLICK);
+                    chooseProduction(openCity, item);
+                }
+            }
+        }
     }
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
@@ -2758,12 +2872,25 @@ public final class PrototypeGame extends ApplicationAdapter {
                     pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
                             : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
         }
-        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen()) {
+        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen() && !procCityOpen()
+                && !(procAdvisors != null && procAdvisors.isOpen())) {
             commandBar.draw(shapes, batch, panel.smallFont(), abilities(), hoveredProcCommand, pressedProcCommand);
         }
-        if (procMinimap != null && !civ3Panels && !cityScreenOpen()) {
+        if (procMinimap != null && !civ3Panels && !cityScreenOpen() && !procCityOpen()
+                && !(procAdvisors != null && procAdvisors.isOpen())) {
             procMinimap.draw(shapes, batch, civ3Hud.minimap(), camera, Gdx.graphics.getWidth(),
                     Gdx.graphics.getHeight(), mapWidthPixels(), mapHeightPixels());
+        }
+        if (procAdvisors != null && procAdvisors.isOpen()) {
+            procAdvisors.draw(shapes, batch, panel.font(), panel.smallFont(), map, activePlayer,
+                    Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), procAdvisors.hit(Gdx.input.getX(),
+                            Gdx.input.getY(), Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, activePlayer));
+        }
+        if (procCityOpen()) {
+            procCity.draw(shapes, batch, panel.font(), panel.smallFont(), map, openCity,
+                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length], Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight(), procCity.hit(Gdx.input.getX(), Gdx.input.getY(),
+                            Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), map, openCity));
         }
         if (tileInfo.isOpen()) {
             drawTileInfo();
@@ -3008,6 +3135,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (cityScreenOpen()) {
             handleCityScreenInput();
+            return;
+        }
+        if (procAdvisors != null && procAdvisors.isOpen()) {
+            handleProcAdvisorInput();
+            return;
+        }
+        if (procCityOpen()) {
+            handleProcCityInput();
             return;
         }
         if (tileInfo.isOpen()) {
