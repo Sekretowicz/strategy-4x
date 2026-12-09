@@ -131,7 +131,7 @@ final class ProcAdvisorScreen {
                         false));
             }
             case 2 -> {
-                rows.add(head("Unit type", "Count", "", "", "", "", ""));
+                rows.add(head("Unit type", "Count", "Attack", "Defense", "Moves", "Cost", ""));
                 int[] counts = new int[map.unitTypes().size()];
                 for (int unit = 0; unit < map.unitSlots(); unit++) {
                     if (map.unitExists(unit) && map.unitOwner(unit) == player) {
@@ -140,8 +140,10 @@ final class ProcAdvisorScreen {
                 }
                 for (int type = 0; type < counts.length; type++) {
                     if (counts[type] > 0) {
-                        rows.add(new Row(new String[]{Civ3UnitRenderer.displayName(map.unitTypes().get(type).id()),
-                                "" + counts[type], "", "", "", "", ""}, NONE, false));
+                        var def = map.unitTypes().get(type);
+                        rows.add(new Row(new String[]{Civ3UnitRenderer.displayName(def.id()), "" + counts[type],
+                                "" + def.attack(), "" + def.defense(), "" + def.moves(), "" + def.cost(), ""},
+                                NONE, false));
                     }
                 }
             }
@@ -187,6 +189,9 @@ final class ProcAdvisorScreen {
                 }
                 rows.add(text("Known technologies: " + known + " of " + map.techs().size()));
             }
+        }
+        if ((kind == 0 || kind == 4) && rows.size() == 1) {
+            rows.add(text("You have no cities yet."));
         }
         return rows;
     }
