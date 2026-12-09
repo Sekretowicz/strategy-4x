@@ -28,6 +28,12 @@ final class ProcAdvisorScreen {
     static final int TAB = 1000;
     static final int CITY = 2000;
     static final int TECH = 100000;
+    /** Щелчок по державе на странице внешнего советника: {@code TALK + номер} — начать переговоры. */
+    static final int TALK = 200000;
+    /** Щелчки на закладке «Trade»: ставка науки, ставка роскоши, революция. */
+    static final int RATE_SCIENCE = 300000;
+    static final int RATE_LUXURY = 300001;
+    static final int REVOLUTION = 300002;
 
     private static final String[] NAMES = {"Domestic", "Trade", "Military", "Foreign", "Culture", "Science"};
     private static final String[] CODES = {"1f3e0", "1f4b0", "1f6e1", "1f451", "1f3a8", "1f52c"};
@@ -115,12 +121,14 @@ final class ProcAdvisorScreen {
                 rows.add(head("Treasury", "", "", "", "", "", ""));
                 rows.add(text("Gold: " + map.playerGold(player) + "  (" + (map.playerIncome(player) >= 0 ? "+" : "")
                         + map.playerIncome(player) + " per turn)"));
-                rows.add(text("Science: " + map.playerScience(player) + " beakers per turn, "
-                        + map.playerScienceRate(player) + "% of trade"));
-                rows.add(text("Luxury: " + map.playerLuxuryRate(player) + "% of trade"));
+                rows.add(new Row(new String[]{"Science: " + map.playerScience(player) + " beakers per turn, "
+                        + map.playerScienceRate(player) + "% of trade  (click: +10%)", ""}, RATE_SCIENCE, false));
+                rows.add(new Row(new String[]{"Luxury: " + map.playerLuxuryRate(player)
+                        + "% of trade  (click: +10%)", ""}, RATE_LUXURY, false));
                 int government = map.playerGovernment(player);
-                rows.add(text("Government: " + (government == MapSnapshot.NONE ? "Anarchy"
-                        : map.governments().get(government).name())));
+                rows.add(new Row(new String[]{"Government: " + (government == MapSnapshot.NONE ? "Anarchy"
+                        : map.governments().get(government).name()) + "  (click: revolution)", ""}, REVOLUTION,
+                        false));
             }
             case 2 -> {
                 rows.add(head("Unit type", "Count", "", "", "", "", ""));
@@ -139,6 +147,7 @@ final class ProcAdvisorScreen {
             }
             case 3 -> {
                 rows.add(head("Civilization", "Leader", "Contact", "Status", "Score", "", ""));
+                rows.add(text("Click a civilization to talk to it.  F11 — pick whom to talk to, F12 — espionage."));
                 for (int other = 0; other < map.playerCount(); other++) {
                     if (other == player || map.playerDefeated(other) || other == map.barbarianPlayer()) {
                         continue;
@@ -146,7 +155,8 @@ final class ProcAdvisorScreen {
                     boolean contact = map.hasContact(player, other);
                     rows.add(new Row(new String[]{map.playerName(other), contact ? map.playerLeader(other) : "?",
                             contact ? "yes" : "no", !contact ? "-" : map.atWar(player, other) ? "WAR" : "peace",
-                            contact ? "" + map.playerScore(other) : "?", "", ""}, NONE, false));
+                            contact ? "" + map.playerScore(other) : "?", contact ? "Click to talk" : "", ""},
+                            contact ? TALK + other : NONE, false));
                 }
             }
             case 4 -> {
