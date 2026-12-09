@@ -20,6 +20,10 @@
             <artifactId>assets</artifactId>
         </dependency>
         <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>render-common</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.badlogicgames.gdx</groupId>
             <artifactId>gdx</artifactId>
         </dependency>

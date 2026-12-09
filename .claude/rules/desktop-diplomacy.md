@@ -1,7 +1,7 @@
 ---
 paths:
-  - "desktop/src/main/java/dev/game4x/desktop/DiplomacyScreen.java"
-  - "desktop/src/main/java/dev/game4x/desktop/EspionageScreen.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/DiplomacyScreen.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/EspionageScreen.java"
 ---
 
 # desktop: переговоры и стол торга

@@ -1,10 +1,10 @@
 ---
 paths:
-  - "desktop/src/main/java/dev/game4x/desktop/Civ3*.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/*.java"
   - "render-proc/src/main/java/dev/game4x/renderproc/*.java"
-  - "desktop/src/main/java/dev/game4x/desktop/UnitAnimator.java"
-  - "desktop/src/main/java/dev/game4x/desktop/CityLabels.java"
-  - "desktop/src/main/java/dev/game4x/desktop/SoundPlayer.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/UnitAnimator.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/CityLabels.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/SoundPlayer.java"
 ---
 
 # desktop: рендер на листах Civ3

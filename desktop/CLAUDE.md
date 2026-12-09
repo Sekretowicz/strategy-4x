@@ -1,6 +1,6 @@
 # desktop
 
-Прототип на LibGDX, он же редактор: рендер на ассетах Civ3, ввод, экраны. Черновой модуль.
+Прототип на LibGDX, он же редактор: оболочка (ввод, партия, окно запуска), рендеры — в модулях `render-civ3` (Civ3) и `render-proc` (своя графика), общее — `render-common`. Черновой модуль.
 Общие правила — в корневом `CLAUDE.md`; что умеет ядро — `core/CLAUDE.md`.
 
 ## Где подробности
@@ -18,7 +18,7 @@
 - `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
 
 Проверка по кадру (`-Ds4x.screenshot` и все параметры состояния) — скилл `/render-check`.
-Другие классы: `IsoProjection` (единственное место изометрии), `GeneratorPanel`, `GeneratedMap`,
+Классы из списка выше живут в `render-civ3` (пакет `civ3render`). Другие: `IsoProjection` (в `render-common`, единственное место изометрии), `GeneratorPanel`, `GeneratedMap`,
 `ScenarioTrace`, `AiTrace`, `MilitaryLog`, `DebugOverlay`, `TileNotes`, `DesktopLauncher`, `GameRecord`.
 
 ## Собственная графика без Civ3

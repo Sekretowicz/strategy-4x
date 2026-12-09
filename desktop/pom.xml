@@ -27,7 +27,15 @@
         </dependency>
         <dependency>
             <groupId>dev.game4x</groupId>
+            <artifactId>render-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
             <artifactId>render-proc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
+            <artifactId>render-civ3</artifactId>
         </dependency>
         <dependency>
             <groupId>dev.game4x</groupId>

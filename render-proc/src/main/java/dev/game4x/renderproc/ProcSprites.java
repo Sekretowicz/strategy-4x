@@ -22,7 +22,7 @@ import java.util.Map;
  * (один атлас — рендер не переключает текстуры между плитками), плюс рисование города, юнита и значка ресурса.
  * Всё, что красится под игрока, — белые спрайты, цвет даёт множитель батча.
  */
-public final class ProcSprites implements Disposable {
+public final class ProcSprites implements Disposable, dev.game4x.rendercommon.FallbackPainter {
 
     private static final int ATLAS_W = 2048;
     private static final int PAD = 2;
@@ -141,6 +141,7 @@ public final class ProcSprites implements Disposable {
     // ---------------------------------------------------------------- рисование
 
     /** Дома города на клетке с центром ({@code cx}, {@code cy}); ободок и флаг красятся в цвет игрока. */
+    @Override
     public void drawCity(SpriteBatch batch, int sizeLevel, Color owner, float cx, float cy) {
         float left = cx - ProcArt.SPRITE / 2f;
         float bottom = cy - (ProcArt.SPRITE - ProcArt.ANCHOR_Y);
@@ -158,6 +159,7 @@ public final class ProcSprites implements Disposable {
      *
      * @param tired юнит уже сходил: маркер тусклый
      */
+    @Override
     public void drawUnit(SpriteBatch batch, String unitId, Color owner, boolean tired, float cx, float cy) {
         float left = cx - ProcArt.MARKER_W / 2f;
         float bottom = cy - 12;

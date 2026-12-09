@@ -1,8 +1,8 @@
 ---
 paths:
-  - "desktop/src/main/java/dev/game4x/desktop/AdvisorScreen.java"
-  - "desktop/src/main/java/dev/game4x/desktop/ForeignAdvisor.java"
-  - "desktop/src/main/java/dev/game4x/desktop/LeaderArt.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/AdvisorScreen.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/ForeignAdvisor.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/LeaderArt.java"
 ---
 
 # desktop: экраны советников
