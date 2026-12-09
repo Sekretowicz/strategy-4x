@@ -23,7 +23,7 @@
 
 ## Собственная графика без Civ3
 
-Когда установки Civ3 нет (нет `local.properties`) или задано `-Ds4x.art=proc` / переменная окружения `S4X_ART=proc`
+Когда установки Civ3 нет (нет `local.properties`) или задано `-Ds4x.art=proc` / переменная окружения `S4X_ART=proc` (порядок выбора: `art=proc` → папка Civ3 из `-Ds4x.civ3` / `S4X_CIV3` → `civ3.path` из `local.properties`; неверная папка — сообщение и своя графика)
 (`./run.cmd art:proc spec:settle seed:31`; переменная доходит и до игры из окна запуска), `PrototypeGame.proc` не `null`
 и рисует свои картинки вместо листов Civ3:
 - `assets.proc.ProcArt` (Java2D, детерминированно) собирает все картинки, `ProcEmoji` — запечённые значки;

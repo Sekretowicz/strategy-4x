@@ -13,6 +13,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -22,6 +23,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -144,12 +146,21 @@ public final class GameLauncher extends JFrame {
     private final List<JsonNode> gameReports = new ArrayList<>();
     private final JTable gameTable = new JTable(games);
     private final JLabel status = new JLabel(" ");
+    private static final String BUILT_IN_LABEL = "Built-in (no Civ3 needed)";
+    private static final String CIV3_LABEL = "Civ3 installation";
+    /** Графика игры: своя встроенная или установка Civ3 (выбор помнится в {@code config/local.launcher.properties}). */
+    private final JComboBox<String> graphics = new JComboBox<>(new String[] {BUILT_IN_LABEL, CIV3_LABEL});
+    private final JTextField civ3Path = new JTextField(30);
+    private final JButton browseCiv3 = new JButton("Browse…");
+    private final JLabel graphicsNote = new JLabel(" ");
+    private final Path graphicsConfig;
 
     private GameLauncher(BiqRules biq) {
         super(TITLE);
         this.biq = biq;
         this.root = biq.file().toAbsolutePath().getParent().getParent();
         this.recorded = root.resolve("playtest").resolve("recorded");
+        this.graphicsConfig = root.resolve("config").resolve("local.launcher.properties");
         this.sizes = biq.worldSizes();
         for (CivDef def : biq.playableCivs()) {
             civNames.add(def.name());
@@ -173,10 +184,95 @@ public final class GameLauncher extends JFrame {
         status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
         JPanel content = new JPanel(new BorderLayout());
         content.add(tabs, BorderLayout.CENTER);
-        content.add(status, BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout());
+        south.add(graphicsPanel(), BorderLayout.NORTH);
+        south.add(status, BorderLayout.SOUTH);
+        content.add(south, BorderLayout.SOUTH);
         setContentPane(content);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    // ---- Графика
+
+    /** Полоса под вкладками: чем рисовать игру. Относится ко всем вкладкам — и к новой игре, и к продолжению. */
+    private JComponent graphicsPanel() {
+        LauncherGraphics.Choice saved = LauncherGraphics.load(graphicsConfig, root.resolve("local.properties"));
+        graphics.setSelectedIndex(saved.mode() == LauncherGraphics.Mode.CIV3 ? 1 : 0);
+        civ3Path.setText(saved.civ3Path());
+        graphics.setToolTipText("Built-in: the game draws everything itself, no Civ3 files are needed. "
+                + "Civ3 installation: use the pictures of a Civilization III you have installed.");
+        browseCiv3.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser(civ3Path.getText().isBlank() ? null : civ3Path.getText());
+            chooser.setDialogTitle("Folder where Civilization III is installed");
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                civ3Path.setText(chooser.getSelectedFile().getAbsolutePath());
+                graphics.setSelectedIndex(1);
+            }
+        });
+        graphics.addActionListener(e -> graphicsChanged());
+        civ3Path.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                graphicsChanged();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                graphicsChanged();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                graphicsChanged();
+            }
+        });
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        row.add(new JLabel("Graphics"));
+        row.add(graphics);
+        row.add(civ3Path);
+        row.add(browseCiv3);
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(row, BorderLayout.NORTH);
+        graphicsNote.setBorder(BorderFactory.createEmptyBorder(0, 10, 4, 8));
+        panel.add(graphicsNote, BorderLayout.SOUTH);
+        panel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, java.awt.Color.LIGHT_GRAY));
+        showGraphics();
+        return panel;
+    }
+
+    private LauncherGraphics.Choice graphicsChoice() {
+        return new LauncherGraphics.Choice(graphics.getSelectedIndex() == 1 ? LauncherGraphics.Mode.CIV3
+                : LauncherGraphics.Mode.BUILT_IN, civ3Path.getText());
+    }
+
+    /** Игрок поменял выбор: показать, годится ли он, и запомнить. Само открытие окна ничего не записывает. */
+    private void graphicsChanged() {
+        showGraphics();
+        try {
+            LauncherGraphics.save(graphicsConfig, graphicsChoice());
+        } catch (RuntimeException e) {
+            graphicsNote.setText(graphicsNote.getText() + " (the choice could not be saved: " + e.getMessage() + ")");
+        }
+    }
+
+    private void showGraphics() {
+        LauncherGraphics.Choice choice = graphicsChoice();
+        boolean civ3 = choice.mode() == LauncherGraphics.Mode.CIV3;
+        civ3Path.setEnabled(civ3);
+        browseCiv3.setEnabled(civ3);
+        String problem = civ3 ? LauncherGraphics.problem(choice.civ3Path()) : null;
+        if (!civ3) {
+            graphicsNote.setForeground(java.awt.Color.DARK_GRAY);
+            graphicsNote.setText("The game draws everything itself: terrain, cities, units. Civ3 is not needed.");
+        } else if (problem != null) {
+            graphicsNote.setForeground(new java.awt.Color(170, 40, 30));
+            graphicsNote.setText(problem);
+        } else {
+            graphicsNote.setForeground(new java.awt.Color(30, 120, 50));
+            graphicsNote.setText("Civ3 found: the game draws with its pictures. Nothing is copied.");
+        }
     }
 
     // ---- New game
@@ -895,7 +991,7 @@ public final class GameLauncher extends JFrame {
         status.setText("The AI is playing the same world (" + report.path("turnsPlayed").asText()
                 + " turns); the comparison opens when it is done…");
         run("playtest.cmd", List.of("versus:" + file.toAbsolutePath()), root.resolve("playtest").resolve("target")
-                .resolve("versus.log"), code -> {
+                .resolve("versus.log"), Map.of(), code -> {
                     if (Files.exists(result)) {
                         status.setText("Comparison: " + root.relativize(result));
                         open(result);
@@ -909,18 +1005,35 @@ public final class GameLauncher extends JFrame {
 
     /** Прототип: {@code run.cmd} с аргументами; вывод — {@code playtest/target/game.log}, падение — окно с концом лога. */
     private void launch(String what, String script, String... args) {
+        LauncherGraphics.Choice choice = graphicsChoice();
+        if (choice.mode() == LauncherGraphics.Mode.CIV3) {
+            String problem = LauncherGraphics.problem(choice.civ3Path());
+            if (problem != null) {
+                JOptionPane.showMessageDialog(this, problem + ".\nChoose the Civ3 folder, or switch Graphics to "
+                        + "\"" + BUILT_IN_LABEL + "\".", TITLE, JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
         Path log = root.resolve("playtest").resolve("target").resolve("game.log");
         status.setText(what + " — building the game first, the window opens in a few seconds…");
-        run(script, List.of(args), log, code -> status.setText(code == 0 ? "The game is closed" : "The game stopped"
-                + " (exit " + code + "); log: " + root.relativize(log)));
+        run(script, List.of(args), log, LauncherGraphics.environment(choice), code -> status.setText(code == 0
+                ? "The game is closed" : "The game stopped (exit " + code + "); log: " + root.relativize(log)));
     }
 
-    private void run(String script, List<String> args, Path log, java.util.function.IntConsumer whenDone) {
+    private void run(String script, List<String> args, Path log, Map<String, String> environment,
+                     java.util.function.IntConsumer whenDone) {
         List<String> command = new ArrayList<>(List.of("cmd", "/c", root.resolve(script).toString()));
         command.addAll(args);
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(root.toFile());
         builder.redirectErrorStream(true);
+        environment.forEach((name, value) -> {
+            if (value == null) {
+                builder.environment().remove(name);
+            } else {
+                builder.environment().put(name, value);
+            }
+        });
         try {
             Files.createDirectories(log.getParent());
             builder.redirectOutput(log.toFile());

@@ -170,7 +170,7 @@
   прототипе копию из `view/` (`run.cmd load:`): прототип пишет поверх загруженного файла. Кадр окна без глаз —
   `./playtest.cmd ui:on shot:файл.png` (рисует себя в PNG через 6 с и выходит).
 - Окно запуска игры для человека `GameLauncher` (Swing; `./playtest.cmd ui:game`, `Game.exe`; кадр —
-  `ui:game shot:файл.png tab:N`, открытое окно настроек — `dialog:world|developer`): «New game» — игра «как есть»:
+  `ui:game shot:файл.png tab:N`, открытое окно настроек — `dialog:world|developer`): внизу (на всех закладках) полоса «Graphics» — «Built-in (no Civ3 needed)» или «Civ3 installation» с путём и «Browse…» (`LauncherGraphics`; выбор в `config/local.launcher.properties`, без него — `civ3.path` из `local.properties`; в игру уходит переменными `S4X_ART=proc` / `S4X_CIV3=<путь>`, неверный путь — предупреждение и отказ от запуска); «New game» — игра «как есть»:
   цивилизация игрока (первой), соперники («Random» — из не выбранных, повторимо от seed карты; «All random»), размер
   WSIZ, «World settings…» (пресет мира кладёт числа в поля генератора `MapSpec`), варвары, победы, seed карты (при
   открытии случайный; новый — «Another map»). «Developer settings…» — спека-основа из `specs/`, предел ходов (по

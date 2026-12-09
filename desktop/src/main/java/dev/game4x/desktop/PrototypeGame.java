@@ -1297,6 +1297,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         if ("proc".equals(System.getProperty("s4x.art", System.getenv("S4X_ART")))) {
             return Optional.empty();
         }
+        // Каталог установки, выбранный в окне запуска (S4X_CIV3) или заданный -Ds4x.civ3=каталог, важнее local.properties.
+        String chosen = System.getProperty("s4x.civ3", System.getenv("S4X_CIV3"));
+        if (chosen != null && !chosen.isBlank()) {
+            Optional<Civ3Install> install = Civ3Install.fromDirectory(Path.of(chosen.trim()));
+            if (install.isEmpty()) {
+                System.out.println("Not a Civ3 folder: " + chosen + " — using the built-in graphics");
+            }
+            return install;
+        }
         return Civ3Install.fromLocalProperties(Path.of("local.properties"))
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
     }

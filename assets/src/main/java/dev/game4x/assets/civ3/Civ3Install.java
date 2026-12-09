@@ -26,6 +26,27 @@ public final class Civ3Install {
         this.root = root;
     }
 
+    /**
+     * Похож ли каталог на установку Civ3: в нём или в каталоге дополнения ({@code Conquests}, {@code civ3PTW}) есть
+     * {@code Art}. Окно запуска игры проверяет так же (оно не зависит от этого модуля — правило продублировано).
+     */
+    public static boolean looksLikeInstall(Path root) {
+        if (root == null || !Files.isDirectory(root)) {
+            return false;
+        }
+        for (String expansion : EXPANSION_DIRS) {
+            if (Files.isDirectory(root.resolve(expansion).resolve("Art"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Установка в заданном каталоге; пусто, если каталог на неё не похож ({@link #looksLikeInstall}). */
+    public static Optional<Civ3Install> fromDirectory(Path root) {
+        return looksLikeInstall(root) ? Optional.of(new Civ3Install(root)) : Optional.empty();
+    }
+
     /** Читает {@code civ3.path} из local.properties; пусто, если файла, ключа или каталога нет. */
     public static Optional<Civ3Install> fromLocalProperties(Path localProperties) {
         if (!Files.isRegularFile(localProperties)) {
