@@ -1,5 +1,12 @@
 package dev.game4x.desktop;
 
+import dev.game4x.renderproc.ProcAdvisorScreen;
+import dev.game4x.renderproc.ProcCityScreen;
+import dev.game4x.renderproc.ProcCommandBar;
+import dev.game4x.renderproc.ProcDiplomacyScreen;
+import dev.game4x.renderproc.ProcMinimap;
+import dev.game4x.renderproc.ProcSprites;
+import dev.game4x.renderproc.ProcTerrainRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.ApplicationAdapter;
@@ -156,6 +163,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcMinimap procMinimap;
     private ProcCityScreen procCity;
     private ProcAdvisorScreen procAdvisors;
+    private float procDragMoved;
     private ProcDiplomacyScreen procDiplomacy;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
@@ -354,7 +362,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     public void create() {
         civ3 = findCiv3();
         proc = civ3.isEmpty() ? ProcSprites.create() : null;
-        commandBar = proc == null ? null : new ProcCommandBar(proc);
+        commandBar = proc == null ? null : new ProcCommandBar(proc, procCommands(), Civ3Hud.NO_COMMAND);
         procMinimap = proc == null ? null : new ProcMinimap();
         procCity = proc == null ? null : new ProcCityScreen(proc);
         procAdvisors = proc == null ? null : new ProcAdvisorScreen(proc);
@@ -1915,7 +1923,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             openCity = World.NONE;
             hud.closeMenu();
-            procDiplomacy.open(world, activePlayer, other);
+            procDiplomacy.open(new ProcDiplomacyPort(world, activePlayer, other), activePlayer, other);
             return;
         }
         if (!diplomacy.available() || other == activePlayer || other < 0 || other >= world.playerCount()) {
@@ -2309,7 +2317,22 @@ public final class PrototypeGame extends ApplicationAdapter {
             endTurn();
             return;
         }
-        if (!leftJustDown) {
+        boolean click = leftJustDown;
+        if (procAdvisors.treeShown()) {
+            // Дерево технологий: перетаскивание двигает его, щелчок без сдвига — выбор (по отпусканию кнопки).
+            if (leftJustDown) {
+                procDragMoved = 0;
+            } else if (Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+                procDragMoved += Math.abs(Gdx.input.getDeltaX()) + Math.abs(Gdx.input.getDeltaY());
+                procAdvisors.dragTree(Gdx.input.getDeltaX(), Gdx.input.getDeltaY());
+            }
+            int over = procAdvisors.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight(), map, activePlayer);
+            // Выбор технологии — по отпусканию; закладки и крестик — сразу.
+            click = leftJustDown && over != ProcAdvisorScreen.NONE && over < ProcAdvisorScreen.TECH
+                    || leftReleased && procDragMoved < 6 && over >= ProcAdvisorScreen.TECH;
+        }
+        if (!click) {
             return;
         }
         int hit = procAdvisors.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
@@ -2352,6 +2375,34 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else if (hit >= ProcAdvisorScreen.TAB) {
             procAdvisors.open(hit - ProcAdvisorScreen.TAB);
         }
+    }
+
+    /** Кнопки панели команд собственного рендера: что умеет юнит (биты Civ3Hud.CAN_*) → команда → значок и подпись. */
+    private static java.util.List<ProcCommandBar.Entry> procCommands() {
+        return java.util.List.of(
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FOUND_CITY, Civ3Hud.COMMAND_FOUND_CITY, "1f3e0", "Found city"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_COLONY, Civ3Hud.COMMAND_COLONY, "26fa", "Colony"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_JOIN_CITY, Civ3Hud.COMMAND_JOIN_CITY, "1f3db", "Join city"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_ROAD, Civ3Hud.COMMAND_ROAD, "1f9f1", "Road"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_RAILROAD, Civ3Hud.COMMAND_RAILROAD, "2699", "Railroad"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_MINE, Civ3Hud.COMMAND_MINE, "26cf", "Mine"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_IRRIGATE, Civ3Hud.COMMAND_IRRIGATE, "1f4a7", "Irrigate"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_FOREST, Civ3Hud.COMMAND_CLEAR_FOREST, "1f332", "Clear"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_WETLANDS, Civ3Hud.COMMAND_CLEAR_WETLANDS, "1f4a7", "Drain"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTRESS, Civ3Hud.COMMAND_FORTRESS, "1f3f0", "Fortress"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_AIRFIELD, Civ3Hud.COMMAND_AIRFIELD, "2708", "Airfield"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_GOTO, Civ3Hud.COMMAND_GOTO, "1f9ed", "Go to"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTIFY, Civ3Hud.COMMAND_FORTIFY, "1f6e1", "Fortify"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_SENTRY, Civ3Hud.COMMAND_SENTRY, "1f6a9", "Sentry"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_SKIP, Civ3Hud.COMMAND_SKIP, "270b", "Hold"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_WAIT, Civ3Hud.COMMAND_WAIT, "23f3", "Wait"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBARD, Civ3Hud.COMMAND_BOMBARD, "1f4a3", "Bombard"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBING, Civ3Hud.COMMAND_BOMBING, "1f4a5", "Bomb"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_INTERCEPT, Civ3Hud.COMMAND_INTERCEPT, "2708", "Intercept"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_REBASE, Civ3Hud.COMMAND_REBASE, "2708", "Rebase"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_UPGRADE, Civ3Hud.COMMAND_UPGRADE, "2b50", "Upgrade"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_PILLAGE, Civ3Hud.COMMAND_PILLAGE, "1f525", "Pillage"),
+                new ProcCommandBar.Entry(Civ3Hud.CAN_DISBAND, Civ3Hud.COMMAND_DISBAND, "1f480", "Disband"));
     }
 
     /** Открыт ли собственный экран города (режим без листов Civ3). */
@@ -5605,7 +5656,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (diplomacy.available()) {
                     diplomacy.offer(world, activePlayer, player, deal);
                 } else {
-                    procDiplomacy.offer(world, activePlayer, player, deal);
+                    procDiplomacy.offer(new ProcDiplomacyPort(world, activePlayer, player), activePlayer, player, deal);
                 }
                 if (record != null) {
                     record.proposal(player, deal);

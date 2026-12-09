@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -10,10 +10,10 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
 /**
  * Мини-карта в правом нижнем углу для режима с собственной графикой: картинку (по точке на клетку, цвета рельефа
- * и владельца) собирает {@link Civ3Hud#setMap} при каждом снимке мира, здесь она только выводится с рамкой окна
+ * и владельца) собирает {@code Civ3Hud.setMap} в desktop при каждом снимке мира, здесь она только выводится с рамкой окна
  * камеры, а щелчок и протяжка по ней двигают камеру.
  */
-final class ProcMinimap {
+public final class ProcMinimap {
 
     private static final int MARGIN = 12;
     private static final int MAX_W = 320;
@@ -34,7 +34,7 @@ final class ProcMinimap {
     }
 
     /** Мировая точка, на которую указывает курсор, или {@code null}, если он не над мини-картой. */
-    float[] target(int mouseX, int mouseY, int screenWidth, int screenHeight, float mapW, float mapH) {
+    public float[] target(int mouseX, int mouseY, int screenWidth, int screenHeight, float mapW, float mapH) {
         if (!fits(screenWidth)) {
             return null;
         }
@@ -50,7 +50,7 @@ final class ProcMinimap {
         return new float[] {fx * mapW, -fy * mapH};
     }
 
-    void draw(ShapeRenderer shapes, SpriteBatch batch, Texture minimap, OrthographicCamera camera, int screenWidth,
+    public void draw(ShapeRenderer shapes, SpriteBatch batch, Texture minimap, OrthographicCamera camera, int screenWidth,
               int screenHeight, float mapW, float mapH) {
         if (minimap == null || !fits(screenWidth)) {
             return;

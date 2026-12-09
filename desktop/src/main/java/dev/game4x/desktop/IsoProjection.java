@@ -8,7 +8,7 @@ import dev.game4x.core.grid.TilePos;
  * Изометрия существует только здесь, в рендере.
  * Ось Y экрана в LibGDX направлена вверх, поэтому мировая Y инвертирована.
  */
-public final class IsoProjection {
+public final class IsoProjection implements dev.game4x.renderproc.Projection {
 
     private final float halfW;
     private final float halfH;
@@ -19,10 +19,12 @@ public final class IsoProjection {
     }
 
     /** Центр клетки (x, y) в мировых координатах. */
+    @Override
     public float worldX(int tx, int ty) {
         return tx * halfW;
     }
 
+    @Override
     public float worldY(int tx, int ty) {
         return -ty * halfH;
     }
@@ -37,10 +39,12 @@ public final class IsoProjection {
         return new TilePos(u - v, u + v);
     }
 
+    @Override
     public float halfW() {
         return halfW;
     }
 
+    @Override
     public float halfH() {
         return halfH;
     }

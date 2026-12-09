@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -20,17 +20,17 @@ import java.util.List;
  * переставляются на самой карте, как и без экрана города. Только рисует и отвечает «что под курсором» —
  * действие выполняет {@code PrototypeGame}.
  */
-final class ProcCityScreen {
+public final class ProcCityScreen {
 
-    static final int NONE = -1;
-    static final int ACTION_CLOSE = -2;
-    static final int ACTION_PREVIOUS = -3;
-    static final int ACTION_NEXT = -4;
-    static final int ACTION_HURRY = -5;
-    static final int ACTION_WORKERS = -6;
+    public static final int NONE = -1;
+    public static final int ACTION_CLOSE = -2;
+    public static final int ACTION_PREVIOUS = -3;
+    public static final int ACTION_NEXT = -4;
+    public static final int ACTION_HURRY = -5;
+    public static final int ACTION_WORKERS = -6;
 
     /** Клетка округи под курсором: {@code AREA + номер клетки}. */
-    static final int AREA = 1_000_000;
+    public static final int AREA = 1_000_000;
     private static final float AREA_SCALE = 0.62f;
     private static final int W = 1040;
     private static final int H = 500;
@@ -43,14 +43,14 @@ final class ProcCityScreen {
     private static final Color MUTED = new Color(0.65f, 0.7f, 0.78f, 1f);
 
     /** Где клетка относительно города на карте в точках экрана (ромб 128×64, как в проекции), с учётом заворота. */
-    interface Offset {
+    public interface Offset {
         float[] of(int city, int tile);
     }
 
     private final ProcSprites sprites;
     private int listScroll;
 
-    ProcCityScreen(ProcSprites sprites) {
+    public ProcCityScreen(ProcSprites sprites) {
         this.sprites = sprites;
     }
 
@@ -63,7 +63,7 @@ final class ProcCityScreen {
     }
 
     /** Строки «можно строить»: номера в общем списке «типы юнитов, затем постройки». */
-    static List<Integer> offered(MapSnapshot map, int city) {
+    public static List<Integer> offered(MapSnapshot map, int city) {
         List<Integer> items = new ArrayList<>();
         int units = map.unitTypes().size();
         for (int type = 0; type < units; type++) {
@@ -86,7 +86,7 @@ final class ProcCityScreen {
 
     private static String itemName(MapSnapshot map, int item) {
         int units = map.unitTypes().size();
-        return item < units ? Civ3UnitRenderer.displayName(map.unitTypes().get(item).id())
+        return item < units ? UnitNames.display(map.unitTypes().get(item).id())
                 : map.buildings().get(item - units).name();
     }
 
@@ -108,12 +108,12 @@ final class ProcCityScreen {
     }
 
     /** Прокрутка списка производства колесом. */
-    void scroll(int rows, MapSnapshot map, int city) {
+    public void scroll(int rows, MapSnapshot map, int city) {
         int max = Math.max(0, offered(map, city).size() - rows());
         listScroll = Math.max(0, Math.min(max, listScroll + rows));
     }
 
-    void reset() {
+    public void reset() {
         listScroll = 0;
     }
 
@@ -121,7 +121,7 @@ final class ProcCityScreen {
      * Что под курсором: номер строки списка производства (от нуля и выше), {@code ACTION_*} или {@link #NONE}.
      * {@code mouseY} — от верхнего края окна.
      */
-    int hit(int mouseX, int mouseY, int width, int height, MapSnapshot map, int city) {
+    public int hit(int mouseX, int mouseY, int width, int height, MapSnapshot map, int city) {
         float y = height - mouseY;
         float x0 = left(width);
         float y0 = bottom(height);
@@ -165,7 +165,7 @@ final class ProcCityScreen {
 
     private Offset offset;
 
-    void setOffset(Offset offset) {
+    public void setOffset(Offset offset) {
         this.offset = offset;
     }
 
@@ -178,12 +178,12 @@ final class ProcCityScreen {
     }
 
     /** Номер в общем списке производства для строки списка, которую вернул {@link #hit}. */
-    int itemAt(int row, MapSnapshot map, int city) {
+    public int itemAt(int row, MapSnapshot map, int city) {
         List<Integer> items = offered(map, city);
         return row >= 0 && row < items.size() ? items.get(row) : NONE;
     }
 
-    boolean contains(int mouseX, int mouseY, int width, int height) {
+    public boolean contains(int mouseX, int mouseY, int width, int height) {
         float y = height - mouseY;
         return inside(mouseX, y, left(width), bottom(height), W, H);
     }
@@ -192,7 +192,7 @@ final class ProcCityScreen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, BitmapFont small, MapSnapshot map, int city,
+    public void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, BitmapFont small, MapSnapshot map, int city,
               Color owner, int width, int height, int hover) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);

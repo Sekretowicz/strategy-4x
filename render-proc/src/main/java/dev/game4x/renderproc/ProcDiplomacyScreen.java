@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -8,12 +8,9 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import dev.game4x.core.ai.DealAi;
-import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
-import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.view.MapSnapshot;
-import dev.game4x.core.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +22,7 @@ import java.util.Locale;
  * мир или война, действующие сделки). Правила и ИИ те же, что у {@code DiplomacyScreen}: {@code DealRules},
  * {@code DealAi}, {@code DiplomacyRules}; реплик оригинала нет — короткие свои.
  */
-final class ProcDiplomacyScreen {
+public final class ProcDiplomacyScreen {
 
     private static final int W = 980;
     private static final int H = 620;
@@ -41,7 +38,7 @@ final class ProcDiplomacyScreen {
             "Ask for offer", "Clear table", "", "Active deals", "Goodbye"};
 
     private final Runnable changed;
-    private World world;
+    private DiplomacyPort port;
     private int me;
     private int other;
     private boolean open;
@@ -55,20 +52,20 @@ final class ProcDiplomacyScreen {
     private int hoverRow = -1;
     private int hoverSide = -1;
 
-    ProcDiplomacyScreen(Runnable changed) {
+    public ProcDiplomacyScreen(Runnable changed) {
         this.changed = changed;
     }
 
-    boolean isOpen() {
+    public boolean isOpen() {
         return open;
     }
 
-    void close() {
+    public void close() {
         open = false;
     }
 
-    void open(World inWorld, int player, int with) {
-        world = inWorld;
+    public void open(DiplomacyPort inPort, int player, int with) {
+        port = inPort;
         me = player;
         other = with;
         open = true;
@@ -77,18 +74,18 @@ final class ProcDiplomacyScreen {
         deal.clear();
         scroll[0] = scroll[1] = 0;
         refreshOffers();
-        reply = world.atWar(me, other) ? "We are at war. Speak, or leave." : "Greetings. What do you propose?";
+        reply = port.atWar() ? "We are at war. Speak, or leave." : "Greetings. What do you propose?";
     }
 
-    void offer(World inWorld, int player, int with, long[] items) {
-        open(inWorld, player, with);
+    public void offer(DiplomacyPort inPort, int player, int with, long[] items) {
+        open(inPort, player, with);
         for (long item : items) {
             deal.add(item);
         }
         reply = "I have a proposal for you. Do you accept?";
     }
 
-    void back() {
+    public void back() {
         if (active) {
             active = false;
         } else {
@@ -97,8 +94,8 @@ final class ProcDiplomacyScreen {
     }
 
     private void refreshOffers() {
-        offers[0] = DealRules.offerable(world, other, me);
-        offers[1] = DealRules.offerable(world, me, other);
+        offers[0] = port.offerable(other, me);
+        offers[1] = port.offerable(me, other);
     }
 
     private long[] items() {
@@ -110,27 +107,14 @@ final class ProcDiplomacyScreen {
     }
 
     private String playerName(int player) {
-        return world.playerCiv(player) == null ? "Player " + (player + 1) : world.playerCiv(player).name();
+        return port.playerName(player);
     }
 
     private String label(long item) {
-        int arg = DealRules.arg(item);
         return switch (DealRules.kind(item)) {
-            case PEACE -> "Peace Treaty";
-            case ROP -> "Right of Passage";
-            case MPP -> "Mutual Protection Pact";
-            case ALLIANCE -> "Alliance vs. " + playerName(arg);
-            case EMBARGO -> "Embargo vs. " + playerName(arg);
-            case CONTACT -> "Contact with " + playerName(arg);
-            case WORLD_MAP -> "World Map";
-            case TERRITORY_MAP -> "Territory Map";
-            case RESOURCE -> world.map().resourceTypes().get(arg).name()
-                    + (world.map().resourceTypes().get(arg).kind() == ResourceDef.Kind.LUXURY ? " (luxury)" : "");
             case GOLD -> "Gold (up to " + DealRules.amount(item) + ")";
             case GOLD_PER_TURN -> "Gold per turn (up to " + DealRules.amount(item) + ")";
-            case TECH -> world.techs().get(arg).name();
-            case CITY -> "City: " + world.cityName(arg);
-            case WORKER -> "Worker: " + Civ3UnitRenderer.displayName(world.unitDef(arg).id());
+            default -> port.itemName(item);
         };
     }
 
@@ -176,13 +160,13 @@ final class ProcDiplomacyScreen {
 
     private String buttonLabel(int index) {
         if (index == 4) {
-            return world.atWar(me, other) ? "Discuss peace" : confirmWar ? "Really declare war?" : "Declare war";
+            return port.atWar() ? "Discuss peace" : confirmWar ? "Really declare war?" : "Declare war";
         }
         return BUTTONS[index];
     }
 
     /** Колесо над списком стороны. */
-    void scroll(int amount, int x, int width) {
+    public void scroll(int amount, int x, int width) {
         int side = x < width / 2 ? 0 : 1;
         int max = Math.max(0, offers[side].length - visible());
         scroll[side] = Math.max(0, Math.min(max, scroll[side] + amount));
@@ -214,7 +198,7 @@ final class ProcDiplomacyScreen {
         return new int[]{-1, 0, 0};
     }
 
-    void click(int mouseX, int mouseY, int width, int height) {
+    public void click(int mouseX, int mouseY, int width, int height) {
         int[] hit = at(mouseX, mouseY, width, height);
         switch (hit[0]) {
             case 3 -> close();
@@ -251,11 +235,11 @@ final class ProcDiplomacyScreen {
     }
 
     private void button(int index) {
-        boolean war = world.atWar(me, other);
+        boolean war = port.atWar();
         switch (index) {
             case 0 -> propose(war);
             case 1 -> {
-                long[] counter = DealAi.counter(world, other, me, items());
+                long[] counter = port.counter(items());
                 if (counter.length == 0) {
                     reply = "I don't think any such trade is possible.";
                 } else {
@@ -264,7 +248,7 @@ final class ProcDiplomacyScreen {
                 }
             }
             case 2 -> {
-                long[] bid = DealAi.bid(world, other, me, items());
+                long[] bid = port.bid(items());
                 if (bid.length == 0) {
                     reply = "I don't think any such trade is possible.";
                 } else {
@@ -279,11 +263,11 @@ final class ProcDiplomacyScreen {
                     deal.add(DealRules.item(Kind.PEACE, me));
                     reply = "Let us talk about peace.";
                 } else if (!confirmWar) {
-                    confirmWar = DiplomacyRules.canDeclareWar(world, me, other) == DiplomacyRules.War.OK;
+                    confirmWar = port.canDeclareWar();
                     if (!confirmWar) {
                         reply = "War cannot be declared on them now.";
                     }
-                } else if (DiplomacyRules.declareWar(world, me, other) == DiplomacyRules.War.OK) {
+                } else if (port.declareWar()) {
                     close();
                     changed.run();
                 }
@@ -309,8 +293,8 @@ final class ProcDiplomacyScreen {
             return;
         }
         long[] items = items();
-        DealAi.Verdict verdict = DealAi.judge(world, other, me, items);
-        if (verdict == DealAi.Verdict.ACCEPT && DealRules.sign(world, me, other, items) == DealRules.Offer.OK) {
+        DealAi.Verdict verdict = port.judge(items);
+        if (verdict == DealAi.Verdict.ACCEPT && port.sign(items)) {
             deal.clear();
             reply = war ? "Very well, there will be peace." : "We accept.";
             changed.run();
@@ -327,7 +311,7 @@ final class ProcDiplomacyScreen {
 
     private String advice() {
         if (!deal.isEmpty()) {
-            return switch (DealAi.judge(world, other, me, items())) {
+            return switch (port.judge(items())) {
                 case ACCEPT -> "Advisor: they will accept this deal.";
                 case CLOSE -> "Advisor: they are close to accepting.";
                 case DOUBTFUL -> "Advisor: I doubt they would accept this.";
@@ -335,27 +319,17 @@ final class ProcDiplomacyScreen {
                 case NEVER -> "Advisor: they will never agree to this.";
             };
         }
-        return world.atWar(me, other) ? "We are at war with " + playerName(other) + "."
-                : "We are at peace with " + playerName(other) + (world.hasEmbassy(me, other) ? ", with an embassy."
+        return port.atWar() ? "We are at war with " + playerName(other) + "."
+                : "We are at peace with " + playerName(other) + (port.hasEmbassy() ? ", with an embassy."
                 : ", without an embassy.");
     }
 
     /** Строки действующих сделок пары: номер сделки, пункт. */
     private List<long[]> activeItems() {
-        List<long[]> rows = new ArrayList<>();
-        for (int number = 0; number < world.dealSlots(); number++) {
-            if (!world.dealExists(number) || !DealRules.party(world, number, me)
-                    || !DealRules.party(world, number, other)) {
-                continue;
-            }
-            for (long item : world.dealItems(number)) {
-                rows.add(new long[]{number, item});
-            }
-        }
-        return rows;
+        return port.activeDeals();
     }
 
-    void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, BitmapFont small, MapSnapshot map,
+    public void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, BitmapFont small, MapSnapshot map,
               Color[] colors, int width, int height, int mouseX, int mouseY) {
         int[] hit = at(mouseX, mouseY, width, height);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -419,7 +393,7 @@ final class ProcDiplomacyScreen {
                 if (row >= visible()) {
                     break;
                 }
-                int turns = DealRules.turnsLeft(world, (int) entry[0]);
+                int turns = port.turnsLeft((int) entry[0]);
                 small.draw(batch, (turns > 0 ? "(" + turns + ") " : "") + (DealRules.kind(entry[1]).mutual()
                         ? "Both: " : playerName(DealRules.giver(entry[1])) + ": ") + tableLabel(entry[1]),
                         tableX(width) + 6, rowTop(height, row) + 17, COL_W - 12, Align.left, false);

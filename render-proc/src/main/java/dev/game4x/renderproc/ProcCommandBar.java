@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -17,36 +17,11 @@ import java.util.List;
  * короткое имя. Какие команды есть сейчас, решает {@code PrototypeGame.abilities()} (его спрашивает ядро),
  * а выполняет их тот же {@code runCommand}, что и клавиши, — панель только рисует и ловит щелчки.
  */
-final class ProcCommandBar {
+public final class ProcCommandBar {
 
-    private record Entry(int ability, int command, String code, String label) {
+    /** Кнопка: бит умения в маске {@code abilities}, номер команды, значок (код эмодзи или {@code null}), подпись. */
+    public record Entry(int ability, int command, String code, String label) {
     }
-
-    private static final Entry[] ENTRIES = {
-            new Entry(Civ3Hud.CAN_FOUND_CITY, Civ3Hud.COMMAND_FOUND_CITY, "1f3e0", "Found city"),
-            new Entry(Civ3Hud.CAN_COLONY, Civ3Hud.COMMAND_COLONY, "26fa", "Colony"),
-            new Entry(Civ3Hud.CAN_JOIN_CITY, Civ3Hud.COMMAND_JOIN_CITY, "1f3db", "Join city"),
-            new Entry(Civ3Hud.CAN_ROAD, Civ3Hud.COMMAND_ROAD, "1f9f1", "Road"),
-            new Entry(Civ3Hud.CAN_RAILROAD, Civ3Hud.COMMAND_RAILROAD, "2699", "Railroad"),
-            new Entry(Civ3Hud.CAN_MINE, Civ3Hud.COMMAND_MINE, "26cf", "Mine"),
-            new Entry(Civ3Hud.CAN_IRRIGATE, Civ3Hud.COMMAND_IRRIGATE, "1f4a7", "Irrigate"),
-            new Entry(Civ3Hud.CAN_CLEAR_FOREST, Civ3Hud.COMMAND_CLEAR_FOREST, "1f332", "Clear"),
-            new Entry(Civ3Hud.CAN_CLEAR_WETLANDS, Civ3Hud.COMMAND_CLEAR_WETLANDS, "1f4a7", "Drain"),
-            new Entry(Civ3Hud.CAN_FORTRESS, Civ3Hud.COMMAND_FORTRESS, "1f3f0", "Fortress"),
-            new Entry(Civ3Hud.CAN_AIRFIELD, Civ3Hud.COMMAND_AIRFIELD, "2708", "Airfield"),
-            new Entry(Civ3Hud.CAN_GOTO, Civ3Hud.COMMAND_GOTO, "1f9ed", "Go to"),
-            new Entry(Civ3Hud.CAN_FORTIFY, Civ3Hud.COMMAND_FORTIFY, "1f6e1", "Fortify"),
-            new Entry(Civ3Hud.CAN_SENTRY, Civ3Hud.COMMAND_SENTRY, "1f6a9", "Sentry"),
-            new Entry(Civ3Hud.CAN_SKIP, Civ3Hud.COMMAND_SKIP, "270b", "Hold"),
-            new Entry(Civ3Hud.CAN_WAIT, Civ3Hud.COMMAND_WAIT, "23f3", "Wait"),
-            new Entry(Civ3Hud.CAN_BOMBARD, Civ3Hud.COMMAND_BOMBARD, "1f4a3", "Bombard"),
-            new Entry(Civ3Hud.CAN_BOMBING, Civ3Hud.COMMAND_BOMBING, "1f4a5", "Bomb"),
-            new Entry(Civ3Hud.CAN_INTERCEPT, Civ3Hud.COMMAND_INTERCEPT, "2708", "Intercept"),
-            new Entry(Civ3Hud.CAN_REBASE, Civ3Hud.COMMAND_REBASE, "2708", "Rebase"),
-            new Entry(Civ3Hud.CAN_UPGRADE, Civ3Hud.COMMAND_UPGRADE, "2b50", "Upgrade"),
-            new Entry(Civ3Hud.CAN_PILLAGE, Civ3Hud.COMMAND_PILLAGE, "1f525", "Pillage"),
-            new Entry(Civ3Hud.CAN_DISBAND, Civ3Hud.COMMAND_DISBAND, "1f480", "Disband"),
-    };
 
     private static final int MARGIN = 12;
     /** Низ колонки: над строкой о клетке в левом нижнем углу. */
@@ -59,14 +34,22 @@ final class ProcCommandBar {
     private static final Color BUTTON = new Color(0.22f, 0.30f, 0.40f, 1f);
 
     private final ProcSprites sprites;
+    private final java.util.List<Entry> entries;
+    private final int none;
 
-    ProcCommandBar(ProcSprites sprites) {
+    /**
+     * @param entries кнопки в порядке показа; номера умений и команд придумывает хозяин панели
+     * @param none    что вернуть, когда под курсором нет кнопки
+     */
+    public ProcCommandBar(ProcSprites sprites, java.util.List<Entry> entries, int none) {
         this.sprites = sprites;
+        this.entries = java.util.List.copyOf(entries);
+        this.none = none;
     }
 
-    private static List<Entry> visible(int abilities) {
+    private List<Entry> visible(int abilities) {
         List<Entry> shown = new ArrayList<>();
-        for (Entry entry : ENTRIES) {
+        for (Entry entry : entries) {
             if ((abilities & entry.ability) != 0) {
                 shown.add(entry);
             }
@@ -84,8 +67,8 @@ final class ProcCommandBar {
         return BOTTOM + index / COLUMNS * (H + GAP);
     }
 
-    /** Команда под курсором ({@code mouseY} от верхнего края окна) или {@link Civ3Hud#NO_COMMAND}. */
-    int commandAt(int mouseX, int mouseY, int screenHeight, int abilities) {
+    /** Команда под курсором ({@code mouseY} от верхнего края окна) или {@code none}. */
+    public int commandAt(int mouseX, int mouseY, int screenHeight, int abilities) {
         List<Entry> shown = visible(abilities);
         int y = screenHeight - mouseY;
         for (int i = 0; i < shown.size(); i++) {
@@ -93,10 +76,10 @@ final class ProcCommandBar {
                 return shown.get(i).command;
             }
         }
-        return Civ3Hud.NO_COMMAND;
+        return none;
     }
 
-    void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, int abilities, int hover, int pressed) {
+    public void draw(ShapeRenderer shapes, SpriteBatch batch, BitmapFont font, int abilities, int hover, int pressed) {
         List<Entry> shown = visible(abilities);
         if (shown.isEmpty()) {
             return;

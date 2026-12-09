@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -18,14 +18,14 @@ import dev.game4x.core.world.TileFeature;
  * дороги и надстройки (холмы, горы, лес) сзади вперёд. Для каждой клетки при {@link #update} выбираются
  * картинки, дальше кадр только рисует видимые.
  */
-final class ProcTerrainRenderer {
+public final class ProcTerrainRenderer {
 
     private static final String[] KNOWN_GROUNDS = {"grassland", "plains", "desert", "tundra", "flood_plain", "coast",
             "sea", "ocean"};
     private static final float RIVER_ANCHOR_X = 72;
     private static final float RIVER_ANCHOR_Y = 40;
 
-    private final IsoProjection iso;
+    private final Projection iso;
     private final ProcSprites sprites;
 
     private MapSnapshot map;
@@ -45,13 +45,13 @@ final class ProcTerrainRenderer {
     private static final int EXTRA_IRRIGATION = 2;
     private static final int EXTRA_FORTRESS = 4;
 
-    ProcTerrainRenderer(IsoProjection iso, ProcSprites sprites) {
+    public ProcTerrainRenderer(Projection iso, ProcSprites sprites) {
         this.iso = iso;
         this.sprites = sprites;
     }
 
     /** Выбирает картинки для каждой клетки по снимку мира. */
-    void update(MapSnapshot snapshot, int viewer) {
+    public void update(MapSnapshot snapshot, int viewer) {
         this.map = snapshot;
         this.grid = snapshot.grid();
         this.viewer = viewer;
@@ -151,7 +151,7 @@ final class ProcTerrainRenderer {
     }
 
     /** Грунт, мелководье у берега, болота и реки. Вызывать между {@code batch.begin()} и {@code end()}. */
-    void drawGround(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
+    public void drawGround(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
         float halfViewW = camera.viewportWidth * camera.zoom / 2;
         float halfViewH = camera.viewportHeight * camera.zoom / 2;
         for (int tile = 0; tile < base.length; tile++) {
@@ -192,7 +192,7 @@ final class ProcTerrainRenderer {
      * Дороги и железные дороги линиями от центра клетки к центру соседней с дорогой. Вызывать между
      * {@code shapes.begin(Filled)} и {@code end()}.
      */
-    void drawRoads(ShapeRenderer shapes, OrthographicCamera camera, float dx, float dy) {
+    public void drawRoads(ShapeRenderer shapes, OrthographicCamera camera, float dx, float dy) {
         float halfViewW = camera.viewportWidth * camera.zoom / 2;
         float halfViewH = camera.viewportHeight * camera.zoom / 2;
         int[] near = grid.neighborTable();
@@ -264,7 +264,7 @@ final class ProcTerrainRenderer {
      * Холмы, горы, лес, улучшения и ресурсы сзади вперёд: номера клеток идут по строкам сверху вниз, а надстройка
      * выше своей клетки, поэтому нижняя строка закрывает верхнюю. Вызывать между {@code batch.begin()} и {@code end()}.
      */
-    void drawObjects(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
+    public void drawObjects(SpriteBatch batch, OrthographicCamera camera, float dx, float dy) {
         float halfViewW = camera.viewportWidth * camera.zoom / 2;
         float halfViewH = camera.viewportHeight * camera.zoom / 2;
         float lift = ProcArt.SPRITE - ProcArt.ANCHOR_Y;

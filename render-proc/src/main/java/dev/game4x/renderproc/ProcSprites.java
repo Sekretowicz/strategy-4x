@@ -1,4 +1,4 @@
-package dev.game4x.desktop;
+package dev.game4x.renderproc;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -22,7 +22,7 @@ import java.util.Map;
  * (один атлас — рендер не переключает текстуры между плитками), плюс рисование города, юнита и значка ресурса.
  * Всё, что красится под игрока, — белые спрайты, цвет даёт множитель батча.
  */
-final class ProcSprites implements Disposable {
+public final class ProcSprites implements Disposable {
 
     private static final int ATLAS_W = 2048;
     private static final int PAD = 2;
@@ -37,7 +37,7 @@ final class ProcSprites implements Disposable {
         this.texture = texture;
     }
 
-    static ProcSprites create() {
+    public static ProcSprites create() {
         Map<String, RgbaImage> images = ProcArt.buildAll();
         List<Map.Entry<String, RgbaImage>> order = new ArrayList<>(images.entrySet());
         order.sort((a, b) -> Integer.compare(b.getValue().height(), a.getValue().height()));
@@ -121,27 +121,27 @@ final class ProcSprites implements Disposable {
         }
     }
 
-    TextureRegion region(String name) {
+    public TextureRegion region(String name) {
         return regions.get(name);
     }
 
     /** Значок типа юнита (эмодзи) по id. */
-    TextureRegion unitIcon(String id) {
+    public TextureRegion unitIcon(String id) {
         return unitIcons.computeIfAbsent(id, key -> regions.get("em:" + ProcEmoji.forUnit(key)));
     }
 
-    TextureRegion resourceIcon(String id, String name) {
+    public TextureRegion resourceIcon(String id, String name) {
         return resourceIcons.computeIfAbsent(id, key -> regions.get("em:" + ProcEmoji.forResource(key, name)));
     }
 
-    TextureRegion emoji(String code) {
+    public TextureRegion emoji(String code) {
         return regions.get("em:" + code);
     }
 
     // ---------------------------------------------------------------- рисование
 
     /** Дома города на клетке с центром ({@code cx}, {@code cy}); ободок и флаг красятся в цвет игрока. */
-    void drawCity(SpriteBatch batch, int sizeLevel, Color owner, float cx, float cy) {
+    public void drawCity(SpriteBatch batch, int sizeLevel, Color owner, float cx, float cy) {
         float left = cx - ProcArt.SPRITE / 2f;
         float bottom = cy - (ProcArt.SPRITE - ProcArt.ANCHOR_Y);
         batch.setColor(owner);
@@ -158,7 +158,7 @@ final class ProcSprites implements Disposable {
      *
      * @param tired юнит уже сходил: маркер тусклый
      */
-    void drawUnit(SpriteBatch batch, String unitId, Color owner, boolean tired, float cx, float cy) {
+    public void drawUnit(SpriteBatch batch, String unitId, Color owner, boolean tired, float cx, float cy) {
         float left = cx - ProcArt.MARKER_W / 2f;
         float bottom = cy - 12;
         float shade = tired ? 0.66f : 1f;
@@ -177,7 +177,7 @@ final class ProcSprites implements Disposable {
     }
 
     /** Значок ресурса на круглой плашке; ({@code x}, {@code y}) — центр плашки. */
-    void drawResource(SpriteBatch batch, TextureRegion icon, float x, float y) {
+    public void drawResource(SpriteBatch batch, TextureRegion icon, float x, float y) {
         batch.draw(regions.get("badge"), x - ProcArt.BADGE / 2f, y - ProcArt.BADGE / 2f + 1);
         if (icon != null) {
             batch.draw(icon, x - 9.5f, y - 8.5f, 19, 19);
