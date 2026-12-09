@@ -30,6 +30,7 @@ import dev.game4x.civ3render.Civ3TerrainRenderer;
 import dev.game4x.rendercommon.IsoProjection;
 
 import dev.game4x.renderproc.ProcAdvisorScreen;
+import dev.game4x.renderproc.ProcTileInfo;
 import dev.game4x.renderproc.ProcCityScreen;
 import dev.game4x.renderproc.ProcCommandBar;
 import dev.game4x.renderproc.ProcDiplomacyScreen;
@@ -192,6 +193,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcMinimap procMinimap;
     private ProcCityScreen procCity;
     private ProcAdvisorScreen procAdvisors;
+    private ProcTileInfo procTileInfo;
     private ProcDiplomacyScreen procDiplomacy;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
@@ -394,6 +396,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         procMinimap = proc == null ? null : new ProcMinimap();
         procCity = proc == null ? null : new ProcCityScreen(proc);
         procAdvisors = proc == null ? null : new ProcAdvisorScreen(proc);
+        procTileInfo = proc == null ? null : new ProcTileInfo();
         if (procCity != null) {
             procCity.setOffset(this::procTileOffset);
         }
@@ -1578,6 +1581,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         stats.close();
         if (tileInfo.isOpen()) {
             tileInfo.close();
+        }
+        if (procTileInfo != null) {
+            procTileInfo.close();
         }
         if (contextMenu.isOpen()) {
             contextMenu.close();
@@ -3177,6 +3183,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (tileInfo.isOpen()) {
             drawTileInfo();
         }
+        if (procTileInfo != null && procTileInfo.isOpen()) {
+            procTileInfo.draw(shapes, batch, panel.font(), panel.smallFont(), Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight());
+        }
         if (procDiplomacy != null && procDiplomacy.isOpen()) {
             procDiplomacy.draw(shapes, batch, panel.font(), panel.smallFont(), map, PLAYER_COLORS,
                     Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), Gdx.input.getX(), Gdx.input.getY());
@@ -3270,7 +3280,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает сведения о клетке над ней самой; о неразведанной клетке сказать нечего. */
     private void openTileInfo(int tile, float nearX, float nearYDown) {
-        if (!map.explored(viewer(), tile) || !tileInfo.available() && popups.isOpen()) {
+        if (!map.explored(viewer(), tile) || !tileInfo.available() && procTileInfo == null && popups.isOpen()) {
             return;
         }
         String name = map.terrainAt(tile).name();
@@ -3284,6 +3294,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         String[] right = {"Food: " + map.tileFood(tile) + "   Gold: " + map.tileCommerce(tile),
                 "Shields: " + map.tileShields(tile)};
+        if (!tileInfo.available() && procTileInfo != null) {
+            procTileInfo.open(map, viewer(), tile, grid.x(tile), grid.y(tile), nearX, nearYDown);
+            contextMenu.close();
+            targeting = TARGET_NONE;
+            path = new int[0];
+            return;
+        }
         if (!tileInfo.available()) {
             // Без листа окна сведения идут обычным окном-сообщением.
             popups.show(Popup.text(String.join("\n", left) + "\n" + String.join("\n", right)
@@ -3297,6 +3314,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         contextMenu.close();
         targeting = TARGET_NONE;
         path = new int[0];
+    }
+
+    /** Карточка «Tile Info» собственного рендера: любой щелчок, Esc или Enter закрывают её. */
+    private void handleProcTileInfo() {
+        boolean rightJust = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
+                || leftJustDown || rightJust) {
+            procTileInfo.close();
+            // Щелчок, закрывший карточку, ни карте, ни меню не достаётся.
+            rightWasDown = false;
+        }
     }
 
     /** Ввод при открытом окне сведений о клетке: крестик, Esc, Enter или щелчок мимо окна закрывают его. */
@@ -3457,6 +3485,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (procCityOpen()) {
             handleProcCityInput();
+            return;
+        }
+        if (procTileInfo != null && procTileInfo.isOpen()) {
+            handleProcTileInfo();
             return;
         }
         if (tileInfo.isOpen()) {
