@@ -192,7 +192,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcMinimap procMinimap;
     private ProcCityScreen procCity;
     private ProcAdvisorScreen procAdvisors;
-    private float procDragMoved;
     private ProcDiplomacyScreen procDiplomacy;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
@@ -469,6 +468,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
+            if (procAdvisors != null) {
+                procAdvisors.setTechPositions(loaded.techPositions());
+            }
             advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
@@ -778,6 +780,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             openAdvisor(java.util.List.of("domestic", "trade", "military", "foreign", "culture", "science")
                     .indexOf(advisor));
             advisors.shiftEra(Integer.getInteger("s4x.era", 0));
+            if (procAdvisors != null && Integer.getInteger("s4x.era") != null) {
+                procAdvisors.showEra(Integer.getInteger("s4x.era"));
+            }
             // s4x.army=city|unit — как военный советник разбивает армии; s4x.rival=N — с каким игроком
             // сравнивает, s4x.rival=menu — раскрыть список игроков.
             advisors.setArmyView("unit".equals(System.getProperty("s4x.army")));
@@ -1368,6 +1373,26 @@ public final class PrototypeGame extends ApplicationAdapter {
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
     }
 
+    /**
+     * Места рамок технологий для собственного экрана советника: из установки Civ3 (если есть), иначе из
+     * {@code biq/conquests.biq} — те же правила, что у партии по спеке.
+     */
+    private java.util.Map<String, int[]> procTechPositions() {
+        if (!generatedMaps.techPositions().isEmpty()) {
+            return generatedMaps.techPositions();
+        }
+        Path rules = Path.of("biq", "conquests.biq");
+        if (!java.nio.file.Files.isRegularFile(rules)) {
+            rules = Path.of("..", "biq", "conquests.biq");
+        }
+        try {
+            return java.nio.file.Files.isRegularFile(rules)
+                    ? Civ3Scenario.techPositions(dev.game4x.civ3.BiqFile.read(rules)) : java.util.Map.of();
+        } catch (RuntimeException e) {
+            return java.util.Map.of();
+        }
+    }
+
     private Optional<Path> scenarioFile(String name) {
         Path direct = Path.of(name);
         if (Files.isRegularFile(direct)) {
@@ -1394,6 +1419,9 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void showRecorded() {
         advisors.setTechPositions(generatedMaps.techPositions());
+        if (procAdvisors != null) {
+            procAdvisors.setTechPositions(procTechPositions());
+        }
         buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
         advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                 generatedMaps.techBuildings());
@@ -1643,6 +1671,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             advisors.setTechPositions(generatedMaps.techPositions());
+        if (procAdvisors != null) {
+            procAdvisors.setTechPositions(procTechPositions());
+        }
             buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
             advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                     generatedMaps.techBuildings());
@@ -2347,19 +2378,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         boolean click = leftJustDown;
-        if (procAdvisors.treeShown()) {
-            // Дерево технологий: перетаскивание двигает его, щелчок без сдвига — выбор (по отпусканию кнопки).
-            if (leftJustDown) {
-                procDragMoved = 0;
-            } else if (Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
-                procDragMoved += Math.abs(Gdx.input.getDeltaX()) + Math.abs(Gdx.input.getDeltaY());
-                procAdvisors.dragTree(Gdx.input.getDeltaX(), Gdx.input.getDeltaY());
-            }
-            int over = procAdvisors.hit(Gdx.input.getX(), Gdx.input.getY(), Gdx.graphics.getWidth(),
-                    Gdx.graphics.getHeight(), map, activePlayer);
-            // Выбор технологии — по отпусканию; закладки и крестик — сразу.
-            click = leftJustDown && over != ProcAdvisorScreen.NONE && over < ProcAdvisorScreen.TECH
-                    || leftReleased && procDragMoved < 6 && over >= ProcAdvisorScreen.TECH;
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) {
+            procAdvisors.scroll(-1);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) {
+            procAdvisors.scroll(1);
         }
         if (!click) {
             return;
@@ -2389,6 +2411,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         } else if (hit == ProcAdvisorScreen.REVOLUTION) {
             startRevolution();
+        } else if (hit >= ProcAdvisorScreen.ERA_TAB) {
+            procAdvisors.showEra(hit - ProcAdvisorScreen.ERA_TAB);
         } else if (hit >= ProcAdvisorScreen.TALK) {
             procAdvisors.close();
             openDiplomacy(hit - ProcAdvisorScreen.TALK);
