@@ -149,6 +149,13 @@ public final class PrototypeGame extends ApplicationAdapter {
     private final IsoProjection iso = new IsoProjection(128, 64);
 
     private Optional<Civ3Install> civ3 = Optional.empty();
+    /** Собственная графика проекта: есть, когда установки Civ3 нет (или задан {@code -Ds4x.art=proc}). */
+    private ProcSprites proc;
+    private ProcTerrainRenderer procTerrain;
+    private ProcCommandBar commandBar;
+    private ProcMinimap procMinimap;
+    private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
+    private int pressedProcCommand = Civ3Hud.NO_COMMAND;
     private GeneratedMap generatedMaps;
     /** Запись партии по спеке плейтеста ({@code s4x.spec}); {@code null} — партия не пишется. */
     private GameRecord record;
@@ -343,6 +350,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void create() {
         civ3 = findCiv3();
+        proc = civ3.isEmpty() ? ProcSprites.create() : null;
+        commandBar = proc == null ? null : new ProcCommandBar(proc);
+        procMinimap = proc == null ? null : new ProcMinimap();
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
         // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
@@ -388,6 +398,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
+        units.setProc(proc);
         pathOverlay = new PathOverlay(civ3, iso);
         strikeOverlay = new StrikeOverlay(civ3);
         contextMenu = new ContextMenu(panel.font());
@@ -1281,6 +1292,11 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Запуск бывает и из корня проекта, и из каталога модуля. */
     private static Optional<Civ3Install> findCiv3() {
+        // Собственная графика проекта вместо Civ3: -Ds4x.art=proc или переменная окружения S4X_ART=proc
+        // (переменная доходит и до игры, запущенной из окна запуска).
+        if ("proc".equals(System.getProperty("s4x.art", System.getenv("S4X_ART")))) {
+            return Optional.empty();
+        }
         return Civ3Install.fromLocalProperties(Path.of("local.properties"))
                 .or(() -> Civ3Install.fromLocalProperties(Path.of("..", "local.properties")));
     }
@@ -1718,6 +1734,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             cities.dispose();
         }
         cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS, citizenHeads);
+        cities.setProc(proc);
         cities.update(map, viewer());
         units.setViewer(viewer());
         pathfinder = new Pathfinder(grid);
@@ -1727,6 +1744,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         civ3Rivers = civ3Terrain.map(terrain -> new Civ3RiverRenderer(civ3.get(), iso, map));
         civ3Resources.ifPresent(Civ3ResourceRenderer::dispose);
         civ3Resources = civ3Terrain.map(terrain -> new Civ3ResourceRenderer(civ3.get(), iso, map, resourceIcons));
+        procTerrain = proc == null ? null : new ProcTerrainRenderer(iso, proc);
+        if (procTerrain != null) {
+            procTerrain.update(map, viewer());
+        }
 
         hovered = null;
         path = new int[0];
@@ -2184,6 +2205,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.update(map, viewer);
         fog.update(map, viewer);
         cities.update(map, viewer);
+        if (procTerrain != null) {
+            procTerrain.update(map, viewer);
+        }
         civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels(), viewer);
     }
 
@@ -2422,7 +2446,22 @@ public final class PrototypeGame extends ApplicationAdapter {
         } else {
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
-                    drawPlaceholderTerrain(dx, dy);
+                    if (procTerrain == null) {
+                        drawPlaceholderTerrain(dx, dy);
+                        continue;
+                    }
+                    batch.setProjectionMatrix(camera.combined);
+                    batch.begin();
+                    procTerrain.drawGround(batch, camera, dx, dy);
+                    batch.end();
+                    shapes.setProjectionMatrix(camera.combined);
+                    shapes.begin(ShapeRenderer.ShapeType.Filled);
+                    procTerrain.drawRoads(shapes, camera, dx, dy);
+                    shapes.end();
+                    batch.begin();
+                    procTerrain.drawObjects(batch, camera, dx, dy);
+                    cities.drawCities(batch, dx, dy);
+                    batch.end();
                 }
             }
             if (gridShown) {
@@ -2709,6 +2748,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                     (float) (Math.sin(time * 6) + 1) / 2, consoleButtons(),
                     pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
                             : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
+        }
+        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen()) {
+            commandBar.draw(shapes, batch, panel.smallFont(), abilities(), hoveredProcCommand, pressedProcCommand);
+        }
+        if (procMinimap != null && !civ3Panels && !cityScreenOpen()) {
+            procMinimap.draw(shapes, batch, civ3Hud.minimap(), camera, Gdx.graphics.getWidth(),
+                    Gdx.graphics.getHeight(), mapWidthPixels(), mapHeightPixels());
         }
         if (tileInfo.isOpen()) {
             drawTileInfo();
@@ -3163,8 +3209,27 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean unitSelected = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
         hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
                 unitSelected, abilities(), consoleButtons());
+        // Панель команд собственной графики: колонка слева, значит, щелчок по ней карте не достаётся.
+        boolean procBar = commandBar != null && !overPanel && button == Hud.NO_BUTTON && unitSelected;
+        hoveredProcCommand = !procBar ? Civ3Hud.NO_COMMAND : commandBar.commandAt(mouseX, mouseY, height, abilities());
+        if (leftJustDown) {
+            pressedProcCommand = hoveredProcCommand;
+        }
+        if (leftReleased) {
+            if (pressedProcCommand != Civ3Hud.NO_COMMAND && pressedProcCommand == hoveredProcCommand) {
+                runCommand(hoveredProcCommand);
+            }
+            pressedProcCommand = Civ3Hud.NO_COMMAND;
+        }
+        float[] miniTarget = procMinimap == null || overPanel || button != Hud.NO_BUTTON ? null
+                : procMinimap.target(mouseX, mouseY, width, height, mapWidthPixels(), mapHeightPixels());
         boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
-                || civ3Hud.contains(mouseX, mouseY, width, height));
+                || civ3Hud.contains(mouseX, mouseY, width, height))
+                || hoveredProcCommand != Civ3Hud.NO_COMMAND || miniTarget != null;
+        if (miniTarget != null && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+            // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
+            camera.position.set(miniTarget[0], miniTarget[1], 0);
+        }
         if (leftJustDown) {
             pressedCommand = hoveredCommand;
         }
@@ -5550,6 +5615,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void dispose() {
         tileInfo.dispose();
+        if (proc != null) {
+            proc.dispose();
+        }
         civ3Terrain.ifPresent(Civ3TerrainRenderer::dispose);
         civ3Overlays.ifPresent(Civ3OverlayRenderer::dispose);
         civ3Rivers.ifPresent(Civ3RiverRenderer::dispose);

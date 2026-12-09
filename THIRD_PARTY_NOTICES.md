@@ -65,3 +65,11 @@ freely, subject to the following restrictions:
 
 Mark Adler    madler@alumni.caltech.edu
 ```
+
+## Twemoji
+
+https://github.com/jdecked/twemoji (пакет `@twemoji/svg`) — графика под лицензией CC-BY 4.0
+(https://creativecommons.org/licenses/by/4.0/), авторские права Twitter, Inc и контрибьюторов.
+Из SVG запечены PNG 64 px в `assets/src/main/resources/proc/emoji` (скрипт — `scripts/bake-emoji.mjs`);
+используются значками юнитов и ресурсов процедурного рендера. Изменения: растеризация в PNG.
+В публичной сборке и на странице игры нужна ссылка на авторов: «Emoji graphics © Twitter, Inc and other contributors, CC-BY 4.0».

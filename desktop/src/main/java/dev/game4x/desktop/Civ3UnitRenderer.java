@@ -132,6 +132,13 @@ final class Civ3UnitRenderer implements Disposable {
      *
      * @param blink доля от 0 до 1 для мигания выбранного юнита
      */
+    /** Собственная графика проекта: рисует юниты, когда роликов и значков Civ3 нет. */
+    private ProcSprites proc;
+
+    void setProc(ProcSprites proc) {
+        this.proc = proc;
+    }
+
     void drawBases(ShapeRenderer shapes, OrthographicCamera camera, MapSnapshot map, Color[] playerColors,
                    int selected, float blink, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
@@ -150,7 +157,7 @@ final class Civ3UnitRenderer implements Disposable {
                 shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
             }
             // Спрайту подставка не нужна: владельца видно по одежде, как в оригинале.
-            if (sprites.clip(sprites.look(map.unitDef(unit).id(), map.unitOwner(unit)), Civ3UnitArt.DEFAULT) == null) {
+            if (proc == null && sprites.clip(sprites.look(map.unitDef(unit).id(), map.unitOwner(unit)), Civ3UnitArt.DEFAULT) == null) {
                 Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
                 shapes.setColor(0, 0, 0, 0.55f);
                 shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
@@ -239,6 +246,9 @@ final class Civ3UnitRenderer implements Disposable {
                     && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
                 drawSheetIcon(batch, icon, cx - DRAWN / 2, cy - 10, DRAWN,
                         playerColors[map.unitOwner(unit) % playerColors.length]);
+            } else if (proc != null) {
+                proc.drawUnit(batch, map.unitDef(unit).id(), playerColors[map.unitOwner(unit) % playerColors.length],
+                        map.unitMoves(unit) <= 0, cx, cy + (map.cityAt(tile) != MapSnapshot.NONE ? 20 : 0));
             } else {
                 font.setColor(Color.WHITE);
                 font.draw(batch, id.substring(0, 1).toUpperCase(), cx - 4, cy + 6);

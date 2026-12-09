@@ -55,6 +55,8 @@ final class Civ3CityRenderer implements Disposable {
     private final GridTopology grid;
     private final Color[] playerColors;
 
+    /** Собственная графика проекта: рисует города, когда листов Civ3 нет. */
+    private ProcSprites proc;
     private MapSnapshot map;
     /** Чьими глазами рисуется карта: под туманом — запомненные города и границы; {@link MapSnapshot#NONE} — всё как есть. */
     private int viewer = MapSnapshot.NONE;
@@ -250,6 +252,10 @@ final class Civ3CityRenderer implements Disposable {
     }
 
     /** Спрайты городов; без установленной Civ3 ничего не рисует — тогда города видны по подписям. */
+    void setProc(ProcSprites proc) {
+        this.proc = proc;
+    }
+
     void drawCities(SpriteBatch batch, float dx, float dy) {
         for (int city = 0; city < map.cityCount(); city++) {
             if (map.visible(viewer, map.cityTile(city))) {
@@ -268,6 +274,10 @@ final class Civ3CityRenderer implements Disposable {
     private void drawCity(SpriteBatch batch, int tile, int owner, int sizeLevel, float dx, float dy) {
         Optional<Texture> texture = textures[cultures.culture(owner)].or(() -> textures[1]);
         if (texture.isEmpty()) {
+            if (proc != null) {
+                proc.drawCity(batch, sizeLevel, playerColors[owner % playerColors.length],
+                        iso.worldX(grid.x(tile), grid.y(tile)) + dx, iso.worldY(grid.x(tile), grid.y(tile)) + dy);
+            }
             return;
         }
         int era = Math.max(0, Math.min(ERAS - 1, map.playerEra(owner)));
