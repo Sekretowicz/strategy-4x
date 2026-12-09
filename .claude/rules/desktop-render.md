@@ -1,7 +1,7 @@
 ---
 paths:
   - "desktop/src/main/java/dev/game4x/desktop/Civ3*.java"
-  - "desktop/src/main/java/dev/game4x/desktop/Proc*.java"
+  - "render-proc/src/main/java/dev/game4x/renderproc/*.java"
   - "desktop/src/main/java/dev/game4x/desktop/UnitAnimator.java"
   - "desktop/src/main/java/dev/game4x/desktop/CityLabels.java"
   - "desktop/src/main/java/dev/game4x/desktop/SoundPlayer.java"
