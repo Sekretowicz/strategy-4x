@@ -14,11 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Экран города для режима с собственной графикой: окно посередине с шапкой (имя, размер, державa, стрелки к
- * соседним городам), сводкой «значок — число», рядом жителей, постройками и списком того, что город может
- * строить сейчас (щелчок по строке меняет производство). Карту под окном не показывает: клетки округи
- * переставляются на самой карте, как и без экрана города. Только рисует и отвечает «что под курсором» —
- * действие выполняет {@code PrototypeGame}.
+ * Экран города для режима с собственной графикой: две панели по краям поверх мира. Слева шапка (имя, размер,
+ * держава, стрелки к соседним городам), сводка «значок — число», ряд жителей и постройки; справа — крестик и список
+ * того, что город может строить сейчас (щелчок по строке меняет производство). Между панелями — сама карта:
+ * её затемняет, рамками и урожаем размечает хозяин, а клетки округи переставляются щелчком по карте. Только
+ * рисует и отвечает «что под курсором» — действие выполняет {@code PrototypeGame}.
  */
 public final class ProcCityScreen {
 
@@ -29,11 +29,12 @@ public final class ProcCityScreen {
     public static final int ACTION_HURRY = -5;
     public static final int ACTION_WORKERS = -6;
 
-    /** Клетка округи под курсором: {@code AREA + номер клетки}. */
-    public static final int AREA = 1_000_000;
-    private static final float AREA_SCALE = 0.62f;
-    private static final int W = 1040;
-    private static final int H = 500;
+    /** Поля у краёв окна, ширина левой и правой панелей (в точках интерфейса). */
+    public static final int MARGIN = 8;
+    public static final int LEFT_WIDTH = 494;
+    public static final int RIGHT_WIDTH = 268;
+    /** Высота панелей: окно без полей, но не меньше этого; выставляется в начале каждого вызова. */
+    private float H = 500;
     private static final int ROW = 24;
     private static final Color BACK = new Color(0.07f, 0.09f, 0.13f, 0.96f);
     private static final Color PANEL = new Color(0.13f, 0.17f, 0.23f, 1f);
@@ -41,11 +42,6 @@ public final class ProcCityScreen {
     private static final Color HIGHLIGHT = new Color(0.30f, 0.46f, 0.62f, 1f);
     private static final Color GOLD = new Color(1f, 0.85f, 0.4f, 1f);
     private static final Color MUTED = new Color(0.65f, 0.7f, 0.78f, 1f);
-
-    /** Где клетка относительно города на карте в точках экрана (ромб 128×64, как в проекции), с учётом заворота. */
-    public interface Offset {
-        float[] of(int city, int tile);
-    }
 
     private final ProcSprites sprites;
     private int listScroll;
@@ -55,11 +51,19 @@ public final class ProcCityScreen {
     }
 
     private static float left(int width) {
-        return (width - W) / 2f;
+        return MARGIN;
     }
 
-    private static float bottom(int height) {
+    private float bottom(int height) {
         return (height - H) / 2f;
+    }
+
+    private void fit(int height) {
+        H = Math.max(500, height - 2 * MARGIN);
+    }
+
+    private static float rightX(int width) {
+        return width - MARGIN - RIGHT_WIDTH;
     }
 
     /** Строки «можно строить»: номера в общем списке «типы юнитов, затем постройки». */
@@ -96,11 +100,11 @@ public final class ProcCityScreen {
     }
 
     private int rows() {
-        return 13;
+        return Math.max(8, (int) ((H - 100 - 70) / ROW));
     }
 
     private float listX(int width) {
-        return left(width) + W - 250;
+        return rightX(width) + 12;
     }
 
     private float rowTop(int height, int row) {
@@ -122,10 +126,11 @@ public final class ProcCityScreen {
      * {@code mouseY} — от верхнего края окна.
      */
     public int hit(int mouseX, int mouseY, int width, int height, MapSnapshot map, int city) {
+        fit(height);
         float y = height - mouseY;
         float x0 = left(width);
         float y0 = bottom(height);
-        if (inside(mouseX, y, x0 + W - 34, y0 + H - 34, 28, 28)) {
+        if (inside(mouseX, y, rightX(width) + RIGHT_WIDTH - 34, y0 + H - 34, 28, 28)) {
             return ACTION_CLOSE;
         }
         if (inside(mouseX, y, x0 + 10, y0 + H - 34, 28, 28)) {
@@ -146,35 +151,7 @@ public final class ProcCityScreen {
                 return listScroll + row;
             }
         }
-        if (offset != null) {
-            int[] area = new int[dev.game4x.core.rules.CityRules.MAX_WORK_AREA];
-            int count = map.cityWorkArea(city, area);
-            float cx = areaCenterX(width);
-            float cy = areaCenterY(height);
-            for (int i = 0; i < count; i++) {
-                float[] at = offset.of(city, area[i]);
-                float dx = mouseX - (cx + at[0] * AREA_SCALE);
-                float dy = y - (cy + at[1] * AREA_SCALE);
-                if (Math.abs(dx) / (64 * AREA_SCALE) + Math.abs(dy) / (32 * AREA_SCALE) <= 1f) {
-                    return AREA + area[i];
-                }
-            }
-        }
         return NONE;
-    }
-
-    private Offset offset;
-
-    public void setOffset(Offset offset) {
-        this.offset = offset;
-    }
-
-    private float areaCenterX(int width) {
-        return left(width) + 14 + 470 + 14 + 135;
-    }
-
-    private float areaCenterY(int height) {
-        return bottom(height) + H / 2f - 10;
     }
 
     /** Номер в общем списке производства для строки списка, которую вернул {@link #hit}. */
@@ -184,8 +161,10 @@ public final class ProcCityScreen {
     }
 
     public boolean contains(int mouseX, int mouseY, int width, int height) {
+        fit(height);
         float y = height - mouseY;
-        return inside(mouseX, y, left(width), bottom(height), W, H);
+        return inside(mouseX, y, left(width), bottom(height), LEFT_WIDTH, H)
+                || inside(mouseX, y, rightX(width), bottom(height), RIGHT_WIDTH, H);
     }
 
     private static boolean inside(float mx, float my, float x, float y, float w, float h) {
@@ -196,21 +175,24 @@ public final class ProcCityScreen {
               Color owner, int width, int height, int hover) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        fit(height);
         float x0 = left(width);
         float y0 = bottom(height);
+        float rx = rightX(width);
         List<Integer> items = offered(map, city);
         int building = current(map, city);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0, 0, 0, 0.55f);
-        shapes.rect(0, 0, width, height);
+        // Карту между панелями не закрываем: её затемняет и размечает хозяин (рамки, урожай).
         shapes.setColor(BACK);
-        shapes.rect(x0, y0, W, H);
+        shapes.rect(x0, y0, LEFT_WIDTH, H);
+        shapes.rect(rx, y0, RIGHT_WIDTH, H);
         shapes.setColor(owner);
-        shapes.rect(x0, y0 + H - 44, W, 44);
+        shapes.rect(x0, y0 + H - 44, LEFT_WIDTH, 44);
+        shapes.rect(rx, y0 + H - 44, RIGHT_WIDTH, 44);
         shapes.setColor(PANEL);
         shapes.rect(x0 + 10, y0 + 56, 470, H - 56 - 54);
-        shapes.rect(listX(width) - 6, y0 + 56, 256, H - 56 - 54);
-        button(shapes, x0 + W - 34, y0 + H - 34, 28, 28, hover == ACTION_CLOSE);
+        shapes.rect(rx + 6, y0 + 56, 256, H - 56 - 54);
+        button(shapes, rx + RIGHT_WIDTH - 34, y0 + H - 34, 28, 28, hover == ACTION_CLOSE);
         button(shapes, x0 + 10, y0 + H - 34, 28, 28, hover == ACTION_PREVIOUS);
         button(shapes, x0 + 42, y0 + H - 34, 28, 28, hover == ACTION_NEXT);
         button(shapes, x0 + 12, y0 + 14, 150, 30, hover == ACTION_HURRY);
@@ -246,13 +228,15 @@ public final class ProcCityScreen {
         batch.begin();
         int population = map.cityPopulation(city);
         font.setColor(Color.WHITE);
-        font.draw(batch, map.cityName(city) + "  (size " + population + ")", x0 + 82, y0 + H - 14, W - 130,
+        font.draw(batch, map.cityName(city) + "  (size " + population + ")", x0 + 82, y0 + H - 14, LEFT_WIDTH - 90,
                 Align.left, false);
         small.setColor(Color.WHITE);
         small.draw(batch, map.playerName(map.cityOwner(city)), x0 + 82, y0 + H - 32, 300, Align.left, false);
         small.draw(batch, "<", x0 + 10, y0 + H - 14, 28, Align.center, false);
         small.draw(batch, ">", x0 + 42, y0 + H - 14, 28, Align.center, false);
-        small.draw(batch, "X", x0 + W - 34, y0 + H - 14, 28, Align.center, false);
+        small.draw(batch, "X", rx + RIGHT_WIDTH - 34, y0 + H - 14, 28, Align.center, false);
+        font.setColor(GOLD);
+        font.draw(batch, "Build", rx + 12, y0 + H - 14, 150, Align.left, false);
         small.draw(batch, "Hurry production", x0 + 12, y0 + 34, 150, Align.center, false);
         small.draw(batch, "Auto-assign workers", x0 + 170, y0 + 34, 150, Align.center, false);
 
@@ -337,8 +321,6 @@ public final class ProcCityScreen {
         }
 
         // Список производства.
-        font.setColor(GOLD);
-        font.draw(batch, "Build", listX(width), y0 + H - 62, 200, Align.left, false);
         for (int row = 0; row < rows() && listScroll + row < items.size(); row++) {
             int item = items.get(listScroll + row);
             small.setColor(Color.WHITE);
@@ -357,63 +339,6 @@ public final class ProcCityScreen {
             small.setColor(MUTED);
             small.draw(batch, "Scroll for more", listX(width), y0 + 66, 240, Align.center, false);
         }
-        batch.end();
-        drawArea(shapes, batch, small, map, city, width, height, hover);
-    }
-
-    /** Округа города ромбами: занятые — зелёные, чужие — красные, свободные — серые; щелчок ставит или снимает жителя. */
-    private void drawArea(ShapeRenderer shapes, SpriteBatch batch, BitmapFont small, MapSnapshot map, int city,
-                          int width, int height, int hover) {
-        if (offset == null) {
-            return;
-        }
-        int[] area = new int[dev.game4x.core.rules.CityRules.MAX_WORK_AREA];
-        int count = map.cityWorkArea(city, area);
-        float cx = areaCenterX(width);
-        float cy = areaCenterY(height);
-        float hw = 64 * AREA_SCALE;
-        float hh = 32 * AREA_SCALE;
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(PANEL);
-        shapes.rect(left(width) + 14 + 470 + 14 - 6, bottom(height) + 56, 282, H - 56 - 54);
-        for (int i = 0; i < count; i++) {
-            int tile = area[i];
-            float[] at = offset.of(city, tile);
-            int worker = map.tileWorker(tile);
-            boolean mine = worker == city || map.cityAt(tile) == city;
-            Color color = mine ? new Color(0.25f, 0.55f, 0.28f, 1f) : worker != MapSnapshot.NONE
-                    ? new Color(0.55f, 0.28f, 0.25f, 1f) : new Color(0.28f, 0.32f, 0.38f, 1f);
-            if (hover == AREA + tile) {
-                color = color.cpy().lerp(Color.WHITE, 0.35f);
-            }
-            float x = cx + at[0] * AREA_SCALE;
-            float y = cy + at[1] * AREA_SCALE;
-            shapes.setColor(color);
-            shapes.triangle(x - hw, y, x, y + hh, x + hw, y);
-            shapes.triangle(x - hw, y, x, y - hh, x + hw, y);
-            shapes.setColor(0.07f, 0.09f, 0.13f, 1f);
-            shapes.rectLine(x - hw, y, x, y + hh, 1.5f);
-            shapes.rectLine(x, y + hh, x + hw, y, 1.5f);
-            shapes.rectLine(x + hw, y, x, y - hh, 1.5f);
-            shapes.rectLine(x, y - hh, x - hw, y, 1.5f);
-        }
-        shapes.end();
-        batch.begin();
-        small.setColor(GOLD);
-        small.draw(batch, "Worked tiles (click)", left(width) + 14 + 470 + 14, bottom(height) + H - 62, 270,
-                Align.center, false);
-        small.setColor(Color.WHITE);
-        for (int i = 0; i < count; i++) {
-            int tile = area[i];
-            float[] at = offset.of(city, tile);
-            String yield = tile == map.cityTile(city) ? "City" : map.tileFood(tile) + "/" + map.tileShields(tile)
-                    + "/" + map.tileCommerce(tile);
-            small.draw(batch, yield, cx + at[0] * AREA_SCALE - hw, cy + at[1] * AREA_SCALE + 5, 2 * hw,
-                    Align.center, false);
-        }
-        small.setColor(MUTED);
-        small.draw(batch, "food / shields / trade", left(width) + 14 + 470 + 14, bottom(height) + 78, 270,
-                Align.center, false);
         batch.end();
     }
 

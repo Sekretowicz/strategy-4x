@@ -1306,8 +1306,8 @@ public final class Launcher extends JFrame {
             Files.createDirectories(view);
             Path copy = view.resolve(save.getFileName());
             Files.copy(save, copy, StandardCopyOption.REPLACE_EXISTING);
-            ProcessBuilder game = new ProcessBuilder("cmd", "/c", root.resolve("run.cmd").toString(),
-                    "load:" + copy.toAbsolutePath());
+            ProcessBuilder game = new ProcessBuilder(Scripts.command(root, "run",
+                    List.of("load:" + copy.toAbsolutePath())));
             game.directory(root.toFile());
             game.redirectErrorStream(true);
             game.redirectOutput(view.resolve("game.log").toFile());

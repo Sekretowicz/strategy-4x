@@ -128,7 +128,11 @@ public final class GameLauncher extends JFrame {
     private final JComboBox<String> barbarians = new JComboBox<>(BARBARIANS.keySet().toArray(String[]::new));
     private final JCheckBox peace = new JCheckBox("Players never go to war with each other");
     private final Map<String, JCheckBox> wins = new LinkedHashMap<>();
-    private final JSpinner turns = new JSpinner(new SpinnerNumberModel(540, 1, 2000, 10));
+    /** Победы по умолчанию — как в оригинале: господство, завоевание, культура, космос и время. */
+    static final List<String> DEFAULT_WINS = List.of("domination", "conquest", "culture", "space_race", PlaytestSpec.TIME);
+    /** Предел ходов по умолчанию — как в оригинале. */
+    static final int DEFAULT_TURNS = 540;
+    private final JSpinner turns = new JSpinner(new SpinnerNumberModel(DEFAULT_TURNS, 1, 2000, 10));
     private final JSpinner seed = new JSpinner(new SpinnerNumberModel(1, 0, Integer.MAX_VALUE, 1));
     private final JCheckBox fog = new JCheckBox("Fog of war", true);
     private final JCheckBox autoplay = new JCheckBox("AI plays for me too (watch)");
@@ -287,10 +291,8 @@ public final class GameLauncher extends JFrame {
             size.addItem(each.name() + " (" + each.width() + " × " + each.width() + ", " + each.civs() + " civs)");
         }
         size.addItem(AS_SETUP);
-        // Предел ходов по умолчанию — из правил файла (как в игре без надстроек).
-        int limit = biq.rules().victory().turnLimit();
-        if (limit > 0) {
-            turns.setValue(Math.min(limit, 2000));
+        for (String name : PlaytestSpec.WINS) {
+            wins.put(name, new JCheckBox(label(name), DEFAULT_WINS.contains(name)));
         }
         world.addItem(CUSTOM);
         loadWorlds();
@@ -299,9 +301,6 @@ public final class GameLauncher extends JFrame {
             JSpinner spinner = new JSpinner(new SpinnerNumberModel((int) field[2], (int) field[2], (int) field[3], (int) field[4]));
             spinner.addChangeListener(e -> worldChanged());
             mapFields.put((String) field[0], spinner);
-        }
-        for (String name : PlaytestSpec.WINS) {
-            wins.put(name, new JCheckBox(label(name)));
         }
 
         JPanel form = new JPanel(new GridBagLayout());
@@ -620,7 +619,9 @@ public final class GameLauncher extends JFrame {
                 barbarians.setSelectedItem(entry.getKey());
             }
         }
-        List<String> chosen = Launcher.chosenWins(spec, biq.rules().victory());
+        // Основа «как в файле» (wins не заданы) — победы по умолчанию как в оригинале, а не пустой набор файла.
+        List<String> chosen = spec.victory() && spec.wins() == null
+                ? DEFAULT_WINS : Launcher.chosenWins(spec, biq.rules().victory());
         wins.forEach((name, box) -> box.setSelected(chosen.contains(name)));
         schedulePreview();
     }
@@ -1022,9 +1023,7 @@ public final class GameLauncher extends JFrame {
 
     private void run(String script, List<String> args, Path log, Map<String, String> environment,
                      java.util.function.IntConsumer whenDone) {
-        List<String> command = new ArrayList<>(List.of("cmd", "/c", root.resolve(script).toString()));
-        command.addAll(args);
-        ProcessBuilder builder = new ProcessBuilder(command);
+        ProcessBuilder builder = new ProcessBuilder(Scripts.command(root, script, args));
         builder.directory(root.toFile());
         builder.redirectErrorStream(true);
         environment.forEach((name, value) -> {

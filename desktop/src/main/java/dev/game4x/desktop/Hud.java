@@ -51,6 +51,14 @@ final class Hud {
     private final BitmapFont font;
     private final boolean russian;
     private final GlyphLayout layout = new GlyphLayout();
+    /** Все юниты сходили: кнопка конца хода мигает зелёным и зовёт закончить ход. */
+    private boolean turnReady;
+    private float blink;
+
+    void setTurnReady(boolean ready, float blink) {
+        this.turnReady = ready;
+        this.blink = blink;
+    }
 
     private static final int ITEM_H = 22;
     private static final int ITEM_W = 168;
@@ -161,7 +169,8 @@ final class Hud {
                 (russian ? "Юнит: " : "Unit: ") + unitType,
                 playerName,
                 research,
-                (russian ? "Конец хода " : "End turn ") + turn,
+                turnReady ? "All moved: End turn " + turn
+                        : (russian ? "Конец хода " : "End turn ") + turn,
         };
 
         int detailsWidth = 0;
@@ -184,6 +193,9 @@ final class Hud {
             boolean on = button == BUTTON_PLAY && mode == Mode.PLAY || button == BUTTON_CITY && mode == Mode.CITY
                     || button == BUTTON_UNIT && mode == Mode.UNIT;
             Color base = button == BUTTON_PLAYER ? playerColor : on ? BUTTON_ON : BUTTON;
+            if (button == BUTTON_END_TURN && turnReady) {
+                base = new Color(0.25f + 0.2f * blink, 0.55f + 0.2f * blink, 0.25f + 0.1f * blink, 1f);
+            }
             boolean down = button == pressed && button == hover;
             float light = down ? 0.7f : button == hover ? 1.3f : 1f;
             // Тень под кнопкой; нажатая кнопка съезжает на неё.

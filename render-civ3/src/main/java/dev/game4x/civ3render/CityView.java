@@ -2,9 +2,11 @@ package dev.game4x.civ3render;
 
 import dev.game4x.rendercommon.IsoProjection;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
@@ -34,6 +36,12 @@ public final class CityView implements Disposable {
     private static final float MAX_ROW_WIDTH = 76;
 
     private final Optional<Texture> icons;
+    private TextureRegion[] fallback;
+    /** Белый кружок с чёрным контуром под запасными значками. */
+    private Texture badge;
+    /** Кружок — доля половины высоты тайла (17 из 32 при тайле 128×64); отступ значка — доля кружка. */
+    private static final float BADGE_PART = 0.53f;
+    private static final float BADGE_INSET = 0.16f;
     private final IsoProjection iso;
     private final int[] shade = new int[(2 * SHADE_RADIUS + 1) * (2 * SHADE_RADIUS + 1)];
     private final int[] area = new int[CityRules.MAX_WORK_AREA];
@@ -117,34 +125,94 @@ public final class CityView implements Disposable {
             float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
             // Под городом значки сдвинуты вверх, чтобы не закрывать табличку.
             float top = tile == map.cityTile(city) ? cy + 34 : cy + 16;
-            if (icons.isEmpty()) {
+            if (icons.isEmpty() && fallback == null) {
                 font.setColor(Color.WHITE);
                 font.draw(batch, map.tileFood(tile) + "/" + map.tileShields(tile) + "/" + map.tileCommerce(tile),
                         cx - 16, cy + 6);
                 continue;
             }
-            row(batch, FOOD_ICON, map.tileFood(tile), cx, top);
-            row(batch, SHIELD_ICON, map.tileShields(tile), cx, top - ROW_GAP);
-            row(batch, COMMERCE_ICON, map.tileCommerce(tile), cx, top - 2 * ROW_GAP);
+            float gap = icons.isPresent() ? ROW_GAP : badgeSize() + 1;
+            int food = map.tileFood(tile);
+            int shields = map.tileShields(tile);
+            int commerce = map.tileCommerce(tile);
+            if (icons.isEmpty()) {
+                // Кружки: непустые ряды идут подряд и стоят посередине клетки, целиком внутри тайла.
+                int rows = (food > 0 ? 1 : 0) + (shields > 0 ? 1 : 0) + (commerce > 0 ? 1 : 0);
+                top = cy + ((rows - 1) * gap + badgeSize()) / 2;
+                if (food > 0) {
+                    row(batch, FOOD_ICON, 0, food, cx, top);
+                    top -= gap;
+                }
+                if (shields > 0) {
+                    row(batch, SHIELD_ICON, 1, shields, cx, top);
+                    top -= gap;
+                }
+                row(batch, COMMERCE_ICON, 2, commerce, cx, top);
+                continue;
+            }
+            row(batch, FOOD_ICON, 0, food, cx, top);
+            row(batch, SHIELD_ICON, 1, shields, cx, top - gap);
+            row(batch, COMMERCE_ICON, 2, commerce, cx, top - 2 * gap);
+        }
+    }
+
+    /**
+     * Значки урожая без листа Civ3: еда, щиты, торговля (по порядку). Хозяин берёт их у своей графики; пока не
+     * заданы и листа нет, урожай пишется числами.
+     */
+    public void setFallbackIcons(TextureRegion food, TextureRegion shields, TextureRegion commerce) {
+        fallback = food == null || shields == null || commerce == null ? null
+                : new TextureRegion[] {food, shields, commerce};
+        if (fallback != null && badge == null) {
+            // Белый кружок с чёрным контуром: значок читается на любом грунте, хоть на траве.
+            Pixmap pixmap = new Pixmap(64, 64, Pixmap.Format.RGBA8888);
+            pixmap.setColor(0, 0, 0, 0);
+            pixmap.fill();
+            pixmap.setColor(0, 0, 0, 1);
+            pixmap.fillCircle(32, 32, 31);
+            pixmap.setColor(1, 1, 1, 1);
+            pixmap.fillCircle(32, 32, 26);
+            badge = new Texture(pixmap, true);
+            badge.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            pixmap.dispose();
         }
     }
 
     /** Ряд из {@code count} одинаковых значков с серединой в {@code cx} и верхом в {@code top}. */
-    private void row(SpriteBatch batch, int[] icon, int count, float cx, float top) {
+    private void row(SpriteBatch batch, int[] icon, int kind, int count, float cx, float top) {
         if (count <= 0) {
             return;
         }
-        float width = ICON_HEIGHT * icon[2] / icon[3];
+        boolean sheet = icons.isPresent();
+        float size = badgeSize();
+        float height = sheet ? ICON_HEIGHT : size;
+        float width = sheet ? ICON_HEIGHT * icon[2] / icon[3] : size;
         float step = count == 1 ? 0 : Math.min(width + 1, (MAX_ROW_WIDTH - width) / (count - 1));
         float left = cx - (width + step * (count - 1)) / 2;
         for (int i = 0; i < count; i++) {
-            batch.draw(icons.get(), left + i * step, top - ICON_HEIGHT, width, ICON_HEIGHT,
-                    icon[0], icon[1], icon[2], icon[3], false, false);
+            if (sheet) {
+                batch.draw(icons.get(), left + i * step, top - height, width, height,
+                        icon[0], icon[1], icon[2], icon[3], false, false);
+            } else {
+                batch.setColor(Color.WHITE);
+                batch.draw(badge, left + i * step, top - height, size, size);
+                float inset = size * BADGE_INSET;
+                batch.draw(fallback[kind], left + i * step + inset, top - height + inset,
+                        size - 2 * inset, size - 2 * inset);
+            }
         }
+    }
+
+    /** Кружок урожая: три ряда с зазором в 1 точку занимают чуть меньше высоты клетки. */
+    private float badgeSize() {
+        return Math.round(iso.halfH() * BADGE_PART);
     }
 
     @Override
     public void dispose() {
         icons.ifPresent(Texture::dispose);
+        if (badge != null) {
+            badge.dispose();
+        }
     }
 }

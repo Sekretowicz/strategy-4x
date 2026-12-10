@@ -33,12 +33,12 @@ public final class CityLabels implements Disposable {
 
     private static final Color DISORDER = new Color(1f, 0.35f, 0.3f, 1);
 
-    private static final int HEIGHT = 24;
-    private static final int SIDE_BOX = 24;
-    private static final int MIN_NAME_WIDTH = 60;
-    private static final int NAME_PADDING = 6;
-    private static final int NAME_FONT_SIZE = 12;
-    private static final int POPULATION_FONT_SIZE = 18;
+    private static final int HEIGHT = 32;
+    private static final int SIDE_BOX = 32;
+    private static final int MIN_NAME_WIDTH = 80;
+    private static final int NAME_PADDING = 8;
+    private static final int NAME_FONT_SIZE = 16;
+    private static final int POPULATION_FONT_SIZE = 24;
     /** Дальше этого масштаба таблички закрыли бы всю карту. */
     private static final float MAX_ZOOM = 5f;
     private static final float ALPHA = 0.75f;
@@ -46,6 +46,11 @@ public final class CityLabels implements Disposable {
     private static final Color YIELD_ROW = new Color(48 / 255f, 48 / 255f, 48 / 255f, ALPHA);
     private static final Color FRAME = new Color(80 / 255f, 80 / 255f, 80 / 255f, ALPHA);
 
+    /** Масштаб шрифта «как запечён»: 1 / oversample. */
+    private final float base;
+    private final int oversample;
+    /** Во сколько раз крупнее экранного размера рисуются таблички: масштаб интерфейса. */
+    private float uiScale = 1f;
     private final BitmapFont nameFont;
     private final BitmapFont populationFont;
     private final GlyphLayout layout = new GlyphLayout();
@@ -53,6 +58,17 @@ public final class CityLabels implements Disposable {
 
     /** @param sample текст, все буквы которого шрифт обязан уметь: по нему отбраковывается шрифт без кириллицы */
     public CityLabels(Optional<Civ3Install> civ3, String[] fallbackFonts, String extraCharacters, String sample) {
+        this(civ3, fallbackFonts, extraCharacters, sample, 1);
+    }
+
+    /**
+     * @param oversample во сколько раз шрифты запекаются крупнее, чем рисуются (запас чёткости под
+     *                   {@link #setUiScale}); при 1 — как были
+     */
+    public CityLabels(Optional<Civ3Install> civ3, String[] fallbackFonts, String extraCharacters, String sample,
+                      int oversample) {
+        this.base = 1f / oversample;
+        this.oversample = oversample;
         List<Path> candidates = new ArrayList<>();
         civ3.ifPresent(install -> candidates.add(install.root().resolve("LSANS.TTF")));
         for (String file : fallbackFonts) {
@@ -84,18 +100,30 @@ public final class CityLabels implements Disposable {
         populationFont = population != null ? population : new BitmapFont();
     }
 
-    private static BitmapFont generate(FreeTypeFontGenerator generator, int size, String extraCharacters) {
+    private BitmapFont generate(FreeTypeFontGenerator generator, int size, String extraCharacters) {
         FreeTypeFontGenerator.FreeTypeFontParameter parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
-        parameter.size = size;
+        parameter.size = size * oversample;
         parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + extraCharacters;
-        return generator.generateFont(parameter);
+        if (oversample > 1) {
+            parameter.genMipMaps = true;
+            parameter.minFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.MipMapLinearLinear;
+            parameter.magFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.Linear;
+        }
+        BitmapFont font = generator.generateFont(parameter);
+        font.getData().setScale(base);
+        return font;
+    }
+
+    /** Размер табличек относительно обычного (масштаб интерфейса); положение на карте он не меняет. */
+    public void setUiScale(float scale) {
+        this.uiScale = scale;
     }
 
     /** Ширина плашки с именем в экранных пикселях. */
     private float nameWidth(String title, String yields) {
         // Мерить в исходном размере шрифта: при рисовании текста он уже растянут под масштаб карты.
         float scale = nameFont.getData().scaleX;
-        nameFont.getData().setScale(1);
+        nameFont.getData().setScale(base);
         layout.setText(nameFont, title);
         float name = layout.width;
         layout.setText(nameFont, yields);
@@ -165,7 +193,8 @@ public final class CityLabels implements Disposable {
 
     private void box(ShapeRenderer shapes, OrthographicCamera camera, IsoProjection iso, GridTopology grid, int tile,
                      Color owner, String title, String yields, boolean capital, float dx, float dy) {
-        float z = camera.zoom;
+        float u = camera.zoom;
+        float z = u * uiScale;
         float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
         float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
         if (!visible(camera, cx, top)) {
@@ -173,8 +202,8 @@ public final class CityLabels implements Disposable {
         }
         float nameW = nameWidth(title, yields);
         float total = SIDE_BOX + nameW + (capital ? SIDE_BOX : 0);
-        float left = snap(cx - total / 2 * z, z);
-        float bottom = snap(top - HEIGHT * z, z);
+        float left = snap(cx - total / 2 * z, u);
+        float bottom = snap(top - HEIGHT * z, u);
         boxColor.set(owner.r, owner.g, owner.b, ALPHA);
 
         shapes.setColor(FRAME);
@@ -212,12 +241,13 @@ public final class CityLabels implements Disposable {
     /** Текст табличек поверх плашек; вызывать между {@code batch.begin()} и {@code end()}. */
     public void drawText(SpriteBatch batch, OrthographicCamera camera, IsoProjection iso, MapSnapshot map,
                   int viewer, float dx, float dy) {
-        float z = camera.zoom;
-        if (z > MAX_ZOOM) {
+        float u = camera.zoom;
+        float z = u * uiScale;
+        if (u > MAX_ZOOM) {
             return;
         }
-        nameFont.getData().setScale(z);
-        populationFont.getData().setScale(z);
+        nameFont.getData().setScale(z * base);
+        populationFont.getData().setScale(z * base);
         nameFont.setColor(Color.WHITE);
         populationFont.setColor(Color.WHITE);
         for (int city = 0; city < map.cityCount(); city++) {
@@ -232,13 +262,14 @@ public final class CityLabels implements Disposable {
                         map.rememberedCityName(memory), "", false, false, dx, dy);
             }
         }
-        nameFont.getData().setScale(1);
-        populationFont.getData().setScale(1);
+        nameFont.getData().setScale(base);
+        populationFont.getData().setScale(base);
     }
 
     private void text(SpriteBatch batch, OrthographicCamera camera, IsoProjection iso, GridTopology grid, int tile,
                       int size, String name, String yields, boolean capital, boolean disorder, float dx, float dy) {
-        float z = camera.zoom;
+        float u = camera.zoom;
+        float z = u * uiScale;
         float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
         float top = iso.worldY(grid.x(tile), grid.y(tile)) - iso.halfH() * 0.7f + dy;
         if (!visible(camera, cx, top)) {
@@ -246,24 +277,24 @@ public final class CityLabels implements Disposable {
         }
         float nameW = nameWidth(name, yields);
         float total = SIDE_BOX + nameW + (capital ? SIDE_BOX : 0);
-        float left = snap(cx - total / 2 * z, z);
-        float bottom = snap(top - HEIGHT * z, z);
+        float left = snap(cx - total / 2 * z, u);
+        float bottom = snap(top - HEIGHT * z, u);
 
         String population = Integer.toString(size);
         layout.setText(populationFont, population);
-        populationFont.draw(batch, population, snap(left + (SIDE_BOX * z - layout.width) / 2, z),
-                snap(bottom + (HEIGHT * z + layout.height) / 2, z));
+        populationFont.draw(batch, population, snap(left + (SIDE_BOX * z - layout.width) / 2, u),
+                snap(bottom + (HEIGHT * z + layout.height) / 2, u));
 
         float nameLeft = left + SIDE_BOX * z;
         // Имя города в беспорядках — красным: иначе на карте их не видно.
         nameFont.setColor(disorder ? DISORDER : Color.WHITE);
         layout.setText(nameFont, name);
-        nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, z),
-                snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, z));
+        nameFont.draw(batch, name, snap(nameLeft + (nameW * z - layout.width) / 2, u),
+                snap(bottom + HEIGHT * 0.75f * z + layout.height / 2, u));
         nameFont.setColor(Color.WHITE);
         layout.setText(nameFont, yields);
-        nameFont.draw(batch, yields, snap(nameLeft + (nameW * z - layout.width) / 2, z),
-                snap(bottom + HEIGHT * 0.25f * z + layout.height / 2, z));
+        nameFont.draw(batch, yields, snap(nameLeft + (nameW * z - layout.width) / 2, u),
+                snap(bottom + HEIGHT * 0.25f * z + layout.height / 2, u));
     }
 
     @Override

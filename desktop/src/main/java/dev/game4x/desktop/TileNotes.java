@@ -30,6 +30,14 @@ final class TileNotes {
     private static final Color PLATE = new Color(40 / 255f, 48 / 255f, 44 / 255f, 0.7f);
 
     private final BitmapFont font;
+    /** Масштаб шрифта, каким его выдали (у запечённого крупнее — меньше 1): к нему возвращаемся, а не к 1. */
+    private final float base;
+    /** Во сколько раз крупнее экранного размера рисуются плашки: масштаб интерфейса. */
+    private float uiScale = 1f;
+
+    void setUiScale(float scale) {
+        this.uiScale = scale;
+    }
     private final GlyphLayout layout = new GlyphLayout();
     private int count;
     private int[] tiles = new int[4];
@@ -39,6 +47,7 @@ final class TileNotes {
     private float[] left = new float[4];
 
     TileNotes(BitmapFont font) {
+        this.base = font.getData().scaleX;
         this.font = font;
     }
 
@@ -54,7 +63,7 @@ final class TileNotes {
             widths = java.util.Arrays.copyOf(widths, at * 2);
             left = java.util.Arrays.copyOf(left, at * 2);
         }
-        font.getData().setScale(1);
+        font.getData().setScale(base);
         layout.setText(font, text);
         tiles[at] = tile;
         texts[at] = text;
@@ -98,13 +107,14 @@ final class TileNotes {
     /** Плашки без текста; вызывать между {@code shapes.begin(Filled)} и {@code end()} при включённом смешивании. */
     void drawBoxes(ShapeRenderer shapes, OrthographicCamera camera, IsoProjection iso, GridTopology grid, float dx,
                    float dy) {
-        float z = camera.zoom;
+        float u = camera.zoom;
+        float z = u * uiScale;
         float height = font.getCapHeight() + 2 * PAD_Y + 3;
         for (int at = 0; at < count; at++) {
             float cx = iso.worldX(grid.x(tiles[at]), grid.y(tiles[at])) + dx;
             float cy = iso.worldY(grid.x(tiles[at]), grid.y(tiles[at])) + dy;
             shapes.setColor(PLATE.r, PLATE.g, PLATE.b, PLATE.a * Math.min(1f, left[at] / FADE));
-            shapes.rect(snap(cx - (widths[at] / 2 + PAD_X) * z, z), snap(cy + RISE, z), (widths[at] + 2 * PAD_X) * z,
+            shapes.rect(snap(cx - (widths[at] / 2 + PAD_X) * z, u), snap(cy + RISE, u), (widths[at] + 2 * PAD_X) * z,
                     height * z);
         }
     }
@@ -112,16 +122,17 @@ final class TileNotes {
     /** Текст поверх плашек; вызывать между {@code batch.begin()} и {@code end()}. */
     void drawText(SpriteBatch batch, OrthographicCamera camera, IsoProjection iso, GridTopology grid, float dx,
                   float dy) {
-        float z = camera.zoom;
-        font.getData().setScale(z);
+        float u = camera.zoom;
+        float z = u * uiScale;
+        font.getData().setScale(z * base);
         for (int at = 0; at < count; at++) {
             float cx = iso.worldX(grid.x(tiles[at]), grid.y(tiles[at])) + dx;
             float cy = iso.worldY(grid.x(tiles[at]), grid.y(tiles[at])) + dy;
             font.setColor(1, 1, 1, Math.min(1f, left[at] / FADE));
-            font.draw(batch, texts[at], snap(cx - widths[at] / 2 * z, z),
-                    snap(cy + RISE, z) + (PAD_Y + 2 + font.getCapHeight() / z) * z);
+            font.draw(batch, texts[at], snap(cx - widths[at] / 2 * z, u),
+                    snap(cy + RISE, u) + (PAD_Y + 2 + font.getCapHeight() / z) * z);
         }
         font.setColor(Color.WHITE);
-        font.getData().setScale(1);
+        font.getData().setScale(base);
     }
 }

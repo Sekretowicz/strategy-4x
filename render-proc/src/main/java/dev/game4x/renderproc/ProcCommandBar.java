@@ -19,18 +19,22 @@ import java.util.List;
  */
 public final class ProcCommandBar {
 
-    /** Кнопка: бит умения в маске {@code abilities}, номер команды, значок (код эмодзи или {@code null}), подпись. */
-    public record Entry(int ability, int command, String code, String label) {
+    /**
+     * Кнопка: бит умения в маске {@code abilities}, номер команды, значок (код эмодзи или {@code null}), подпись
+     * и клавиша команды для подсказки на кнопке (например {@code "Ctrl+F"}; пустая — клавиши нет).
+     */
+    public record Entry(int ability, int command, String code, String label, String key) {
     }
 
     private static final int MARGIN = 12;
     /** Низ колонки: над строкой о клетке в левом нижнем углу. */
     private static final int BOTTOM = 56;
     private static final int W = 74;
-    private static final int H = 50;
+    private static final int H = 66;
     private static final int GAP = 5;
     private static final int COLUMNS = 2;
     private static final Color BACK = new Color(0.08f, 0.10f, 0.14f, 0.9f);
+    private static final Color KEY = new Color(1f, 0.85f, 0.4f, 1f);
     private static final Color BUTTON = new Color(0.22f, 0.30f, 0.40f, 1f);
 
     private final ProcSprites sprites;
@@ -103,7 +107,11 @@ public final class ProcCommandBar {
             Entry entry = shown.get(i);
             TextureRegion icon = entry.code == null ? null : sprites.emoji(entry.code);
             if (icon != null) {
-                batch.draw(icon, left(i) + W / 2f - 12, bottom(i) + H - 30, 24, 24);
+                batch.draw(icon, left(i) + W / 2f - 12, bottom(i) + 22, 24, 24);
+            }
+            if (!entry.key.isEmpty()) {
+                font.setColor(KEY);
+                font.draw(batch, entry.key, left(i), bottom(i) + H - 6, W, Align.center, false);
             }
             font.setColor(Color.WHITE);
             font.draw(batch, entry.label, left(i), bottom(i) + (icon == null ? H / 2f + 8 : 17), W, Align.center, false);

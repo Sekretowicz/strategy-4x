@@ -172,9 +172,11 @@
 - Окно запуска игры для человека `GameLauncher` (Swing; `./playtest.cmd ui:game`, `Game.exe`; кадр —
   `ui:game shot:файл.png tab:N`, открытое окно настроек — `dialog:world|developer`): внизу (на всех закладках) полоса «Graphics» — «Built-in (no Civ3 needed)» или «Civ3 installation» с путём и «Browse…» (`LauncherGraphics`; выбор в `config/local.launcher.properties`, без него — `civ3.path` из `local.properties`; в игру уходит переменными `S4X_ART=proc` / `S4X_CIV3=<путь>`, неверный путь — предупреждение и отказ от запуска); «New game» — игра «как есть»:
   цивилизация игрока (первой), соперники («Random» — из не выбранных, повторимо от seed карты; «All random»), размер
-  WSIZ, «World settings…» (пресет мира кладёт числа в поля генератора `MapSpec`), варвары, победы, seed карты (при
+  WSIZ, «World settings…» (пресет мира кладёт числа в поля генератора `MapSpec`), варвары, победы (по умолчанию
+  отмечены как в оригинале — `GameLauncher.DEFAULT_WINS`: господство, завоевание, культура, космос, время; основа
+  «как в файле» даёт тот же набор), seed карты (при
   открытии случайный; новый — «Another map»). «Developer settings…» — спека-основа из `specs/`, предел ходов (по
-  умолчанию — из правил файла), вечный мир (выключен), туман, автоигра; основа их и seed не трогает: неочевидное
+  умолчанию 540, `GameLauncher.DEFAULT_TURNS`), вечный мир (выключен), туман, автоигра; основа их и seed не трогает: неочевидное
   включают только руками. Остановки партии ИИ (`untilSettled`/`Claimed`/`Full`) снимаются. Спека пишется в
   `recorded/setups/<цивилизация>-<основа>.json` и играется `run.cmd spec:<файл>` (вывод — `target/game.log`, упал —
   окно с концом лога). «Continue» — `.save` из `recorded/` с цивилизацией и ходом из `PlaytestRun.saveHeader`
@@ -213,3 +215,10 @@
 - `untilSettled` не видит, что игрок ещё копит на поселенца: при малом числе остановит партию раньше времени.
 - Окно не открывает сохранение «глазами бога»: прототип грузит его за первого игрока, с его туманом.
 - `uniqueUnits` — типы, положенные меньше чем половине цивилизаций: признака «уникальный» в `UnitDef` нет.
+
+## Запуск без Windows
+
+`play.cmd` (Windows) / `play.sh` / `play.command` (macOS) в корне ищут JDK 21+ и открывают `ui:game`; `run.sh` и
+`playtest.sh` — копии `run.cmd` и `playtest.cmd` (на macOS `run.sh` запускает `java -XstartOnFirstThread` напрямую:
+`exec:java` не годится для LWJGL3 — не проверено вживую). Дочерние процессы окон строит `Scripts.command`
+(`cmd /c x.cmd` или `sh x.sh`); `Bootstrap` (EXE) остаётся только для Windows. Новый скрипт — парой `.cmd` + `.sh`.

@@ -121,17 +121,34 @@ final class GeneratorPanel implements Disposable {
     private boolean statusIsError;
 
     GeneratorPanel() {
+        this(1);
+    }
+
+    /**
+     * {@code oversample} — во сколько раз шрифт запекается крупнее, чем рисуется (с уменьшением {@code 1/oversample}):
+     * запас чёткости для масштаба интерфейса; при 1 шрифт как был.
+     */
+    GeneratorPanel(int oversample) {
         BitmapFont loaded = null;
         BitmapFont small = null;
         for (String file : FONT_FILES) {
             if (Files.isRegularFile(Path.of(file))) {
                 FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.absolute(file));
                 FreeTypeFontGenerator.FreeTypeFontParameter parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
-                parameter.size = 15;
+                parameter.size = 15 * oversample;
                 parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + CYRILLIC;
+                if (oversample > 1) {
+                    parameter.genMipMaps = true;
+                    parameter.minFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.MipMapLinearLinear;
+                    parameter.magFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.Linear;
+                }
                 loaded = generator.generateFont(parameter);
-                parameter.size = 12;
+                parameter.size = 12 * oversample;
                 small = generator.generateFont(parameter);
+                if (oversample > 1) {
+                    loaded.getData().setScale(1f / oversample);
+                    small.getData().setScale(1f / oversample);
+                }
                 generator.dispose();
                 break;
             }
