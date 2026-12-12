@@ -56,7 +56,12 @@ core ◄── ui (общий слой GUI: экраны, раскладка, л
 - Где живёт `ui`: отдельный модуль (зависит от `core` и `render-common`, не от реализаций рендера) или пакет в `render-common`.
   Решить в 2.1.
 
-## Фаза 0. Страховочная сетка (S)
+## Фаза 0. Страховочная сетка (S) — СДЕЛАНО 2026-12-13
+
+Итог: `FingerprintBaselineTest` (включается `-Ds4x.baseline=check|update`, эталон `core/src/test/resources/fingerprint-baseline.txt`),
+`ArchitectureTest` с белыми списками (только сжимаются), `scripts/golden_shots.py record|compare <каталог вне репозитория>`
+(14 состояний `art:proc` без дисплея через `xvfb-run`; в режиме снимка часы анимации стоят, кадры воспроизводимы).
+Эталон кадров перед правкой GUI: `python scripts/golden_shots.py record <каталог>`, после — `compare`. Civ3-кадры: `... civ3` у пользователя.
 
 - Базовые отпечатки: `Autoplay` на 5–10 seed, отпечаток мира по ходам до правок; сверять после шагов Фаз 1, 4, 5.
 - Эталонные кадры `art:proc` по списку состояний (карта, город, 6 советников, переговоры, шпионаж, tile info, меню,
@@ -65,7 +70,23 @@ core ◄── ui (общий слой GUI: экраны, раскладка, л
   `core.world`; `desktop` не зависит от `playtest`; клиенты не импортируют `BiqFile`; нет циклов между пакетами `core`;
   прямые `world.set*/add*/remove*` вне `rules`/`world` не растут.
 
-## Фаза 1. Быстрые правки границ (S)
+## Фаза 1. Быстрые правки границ (S) — СДЕЛАНО 2026-12-13, кроме цикла `diplomacy ↔ mechanics`
+
+Сделано: `WorldEvents` → `core.world`, `Regions` → `core.grid` (циклы `view↔world` и `mapgen↔world` закрыты); `core.rules` →
+`core.mechanics`; `UnitNames` в `render-common` (дубль `Civ3UnitRenderer.displayName` убран); в `GridTopology` `default` стали
+`indexOf(TilePos)` и `posAt(int)`. Остальные `TilePos`-формы (`neighbors`, `distance`, `area`, `contains`, `normalize`) оставлены
+абстрактными: сейчас они терпимы к позициям вне карты, а выведенные из номерных форм бросали бы исключение; вернуться, когда
+появится `HexGrid`.
+
+Осталось (не механическая правка, нужно решение): цикл `diplomacy ↔ mechanics`. Узел — `UnitRules.endTurn` вызывает
+`DealRules.endTurn` посреди метода (порядок хода влияет на отпечаток), и `TradeRules` ↔ `DealRules` зовут друг друга
+(`received`, `kind/giver/arg`; `holds` у сделок проверяет `TradeRules.linked`). `DiplomacyRules`, `AttitudeRules` правил не
+импортируют, значит они уже «нижние»; `WarRules` зависит от `UnitRules` только константами `TAG_SEA/TAG_AIR`. Варианты:
+(1) слой хода `core.turn` — разрезать `UnitRules.endTurn` на части до и после сделок и вызывать их из него; (2) вынести
+разбор пунктов сделки (`kind/giver/arg/amount`, `Kind`) в нижний класс `DealItem`. Рекомендация: оба вместе, после Фазы 5.
+До тех пор пара `diplomacy<->mechanics` остаётся в белом списке `ArchitectureTest`.
+
+Первоначальный список шагов:
 
 - Циклы пакетов `core`: `WorldEvents` → `world`; `Regions` → `grid` (или `path`); общий кусок `rules ↔ diplomacy` — в `diplomacy`.
 - `GridTopology` (20 абстрактных методов): формы на `TilePos` — `default`-методы поверх `int`-форм (то же для
@@ -162,6 +183,4 @@ Gate: тесты импортёра (`BiqRulesTest`, `WondersImportTest`) без
 
 ## Открытые вопросы
 
-1. Пилотный экран для Фазы 2.3: «сведения о клетке» подходит?
-
-Решено: `core.rules` → `core.mechanics` (Фаза 1); игровые числа остаются на месте (TODO «Данные в наборы правил»).
+Решено: пилотный экран Фазы 2.3 — «сведения о клетке»; `core.rules` → `core.mechanics` (Фаза 1); игровые числа остаются на месте (TODO «Данные в наборы правил»).
