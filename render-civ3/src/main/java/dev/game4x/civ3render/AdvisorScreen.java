@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.assets.civ3.Civ3PediaIcons;
 import dev.game4x.core.diplomacy.DealRules;
-import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.TechDef;

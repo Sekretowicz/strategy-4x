@@ -1,8 +1,8 @@
 package dev.game4x.civ3;
 
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.BombardRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.BombardRules;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

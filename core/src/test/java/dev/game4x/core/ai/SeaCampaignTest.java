@@ -3,8 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -559,7 +559,7 @@ class SeaCampaignTest {
         world.setUnitCarrier(archer, caravel);
         int raider = world.addUnit(TRIREME, 1, fixture.at(26, 10));
 
-        assertThat(dev.game4x.core.rules.CombatRules.defender(world, raider, at)).isEqualTo(trireme);
+        assertThat(dev.game4x.core.mechanics.CombatRules.defender(world, raider, at)).isEqualTo(trireme);
     }
 
     @Test

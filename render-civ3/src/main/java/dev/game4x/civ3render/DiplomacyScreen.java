@@ -17,7 +17,7 @@ import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.TradeRules;
+import dev.game4x.core.mechanics.TradeRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 

@@ -2,7 +2,7 @@ package dev.game4x.core.data;
 
 /**
  * Условия победы и режимы партии: что включено и с какими числами. Что из этого следует, решает
- * {@code core.rules.VictoryRules}.
+ * {@code core.mechanics.VictoryRules}.
  *
  * @param modes                       включённые режимы: биты {@link Mode#bit()}
  * @param turnLimit                   после стольких ходов партия кончается, побеждает лучший по очкам

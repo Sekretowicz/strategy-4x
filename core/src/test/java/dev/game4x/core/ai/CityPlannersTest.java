@@ -6,9 +6,9 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.MoodRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.MoodRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -316,7 +316,7 @@ class CityPlannersTest {
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         // Город занят храмом больше чем наполовину: стража он не строит, ждать некого.
-        dev.game4x.core.rules.BuildingRules.setConstruction(world, city, AiFixture.TEMPLE);
+        dev.game4x.core.mechanics.BuildingRules.setConstruction(world, city, AiFixture.TEMPLE);
         world.setCityShieldStock(city, 20);
 
         fixture.play(world, 1);

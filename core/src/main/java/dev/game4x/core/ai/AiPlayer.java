@@ -2,17 +2,17 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.GovernmentDef;
-import dev.game4x.core.rules.GovernmentRules;
+import dev.game4x.core.mechanics.GovernmentRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.MoodRules;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.UnitRules;
-import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.MoodRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 
@@ -24,7 +24,7 @@ import java.util.random.RandomGenerator;
  * игрок ничего не изучает, он выбирает технологию. Что именно делать,
  * решают планировщики ({@link CitySites}, {@link WorkerPlanner}, {@link CitizenPlanner},
  * {@link ProductionPlanner}, {@link MilitaryAi}, {@link ResearchPlanner}); здесь — только порядок и исполнение решений через
- * {@code core.rules}, теми же командами, какими распоряжается человек.
+ * {@code core.mechanics}, теми же командами, какими распоряжается человек.
  *
  * <p>Своего состояния у ИИ нет: всё, что он знает, он читает из мира каждый ход, а намерения живут
  * в приказах юнитов. Своей случайности нет: один и тот же мир и тот же генератор боя дают один и тот же

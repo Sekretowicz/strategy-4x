@@ -4,11 +4,11 @@ import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

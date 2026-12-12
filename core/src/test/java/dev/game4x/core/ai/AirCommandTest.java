@@ -1,8 +1,8 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.grid.DiamondGrid;
-import dev.game4x.core.rules.AirMissionsTest;
-import dev.game4x.core.rules.AirRules;
+import dev.game4x.core.mechanics.AirMissionsTest;
+import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

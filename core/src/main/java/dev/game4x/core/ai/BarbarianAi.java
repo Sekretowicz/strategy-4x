@@ -4,9 +4,9 @@ import dev.game4x.core.data.BarbarianParams;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.BarbarianRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.BarbarianRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;

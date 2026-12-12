@@ -6,7 +6,7 @@ import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.VisionParams;
 import dev.game4x.core.diplomacy.EspionageRules.Mission;
 import dev.game4x.core.diplomacy.EspionageRules.Outcome;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

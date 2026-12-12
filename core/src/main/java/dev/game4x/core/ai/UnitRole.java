@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.UnitRules;
 
 /**
  * Для чего ИИ держит юнита этого типа. Роль записана в данных меткой типа ({@link #tag()}): в правилах
@@ -50,7 +50,7 @@ public enum UnitRole {
         boolean sea = def.tags().contains(UnitRules.TAG_SEA);
         return switch (this) {
             case NAVAL_POWER -> sea && def.attack() > 0;
-            case NAVAL_TRANSPORT -> dev.game4x.core.rules.TransportRules.isTransport(def);
+            case NAVAL_TRANSPORT -> dev.game4x.core.mechanics.TransportRules.isTransport(def);
             case SETTLE -> settler;
             case TERRAFORM -> worker && !settler;
             case OFFENSE -> !settler && !worker && def.attack() > def.defense();

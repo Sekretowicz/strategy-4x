@@ -6,10 +6,10 @@ import dev.game4x.core.data.EspionageParams;
 import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.VisionRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.VisionRules;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;

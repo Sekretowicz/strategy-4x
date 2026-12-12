@@ -3,12 +3,12 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.TransportRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.TransportRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;

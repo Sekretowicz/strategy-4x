@@ -3,7 +3,7 @@ package dev.game4x.core.diplomacy;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

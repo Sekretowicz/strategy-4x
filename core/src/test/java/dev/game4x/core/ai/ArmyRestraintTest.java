@@ -2,8 +2,8 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.TechDef;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

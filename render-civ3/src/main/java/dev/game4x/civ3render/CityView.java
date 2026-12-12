@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.view.MapSnapshot;
 
 import java.util.Optional;

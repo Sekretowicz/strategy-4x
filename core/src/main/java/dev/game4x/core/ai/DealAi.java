@@ -10,9 +10,9 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.TradeRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.TradeRules;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;

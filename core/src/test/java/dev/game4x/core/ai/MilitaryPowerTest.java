@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.ExperienceLevel;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -76,7 +76,7 @@ class MilitaryPowerTest {
         World world = fixture.world();
         int home = fixture.at(20, 20);
         int archer = world.addUnit(AiFixture.ARCHER, 1, fixture.at(22, 20));
-        long one = dev.game4x.core.rules.CombatRules.attackPower(world, archer);
+        long one = dev.game4x.core.mechanics.CombatRules.attackPower(world, archer);
         // Рядом и на том же материке; с кем мир — вполовину, враг — целиком; далеко — не в счёт.
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one / 2);
         world.setWar(0, 1, true);

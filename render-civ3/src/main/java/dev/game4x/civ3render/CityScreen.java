@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.data.ResourceDef;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.view.MapSnapshot;
 
 import java.util.Locale;

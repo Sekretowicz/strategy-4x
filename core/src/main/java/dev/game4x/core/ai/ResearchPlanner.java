@@ -1,6 +1,6 @@
 package dev.game4x.core.ai;
 
-import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.world.World;
 
 /**

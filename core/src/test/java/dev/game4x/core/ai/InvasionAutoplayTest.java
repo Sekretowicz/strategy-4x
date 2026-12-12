@@ -59,7 +59,7 @@ class InvasionAutoplayTest {
         dev.game4x.core.data.UnitDef galley = units.get(SeaCampaignTest.GALLEY);
         units.set(SeaCampaignTest.GALLEY, new dev.game4x.core.data.UnitDef(galley.id(), 0, galley.attack(),
                 galley.defense(), galley.moves(), galley.hitPoints(), java.util.Set.of(
-                dev.game4x.core.rules.UnitRules.TAG_SEA), java.util.List.of(), java.util.List.of(), 0, null, null,
+                dev.game4x.core.mechanics.UnitRules.TAG_SEA), java.util.List.of(), java.util.List.of(), 0, null, null,
                 galley.capacity()));
         fixture.units = units;
         World world = world();

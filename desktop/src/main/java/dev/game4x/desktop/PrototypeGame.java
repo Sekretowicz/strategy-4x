@@ -58,7 +58,7 @@ import dev.game4x.assets.civ3.Civ3Script;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.GovernmentDef;
-import dev.game4x.core.rules.GovernmentRules;
+import dev.game4x.core.mechanics.GovernmentRules;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
@@ -68,15 +68,15 @@ import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.diplomacy.EspionageRules;
-import dev.game4x.core.rules.UnitRules;
-import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -637,8 +637,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (tile == GridTopology.NO_TILE) {
                 continue;
             }
-            var verdict = dev.game4x.core.rules.BarbarianRules.placeCamp(world, tile);
-            if (verdict != dev.game4x.core.rules.BarbarianRules.Camp.OK) {
+            var verdict = dev.game4x.core.mechanics.BarbarianRules.placeCamp(world, tile);
+            if (verdict != dev.game4x.core.mechanics.BarbarianRules.Camp.OK) {
                 System.out.println("s4x.camp " + parts[0] + ": " + verdict);
                 continue;
             }
@@ -1987,7 +1987,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * торгового пути (или идёт война). Для торгового советника.
      */
     private int[] tradeGoods(int other) {
-        if (!dev.game4x.core.rules.TradeRules.linked(world, activePlayer, other)) {
+        if (!dev.game4x.core.mechanics.TradeRules.linked(world, activePlayer, other)) {
             return null;
         }
         long[] items = dev.game4x.core.diplomacy.DealRules.offerable(world, other, activePlayer);
@@ -3722,7 +3722,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // B у поселенца основывает город, у рабочего на ресурсе вне границ — колонию, как в оригинале.
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
             if (world.unitExists(selectedUnit)
-                    && dev.game4x.core.rules.BombardRules.shooter(world.unitDef(selectedUnit))) {
+                    && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(selectedUnit))) {
                 // У стрелка B — обстрел, как в оригинале.
                 runCommand(Civ3Hud.COMMAND_BOMBARD);
             } else if (world.unitExists(selectedUnit) && AirRules.bomber(world.unitDef(selectedUnit))) {
@@ -4459,7 +4459,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_GOTO, Civ3Hud.COMMAND_REBASE ->
                     beginTargeting(world.unitAir(unit) ? TARGET_REBASE : TARGET_GOTO, null);
             case Civ3Hud.COMMAND_BOMBARD -> {
-                if (dev.game4x.core.rules.BombardRules.shooter(world.unitDef(unit))) {
+                if (dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit))) {
                     beginTargeting(TARGET_BOMBARD, null);
                 }
             }
@@ -4592,7 +4592,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                         && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Civ3Hud.CAN_WAIT : 0)
                 | (order != UnitOrder.FORTIFY.ordinal() ? Civ3Hud.CAN_FORTIFY : 0)
                 | (order != UnitOrder.SENTRY.ordinal() ? Civ3Hud.CAN_SENTRY : 0)
-                | (moves && dev.game4x.core.rules.BombardRules.shooter(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBARD : 0)
+                | (moves && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBARD : 0)
                 | (moves && AirRules.bomber(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBING : 0)
                 | (AirRules.fighter(world.unitDef(unit)) && order != UnitOrder.INTERCEPT.ordinal()
                         ? Civ3Hud.CAN_INTERCEPT : 0)
@@ -5054,7 +5054,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (city == World.NONE || holders[i + 1] == activePlayer || world.cityOwner(city) != activePlayer) {
                 continue;
             }
-            int resisters = dev.game4x.core.rules.OccupationRules.settle(world, city, combatRandom);
+            int resisters = dev.game4x.core.mechanics.OccupationRules.settle(world, city, combatRandom);
             String name = world.cityName(city);
             int loot = world.cityLoot(city);
             refresh();
@@ -5091,12 +5091,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             bombWithSelected(tile);
             return;
         }
-        dev.game4x.core.rules.BombardRules.Result result = new dev.game4x.core.rules.BombardRules.Result();
+        dev.game4x.core.mechanics.BombardRules.Result result = new dev.game4x.core.mechanics.BombardRules.Result();
         int owner = world.unitOwner(unit);
         int from = world.unitTile(unit);
-        dev.game4x.core.rules.BombardRules.Bombard verdict =
-                dev.game4x.core.rules.BombardRules.bombard(world, unit, tile, combatRandom, result);
-        if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
+        dev.game4x.core.mechanics.BombardRules.Bombard verdict =
+                dev.game4x.core.mechanics.BombardRules.bombard(world, unit, tile, combatRandom, result);
+        if (verdict != dev.game4x.core.mechanics.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already moved";
                 case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
@@ -5132,8 +5132,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Может ли юнит сейчас ударить по клетке: самолёт — бомбить, стрелок — обстрелять. */
     private boolean canStrike(int unit, int tile) {
         return (world.unitAir(unit) ? AirRules.canBomb(world, unit, tile)
-                : dev.game4x.core.rules.BombardRules.canBombard(world, unit, tile))
-                == dev.game4x.core.rules.BombardRules.Bombard.OK;
+                : dev.game4x.core.mechanics.BombardRules.canBombard(world, unit, tile))
+                == dev.game4x.core.mechanics.BombardRules.Bombard.OK;
     }
 
     private void showPendingNote() {
@@ -5165,8 +5165,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         String fighterType = fighter == World.NONE ? null : world.unitDef(fighter).id();
         int fighterOwner = fighter == World.NONE ? 0 : world.unitOwner(fighter);
         int fighterFullHp = fighter == World.NONE ? 1 : world.unitMaxHitPoints(fighter);
-        dev.game4x.core.rules.BombardRules.Bombard verdict = AirRules.bomb(world, unit, tile, combatRandom, sortie);
-        if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
+        dev.game4x.core.mechanics.BombardRules.Bombard verdict = AirRules.bomb(world, unit, tile, combatRandom, sortie);
+        if (verdict != dev.game4x.core.mechanics.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already flown this turn";
                 case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
@@ -5180,7 +5180,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         animator.sortie(unit, type, owner, base, tile, fullHp, sortie, world.unitExists(unit), fighterType,
                 fighterOwner, fighterFullHp);
         refresh();
-        dev.game4x.core.rules.BombardRules.Result result = sortie.strike;
+        dev.game4x.core.mechanics.BombardRules.Result result = sortie.strike;
         String note = switch (sortie.stopped) {
             case AirRules.Sortie.INTERCEPTOR -> sortie.shotDown ? "We were shot down by an enemy interceptor!"
                     : "We shot down an enemy interceptor!";
@@ -5514,8 +5514,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (world.unitAir(unit)) {
             // Самолёт по карте не ходит: «идти» для него — перелёт на другую базу.
             // Перелёт, как в оригинале, идёт без сцены: самолёт сразу стоит на новой базе.
-            dev.game4x.core.rules.AirRules.Rebase verdict = dev.game4x.core.rules.AirRules.rebase(world, unit, tile);
-            if (verdict != dev.game4x.core.rules.AirRules.Rebase.OK) {
+            dev.game4x.core.mechanics.AirRules.Rebase verdict = dev.game4x.core.mechanics.AirRules.rebase(world, unit, tile);
+            if (verdict != dev.game4x.core.mechanics.AirRules.Rebase.OK) {
                 panel.showError(switch (verdict) {
                     case NO_BASE -> "Aircraft can only land in our cities, on airfields and on our carriers";
                     case TOO_FAR -> "That base is too far: re-basing reaches " + world.unitDef(unit).rebase() + " tiles";
@@ -5793,7 +5793,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
         for (int other = 0; other < world.cityCount(); other++) {
-            if (dev.game4x.core.rules.MoodRules.celebrating(world, other)) {
+            if (dev.game4x.core.mechanics.MoodRules.celebrating(world, other)) {
                 dev.game4x.core.util.Bits.set(celebrated, world.cityTile(other));
             }
         }
@@ -5826,13 +5826,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             dev.game4x.core.ai.BarbarianAi.playTurn(world, pathfinder, pathScratch, combatRandom, militaryTrace());
         }
         // Болезни — до конца хода: юнит, простоявший ход, ещё не получил очки движения назад.
-        dev.game4x.core.rules.DiseaseRules.endTurn(world, combatRandom);
+        dev.game4x.core.mechanics.DiseaseRules.endTurn(world, combatRandom);
         UnitRules.endTurn(world, pathfinder, pathScratch);
         if (barbarians) {
-            dev.game4x.core.rules.BarbarianRules.endTurn(world, combatRandom);
+            dev.game4x.core.mechanics.BarbarianRules.endTurn(world, combatRandom);
         }
         // Захваченные города: сопротивление, ассимиляция, переход к сопернику — теми же кубиками.
-        dev.game4x.core.rules.OccupationRules.endTurn(world, combatRandom);
+        dev.game4x.core.mechanics.OccupationRules.endTurn(world, combatRandom);
         EspionageRules.endTurn(world, combatRandom);
         world.setEvents(events(null));
         if (record != null) {
@@ -5869,9 +5869,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                     continue;
                 }
                 int tile = world.cityTile(other);
-                if (dev.game4x.core.rules.MoodRules.disorder(world, other)) {
+                if (dev.game4x.core.mechanics.MoodRules.disorder(world, other)) {
                     tileNotes.show(tile, String.format(NOTE_DISORDER, world.cityName(other)));
-                } else if (dev.game4x.core.rules.MoodRules.celebrating(world, other)
+                } else if (dev.game4x.core.mechanics.MoodRules.celebrating(world, other)
                         && !dev.game4x.core.util.Bits.get(celebrated, tile)) {
                     tileNotes.show(tile, NOTE_CELEBRATION);
                 }
@@ -5929,7 +5929,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Как называется победа в текстах оригинала ({@code labels.txt}). */
-    private static String winName(dev.game4x.core.rules.VictoryRules.Win win) {
+    private static String winName(dev.game4x.core.mechanics.VictoryRules.Win win) {
         return switch (win) {
             case DOMINATION -> "a Domination Victory";
             case CONQUEST -> "a Conquest Victory";
@@ -5960,8 +5960,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (decided || world.winner() == World.NONE) {
             return;
         }
-        dev.game4x.core.rules.VictoryRules.Win win = map.win();
-        boolean timeUp = win == dev.game4x.core.rules.VictoryRules.Win.TIME;
+        dev.game4x.core.mechanics.VictoryRules.Win win = map.win();
+        boolean timeUp = win == dev.game4x.core.mechanics.VictoryRules.Win.TIME;
         String who = map.playerName(world.winner());
         if (map.playerWon(activePlayer)) {
             popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.playerName(activePlayer) + "!"

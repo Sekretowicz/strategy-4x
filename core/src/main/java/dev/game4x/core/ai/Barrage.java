@@ -3,10 +3,10 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.BombardRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.TransportRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.BombardRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 

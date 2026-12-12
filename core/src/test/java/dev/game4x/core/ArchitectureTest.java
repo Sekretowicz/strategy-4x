@@ -81,10 +81,10 @@ class ArchitectureTest {
     private static final Set<String> PLAYTEST_USING_BIQ = Set.of("BiqRules.java", "Launcher.java", "GameLauncher.java");
 
     /** Пары пакетов {@code core}, зависящие друг от друга в обе стороны; цель — пустое множество. */
-    private static final Set<String> PACKAGE_CYCLES = Set.of("diplomacy<->rules");
+    private static final Set<String> PACKAGE_CYCLES = Set.of("diplomacy<->mechanics");
 
     /**
-     * Вызовов изменяющих методов {@code world.set..., add..., remove..., learn...} вне {@code core.rules}, {@code core.diplomacy} и {@code core.world}:
+     * Вызовов изменяющих методов {@code world.set..., add..., remove..., learn...} вне {@code core.mechanics}, {@code core.diplomacy} и {@code core.world}:
      * мир должны менять правила (жёсткое правило 7). Потолок только падает; грубый подсчёт по имени переменной
      * {@code world}.
      */

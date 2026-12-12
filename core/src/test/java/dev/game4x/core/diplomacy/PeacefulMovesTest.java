@@ -1,8 +1,8 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

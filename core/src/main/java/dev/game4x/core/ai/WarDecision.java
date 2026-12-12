@@ -2,9 +2,9 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 

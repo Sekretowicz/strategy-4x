@@ -6,10 +6,10 @@ import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.Reach;
 import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.BarbarianRules;
-import dev.game4x.core.rules.DiseaseRules;
-import dev.game4x.core.rules.OccupationRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.BarbarianRules;
+import dev.game4x.core.mechanics.DiseaseRules;
+import dev.game4x.core.mechanics.OccupationRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 import java.util.function.IntConsumer;
@@ -17,7 +17,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Партия без окна: за всех игроков ходит ИИ, все случайности — один явно переданный генератор. Второй клиент
- * границы ядра после рендера: мир меняют только {@code core.rules} и {@code core.ai}.
+ * границы ядра после рендера: мир меняют только {@code core.mechanics} и {@code core.ai}.
  *
  * <p>Порядок хода — как в прототипе ({@code PrototypeGame.endTurn}): игроки по номерам ({@link AiPlayer} с
  * военным ИИ), варвары ({@link BarbarianAi}), болезни ({@link DiseaseRules#endTurn}), конец хода ({@link UnitRules#endTurn}), лагеря варваров

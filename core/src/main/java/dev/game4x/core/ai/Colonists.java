@@ -4,10 +4,10 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.TransportRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.TransportRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 /**

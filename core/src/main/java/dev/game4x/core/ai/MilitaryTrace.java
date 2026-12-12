@@ -71,7 +71,7 @@ public interface MilitaryTrace {
             @Override
             public void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
                                int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
-                               int defenderHp, int defenderFullHp, dev.game4x.core.rules.CombatRules.Rounds rounds,
+                               int defenderHp, int defenderFullHp, dev.game4x.core.mechanics.CombatRules.Rounds rounds,
                                boolean won, boolean advanced) {
                 first.battle(attacker, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender,
                         defenderType, defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, advanced);
@@ -81,7 +81,7 @@ public interface MilitaryTrace {
 
             @Override
             public void sortie(int plane, int type, int owner, int base, int target, int fullHp,
-                               dev.game4x.core.rules.AirRules.Sortie sortie, boolean returns, int fighterType,
+                               dev.game4x.core.mechanics.AirRules.Sortie sortie, boolean returns, int fighterType,
                                int fighterOwner, int fighterFullHp) {
                 first.sortie(plane, type, owner, base, target, fullHp, sortie, returns, fighterType, fighterOwner,
                         fighterFullHp);
@@ -208,7 +208,7 @@ public interface MilitaryTrace {
      */
     default void battle(int attacker, int attackerType, int attackerOwner, int from, int attackerHp,
                         int attackerFullHp, int defender, int defenderType, int defenderOwner, int tile,
-                        int defenderHp, int defenderFullHp, dev.game4x.core.rules.CombatRules.Rounds rounds,
+                        int defenderHp, int defenderFullHp, dev.game4x.core.mechanics.CombatRules.Rounds rounds,
                         boolean won, boolean advanced) {
     }
 
@@ -220,7 +220,7 @@ public interface MilitaryTrace {
      * @param fighterType тип перехватчика (номер) или {@code World.NONE}, его владелец и полное здоровье
      */
     default void sortie(int plane, int type, int owner, int base, int target, int fullHp,
-                        dev.game4x.core.rules.AirRules.Sortie sortie, boolean returns, int fighterType,
+                        dev.game4x.core.mechanics.AirRules.Sortie sortie, boolean returns, int fighterType,
                         int fighterOwner, int fighterFullHp) {
     }
 

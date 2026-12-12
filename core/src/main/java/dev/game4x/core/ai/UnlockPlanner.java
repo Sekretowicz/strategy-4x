@@ -5,9 +5,9 @@ import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;

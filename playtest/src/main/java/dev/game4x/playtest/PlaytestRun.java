@@ -520,7 +520,7 @@ public final class PlaytestRun {
         if (world.winner() != World.NONE) {
             result.put("winner", recorder.label(world.winner()));
             // Вид победы: господство, завоевание, культура, очки, время или космос (VictoryRules.Win).
-            result.put("win", dev.game4x.core.rules.VictoryRules.win(world).name().toLowerCase(java.util.Locale.ROOT));
+            result.put("win", dev.game4x.core.mechanics.VictoryRules.win(world).name().toLowerCase(java.util.Locale.ROOT));
         }
         result.put("end", end);
         result.put("turnsPlayed", played);
@@ -1007,7 +1007,7 @@ public final class PlaytestRun {
                 }
             }
             node.put("learned", techs.size());
-            node.put("era", dev.game4x.core.rules.ResearchRules.era(world, player));
+            node.put("era", dev.game4x.core.mechanics.ResearchRules.era(world, player));
             node.set("eraOnTurn", eras);
             node.set("techs", techs);
         }
@@ -1032,7 +1032,7 @@ public final class PlaytestRun {
         ArrayNode settlers = result.putArray("settlersLeft");
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit) && world.unitOwner(unit) < recorder.players
-                    && world.unitDef(unit).tags().contains(dev.game4x.core.rules.UnitRules.TAG_FOUNDS_CITY)) {
+                    && world.unitDef(unit).tags().contains(dev.game4x.core.mechanics.UnitRules.TAG_FOUNDS_CITY)) {
                 int tile = world.unitTile(unit);
                 ObjectNode node = settlers.addObject();
                 node.put("player", recorder.label(world.unitOwner(unit)));

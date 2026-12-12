@@ -3,9 +3,9 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.MoodRules;
-import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.MoodRules;
+import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 

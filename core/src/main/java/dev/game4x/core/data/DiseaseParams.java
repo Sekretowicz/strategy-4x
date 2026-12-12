@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Числа болезней от рельефа ({@code core.rules.DiseaseRules}). Сила болезни у клетки — процент
+ * Числа болезней от рельефа ({@code core.mechanics.DiseaseRules}). Сила болезни у клетки — процент
  * {@link TerrainDef#diseasePercent()}: шанс одной клетки за ход — {@code chancePerMille × сила / 100}. Город за ход
  * бросает один раз на сумму по всем клеткам своей округи, юнит — на свою клетку, если простоял на ней весь ход.
  * Формулы оригинала нет нигде (см. {@code docs/REFERENCE_CIV3_MECHANICS.md}, «Болезни»): числа наши, до плейтеста —

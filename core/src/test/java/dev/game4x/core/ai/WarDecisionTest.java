@@ -4,7 +4,7 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyFixture;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.diplomacy.WarRules;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

@@ -5,8 +5,8 @@ import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.VictoryParams;
 import dev.game4x.core.data.VictoryParams.Mode;
-import dev.game4x.core.rules.VictoryRules;
-import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.mechanics.VictoryRules;
+import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

@@ -15,10 +15,10 @@ import dev.game4x.core.ai.MilitaryPower;
 import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.rules.MoodRules;
+import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 

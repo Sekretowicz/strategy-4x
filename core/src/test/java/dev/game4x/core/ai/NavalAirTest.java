@@ -3,12 +3,12 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.AirMissionsTest;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.BombardRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.TransportRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.AirMissionsTest;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.BombardRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.TransportRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

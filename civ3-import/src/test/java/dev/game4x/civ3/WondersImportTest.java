@@ -4,7 +4,7 @@ import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.UnitRules;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;

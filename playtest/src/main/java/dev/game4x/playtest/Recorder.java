@@ -18,18 +18,18 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.MoodRules;
-import dev.game4x.core.rules.GovernmentRules;
-import dev.game4x.core.rules.OccupationRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.MoodRules;
+import dev.game4x.core.mechanics.GovernmentRules;
+import dev.game4x.core.mechanics.OccupationRules;
 import dev.game4x.core.diplomacy.AttitudeRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.util.Bits;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.TradeRules;
-import dev.game4x.core.rules.UnitRules;
-import dev.game4x.core.rules.VictoryRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.TradeRules;
+import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.VictoryRules;
 import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -1303,7 +1303,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (shotDown) {
             count(player, Metric.PLANES_SHOT_DOWN);
         }
-        if (stopped == dev.game4x.core.rules.AirRules.Sortie.INTERCEPTOR) {
+        if (stopped == dev.game4x.core.mechanics.AirRules.Sortie.INTERCEPTOR) {
             count(player, Metric.AIR_BATTLES);
         }
         if (interceptorLost) {

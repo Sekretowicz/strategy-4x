@@ -173,7 +173,7 @@ cap(city) = max(capBase − Σ(процент зданий) − Σ(процен�
 9. **Плейтест.** `./playtest.cmd` по нескольким seed до/после: размер империй, доля науки, число юнитов, победы;
    детерминизм (`AutoplayDeterminismTest`, отпечаток мира), `./check.cmd` полностью.
 10. **Документы.** Решения — в `design/…`, галочки — в `TODO_MECHANICS.md` и `ROADMAP.md`, правила модуля —
-    в `core/.../rules/CLAUDE.md` и `.claude/rules/core-rules-*.md`.
+    в `core/.../mechanics/CLAUDE.md` и `.claude/rules/core-mechanics-*.md`.
 
 ## 8. Открытые вопросы к вам
 

@@ -3,7 +3,7 @@ package dev.game4x.core.diplomacy;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 
 /**

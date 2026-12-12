@@ -3,8 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.ResearchRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.ResearchRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

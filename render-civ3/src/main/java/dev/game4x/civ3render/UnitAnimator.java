@@ -7,8 +7,8 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import dev.game4x.assets.civ3.Civ3Flic;
 import dev.game4x.assets.civ3.Civ3UnitArt;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.CombatRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.CombatRules;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;

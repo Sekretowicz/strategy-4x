@@ -1,8 +1,8 @@
 package dev.game4x.core.data;
 
 /**
- * Числа обстрела и противовоздушной обороны. Что из них следует, решают {@code core.rules.BombardRules} и
- * {@code core.rules.AirRules}.
+ * Числа обстрела и противовоздушной обороны. Что из них следует, решают {@code core.mechanics.BombardRules} и
+ * {@code core.mechanics.AirRules}.
  *
  * @param buildingDefense         защита постройки города и улучшения клетки от выстрела; в Civ3 — 16
  * @param citizenDefense          защита жителя города от выстрела; в Civ3 — 16

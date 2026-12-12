@@ -16,7 +16,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 

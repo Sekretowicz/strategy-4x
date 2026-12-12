@@ -7,8 +7,8 @@ import dev.game4x.core.data.OccupationParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.effect.TagQuery;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

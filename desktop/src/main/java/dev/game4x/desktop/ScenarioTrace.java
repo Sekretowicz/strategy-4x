@@ -18,15 +18,15 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.AirRules;
-import dev.game4x.core.rules.BarbarianRules;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.MoodRules;
-import dev.game4x.core.rules.OccupationRules;
-import dev.game4x.core.rules.TransportRules;
-import dev.game4x.core.rules.UnitRules;
-import dev.game4x.core.rules.VictoryRules;
+import dev.game4x.core.mechanics.AirRules;
+import dev.game4x.core.mechanics.BarbarianRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.MoodRules;
+import dev.game4x.core.mechanics.OccupationRules;
+import dev.game4x.core.mechanics.TransportRules;
+import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.VictoryRules;
 import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 
@@ -282,7 +282,7 @@ public final class ScenarioTrace {
                 }
                 noteLosses(before);
                 stage = "disease";
-                dev.game4x.core.rules.DiseaseRules.endTurn(world, random);
+                dev.game4x.core.mechanics.DiseaseRules.endTurn(world, random);
                 stage = "end turn";
                 before = units();
                 UnitRules.endTurn(world, pathfinder, scratch);
@@ -491,8 +491,8 @@ public final class ScenarioTrace {
             for (int player = 0; player < players; player++) {
                 int capital = dev.game4x.core.diplomacy.DiplomacyRules.capital(world, player);
                 line.append(String.format(" | %s spare=%d has=%s worth=%d", civ(player),
-                        dev.game4x.core.rules.TradeRules.exportable(world, player, resource),
-                        capital != World.NONE && dev.game4x.core.rules.TradeRules.has(world, capital, resource),
+                        dev.game4x.core.mechanics.TradeRules.exportable(world, player, resource),
+                        capital != World.NONE && dev.game4x.core.mechanics.TradeRules.has(world, capital, resource),
                         dev.game4x.core.ai.DealAi.worth(world, (player + 1) % players, player,
                                 DealRules.item(DealRules.Kind.RESOURCE, (player + 1) % players, resource, 0))));
             }
@@ -518,7 +518,7 @@ public final class ScenarioTrace {
                 out.printf("%s -> %s: war=%s embassy=%s linked=%s %s%n", civ(giver), civ(taker),
                         world.atWar(giver, taker),
                         dev.game4x.core.diplomacy.DiplomacyRules.embassyBetween(world, giver, taker),
-                        dev.game4x.core.rules.TradeRules.linked(world, giver, taker), reasons);
+                        dev.game4x.core.mechanics.TradeRules.linked(world, giver, taker), reasons);
             }
         }
     }
@@ -603,7 +603,7 @@ public final class ScenarioTrace {
                 counters[player][SORTIE_HITS] += hits;
                 counters[player][SORTIE_KILLS] += kills;
                 counters[player][PLANES_LOST] += shotDown ? 1 : 0;
-                counters[player][INTERCEPTED] += stopped == dev.game4x.core.rules.AirRules.Sortie.INTERCEPTOR ? 1 : 0;
+                counters[player][INTERCEPTED] += stopped == dev.game4x.core.mechanics.AirRules.Sortie.INTERCEPTOR ? 1 : 0;
                 counters[player][INTERCEPTORS_DOWNED] += interceptorLost ? 1 : 0;
                 next.bombed(player, type, tile, stopped, shotDown, interceptorLost, hits, kills);
             }

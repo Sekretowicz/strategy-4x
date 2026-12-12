@@ -3,7 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 

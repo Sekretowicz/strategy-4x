@@ -4,7 +4,7 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.rules.WorkRules;
+import dev.game4x.core.mechanics.WorkRules;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;

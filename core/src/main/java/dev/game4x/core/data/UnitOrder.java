@@ -31,7 +31,7 @@ public enum UnitOrder {
     ESCORT,
     /**
      * Дежурство истребителя («air superiority»): стоит на базе и перехватывает чужие бомбёжки в половине
-     * своего радиуса ({@code core.rules.AirRules}).
+     * своего радиуса ({@code core.mechanics.AirRules}).
      */
     INTERCEPT,
     /**

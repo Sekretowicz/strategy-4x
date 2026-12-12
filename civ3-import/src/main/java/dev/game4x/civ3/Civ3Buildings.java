@@ -5,7 +5,7 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.effect.TagQuery;
-import dev.game4x.core.rules.BuildingRules;
+import dev.game4x.core.mechanics.BuildingRules;
 import dev.game4x.core.world.World;
 
 import java.util.ArrayList;

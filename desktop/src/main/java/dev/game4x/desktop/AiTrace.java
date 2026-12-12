@@ -12,9 +12,9 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.rules.CityRules;
-import dev.game4x.core.rules.CombatRules;
-import dev.game4x.core.rules.UnitRules;
+import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CombatRules;
+import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
@@ -93,9 +93,9 @@ public final class AiTrace {
                 AiPlayer.playTurn(world, player, pathfinder, scratch, reach, combat, military);
             }
             long planned = System.nanoTime();
-            dev.game4x.core.rules.DiseaseRules.endTurn(world, combat);
+            dev.game4x.core.mechanics.DiseaseRules.endTurn(world, combat);
             UnitRules.endTurn(world, pathfinder, scratch);
-            dev.game4x.core.rules.OccupationRules.endTurn(world, combat);
+            dev.game4x.core.mechanics.OccupationRules.endTurn(world, combat);
             dev.game4x.core.diplomacy.EspionageRules.endTurn(world, combat);
             long ended = System.nanoTime();
             aiNanos += planned - started;

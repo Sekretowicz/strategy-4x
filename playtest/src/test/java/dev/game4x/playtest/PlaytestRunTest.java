@@ -3,7 +3,7 @@ package dev.game4x.playtest;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.diplomacy.DealRules;
-import dev.game4x.core.rules.ResearchRules;
+import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.headless.Autoplay;
@@ -266,9 +266,9 @@ class PlaytestRunTest {
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             settler = world.unitExists(unit) && world.unitOwner(unit) == 0 ? unit : settler;
         }
-        int city = dev.game4x.core.rules.UnitRules.foundCity(world, settler, null);
+        int city = dev.game4x.core.mechanics.UnitRules.foundCity(world, settler, null);
         assertThat(city).isNotEqualTo(World.NONE);
-        dev.game4x.core.rules.CityRules.defect(world, city, 1);
+        dev.game4x.core.mechanics.CityRules.defect(world, city, 1);
         run.turnPlayed();
 
         JsonNode series = run.result().get("series");

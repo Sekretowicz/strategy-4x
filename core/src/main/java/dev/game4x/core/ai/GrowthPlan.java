@@ -3,8 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Stat;
-import dev.game4x.core.rules.BuildingRules;
-import dev.game4x.core.rules.CityRules;
+import dev.game4x.core.mechanics.BuildingRules;
+import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.world.World;
 
 /**
