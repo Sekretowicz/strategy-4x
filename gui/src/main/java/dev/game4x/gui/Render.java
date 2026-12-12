@@ -1,0 +1,34 @@
+package dev.game4x.gui;
+
+/**
+ * Единый контракт рендера для общего слоя GUI. Структуру и раскладку окон строит {@code gui}; рендер (Civ3, свой, позже
+ * 3D) только рисует виджеты и измеряет текст. Для каждого вида виджета — свой метод: общий слой зовёт их по дереву
+ * ({@link Widget#paintTree}), порядок — родитель, затем дети по порядку.
+ *
+ * <p>Координаты — {@link Rect}: точки экрана GUI, Y вниз. {@link #begin} задаёт размер экрана на кадр.
+ */
+public interface Render {
+
+    /** Начало кадра GUI: размер «виртуального» экрана в точках. */
+    void begin(int width, int height);
+
+    /** Конец кадра GUI. */
+    void end();
+
+    void paint(Window window);
+
+    void paint(Label label);
+
+    void paint(Button button);
+
+    void paint(TilePreview preview);
+
+    /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
+    float textWidth(TextRole role, String text);
+
+    /** Высота строки в точках экрана. */
+    float lineHeight(TextRole role);
+
+    /** Сигнал интерфейса; без звука рендер его пропускает. */
+    void sound(UiSound sound);
+}

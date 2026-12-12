@@ -55,6 +55,7 @@ desktop ──► core ◄── civ3-import ◄── playtest
 - `render-proc` — собственная графика без Civ3 (LibGDX): рисует по `MapSnapshot` и портам, о Civ3 и `desktop` не знает
   (`ArchitectureTest` в `core` держит границы: ядро не знает клиентов, `render-proc` — Civ3 и живого мира);
   подробности — `render-proc/CLAUDE.md`.
+- `gui` — общий слой GUI на чистой Java (без LibGDX и рендеров): дерево виджетов, раскладка по Civ3, экраны и ввод (`TileInfoScreen`), интерфейс `Render`, который реализуют `render-civ3` и `render-proc` (`gui/CLAUDE.md`).
 - `render-common` — общее двух рендеров: проекция, `FallbackPainter`, шрифты (`render-common/CLAUDE.md`).
 - `render-civ3` — рендер на ассетах Civ3 (листы, экраны, окна, звук); о `render-proc` и `desktop` не знает
   (`render-civ3/CLAUDE.md`).

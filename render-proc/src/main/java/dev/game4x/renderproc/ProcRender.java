@@ -1,0 +1,223 @@
+package dev.game4x.renderproc;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Align;
+import dev.game4x.core.grid.GridTopology;
+import dev.game4x.gui.Button;
+import dev.game4x.gui.Label;
+import dev.game4x.gui.Rect;
+import dev.game4x.gui.Render;
+import dev.game4x.gui.TextAlign;
+import dev.game4x.gui.TextRole;
+import dev.game4x.gui.TilePreview;
+import dev.game4x.gui.UiSound;
+import dev.game4x.gui.Window;
+import dev.game4x.rendercommon.PreviewViewport;
+import dev.game4x.rendercommon.Projection;
+
+/**
+ * Собственный рендер GUI без Civ3: реализация {@link Render}, которая рисует окна кодом (рамки, заливки, значки) по той же
+ * раскладке, что общий слой {@code gui} берёт у Civ3 (решение пользователя: раскладка Civ3 — эталон). Картинок оригинала не читает.
+ *
+ * <p>Превью клетки рисует слой карты собственного рендера ({@link ProcTerrainRenderer}); оболочка отдаёт его через
+ * {@link #bindMap}, когда карта (пере)создана.
+ */
+public final class ProcRender implements Render {
+    private static final Color EDGE = new Color(0.45f, 0.55f, 0.7f, 1f);
+    private static final Color BACK = new Color(0.07f, 0.09f, 0.13f, 0.97f);
+    private static final Color INSET = new Color(0.02f, 0.03f, 0.05f, 1f);
+    private static final Color PANEL = new Color(0.86f, 0.87f, 0.9f, 1f);
+    private static final Color INK = new Color(0.08f, 0.09f, 0.12f, 1f);
+    private static final Color CLOSE_IDLE = new Color(0.8f, 0.5f, 0.15f, 1f);
+    private static final Color CLOSE_PRESSED = new Color(1f, 0.85f, 0.4f, 1f);
+    /** Светлая панель текста внутри окна 256×173: отступ от краёв и высота снизу (как на листе оригинала). */
+    private static final float PANEL_MARGIN = 14;
+    private static final float PANEL_BOTTOM = 13;
+    private static final float PANEL_HEIGHT = 62;
+    private static final float PANEL_TEXT_SCALE = 0.8f;
+
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+    private final BitmapFont font;
+    private final PreviewViewport preview = new PreviewViewport();
+    private final GlyphLayout layout = new GlyphLayout();
+    private Projection iso;
+    private GridTopology grid;
+    private ProcTerrainRenderer terrain;
+    private int width;
+    private int height;
+
+    public ProcRender(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font) {
+        this.batch = batch;
+        this.shapes = shapes;
+        this.font = font;
+    }
+
+    /** Подключает слой карты для превью клетки; зовётся при каждом (пере)создании карты. */
+    public void bindMap(Projection iso, GridTopology grid, ProcTerrainRenderer terrain) {
+        this.iso = iso;
+        this.grid = grid;
+        this.terrain = terrain;
+    }
+
+    @Override
+    public void begin(int width, int height) {
+        this.width = width;
+        this.height = height;
+    }
+
+    @Override
+    public void end() {
+    }
+
+    @Override
+    public void paint(Window window) {
+        Rect bounds = window.bounds();
+        TilePreview tile = window.child(TilePreview.class);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        beginShapes();
+        shapes.setColor(EDGE);
+        rect(bounds.x() - 2, bounds.y() - 2, bounds.width() + 4, bounds.height() + 4);
+        shapes.setColor(BACK);
+        rect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        if (tile != null) {
+            shapes.setColor(INSET);
+            rect(tile.bounds().x(), tile.bounds().y(), tile.bounds().width(), tile.bounds().height());
+        }
+        shapes.setColor(PANEL);
+        rect(bounds.x() + PANEL_MARGIN, bounds.bottom() - PANEL_BOTTOM - PANEL_HEIGHT,
+                bounds.width() - 2 * PANEL_MARGIN, PANEL_HEIGHT);
+        shapes.end();
+        if (terrain != null && tile != null && tile.tile() >= 0) {
+            int x = grid.x(tile.tile());
+            int y = grid.y(tile.tile());
+            // Клетка видна в ромбе вставки: рельеф и дороги — под маской, соседние клетки она закрывает.
+            preview.draw(batch, iso, x, y, tile.bounds(), tile.centerX(), tile.centerY(), width, height, camera -> {
+                terrain.drawGround(batch, camera, 0, 0);
+                batch.end();
+                shapes.setProjectionMatrix(camera.combined);
+                shapes.begin(ShapeRenderer.ShapeType.Filled);
+                terrain.drawRoads(shapes, camera, 0, 0);
+                shapes.end();
+                batch.begin();
+            });
+            maskAroundDiamond(tile);
+        }
+    }
+
+    /** Закрашивает вставку вокруг ромба клетки: сквозь «ромбовое окно» видна только сама клетка. */
+    private void maskAroundDiamond(TilePreview tile) {
+        Rect inset = tile.bounds();
+        float hw = iso.halfW();
+        float hh = iso.halfH();
+        float cx = tile.centerX();
+        float cy = tile.centerY();
+        float left = inset.x();
+        float right = inset.right();
+        float top = inset.y();
+        float bottom = inset.bottom();
+        beginShapes();
+        shapes.setColor(INSET);
+        // Выше и ниже ромба — по две выпуклые части (вершина ромба посередине вогнута, поэтому делим по вертикали).
+        triangle(left, top, cx, top, cx, cy - hh);
+        triangle(left, top, cx, cy - hh, left, cy);
+        triangle(cx, top, right, top, right, cy);
+        triangle(cx, top, right, cy, cx, cy - hh);
+        triangle(left, bottom, cx, bottom, cx, cy + hh);
+        triangle(left, bottom, cx, cy + hh, left, cy);
+        triangle(cx, bottom, right, bottom, right, cy);
+        triangle(cx, bottom, right, cy, cx, cy + hh);
+        shapes.end();
+        // Края ромба вставки не шире окна листа: полосы слева и справа от вершин ромба.
+        beginShapes();
+        shapes.setColor(INSET);
+        rect(left, cy - hh, Math.max(0, cx - hw - left), 2 * hh);
+        rect(cx + hw, cy - hh, Math.max(0, right - cx - hw), 2 * hh);
+        shapes.end();
+    }
+
+    @Override
+    public void paint(TilePreview tile) {
+        if (terrain == null || tile.tile() < 0) {
+            return;
+        }
+        int x = grid.x(tile.tile());
+        int y = grid.y(tile.tile());
+        // Надстройки (горы, лес) выше ромба: рисуются поверх маски, в пределах вставки.
+        preview.draw(batch, iso, x, y, tile.bounds(), tile.centerX(), tile.centerY(), width, height,
+                camera -> terrain.drawObjects(batch, camera, 0, 0));
+    }
+
+    @Override
+    public void paint(Label label) {
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        batch.setProjectionMatrix(batch.getProjectionMatrix());
+        batch.begin();
+        // Шрифт своего рендера шире шрифта Civ3, а раскладка общая: на светлой панели текст чуть мельче, чтобы столбцы не слипались.
+        float scale = font.getData().scaleX;
+        font.getData().setScale(scale * PANEL_TEXT_SCALE);
+        font.setColor(INK);
+        Rect bounds = label.bounds();
+        font.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(),
+                label.align() == TextAlign.CENTER ? Align.center : Align.left, false);
+        font.setColor(Color.WHITE);
+        font.getData().setScale(scale);
+        batch.end();
+    }
+
+    @Override
+    public void paint(Button button) {
+        Rect bounds = button.bounds();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        beginShapes();
+        shapes.setColor(button.hovered() && button.pressed() ? CLOSE_PRESSED : CLOSE_IDLE);
+        rect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        shapes.setColor(Color.WHITE);
+        float pad = 4;
+        line(bounds.x() + pad, bounds.y() + pad, bounds.right() - pad, bounds.bottom() - pad);
+        line(bounds.right() - pad, bounds.y() + pad, bounds.x() + pad, bounds.bottom() - pad);
+        shapes.end();
+    }
+
+    @Override
+    public float textWidth(TextRole role, String text) {
+        layout.setText(font, text);
+        return layout.width;
+    }
+
+    @Override
+    public float lineHeight(TextRole role) {
+        return font.getLineHeight();
+    }
+
+    @Override
+    public void sound(UiSound sound) {
+        // Собственный рендер пока без звука.
+    }
+
+    private void beginShapes() {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shapes.updateMatrices();
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+    }
+
+    /** Прямоугольник по точкам GUI (Y вниз) в координатах экрана (Y вверх). */
+    private void rect(float x, float yDown, float w, float h) {
+        shapes.rect(x, height - yDown - h, w, h);
+    }
+
+    private void triangle(float x1, float y1, float x2, float y2, float x3, float y3) {
+        shapes.triangle(x1, height - y1, x2, height - y2, x3, height - y3);
+    }
+
+    private void line(float x1, float y1, float x2, float y2) {
+        shapes.rectLine(x1, height - y1, x2, height - y2, 2);
+    }
+}

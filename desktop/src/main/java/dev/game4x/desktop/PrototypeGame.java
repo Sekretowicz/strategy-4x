@@ -25,14 +25,18 @@ import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.civ3render.Civ3UnitRenderer;
 import dev.game4x.civ3render.EspionageScreen;
 import dev.game4x.civ3render.CityScreen;
-import dev.game4x.civ3render.TileInfoWindow;
+import dev.game4x.civ3render.Civ3Render;
 import dev.game4x.civ3render.UnitAnimator;
 import dev.game4x.civ3render.Civ3TerrainRenderer;
 import dev.game4x.rendercommon.IsoProjection;
 
 import dev.game4x.renderproc.ProcAdvisorButton;
 import dev.game4x.renderproc.ProcAdvisorScreen;
-import dev.game4x.renderproc.ProcTileInfo;
+import dev.game4x.renderproc.ProcRender;
+import dev.game4x.gui.FrameInput;
+import dev.game4x.gui.Render;
+import dev.game4x.gui.TileInfoScreen;
+import dev.game4x.gui.UiAction;
 import dev.game4x.renderproc.ProcCityScreen;
 import dev.game4x.renderproc.ProcCommandBar;
 import dev.game4x.renderproc.ProcDiplomacyScreen;
@@ -200,7 +204,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcAdvisorScreen procAdvisors;
     /** Какой ползунок тянут на странице внутреннего советника (-1 — никакой). */
     private int procSliderDrag = -1;
-    private ProcTileInfo procTileInfo;
     private ProcDiplomacyScreen procDiplomacy;
     private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
     private int pressedProcCommand = Civ3Hud.NO_COMMAND;
@@ -342,9 +345,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Уведомления над клетками карты: юнит уже ходил, беспорядки, праздник. */
     private TileNotes tileNotes;
     /** Сведения о клетке по правому щелчку. */
-    private TileInfoWindow tileInfo;
+    /** Рендер GUI выбранной графики (Civ3 или своей) и общий экран сведений о клетке из {@code gui}. */
+    private Render render;
+    private Civ3Render civ3Render;
+    private ProcRender procRender;
+    private final TileInfoScreen tileInfoScreen = new TileInfoScreen();
     /** Камера картинки клетки в окне сведений: смотрит на одну клетку. */
-    private final OrthographicCamera tileInfoCamera = new OrthographicCamera();
     /** Точка экрана, у которой открыли окно сведений: на замкнутой карте по ней выбирается повтор клетки. */
     private float[] tileInfoNear = new float[2];
     /** Юниты стопки, которым игрок сейчас указывает цель (X, J); пусто — цель для одного выбранного. */
@@ -409,7 +415,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (procAdvisors != null) {
             procAdvisors.setPlayerColors(PLAYER_COLORS);
         }
-        procTileInfo = proc == null ? null : new ProcTileInfo();
         procDiplomacy = proc == null ? null : new ProcDiplomacyScreen(this::refresh);
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
@@ -426,7 +431,6 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.isRussian() ? "Столица Город" : "Capital City", proc == null ? 1 : UI_OVERSAMPLE);
         hud = new Hud(panel.font(), panel.isRussian());
         tileNotes = new TileNotes(panel.smallFont());
-        tileInfo = new TileInfoWindow(civ3, panel.smallFont());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
@@ -473,6 +477,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
+        // Единый рендер GUI: выбор графики — здесь, дальше оболочка зовёт только интерфейс Render.
+        if (proc == null) {
+            civ3Render = new Civ3Render(civ3, batch, shapes, panel.smallFont(), sounds);
+            render = civ3Render;
+        } else {
+            procRender = new ProcRender(batch, shapes, panel.smallFont());
+            render = procRender;
+        }
 
         Optional<Path> scenario = record != null || "generated".equals(System.getProperty("s4x.map"))
                 ? Optional.empty()
@@ -1601,12 +1613,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         panelVisible = false;
         targeting = TARGET_NONE;
         stats.close();
-        if (tileInfo.isOpen()) {
-            tileInfo.close();
-        }
-        if (procTileInfo != null) {
-            procTileInfo.close();
-        }
+        tileInfoScreen.close();
         if (contextMenu.isOpen()) {
             contextMenu.close();
         }
@@ -1874,6 +1881,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (procTerrain != null) {
             procTerrain.update(map, viewer());
         }
+        bindRenderMap();
 
         hovered = null;
         path = new int[0];
@@ -2672,6 +2680,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (!first && civ3Overlays.isPresent()) {
             civ3Overlays.get().dispose();
             civ3Overlays = Optional.of(new Civ3OverlayRenderer(civ3.get(), iso, map));
+            bindRenderMap();
+        }
+    }
+
+    /** Отдаёт рендеру GUI слой карты для превью клетки: зовётся, когда слой (пере)создан. */
+    private void bindRenderMap() {
+        if (civ3Render != null) {
+            civ3Render.bindMap(iso, grid, civ3Terrain, civ3Rivers, civ3Overlays, improvements, civ3Resources);
+        }
+        if (procRender != null) {
+            procRender.bindMap(iso, grid, procTerrain);
         }
     }
 
@@ -3327,12 +3346,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                             uiW(), uiH(), map, openCity));
             scaleProcFonts(1f / PROC_SCREEN_FONT);
         }
-        if (tileInfo.isOpen()) {
+        if (tileInfoScreen.isOpen()) {
             drawTileInfo();
-        }
-        if (procTileInfo != null && procTileInfo.isOpen()) {
-            procTileInfo.draw(shapes, batch, panel.font(), panel.smallFont(), uiW(),
-                    uiH());
         }
         if (procDiplomacy != null && procDiplomacy.isOpen()) {
             procDiplomacy.draw(shapes, batch, panel.font(), panel.smallFont(), map, PLAYER_COLORS,
@@ -3353,11 +3368,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         finishFrame();
     }
 
-    /**
-     * Окно сведений о клетке ({@link TileInfoWindow}). Клетку рисуют те же листы, что и карту, отдельной камерой во
-     * вставке окна: базовый рельеф и реки — до листа окна (они захватывают соседей, лист закрывает их вокруг ромба),
-     * надстройка, улучшения и ресурс только этой клетки — после него, в пределах вставки.
-     */
     /** Во сколько раз шрифт экрана города и советников крупнее обычного интерфейса. */
     private static final float PROC_SCREEN_FONT = 1.25f;
 
@@ -3366,52 +3376,20 @@ public final class PrototypeGame extends ApplicationAdapter {
         panel.smallFont().getData().setScale(panel.smallFont().getData().scaleX * factor);
     }
 
+    /**
+     * Окно сведений о клетке ({@link TileInfoScreen}): раскладку и ввод ведёт общий слой {@code gui}, рисует {@link #render}
+     * (Civ3 — листами оригинала, свой — кодом). Окно ставится на место на первом кадре после открытия, когда камера на месте.
+     */
     private void drawTileInfo() {
         int width = uiW();
         int height = uiH();
-        int tile = tileInfo.tile();
-        if (!tileInfo.placed()) {
-            float[] at = tileOnScreen(tile, tileInfoNear[0], tileInfoNear[1]);
-            tileInfo.place(at[0], at[1], width, height);
+        if (!tileInfoScreen.placed()) {
+            float[] at = tileOnScreen(tileInfoScreen.tile(), tileInfoNear[0], tileInfoNear[1]);
+            tileInfoScreen.place(at[0], at[1], width, height);
         }
-        float[] inset = tileInfo.inset(height);
-        float[] center = tileInfo.diamondCenter(height);
-        int x = grid.x(tile);
-        int y = grid.y(tile);
-        tileInfoCamera.setToOrtho(false, inset[2], inset[3]);
-        tileInfoCamera.position.set(iso.worldX(x, y) + inset[0] + inset[2] / 2 - center[0],
-                iso.worldY(x, y) + inset[1] + inset[3] / 2 - center[1], 0);
-        tileInfoCamera.update();
-        int backWidth = Gdx.graphics.getBackBufferWidth();
-        int backHeight = Gdx.graphics.getBackBufferHeight();
-        float scaleX = backWidth / (float) width;
-        float scaleY = backHeight / (float) height;
-        Runnable viewport = () -> Gdx.gl.glViewport(Math.round(inset[0] * scaleX), Math.round(inset[1] * scaleY),
-                Math.round(inset[2] * scaleX), Math.round(inset[3] * scaleY));
-        if (civ3Terrain.isPresent()) {
-            viewport.run();
-            batch.setProjectionMatrix(tileInfoCamera.combined);
-            batch.begin();
-            civ3Terrain.get().draw(batch, tileInfoCamera, 0, 0);
-            civ3Rivers.ifPresent(rivers -> rivers.draw(batch, tileInfoCamera, 0, 0));
-            batch.end();
-            Gdx.gl.glViewport(0, 0, backWidth, backHeight);
-        }
-        tileInfo.drawSheet(batch, width, height);
-        if (civ3Terrain.isPresent()) {
-            viewport.run();
-            batch.setProjectionMatrix(tileInfoCamera.combined);
-            batch.begin();
-            civ3Overlays.ifPresent(overlays -> overlays.drawTile(batch, tile));
-            improvements.drawTile(batch, x, y);
-            civ3Resources.ifPresent(resources -> resources.drawTile(batch, iso.worldX(x, y), iso.worldY(x, y)));
-            batch.end();
-            Gdx.gl.glViewport(0, 0, backWidth, backHeight);
-        }
-        int mouseX = uiMX();
-        int mouseY = uiMY();
-        boolean hover = tileInfo.closeHit(mouseX, mouseY);
-        tileInfo.drawText(batch, width, height, hover, hover && Gdx.input.isButtonPressed(Input.Buttons.LEFT));
+        render.begin(width, height);
+        tileInfoScreen.paint(render);
+        render.end();
     }
 
     /**
@@ -3435,67 +3413,28 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает сведения о клетке над ней самой; о неразведанной клетке сказать нечего. */
     private void openTileInfo(int tile, float nearX, float nearYDown) {
-        if (!map.explored(viewer(), tile) || !tileInfo.available() && procTileInfo == null && popups.isOpen()) {
+        if (!map.explored(viewer(), tile)) {
             return;
         }
-        String name = map.terrainAt(tile).name();
-        if (map.reliefAt(tile) != null && map.coverAt(tile) != null) {
-            name = map.coverAt(tile).name() + " (" + map.reliefAt(tile).name() + ")";
-        }
-        java.util.List<String> left = new java.util.ArrayList<>();
-        left.add(name);
-        if (map.resourceAt(tile) != null) {
-            left.add(map.resourceAt(tile).name());
-        }
-        String[] right = {"Food: " + map.tileFood(tile) + "   Gold: " + map.tileCommerce(tile),
-                "Shields: " + map.tileShields(tile)};
-        if (!tileInfo.available() && procTileInfo != null) {
-            procTileInfo.open(map, viewer(), tile, grid.x(tile), grid.y(tile), nearX, nearYDown);
-            contextMenu.close();
-            targeting = TARGET_NONE;
-            path = new int[0];
-            return;
-        }
-        if (!tileInfo.available()) {
-            // Без листа окна сведения идут обычным окном-сообщением.
-            popups.show(Popup.text(String.join("\n", left) + "\n" + String.join("\n", right)
-                    + (map.cityAt(tile) != World.NONE ? "\nCity: " + map.cityName(map.cityAt(tile)) : ""))
-                    .title("Tile " + grid.x(tile) + "," + grid.y(tile)));
-            contextMenu.close();
-            return;
-        }
-        tileInfo.open(tile, left.toArray(new String[0]), right);
+        tileInfoScreen.open(map, tile);
         tileInfoNear = new float[] {nearX, nearYDown};
         contextMenu.close();
         targeting = TARGET_NONE;
         path = new int[0];
     }
 
-    /** Карточка «Tile Info» собственного рендера: любой щелчок, Esc или Enter закрывают её. */
-    private void handleProcTileInfo() {
-        boolean rightJust = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
-                || leftJustDown || rightJust) {
-            procTileInfo.close();
-            // Щелчок, закрывший карточку, ни карте, ни меню не достаётся.
-            rightWasDown = false;
-        }
-    }
-
-    /** Ввод при открытом окне сведений о клетке: крестик, Esc, Enter или щелчок мимо окна закрывают его. */
+    /** Ввод при открытом окне сведений о клетке: разбирает общий слой {@code gui}, оболочка исполняет его действия. */
     private void handleTileInfo() {
-        int x = uiMX();
-        int y = uiMY();
-        boolean rightJust = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
-        boolean onClose = leftReleased && tileInfo.closeHit(x, y);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || onClose
-                || (leftJustDown || rightJust) && !tileInfo.contains(x, y)) {
-            if (onClose) {
-                sounds.ui(SoundPlayer.CLICK);
+        FrameInput input = new FrameInput(uiMX(), uiMY(), Gdx.input.isButtonPressed(Input.Buttons.LEFT), leftJustDown,
+                leftReleased, Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT),
+                Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE), Gdx.input.isKeyJustPressed(Input.Keys.ENTER));
+        for (UiAction action : tileInfoScreen.update(input)) {
+            if (action instanceof UiAction.PlaySound sound) {
+                render.sound(sound.sound());
+            } else if (action instanceof UiAction.Closed closed && closed.consumedRightClick()) {
+                // Щелчок, закрывший окно, ни карте, ни меню не достаётся.
+                rightWasDown = false;
             }
-            tileInfo.close();
-            // Щелчок, закрывший окно, ни карте, ни меню не достаётся.
-            rightWasDown = false;
         }
     }
 
@@ -3531,7 +3470,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         showPendingNote();
         if (proposalPending && !animator.busy() && !popups.isOpen() && !diplomacy.isOpen()
                 && !(procDiplomacy != null && procDiplomacy.isOpen()) && !espionage.isOpen()
-                && !stats.isOpen() && !tileInfo.isOpen() && advisors.kind() == AdvisorScreen.NONE && !cityScreenOpen()) {
+                && !stats.isOpen() && !tileInfoScreen.isOpen() && advisors.kind() == AdvisorScreen.NONE && !cityScreenOpen()) {
             proposalPending = false;
             aiProposal();
         }
@@ -3645,11 +3584,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             handleProcCityInput();
             return;
         }
-        if (procTileInfo != null && procTileInfo.isOpen()) {
-            handleProcTileInfo();
-            return;
-        }
-        if (tileInfo.isOpen()) {
+        if (tileInfoScreen.isOpen()) {
             handleTileInfo();
             return;
         }
@@ -6286,7 +6221,9 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     @Override
     public void dispose() {
-        tileInfo.dispose();
+        if (civ3Render != null) {
+            civ3Render.dispose();
+        }
         if (proc != null) {
             proc.dispose();
         }

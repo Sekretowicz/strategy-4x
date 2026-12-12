@@ -13,6 +13,7 @@
         <module>core</module>
         <module>assets</module>
         <module>civ3-import</module>
+        <module>gui</module>
         <module>render-common</module>
         <module>render-proc</module>
         <module>render-civ3</module>
@@ -52,6 +53,11 @@
             <dependency>
                 <groupId>dev.game4x</groupId>
                 <artifactId>render-proc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.game4x</groupId>
+                <artifactId>gui</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

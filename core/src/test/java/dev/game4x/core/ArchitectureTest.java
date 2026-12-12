@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Границы модулей по исходникам (соседние модули читаются как текст, зависимости от них у {@code core} нет):
- * ядро ничего не знает о клиенте и графике; собственный рендер ({@code render-proc}, {@code assets.proc})
+ * ядро ничего не знает о клиенте и графике; общий слой GUI ({@code gui}) — чистая Java без LibGDX и рендеров; собственный рендер ({@code render-proc}, {@code assets.proc})
  * ничего не знает о Civ3 и о самом {@code desktop}; рендеры не читают {@code core.world} — только снимок.
  */
 class ArchitectureTest {
@@ -28,6 +28,7 @@ class ArchitectureTest {
     private static final Path RENDER_PROC = Path.of("../render-proc/src/main/java");
     private static final Path RENDER_CIV3 = Path.of("../render-civ3/src/main/java");
     private static final Path RENDER_COMMON = Path.of("../render-common/src/main/java");
+    private static final Path GUI = Path.of("../gui/src/main/java");
     private static final Path DESKTOP = Path.of("../desktop/src/main/java");
     private static final Path PLAYTEST = Path.of("../playtest/src/main/java");
     private static final Path CIV3_IMPORT = Path.of("../civ3-import/src/main/java");
@@ -195,6 +196,15 @@ class ArchitectureTest {
             }
         }
         return found;
+    }
+
+    @Test
+    void guiLayerKnowsNoLibraryRendererOrLiveWorld() throws IOException {
+        Pattern forbidden = Pattern.compile("import\\s+(com\\.badlogic|java\\.awt|javax\\.|dev\\.game4x\\.(desktop|assets|civ3import|civ3|"
+                + "renderproc|rendercommon|civ3render|playtest)|dev\\.game4x\\.core\\.(ai|mapgen|headless))");
+        assertThat(imports(GUI, forbidden)).as("gui is plain Java: no LibGDX, no renderer, no AI").isEmpty();
+        Pattern world = Pattern.compile("import\\s+dev\\.game4x\\.core\\.world\\.(?!TileFeature)");
+        assertThat(imports(GUI, world)).as("gui reads only the snapshot, not the live world").isEmpty();
     }
 
     private static List<String> imports(Path root, Pattern pattern) throws IOException {
