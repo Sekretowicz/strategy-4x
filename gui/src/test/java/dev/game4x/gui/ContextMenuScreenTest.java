@@ -12,20 +12,7 @@ class ContextMenuScreenTest {
     private static final int SCREEN_H = 768;
 
     /** Каждый символ — 6 точек: ширина меню предсказуема. */
-    private static final Render METRICS = new Render() {
-        @Override public void begin(int width, int height) { }
-        @Override public void end() { }
-        @Override public void paint(Window window) { }
-        @Override public void paint(Label label) { }
-        @Override public void paint(Button button) { }
-        @Override public void paint(TilePreview preview) { }
-        @Override public void paint(Menu menu) { }
-        @Override public void paint(Notification note) { }
-        @Override public float capHeight(TextRole role) { return 7; }
-        @Override public float textWidth(TextRole role, String text) { return text.length() * 6; }
-        @Override public float lineHeight(TextRole role) { return 10; }
-        @Override public void sound(UiSound sound) { }
-    };
+    private static final Render METRICS = new StubRender();
 
     private static ContextMenuScreen sample() {
         ContextMenuScreen menu = new ContextMenuScreen();
@@ -129,19 +116,8 @@ class ContextMenuScreenTest {
 
         assertThat(menu.update(click(1, 1), ContextMenuScreen.NONE)).isEmpty();
         int[] painted = {0};
-        menu.paint(new Render() {
-            @Override public void begin(int width, int height) { }
-            @Override public void end() { }
-            @Override public void paint(Window window) { }
-            @Override public void paint(Label label) { }
-            @Override public void paint(Button button) { }
-            @Override public void paint(TilePreview preview) { }
+        menu.paint(new StubRender() {
             @Override public void paint(Menu m) { painted[0]++; }
-            @Override public void paint(Notification note) { }
-            @Override public float capHeight(TextRole role) { return 0; }
-            @Override public float textWidth(TextRole role, String text) { return 0; }
-            @Override public float lineHeight(TextRole role) { return 0; }
-            @Override public void sound(UiSound sound) { }
         });
         assertThat(painted[0]).isZero();
     }

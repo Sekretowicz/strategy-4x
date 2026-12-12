@@ -149,17 +149,9 @@ class TileInfoScreenTest {
     }
 
     /** Рендер-свидетель: записывает, что и в каком порядке ему дали нарисовать. */
-    private static final class RecordingRender implements Render {
+    private static final class RecordingRender extends StubRender {
         final List<String> painted = new ArrayList<>();
         String closeState;
-
-        @Override
-        public void begin(int width, int height) {
-        }
-
-        @Override
-        public void end() {
-        }
 
         @Override
         public void paint(Window window) {
@@ -180,35 +172,6 @@ class TileInfoScreenTest {
         @Override
         public void paint(TilePreview preview) {
             painted.add("preview:" + preview.tile() + "@" + preview.centerX() + "," + preview.centerY());
-        }
-
-        @Override
-        public void paint(Menu menu) {
-            painted.add("menu");
-        }
-
-        @Override
-        public void paint(Notification note) {
-            painted.add("note");
-        }
-
-        @Override
-        public float capHeight(TextRole role) {
-            return 1;
-        }
-
-        @Override
-        public float textWidth(TextRole role, String text) {
-            return text.length();
-        }
-
-        @Override
-        public float lineHeight(TextRole role) {
-            return 1;
-        }
-
-        @Override
-        public void sound(UiSound sound) {
         }
     }
 }

@@ -27,6 +27,10 @@ public interface Render {
 
     void paint(Notification note);
 
+    void paint(DropdownList list);
+
+    void paint(InfoPanel panel);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

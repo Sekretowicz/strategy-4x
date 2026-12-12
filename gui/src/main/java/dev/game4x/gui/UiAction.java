@@ -23,4 +23,12 @@ public sealed interface UiAction {
      */
     record MenuPicked(int action, int value, int left, int top) implements UiAction {
     }
+
+    /** Нажата кнопка верхней панели ({@code button} — её номер): мышь нажата и отпущена на ней. */
+    record ButtonPressed(int button) implements UiAction {
+    }
+
+    /** Выбрана строка выпадающего списка кнопки {@code button}; список уже закрыт. */
+    record ListItemChosen(int button, int item) implements UiAction {
+    }
 }

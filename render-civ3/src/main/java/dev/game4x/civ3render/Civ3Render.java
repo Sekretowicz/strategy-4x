@@ -13,6 +13,9 @@ import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
+import dev.game4x.gui.ButtonKind;
+import dev.game4x.gui.DropdownList;
+import dev.game4x.gui.InfoPanel;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Notification;
@@ -179,6 +182,10 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Button button) {
+        if (button.kind() == ButtonKind.TOOLBAR) {
+            plain.toolbarButton(button, width, height);
+            return;
+        }
         Rect bounds = button.bounds();
         projectScreen();
         batch.begin();
@@ -190,6 +197,16 @@ public final class Civ3Render implements Render, Disposable {
                     (int) bounds.height(), false, false);
         }
         batch.end();
+    }
+
+    @Override
+    public void paint(DropdownList list) {
+        plain.dropdown(list, width, height);
+    }
+
+    @Override
+    public void paint(InfoPanel panel) {
+        plain.infoPanel(panel, width, height);
     }
 
     @Override

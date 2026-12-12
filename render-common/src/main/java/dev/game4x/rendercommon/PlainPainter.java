@@ -6,6 +6,10 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Align;
+import dev.game4x.gui.Button;
+import dev.game4x.gui.DropdownList;
+import dev.game4x.gui.InfoPanel;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Notification;
 import dev.game4x.gui.Rect;
@@ -23,6 +27,13 @@ public final class PlainPainter {
     private static final Color PICKED = new Color(0.96f, 0.66f, 0.26f, 1);
     private static final Color INK = new Color(0.08f, 0.08f, 0.08f, 1);
     private static final Color PLATE = new Color(40 / 255f, 48 / 255f, 44 / 255f, 0.7f);
+    private static final Color HUD_BACK = new Color(0.06f, 0.08f, 0.11f, 0.88f);
+    private static final Color BUTTON = new Color(0.22f, 0.30f, 0.40f, 1f);
+    private static final Color BUTTON_ON = new Color(0.36f, 0.52f, 0.30f, 1f);
+    private static final Color ITEM_HOVER = new Color(0.30f, 0.42f, 0.56f, 1f);
+    private static final Color ITEM_CURRENT = new Color(0.30f, 0.44f, 0.26f, 1f);
+    private static final Color TILE_TEXT = new Color(0.85f, 0.9f, 0.85f, 1);
+    private static final Color DETAILS_TEXT = new Color(0.8f, 0.86f, 0.8f, 1);
 
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
@@ -102,6 +113,112 @@ public final class PlainPainter {
         smallFont.draw(batch, note.text(), bounds.x() + Notification.PAD_X,
                 bottom + Notification.PAD_Y + Notification.TEXT_LIFT + smallFont.getCapHeight());
         smallFont.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    private void begin2d(int screenWidth, int screenHeight) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        shapes.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    /**
+     * Кнопка верхней панели: тень, цветная плашка (светлее под курсором, темнее и утоплена, когда нажата), подпись по центру;
+     * у кнопки со своим цветом подпись с чёрной тенью.
+     */
+    public void toolbarButton(Button button, int screenWidth, int screenHeight) {
+        Rect bounds = button.bounds();
+        boolean down = button.pressed() && button.hovered();
+        float[] tint = button.tint();
+        Color base = tint != null ? new Color(tint[0], tint[1], tint[2], 1f) : button.highlighted() ? BUTTON_ON : BUTTON;
+        if (button.pulsing()) {
+            float blink = button.pulse();
+            base = new Color(0.25f + 0.2f * blink, 0.55f + 0.2f * blink, 0.25f + 0.1f * blink, 1f);
+        }
+        float light = down ? 0.7f : button.hovered() ? 1.3f : 1f;
+        float bottom = screenHeight - bounds.bottom();
+        begin2d(screenWidth, screenHeight);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        // Тень под кнопкой; нажатая кнопка съезжает на неё.
+        shapes.setColor(0, 0, 0, 0.5f);
+        shapes.rect(bounds.x() + 2, bottom - 2, bounds.width(), bounds.height());
+        shapes.setColor(Math.min(1, base.r * light), Math.min(1, base.g * light), Math.min(1, base.b * light), 1);
+        shapes.rect(bounds.x() + (down ? 2 : 0), bottom - (down ? 2 : 0), bounds.width(), bounds.height());
+        shapes.end();
+        batch.begin();
+        float left = bounds.x() + (down ? 2 : 0);
+        float y = screenHeight - bounds.y() - 7 - (down ? 2 : 0);
+        if (button.labelShadow()) {
+            font.setColor(Color.BLACK);
+            font.draw(batch, button.text(), left + 1, y - 1, bounds.width(), Align.center, false);
+        }
+        font.setColor(Color.WHITE);
+        font.draw(batch, button.text(), left, y, bounds.width(), Align.center, false);
+        batch.end();
+    }
+
+    /** Плашка со строками внизу экрана: полупрозрачная подложка и текст. */
+    public void infoPanel(InfoPanel panel, int screenWidth, int screenHeight) {
+        Rect bounds = panel.bounds();
+        float bottom = screenHeight - bounds.bottom();
+        begin2d(screenWidth, screenHeight);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(HUD_BACK);
+        shapes.rect(bounds.x(), bottom, bounds.width(), bounds.height());
+        shapes.end();
+        batch.begin();
+        List<String> lines = panel.lines();
+        for (int i = 0; i < lines.size(); i++) {
+            if (panel.style() == InfoPanel.Style.TILE) {
+                font.setColor(TILE_TEXT);
+            } else {
+                font.setColor(i == 0 ? Color.WHITE : DETAILS_TEXT);
+            }
+            font.draw(batch, lines.get(i), bounds.x() + InfoPanel.PAD,
+                    bottom + bounds.height() - InfoPanel.PAD - i * InfoPanel.LINE + 2);
+        }
+        font.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    /** Выпадающий список: тень, подложка, выделенные строки (под курсором и выбранная), цветные метки и текст по столбцам. */
+    public void dropdown(DropdownList list, int screenWidth, int screenHeight) {
+        Rect bounds = list.bounds();
+        int rows = list.rows();
+        int columns = (int) (bounds.width() / DropdownList.ITEM_W);
+        float left = bounds.x();
+        float top = screenHeight - bounds.y();
+        List<String> items = list.items();
+        begin2d(screenWidth, screenHeight);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0, 0, 0, 0.5f);
+        shapes.rect(left + 3, top - rows * DropdownList.ITEM_H - 3, columns * DropdownList.ITEM_W,
+                rows * DropdownList.ITEM_H);
+        shapes.setColor(HUD_BACK.r, HUD_BACK.g, HUD_BACK.b, 0.96f);
+        shapes.rect(left, top - rows * DropdownList.ITEM_H, columns * DropdownList.ITEM_W, rows * DropdownList.ITEM_H);
+        float[][] swatches = list.swatches();
+        for (int item = 0; item < items.size(); item++) {
+            float x = left + item / rows * DropdownList.ITEM_W;
+            float y = top - (item % rows + 1) * DropdownList.ITEM_H;
+            if (item == list.hoveredItem() || item == list.current()) {
+                shapes.setColor(item == list.hoveredItem() ? ITEM_HOVER : ITEM_CURRENT);
+                shapes.rect(x + 1, y, DropdownList.ITEM_W - 2, DropdownList.ITEM_H);
+            }
+            if (swatches != null) {
+                shapes.setColor(swatches[item][0], swatches[item][1], swatches[item][2], 1);
+                shapes.rect(x + 8, y + 5, 12, 12);
+            }
+        }
+        shapes.end();
+        batch.begin();
+        font.setColor(Color.WHITE);
+        float textLeft = swatches != null ? 28 : 10;
+        for (int item = 0; item < items.size(); item++) {
+            font.draw(batch, items.get(item), left + item / rows * DropdownList.ITEM_W + textLeft,
+                    top - item % rows * DropdownList.ITEM_H - 5, DropdownList.ITEM_W - textLeft - 4, Align.left, false);
+        }
         batch.end();
     }
 }

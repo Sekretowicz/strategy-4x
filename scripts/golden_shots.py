@@ -37,6 +37,11 @@ STATES = {
     "espionage": {**ANCIENT, "espionage": "on"},
     "tile-info": {**SETTLE, "tileinfo": "2,32"},
     "tile-menu": {**SETTLE, "menu": "2,32"},
+    "hud-hover": {**SETTLE, "buttonstate": "hover:3"},
+    "hud-pressed": {**SETTLE, "buttonstate": "pressed:3"},
+    "hud-list-unit": {**SETTLE, "hudlist": "unit"},
+    "hud-list-player": {**ANCIENT, "hudlist": "player"},
+    "hud-list-research": {**SETTLE, "hudlist": "research"},
     "tile-note": {**SETTLE, "tilenote": "2,32:This unit has already moved."},
     "popup-governor": {**SETTLE, "popup": "governor"},
 }

@@ -35,6 +35,7 @@ import dev.game4x.renderproc.ProcAdvisorScreen;
 import dev.game4x.renderproc.ProcRender;
 import dev.game4x.gui.ContextMenuScreen;
 import dev.game4x.gui.FrameInput;
+import dev.game4x.gui.HudScreen;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TileNotes;
 import dev.game4x.gui.TileInfoScreen;
@@ -310,8 +311,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             {1, 1}};
     private int frame;
 
-    private Hud hud;
-    private Hud.Mode mode = Hud.Mode.PLAY;
+    private final HudScreen hud = new HudScreen();
+    private ClickMode mode = ClickMode.PLAY;
     private Civ3UnitRenderer units;
     private Civ3UnitSprites unitSprites;
     private UnitAnimator animator;
@@ -376,10 +377,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * нажали; пока мышь зажата, кнопка рисуется нажатой. Здесь — на чём сейчас зажата мышь.
      */
     private int pressedCommand = Civ3Hud.NO_COMMAND;
-    private int hoveredButton = Hud.NO_BUTTON;
-    private int pressedButton = Hud.NO_BUTTON;
     /** Строка открытого выпадающего списка под курсором или -1. */
-    private int menuHovered = -1;
     /** Тип юнита для каждой строки списка под кнопкой «Unit». */
     private int[] unitMenuTypes = new int[0];
     /** Технология для каждой строки списка под кнопкой науки. */
@@ -430,7 +428,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         panel = new GeneratorPanel(proc == null ? 1 : UI_OVERSAMPLE);
         cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
                 panel.isRussian() ? "Столица Город" : "Capital City", proc == null ? 1 : UI_OVERSAMPLE);
-        hud = new Hud(panel.font(), panel.isRussian());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
@@ -725,7 +722,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
             // Щелчок юнита больше не ведёт (только «Go to»), а параметр по-прежнему ведёт выбранного.
-            if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.unitExists(selectedUnit)) {
+            if (mode == ClickMode.PLAY && openCity == World.NONE && world.unitExists(selectedUnit)) {
                 moveSelected(moveTo);
             } else {
                 singleClick(moveTo);
@@ -787,6 +784,17 @@ public final class PrototypeGame extends ApplicationAdapter {
             int noteTile = grid.indexOf(Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
             if (noteTile != GridTopology.NO_TILE) {
                 tileNotes.show(noteTile, noteAt.substring(noteAt.indexOf(':') + 1));
+            }
+        }
+        // s4x.hudlist=unit|player|research — выпадающий список под кнопкой верхней панели (проверка по кадру).
+        String hudList = System.getProperty("s4x.hudlist");
+        if (hudList != null) {
+            switch (hudList) {
+                case "unit" -> openUnitMenu();
+                case "player" -> openPlayerMenu();
+                case "research" -> openResearchMenu();
+                default -> {
+                }
             }
         }
         // s4x.tileinfo=x,y — окно сведений об этой клетке, как по правому щелчку, посреди окна.
@@ -1904,7 +1912,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (!advisors.available() && procAdvisors != null && world.playerCount() > 0 && advisor >= 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
-            hud.closeMenu();
+            hud.closeList();
             procAdvisors.open(advisor);
             return;
         }
@@ -1914,7 +1922,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         sounds.ui(SoundPlayer.CLICK);
         openCity = World.NONE;
-        hud.closeMenu();
+        hud.closeList();
         advisors.open(advisor, map, activePlayer);
     }
 
@@ -2026,7 +2034,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 procAdvisors.close();
             }
             openCity = World.NONE;
-            hud.closeMenu();
+            hud.closeList();
             procDiplomacy.open(new ProcDiplomacyPort(world, activePlayer, other), activePlayer, other);
             return;
         }
@@ -2036,7 +2044,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         sounds.ui(SoundPlayer.CLICK);
         advisors.close();
         openCity = World.NONE;
-        hud.closeMenu();
+        hud.closeList();
         diplomacy.open(world, activePlayer, other);
     }
 
@@ -2108,7 +2116,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         sounds.ui(SoundPlayer.CLICK);
         advisors.close();
         openCity = World.NONE;
-        hud.closeMenu();
+        hud.closeList();
         espionage.open(world, activePlayer, target);
     }
 
@@ -2929,8 +2937,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             } else {
                 hoveredCommand = Integer.parseInt(what);
                 pressedCommand = pressed ? hoveredCommand : Civ3Hud.NO_COMMAND;
-                hoveredButton = Hud.BUTTON_CITY;
-                pressedButton = pressed ? Hud.BUTTON_CITY : Hud.NO_BUTTON;
+                hud.forceState(HudScreen.BUTTON_CITY, pressed ? HudScreen.BUTTON_CITY : HudScreen.NO_BUTTON);
             }
         }
         frameCity();
@@ -3110,7 +3117,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
                 if (!fullCity) {
-                    if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit) && !animator.hides(selectedUnit)) {
+                    if (mode == ClickMode.PLAY && map.unitExists(selectedUnit) && !animator.hides(selectedUnit)) {
                         // Курсор оригинала под выбранным юнитом: овал с бегущими по кругу стрелками.
                         int tile = map.unitTile(selectedUnit);
                         pathOverlay.drawCursor(batch, iso.worldX(grid.x(tile), grid.y(tile)) + dx,
@@ -3128,7 +3135,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         batch.end();
 
-        boolean pointing = (targeting == TARGET_BOMBARD || targeting == TARGET_REBASE) && mode == Hud.Mode.PLAY
+        boolean pointing = (targeting == TARGET_BOMBARD || targeting == TARGET_REBASE) && mode == ClickMode.PLAY
                 && world.unitExists(selectedUnit) && openCity == World.NONE;
         boolean aiming = pointing && targeting == TARGET_BOMBARD;
         int aimed = pointing && hovered != null ? grid.indexOf(hovered) : World.NONE;
@@ -3248,7 +3255,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.begin(ShapeRenderer.ShapeType.Line);
             // В режиме основания города: зелёная рамка — здесь можно, красная — нельзя.
             int hoveredTile = grid.indexOf(hovered);
-            shapes.setColor(mode != Hud.Mode.CITY || world.playerCount() == 0 ? Color.WHITE
+            shapes.setColor(mode != ClickMode.CITY || world.playerCount() == 0 ? Color.WHITE
                     : CityRules.canFound(world, activePlayer, hoveredTile) == CityRules.FoundCity.OK
                     ? Color.GREEN : Color.RED);
             for (float dy : shiftsY) {
@@ -3303,15 +3310,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         String placing = world.unitTypes().isEmpty() ? "—" : world.unitTypes().get(unitTypeToPlace).id();
         boolean civ3Panels = civ3Hud.available();
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
-        boolean turnReady = mode == Hud.Mode.PLAY && world.playerCount() > 0
+        boolean turnReady = mode == ClickMode.PLAY && world.playerCount() > 0
                 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE;
-        hud.setTurnReady(turnReady, (float) (Math.sin(time * 6) + 1) / 2);
         if (!cityOverlay) {
-            hud.draw(shapes, batch, uiW(), uiH(), mode, placing,
-                    world.playerCount() == 0 ? "-" : map.playerName(activePlayer), researchLabel(),
-                    PLAYER_COLORS[activePlayer % PLAYER_COLORS.length], world.turn(),
-                    civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), hoveredButton, pressedButton,
-                    menuHovered);
+            hud.setModel(hudModel(placing, civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), turnReady));
+            render.begin(uiW(), uiH());
+            hud.paint(render, uiW(), uiH());
+            render.end();
             civ3Hud.drawMenuButtons(batch, uiW(), uiH(), menuLeft(),
                     menuButtonHovered, Gdx.input.isButtonPressed(Input.Buttons.LEFT));
         }
@@ -3319,7 +3324,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         contextMenu.paint(render);
         render.end();
         if (civ3Panels) {
-            boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
+            boolean unit = mode == ClickMode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, uiW(), uiH(), camera,
                     infoLines(tile), hoveredCommand, commandTurns(hoveredCommand), pressedCommand, unit, abilities(),
                     world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
@@ -3327,7 +3332,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
                             : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
         }
-        if (commandBar != null && !civ3Panels && mode == Hud.Mode.PLAY && !cityScreenOpen() && !procCityOpen()
+        if (commandBar != null && !civ3Panels && mode == ClickMode.PLAY && !cityScreenOpen() && !procCityOpen()
                 && !(procAdvisors != null && procAdvisors.isOpen())) {
             commandBar.draw(shapes, batch, panel.smallFont(), abilities(), hoveredProcCommand, pressedProcCommand);
         }
@@ -3496,7 +3501,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             fogShown = !fogShown;
             refresh();
         }
-        if (procDiplomacy != null && !popups.isOpen() && mode == Hud.Mode.PLAY) {
+        if (procDiplomacy != null && !popups.isOpen() && mode == ClickMode.PLAY) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) {
                 pickCivilization();
             } else if (Gdx.input.isKeyJustPressed(Input.Keys.F12)) {
@@ -3669,10 +3674,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Как в оригинале: правый щелчок по своим юнитам или городу открывает меню клетки,
             // по любой другой клетке — сведения о ней.
             int tile = grid.indexOf(hovered);
-            if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()
+            if (mode == ClickMode.PLAY && openCity == World.NONE && !animator.busy()
                     && (hasOwnThings(tile) || contactable(tile) != World.NONE)) {
                 openContextMenu(tile, uiMX(), uiMY());
-            } else if (mode == Hud.Mode.PLAY && openCity == World.NONE && !animator.busy()) {
+            } else if (mode == ClickMode.PLAY && openCity == World.NONE && !animator.busy()) {
                 openTileInfo(tile, uiMX(), uiMY());
             }
         }
@@ -3688,7 +3693,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) endTurn();
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
             // Как в оригинале: когда ходить больше некому, пробел заканчивает ход.
-            if (mode == Hud.Mode.PLAY && world.playerCount() > 0
+            if (mode == ClickMode.PLAY && world.playerCount() > 0
                     && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE) {
                 endTurn();
             } else {
@@ -3778,7 +3783,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         int mouseX = uiMX();
         int mouseY = uiMY();
         boolean overPanel = panelVisible && panel.contains(mouseX, mouseY);
-        int button = overPanel ? Hud.NO_BUTTON : hud.buttonAt(mouseX, mouseY, uiW());
         boolean clicked = Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
         if (overPanel && clicked) {
             switch (panel.click(mouseX, mouseY)) {
@@ -3795,7 +3799,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         menuButtonHovered = overPanel ? Civ3Hud.MENU_NONE : civ3Hud.menuButtonAt(mouseX, mouseY, menuLeft());
-        if (menuButtonHovered != Civ3Hud.MENU_NONE && hud.menuButton() == Hud.NO_BUTTON) {
+        if (menuButtonHovered != Civ3Hud.MENU_NONE && hud.listButton() == HudScreen.NO_BUTTON) {
             hovered = null;
             path = new int[0];
             if (leftJustDown) {
@@ -3814,42 +3818,32 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             return;
         }
-        if (hud.menuButton() != Hud.NO_BUTTON) {
-            // Пока открыт выпадающий список, щелчок либо выбирает строку, либо закрывает его.
-            menuHovered = hud.menuItemAt(mouseX, mouseY, uiW(), uiH());
-            hoveredButton = Hud.NO_BUTTON;
+        boolean listWasOpen = hud.listButton() != HudScreen.NO_BUTTON;
+        if (listWasOpen) {
             hovered = null;
             path = new int[0];
-            if (leftJustDown || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-                if (leftJustDown && menuHovered >= 0) {
-                    chooseMenuItem(hud.menuButton(), menuHovered);
-                }
-                hud.closeMenu();
-                menuHovered = -1;
-                pressedButton = Hud.NO_BUTTON;
+        }
+        for (UiAction action : hud.update(frameInput(), uiW(), uiH(), overPanel)) {
+            if (action instanceof UiAction.ListItemChosen chosen) {
+                chooseMenuItem(chosen.button(), chosen.item());
+            } else if (action instanceof UiAction.ButtonPressed pressed) {
+                pressButton(pressed.button());
             }
+        }
+        if (listWasOpen) {
+            // Пока открыт выпадающий список, щелчок либо выбирает строку, либо закрывает его.
             return;
-        }
-        hoveredButton = button;
-        if (leftJustDown) {
-            pressedButton = button;
-        }
-        if (leftReleased) {
-            if (pressedButton != Hud.NO_BUTTON && pressedButton == button) {
-                pressButton(button);
-            }
-            pressedButton = Hud.NO_BUTTON;
         }
 
         // Панели Civ3 внизу экрана: кнопки команд, конец хода, мини-карта.
         int width = uiW();
         int height = uiH();
-        boolean civ3Panels = civ3Hud.available() && !overPanel && button == Hud.NO_BUTTON;
-        boolean unitSelected = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
+        boolean civ3Panels = civ3Hud.available() && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON;
+        boolean unitSelected = mode == ClickMode.PLAY && world.unitExists(selectedUnit);
         hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
                 unitSelected, abilities(), consoleButtons());
         // Панель команд собственной графики: колонка слева, значит, щелчок по ней карте не достаётся.
-        boolean procBar = commandBar != null && !overPanel && button == Hud.NO_BUTTON && unitSelected;
+        boolean procBar = commandBar != null && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON && unitSelected;
         hoveredProcCommand = !procBar ? Civ3Hud.NO_COMMAND : commandBar.commandAt(mouseX, mouseY, height, abilities());
         if (leftJustDown) {
             pressedProcCommand = hoveredProcCommand;
@@ -3860,9 +3854,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             pressedProcCommand = Civ3Hud.NO_COMMAND;
         }
-        float[] miniTarget = procMinimap == null || overPanel || button != Hud.NO_BUTTON ? null
+        float[] miniTarget = procMinimap == null || overPanel || hud.hoveredButton() != HudScreen.NO_BUTTON ? null
                 : procMinimap.target(mouseX, mouseY, width, height, mapWidthPixels(), mapHeightPixels());
-        procAdvisorButtonHover = procAdvisorButton != null && !overPanel && button == Hud.NO_BUTTON
+        procAdvisorButtonHover = procAdvisorButton != null && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON
                 && !civ3Hud.available() && procAdvisorButton.contains(mouseX, mouseY, width, height);
         if (leftJustDown) {
             procAdvisorButtonDown = procAdvisorButtonHover;
@@ -3898,7 +3892,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
 
         TilePos next = null;
-        if (!overPanel && button == Hud.NO_BUTTON && !overHud) {
+        if (!overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON && !overHud) {
             Vector3 point = camera.unproject(new Vector3(Gdx.input.getX(), Gdx.input.getY(), 0));
             TilePos candidate = iso.tileAt(point.x, point.y);
             next = grid.contains(candidate) ? grid.normalize(candidate) : null;
@@ -3909,7 +3903,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (forcedHover != null) {
             next = grid.posAt(forcedHover);
         }
-        if (targeting != TARGET_NONE && (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit))) {
+        if (targeting != TARGET_NONE && (mode != ClickMode.PLAY || !world.unitExists(selectedUnit))) {
             targeting = TARGET_NONE;
         }
         if (next != null && !next.equals(hovered)) {
@@ -4227,7 +4221,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * а сосед берётся из сетки — тот, что лежит в эту сторону.
      */
     private void stepSelected(int right, int up) {
-        if (mode != Hud.Mode.PLAY || openCity != World.NONE || !world.unitExists(selectedUnit) || animator.busy()
+        if (mode != ClickMode.PLAY || openCity != World.NONE || !world.unitExists(selectedUnit) || animator.busy()
                 || right == 0 && up == 0) {
             return;
         }
@@ -4394,10 +4388,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             openEspionage(World.NONE);
             return;
         }
-        if (mode == Hud.Mode.PLAY && cycle(command)) {
+        if (mode == ClickMode.PLAY && cycle(command)) {
             return;
         }
-        if (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit)) {
+        if (mode != ClickMode.PLAY || !world.unitExists(selectedUnit)) {
             return;
         }
         int unit = selectedUnit;
@@ -4540,7 +4534,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Допустимость решает ядро; кнопки того, в чём оно отказало бы, не показываются.
      */
     private int abilities() {
-        if (mode != Hud.Mode.PLAY || !world.unitExists(selectedUnit)) {
+        if (mode != ClickMode.PLAY || !world.unitExists(selectedUnit)) {
             return 0;
         }
         int unit = selectedUnit;
@@ -4691,7 +4685,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private String[] infoLines(String tile) {
         boolean russian = panel.isRussian();
         java.util.List<String> lines = new java.util.ArrayList<>();
-        if (mode == Hud.Mode.PLAY && map.unitExists(selectedUnit)) {
+        if (mode == ClickMode.PLAY && map.unitExists(selectedUnit)) {
             var def = map.unitDef(selectedUnit);
             // У гражданского юнита нет ни здоровья, ни уровня опыта, который бы что-то значил.
             boolean combat = map.unitMaxHitPoints(selectedUnit) > 0;
@@ -4746,22 +4740,37 @@ public final class PrototypeGame extends ApplicationAdapter {
         return lines.toArray(new String[0]);
     }
 
+    /** Что показывает верхняя панель в этом кадре: подписи кнопок, режим, цвет державы, строки плашек. */
+    private HudScreen.Model hudModel(String placing, String tile, String[] details, boolean turnReady) {
+        boolean ru = panel.isRussian();
+        Color player = PLAYER_COLORS[activePlayer % PLAYER_COLORS.length];
+        java.util.List<String> labels = java.util.List.of(
+                ru ? "Игра" : "Play",
+                ru ? "Основать город" : "Found city",
+                (ru ? "Юнит: " : "Unit: ") + placing,
+                world.playerCount() == 0 ? "-" : map.playerName(activePlayer),
+                researchLabel(),
+                turnReady ? "All moved: End turn " + world.turn() : (ru ? "Конец хода " : "End turn ") + world.turn());
+        return new HudScreen.Model(labels, mode.ordinal(), new float[] {player.r, player.g, player.b}, turnReady,
+                (float) (Math.sin(time * 6) + 1) / 2, tile, java.util.List.of(details));
+    }
+
     private void pressButton(int button) {
         sounds.ui(SoundPlayer.CLICK);
         switch (button) {
-            case Hud.BUTTON_PLAY -> mode = Hud.Mode.PLAY;
-            case Hud.BUTTON_CITY -> mode = Hud.Mode.CITY;
-            case Hud.BUTTON_UNIT -> {
-                mode = Hud.Mode.UNIT;
+            case HudScreen.BUTTON_PLAY -> mode = ClickMode.PLAY;
+            case HudScreen.BUTTON_CITY -> mode = ClickMode.CITY;
+            case HudScreen.BUTTON_UNIT -> {
+                mode = ClickMode.UNIT;
                 openUnitMenu();
             }
-            case Hud.BUTTON_PLAYER -> openPlayerMenu();
-            case Hud.BUTTON_RESEARCH -> openResearchMenu();
-            case Hud.BUTTON_END_TURN -> endTurn();
+            case HudScreen.BUTTON_PLAYER -> openPlayerMenu();
+            case HudScreen.BUTTON_RESEARCH -> openResearchMenu();
+            case HudScreen.BUTTON_END_TURN -> endTurn();
             default -> {
             }
         }
-        if (mode != Hud.Mode.PLAY) {
+        if (mode != ClickMode.PLAY) {
             openCity = World.NONE;
             path = new int[0];
         }
@@ -4784,20 +4793,21 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         unitMenuTypes = types;
         if (!items.isEmpty()) {
-            hud.openMenu(Hud.BUTTON_UNIT, items.toArray(new String[0]), null, current);
+            hud.openList(HudScreen.BUTTON_UNIT, items, null, current, uiH());
         }
     }
 
     /** Список игроков под кнопкой «Player»: за кого сейчас играем. */
     private void openPlayerMenu() {
-        String[] items = new String[world.playerCount()];
-        Color[] colors = new Color[items.length];
-        for (int player = 0; player < items.length; player++) {
-            items[player] = map.playerName(player);
-            colors[player] = PLAYER_COLORS[player % PLAYER_COLORS.length];
+        java.util.List<String> items = new java.util.ArrayList<>();
+        float[][] colors = new float[world.playerCount()][];
+        for (int player = 0; player < colors.length; player++) {
+            items.add(map.playerName(player));
+            Color color = PLAYER_COLORS[player % PLAYER_COLORS.length];
+            colors[player] = new float[] {color.r, color.g, color.b};
         }
-        if (items.length > 0) {
-            hud.openMenu(Hud.BUTTON_PLAYER, items, colors, activePlayer);
+        if (!items.isEmpty()) {
+            hud.openList(HudScreen.BUTTON_PLAYER, items, colors, activePlayer, uiH());
         }
     }
 
@@ -4831,7 +4841,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (items.isEmpty()) {
             panel.showNote("Nothing left to research");
         } else {
-            hud.openMenu(Hud.BUTTON_RESEARCH, items.toArray(new String[0]), null, current);
+            hud.openList(HudScreen.BUTTON_RESEARCH, items, null, current, uiH());
         }
     }
 
@@ -4850,14 +4860,14 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void chooseMenuItem(int button, int item) {
         sounds.ui(SoundPlayer.CLICK);
-        if (button == Hud.BUTTON_RESEARCH) {
+        if (button == HudScreen.BUTTON_RESEARCH) {
             int unit = selectedUnit;
             ResearchRules.setResearch(world, activePlayer, researchMenuTechs[item]);
             refresh();
             selectedUnit = unit;
-        } else if (button == Hud.BUTTON_UNIT) {
+        } else if (button == HudScreen.BUTTON_UNIT) {
             unitTypeToPlace = unitMenuTypes[item];
-        } else if (button == Hud.BUTTON_PLAYER) {
+        } else if (button == HudScreen.BUTTON_PLAYER) {
             setActivePlayer(item);
         }
     }
@@ -4885,7 +4895,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (animator.busy()) {
             return;
         }
-        if (targeting != TARGET_NONE && mode == Hud.Mode.PLAY && world.unitExists(selectedUnit)) {
+        if (targeting != TARGET_NONE && mode == ClickMode.PLAY && world.unitExists(selectedUnit)) {
             // Игрок указал цель приказа.
             int kind = targeting;
             if (kind == TARGET_BOMBARD && !canStrike(selectedUnit, tile) || kind == TARGET_REBASE
@@ -4910,7 +4920,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             return;
         }
-        if (mode == Hud.Mode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE
+        if (mode == ClickMode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE
                 && map.visible(viewer(), tile)) {
             if (pendingCityClick == tile) {
                 pendingCityClick = World.NONE;
@@ -5888,7 +5898,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (deal.length > 0) {
                 advisors.close();
                 openCity = World.NONE;
-                hud.closeMenu();
+                hud.closeList();
                 if (diplomacy.available()) {
                     diplomacy.offer(world, activePlayer, player, deal);
                 } else {
@@ -6183,7 +6193,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * ему цель «Go to», — клетка под курсором; {@link World#NONE}, если квадрата нет.
      */
     private int foundingSquareTile() {
-        if (mode != Hud.Mode.PLAY || openCity != World.NONE || !map.unitExists(selectedUnit)
+        if (mode != ClickMode.PLAY || openCity != World.NONE || !map.unitExists(selectedUnit)
                 || animator.hides(selectedUnit)
                 || !world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
             return World.NONE;

@@ -1,0 +1,19 @@
+package dev.game4x.gui;
+
+/** Рендер-заглушка для тестов: ничего не рисует, текст измеряет по 6 точек на символ; тесты переопределяют нужное. */
+class StubRender implements Render {
+    @Override public void begin(int width, int height) { }
+    @Override public void end() { }
+    @Override public void paint(Window window) { }
+    @Override public void paint(Label label) { }
+    @Override public void paint(Button button) { }
+    @Override public void paint(TilePreview preview) { }
+    @Override public void paint(Menu menu) { }
+    @Override public void paint(Notification note) { }
+    @Override public void paint(DropdownList list) { }
+    @Override public void paint(InfoPanel panel) { }
+    @Override public float textWidth(TextRole role, String text) { return text.length() * 6; }
+    @Override public float lineHeight(TextRole role) { return 12; }
+    @Override public float capHeight(TextRole role) { return 8; }
+    @Override public void sound(UiSound sound) { }
+}

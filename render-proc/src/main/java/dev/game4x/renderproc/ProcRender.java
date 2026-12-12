@@ -10,6 +10,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
+import dev.game4x.gui.ButtonKind;
+import dev.game4x.gui.DropdownList;
+import dev.game4x.gui.InfoPanel;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Notification;
@@ -183,6 +186,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Button button) {
+        if (button.kind() == ButtonKind.TOOLBAR) {
+            plain.toolbarButton(button, width, height);
+            return;
+        }
         Rect bounds = button.bounds();
         Gdx.gl.glEnable(GL20.GL_BLEND);
         beginShapes();
@@ -193,6 +200,16 @@ public final class ProcRender implements Render {
         line(bounds.x() + pad, bounds.y() + pad, bounds.right() - pad, bounds.bottom() - pad);
         line(bounds.right() - pad, bounds.y() + pad, bounds.x() + pad, bounds.bottom() - pad);
         shapes.end();
+    }
+
+    @Override
+    public void paint(DropdownList list) {
+        plain.dropdown(list, width, height);
+    }
+
+    @Override
+    public void paint(InfoPanel panel) {
+        plain.infoPanel(panel, width, height);
     }
 
     @Override
