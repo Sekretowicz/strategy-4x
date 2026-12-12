@@ -12,10 +12,12 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.DropdownList;
-import dev.game4x.gui.InfoPanel;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
+import dev.game4x.gui.Minimap;
+import dev.game4x.gui.MinimapFrame;
 import dev.game4x.gui.Notification;
+import dev.game4x.gui.Panel;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -23,6 +25,8 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.rendercommon.MinimapImage;
+import dev.game4x.rendercommon.PlainConsolePainter;
 import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
@@ -54,6 +58,8 @@ public final class ProcRender implements Render {
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private final PlainPainter plain;
+    private final PlainConsolePainter console;
+    private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
     private Projection iso;
@@ -62,12 +68,17 @@ public final class ProcRender implements Render {
     private int width;
     private int height;
 
-    public ProcRender(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, BitmapFont smallFont) {
+    public ProcRender(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, BitmapFont smallFont,
+                      ProcSprites sprites) {
         this.batch = batch;
         this.shapes = shapes;
         this.font = font;
         this.smallFont = smallFont;
         this.plain = new PlainPainter(batch, shapes, font, smallFont);
+        this.console = new PlainConsolePainter(batch, shapes, font, smallFont, command -> {
+            String code = ProcCommandIcons.code(command);
+            return code == null ? null : sprites.emoji(code);
+        });
     }
 
     /** Подключает слой карты для превью клетки; зовётся при каждом (пере)создании карты. */
@@ -75,6 +86,11 @@ public final class ProcRender implements Render {
         this.iso = iso;
         this.grid = grid;
         this.terrain = terrain;
+    }
+
+    /** Подключает картинку мини-карты, которую собирает оболочка при каждом снимке мира. */
+    public void bindMinimap(MinimapImage minimapImage) {
+        this.minimapImage = minimapImage;
     }
 
     @Override
@@ -168,6 +184,14 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Label label) {
+        switch (label.role()) {
+            case CONSOLE -> console.infoLine(label, width, height);
+            case TOOLTIP -> plain.tooltip(label, width, height);
+            default -> paintPanelText(label);
+        }
+    }
+
+    private void paintPanelText(Label label) {
         batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
         batch.setProjectionMatrix(batch.getProjectionMatrix());
         batch.begin();
@@ -190,6 +214,10 @@ public final class ProcRender implements Render {
             plain.toolbarButton(button, width, height);
             return;
         }
+        if (button.kind() != ButtonKind.CLOSE) {
+            console.button(button, width, height);
+            return;
+        }
         Rect bounds = button.bounds();
         Gdx.gl.glEnable(GL20.GL_BLEND);
         beginShapes();
@@ -208,8 +236,18 @@ public final class ProcRender implements Render {
     }
 
     @Override
-    public void paint(InfoPanel panel) {
-        plain.infoPanel(panel, width, height);
+    public void paint(Panel panel) {
+        console.panel(panel, width, height);
+    }
+
+    @Override
+    public void paint(Minimap minimap) {
+        console.minimap(minimap.bounds(), minimapImage == null ? null : minimapImage.texture(), width, height);
+    }
+
+    @Override
+    public void paint(MinimapFrame frame) {
+        console.minimapFrame(frame, width, height);
     }
 
     @Override

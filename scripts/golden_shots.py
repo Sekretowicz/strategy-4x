@@ -42,6 +42,7 @@ STATES = {
     "hud-list-unit": {**SETTLE, "hudlist": "unit"},
     "hud-list-player": {**ANCIENT, "hudlist": "player"},
     "hud-list-research": {**SETTLE, "hudlist": "research"},
+    "console-tooltip": {**ANCIENT, "buttonstate": "hover:5"},
     "tile-note": {**SETTLE, "tilenote": "2,32:This unit has already moved."},
     "popup-governor": {**SETTLE, "popup": "governor"},
 }

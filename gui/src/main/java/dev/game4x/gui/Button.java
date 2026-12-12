@@ -13,6 +13,7 @@ public final class Button extends Widget {
     private boolean pulsing;
     private float pulse;
     private boolean labelShadow;
+    private int command = Commands.NO_COMMAND;
 
     public Button(ButtonKind kind) {
         this.kind = kind;
@@ -62,6 +63,15 @@ public final class Button extends Widget {
     public void setPulse(boolean pulsing, float pulse) {
         this.pulsing = pulsing;
         this.pulse = pulse;
+    }
+
+    /** Команда ({@link Commands}) или номер кнопки меню, которую задаёт кнопка. */
+    public int command() {
+        return command;
+    }
+
+    public void setCommand(int command) {
+        this.command = command;
     }
 
     public boolean labelShadow() {

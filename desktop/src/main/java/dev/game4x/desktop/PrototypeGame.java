@@ -1,7 +1,7 @@
 package dev.game4x.desktop;
 
+import dev.game4x.rendercommon.MinimapImage;
 import dev.game4x.rendercommon.UnitNames;
-import dev.game4x.civ3render.Civ3Hud;
 import dev.game4x.civ3render.Popup;
 import dev.game4x.civ3render.CitizenHeads;
 import dev.game4x.civ3render.Civ3UnitSprites;
@@ -30,9 +30,10 @@ import dev.game4x.civ3render.UnitAnimator;
 import dev.game4x.civ3render.Civ3TerrainRenderer;
 import dev.game4x.rendercommon.IsoProjection;
 
-import dev.game4x.renderproc.ProcAdvisorButton;
 import dev.game4x.renderproc.ProcAdvisorScreen;
 import dev.game4x.renderproc.ProcRender;
+import dev.game4x.gui.Commands;
+import dev.game4x.gui.ConsoleScreen;
 import dev.game4x.gui.ContextMenuScreen;
 import dev.game4x.gui.FrameInput;
 import dev.game4x.gui.HudScreen;
@@ -41,9 +42,7 @@ import dev.game4x.gui.TileNotes;
 import dev.game4x.gui.TileInfoScreen;
 import dev.game4x.gui.UiAction;
 import dev.game4x.renderproc.ProcCityScreen;
-import dev.game4x.renderproc.ProcCommandBar;
 import dev.game4x.renderproc.ProcDiplomacyScreen;
-import dev.game4x.renderproc.ProcMinimap;
 import dev.game4x.renderproc.ProcSprites;
 import dev.game4x.renderproc.ProcTerrainRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -198,18 +197,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Собственная графика проекта: есть, когда установки Civ3 нет (или задан {@code -Ds4x.art=proc}). */
     private ProcSprites proc;
     private ProcTerrainRenderer procTerrain;
-    private ProcCommandBar commandBar;
-    private ProcMinimap procMinimap;
-    private ProcAdvisorButton procAdvisorButton;
-    private boolean procAdvisorButtonHover;
-    private boolean procAdvisorButtonDown;
     private ProcCityScreen procCity;
     private ProcAdvisorScreen procAdvisors;
     /** Какой ползунок тянут на странице внутреннего советника (-1 — никакой). */
     private int procSliderDrag = -1;
     private ProcDiplomacyScreen procDiplomacy;
-    private int hoveredProcCommand = Civ3Hud.NO_COMMAND;
-    private int pressedProcCommand = Civ3Hud.NO_COMMAND;
     private GeneratedMap generatedMaps;
     /** Запись партии по спеке плейтеста ({@code s4x.spec}); {@code null} — партия не пишется. */
     private GameRecord record;
@@ -264,8 +256,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3Script script;
     /** Лица жителей; заодно помнит культурную группу каждого игрока — по ней же выглядят города. */
     private CitizenHeads citizenHeads;
-    /** Кнопка меню вверху слева под курсором, см. {@code Civ3Hud.MENU_*}. */
-    private int menuButtonHovered = Civ3Hud.MENU_NONE;
+    /** Кнопка меню вверху слева под курсором, см. {@code Commands.MENU_*}. */
+    private int menuButtonHovered = Commands.MENU_NONE;
     private Pathfinder.Scratch pathScratch;
     /** Кубики боя: на каждой карте начинают с одного и того же зерна ({@code s4x.combatseed}). */
     private java.util.random.RandomGenerator combatRandom = new SplittableRandom(1);
@@ -334,7 +326,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private CityView cityView;
     private CityScreen cityScreen;
     private BuildingIcons buildingIcons;
-    private Civ3Hud civ3Hud;
+    /** Нижняя панель (раскладка Civ3, общая для обоих рендеров) и картинка мини-карты, которую рисуют рендеры. */
+    private final ConsoleScreen console = new ConsoleScreen();
+    private final MinimapImage minimapImage = new MinimapImage();
     /** Город, под экран которого сейчас поставлена камера, и где она стояла до этого. */
     private int framedCity = World.NONE;
     private float savedCameraX;
@@ -371,12 +365,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int openCity = World.NONE;
     private float time;
     /** Команда на панели Civ3 под курсором: для подсветки кнопки и подсказки. */
-    private int hoveredCommand = Civ3Hud.NO_COMMAND;
     /**
      * Кнопки срабатывают, как в оригинале, при отпускании мыши над той же кнопкой, на которой её
      * нажали; пока мышь зажата, кнопка рисуется нажатой. Здесь — на чём сейчас зажата мышь.
      */
-    private int pressedCommand = Civ3Hud.NO_COMMAND;
     /** Строка открытого выпадающего списка под курсором или -1. */
     /** Тип юнита для каждой строки списка под кнопкой «Unit». */
     private int[] unitMenuTypes = new int[0];
@@ -404,9 +396,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     public void create() {
         civ3 = findCiv3();
         proc = civ3.isEmpty() ? ProcSprites.create() : null;
-        commandBar = proc == null ? null : new ProcCommandBar(proc, procCommands(), Civ3Hud.NO_COMMAND);
-        procMinimap = proc == null ? null : new ProcMinimap();
-        procAdvisorButton = proc == null ? null : new ProcAdvisorButton();
         uiScale = proc == null ? 1f : Float.parseFloat(System.getProperty("s4x.uiscale",
                 String.valueOf(Gdx.app.getPreferences("strategy4x-ui").getFloat("uiscale", 1f))));
         procCity = proc == null ? null : new ProcCityScreen(proc);
@@ -469,16 +458,17 @@ public final class PrototypeGame extends ApplicationAdapter {
         cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
         buildingIcons = new BuildingIcons(civ3);
         cityScreen.setBuildingIcons(buildingIcons);
-        civ3Hud = new Civ3Hud(civ3, panel.font(), panel.isRussian());
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
         // Единый рендер GUI: выбор графики — здесь, дальше оболочка зовёт только интерфейс Render.
         if (proc == null) {
             civ3Render = new Civ3Render(civ3, batch, shapes, panel.font(), panel.smallFont(), sounds);
+            civ3Render.bindMinimap(minimapImage);
             render = civ3Render;
         } else {
-            procRender = new ProcRender(batch, shapes, panel.font(), panel.smallFont());
+            procRender = new ProcRender(batch, shapes, panel.font(), panel.smallFont(), proc);
+            procRender.bindMinimap(minimapImage);
             render = procRender;
         }
 
@@ -607,13 +597,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'M' -> startJob(Job.MINE);
                 case 'I' -> startJob(Job.IRRIGATION);
                 case 'Q' -> startJob(Job.FORTRESS);
-                case 'Z' -> runCommand(Civ3Hud.COMMAND_FORTIFY);
-                case 'Y' -> runCommand(Civ3Hud.COMMAND_SENTRY);
-                case '*' -> runCommand(Civ3Hud.COMMAND_INTERCEPT);
-                case 'H' -> runCommand(Civ3Hud.COMMAND_SKIP);
-                case 'A' -> runCommand(Civ3Hud.COMMAND_WAIT);
-                case 'J' -> runCommand(Civ3Hud.COMMAND_JOIN_CITY);
-                case 'V' -> runCommand(Civ3Hud.COMMAND_PILLAGE);
+                case 'Z' -> runCommand(Commands.COMMAND_FORTIFY);
+                case 'Y' -> runCommand(Commands.COMMAND_SENTRY);
+                case '*' -> runCommand(Commands.COMMAND_INTERCEPT);
+                case 'H' -> runCommand(Commands.COMMAND_SKIP);
+                case 'A' -> runCommand(Commands.COMMAND_WAIT);
+                case 'J' -> runCommand(Commands.COMMAND_JOIN_CITY);
+                case 'V' -> runCommand(Commands.COMMAND_PILLAGE);
                 default -> {
                 }
             }
@@ -767,9 +757,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (unitAt != null && !world.unitExists(selectedUnit)) {
                 selectUnitAt(unitAt);
             }
-            runCommand(target.equals("road") ? Civ3Hud.COMMAND_ROAD_TO : !target.equals("bombard")
-                    ? Civ3Hud.COMMAND_GOTO : world.unitExists(selectedUnit) && world.unitAir(selectedUnit)
-                    ? Civ3Hud.COMMAND_BOMBING : Civ3Hud.COMMAND_BOMBARD);
+            runCommand(target.equals("road") ? Commands.COMMAND_ROAD_TO : !target.equals("bombard")
+                    ? Commands.COMMAND_GOTO : world.unitExists(selectedUnit) && world.unitAir(selectedUnit)
+                    ? Commands.COMMAND_BOMBING : Commands.COMMAND_BOMBARD);
         }
         // s4x.menu=x,y — контекстное меню этой клетки посреди окна; s4x.menuhover=N — строка под курсором.
         Integer menuAt = tileProperty("s4x.menu");
@@ -1903,7 +1893,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         path = new int[0];
         improvements.update(map, viewer());
         fog.update(map, viewer());
-        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels(), viewer());
+        minimapImage.update(map, PLAYER_COLORS, viewer());
         animator.reset(grid, mapWidthPixels(), mapHeightPixels(), rangedUnits);
     }
 
@@ -2058,10 +2048,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int shown = 0;
         if (diplomacy.available() && EspionageRules.diplomaticAdvance(world, activePlayer)) {
-            shown |= Civ3Hud.CONSOLE_DIPLOMACY;
+            shown |= Commands.CONSOLE_DIPLOMACY;
         }
         if (espionage.available() && EspionageRules.canConduct(world, activePlayer)) {
-            shown |= Civ3Hud.CONSOLE_ESPIONAGE;
+            shown |= Commands.CONSOLE_ESPIONAGE;
         }
         return shown;
     }
@@ -2492,34 +2482,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
-    /** Кнопки панели команд собственного рендера: что умеет юнит (биты Civ3Hud.CAN_*) → команда → значок и подпись. */
-    private static java.util.List<ProcCommandBar.Entry> procCommands() {
-        return java.util.List.of(
-                new ProcCommandBar.Entry(Civ3Hud.CAN_FOUND_CITY, Civ3Hud.COMMAND_FOUND_CITY, "1f3e0", "Found city", "B"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_COLONY, Civ3Hud.COMMAND_COLONY, "26fa", "Colony", "B"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_JOIN_CITY, Civ3Hud.COMMAND_JOIN_CITY, "1f3db", "Join city", "Shift+J"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_ROAD, Civ3Hud.COMMAND_ROAD, "1f9f1", "Road", "R"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_RAILROAD, Civ3Hud.COMMAND_RAILROAD, "2699", "Railroad", "Shift+R"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_MINE, Civ3Hud.COMMAND_MINE, "26cf", "Mine", "M"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_IRRIGATE, Civ3Hud.COMMAND_IRRIGATE, "1f4a7", "Irrigate", "I"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_FOREST, Civ3Hud.COMMAND_CLEAR_FOREST, "1f332", "Clear", "Shift+C"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_CLEAR_WETLANDS, Civ3Hud.COMMAND_CLEAR_WETLANDS, "1f4a7", "Drain", "Shift+C"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTRESS, Civ3Hud.COMMAND_FORTRESS, "1f3f0", "Fortress", "Ctrl+F"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_AIRFIELD, Civ3Hud.COMMAND_AIRFIELD, "2708", "Airfield", "Ctrl+A"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_GOTO, Civ3Hud.COMMAND_GOTO, "1f9ed", "Go to", "G"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_FORTIFY, Civ3Hud.COMMAND_FORTIFY, "1f6e1", "Fortify", "F"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_SENTRY, Civ3Hud.COMMAND_SENTRY, "1f6a9", "Sentry", "Y"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_SKIP, Civ3Hud.COMMAND_SKIP, "270b", "Hold", "Space"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_WAIT, Civ3Hud.COMMAND_WAIT, "23f3", "Wait", "W"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBARD, Civ3Hud.COMMAND_BOMBARD, "1f4a3", "Bombard", "B"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_BOMBING, Civ3Hud.COMMAND_BOMBING, "1f4a5", "Bomb", "B"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_INTERCEPT, Civ3Hud.COMMAND_INTERCEPT, "2708", "Intercept", "S"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_REBASE, Civ3Hud.COMMAND_REBASE, "2708", "Rebase", ""),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_UPGRADE, Civ3Hud.COMMAND_UPGRADE, "2b50", "Upgrade", "U"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_PILLAGE, Civ3Hud.COMMAND_PILLAGE, "1f525", "Pillage", "P"),
-                new ProcCommandBar.Entry(Civ3Hud.CAN_DISBAND, Civ3Hud.COMMAND_DISBAND, "1f480", "Disband", "D"));
-    }
-
     /** Открыт ли собственный экран города (режим без листов Civ3). */
     private boolean procCityOpen() {
         return procCity != null && openCity != World.NONE && !cityScreen.available()
@@ -2723,7 +2685,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (procTerrain != null) {
             procTerrain.update(map, viewer);
         }
-        civ3Hud.setMap(map, PLAYER_COLORS, mapWidthPixels(), mapHeightPixels(), viewer);
+        minimapImage.update(map, PLAYER_COLORS, viewer);
     }
 
     /**
@@ -2935,8 +2897,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 closeHovered = true;
                 closePressed = pressed;
             } else {
-                hoveredCommand = Integer.parseInt(what);
-                pressedCommand = pressed ? hoveredCommand : Civ3Hud.NO_COMMAND;
+                int command = Integer.parseInt(what);
+                console.forceState(command, pressed ? command : Commands.NO_COMMAND);
                 hud.forceState(HudScreen.BUTTON_CITY, pressed ? HudScreen.BUTTON_CITY : HudScreen.NO_BUTTON);
             }
         }
@@ -3280,7 +3242,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (advisors.kind() != AdvisorScreen.NONE) {
             // Экран советника закрывает всё.
             advisors.draw(shapes, batch, uiW(), uiH(), map, activePlayer,
-                    PLAYER_COLORS, units, civ3Hud.minimap(), forcedMouse == null ? uiMX() : forcedMouse[0],
+                    PLAYER_COLORS, units, minimapImage.texture(), forcedMouse == null ? uiMX() : forcedMouse[0],
                     forcedMouse == null ? uiMY() : forcedMouse[1]);
             finishFrame();
             return;
@@ -3308,44 +3270,26 @@ public final class PrototypeGame extends ApplicationAdapter {
             panel.drawStatus(batch, uiW(), uiH(), menuLeft(), 58);
         }
         String placing = world.unitTypes().isEmpty() ? "—" : world.unitTypes().get(unitTypeToPlace).id();
-        boolean civ3Panels = civ3Hud.available();
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
         boolean turnReady = mode == ClickMode.PLAY && world.playerCount() > 0
                 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE;
+        console.setCommandState(new ConsoleScreen.CommandState(mode == ClickMode.PLAY && world.unitExists(selectedUnit),
+                abilities(), consoleButtons()));
+        console.setModel(consoleModel(tile));
         if (!cityOverlay) {
-            hud.setModel(hudModel(placing, civ3Panels ? null : tile, civ3Panels ? new String[0] : details(), turnReady));
+            hud.setModel(hudModel(placing, turnReady));
             render.begin(uiW(), uiH());
             hud.paint(render, uiW(), uiH());
+            console.paintMenu(render, uiW(), uiH());
             render.end();
-            civ3Hud.drawMenuButtons(batch, uiW(), uiH(), menuLeft(),
-                    menuButtonHovered, Gdx.input.isButtonPressed(Input.Buttons.LEFT));
         }
         render.begin(uiW(), uiH());
         contextMenu.paint(render);
+        // Нижняя панель: свои экраны города и советников закрывают её сами.
+        if (!procCityOpen() && !(procAdvisors != null && procAdvisors.isOpen())) {
+            console.paint(render, uiW(), uiH());
+        }
         render.end();
-        if (civ3Panels) {
-            boolean unit = mode == ClickMode.PLAY && world.unitExists(selectedUnit);
-            civ3Hud.draw(shapes, batch, uiW(), uiH(), camera,
-                    infoLines(tile), hoveredCommand, commandTurns(hoveredCommand), pressedCommand, unit, abilities(),
-                    world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE,
-                    (float) (Math.sin(time * 6) + 1) / 2, consoleButtons(),
-                    pickingCiv && popups.isOpen() ? Civ3Hud.COMMAND_DIPLOMACY
-                            : espionage.isOpen() ? Civ3Hud.COMMAND_ESPIONAGE : Civ3Hud.NO_COMMAND);
-        }
-        if (commandBar != null && !civ3Panels && mode == ClickMode.PLAY && !cityScreenOpen() && !procCityOpen()
-                && !(procAdvisors != null && procAdvisors.isOpen())) {
-            commandBar.draw(shapes, batch, panel.smallFont(), abilities(), hoveredProcCommand, pressedProcCommand);
-        }
-        if (procMinimap != null && !civ3Panels && !cityScreenOpen() && !procCityOpen()
-                && !(procAdvisors != null && procAdvisors.isOpen())) {
-            procMinimap.draw(shapes, batch, civ3Hud.minimap(), camera, uiW(),
-                    uiH(), mapWidthPixels(), mapHeightPixels());
-        }
-        if (procAdvisorButton != null && !civ3Panels && !cityScreenOpen() && !procCityOpen()
-                && !procAdvisors.isOpen()) {
-            procAdvisorButton.draw(shapes, batch, panel.smallFont(), uiW(), uiH(),
-                    procAdvisorButtonHover, procAdvisorButtonDown && procAdvisorButtonHover);
-        }
         if (procAdvisors != null && procAdvisors.isOpen()) {
             scaleProcFonts(PROC_SCREEN_FONT);
             procAdvisors.draw(shapes, batch, panel.font(), panel.smallFont(), map, activePlayer,
@@ -3697,63 +3641,63 @@ public final class PrototypeGame extends ApplicationAdapter {
                     && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE) {
                 endTurn();
             } else {
-                runCommand(Civ3Hud.COMMAND_SKIP);
+                runCommand(Commands.COMMAND_SKIP);
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.W)
                 || !generatorAvailable && Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
-            runCommand(Civ3Hud.COMMAND_WAIT);
+            runCommand(Commands.COMMAND_WAIT);
         }
         // B у поселенца основывает город, у рабочего на ресурсе вне границ — колонию, как в оригинале.
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
             if (world.unitExists(selectedUnit)
                     && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(selectedUnit))) {
                 // У стрелка B — обстрел, как в оригинале.
-                runCommand(Civ3Hud.COMMAND_BOMBARD);
+                runCommand(Commands.COMMAND_BOMBARD);
             } else if (world.unitExists(selectedUnit) && AirRules.bomber(world.unitDef(selectedUnit))) {
                 // У самолёта B — бомбёжка.
-                runCommand(Civ3Hud.COMMAND_BOMBING);
+                runCommand(Commands.COMMAND_BOMBING);
             } else if (world.unitExists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
-                runCommand(Civ3Hud.COMMAND_COLONY);
+                runCommand(Commands.COMMAND_COLONY);
             } else {
                 foundCityWithSelected();
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             if (shift) {
-                runCommand(ctrl ? Civ3Hud.COMMAND_RAILROAD_TO : Civ3Hud.COMMAND_RAILROAD);
+                runCommand(ctrl ? Commands.COMMAND_RAILROAD_TO : Commands.COMMAND_RAILROAD);
             } else {
-                runCommand(ctrl ? Civ3Hud.COMMAND_ROAD_TO : Civ3Hud.COMMAND_ROAD);
+                runCommand(ctrl ? Commands.COMMAND_ROAD_TO : Commands.COMMAND_ROAD);
             }
         }
-        if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.A)) runCommand(Civ3Hud.COMMAND_AIRFIELD);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) runCommand(Civ3Hud.COMMAND_MINE);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.I)) runCommand(Civ3Hud.COMMAND_IRRIGATE);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) runCommand(ctrl ? Civ3Hud.COMMAND_FORTRESS : Civ3Hud.COMMAND_FORTIFY);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.Y)) runCommand(Civ3Hud.COMMAND_SENTRY);
+        if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.A)) runCommand(Commands.COMMAND_AIRFIELD);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) runCommand(Commands.COMMAND_MINE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.I)) runCommand(Commands.COMMAND_IRRIGATE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) runCommand(ctrl ? Commands.COMMAND_FORTRESS : Commands.COMMAND_FORTIFY);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.Y)) runCommand(Commands.COMMAND_SENTRY);
         // S у истребителя — дежурство («air superiority»), как в оригинале.
         if (Gdx.input.isKeyJustPressed(Input.Keys.S) && !ctrl && world.unitExists(selectedUnit)
                 && AirRules.fighter(world.unitDef(selectedUnit))) {
-            runCommand(Civ3Hud.COMMAND_INTERCEPT);
+            runCommand(Commands.COMMAND_INTERCEPT);
         }
         if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.G)) {
             gridShown = !gridShown;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
-            runCommand(Civ3Hud.COMMAND_GOTO);
+            runCommand(Commands.COMMAND_GOTO);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Civ3Hud.COMMAND_PILLAGE);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.U) && !shift) runCommand(Civ3Hud.COMMAND_UPGRADE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) runCommand(Commands.COMMAND_PILLAGE);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.U) && !shift) runCommand(Commands.COMMAND_UPGRADE);
         // X и J — приказ идти всей стопке, с Ctrl — юнитам того же типа; влиться в город — Shift+J.
         if (Gdx.input.isKeyJustPressed(Input.Keys.J) && shift) {
-            runCommand(Civ3Hud.COMMAND_JOIN_CITY);
+            runCommand(Commands.COMMAND_JOIN_CITY);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.X) || Gdx.input.isKeyJustPressed(Input.Keys.J)) {
-            runCommand(ctrl ? Civ3Hud.COMMAND_STACK_TYPE : Civ3Hud.COMMAND_STACK_ALL);
+            runCommand(ctrl ? Commands.COMMAND_STACK_TYPE : Commands.COMMAND_STACK_ALL);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Civ3Hud.COMMAND_DISBAND);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Commands.COMMAND_DISBAND);
         if (shift && Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
             // Shift+C — снять покров, как в оригинале: на клетке он один, и снимает его одна из двух работ.
-            runCommand(canWork(selectedUnit, Job.CLEAR_WETLANDS) ? Civ3Hud.COMMAND_CLEAR_WETLANDS
-                    : Civ3Hud.COMMAND_CLEAR_FOREST);
+            runCommand(canWork(selectedUnit, Job.CLEAR_WETLANDS) ? Commands.COMMAND_CLEAR_WETLANDS
+                    : Commands.COMMAND_CLEAR_FOREST);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
             lookAt(grid.posAt(world.unitTile(selectedUnit)));
         }
@@ -3798,13 +3742,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
-        menuButtonHovered = overPanel ? Civ3Hud.MENU_NONE : civ3Hud.menuButtonAt(mouseX, mouseY, menuLeft());
-        if (menuButtonHovered != Civ3Hud.MENU_NONE && hud.listButton() == HudScreen.NO_BUTTON) {
+        menuButtonHovered = overPanel ? Commands.MENU_NONE : ConsoleScreen.menuButtonAt(mouseX, mouseY, menuLeft());
+        if (menuButtonHovered != Commands.MENU_NONE && hud.listButton() == HudScreen.NO_BUTTON) {
             hovered = null;
             path = new int[0];
             if (leftJustDown) {
                 switch (menuButtonHovered) {
-                    case Civ3Hud.MENU_MENU -> {
+                    case Commands.MENU_MENU -> {
                         sounds.ui(SoundPlayer.CLICK);
                         if (generatorAvailable) {
                             panelVisible = !panelVisible;
@@ -3812,7 +3756,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                             panel.showNote("The game menu is not in the game yet");
                         }
                     }
-                    case Civ3Hud.MENU_PEDIA -> panel.showNote("The Civilopedia is not in the game yet");
+                    case Commands.MENU_PEDIA -> panel.showNote("The Civilopedia is not in the game yet");
                     default -> openAdvisor(AdvisorScreen.DOMESTIC);
                 }
             }
@@ -3835,61 +3779,19 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
 
-        // Панели Civ3 внизу экрана: кнопки команд, конец хода, мини-карта.
-        int width = uiW();
-        int height = uiH();
-        boolean civ3Panels = civ3Hud.available() && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON;
+        // Нижняя панель: кнопки команд, конец хода, мини-карта; её ввод разбирает общий слой gui.
         boolean unitSelected = mode == ClickMode.PLAY && world.unitExists(selectedUnit);
-        hoveredCommand = !civ3Panels ? Civ3Hud.NO_COMMAND : civ3Hud.commandAt(mouseX, mouseY, width, height,
-                unitSelected, abilities(), consoleButtons());
-        // Панель команд собственной графики: колонка слева, значит, щелчок по ней карте не достаётся.
-        boolean procBar = commandBar != null && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON && unitSelected;
-        hoveredProcCommand = !procBar ? Civ3Hud.NO_COMMAND : commandBar.commandAt(mouseX, mouseY, height, abilities());
-        if (leftJustDown) {
-            pressedProcCommand = hoveredProcCommand;
-        }
-        if (leftReleased) {
-            if (pressedProcCommand != Civ3Hud.NO_COMMAND && pressedProcCommand == hoveredProcCommand) {
-                runCommand(hoveredProcCommand);
-            }
-            pressedProcCommand = Civ3Hud.NO_COMMAND;
-        }
-        float[] miniTarget = procMinimap == null || overPanel || hud.hoveredButton() != HudScreen.NO_BUTTON ? null
-                : procMinimap.target(mouseX, mouseY, width, height, mapWidthPixels(), mapHeightPixels());
-        procAdvisorButtonHover = procAdvisorButton != null && !overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON
-                && !civ3Hud.available() && procAdvisorButton.contains(mouseX, mouseY, width, height);
-        if (leftJustDown) {
-            procAdvisorButtonDown = procAdvisorButtonHover;
-        }
-        if (leftReleased) {
-            if (procAdvisorButtonDown && procAdvisorButtonHover) {
-                openAdvisor(0);
-            }
-            procAdvisorButtonDown = false;
-        }
-        boolean overHud = civ3Panels && (hoveredCommand != Civ3Hud.NO_COMMAND
-                || civ3Hud.contains(mouseX, mouseY, width, height))
-                || hoveredProcCommand != Civ3Hud.NO_COMMAND || miniTarget != null || procAdvisorButtonHover;
-        if (miniTarget != null && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
-            // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
-            camera.position.set(miniTarget[0], miniTarget[1], 0);
-        }
-        if (leftJustDown) {
-            pressedCommand = hoveredCommand;
-        }
-        if (leftReleased) {
-            if (pressedCommand != Civ3Hud.NO_COMMAND && pressedCommand == hoveredCommand) {
-                runCommand(hoveredCommand);
-            }
-            pressedCommand = Civ3Hud.NO_COMMAND;
-        }
-        if (overHud && hoveredCommand == Civ3Hud.NO_COMMAND && Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
-            // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
-            float[] target = civ3Hud.minimapTarget(mouseX, mouseY, height);
-            if (target != null) {
-                camera.position.set(target[0], target[1], 0);
+        boolean blocked = overPanel || hud.hoveredButton() != HudScreen.NO_BUTTON;
+        for (UiAction action : console.update(frameInput(), uiW(), uiH(), blocked,
+                new ConsoleScreen.CommandState(unitSelected, abilities(), consoleButtons()))) {
+            if (action instanceof UiAction.CommandPressed pressed) {
+                runCommand(pressed.command());
+            } else if (action instanceof UiAction.MinimapPointed pointed) {
+                // По мини-карте можно и щёлкать, и вести мышью: камера идёт следом.
+                camera.position.set(pointed.fx() * mapWidthPixels(), -pointed.fy() * mapHeightPixels(), 0);
             }
         }
+        boolean overHud = console.pointerOver();
 
         TilePos next = null;
         if (!overPanel && hud.hoveredButton() == HudScreen.NO_BUTTON && !overHud) {
@@ -4135,8 +4037,8 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private boolean cycle(int command) {
         switch (command) {
-            case Civ3Hud.COMMAND_CITY_PREV, Civ3Hud.COMMAND_CITY_NEXT, Civ3Hud.COMMAND_CITY -> {
-                int step = command == Civ3Hud.COMMAND_CITY_PREV ? -1 : command == Civ3Hud.COMMAND_CITY_NEXT ? 1 : 0;
+            case Commands.COMMAND_CITY_PREV, Commands.COMMAND_CITY_NEXT, Commands.COMMAND_CITY -> {
+                int step = command == Commands.COMMAND_CITY_PREV ? -1 : command == Commands.COMMAND_CITY_NEXT ? 1 : 0;
                 int city = nextOwnCity(cycledCity, step);
                 if (city == World.NONE) {
                     panel.showNote("We have no cities");
@@ -4146,8 +4048,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     panel.showNote(world.cityName(city));
                 }
             }
-            case Civ3Hud.COMMAND_UNIT_PREV, Civ3Hud.COMMAND_UNIT_NEXT -> {
-                int unit = command == Civ3Hud.COMMAND_UNIT_NEXT
+            case Commands.COMMAND_UNIT_PREV, Commands.COMMAND_UNIT_NEXT -> {
+                int unit = command == Commands.COMMAND_UNIT_NEXT
                         ? UnitRules.nextUnitToMove(world, activePlayer, selectedUnit)
                         : UnitRules.previousUnitToMove(world, activePlayer, selectedUnit);
                 targeting = TARGET_NONE;
@@ -4161,7 +4063,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     lookAt(grid.posAt(world.unitTile(unit)));
                 }
             }
-            case Civ3Hud.COMMAND_UNIT -> {
+            case Commands.COMMAND_UNIT -> {
                 if (world.unitExists(selectedUnit)) {
                     lookAt(grid.posAt(world.unitTile(selectedUnit)));
                 }
@@ -4373,18 +4275,18 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (animator.busy()) {
             return;
         }
-        if (command != Civ3Hud.COMMAND_END_TURN) {
+        if (command != Commands.COMMAND_END_TURN) {
             sounds.ui(SoundPlayer.CLICK);
         }
-        if (command == Civ3Hud.COMMAND_END_TURN) {
+        if (command == Commands.COMMAND_END_TURN) {
             endTurn();
             return;
         }
-        if (command == Civ3Hud.COMMAND_DIPLOMACY) {
+        if (command == Commands.COMMAND_DIPLOMACY) {
             pickCivilization();
             return;
         }
-        if (command == Civ3Hud.COMMAND_ESPIONAGE) {
+        if (command == Commands.COMMAND_ESPIONAGE) {
             openEspionage(World.NONE);
             return;
         }
@@ -4396,12 +4298,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int unit = selectedUnit;
         // Повторное нажатие команды, которая ждёт цель на карте, отменяет её.
-        boolean again = (command == Civ3Hud.COMMAND_GOTO || command == Civ3Hud.COMMAND_REBASE
-                || command == Civ3Hud.COMMAND_STACK_ALL || command == Civ3Hud.COMMAND_STACK_TYPE)
+        boolean again = (command == Commands.COMMAND_GOTO || command == Commands.COMMAND_REBASE
+                || command == Commands.COMMAND_STACK_ALL || command == Commands.COMMAND_STACK_TYPE)
                 && (targeting == TARGET_GOTO || targeting == TARGET_REBASE)
-                || command == Civ3Hud.COMMAND_ROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.ROAD
-                || command == Civ3Hud.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD
-                || (command == Civ3Hud.COMMAND_BOMBARD || command == Civ3Hud.COMMAND_BOMBING)
+                || command == Commands.COMMAND_ROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.ROAD
+                || command == Commands.COMMAND_RAILROAD_TO && targeting == TARGET_ROUTE && targetJob == Job.RAILROAD
+                || (command == Commands.COMMAND_BOMBARD || command == Commands.COMMAND_BOMBING)
                 && targeting == TARGET_BOMBARD;
         if (again) {
             cancelTargeting();
@@ -4412,31 +4314,31 @@ public final class PrototypeGame extends ApplicationAdapter {
         path = new int[0];
         String type = world.unitDef(unit).id();
         switch (command) {
-            case Civ3Hud.COMMAND_STACK_ALL, Civ3Hud.COMMAND_STACK_TYPE ->
-                    beginStackTargeting(command == Civ3Hud.COMMAND_STACK_TYPE);
-            case Civ3Hud.COMMAND_FOUND_CITY -> foundCityWithSelected();
-            case Civ3Hud.COMMAND_COLONY -> startJob(Job.COLONY);
-            case Civ3Hud.COMMAND_WAIT -> selectNextUnit();
-            case Civ3Hud.COMMAND_ROAD -> startJob(Job.ROAD);
-            case Civ3Hud.COMMAND_MINE -> startJob(Job.MINE);
-            case Civ3Hud.COMMAND_IRRIGATE -> startJob(Job.IRRIGATION);
-            case Civ3Hud.COMMAND_CLEAR_FOREST -> startJob(Job.CLEAR_FOREST);
-            case Civ3Hud.COMMAND_CLEAR_WETLANDS -> startJob(Job.CLEAR_WETLANDS);
-            case Civ3Hud.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
-            case Civ3Hud.COMMAND_AIRFIELD -> startJob(Job.AIRFIELD);
-            case Civ3Hud.COMMAND_GOTO, Civ3Hud.COMMAND_REBASE ->
+            case Commands.COMMAND_STACK_ALL, Commands.COMMAND_STACK_TYPE ->
+                    beginStackTargeting(command == Commands.COMMAND_STACK_TYPE);
+            case Commands.COMMAND_FOUND_CITY -> foundCityWithSelected();
+            case Commands.COMMAND_COLONY -> startJob(Job.COLONY);
+            case Commands.COMMAND_WAIT -> selectNextUnit();
+            case Commands.COMMAND_ROAD -> startJob(Job.ROAD);
+            case Commands.COMMAND_MINE -> startJob(Job.MINE);
+            case Commands.COMMAND_IRRIGATE -> startJob(Job.IRRIGATION);
+            case Commands.COMMAND_CLEAR_FOREST -> startJob(Job.CLEAR_FOREST);
+            case Commands.COMMAND_CLEAR_WETLANDS -> startJob(Job.CLEAR_WETLANDS);
+            case Commands.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
+            case Commands.COMMAND_AIRFIELD -> startJob(Job.AIRFIELD);
+            case Commands.COMMAND_GOTO, Commands.COMMAND_REBASE ->
                     beginTargeting(world.unitAir(unit) ? TARGET_REBASE : TARGET_GOTO, null);
-            case Civ3Hud.COMMAND_BOMBARD -> {
+            case Commands.COMMAND_BOMBARD -> {
                 if (dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit))) {
                     beginTargeting(TARGET_BOMBARD, null);
                 }
             }
-            case Civ3Hud.COMMAND_BOMBING -> {
+            case Commands.COMMAND_BOMBING -> {
                 if (AirRules.bomber(world.unitDef(unit))) {
                     beginTargeting(TARGET_BOMBARD, null);
                 }
             }
-            case Civ3Hud.COMMAND_INTERCEPT -> {
+            case Commands.COMMAND_INTERCEPT -> {
                 if (AirRules.patrol(world, unit)) {
                     refresh();
                     panel.showNote(UnitNames.display(type) + " flies air superiority within "
@@ -4444,23 +4346,23 @@ public final class PrototypeGame extends ApplicationAdapter {
                     selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
                 }
             }
-            case Civ3Hud.COMMAND_ROAD_TO -> beginTargeting(TARGET_ROUTE, Job.ROAD);
-            case Civ3Hud.COMMAND_RAILROAD -> startJob(Job.RAILROAD);
-            case Civ3Hud.COMMAND_RAILROAD_TO -> beginTargeting(TARGET_ROUTE, Job.RAILROAD);
-            case Civ3Hud.COMMAND_FORTIFY -> {
+            case Commands.COMMAND_ROAD_TO -> beginTargeting(TARGET_ROUTE, Job.ROAD);
+            case Commands.COMMAND_RAILROAD -> startJob(Job.RAILROAD);
+            case Commands.COMMAND_RAILROAD_TO -> beginTargeting(TARGET_ROUTE, Job.RAILROAD);
+            case Commands.COMMAND_FORTIFY -> {
                 UnitRules.fortify(world, unit);
                 fortifyScene(unit);
                 refresh();
                 panel.showNote(UnitNames.display(type) + " fortified");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_SENTRY -> {
+            case Commands.COMMAND_SENTRY -> {
                 UnitRules.sentry(world, unit);
                 refresh();
                 panel.showNote(UnitNames.display(type) + " stands sentry");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_PILLAGE -> {
+            case Commands.COMMAND_PILLAGE -> {
                 UnitRules.Pillage verdict = UnitRules.pillage(world, unit);
                 if (verdict != UnitRules.Pillage.OK) {
                     panel.showError(switch (verdict) {
@@ -4474,7 +4376,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.showNote(UnitNames.display(type) + " pillaged the tile");
                 selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_UPGRADE -> {
+            case Commands.COMMAND_UPGRADE -> {
                 int target = UnitRules.upgradeTarget(world, unit);
                 int cost = target == World.NONE ? 0 : UnitRules.upgradeCost(world, unit, target);
                 UnitRules.Upgrade verdict = UnitRules.upgrade(world, unit);
@@ -4497,7 +4399,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                         + UnitNames.display(world.unitDef(unit).id()) + " for " + cost + " gold");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_JOIN_CITY -> {
+            case Commands.COMMAND_JOIN_CITY -> {
                 int city = world.cityAt(world.unitTile(unit));
                 UnitRules.Join verdict = UnitRules.joinCity(world, unit);
                 if (verdict != UnitRules.Join.OK) {
@@ -4512,14 +4414,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                 panel.showNote(UnitNames.display(type) + " joined " + world.cityName(city));
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_SKIP -> {
+            case Commands.COMMAND_SKIP -> {
                 // «Стоять»: заодно отменяет приказ, который юнит выполнял сам.
                 UnitRules.wake(world, unit);
                 UnitRules.skipTurn(world, unit);
                 refresh();
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
-            case Civ3Hud.COMMAND_DISBAND -> {
+            case Commands.COMMAND_DISBAND -> {
                 UnitRules.disband(world, unit);
                 refresh();
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
@@ -4530,7 +4432,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /**
-     * Что выбранный юнит может сделать прямо сейчас: биты {@code Civ3Hud.CAN_*} для кнопок команд.
+     * Что выбранный юнит может сделать прямо сейчас: биты {@code Commands.CAN_*} для кнопок команд.
      * Допустимость решает ядро; кнопки того, в чём оно отказало бы, не показываются.
      */
     private int abilities() {
@@ -4540,32 +4442,32 @@ public final class PrototypeGame extends ApplicationAdapter {
         int unit = selectedUnit;
         int order = world.unitOrder(unit);
         boolean moves = world.unitMoves(unit) > 0;
-        return (moves && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK ? Civ3Hud.CAN_FOUND_CITY : 0)
-                | (canWork(unit, Job.COLONY) ? Civ3Hud.CAN_COLONY : 0)
-                | (canWork(unit, Job.ROAD) ? Civ3Hud.CAN_ROAD : 0)
-                | (canWork(unit, Job.MINE) ? Civ3Hud.CAN_MINE : 0)
-                | (canWork(unit, Job.IRRIGATION) ? Civ3Hud.CAN_IRRIGATE : 0)
-                | (canWork(unit, Job.CLEAR_FOREST) ? Civ3Hud.CAN_CLEAR_FOREST : 0)
-                | (canWork(unit, Job.CLEAR_WETLANDS) ? Civ3Hud.CAN_CLEAR_WETLANDS : 0)
-                | (canWork(unit, Job.FORTRESS) ? Civ3Hud.CAN_FORTRESS : 0)
-                | (canWork(unit, Job.AIRFIELD) ? Civ3Hud.CAN_AIRFIELD : 0)
-                | (WorkRules.able(world, unit, Job.ROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_ROAD_TO : 0)
-                | (canWork(unit, Job.RAILROAD) ? Civ3Hud.CAN_RAILROAD : 0)
-                | (WorkRules.able(world, unit, Job.RAILROAD) == WorkRules.Work.OK ? Civ3Hud.CAN_RAILROAD_TO : 0)
-                | (UnitRules.canPillage(world, unit) == UnitRules.Pillage.OK ? Civ3Hud.CAN_PILLAGE : 0)
-                | (UnitRules.canJoinCity(world, unit) == UnitRules.Join.OK ? Civ3Hud.CAN_JOIN_CITY : 0)
-                | (UnitRules.canUpgrade(world, unit) == UnitRules.Upgrade.OK ? Civ3Hud.CAN_UPGRADE : 0)
-                | (moves ? Civ3Hud.CAN_SKIP : 0)
+        return (moves && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK ? Commands.CAN_FOUND_CITY : 0)
+                | (canWork(unit, Job.COLONY) ? Commands.CAN_COLONY : 0)
+                | (canWork(unit, Job.ROAD) ? Commands.CAN_ROAD : 0)
+                | (canWork(unit, Job.MINE) ? Commands.CAN_MINE : 0)
+                | (canWork(unit, Job.IRRIGATION) ? Commands.CAN_IRRIGATE : 0)
+                | (canWork(unit, Job.CLEAR_FOREST) ? Commands.CAN_CLEAR_FOREST : 0)
+                | (canWork(unit, Job.CLEAR_WETLANDS) ? Commands.CAN_CLEAR_WETLANDS : 0)
+                | (canWork(unit, Job.FORTRESS) ? Commands.CAN_FORTRESS : 0)
+                | (canWork(unit, Job.AIRFIELD) ? Commands.CAN_AIRFIELD : 0)
+                | (WorkRules.able(world, unit, Job.ROAD) == WorkRules.Work.OK ? Commands.CAN_ROAD_TO : 0)
+                | (canWork(unit, Job.RAILROAD) ? Commands.CAN_RAILROAD : 0)
+                | (WorkRules.able(world, unit, Job.RAILROAD) == WorkRules.Work.OK ? Commands.CAN_RAILROAD_TO : 0)
+                | (UnitRules.canPillage(world, unit) == UnitRules.Pillage.OK ? Commands.CAN_PILLAGE : 0)
+                | (UnitRules.canJoinCity(world, unit) == UnitRules.Join.OK ? Commands.CAN_JOIN_CITY : 0)
+                | (UnitRules.canUpgrade(world, unit) == UnitRules.Upgrade.OK ? Commands.CAN_UPGRADE : 0)
+                | (moves ? Commands.CAN_SKIP : 0)
                 | (UnitRules.nextUnitToMove(world, activePlayer, unit) != unit
-                        && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Civ3Hud.CAN_WAIT : 0)
-                | (order != UnitOrder.FORTIFY.ordinal() ? Civ3Hud.CAN_FORTIFY : 0)
-                | (order != UnitOrder.SENTRY.ordinal() ? Civ3Hud.CAN_SENTRY : 0)
-                | (moves && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBARD : 0)
-                | (moves && AirRules.bomber(world.unitDef(unit)) ? Civ3Hud.CAN_BOMBING : 0)
+                        && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Commands.CAN_WAIT : 0)
+                | (order != UnitOrder.FORTIFY.ordinal() ? Commands.CAN_FORTIFY : 0)
+                | (order != UnitOrder.SENTRY.ordinal() ? Commands.CAN_SENTRY : 0)
+                | (moves && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit)) ? Commands.CAN_BOMBARD : 0)
+                | (moves && AirRules.bomber(world.unitDef(unit)) ? Commands.CAN_BOMBING : 0)
                 | (AirRules.fighter(world.unitDef(unit)) && order != UnitOrder.INTERCEPT.ordinal()
-                        ? Civ3Hud.CAN_INTERCEPT : 0)
+                        ? Commands.CAN_INTERCEPT : 0)
                 // Самолёт не ходит, а перелетает: у него вместо «идти» своя кнопка, как в оригинале.
-                | (world.unitAir(unit) ? (moves ? Civ3Hud.CAN_REBASE : 0) : Civ3Hud.CAN_GOTO) | Civ3Hud.CAN_DISBAND;
+                | (world.unitAir(unit) ? (moves ? Commands.CAN_REBASE : 0) : Commands.CAN_GOTO) | Commands.CAN_DISBAND;
     }
 
     private boolean canWork(int unit, Job job) {
@@ -4578,15 +4480,15 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private int commandTurns(int command) {
         Job job = switch (command) {
-            case Civ3Hud.COMMAND_ROAD -> Job.ROAD;
-            case Civ3Hud.COMMAND_MINE -> Job.MINE;
-            case Civ3Hud.COMMAND_IRRIGATE -> Job.IRRIGATION;
-            case Civ3Hud.COMMAND_FORTRESS -> Job.FORTRESS;
-            case Civ3Hud.COMMAND_RAILROAD -> Job.RAILROAD;
-            case Civ3Hud.COMMAND_AIRFIELD -> Job.AIRFIELD;
-            case Civ3Hud.COMMAND_COLONY -> Job.COLONY;
-            case Civ3Hud.COMMAND_CLEAR_FOREST -> Job.CLEAR_FOREST;
-            case Civ3Hud.COMMAND_CLEAR_WETLANDS -> Job.CLEAR_WETLANDS;
+            case Commands.COMMAND_ROAD -> Job.ROAD;
+            case Commands.COMMAND_MINE -> Job.MINE;
+            case Commands.COMMAND_IRRIGATE -> Job.IRRIGATION;
+            case Commands.COMMAND_FORTRESS -> Job.FORTRESS;
+            case Commands.COMMAND_RAILROAD -> Job.RAILROAD;
+            case Commands.COMMAND_AIRFIELD -> Job.AIRFIELD;
+            case Commands.COMMAND_COLONY -> Job.COLONY;
+            case Commands.COMMAND_CLEAR_FOREST -> Job.CLEAR_FOREST;
+            case Commands.COMMAND_CLEAR_WETLANDS -> Job.CLEAR_WETLANDS;
             default -> null;
         };
         return job == null || !world.unitExists(selectedUnit) || !canWork(selectedUnit, job) ? 0
@@ -4740,8 +4642,24 @@ public final class PrototypeGame extends ApplicationAdapter {
         return lines.toArray(new String[0]);
     }
 
-    /** Что показывает верхняя панель в этом кадре: подписи кнопок, режим, цвет державы, строки плашек. */
-    private HudScreen.Model hudModel(String placing, String tile, String[] details, boolean turnReady) {
+    /** Что показывает нижняя панель в этом кадре: сведения, подсказка, рамка камеры на мини-карте, кнопки меню. */
+    private ConsoleScreen.Model consoleModel(String tile) {
+        float mapW = mapWidthPixels();
+        float mapH = mapHeightPixels();
+        float halfW = camera.viewportWidth * camera.zoom / 2;
+        float halfH = camera.viewportHeight * camera.zoom / 2;
+        float[] view = {(camera.position.x - halfW) / mapW, (camera.position.x + halfW) / mapW,
+                -(camera.position.y + halfH) / mapH, -(camera.position.y - halfH) / mapH};
+        int open = pickingCiv && popups.isOpen() ? Commands.COMMAND_DIPLOMACY
+                : espionage.isOpen() ? Commands.COMMAND_ESPIONAGE : Commands.NO_COMMAND;
+        boolean ready = world.playerCount() > 0 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE;
+        return new ConsoleScreen.Model(java.util.List.of(infoLines(tile)), ready, (float) (Math.sin(time * 6) + 1) / 2, open,
+                commandTurns(console.hoveredCommand()), view, menuLeft(), menuButtonHovered,
+                Gdx.input.isButtonPressed(Input.Buttons.LEFT), panel.isRussian());
+    }
+
+    /** Что показывает верхняя панель в этом кадре: подписи кнопок, режим, цвет державы. */
+    private HudScreen.Model hudModel(String placing, boolean turnReady) {
         boolean ru = panel.isRussian();
         Color player = PLAYER_COLORS[activePlayer % PLAYER_COLORS.length];
         java.util.List<String> labels = java.util.List.of(
@@ -4752,7 +4670,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 researchLabel(),
                 turnReady ? "All moved: End turn " + world.turn() : (ru ? "Конец хода " : "End turn ") + world.turn());
         return new HudScreen.Model(labels, mode.ordinal(), new float[] {player.r, player.g, player.b}, turnReady,
-                (float) (Math.sin(time * 6) + 1) / 2, tile, java.util.List.of(details));
+                (float) (Math.sin(time * 6) + 1) / 2);
     }
 
     private void pressButton(int button) {
@@ -6033,55 +5951,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Строки внизу экрана: об открытом городе, о выбранном юните или подсказка по режиму. */
-    private String[] details() {
-        boolean russian = panel.isRussian();
-        if (openCity != World.NONE && openCity < map.cityCount()) {
-            int city = openCity;
-            int surplus = map.cityFoodSurplus(city);
-            int left = map.cityGrowthFood(city) - map.cityFoodStock(city);
-            String growth = surplus > 0
-                    ? (russian ? ", рост через " : ", grows in ") + (left + surplus - 1) / surplus + (russian ? " ход." : " turns")
-                    : surplus < 0 ? (russian ? ", голод" : ", starving") : (russian ? ", не растёт" : ", no growth");
-            int working = 0;
-            int[] area = new int[CityRules.MAX_WORK_AREA];
-            for (int i = 0, n = map.cityWorkArea(city, area); i < n; i++) {
-                working += map.tileWorker(area[i]) == city ? 1 : 0;
-            }
-            return new String[] {
-                    map.cityName(city) + (russian ? " — размер " : " — size ") + map.cityPopulation(city)
-                            + (map.isCapital(city) ? (russian ? ", столица" : ", capital") : "")
-                            + (russian ? ", игрок " : ", player ") + (map.cityOwner(city) + 1),
-                    (russian ? "Еда " : "Food ") + map.cityFood(city) + (russian ? ", излишек " : ", surplus ")
-                            + (surplus > 0 ? "+" : "") + surplus + (russian ? ", запас " : ", stock ")
-                            + map.cityFoodStock(city) + (russian ? " из " : " of ") + map.cityGrowthFood(city) + growth,
-                    (russian ? "Щиты " : "Shields ") + map.cityShields(city) + (russian ? "  ·  торговля " : "  ·  commerce ")
-                            + map.cityCommerce(city) + (russian ? "  ·  жителей на клетках " : "  ·  citizens on tiles ")
-                            + working + (russian ? " из " : " of ") + map.cityPopulation(city),
-                    russian ? "Щелчок по клетке — поставить или снять жителя  ·  по городу — расставить заново  ·  Esc — закрыть"
-                            : "Click a tile to place or remove a citizen  ·  the city to reassign  ·  Esc closes",
-            };
-        }
-        if (map.unitExists(selectedUnit)) {
-            var def = map.unitDef(selectedUnit);
-            return new String[] {
-                    def.id() + (russian ? " — игрок " : " — player ") + (map.unitOwner(selectedUnit) + 1),
-                    (russian ? "Ход " : "Moves ") + map.unitMoves(selectedUnit) + (russian ? " из " : " of ") + def.moves()
-                            + (russian ? "  ·  атака " : "  ·  attack ") + def.attack()
-                            + (russian ? "  ·  защита " : "  ·  defence ") + def.defense(),
-                    russian ? "Щелчок — идти  ·  B — основать город  ·  Пробел — следующий юнит  ·  Enter — конец хода"
-                            : "Click to move  ·  B founds a city  ·  Space: next unit  ·  Enter ends the turn",
-            };
-        }
-        return new String[] {switch (mode) {
-            case PLAY -> russian ? "Щелчок по юниту — выбрать, по городу — открыть  ·  Пробел — следующий юнит  ·  Enter — конец хода  ·  1-9 — игрок"
-                    : "Click a unit to select, a city to open  ·  Space: next unit  ·  Enter ends the turn  ·  1-9: player";
-            case CITY -> russian ? "Редактор: щелчок основывает город активного игрока"
-                    : "Editor: a click founds a city for the active player";
-            case UNIT -> russian ? "Редактор: щелчок ставит юнита  ·  [ и ] или повторное нажатие кнопки — другой тип"
-                    : "Editor: a click places a unit  ·  [ and ] or the button again: another type";
-        }};
-    }
-
     /**
      * Щелчок по карте: активный игрок основывает город. Решает ядро; при отказе в строке состояния
      * панели появляется причина.
@@ -6297,7 +6166,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         cityView.dispose();
         cityScreen.dispose();
         buildingIcons.dispose();
-        civ3Hud.dispose();
+        minimapImage.dispose();
         cityLabels.dispose();
         panel.dispose();
         batch.dispose();

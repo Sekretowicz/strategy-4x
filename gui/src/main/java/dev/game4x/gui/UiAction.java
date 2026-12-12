@@ -31,4 +31,15 @@ public sealed interface UiAction {
     /** Выбрана строка выпадающего списка кнопки {@code button}; список уже закрыт. */
     record ListItemChosen(int button, int item) implements UiAction {
     }
+
+    /** Нажата кнопка нижней панели: мышь нажата и отпущена на ней ({@code command} — номер из {@link Commands}). */
+    record CommandPressed(int command) implements UiAction {
+    }
+
+    /**
+     * Курсор над мини-картой при зажатой мыши: точка, на которую указывает курсор, в долях карты ({@code fx} слева направо,
+     * {@code fy} сверху вниз, от 0 до 1). Камера идёт следом.
+     */
+    record MinimapPointed(float fx, float fy) implements UiAction {
+    }
 }

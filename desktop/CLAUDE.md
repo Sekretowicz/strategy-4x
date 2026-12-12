@@ -7,7 +7,7 @@
 
 Описание каждого экрана и подсистемы — в правилах `.claude/rules/desktop-*.md`; правило подгружается само,
 когда читаешь его файлы (список — в `paths:` правила):
-- `desktop-controls.md` — `PrototypeGame`, `gui.HudScreen`, `Civ3Hud`, `gui.ContextMenuScreen`: режимы, щелчки, клавиши команд,
+- `desktop-controls.md` — `PrototypeGame`, `gui.HudScreen`, `gui.ConsoleScreen`, `gui.ContextMenuScreen`: режимы, щелчки, клавиши команд,
   указание цели, кнопки команд юнита, низ экрана;
 - `desktop-render.md` — `Civ3*Renderer`, `Civ3UnitSprites`, `UnitAnimator`, `CityLabels`: листы Civ3, порядок
   слоёв, улучшения, лист тумана, ролики юнитов;
@@ -37,7 +37,7 @@
   холмы, горы, лес, джунгли, болото берутся из осей `relief` и `cover`, снег и хвойный лес — из `features`;
 - `Civ3CityRenderer.setProc` и `Civ3UnitRenderer.setProc` подключают рисование города и юнита, когда листов нет;
   юнит на клетке с городом поднят на 20 точек, чтобы не закрывать его;
-- `ProcCommandBar` — колонка кнопок команд выбранного юнита слева (список даёт `abilities()`, исполняет `runCommand`);
+- нижняя панель (кнопки команд выбранного юнита, циклы, мини-карта, сведения) — общая `gui.ConsoleScreen` по раскладке Civ3: Civ3 рисует её листами (`Civ3ConsolePainter`), своя графика — кодом (`PlainConsolePainter`, значки эмодзи по команде; список команд даёт `abilities()`, исполняет `runCommand`);
 - `ProcCityScreen` — свой экран города поверх мира: две панели по краям (слева рост и производство со шкалами, сводка,
   жители кружками, постройки, кнопки соседних городов, ускорения и «Auto-assign»; справа крестик и список «что можно
   строить» — щелчок меняет производство), между ними — сама карта: `frameProcCity` (в `frameCity`) ставит город посередине
@@ -118,7 +118,7 @@
   гибель от обстрела, появление построенных юнитов. В раунде боя звучат удары обоих участников.
 - Туман войны на экране: карта рисуется глазами активного игрока — `PrototypeGame.viewer()`, номер игрока или
   `MapSnapshot.NONE` («видно всё»); его получают `Civ3CityRenderer.update`, `Civ3ImprovementRenderer.update`,
-  `Civ3Hud.setMap` (мини-карта), `Civ3UnitRenderer.setViewer`, `CityLabels.draw*` и спрашивают снимок
+  `MinimapImage.update` (мини-карта), `Civ3UnitRenderer.setViewer`, `CityLabels.draw*` и спрашивают снимок
   (`visible`, `explored`, `knownOwner`, `knowsImprovement`, `rememberedCity*`) — с `NONE` тот отвечает правдой,
   отдельной ветки «без тумана» нет. Вне обзора не видно
   чужих юнитов, лагерей варваров, значков и роликов городов, а города, границы и улучшения — по памяти игрока

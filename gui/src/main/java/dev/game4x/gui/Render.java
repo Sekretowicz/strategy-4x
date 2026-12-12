@@ -29,7 +29,11 @@ public interface Render {
 
     void paint(DropdownList list);
 
-    void paint(InfoPanel panel);
+    void paint(Panel panel);
+
+    void paint(Minimap minimap);
+
+    void paint(MinimapFrame frame);
 
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);

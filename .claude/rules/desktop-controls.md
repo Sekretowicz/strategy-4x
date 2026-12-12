@@ -2,7 +2,8 @@
 paths:
   - "desktop/src/main/java/dev/game4x/desktop/PrototypeGame.java"
   - "gui/src/main/java/dev/game4x/gui/HudScreen.java"
-  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3Hud.java"
+  - "gui/src/main/java/dev/game4x/gui/ConsoleScreen.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3ConsolePainter.java"
   - "gui/src/main/java/dev/game4x/gui/ContextMenuScreen.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/PathOverlay.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/StrikeOverlay.java"
@@ -36,7 +37,7 @@ paths:
   (белый овал с бегущими по кругу стрелками, 30 кадров, одно направление; `PathOverlay`), он же лежит под выбранным юнитом. «Основать город» и
   «Юнит» — редактор; у кнопок «Unit» и «Player» выпадающие списки (тип юнита, активный игрок).
 - Низ главного
-  экрана (`Civ3Hud`) — мини-карта в рамке, панель сведений с кнопкой конца хода (`PrototypeGame.infoLines`: юнит или
+  экрана (`gui.ConsoleScreen`; листами Civ3 — `Civ3ConsolePainter`) — мини-карта в рамке, панель сведений с кнопкой конца хода (`PrototypeGame.infoLines`: юнит или
   клетка, «Research: <технология> (ходы)», внизу держава, ход и казна) и золотые кнопки
   команд юнита из `Art/interface` в два ряда, как в оригинале: внизу обычные приказы (стоять, подождать,
   укрепиться, часовой, идти, распустить), над ними умения юнита (город, колония, влиться, дорога, дорога до клетки,

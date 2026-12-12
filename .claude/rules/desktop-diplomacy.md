@@ -46,7 +46,7 @@ paths:
 
 # Кнопки D и E, экран шпионажа
 
-- Квадратные кнопки на правой колонне нижней правой панели (`Civ3Hud.COMMAND_DIPLOMACY`, `COMMAND_ESPIONAGE`; лист
+- Квадратные кнопки на правой колонне нижней правой панели (`Commands.COMMAND_DIPLOMACY`, `COMMAND_ESPIONAGE`; лист
   `Art/interface/consoleButtons.pcx` — три квадрата 15×15: обычный, под курсором оранжевый, нажатый голубой; буквы
   рисует код; места по снимку оригинала — (265, 29) и (265, 46) от угла панели). D видна с технологией посольств
   (`EspionageRules.diplomaticAdvance`) и открывает окно `#PICKWHOM` «Pick the civilization...» со знакомыми

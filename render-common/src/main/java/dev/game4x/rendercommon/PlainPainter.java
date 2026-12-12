@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.DropdownList;
-import dev.game4x.gui.InfoPanel;
+import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Notification;
 import dev.game4x.gui.Rect;
@@ -32,8 +32,6 @@ public final class PlainPainter {
     private static final Color BUTTON_ON = new Color(0.36f, 0.52f, 0.30f, 1f);
     private static final Color ITEM_HOVER = new Color(0.30f, 0.42f, 0.56f, 1f);
     private static final Color ITEM_CURRENT = new Color(0.30f, 0.44f, 0.26f, 1f);
-    private static final Color TILE_TEXT = new Color(0.85f, 0.9f, 0.85f, 1);
-    private static final Color DETAILS_TEXT = new Color(0.8f, 0.86f, 0.8f, 1);
 
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
@@ -159,27 +157,16 @@ public final class PlainPainter {
         batch.end();
     }
 
-    /** Плашка со строками внизу экрана: полупрозрачная подложка и текст. */
-    public void infoPanel(InfoPanel panel, int screenWidth, int screenHeight) {
-        Rect bounds = panel.bounds();
-        float bottom = screenHeight - bounds.bottom();
+    /** Подсказка к кнопке: белым с чёрной тенью, по центру своего прямоугольника (в оригинале — над рядами кнопок). */
+    public void tooltip(Label label, int screenWidth, int screenHeight) {
+        Rect bounds = label.bounds();
+        float y = screenHeight - bounds.y();
         begin2d(screenWidth, screenHeight);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(HUD_BACK);
-        shapes.rect(bounds.x(), bottom, bounds.width(), bounds.height());
-        shapes.end();
         batch.begin();
-        List<String> lines = panel.lines();
-        for (int i = 0; i < lines.size(); i++) {
-            if (panel.style() == InfoPanel.Style.TILE) {
-                font.setColor(TILE_TEXT);
-            } else {
-                font.setColor(i == 0 ? Color.WHITE : DETAILS_TEXT);
-            }
-            font.draw(batch, lines.get(i), bounds.x() + InfoPanel.PAD,
-                    bottom + bounds.height() - InfoPanel.PAD - i * InfoPanel.LINE + 2);
-        }
+        font.setColor(Color.BLACK);
+        font.draw(batch, label.text(), bounds.x() + 1, y - 1, bounds.width(), Align.center, false);
         font.setColor(Color.WHITE);
+        font.draw(batch, label.text(), bounds.x(), y, bounds.width(), Align.center, false);
         batch.end();
     }
 

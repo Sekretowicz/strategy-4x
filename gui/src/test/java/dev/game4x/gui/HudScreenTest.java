@@ -138,25 +138,23 @@ class HudScreenTest {
     }
 
     @Test
-    void paintsButtonsThenPanelsThenTheListWithTheModel() {
+    void paintsButtonsThenTheListWithTheModel() {
         HudScreen hud = new HudScreen();
         hud.setModel(new HudScreen.Model(List.of("Play", "Found city", "Unit: x", "Rome", "Research", "End turn 1"),
-                HudScreen.BUTTON_CITY, new float[] {1, 0, 0}, true, 0.5f, "tile line", List.of("City", "size 3")));
+                HudScreen.BUTTON_CITY, new float[] {1, 0, 0}, true, 0.5f));
         hud.openList(HudScreen.BUTTON_RESEARCH, items(3), null, 1, H);
         hud.update(mouse(LEFT[3] + 10, 20, true, false, false), W, H, false);
         hud.openList(HudScreen.BUTTON_RESEARCH, items(3), null, 1, H);
         List<String> painted = new ArrayList<>();
         List<Button> buttons = new ArrayList<>();
-        List<InfoPanel> panels = new ArrayList<>();
 
         hud.paint(new StubRender() {
             @Override public void paint(Button button) { painted.add("button:" + button.text()); buttons.add(button); }
-            @Override public void paint(InfoPanel panel) { painted.add("panel:" + panel.style()); panels.add(panel); }
             @Override public void paint(DropdownList list) { painted.add("list:" + list.items().size()); }
         }, W, H);
 
         assertThat(painted).containsExactly("button:Play", "button:Found city", "button:Unit: x", "button:Rome",
-                "button:Research", "button:End turn 1", "panel:TILE", "panel:DETAILS", "list:3");
+                "button:Research", "button:End turn 1", "list:3");
         assertThat(buttons.get(1).highlighted()).isTrue();
         assertThat(buttons.get(0).highlighted()).isFalse();
         assertThat(buttons.get(3).tint()).containsExactly(1f, 0f, 0f);
@@ -165,23 +163,5 @@ class HudScreenTest {
         assertThat(buttons.get(5).pulsing()).isTrue();
         assertThat(buttons.get(4).pulsing()).isFalse();
         assertThat(buttons.get(0).bounds()).isEqualTo(new Rect(46, 12, 156, 28));
-        // Плашка клетки: ширина текста 9·6 + 2·10, высота 20 + 10, внизу слева с полем 12.
-        assertThat(panels.get(0).bounds()).isEqualTo(new Rect(12, H - 12 - 30, 74, 30));
-        // Сведения: по центру, над строкой о клетке; высота 2·20 + 2·10 − 4 = 56; ширина "size 3" = 36 + 20.
-        assertThat(panels.get(1).bounds()).isEqualTo(new Rect((W - 36) / 2 - 10, H - (12 + 20 + 10 + 6) - 56, 56, 56));
-    }
-
-    @Test
-    void noPanelsWithoutTheirText() {
-        HudScreen hud = new HudScreen();
-        hud.setModel(new HudScreen.Model(List.of("a", "b", "c", "d", "e", "f"), HudScreen.NO_BUTTON,
-                new float[] {0, 0, 0}, false, 0, null, List.of()));
-        int[] panels = {0};
-
-        hud.paint(new StubRender() {
-            @Override public void paint(InfoPanel panel) { panels[0]++; }
-        }, W, H);
-
-        assertThat(panels[0]).isZero();
     }
 }

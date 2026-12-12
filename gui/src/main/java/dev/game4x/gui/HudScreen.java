@@ -4,12 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Верхняя панель и нижние плашки поверх карты: строка из шести кнопок справа вверху (режим, держава, исследование, конец хода),
- * выпадающий список под кнопкой, плашка со сведениями о клетке под курсором и плашка со сведениями об открытом городе или
- * выбранном юните. Раскладка, наведение, нажатие и выбор в списке — здесь; что кнопка делает, знает оболочка
+ * Верхняя панель поверх карты: строка из шести кнопок справа вверху (режим, держава, исследование, конец хода),
+ * выпадающий список под кнопкой. Раскладка, наведение, нажатие и выбор в списке — здесь; что кнопка делает, знает оболочка
  * ({@link UiAction.ButtonPressed}, {@link UiAction.ListItemChosen}); рисует {@link Render}.
  *
- * <p>Модель кадра ({@link Model}) оболочка отдаёт каждый кадр: подписи, цвет державы, ход, строки плашек.
+ * <p>Модель кадра ({@link Model}) оболочка отдаёт каждый кадр: подписи, цвет державы, ход.
  */
 public final class HudScreen {
 
@@ -37,19 +36,13 @@ public final class HudScreen {
      * @param playerTint   цвет активного игрока (красный, зелёный, синий): им закрашена его кнопка
      * @param turnReady    все юниты сходили: кнопка конца хода мигает
      * @param blink        фаза мигания 0..1
-     * @param tileInfo     строка о клетке под курсором или {@code null}
-     * @param details      строки об открытом городе или выбранном юните; пусто — плашки нет
      */
-    public record Model(List<String> labels, int activeButton, float[] playerTint, boolean turnReady, float blink,
-                        String tileInfo, List<String> details) {
+    public record Model(List<String> labels, int activeButton, float[] playerTint, boolean turnReady, float blink) {
     }
 
     private final Button[] buttons = new Button[BUTTONS];
-    private final InfoPanel tilePanel = new InfoPanel(InfoPanel.Style.TILE);
-    private final InfoPanel detailsPanel = new InfoPanel(InfoPanel.Style.DETAILS);
     private final DropdownList dropdown = new DropdownList();
-    private Model model = new Model(List.of("", "", "", "", "", ""), NO_BUTTON, new float[] {0.5f, 0.5f, 0.5f}, false, 0,
-            null, List.of());
+    private Model model = new Model(List.of("", "", "", "", "", ""), NO_BUTTON, new float[] {0.5f, 0.5f, 0.5f}, false, 0);
     private int hoveredButton = NO_BUTTON;
     private int pressedButton = NO_BUTTON;
     private int listButton = NO_BUTTON;
@@ -200,26 +193,6 @@ public final class HudScreen {
         }
         for (Button button : buttons) {
             button.paintTree(render);
-        }
-        if (model.tileInfo() != null) {
-            int width = (int) render.textWidth(TextRole.BODY, model.tileInfo()) + 2 * InfoPanel.PAD;
-            int height = InfoPanel.LINE + InfoPanel.PAD;
-            tilePanel.setLines(List.of(model.tileInfo()));
-            tilePanel.setBounds(new Rect(MARGIN, screenHeight - MARGIN - height, width, height));
-            tilePanel.paintTree(render);
-        }
-        if (!model.details().isEmpty()) {
-            int textWidth = 0;
-            for (String line : model.details()) {
-                textWidth = Math.max(textWidth, (int) render.textWidth(TextRole.BODY, line));
-            }
-            int height = model.details().size() * InfoPanel.LINE + 2 * InfoPanel.PAD - 4;
-            // Сведения — над строкой о клетке, чтобы длинные строки её не перекрывали.
-            int bottomUp = MARGIN + InfoPanel.LINE + InfoPanel.PAD + GAP;
-            detailsPanel.setLines(model.details());
-            detailsPanel.setBounds(new Rect((screenWidth - textWidth) / 2 - InfoPanel.PAD,
-                    screenHeight - bottomUp - height, textWidth + 2 * InfoPanel.PAD, height));
-            detailsPanel.paintTree(render);
         }
         if (listButton != NO_BUTTON) {
             int rows = listRows(screenHeight);

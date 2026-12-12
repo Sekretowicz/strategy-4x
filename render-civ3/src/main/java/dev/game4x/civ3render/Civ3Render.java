@@ -15,10 +15,12 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.DropdownList;
-import dev.game4x.gui.InfoPanel;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
+import dev.game4x.gui.Minimap;
+import dev.game4x.gui.MinimapFrame;
 import dev.game4x.gui.Notification;
+import dev.game4x.gui.Panel;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -26,6 +28,8 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.rendercommon.MinimapImage;
+import dev.game4x.rendercommon.PlainConsolePainter;
 import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
@@ -55,6 +59,9 @@ public final class Civ3Render implements Render, Disposable {
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private final PlainPainter plain;
+    private final Civ3ConsolePainter console;
+    private final PlainConsolePainter plainConsole;
+    private MinimapImage minimapImage;
     private final SoundPlayer sounds;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
@@ -78,6 +85,8 @@ public final class Civ3Render implements Render, Disposable {
         this.font = font;
         this.smallFont = smallFont;
         this.plain = new PlainPainter(batch, shapes, font, smallFont);
+        this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
+        this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
         this.sounds = sounds;
     }
 
@@ -92,6 +101,11 @@ public final class Civ3Render implements Render, Disposable {
         this.overlays = overlays;
         this.improvements = improvements;
         this.resources = resources;
+    }
+
+    /** Подключает картинку мини-карты, которую собирает оболочка при каждом снимке мира. */
+    public void bindMinimap(MinimapImage minimapImage) {
+        this.minimapImage = minimapImage;
     }
 
     @Override
@@ -168,6 +182,20 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Label label) {
+        switch (label.role()) {
+            case CONSOLE -> {
+                if (console.hasPanels()) {
+                    console.infoLine(label, width, height);
+                } else {
+                    plainConsole.infoLine(label, width, height);
+                }
+            }
+            case TOOLTIP -> plain.tooltip(label, width, height);
+            default -> paintPanelText(label);
+        }
+    }
+
+    private void paintPanelText(Label label) {
         projectScreen();
         batch.begin();
         BitmapFont used = fontFor(label.role());
@@ -184,6 +212,12 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() != ButtonKind.CLOSE) {
+            if (!console.button(button, width, height)) {
+                plainConsole.button(button, width, height);
+            }
             return;
         }
         Rect bounds = button.bounds();
@@ -205,8 +239,25 @@ public final class Civ3Render implements Render, Disposable {
     }
 
     @Override
-    public void paint(InfoPanel panel) {
-        plain.infoPanel(panel, width, height);
+    public void paint(Panel panel) {
+        if (!console.panel(panel, width, height)) {
+            plainConsole.panel(panel, width, height);
+        }
+    }
+
+    @Override
+    public void paint(Minimap minimap) {
+        com.badlogic.gdx.graphics.Texture image = minimapImage == null ? null : minimapImage.texture();
+        if (console.hasPanels()) {
+            console.minimap(minimap.bounds(), image, width, height);
+        } else {
+            plainConsole.minimap(minimap.bounds(), image, width, height);
+        }
+    }
+
+    @Override
+    public void paint(MinimapFrame frame) {
+        console.minimapFrame(frame, width, height);
     }
 
     @Override
@@ -253,6 +304,7 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void dispose() {
+        console.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }
