@@ -1,4 +1,4 @@
-package dev.game4x.renderproc;
+package dev.game4x.rendercommon;
 
 /** Имя типа юнита для показа игроку: названий в ядре пока нет, поэтому из id («war_elephant» → «War elephant»). */
 public final class UnitNames {

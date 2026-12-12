@@ -30,7 +30,7 @@ import dev.game4x.core.rules.ResearchRules;
 import dev.game4x.core.rules.TradeRules;
 import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.VictoryRules;
-import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import dev.game4x.core.world.WorldSave;

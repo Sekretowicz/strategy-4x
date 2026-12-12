@@ -1,6 +1,5 @@
 package dev.game4x.core.world;
 
-import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
@@ -15,7 +14,7 @@ import dev.game4x.core.data.VisionParams;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
-import dev.game4x.core.mapgen.Regions;
+import dev.game4x.core.grid.Regions;
 import dev.game4x.core.util.Bits;
 
 import java.util.Arrays;

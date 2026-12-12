@@ -4,7 +4,7 @@ import dev.game4x.core.rules.UnitRules;
 import dev.game4x.core.rules.CityRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
-import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -203,7 +203,7 @@ class DealRulesTest {
     void endedDealsAreReportedWithWhoBrokeThem() {
         World world = fixture.acquainted();
         java.util.List<String> ended = new java.util.ArrayList<>();
-        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+        world.setEvents(new dev.game4x.core.world.WorldEvents() {
             @Override
             public void dealEnded(int first, int second, int by, boolean broken) {
                 ended.add(first + "-" + second + " by " + by + (broken ? " broken" : ""));

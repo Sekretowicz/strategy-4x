@@ -273,22 +273,6 @@ public final class DiamondGrid implements GridTopology, CornerTopology {
     }
 
     @Override
-    public int indexOf(TilePos pos) {
-        if (!contains(pos)) {
-            throw new IllegalArgumentException("Position is outside the map: " + pos);
-        }
-        TilePos p = normalize(pos);
-        return p.y() * (width / 2) + p.x() / 2;
-    }
-
-    @Override
-    public TilePos posAt(int index) {
-        int y = index / (width / 2);
-        int x = index % (width / 2) * 2 + (y & 1);
-        return new TilePos(x, y);
-    }
-
-    @Override
     public List<TilePos> neighbors(TilePos pos) {
         List<TilePos> result = new ArrayList<>(8);
         for (int[] d : DIRECTIONS) {

@@ -1,5 +1,6 @@
 package dev.game4x.core.mapgen;
 
+import dev.game4x.core.grid.Regions;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.util.DoubleKeyHeap;

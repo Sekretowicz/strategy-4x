@@ -1,5 +1,6 @@
 package dev.game4x.civ3render;
 
+import dev.game4x.rendercommon.UnitNames;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -433,7 +434,7 @@ public final class DiplomacyScreen implements Disposable {
             case GOLD_PER_TURN -> listed("GOLD", 2, 0, "Per Turn");
             case TECH -> world.techs().get(arg).name();
             case CITY -> world.cityName(arg);
-            case WORKER -> Civ3UnitRenderer.displayName(world.unitDef(arg).id());
+            case WORKER -> UnitNames.display(world.unitDef(arg).id());
         };
     }
 

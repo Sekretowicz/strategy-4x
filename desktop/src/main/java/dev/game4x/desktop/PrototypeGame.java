@@ -1,5 +1,6 @@
 package dev.game4x.desktop;
 
+import dev.game4x.rendercommon.UnitNames;
 import dev.game4x.civ3render.Civ3Hud;
 import dev.game4x.civ3render.Popup;
 import dev.game4x.civ3render.CitizenHeads;
@@ -1128,7 +1129,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int construction = world.cityConstruction(city);
         int build = world.cityBuild(city);
         String what = construction != World.NONE ? world.buildings().get(construction).name()
-                : build != World.NONE ? Civ3UnitRenderer.displayName(world.unitTypes().get(build).id()) : "nothing";
+                : build != World.NONE ? UnitNames.display(world.unitTypes().get(build).id()) : "nothing";
         CityRules.Hurry verdict = CityRules.canHurry(world, city);
         String refusal = switch (verdict) {
             case OK -> null;
@@ -1481,11 +1482,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     /** Слушатель событий мира: свой ({@code null} — никакого) и запись партии, если она идёт. */
-    private dev.game4x.core.view.WorldEvents events(dev.game4x.core.view.WorldEvents own) {
+    private dev.game4x.core.world.WorldEvents events(dev.game4x.core.world.WorldEvents own) {
         if (record == null) {
             return own;
         }
-        return own == null ? record.events() : dev.game4x.core.view.WorldEvents.both(own, record.events());
+        return own == null ? record.events() : dev.game4x.core.world.WorldEvents.both(own, record.events());
     }
 
     /** Трасса военного ИИ: удары по игроку на экране и запись партии, если она идёт. */
@@ -3972,7 +3973,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         return "Contact " + map.playerName(map.unitOwner(unit)) + ","
                 + (combat && !level.isEmpty() ? " " + level : "")
                 + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
-                + " " + Civ3UnitRenderer.displayName(def.id())
+                + " " + UnitNames.display(def.id())
                 + " (" + def.attack() + "." + def.defense() + "." + def.moves() + ")";
     }
 
@@ -3990,7 +3991,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         return (order == UnitOrder.FORTIFY || order == UnitOrder.SENTRY ? "Wake" : "Activate")
                 + (combat && !level.isEmpty() ? " " + level : "")
                 + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
-                + " " + Civ3UnitRenderer.displayName(def.id()) + foreignNation(unit)
+                + " " + UnitNames.display(def.id()) + foreignNation(unit)
                 + " (" + def.attack() + "." + def.defense() + "." + moves(used) + "/" + def.moves() + ")";
     }
 
@@ -4470,7 +4471,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Civ3Hud.COMMAND_INTERCEPT -> {
                 if (AirRules.patrol(world, unit)) {
                     refresh();
-                    panel.showNote(Civ3UnitRenderer.displayName(type) + " flies air superiority within "
+                    panel.showNote(UnitNames.display(type) + " flies air superiority within "
                             + AirRules.interceptRange(world.unitDef(unit)) + " tiles");
                     selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
                 }
@@ -4482,13 +4483,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                 UnitRules.fortify(world, unit);
                 fortifyScene(unit);
                 refresh();
-                panel.showNote(Civ3UnitRenderer.displayName(type) + " fortified");
+                panel.showNote(UnitNames.display(type) + " fortified");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Civ3Hud.COMMAND_SENTRY -> {
                 UnitRules.sentry(world, unit);
                 refresh();
-                panel.showNote(Civ3UnitRenderer.displayName(type) + " stands sentry");
+                panel.showNote(UnitNames.display(type) + " stands sentry");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Civ3Hud.COMMAND_PILLAGE -> {
@@ -4502,7 +4503,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return;
                 }
                 refresh();
-                panel.showNote(Civ3UnitRenderer.displayName(type) + " pillaged the tile");
+                panel.showNote(UnitNames.display(type) + " pillaged the tile");
                 selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Civ3Hud.COMMAND_UPGRADE -> {
@@ -4524,8 +4525,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return;
                 }
                 refresh();
-                panel.showNote(Civ3UnitRenderer.displayName(type) + " upgraded to "
-                        + Civ3UnitRenderer.displayName(world.unitDef(unit).id()) + " for " + cost + " gold");
+                panel.showNote(UnitNames.display(type) + " upgraded to "
+                        + UnitNames.display(world.unitDef(unit).id()) + " for " + cost + " gold");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Civ3Hud.COMMAND_JOIN_CITY -> {
@@ -4540,7 +4541,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return;
                 }
                 refresh();
-                panel.showNote(Civ3UnitRenderer.displayName(type) + " joined " + world.cityName(city));
+                panel.showNote(UnitNames.display(type) + " joined " + world.cityName(city));
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Civ3Hud.COMMAND_SKIP -> {
@@ -4721,7 +4722,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // У гражданского юнита нет ни здоровья, ни уровня опыта, который бы что-то значил.
             boolean combat = map.unitMaxHitPoints(selectedUnit) > 0;
             String level = combat ? map.unitLevelName(selectedUnit) : "";
-            lines.add((level.isEmpty() ? "" : level + " ") + Civ3UnitRenderer.displayName(def.id())
+            lines.add((level.isEmpty() ? "" : level + " ") + UnitNames.display(def.id())
                     + foreignNation(selectedUnit) + "  "
                     + def.attack() + "." + def.defense() + "." + def.moves());
             lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + (combat ? "   HP "
@@ -4805,7 +4806,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             current = type == unitTypeToPlace ? items.size() : current;
             types[items.size()] = type;
-            items.add(Civ3UnitRenderer.displayName(id));
+            items.add(UnitNames.display(id));
         }
         unitMenuTypes = types;
         if (!items.isEmpty()) {
@@ -5098,7 +5099,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already moved";
-                case TOO_FAR -> "Out of range: " + Civ3UnitRenderer.displayName(type) + " reaches "
+                case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
                         + world.unitDef(unit).bombardRange() + (world.unitDef(unit).bombardRange() == 1 ? " tile" : " tiles");
                 case NO_TARGET -> "Nothing to bombard there";
                 case ALLY -> "We cannot bombard our allies";
@@ -5119,7 +5120,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Итог — когда залп доигран.
         whenShown(() -> {
             tileNotes.show(tile, note);
-            panel.showNote(Civ3UnitRenderer.displayName(type) + ": " + note);
+            panel.showNote(UnitNames.display(type) + ": " + note);
         });
         if (result.spent || !world.unitExists(selectedUnit)) {
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
@@ -5168,7 +5169,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (verdict != dev.game4x.core.rules.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already flown this turn";
-                case TOO_FAR -> "Out of range: " + Civ3UnitRenderer.displayName(type) + " reaches "
+                case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
                         + world.unitDef(unit).range() + " tiles";
                 case NO_TARGET -> "Nothing to bomb there";
                 case ALLY -> "We cannot bomb our allies";
@@ -5195,7 +5196,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Итог над клеткой — когда сцена вылета доиграна.
         pendingNoteTile = tile;
         pendingNote = note;
-        whenShown(() -> panel.showNote(Civ3UnitRenderer.displayName(type) + ": " + note));
+        whenShown(() -> panel.showNote(UnitNames.display(type) + ": " + note));
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, world.unitExists(unit) ? unit : World.NONE);
     }
 
@@ -5314,7 +5315,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Перемещения юнитов за конец хода (ход ИИ и варваров, приказы «идти» своих юнитов): ядро сообщает о
      * каждом шаге, сцены из них складывает {@link UnitAnimator#step}.
      */
-    private final dev.game4x.core.view.WorldEvents unitMoves = new dev.game4x.core.view.WorldEvents() {
+    private final dev.game4x.core.world.WorldEvents unitMoves = new dev.game4x.core.world.WorldEvents() {
         // Щиты за вырубку леса — над клеткой, как в оригинале, когда сцены хода доиграны.
         @Override
         public void coverCleared(int tile, int player, int city, int shields) {
@@ -5339,7 +5340,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (world.unitOwner(unit) == activePlayer) {
                 int tile = world.unitTile(unit);
                 String note = String.format(NOTE_UNIT_DISEASE,
-                        Civ3UnitRenderer.displayName(world.unitDef(unit).id()));
+                        UnitNames.display(world.unitDef(unit).id()));
                 whenShown(() -> tileNotes.show(tile, note));
             }
         }
@@ -5524,7 +5525,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 return;
             }
             refresh();
-            panel.showNote(Civ3UnitRenderer.displayName(world.unitDef(unit).id()) + " re-based");
+            panel.showNote(UnitNames.display(world.unitDef(unit).id()) + " re-based");
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             return;
         }
@@ -5553,7 +5554,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (onTheWay) {
             int turns = UnitRules.turnsToReach(world, unit, UnitRules.path(world, unit, tile, pathfinder, pathScratch));
-            panel.showNote(Civ3UnitRenderer.displayName(type) + " is on the way: " + Math.max(1, turns - 1)
+            panel.showNote(UnitNames.display(type) + " is on the way: " + Math.max(1, turns - 1)
                     + (turns - 1 > 1 ? " more turns" : " more turn"));
         }
         refresh();
@@ -5610,9 +5611,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             return;
         }
-        String attacker = Civ3UnitRenderer.displayName(world.unitDef(unit).id());
+        String attacker = UnitNames.display(world.unitDef(unit).id());
         int defender = CombatRules.defender(world, unit, tile);
-        String defended = Civ3UnitRenderer.displayName(world.unitDef(defender).id());
+        String defended = UnitNames.display(world.unitDef(defender).id());
         int chance = (int) Math.round(100 * CombatRules.winChance(world, unit, tile));
         String attackerType = world.unitDef(unit).id();
         String defenderType = world.unitDef(defender).id();

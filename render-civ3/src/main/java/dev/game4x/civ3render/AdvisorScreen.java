@@ -1,5 +1,6 @@
 package dev.game4x.civ3render;
 
+import dev.game4x.rendercommon.UnitNames;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -1231,7 +1232,7 @@ public final class AdvisorScreen implements Disposable {
             } else {
                 String id = map.unitTypes().get(build).id();
                 units.drawIcon(batch, font, id, sx(858), sy(y + 22), 32 * scale, colors[player % colors.length]);
-                text(smallFont, batch, Civ3UnitRenderer.displayName(id), 895, y - 8, 80, Align.left, BLUE_INK);
+                text(smallFont, batch, UnitNames.display(id), 895, y - 8, 80, Align.left, BLUE_INK);
                  text(smallFont, batch, turns < 0 ? "(never)" : "(" + turns + (turns == 1 ? " turn)" : " turns)"), 895, y + 6, 80,
                         Align.left, BLUE_INK);
             }
@@ -1653,7 +1654,7 @@ public final class AdvisorScreen implements Disposable {
             if (byUnit) {
                 String id = map.unitTypes().get(line).id();
                 text(smallFont, batch, "(" + counts[line] + ")", shift + 78, y - 7, 32, Align.right, Color.BLACK);
-                 label(batch, Civ3UnitRenderer.displayName(id), shift + ARMY_NAME_X, y - 7, ARMY_ICON_X - ARMY_NAME_X - 4,
+                 label(batch, UnitNames.display(id), shift + ARMY_NAME_X, y - 7, ARMY_ICON_X - ARMY_NAME_X - 4,
                         Align.left, Color.BLACK);
                 // Что не поместилось в ряд, достаётся полосой прокрутки под ним.
                 for (int slot = 0; slot < Math.min(ARMY_SLOTS, counts[line]); slot++) {

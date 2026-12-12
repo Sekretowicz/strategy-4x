@@ -1,5 +1,6 @@
 package dev.game4x.civ3render;
 
+import dev.game4x.rendercommon.UnitNames;
 import dev.game4x.rendercommon.IsoProjection;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -149,7 +150,7 @@ public final class CityLabels implements Disposable {
         }
         int turns = map.cityBuildTurns(city);
         String name = construction != MapSnapshot.NONE ? map.buildings().get(construction).name()
-                : Civ3UnitRenderer.displayName(map.unitTypes().get(build).id());
+                : UnitNames.display(map.unitTypes().get(build).id());
         return name + " : " + (turns < 0 ? "-" : turns);
     }
 

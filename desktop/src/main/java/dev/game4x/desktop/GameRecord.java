@@ -1,7 +1,7 @@
 package dev.game4x.desktop;
 
 import dev.game4x.core.ai.MilitaryTrace;
-import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.playtest.BiqRules;
 import dev.game4x.playtest.PlaytestRun;

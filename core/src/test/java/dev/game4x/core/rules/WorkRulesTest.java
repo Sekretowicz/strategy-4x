@@ -327,7 +327,7 @@ class WorkRulesTest {
         int foreign = world.addCity(at(21, 21), 1, 1, "Foreign", true);
         int worker = world.addUnit(WORKER, 0, tile);
         int[] seen = new int[4];
-        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+        world.setEvents(new dev.game4x.core.world.WorldEvents() {
             @Override
             public void coverCleared(int at, int player, int city, int shields) {
                 seen[0] = at;

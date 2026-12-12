@@ -80,8 +80,8 @@ class ArchitectureTest {
     private static final Set<String> DESKTOP_USING_BIQ = Set.of("GeneratedMap.java", "PrototypeGame.java", "ScenarioTrace.java");
     private static final Set<String> PLAYTEST_USING_BIQ = Set.of("BiqRules.java", "Launcher.java", "GameLauncher.java");
 
-    /** Пары пакетов {@code core}, зависящие друг от друга в обе стороны; Фаза 1 — пустое множество. */
-    private static final Set<String> PACKAGE_CYCLES = Set.of("diplomacy<->rules", "mapgen<->world", "view<->world");
+    /** Пары пакетов {@code core}, зависящие друг от друга в обе стороны; цель — пустое множество. */
+    private static final Set<String> PACKAGE_CYCLES = Set.of("diplomacy<->rules");
 
     /**
      * Вызовов изменяющих методов {@code world.set..., add..., remove..., learn...} вне {@code core.rules}, {@code core.diplomacy} и {@code core.world}:

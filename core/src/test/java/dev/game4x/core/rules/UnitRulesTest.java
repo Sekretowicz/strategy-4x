@@ -91,7 +91,7 @@ class UnitRulesTest {
         World world = world();
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
         List<int[]> steps = new java.util.ArrayList<>();
-        world.setEvents(new dev.game4x.core.view.WorldEvents() {
+        world.setEvents(new dev.game4x.core.world.WorldEvents() {
             @Override
             public void unitMoved(int unit, int from, int to) {
                 steps.add(new int[] {unit, from, to});

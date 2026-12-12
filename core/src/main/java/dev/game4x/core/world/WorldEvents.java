@@ -1,4 +1,4 @@
-package dev.game4x.core.view;
+package dev.game4x.core.world;
 
 /**
  * События мира наружу: то, что клиент показывает сценой, не сравнивая снимки. Слушатель один

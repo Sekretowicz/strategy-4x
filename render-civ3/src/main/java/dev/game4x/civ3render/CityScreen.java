@@ -1,5 +1,6 @@
 package dev.game4x.civ3render;
 
+import dev.game4x.rendercommon.UnitNames;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -983,7 +984,7 @@ public final class CityScreen implements Disposable {
                 units.drawIcon(batch, font, id, sx(BUTTON_X + 8 + (BUTTON_W - 8 - 32) / 2f), sy(532 + 32), 32 * scale,
                         ownerColor);
             }
-            small(batch, Civ3UnitRenderer.displayName(id), BUTTON_X + 8, 574, BUTTON_W - 8, Align.center, INK);
+            small(batch, UnitNames.display(id), BUTTON_X + 8, 574, BUTTON_W - 8, Align.center, INK);
             boolean waits = left == 1 && map.unitTypes().get(build).populationCost() >= population;
              small(batch, left < 0 ? "No shields" : waits ? "Needs citizens" : "Complete in " + turns(left),
                     900, 611, 124, Align.center, INK);
@@ -1159,7 +1160,7 @@ public final class CityScreen implements Disposable {
                 buildingIcon(batch, map, other, construction, buildX, iconTop, LIST_ICON);
             } else {
                 String id = map.unitTypes().get(build).id();
-                name = Civ3UnitRenderer.displayName(id);
+                name = UnitNames.display(id);
                 units.drawIcon(batch, font, id, sx(buildX), sy(iconTop + LIST_ICON), LIST_ICON * scale, ownerColor);
             }
             small(batch, clip(name, labelW), labelX, iconTop + 3, labelW, Align.left, BUILD_INK);
@@ -1244,7 +1245,7 @@ public final class CityScreen implements Disposable {
             var def = map.unitTypes().get(type);
             int left = map.cityBuildTurns(city, type);
             units.drawIcon(batch, font, def.id(), sx(cx + 8), sy(top + 4 + 32), 32 * scale, ownerColor);
-             small(batch, Civ3UnitRenderer.displayName(def.id()) + "  " + def.attack() + "." + def.defense() + "."
+             small(batch, UnitNames.display(def.id()) + "  " + def.attack() + "." + def.defense() + "."
                     + def.moves(), cx + 44, top + 14, 100, Align.left, INK);
             small(batch, left < 0 ? "-" : turns(left), cx + 130, top + 14, CHOOSER_W - 140, Align.right, INK);
             row++;

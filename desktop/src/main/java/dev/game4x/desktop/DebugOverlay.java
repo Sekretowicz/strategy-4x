@@ -1,5 +1,6 @@
 package dev.game4x.desktop;
 
+import dev.game4x.rendercommon.UnitNames;
 import dev.game4x.civ3render.Civ3UnitRenderer;
 import dev.game4x.rendercommon.IsoProjection;
 
@@ -123,7 +124,7 @@ final class DebugOverlay {
                     rowTerms[at] = spare;
                     System.arraycopy(terms, 0, spare, 0, spare.length);
                     rowName[at] = isBuilding ? world.buildings().get(index).name()
-                            : Civ3UnitRenderer.displayName(world.unitTypes().get(index).id());
+                            : UnitNames.display(world.unitTypes().get(index).id());
                     rowTurns[at] = turns;
                     rowScore[at] = score;
                     rowCurrent[at] = isBuilding ? building == index : building == World.NONE && unit == index;
@@ -131,7 +132,7 @@ final class DebugOverlay {
                 });
         chosen = choice.building() != World.NONE ? world.buildings().get(choice.building()).name()
                 : choice.unitType() != World.NONE
-                ? Civ3UnitRenderer.displayName(world.unitTypes().get(choice.unitType()).id()) : "nothing";
+                ? UnitNames.display(world.unitTypes().get(choice.unitType()).id()) : "nothing";
     }
 
     private void evaluations(World world, Object snapshot, int player) {

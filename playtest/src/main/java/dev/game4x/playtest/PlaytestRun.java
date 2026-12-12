@@ -21,7 +21,7 @@ import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.ai.WarDecision;
-import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import dev.game4x.core.world.WorldSave;

@@ -1,6 +1,5 @@
-package dev.game4x.core.mapgen;
+package dev.game4x.core.grid;
 
-import dev.game4x.core.grid.GridTopology;
 
 import java.util.Arrays;
 import java.util.function.IntPredicate;

@@ -6,7 +6,7 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.world.World;
 import dev.game4x.renderproc.DiplomacyPort;
-import dev.game4x.renderproc.UnitNames;
+import dev.game4x.rendercommon.UnitNames;
 
 import java.util.ArrayList;
 import java.util.List;

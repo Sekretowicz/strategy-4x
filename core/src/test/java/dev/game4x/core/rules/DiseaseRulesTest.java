@@ -9,7 +9,7 @@ import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
-import dev.game4x.core.view.WorldEvents;
+import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;

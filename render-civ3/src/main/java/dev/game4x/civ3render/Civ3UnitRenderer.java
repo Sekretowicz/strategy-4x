@@ -99,12 +99,6 @@ public final class Civ3UnitRenderer implements Disposable {
         this.icons = icons;
     }
 
-    /** Имя типа юнита для показа игроку: названий в ядре пока нет, поэтому из id («war_elephant» → «War elephant»). */
-    public static String displayName(String id) {
-        String spaced = id.replace('_', ' ');
-        return spaced.substring(0, 1).toUpperCase() + spaced.substring(1);
-    }
-
     /**
      * Юнит, который показывается на клетке: выбранный, если стоит на ней, иначе первый в стопке. Занятых в
      * сценах рисует {@link UnitAnimator} — за клетку отвечает первый из остальных; с клетки, где бьётся один

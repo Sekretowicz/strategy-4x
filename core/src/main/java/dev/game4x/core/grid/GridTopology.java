@@ -36,10 +36,18 @@ public interface GridTopology {
     int tileCount();
 
     /** Номер клетки в диапазоне {@code [0, tileCount)}; позиция должна принадлежать карте. */
-    int indexOf(TilePos pos);
+    default int indexOf(TilePos pos) {
+        if (!contains(pos)) {
+            throw new IllegalArgumentException("Position is outside the map: " + pos);
+        }
+        TilePos canonical = normalize(pos);
+        return indexOf(canonical.x(), canonical.y());
+    }
 
     /** Обратное к {@link #indexOf}: каноническая позиция клетки с данным номером. */
-    TilePos posAt(int index);
+    default TilePos posAt(int index) {
+        return new TilePos(x(index), y(index));
+    }
 
     // ---- То же самое на номерах клеток: без объектов, для расчётов по всей карте.
 

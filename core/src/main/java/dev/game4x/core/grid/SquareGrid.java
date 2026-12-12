@@ -139,20 +139,6 @@ public final class SquareGrid implements GridTopology {
     }
 
     @Override
-    public int indexOf(TilePos pos) {
-        if (!contains(pos)) {
-            throw new IllegalArgumentException("Position is outside the map: " + pos);
-        }
-        TilePos p = normalize(pos);
-        return p.y() * width + p.x();
-    }
-
-    @Override
-    public TilePos posAt(int index) {
-        return new TilePos(index % width, index / width);
-    }
-
-    @Override
     public List<TilePos> neighbors(TilePos pos) {
         List<TilePos> result = new ArrayList<>(8);
         for (int[] d : DIRECTIONS) {
