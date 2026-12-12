@@ -13,7 +13,7 @@
   слоёв, улучшения, лист тумана, ролики юнитов;
 - `desktop-city.md` — `CityScreen`, `CityView`, `CitizenHeads`, `BuildingIcons`: экран города, лица жителей;
 - `desktop-advisors.md` — `AdvisorScreen`, `ForeignAdvisor`, `LeaderArt`: шесть советников;
-- `desktop-diplomacy.md` — `gui.DiplomacyScreen` (+ `DiplomacyDialog` в `desktop`), `EspionageScreen`: переговоры, стол торга, реплики из `diplomacy.txt`,
+- `desktop-diplomacy.md` — `gui.DiplomacyScreen` (+ `DiplomacyDialog` в `desktop`), `gui.EspionageScreen` (+ `EspionageDialog`): переговоры, стол торга, реплики из `diplomacy.txt`,
   кнопки D и E на правой панели, экран шпионажа;
 - `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
 
@@ -23,7 +23,7 @@
 
 ## Собственная графика без Civ3
 
-Классы `Proc*` живут в модуле `render-proc` (`render-proc/CLAUDE.md`); здесь — только подключение: `PrototypeGame` (ввод, `handleProc*`, `procTileOffset`, цепочка окон шпионажа) и `IsoProjection implements Projection`.
+Классы `Proc*` живут в модуле `render-proc` (`render-proc/CLAUDE.md`); здесь — только подключение: `PrototypeGame` (ввод, `handleProc*`, `procTileOffset`) и `IsoProjection implements Projection`.
 
 Когда установки Civ3 нет (нет `local.properties`) или задано `-Ds4x.art=proc` / переменная окружения `S4X_ART=proc` (порядок выбора: `art=proc` → папка Civ3 из `-Ds4x.civ3` / `S4X_CIV3` → `civ3.path` из `local.properties`; неверная папка — сообщение и своя графика)
 (`./run.cmd art:proc spec:settle seed:31`; переменная доходит и до игры из окна запуска), `PrototypeGame.proc` не `null`
@@ -46,8 +46,7 @@
   закладками F1–F6 (города, казна, армия по типам, державы, культура, наука со щелчком по технологии). Оба — только
   таблицы из снимка, ввод и действия — `PrototypeGame.handleProcCityInput` / `handleProcAdvisorInput`;
 - переговоры — общий экран `gui.DiplomacyScreen` (раскладка Civ3), его рисует `ProcRender` кодом; игру (ответы, ИИ, сделки) ведёт `DiplomacyDialog`. Открывается щелчком по державе на закладке Foreign, F11 (выбор державы, `pickCivilization`) или меню клетки «Contact»; ИИ приходит со сделкой так же (`aiProposal`);
-  шпионаж без листов — цепочка окон `procEspionage` (F12): держава → миссия → город → риск → `EspionageRules.perform` →
-  `missionDone`; сведения о клетке (ПКМ по клетке без своих юнитов, «Tile Info» в меню клетки) — общее окно `gui.TileInfoScreen` (раскладка Civ3, рисует `Render`: `ProcRender` кодом, `Civ3Render` листами), закрывают крестик, Esc, Enter или щелчок мимо; на экране города справа от рядов — округа ромбами, щелчок ставит
+  шпионаж (F12, кнопка E) — тот же `gui.EspionageScreen`, `ProcRender` рисует его кодом; сведения о клетке (ПКМ по клетке без своих юнитов, «Tile Info» в меню клетки) — общее окно `gui.TileInfoScreen` (раскладка Civ3, рисует `Render`: `ProcRender` кодом, `Civ3Render` листами), закрывают крестик, Esc, Enter или щелчок мимо; на экране города справа от рядов — округа ромбами, щелчок ставит
   или снимает жителя (`clickInCity`); на закладке Trade щелчки меняют ставки науки и роскоши и начинают революцию;
 - размер интерфейса (только своя графика): Ctrl+= / Ctrl+- по ступеням 100–300 %, Ctrl+0 — сброс; выбор в `Preferences` `strategy4x-ui`, `-Ds4x.uiscale=2` (`./run.cmd uiscale:2`) — на запуск. Всё окно-UI получает «виртуальный» экран `uiW()×uiH()` (физический ÷ масштаб) и мышь `uiMX()/uiMY()`; карта и камера — в физических пикселах (выбор клетки — `Gdx.input` напрямую). Новый UI-код в `PrototypeGame` берёт размеры и мышь только из `ui*`. Масштаб ограничен шириной окна (полоса кнопок ≈1000 точек), а при открытом городе — ещё и его окном 1040×500 (`uiScale()`). Табличка города (`CityLabels.setUiScale`) растёт с интерфейсом; уведомления над клеткой (`gui.TileNotes`) рисуются в точках интерфейса, их размер от масштаба карты не зависит; числа ходов пути пока нет. Шрифты `GeneratorPanel(3)` и `CityLabels` запекаются втрое крупнее с mip-уровнями — чёткость до 300 %;
 - всё, что красится под игрока (кольцо маркера, флаг, ободок города), в атласе белое — цвет даёт множитель батча.

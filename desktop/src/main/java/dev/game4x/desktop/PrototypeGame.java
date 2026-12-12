@@ -22,7 +22,6 @@ import dev.game4x.civ3render.Civ3CityRenderer;
 import dev.game4x.civ3render.LeaderArt;
 import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.civ3render.Civ3UnitRenderer;
-import dev.game4x.civ3render.EspionageScreen;
 import dev.game4x.civ3render.CityScreen;
 import dev.game4x.civ3render.Civ3Render;
 import dev.game4x.civ3render.UnitAnimator;
@@ -242,7 +241,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Переговоры: игру ведёт контроллер, раскладку и ввод — общий слой {@code gui}, рисует выбранный рендер. */
     private DiplomacyDialog diplomacy;
     /** Экран шпионажа (кнопка E на правой панели) и открыто ли окно выбора державы для переговоров (кнопка D). */
-    private EspionageScreen espionage;
+    private EspionageDialog espionage;
     private boolean pickingCiv;
     /**
      * В начале хода ИИ может прийти со сделкой: стол торга открывается, когда закрыты все окна и экраны начала
@@ -441,7 +440,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         });
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
-        espionage = new EspionageScreen(civ3, leaderArt, panel.font(), () -> combatRandom, this::missionDone);
+        espionage = new EspionageDialog(() -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
         units.setProc(proc);
         pathOverlay = new PathOverlay(civ3, iso);
@@ -463,10 +462,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             civ3Render = new Civ3Render(civ3, batch, shapes, panel.font(), panel.smallFont(), sounds);
             civ3Render.bindMinimap(minimapImage);
             civ3Render.bindLeaders(leaderArt);
+            civ3Render.setCivColor(player -> PLAYER_COLORS[player % PLAYER_COLORS.length]);
             render = civ3Render;
         } else {
             procRender = new ProcRender(batch, shapes, panel.font(), panel.smallFont(), proc);
             procRender.bindMinimap(minimapImage);
+            procRender.setCivColor(player -> PLAYER_COLORS[player % PLAYER_COLORS.length]);
             render = procRender;
         }
 
@@ -979,7 +980,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return true;
                 }
                 if (espionage.isOpen()) {
-                    espionage.scroll((int) Math.signum(amountY), uiMX());
+                    espionage.scroll((int) Math.signum(amountY), uiMX(), uiW(), uiH());
                     return true;
                 }
                 if (advisors.kind() != AdvisorScreen.NONE) {
@@ -2036,7 +2037,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (EspionageRules.diplomaticAdvance(world, activePlayer)) {
             shown |= Commands.CONSOLE_DIPLOMACY;
         }
-        if (espionage.available() && EspionageRules.canConduct(world, activePlayer)) {
+        if (EspionageRules.canConduct(world, activePlayer)) {
             shown |= Commands.CONSOLE_ESPIONAGE;
         }
         return shown;
@@ -2082,145 +2083,26 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Кнопка E: экран шпионажа активного игрока; {@code target} — какую державу выбрать сразу. */
     private void openEspionage(int target) {
-        if (!espionage.available() && proc != null && world.playerCount() > 0) {
-            procEspionage(target);
-            return;
-        }
-        if (!espionage.available() || world.playerCount() == 0) {
+        if (world.playerCount() == 0) {
             return;
         }
         sounds.ui(SoundPlayer.CLICK);
         advisors.close();
         openCity = World.NONE;
         hud.closeList();
-        espionage.open(world, activePlayer, target);
-    }
-
-    /**
-     * Шпионаж без листов Civ3: цепочка окон «держава → миссия → город → режим риска», затем та же
-     * {@code EspionageRules.perform}, что у {@code EspionageScreen}, и тот же {@code missionDone}.
-     */
-    private void procEspionage(int chosenTarget) {
-        if (!EspionageRules.canConduct(world, activePlayer)) {
-            popups.show(Popup.text("We have no diplomats or spies able to work abroad. Learn the technology for "
-                    + "embassies or build an intelligence center.").title("Espionage"));
-            return;
-        }
-        int[] known = knownCivilizations();
-        if (known.length == 0) {
-            popups.show(Popup.text("We don't know of any other civilizations.").title("Espionage"));
-            return;
-        }
-        if (chosenTarget != World.NONE) {
-            procMission(chosenTarget);
-            return;
-        }
-        String[] labels = new String[known.length];
-        for (int i = 0; i < known.length; i++) {
-            labels[i] = map.playerName(known[i]);
-        }
-        popups.show(Popup.titled("Espionage: choose the civilization").width(400).items(labels).cancellable(),
-                (closed, ok) -> {
-                    if (ok && closed.item() >= 0 && closed.item() < known.length) {
-                        procMission(known[closed.item()]);
-                    }
-                });
-    }
-
-    private void procMission(int target) {
-        boolean spy = !EspionageRules.diplomaticAdvance(world, activePlayer)
-                && EspionageRules.intelligenceCenter(world, activePlayer);
-        var missions = world.rules().diplomacy().missions();
-        java.util.List<Integer> open = new java.util.ArrayList<>();
-        java.util.List<String> labels = new java.util.ArrayList<>();
-        for (int i = 0; i < missions.size(); i++) {
-            EspionageRules.Mission verdict = EspionageRules.canPerform(world, activePlayer, target, i, spy,
-                    World.NONE);
-            if (verdict == EspionageRules.Mission.OK || verdict == EspionageRules.Mission.NO_GOLD) {
-                open.add(i);
-                int price = EspionageRules.cost(world, activePlayer, target, i, World.NONE,
-                        EspionageRules.IMMEDIATELY);
-                labels.add(missions.get(i).name() + (price < 0 ? "" : " (" + price + " gold)"));
-            }
-        }
-        if (open.isEmpty()) {
-            popups.show(Popup.text("No mission against " + map.playerName(target) + " is possible now.")
-                    .title("Espionage"));
-            return;
-        }
-        popups.show(Popup.titled("Mission against " + map.playerName(target)).width(460)
-                .items(labels.toArray(new String[0])).cancellable(), (closed, ok) -> {
-            if (!ok || closed.item() < 0 || closed.item() >= open.size()) {
-                return;
-            }
-            int mission = open.get(closed.item());
-            if (!EspionageRules.needsCity(missions.get(mission))) {
-                procRisk(target, mission, World.NONE, spy);
-                return;
-            }
-            java.util.List<Integer> cities = new java.util.ArrayList<>();
-            java.util.List<String> names = new java.util.ArrayList<>();
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == target) {
-                    cities.add(city);
-                    names.add(world.cityName(city));
-                }
-            }
-            if (cities.isEmpty()) {
-                return;
-            }
-            popups.show(Popup.titled("Which city?").width(400).items(names.toArray(new String[0])).cancellable(),
-                    (second, okCity) -> {
-                        if (okCity && second.item() >= 0 && second.item() < cities.size()) {
-                            procRisk(target, mission, cities.get(second.item()), spy);
-                        }
-                    });
-        });
-    }
-
-    private void procRisk(int target, int mission, int city, boolean spy) {
-        if (!EspionageRules.risky(world.rules().diplomacy().missions().get(mission))) {
-            procPerform(target, mission, city, spy, EspionageRules.IMMEDIATELY);
-            return;
-        }
-        String[] labels = new String[3];
-        String[] names = {"Immediately", "Carefully", "Safely"};
-        for (int level = 0; level < 3; level++) {
-            labels[level] = names[level] + " (" + EspionageRules.cost(world, activePlayer, target, mission, city,
-                    level) + " gold)";
-        }
-        popups.show(Popup.titled("How much risk?").width(400).items(labels).cancellable(), (closed, ok) -> {
-            if (ok && closed.item() >= 0 && closed.item() < 3) {
-                procPerform(target, mission, city, spy, closed.item());
-            }
-        });
-    }
-
-    private void procPerform(int target, int mission, int city, boolean spy, int risk) {
-        EspionageRules.Mission verdict = EspionageRules.canPerform(world, activePlayer, target, mission, spy, city,
-                risk);
-        if (verdict != EspionageRules.Mission.OK) {
-            popups.show(Popup.text(verdict == EspionageRules.Mission.NO_GOLD ? "We do not have enough gold."
-                    : verdict == EspionageRules.Mission.NOT_IMPLEMENTED ? "This mission is not in the game yet."
-                    : "This mission cannot be carried out now.").title("Espionage"));
-            return;
-        }
-        int result = EspionageRules.perform(world, activePlayer, target, mission, spy, city, risk, combatRandom);
-        missionDone(target, mission, city, result);
+        espionage.open(world, activePlayer, target, map);
     }
 
     /** Ввод на экране шпионажа: щелчки — по самому экрану, Esc закрывает. */
     private void handleEspionageInput() {
         hovered = null;
         path = new int[0];
-        espionage.layout(uiW(), uiH());
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             sounds.ui(SoundPlayer.CANCEL);
-            espionage.close();
         } else if (leftJustDown) {
             sounds.ui(SoundPlayer.CLICK);
-            espionage.click(uiMX(), uiMY(), uiH());
         }
+        espionage.update(frameInput(), uiW(), uiH(), map);
     }
 
     /**
@@ -3295,9 +3177,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             diplomacy.paint(render, uiW(), uiH(), uiMX(), uiMY(), map, PLAYER_COLORS);
         }
         if (espionage.isOpen()) {
-            espionage.draw(batch, uiW(), uiH(), map, PLAYER_COLORS,
-                    forcedMouse == null ? uiMX() : forcedMouse[0],
-                    forcedMouse == null ? uiMY() : forcedMouse[1]);
+            espionage.paint(render, uiW(), uiH(), forcedMouse == null ? uiMX() : forcedMouse[0],
+                    forcedMouse == null ? uiMY() : forcedMouse[1], map);
         }
         stats.draw(shapes, batch, uiW(), uiH());
 
@@ -6117,7 +5998,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.dispose();
         fog.dispose();
         advisors.dispose();
-        espionage.dispose();
         leaderArt.dispose();
         popups.dispose();
         citizenHeads.dispose();

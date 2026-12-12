@@ -41,6 +41,10 @@ public interface Render {
 
     void paint(Icon icon);
 
+    void paint(Row row);
+
+    void paint(Checkbox checkbox);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

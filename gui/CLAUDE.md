@@ -35,3 +35,4 @@ Civ3), рендер только рисует. План — `docs/PLAN_MODULARIT
   `Icon`, `Panel(DIALOG_BOX)`, подписи с ролями `DIALOG_*`. Рисуют `Civ3DiplomacyPainter` (листы; без них — запасной вид) и
   `PlainDialogPainter` (кодом, свой рендер). Тест — `DiplomacyScreenTest` (числа в точках фона 1024×768 выписаны вручную).
 - Дальше по плану переезжают остальные экраны (переговоры, шпионаж, советники, город, окна, панели); пока они старые.
+- `EspionageScreen` — экран шпионажа (раскладка Civ3 1024×768): `View` приходит от `desktop.EspionageDialog` каждый кадр, ввод — `UiAction.Espionage*`; виджеты `Row` (строка-полоса державы, города, казны) и `Checkbox`, кнопки `EXIT_OK`/`EXIT_CANCEL`, роли текста `SCREEN_*`.

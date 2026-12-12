@@ -72,7 +72,7 @@ class ArchitectureTest {
     // Списки по плану docs/PLAN_MODULARITY.md; цель каждого — пустое множество.
 
     /** Файлы {@code render-civ3}, которые ещё читают живой мир; уйдут с переходом на общий слой GUI (Фаза 2). */
-    private static final Set<String> CIV3_RENDER_TOUCHING_WORLD = Set.of("EspionageScreen.java");
+    private static final Set<String> CIV3_RENDER_TOUCHING_WORLD = Set.of();
 
     /** Файлы {@code desktop}, которые зависят от {@code playtest}; уйдут в Фазе 3. */
     private static final Set<String> DESKTOP_USING_PLAYTEST = Set.of("GameRecord.java");

@@ -66,4 +66,36 @@ public sealed interface UiAction {
     /** Esc в переговорах: со стола — назад к разговору, из разговора — прочь. */
     record DialogBack() implements UiAction {
     }
+
+    /** Щелчок по державе в списке экрана шпионажа ({@code index} — номер в списке). */
+    record EspionageCiv(int index) implements UiAction {
+    }
+
+    /** Выбран вид миссии: шпионская или дипломатическая (он открыт). */
+    record EspionageType(boolean spy) implements UiAction {
+    }
+
+    /** Щелчок по миссии ({@code index} — номер в правилах): выбрать, если открыта, иначе сказать, почему закрыта. */
+    record EspionageMission(int index) implements UiAction {
+    }
+
+    /** Щелчок по городу в списке ({@code index} — номер в списке). */
+    record EspionageCity(int index) implements UiAction {
+    }
+
+    /** Выбран режим риска ({@code level} — 0 «Immediately», 1 «Carefully», 2 «Safely»). */
+    record EspionageRisk(int level) implements UiAction {
+    }
+
+    /** «Execute» (миссия готова). */
+    record EspionageExecute() implements UiAction {
+    }
+
+    /** «Cancel» (миссия выбрана): снять выбор. */
+    record EspionageCancelMission() implements UiAction {
+    }
+
+    /** Согласие или крестик внизу справа: закрыть экран. */
+    record EspionageClose() implements UiAction {
+    }
 }

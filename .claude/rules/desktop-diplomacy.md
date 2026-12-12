@@ -54,7 +54,7 @@ paths:
   (`EspionageRules.diplomaticAdvance`) и открывает окно `#PICKWHOM` «Pick the civilization...» со знакомыми
   державами («Japan (at War)»), выбор — переговоры (`PrototypeGame.pickCivilization`); пока окно открыто, D голубая.
   E видна, когда `EspionageRules.canConduct`, и открывает `EspionageScreen`.
-- `EspionageScreen` — по снимку оригинала, листы Play the World `Art/Espionage/X_ESPIONAGEbkg.pcx` (фон),
+- `gui.EspionageScreen` (раскладка, ввод, прокрутка; игру — правила, причины отказа, кубики, проведение миссии — ведёт `EspionageDialog` в `desktop`, каждый кадр отдаёт экрану `View`; рисует Civ3 листами — `Civ3EspionagePainter`, своя графика и запас без листов — кодом, `PlainEspionagePainter`) — по снимку оригинала, листы Play the World `Art/Espionage/X_ESPIONAGEbkg.pcx` (фон),
   `X_ESPIONAGE PARTS.PCX` (строки держав 321×48: обычная, выбранная — голубая, под курсором — оранжевая; значки
   посольства и шпиона 24×23; полосы 256×24: обычная, выбранная, бледная; флажки 24×23: открытый, бледный),
   `X_ESPIONAGE PARTS2.PCX` (флажок под курсором — голубой, отмеченный — оранжевый). Места и цвета текста сняты по

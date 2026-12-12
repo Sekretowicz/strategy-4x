@@ -14,6 +14,9 @@ import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Advisor;
 import dev.game4x.gui.Button;
+import dev.game4x.gui.Checkbox;
+import dev.game4x.gui.Row;
+import dev.game4x.rendercommon.PlainEspionagePainter;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.DropdownList;
 import dev.game4x.gui.Icon;
@@ -69,6 +72,8 @@ public final class Civ3Render implements Render, Disposable {
     private final PlainConsolePainter plainConsole;
     private final Civ3DiplomacyPainter diplomacy;
     private final PlainDialogPainter plainDialog;
+    private final Civ3EspionagePainter espionage;
+    private final PlainEspionagePainter plainEspionage;
     private MinimapImage minimapImage;
     private final SoundPlayer sounds;
     private final PreviewViewport preview = new PreviewViewport();
@@ -96,6 +101,8 @@ public final class Civ3Render implements Render, Disposable {
         this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
         this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
         this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
+        this.espionage = new Civ3EspionagePainter(civ3, batch, font);
+        this.plainEspionage = new PlainEspionagePainter(batch, shapes, font);
         this.plainDialog = new PlainDialogPainter(batch, shapes, font);
         this.sounds = sounds;
     }
@@ -116,6 +123,7 @@ public final class Civ3Render implements Render, Disposable {
     /** Подключает портреты правителей для переговоров. */
     public void bindLeaders(LeaderArt leaders) {
         diplomacy.bindLeaders(leaders);
+        espionage.bindLeaders(leaders);
     }
 
     /** Подключает картинку мини-карты, которую собирает оболочка при каждом снимке мира. */
@@ -135,6 +143,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.ESPIONAGE) {
+            if (espionage.hasSheets()) {
+                espionage.window(window, width, height);
+            } else {
+                plainEspionage.window(window, width, height);
+            }
+            return;
+        }
         if (window.kind() != WindowKind.TILE_INFO) {
             if (diplomacy.hasSheets()) {
                 diplomacy.window(window, width, height);
@@ -214,6 +230,13 @@ public final class Civ3Render implements Render, Disposable {
                 }
             }
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case SCREEN_TITLE, SCREEN_HEADING, SCREEN_TEXT, SCREEN_NAME, SCREEN_ROW, SCREEN_STATUS -> {
+                if (espionage.hasSheets()) {
+                    espionage.label(label, width, height);
+                } else {
+                    plainEspionage.label(label, width, height);
+                }
+            }
             case DIALOG_SPEECH, DIALOG_CHOICE, DIALOG_LINK, DIALOG_HEADING, DIALOG_NOTE, DIALOG_ROW, DIALOG_ADVICE -> {
                 if (diplomacy.hasSheets()) {
                     diplomacy.label(label, width, height);
@@ -242,6 +265,14 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.EXIT_OK || button.kind() == ButtonKind.EXIT_CANCEL) {
+            if (espionage.hasSheets()) {
+                espionage.exit(button, width, height);
+            } else {
+                plainEspionage.exit(button, width, height);
+            }
             return;
         }
         if (button.kind() == ButtonKind.ARROW_UP || button.kind() == ButtonKind.ARROW_DOWN) {
@@ -324,6 +355,30 @@ public final class Civ3Render implements Render, Disposable {
     }
 
     @Override
+    public void paint(Row row) {
+        if (espionage.hasSheets()) {
+            espionage.row(row, width, height);
+        } else {
+            plainEspionage.row(row, width, height);
+        }
+    }
+
+    @Override
+    public void paint(Checkbox checkbox) {
+        if (espionage.hasSheets()) {
+            espionage.checkbox(checkbox, width, height);
+        } else {
+            plainEspionage.checkbox(checkbox, width, height);
+        }
+    }
+
+    /** Цвет значка державы в списке шпионажа, когда картинки значка нет. */
+    public void setCivColor(java.util.function.IntFunction<Color> civColor) {
+        espionage.setCivColor(civColor);
+        plainEspionage.setCivColor(civColor);
+    }
+
+    @Override
     public void paint(Icon icon) {
         if (diplomacy.hasSheets()) {
             diplomacy.icon(icon, width, height);
@@ -378,6 +433,7 @@ public final class Civ3Render implements Render, Disposable {
     public void dispose() {
         console.dispose();
         diplomacy.dispose();
+        espionage.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }
