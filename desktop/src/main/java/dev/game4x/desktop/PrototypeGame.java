@@ -33,8 +33,10 @@ import dev.game4x.rendercommon.IsoProjection;
 import dev.game4x.renderproc.ProcAdvisorButton;
 import dev.game4x.renderproc.ProcAdvisorScreen;
 import dev.game4x.renderproc.ProcRender;
+import dev.game4x.gui.ContextMenuScreen;
 import dev.game4x.gui.FrameInput;
 import dev.game4x.gui.Render;
+import dev.game4x.gui.TileNotes;
 import dev.game4x.gui.TileInfoScreen;
 import dev.game4x.gui.UiAction;
 import dev.game4x.renderproc.ProcCityScreen;
@@ -289,16 +291,15 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int pendingNoteTile;
     private StrikeOverlay strikeOverlay;
     /** Контекстное меню клетки (правый щелчок по своим юнитам или городу) и что значат его строки. */
-    private ContextMenu contextMenu;
+    private final ContextMenuScreen contextMenu = new ContextMenuScreen();
     private static final int MENU_ACTIVATE = 0;
     private static final int MENU_FORTIFY_ALL = 1;
     private static final int MENU_ZOOM_CITY = 2;
     private static final int MENU_PRODUCTION = 3;
     private static final int MENU_TILE_INFO = 4;
     private static final int MENU_CONTACT = 5;
-    private int contextHovered = ContextMenu.NONE;
     /** Строка меню «под курсором» для проверки по кадру ({@code s4x.menuhover}) или -1. */
-    private int forcedMenuHover = ContextMenu.NONE;
+    private int forcedMenuHover = ContextMenuScreen.NONE;
     /** Курсор над экраном советника для проверки по кадру ({@code s4x.mouse=x,y}, точки окна) или {@code null}. */
     private final int[] forcedMouse = System.getProperty("s4x.mouse") == null ? null
             : java.util.Arrays.stream(System.getProperty("s4x.mouse").split(",")).mapToInt(Integer::parseInt).toArray();
@@ -343,7 +344,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Выбранный юнит или {@link World#NONE}. */
     private int selectedUnit = World.NONE;
     /** Уведомления над клетками карты: юнит уже ходил, беспорядки, праздник. */
-    private TileNotes tileNotes;
+    private final TileNotes tileNotes = new TileNotes();
     /** Сведения о клетке по правому щелчку. */
     /** Рендер GUI выбранной графики (Civ3 или своей) и общий экран сведений о клетке из {@code gui}. */
     private Render render;
@@ -430,7 +431,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         cityLabels = new CityLabels(civ3, GeneratorPanel.FONT_FILES, GeneratorPanel.CYRILLIC,
                 panel.isRussian() ? "Столица Город" : "Capital City", proc == null ? 1 : UI_OVERSAMPLE);
         hud = new Hud(panel.font(), panel.isRussian());
-        tileNotes = new TileNotes(panel.smallFont());
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
@@ -463,7 +463,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         units.setProc(proc);
         pathOverlay = new PathOverlay(civ3, iso);
         strikeOverlay = new StrikeOverlay(civ3);
-        contextMenu = new ContextMenu(panel.font());
         units.setCursorSprite(pathOverlay.available());
         cityView = new CityView(civ3, iso);
         if (proc != null) {
@@ -479,10 +478,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         batch = new SpriteBatch();
         // Единый рендер GUI: выбор графики — здесь, дальше оболочка зовёт только интерфейс Render.
         if (proc == null) {
-            civ3Render = new Civ3Render(civ3, batch, shapes, panel.smallFont(), sounds);
+            civ3Render = new Civ3Render(civ3, batch, shapes, panel.font(), panel.smallFont(), sounds);
             render = civ3Render;
         } else {
-            procRender = new ProcRender(batch, shapes, panel.smallFont());
+            procRender = new ProcRender(batch, shapes, panel.font(), panel.smallFont());
             render = procRender;
         }
 
@@ -779,7 +778,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         Integer menuAt = tileProperty("s4x.menu");
         if (menuAt != null) {
             openContextMenu(menuAt, uiW() / 2, uiH() / 3);
-            forcedMenuHover = Integer.getInteger("s4x.menuhover", ContextMenu.NONE);
+            forcedMenuHover = Integer.getInteger("s4x.menuhover", ContextMenuScreen.NONE);
+        }
+        // s4x.tilenote=x,y:текст — уведомление над этой клеткой (проверка по кадру).
+        String noteAt = System.getProperty("s4x.tilenote");
+        if (noteAt != null && noteAt.contains(":")) {
+            String[] xy = noteAt.substring(0, noteAt.indexOf(':')).split(",");
+            int noteTile = grid.indexOf(Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim()));
+            if (noteTile != GridTopology.NO_TILE) {
+                tileNotes.show(noteTile, noteAt.substring(noteAt.indexOf(':') + 1));
+            }
         }
         // s4x.tileinfo=x,y — окно сведений об этой клетке, как по правому щелчку, посреди окна.
         Integer infoAt = tileProperty("s4x.tileinfo");
@@ -2908,7 +2916,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     @Override
     public void render() {
         cityLabels.setUiScale(uiScale());
-        tileNotes.setUiScale(uiScale());
         handleInput(Gdx.graphics.getDeltaTime());
         // Для проверки по кадру без мыши: s4x.buttonstate=hover:3 или pressed:3 — команда панели Civ3
         // под курсором или нажата; hover:close и pressed:close — крестик экрана города.
@@ -3094,7 +3101,6 @@ public final class PrototypeGame extends ApplicationAdapter {
             for (float dx : shiftsX) {
                 if (!fullCity) {
                     cityLabels.drawBoxes(shapes, camera, iso, map, PLAYER_COLORS, viewer(), dx, dy);
-                    tileNotes.drawBoxes(shapes, camera, iso, grid, dx, dy);
                 }
             }
         }
@@ -3114,7 +3120,6 @@ public final class PrototypeGame extends ApplicationAdapter {
                             animator);
                     animator.draw(batch, dx, dy);
                     cityLabels.drawText(batch, camera, iso, map, viewer(), dx, dy);
-                    tileNotes.drawText(batch, camera, iso, grid, dx, dy);
                 }
                 if (openCity != World.NONE) {
                     cityView.drawYields(batch, panel.font(), map, openCity, dx, dy);
@@ -3254,6 +3259,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             shapes.end();
         }
 
+        if (!fullCity) {
+            drawTileNotes(shiftsX, shiftsY);
+        }
         if (!fullCity && advisors.kind() == AdvisorScreen.NONE) {
             shapes.setProjectionMatrix(camera.combined);
             for (float dy : shiftsY) {
@@ -3307,7 +3315,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             civ3Hud.drawMenuButtons(batch, uiW(), uiH(), menuLeft(),
                     menuButtonHovered, Gdx.input.isButtonPressed(Input.Buttons.LEFT));
         }
-        contextMenu.draw(shapes, batch, uiW(), uiH(), contextHovered);
+        render.begin(uiW(), uiH());
+        contextMenu.paint(render);
+        render.end();
         if (civ3Panels) {
             boolean unit = mode == Hud.Mode.PLAY && world.unitExists(selectedUnit);
             civ3Hud.draw(shapes, batch, uiW(), uiH(), camera,
@@ -3380,6 +3390,37 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Окно сведений о клетке ({@link TileInfoScreen}): раскладку и ввод ведёт общий слой {@code gui}, рисует {@link #render}
      * (Civ3 — листами оригинала, свой — кодом). Окно ставится на место на первом кадре после открытия, когда камера на месте.
      */
+    /** Низ плашки уведомления над серединой клетки, в мировых единицах карты (Y вверх). */
+    private static final float NOTE_RISE = 36;
+
+    /**
+     * Уведомления над клетками: оболочка знает, где клетка на экране (в каждом повторе замкнутой карты), а раскладку плашки и
+     * рисование ведут {@code gui} и {@link #render}. Рисуются поверх карты и под панелями.
+     */
+    private void drawTileNotes(float[] shiftsX, float[] shiftsY) {
+        tileNotes.beginFrame();
+        float scale = uiScale();
+        int width = uiW();
+        int height = uiH();
+        for (TileNotes.Active note : tileNotes.active()) {
+            int x = grid.x(note.tile());
+            int y = grid.y(note.tile());
+            for (float dy : shiftsY) {
+                for (float dx : shiftsX) {
+                    Vector3 screen = camera.project(new Vector3(iso.worldX(x, y) + dx, iso.worldY(x, y) + dy + NOTE_RISE, 0));
+                    float px = screen.x / scale;
+                    float py = height - screen.y / scale;
+                    if (px > -200 && px < width + 200 && py > -50 && py < height + 100) {
+                        tileNotes.place(note, px, py, render);
+                    }
+                }
+            }
+        }
+        render.begin(width, height);
+        tileNotes.paint(render);
+        render.end();
+    }
+
     private void drawTileInfo() {
         int width = uiW();
         int height = uiH();
@@ -3423,12 +3464,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         path = new int[0];
     }
 
-    /** Ввод при открытом окне сведений о клетке: разбирает общий слой {@code gui}, оболочка исполняет его действия. */
-    private void handleTileInfo() {
-        FrameInput input = new FrameInput(uiMX(), uiMY(), Gdx.input.isButtonPressed(Input.Buttons.LEFT), leftJustDown,
+    /** Ввод этого кадра для общего слоя GUI: мышь в точках интерфейса, кнопки и Esc/Enter. */
+    private FrameInput frameInput() {
+        return new FrameInput(uiMX(), uiMY(), Gdx.input.isButtonPressed(Input.Buttons.LEFT), leftJustDown,
                 leftReleased, Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT),
                 Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE), Gdx.input.isKeyJustPressed(Input.Keys.ENTER));
-        for (UiAction action : tileInfoScreen.update(input)) {
+    }
+
+    /** Ввод при открытом окне сведений о клетке: разбирает общий слой {@code gui}, оболочка исполняет его действия. */
+    private void handleTileInfo() {
+        for (UiAction action : tileInfoScreen.update(frameInput())) {
             if (action instanceof UiAction.PlaySound sound) {
                 render.sound(sound.sound());
             } else if (action instanceof UiAction.Closed closed && closed.consumedRightClick()) {
@@ -3964,34 +4009,28 @@ public final class PrototypeGame extends ApplicationAdapter {
             contextMenu.separator();
             contextMenu.add(contactMenuLine(foreign), MENU_CONTACT, foreign);
         }
-        contextMenu.open(x, yDown, uiW(), uiH());
-        contextHovered = ContextMenu.NONE;
+        contextMenu.open(x, yDown, uiW(), uiH(), render);
         targeting = TARGET_NONE;
         path = new int[0];
     }
 
-    /** Ввод при открытом меню клетки: щелчок по строке выполняет её, любой другой щелчок и Esc закрывают меню. */
+    /** Ввод при открытом меню клетки: разбирает общий слой {@code gui}, оболочка исполняет выбранную строку. */
     private void handleContextMenu() {
         hovered = null;
-        contextHovered = forcedMenuHover != ContextMenu.NONE ? forcedMenuHover
-                : contextMenu.itemAt(uiMX(), uiMY());
         // Правая кнопка, которой меню закрыли, не должна стать приказом, когда её отпустят.
         rightWasDown = false;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
-            contextMenu.close();
-            return;
+        for (UiAction action : contextMenu.update(frameInput(), forcedMenuHover)) {
+            if (action instanceof UiAction.PlaySound sound) {
+                render.sound(sound.sound());
+            } else if (action instanceof UiAction.MenuPicked picked) {
+                runMenuAction(picked.action(), picked.value(), picked.left(), picked.top());
+            }
         }
-        if (!leftJustDown) {
-            return;
-        }
-        int item = contextHovered;
-        contextMenu.close();
-        if (item == ContextMenu.NONE) {
-            return;
-        }
-        sounds.ui(SoundPlayer.CLICK);
-        int value = contextMenu.value(item);
-        switch (contextMenu.action(item)) {
+    }
+
+    /** Исполняет строку контекстного меню: {@code action} и {@code value} — то, что положили в неё при сборке. */
+    private void runMenuAction(int action, int value, int menuLeft, int menuTop) {
+        switch (action) {
             case MENU_ACTIVATE -> {
                 if (world.unitExists(value) && world.unitMoves(value) <= 0) {
                     // Сходившего не выбрать, как в оригинале: только уведомление.
@@ -4003,7 +4042,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     selectedUnit = value;
                 }
             }
-            case MENU_TILE_INFO -> openTileInfo(value, contextMenu.left(), contextMenu.top());
+            case MENU_TILE_INFO -> openTileInfo(value, menuLeft, menuTop);
             case MENU_CONTACT -> {
                 // Незнакомая держава знакомится сразу и появляется у внешнего советника.
                 int owner = DiplomacyRules.contact(world, activePlayer, value);
@@ -4028,7 +4067,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 sounds.ui(SoundPlayer.CITY);
                 openCity = value;
                 selectedUnit = World.NONE;
-                if (contextMenu.action(item) == MENU_PRODUCTION && cityScreen.available()) {
+                if (action == MENU_PRODUCTION && cityScreen.available()) {
                     cityScreen.layout(uiW(), uiH());
                     cityScreen.openChooser(value);
                 }

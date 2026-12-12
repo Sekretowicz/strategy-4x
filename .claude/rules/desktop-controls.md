@@ -3,7 +3,7 @@ paths:
   - "desktop/src/main/java/dev/game4x/desktop/PrototypeGame.java"
   - "desktop/src/main/java/dev/game4x/desktop/Hud.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3Hud.java"
-  - "desktop/src/main/java/dev/game4x/desktop/ContextMenu.java"
+  - "gui/src/main/java/dev/game4x/gui/ContextMenuScreen.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/PathOverlay.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/StrikeOverlay.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/UnitAnimator.java"
@@ -20,7 +20,7 @@ paths:
   под кнопками меню), строка режимов (`Hud`). «Игра»: щелчок по своим юнитам выбирает (повторный перебирает стопку; сходивших, как в оригинале, не выбрать ни щелчком,
   ни из меню клетки — вместо выбора уведомление «This unit has already moved.»), по другой клетке — ничего: вести юнита можно только командой «Go to» (G)
   с указанием цели или цифровым блоком, иначе его слишком легко увести случайно (решение пользователя); правый щелчок без протяжки по клетке со своими юнитами или своим городом — меню клетки, как в оригинале
-  (`ContextMenu`: строка на юнита «Activate|Wake уровень (здоровье) имя (атака.защита.потрачено/скорость)» — выбирает юнита и снимает его приказ, «Fortify All», у города
+  (`gui.ContextMenuScreen`: строка на юнита «Activate|Wake уровень (здоровье) имя (атака.защита.потрачено/скорость)» — выбирает юнита и снимает его приказ, «Fortify All», у города
   «Zoom to» и «Change Production»), по клетке с видимым чужим юнитом (не варваром) — меню с «Tile Info» и «Contact <держава>, <юнит>»: оно знакомит
   сразу (`DiplomacyRules.contact`, держава появляется у внешнего советника) и открывает переговоры; по любой другой клетке — окно сведений о ней (`gui.TileInfoScreen`, рисует `Civ3Render`: лист оригинала `Art/TileInfo.pcx` 256×173 с
   прозрачным ромбом, окно встаёт ромбом на саму клетку; под листом — базовый рельеф отдельной камерой, поверх, во вставке, —

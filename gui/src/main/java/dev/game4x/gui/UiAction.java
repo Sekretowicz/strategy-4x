@@ -16,4 +16,11 @@ public sealed interface UiAction {
      */
     record Closed(boolean consumedRightClick) implements UiAction {
     }
+
+    /**
+     * Выбрана строка меню: {@code action} и {@code value} — то, что при сборке меню положил в строку тот, кто его собрал;
+     * {@code left}, {@code top} — левый верхний угол меню (там встаёт окно, открытое из него). Меню уже закрыто.
+     */
+    record MenuPicked(int action, int value, int left, int top) implements UiAction {
+    }
 }

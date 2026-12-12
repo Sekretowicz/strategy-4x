@@ -183,6 +183,21 @@ class TileInfoScreenTest {
         }
 
         @Override
+        public void paint(Menu menu) {
+            painted.add("menu");
+        }
+
+        @Override
+        public void paint(Notification note) {
+            painted.add("note");
+        }
+
+        @Override
+        public float capHeight(TextRole role) {
+            return 1;
+        }
+
+        @Override
         public float textWidth(TextRole role, String text) {
             return text.length();
         }

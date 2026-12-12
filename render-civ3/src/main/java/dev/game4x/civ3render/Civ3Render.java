@@ -14,6 +14,8 @@ import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Label;
+import dev.game4x.gui.Menu;
+import dev.game4x.gui.Notification;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -21,6 +23,7 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
 
@@ -45,7 +48,10 @@ public final class Civ3Render implements Render, Disposable {
     private final Optional<Texture> buttons;
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
+    /** Шрифт обычного текста окон и мелкий (текст на светлой панели). */
     private final BitmapFont font;
+    private final BitmapFont smallFont;
+    private final PlainPainter plain;
     private final SoundPlayer sounds;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
@@ -60,13 +66,15 @@ public final class Civ3Render implements Render, Disposable {
     private int height;
 
     public Civ3Render(Optional<Civ3Install> civ3, SpriteBatch batch, ShapeRenderer shapes, BitmapFont font,
-                      SoundPlayer sounds) {
+                      BitmapFont smallFont, SoundPlayer sounds) {
         this.tileInfoSheet = civ3.flatMap(install -> install.art("Art/TileInfo.pcx")).map(Civ3TerrainRenderer::toTexture);
         this.buttons = civ3.flatMap(install -> install.art("Art/X-o_ALLstates-sprite.pcx"))
                 .map(Civ3TerrainRenderer::toTexture);
         this.batch = batch;
         this.shapes = shapes;
         this.font = font;
+        this.smallFont = smallFont;
+        this.plain = new PlainPainter(batch, shapes, font, smallFont);
         this.sounds = sounds;
     }
 
@@ -159,12 +167,13 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Label label) {
         projectScreen();
         batch.begin();
-        font.getData().setScale(1);
-        font.setColor(INK);
+        BitmapFont used = fontFor(label.role());
+        used.getData().setScale(1);
+        used.setColor(INK);
         Rect bounds = label.bounds();
-        font.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(),
+        used.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(),
                 label.align() == TextAlign.CENTER ? Align.center : Align.left, false);
-        font.setColor(Color.WHITE);
+        used.setColor(Color.WHITE);
         batch.end();
     }
 
@@ -184,14 +193,33 @@ public final class Civ3Render implements Render, Disposable {
     }
 
     @Override
+    public void paint(Menu menu) {
+        plain.menu(menu, width, height);
+    }
+
+    @Override
+    public void paint(Notification note) {
+        plain.note(note, width, height);
+    }
+
+    private BitmapFont fontFor(TextRole role) {
+        return role == TextRole.PANEL || role == TextRole.NOTE ? smallFont : font;
+    }
+
+    @Override
     public float textWidth(TextRole role, String text) {
-        layout.setText(font, text);
+        layout.setText(fontFor(role), text);
         return layout.width;
     }
 
     @Override
     public float lineHeight(TextRole role) {
-        return font.getLineHeight();
+        return fontFor(role).getLineHeight();
+    }
+
+    @Override
+    public float capHeight(TextRole role) {
+        return fontFor(role).getCapHeight();
     }
 
     @Override

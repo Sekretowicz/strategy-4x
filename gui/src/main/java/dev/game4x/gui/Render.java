@@ -23,11 +23,18 @@ public interface Render {
 
     void paint(TilePreview preview);
 
+    void paint(Menu menu);
+
+    void paint(Notification note);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 
     /** Высота строки в точках экрана. */
     float lineHeight(TextRole role);
+
+    /** Высота заглавных букв в точках экрана: по ней подбирается высота плашек. */
+    float capHeight(TextRole role);
 
     /** Сигнал интерфейса; без звука рендер его пропускает. */
     void sound(UiSound sound);

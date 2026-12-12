@@ -11,6 +11,8 @@ import com.badlogic.gdx.utils.Align;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Label;
+import dev.game4x.gui.Menu;
+import dev.game4x.gui.Notification;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -18,6 +20,7 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
 
@@ -44,7 +47,10 @@ public final class ProcRender implements Render {
 
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
+    /** Шрифт обычного текста окон и мелкий (текст на светлой панели). */
     private final BitmapFont font;
+    private final BitmapFont smallFont;
+    private final PlainPainter plain;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
     private Projection iso;
@@ -53,10 +59,12 @@ public final class ProcRender implements Render {
     private int width;
     private int height;
 
-    public ProcRender(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font) {
+    public ProcRender(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, BitmapFont smallFont) {
         this.batch = batch;
         this.shapes = shapes;
         this.font = font;
+        this.smallFont = smallFont;
+        this.plain = new PlainPainter(batch, shapes, font, smallFont);
     }
 
     /** Подключает слой карты для превью клетки; зовётся при каждом (пере)создании карты. */
@@ -161,14 +169,15 @@ public final class ProcRender implements Render {
         batch.setProjectionMatrix(batch.getProjectionMatrix());
         batch.begin();
         // Шрифт своего рендера шире шрифта Civ3, а раскладка общая: на светлой панели текст чуть мельче, чтобы столбцы не слипались.
-        float scale = font.getData().scaleX;
-        font.getData().setScale(scale * PANEL_TEXT_SCALE);
-        font.setColor(INK);
+        BitmapFont used = fontFor(label.role());
+        float scale = used.getData().scaleX;
+        used.getData().setScale(scale * PANEL_TEXT_SCALE);
+        used.setColor(INK);
         Rect bounds = label.bounds();
-        font.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(),
+        used.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(),
                 label.align() == TextAlign.CENTER ? Align.center : Align.left, false);
-        font.setColor(Color.WHITE);
-        font.getData().setScale(scale);
+        used.setColor(Color.WHITE);
+        used.getData().setScale(scale);
         batch.end();
     }
 
@@ -187,14 +196,33 @@ public final class ProcRender implements Render {
     }
 
     @Override
+    public void paint(Menu menu) {
+        plain.menu(menu, width, height);
+    }
+
+    @Override
+    public void paint(Notification note) {
+        plain.note(note, width, height);
+    }
+
+    private BitmapFont fontFor(TextRole role) {
+        return role == TextRole.PANEL || role == TextRole.NOTE ? smallFont : font;
+    }
+
+    @Override
     public float textWidth(TextRole role, String text) {
-        layout.setText(font, text);
+        layout.setText(fontFor(role), text);
         return layout.width;
     }
 
     @Override
     public float lineHeight(TextRole role) {
-        return font.getLineHeight();
+        return fontFor(role).getLineHeight();
+    }
+
+    @Override
+    public float capHeight(TextRole role) {
+        return fontFor(role).getCapHeight();
     }
 
     @Override

@@ -37,6 +37,7 @@ STATES = {
     "espionage": {**ANCIENT, "espionage": "on"},
     "tile-info": {**SETTLE, "tileinfo": "2,32"},
     "tile-menu": {**SETTLE, "menu": "2,32"},
+    "tile-note": {**SETTLE, "tilenote": "2,32:This unit has already moved."},
     "popup-governor": {**SETTLE, "popup": "governor"},
 }
 
