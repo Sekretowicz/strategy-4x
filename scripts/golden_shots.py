@@ -34,6 +34,8 @@ STATES = {
     "advisor-culture": {**ANCIENT, "advisor": "culture"},
     "advisor-science": {**ANCIENT, "advisor": "science"},
     "diplomacy": {**ANCIENT, "talk": "1"},
+    "diplomacy-table": {**ANCIENT, "war": "1", "talk": "1", "table": "on", "offer": "0:7+0:8+1:8"},
+    "diplomacy-deal": {**ANCIENT, "war": "1", "talk": "1", "table": "on", "offer": "0:8+1:8", "dealitem": "0:1+1:2", "mouse": "300,500"},
     "espionage": {**ANCIENT, "espionage": "on"},
     "tile-info": {**SETTLE, "tileinfo": "2,32"},
     "tile-menu": {**SETTLE, "menu": "2,32"},

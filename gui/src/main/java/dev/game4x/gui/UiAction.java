@@ -42,4 +42,28 @@ public sealed interface UiAction {
      */
     record MinimapPointed(float fx, float fy) implements UiAction {
     }
+
+    /** Игрок выбрал ответ в переговорах ({@code meaning} — то, что положил в него тот, кто собрал ответы). */
+    record DialogAnswer(int meaning) implements UiAction {
+    }
+
+    /** «Clear Table»: стол очищен, собеседник должен ответить. */
+    record DialogClearTable() implements UiAction {
+    }
+
+    /** Щелчок по золоту в списке стороны: спросить сумму ({@code item} — пункт списка с наибольшей суммой). */
+    record DialogGoldOffer(long item) implements UiAction {
+    }
+
+    /** Правый щелчок по золоту на столе: исправить сумму пункта {@code index}. */
+    record DialogGoldEdit(int index) implements UiAction {
+    }
+
+    /** Щелчок по отслужившей срок сделке в «Active»: отменить и перезаключить. */
+    record DialogRenegotiate(int deal) implements UiAction {
+    }
+
+    /** Esc в переговорах: со стола — назад к разговору, из разговора — прочь. */
+    record DialogBack() implements UiAction {
+    }
 }

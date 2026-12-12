@@ -9,15 +9,19 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.gui.Advisor;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.DropdownList;
+import dev.game4x.gui.Icon;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Minimap;
 import dev.game4x.gui.MinimapFrame;
 import dev.game4x.gui.Notification;
 import dev.game4x.gui.Panel;
+import dev.game4x.gui.PanelKind;
+import dev.game4x.gui.Portrait;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -25,8 +29,10 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.gui.WindowKind;
 import dev.game4x.rendercommon.MinimapImage;
 import dev.game4x.rendercommon.PlainConsolePainter;
+import dev.game4x.rendercommon.PlainDialogPainter;
 import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
@@ -59,6 +65,7 @@ public final class ProcRender implements Render {
     private final BitmapFont smallFont;
     private final PlainPainter plain;
     private final PlainConsolePainter console;
+    private final PlainDialogPainter dialog;
     private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
@@ -75,6 +82,7 @@ public final class ProcRender implements Render {
         this.font = font;
         this.smallFont = smallFont;
         this.plain = new PlainPainter(batch, shapes, font, smallFont);
+        this.dialog = new PlainDialogPainter(batch, shapes, font);
         this.console = new PlainConsolePainter(batch, shapes, font, smallFont, command -> {
             String code = ProcCommandIcons.code(command);
             return code == null ? null : sprites.emoji(code);
@@ -105,6 +113,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() != WindowKind.TILE_INFO) {
+            dialog.window(window, width, height);
+            return;
+        }
         Rect bounds = window.bounds();
         TilePreview tile = window.child(TilePreview.class);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -187,6 +199,8 @@ public final class ProcRender implements Render {
         switch (label.role()) {
             case CONSOLE -> console.infoLine(label, width, height);
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case DIALOG_SPEECH, DIALOG_CHOICE, DIALOG_LINK, DIALOG_HEADING, DIALOG_NOTE, DIALOG_ROW, DIALOG_ADVICE ->
+                    dialog.label(label, width, height);
             default -> paintPanelText(label);
         }
     }
@@ -214,6 +228,10 @@ public final class ProcRender implements Render {
             plain.toolbarButton(button, width, height);
             return;
         }
+        if (button.kind() == ButtonKind.ARROW_UP || button.kind() == ButtonKind.ARROW_DOWN) {
+            dialog.arrow(button, width, height);
+            return;
+        }
         if (button.kind() != ButtonKind.CLOSE) {
             console.button(button, width, height);
             return;
@@ -237,6 +255,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Panel panel) {
+        if (panel.kind() == PanelKind.DIALOG_BOX) {
+            dialog.box(panel, width, height);
+            return;
+        }
         console.panel(panel, width, height);
     }
 
@@ -248,6 +270,21 @@ public final class ProcRender implements Render {
     @Override
     public void paint(MinimapFrame frame) {
         console.minimapFrame(frame, width, height);
+    }
+
+    @Override
+    public void paint(Portrait portrait) {
+        dialog.portrait(portrait, width, height);
+    }
+
+    @Override
+    public void paint(Advisor advisor) {
+        dialog.advisor(advisor, width, height);
+    }
+
+    @Override
+    public void paint(Icon icon) {
+        dialog.icon(icon, width, height);
     }
 
     @Override

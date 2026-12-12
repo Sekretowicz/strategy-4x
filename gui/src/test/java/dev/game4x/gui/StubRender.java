@@ -14,6 +14,9 @@ class StubRender implements Render {
     @Override public void paint(Panel panel) { }
     @Override public void paint(Minimap minimap) { }
     @Override public void paint(MinimapFrame frame) { }
+    @Override public void paint(Portrait portrait) { }
+    @Override public void paint(Advisor advisor) { }
+    @Override public void paint(Icon icon) { }
     @Override public float textWidth(TextRole role, String text) { return text.length() * 6; }
     @Override public float lineHeight(TextRole role) { return 12; }
     @Override public float capHeight(TextRole role) { return 8; }

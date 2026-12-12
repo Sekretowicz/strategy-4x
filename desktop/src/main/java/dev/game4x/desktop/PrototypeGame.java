@@ -9,7 +9,6 @@ import dev.game4x.civ3render.Civ3OverlayRenderer;
 import dev.game4x.civ3render.PathOverlay;
 import dev.game4x.civ3render.Civ3RiverRenderer;
 import dev.game4x.civ3render.Civ3ResourceRenderer;
-import dev.game4x.civ3render.DiplomacyScreen;
 import dev.game4x.civ3render.CityView;
 import dev.game4x.civ3render.Civ3ImprovementRenderer;
 import dev.game4x.civ3render.StrikeOverlay;
@@ -42,7 +41,6 @@ import dev.game4x.gui.TileNotes;
 import dev.game4x.gui.TileInfoScreen;
 import dev.game4x.gui.UiAction;
 import dev.game4x.renderproc.ProcCityScreen;
-import dev.game4x.renderproc.ProcDiplomacyScreen;
 import dev.game4x.renderproc.ProcSprites;
 import dev.game4x.renderproc.ProcTerrainRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -201,7 +199,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private ProcAdvisorScreen procAdvisors;
     /** Какой ползунок тянут на странице внутреннего советника (-1 — никакой). */
     private int procSliderDrag = -1;
-    private ProcDiplomacyScreen procDiplomacy;
     private GeneratedMap generatedMaps;
     /** Запись партии по спеке плейтеста ({@code s4x.spec}); {@code null} — партия не пишется. */
     private GameRecord record;
@@ -242,7 +239,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private AdvisorScreen advisors;
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
-    private DiplomacyScreen diplomacy;
+    /** Переговоры: игру ведёт контроллер, раскладку и ввод — общий слой {@code gui}, рисует выбранный рендер. */
+    private DiplomacyDialog diplomacy;
     /** Экран шпионажа (кнопка E на правой панели) и открыто ли окно выбора державы для переговоров (кнопка D). */
     private EspionageScreen espionage;
     private boolean pickingCiv;
@@ -403,7 +401,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (procAdvisors != null) {
             procAdvisors.setPlayerColors(PLAYER_COLORS);
         }
-        procDiplomacy = proc == null ? null : new ProcDiplomacyScreen(this::refresh);
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
         // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
@@ -433,7 +430,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
         popups = new PopupWindow(civ3, panel.font(), sounds);
         advisors.setTradeDesk(this::tradeGoods);
-        diplomacy = new DiplomacyScreen(civ3, leaderArt, popups, panel.font(), this::refresh,
+        diplomacy = new DiplomacyDialog(popups, this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
                 debug::on);
         // Вопросы игрока на столе торга — в запись партии по спеке.
@@ -465,6 +462,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (proc == null) {
             civ3Render = new Civ3Render(civ3, batch, shapes, panel.font(), panel.smallFont(), sounds);
             civ3Render.bindMinimap(minimapImage);
+            civ3Render.bindLeaders(leaderArt);
             render = civ3Render;
         } else {
             procRender = new ProcRender(batch, shapes, panel.font(), panel.smallFont(), proc);
@@ -977,11 +975,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return true;
                 }
                 if (diplomacy.isOpen()) {
-                    diplomacy.scroll((int) Math.signum(amountY), uiMX());
-                    return true;
-                }
-                if (procDiplomacy != null && procDiplomacy.isOpen()) {
-                    procDiplomacy.scroll((int) Math.signum(amountY), uiMX(), uiW());
+                    diplomacy.scroll((int) Math.signum(amountY), uiMX(), uiW(), uiH());
                     return true;
                 }
                 if (espionage.isOpen()) {
@@ -2017,22 +2011,14 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Начинает переговоры активного игрока с другим: экран поверх карты, советник закрывается. */
     private void openDiplomacy(int other) {
-        if (!diplomacy.available() && procDiplomacy != null && other != activePlayer && other >= 0
-                && other < world.playerCount()) {
-            sounds.ui(SoundPlayer.CLICK);
-            if (procAdvisors != null) {
-                procAdvisors.close();
-            }
-            openCity = World.NONE;
-            hud.closeList();
-            procDiplomacy.open(new ProcDiplomacyPort(world, activePlayer, other), activePlayer, other);
-            return;
-        }
-        if (!diplomacy.available() || other == activePlayer || other < 0 || other >= world.playerCount()) {
+        if (other == activePlayer || other < 0 || other >= world.playerCount()) {
             return;
         }
         sounds.ui(SoundPlayer.CLICK);
         advisors.close();
+        if (procAdvisors != null) {
+            procAdvisors.close();
+        }
         openCity = World.NONE;
         hud.closeList();
         diplomacy.open(world, activePlayer, other);
@@ -2047,7 +2033,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return 0;
         }
         int shown = 0;
-        if (diplomacy.available() && EspionageRules.diplomaticAdvance(world, activePlayer)) {
+        if (EspionageRules.diplomaticAdvance(world, activePlayer)) {
             shown |= Commands.CONSOLE_DIPLOMACY;
         }
         if (espionage.available() && EspionageRules.canConduct(world, activePlayer)) {
@@ -2096,7 +2082,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Кнопка E: экран шпионажа активного игрока; {@code target} — какую державу выбрать сразу. */
     private void openEspionage(int target) {
-        if (!espionage.available() && procDiplomacy != null && world.playerCount() > 0) {
+        if (!espionage.available() && proc != null && world.playerCount() > 0) {
             procEspionage(target);
             return;
         }
@@ -2374,16 +2360,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void handleDiplomacyInput() {
         hovered = null;
         path = new int[0];
-        diplomacy.layout(uiW(), uiH());
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             sounds.ui(SoundPlayer.CANCEL);
-            diplomacy.back();
         } else if (leftJustDown) {
             sounds.ui(SoundPlayer.CLICK);
-            diplomacy.click(uiMX(), uiMY(), uiH());
-        } else if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
-            diplomacy.rightClick(uiMX(), uiMY(), uiH());
         }
+        diplomacy.update(frameInput(), uiW(), uiH());
         // Правая кнопка на экране переговоров не должна потом стать щелчком по карте.
         rightWasDown = false;
     }
@@ -3308,14 +3290,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (tileInfoScreen.isOpen()) {
             drawTileInfo();
         }
-        if (procDiplomacy != null && procDiplomacy.isOpen()) {
-            procDiplomacy.draw(shapes, batch, panel.font(), panel.smallFont(), map, PLAYER_COLORS,
-                    uiW(), uiH(), uiMX(), uiMY());
-        }
         if (diplomacy.isOpen()) {
             // Переговоры идут поверх карты и панелей, как в оригинале.
-            diplomacy.draw(shapes, batch, uiW(), uiH(), map, PLAYER_COLORS,
-                    uiMX(), uiMY());
+            diplomacy.paint(render, uiW(), uiH(), uiMX(), uiMY(), map, PLAYER_COLORS);
         }
         if (espionage.isOpen()) {
             espionage.draw(batch, uiW(), uiH(), map, PLAYER_COLORS,
@@ -3445,7 +3422,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             fogShown = !fogShown;
             refresh();
         }
-        if (procDiplomacy != null && !popups.isOpen() && mode == ClickMode.PLAY) {
+        if (proc != null && !popups.isOpen() && mode == ClickMode.PLAY) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) {
                 pickCivilization();
             } else if (Gdx.input.isKeyJustPressed(Input.Keys.F12)) {
@@ -3463,7 +3440,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         showPendingNote();
         if (proposalPending && !animator.busy() && !popups.isOpen() && !diplomacy.isOpen()
-                && !(procDiplomacy != null && procDiplomacy.isOpen()) && !espionage.isOpen()
+                && !espionage.isOpen()
                 && !stats.isOpen() && !tileInfoScreen.isOpen() && advisors.kind() == AdvisorScreen.NONE && !cityScreenOpen()) {
             proposalPending = false;
             aiProposal();
@@ -3511,18 +3488,6 @@ public final class PrototypeGame extends ApplicationAdapter {
                 camera.position.y += Gdx.input.getDeltaY() * camera.zoom;
                 // Отпущенная после сцен кнопка — конец протяжки, а не щелчок: меню клетки не откроется.
                 rightDragged = RIGHT_CLICK_SLACK;
-            }
-            return;
-        }
-        if (procDiplomacy != null && procDiplomacy.isOpen()) {
-            hovered = null;
-            path = new int[0];
-            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-                procDiplomacy.back();
-            } else if (leftJustDown) {
-                sounds.ui(SoundPlayer.CLICK);
-                procDiplomacy.click(uiMX(), uiMY(), uiW(),
-                        uiH());
             }
             return;
         }
@@ -3827,7 +3792,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * {@link World#NONE}. Без экрана переговоров — никого.
      */
     private int contactable(int tile) {
-        if (!(diplomacy.available() || procDiplomacy != null) || world.playerCount() == 0) {
+        if (world.playerCount() == 0) {
             return World.NONE;
         }
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
@@ -5807,8 +5772,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * не больше одного, первый по номеру игрока.
      */
     private void aiProposal() {
-        if (!(diplomacy.available() || procDiplomacy != null) || diplomacy.isOpen()
-                || procDiplomacy != null && procDiplomacy.isOpen()) {
+        if (diplomacy.isOpen()) {
             return;
         }
         for (int player = 0; player < world.playerCount(); player++) {
@@ -5817,11 +5781,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 advisors.close();
                 openCity = World.NONE;
                 hud.closeList();
-                if (diplomacy.available()) {
-                    diplomacy.offer(world, activePlayer, player, deal);
-                } else {
-                    procDiplomacy.offer(new ProcDiplomacyPort(world, activePlayer, player), activePlayer, player, deal);
-                }
+                diplomacy.offer(world, activePlayer, player, deal);
                 if (record != null) {
                     record.proposal(player, deal);
                 }
@@ -6157,7 +6117,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.dispose();
         fog.dispose();
         advisors.dispose();
-        diplomacy.dispose();
         espionage.dispose();
         leaderArt.dispose();
         popups.dispose();

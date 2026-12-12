@@ -5,6 +5,9 @@ public final class Label extends Widget {
     private final TextRole role;
     private final TextAlign align;
     private String text;
+    private boolean wrap;
+    private boolean dimmed;
+    private boolean highlighted;
 
     public Label(TextRole role, TextAlign align, String text) {
         this.role = role;
@@ -22,6 +25,33 @@ public final class Label extends Widget {
 
     public String text() {
         return text;
+    }
+
+    /** Переносится ли текст по словам в ширине подписи. */
+    public boolean wrap() {
+        return wrap;
+    }
+
+    public void setWrap(boolean wrap) {
+        this.wrap = wrap;
+    }
+
+    /** Блёклая строка: недоступна или уже на столе. */
+    public boolean dimmed() {
+        return dimmed;
+    }
+
+    public void setDimmed(boolean dimmed) {
+        this.dimmed = dimmed;
+    }
+
+    /** Включённая ссылка или выбранная строка. */
+    public boolean highlighted() {
+        return highlighted;
+    }
+
+    public void setHighlighted(boolean highlighted) {
+        this.highlighted = highlighted;
     }
 
     public void setText(String text) {

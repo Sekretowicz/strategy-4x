@@ -12,15 +12,19 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
+import dev.game4x.gui.Advisor;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.DropdownList;
+import dev.game4x.gui.Icon;
 import dev.game4x.gui.Label;
 import dev.game4x.gui.Menu;
 import dev.game4x.gui.Minimap;
 import dev.game4x.gui.MinimapFrame;
 import dev.game4x.gui.Notification;
 import dev.game4x.gui.Panel;
+import dev.game4x.gui.PanelKind;
+import dev.game4x.gui.Portrait;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.TextAlign;
@@ -28,8 +32,10 @@ import dev.game4x.gui.TextRole;
 import dev.game4x.gui.TilePreview;
 import dev.game4x.gui.UiSound;
 import dev.game4x.gui.Window;
+import dev.game4x.gui.WindowKind;
 import dev.game4x.rendercommon.MinimapImage;
 import dev.game4x.rendercommon.PlainConsolePainter;
+import dev.game4x.rendercommon.PlainDialogPainter;
 import dev.game4x.rendercommon.PlainPainter;
 import dev.game4x.rendercommon.PreviewViewport;
 import dev.game4x.rendercommon.Projection;
@@ -61,6 +67,8 @@ public final class Civ3Render implements Render, Disposable {
     private final PlainPainter plain;
     private final Civ3ConsolePainter console;
     private final PlainConsolePainter plainConsole;
+    private final Civ3DiplomacyPainter diplomacy;
+    private final PlainDialogPainter plainDialog;
     private MinimapImage minimapImage;
     private final SoundPlayer sounds;
     private final PreviewViewport preview = new PreviewViewport();
@@ -87,6 +95,8 @@ public final class Civ3Render implements Render, Disposable {
         this.plain = new PlainPainter(batch, shapes, font, smallFont);
         this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
         this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
+        this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
+        this.plainDialog = new PlainDialogPainter(batch, shapes, font);
         this.sounds = sounds;
     }
 
@@ -101,6 +111,11 @@ public final class Civ3Render implements Render, Disposable {
         this.overlays = overlays;
         this.improvements = improvements;
         this.resources = resources;
+    }
+
+    /** Подключает портреты правителей для переговоров. */
+    public void bindLeaders(LeaderArt leaders) {
+        diplomacy.bindLeaders(leaders);
     }
 
     /** Подключает картинку мини-карты, которую собирает оболочка при каждом снимке мира. */
@@ -120,6 +135,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() != WindowKind.TILE_INFO) {
+            if (diplomacy.hasSheets()) {
+                diplomacy.window(window, width, height);
+            } else {
+                plainDialog.window(window, width, height);
+            }
+            return;
+        }
         Rect bounds = window.bounds();
         TilePreview tile = window.child(TilePreview.class);
         // Клетка видна сквозь прозрачный ромб листа: базовый рельеф — до листа, лист закрывает соседей.
@@ -191,6 +214,13 @@ public final class Civ3Render implements Render, Disposable {
                 }
             }
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case DIALOG_SPEECH, DIALOG_CHOICE, DIALOG_LINK, DIALOG_HEADING, DIALOG_NOTE, DIALOG_ROW, DIALOG_ADVICE -> {
+                if (diplomacy.hasSheets()) {
+                    diplomacy.label(label, width, height);
+                } else {
+                    plainDialog.label(label, width, height);
+                }
+            }
             default -> paintPanelText(label);
         }
     }
@@ -212,6 +242,14 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.ARROW_UP || button.kind() == ButtonKind.ARROW_DOWN) {
+            if (diplomacy.hasSheets()) {
+                diplomacy.arrow(button, width, height);
+            } else {
+                plainDialog.arrow(button, width, height);
+            }
             return;
         }
         if (button.kind() != ButtonKind.CLOSE) {
@@ -240,6 +278,13 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Panel panel) {
+        if (panel.kind() == PanelKind.DIALOG_BOX) {
+            // Лист переговоров уже нарисовал свои рамки; без листа — рамка кодом.
+            if (!diplomacy.hasSheets()) {
+                plainDialog.box(panel, width, height);
+            }
+            return;
+        }
         if (!console.panel(panel, width, height)) {
             plainConsole.panel(panel, width, height);
         }
@@ -258,6 +303,33 @@ public final class Civ3Render implements Render, Disposable {
     @Override
     public void paint(MinimapFrame frame) {
         console.minimapFrame(frame, width, height);
+    }
+
+    @Override
+    public void paint(Portrait portrait) {
+        if (diplomacy.hasSheets()) {
+            diplomacy.portrait(portrait, width, height);
+        } else {
+            plainDialog.portrait(portrait, width, height);
+        }
+    }
+
+    @Override
+    public void paint(Advisor advisor) {
+        if (diplomacy.hasSheets()) {
+            diplomacy.advisor(advisor, width, height);
+        } else {
+            plainDialog.advisor(advisor, width, height);
+        }
+    }
+
+    @Override
+    public void paint(Icon icon) {
+        if (diplomacy.hasSheets()) {
+            diplomacy.icon(icon, width, height);
+        } else {
+            plainDialog.icon(icon, width, height);
+        }
     }
 
     @Override
@@ -305,6 +377,7 @@ public final class Civ3Render implements Render, Disposable {
     @Override
     public void dispose() {
         console.dispose();
+        diplomacy.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }

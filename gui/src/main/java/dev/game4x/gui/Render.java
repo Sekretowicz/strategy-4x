@@ -35,6 +35,12 @@ public interface Render {
 
     void paint(MinimapFrame frame);
 
+    void paint(Portrait portrait);
+
+    void paint(Advisor advisor);
+
+    void paint(Icon icon);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

@@ -13,7 +13,7 @@
   слоёв, улучшения, лист тумана, ролики юнитов;
 - `desktop-city.md` — `CityScreen`, `CityView`, `CitizenHeads`, `BuildingIcons`: экран города, лица жителей;
 - `desktop-advisors.md` — `AdvisorScreen`, `ForeignAdvisor`, `LeaderArt`: шесть советников;
-- `desktop-diplomacy.md` — `DiplomacyScreen`, `EspionageScreen`: переговоры, стол торга, реплики из `diplomacy.txt`,
+- `desktop-diplomacy.md` — `gui.DiplomacyScreen` (+ `DiplomacyDialog` в `desktop`), `EspionageScreen`: переговоры, стол торга, реплики из `diplomacy.txt`,
   кнопки D и E на правой панели, экран шпионажа;
 - `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
 
@@ -23,7 +23,7 @@
 
 ## Собственная графика без Civ3
 
-Классы `Proc*` живут в модуле `render-proc` (`render-proc/CLAUDE.md`); здесь — только подключение: `PrototypeGame` (ввод, `handleProc*`, `procCommands`, `procTileOffset`, `ProcDiplomacyPort`, цепочка окон шпионажа) и `IsoProjection implements Projection`.
+Классы `Proc*` живут в модуле `render-proc` (`render-proc/CLAUDE.md`); здесь — только подключение: `PrototypeGame` (ввод, `handleProc*`, `procTileOffset`, цепочка окон шпионажа) и `IsoProjection implements Projection`.
 
 Когда установки Civ3 нет (нет `local.properties`) или задано `-Ds4x.art=proc` / переменная окружения `S4X_ART=proc` (порядок выбора: `art=proc` → папка Civ3 из `-Ds4x.civ3` / `S4X_CIV3` → `civ3.path` из `local.properties`; неверная папка — сообщение и своя графика)
 (`./run.cmd art:proc spec:settle seed:31`; переменная доходит и до игры из окна запуска), `PrototypeGame.proc` не `null`
@@ -45,10 +45,7 @@
   ставит или снимает жителя (`clickInCity`), закрывают Esc и крестик; полоса `gui.HudScreen` и сведения на это время не рисуются; `ProcAdvisorScreen` — шесть советников одним окном с
   закладками F1–F6 (города, казна, армия по типам, державы, культура, наука со щелчком по технологии). Оба — только
   таблицы из снимка, ввод и действия — `PrototypeGame.handleProcCityInput` / `handleProcAdvisorInput`;
-- `ProcDiplomacyScreen` — переговоры: три столбца (даёт собеседник, стол, даёт игрок), кнопки «Propose deal» (`DealAi.judge`,
-  `DealRules.sign`), «Ask for terms» (`counter`), «Ask for offer» (`bid`), мир/война, действующие сделки (только просмотр,
-  отменить нельзя); золото — каждый щелчок прибавляет 10. Открывается щелчком по державе на закладке Foreign, F11 (выбор
-  державы, `pickCivilization`) или меню клетки «Contact»; ИИ приходит со сделкой так же (`aiProposal`);
+- переговоры — общий экран `gui.DiplomacyScreen` (раскладка Civ3), его рисует `ProcRender` кодом; игру (ответы, ИИ, сделки) ведёт `DiplomacyDialog`. Открывается щелчком по державе на закладке Foreign, F11 (выбор державы, `pickCivilization`) или меню клетки «Contact»; ИИ приходит со сделкой так же (`aiProposal`);
   шпионаж без листов — цепочка окон `procEspionage` (F12): держава → миссия → город → риск → `EspionageRules.perform` →
   `missionDone`; сведения о клетке (ПКМ по клетке без своих юнитов, «Tile Info» в меню клетки) — общее окно `gui.TileInfoScreen` (раскладка Civ3, рисует `Render`: `ProcRender` кодом, `Civ3Render` листами), закрывают крестик, Esc, Enter или щелчок мимо; на экране города справа от рядов — округа ромбами, щелчок ставит
   или снимает жителя (`clickInCity`); на закладке Trade щелчки меняют ставки науки и роскоши и начинают революцию;

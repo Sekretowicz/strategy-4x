@@ -29,4 +29,9 @@ Civ3), рендер только рисует. План — `docs/PLAN_MODULARIT
   `CommandNames`. Оболочка задаёт `CommandState` (что умеет юнит) и `Model` каждый кадр; ввод возвращает `UiAction.CommandPressed` и
   `MinimapPointed`. Рисуют Civ3 (`Civ3ConsolePainter`, листы) и свой рендер (`PlainConsolePainter`, кодом); картинка мини-карты —
   `MinimapImage` в `render-common`. Тест — `ConsoleScreenTest` (раскладка сверена с формулами прежнего `Civ3Hud`).
+- `DiplomacyScreen` — переговоры по раскладке Civ3 (портрет, разговор, стол торга, списки сторон со значками разделов, «New | Active»,
+  советник): раскладка, попадания, наведение и чисто интерфейсное (раскрытие разделов, прокрутка, пункты на столе). Игру ведёт
+  `desktop/DiplomacyDialog` (ответы, ИИ, реплики, окно суммы золота); события игрока — `UiAction.Dialog*`. Виджеты `Portrait`, `Advisor`,
+  `Icon`, `Panel(DIALOG_BOX)`, подписи с ролями `DIALOG_*`. Рисуют `Civ3DiplomacyPainter` (листы; без них — запасной вид) и
+  `PlainDialogPainter` (кодом, свой рендер). Тест — `DiplomacyScreenTest` (числа в точках фона 1024×768 выписаны вручную).
 - Дальше по плану переезжают остальные экраны (переговоры, шпионаж, советники, город, окна, панели); пока они старые.

@@ -1,6 +1,8 @@
 ---
 paths:
-  - "render-civ3/src/main/java/dev/game4x/civ3render/DiplomacyScreen.java"
+  - "gui/src/main/java/dev/game4x/gui/DiplomacyScreen.java"
+  - "desktop/src/main/java/dev/game4x/desktop/DiplomacyDialog.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3DiplomacyPainter.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/EspionageScreen.java"
 ---
 
@@ -8,7 +10,7 @@ paths:
 
 Общее о модуле — `desktop/CLAUDE.md`.
 
-- Переговоры (`DiplomacyScreen`, поверх карты и панелей; открывает `PrototypeGame.openDiplomacy`): портрет
+- Переговоры (общий `gui.DiplomacyScreen` — раскладка, ввод, список и стол; игру — ответы, ИИ, реплики, сделки — ведёт `DiplomacyDialog`; рисует Civ3 листами в `Civ3DiplomacyPainter`, своя графика — кодом, `PlainDialogPainter`; поверх карты и панелей; открывает `PrototypeGame.openDiplomacy`): портрет
   правителя `Art/leaderheads/XX.pcx` в рамке листа (ролика нет; без портрета — цвет игрока и название),
   под ним разговор (`Art/Diplomacy/talk_offer.pcx`): реплика правителя и ответы игрока у низа окна —
   предложить сделку, а в войну — обсудить мир (договор сразу лежит на столе), объявить войну (с окном
@@ -32,7 +34,7 @@ paths:
   серые, обоюдное соглашение стоит с обеих сторон; пока сделка обязательна, пункт серый и перед ним в скобках
   оставшиеся ходы («(20) Furs»); отслужившую срок можно щёлкнуть — после окна подтверждения она отменяется
   (`DealRules.cancel`, мирно), а её пункты, которые ещё можно предложить, ложатся на стол новой сделки. ИИ сам приходит к игроку (`DealAi.proposal`): в начале хода, когда закрыты все окна и экраны начала хода (выбор исследования, советник; флаг `proposalPending`, проверка раз в кадр), `PrototypeGame.aiProposal` открывает стол торга с его сделкой (`DiplomacyScreen.offer`), за ход — одного; обмен технологиями — реплика `AITECHTRADE` (`$TECH5` — что даёт ИИ, `$GET6` — что просит; роль `Civ3Diplomacy.OFFERED`), мир с платой игрока — `AIGIVEPEACETREATY` (`$GET3`), мир даром или с доплатой от ИИ — своя строка «This war serves neither of us...» (в оригинале такой записи нет; в перечне платы соглашения не называются — `payment`); города на столе — раздел 9, свои без столицы; игрок отвечает как на своё предложение. В партии по спеке предложение ИИ и вопросы игрока на столе
-  (`DiplomacyScreen.onAsked`) идут в запись (`GameRecord.proposal`, `offer`), подписанные сделки — сами, через
+  (`DiplomacyDialog.onAsked`) идут в запись (`GameRecord.proposal`, `offer`), подписанные сделки — сами, через
   `WorldEvents.dealSigned`. Esc — шаг назад. Экран зовёт правила на мире
   напрямую (приказов-объектов нет). Реплики обеих сторон и названия разделов — из `Text/diplomacy.txt`
   (`Civ3Diplomacy` в `assets`; блок реплик цивилизации — по номеру её записи RACE, `Civ3Scenario.civNumbers`):
