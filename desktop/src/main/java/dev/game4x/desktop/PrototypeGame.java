@@ -3499,7 +3499,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private void handleInput(float dt) {
-        time += dt;
+        // Со снимком (s4x.screenshot) мигание и прочее по часам стоят: кадры должны совпадать от запуска к запуску.
+        if (System.getProperty("s4x.screenshot") == null) {
+            time += dt;
+        }
         tileNotes.update(dt);
         if (Gdx.input.isKeyJustPressed(Input.Keys.F9)) {
             debug.toggle();
