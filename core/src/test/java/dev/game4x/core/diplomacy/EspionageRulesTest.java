@@ -313,12 +313,12 @@ class EspionageRulesTest {
         world.diplomacy().setSpy(0, 1, true);
         int city = capital(world, 1);
         int far = world.cityTile(city);
-        assertThat(world.explored(0, far)).isFalse();
+        assertThat(world.vision().explored(0, far)).isFalse();
 
         int result = EspionageRules.perform(world, 0, 1, STEAL_MAP, true, city, EspionageRules.SAFELY, rolls(0, 0));
 
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.SUCCESS);
-        assertThat(world.explored(0, far)).isTrue();
+        assertThat(world.vision().explored(0, far)).isTrue();
         assertThat(EspionageRules.hasSpy(world, 0, 1)).isTrue();
     }
 

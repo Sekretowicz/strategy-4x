@@ -140,7 +140,7 @@ public final class DiplomacyRules {
         }
         int owner = world.unitOwner(unit);
         return owner != player && owner >= 0 && owner < world.playerCount()
-                && world.visible(player, world.unitTile(unit));
+                && world.vision().visible(player, world.unitTile(unit));
     }
 
     /**

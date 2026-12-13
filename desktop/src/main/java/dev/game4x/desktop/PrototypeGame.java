@@ -414,7 +414,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         animator = new UnitAnimator(unitSprites, sounds, iso, PLAYER_COLORS);
         // Сцену, которая игрока не задевает, он видит, только если её клетка в окне и в его обзоре.
         animator.setScreen(tile -> scripted || onScreen(tile)
-                && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
+                && (viewer() == MapSnapshot.NONE || world.vision().visible(activePlayer, tile)));
         popups = new PopupDialog(sounds);
         advisors.setTradeDesk(this::tradeGoods);
         diplomacy = new DiplomacyDialog(popups, this::refresh,

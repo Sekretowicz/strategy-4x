@@ -205,7 +205,7 @@ public final class MapSnapshot {
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
         int tileCount = map.grid().tileCount();
-        this.fog = world != null && world.fog();
+        this.fog = world != null && world.vision().fog();
         int players = fog ? world.playerCount() : 0;
         this.explored = Bits.create(players * tileCount);
         this.visible = Bits.create(players * tileCount);
@@ -213,20 +213,20 @@ public final class MapSnapshot {
         this.knownOwner = new byte[players * tileCount];
         for (int player = 0; player < players; player++) {
             for (int tile = 0, at = player * tileCount; tile < tileCount; tile++, at++) {
-                if (world.explored(player, tile)) {
+                if (world.vision().explored(player, tile)) {
                     Bits.set(explored, at);
                 }
-                if (world.visible(player, tile)) {
+                if (world.vision().visible(player, tile)) {
                     Bits.set(visible, at);
                 }
-                knownImprovements[at] = (short) world.knownImprovements(player, tile);
-                knownOwner[at] = (byte) world.knownOwner(player, tile);
+                knownImprovements[at] = (short) world.vision().knownImprovements(player, tile);
+                knownOwner[at] = (byte) world.vision().knownOwner(player, tile);
             }
         }
-        int memories = fog ? world.cityMemoryCount() : 0;
+        int memories = fog ? world.vision().cityMemoryCount() : 0;
         long[] order = new long[memories];
         for (int memory = 0; memory < memories; memory++) {
-            order[memory] = (long) (world.cityMemoryPlayer(memory) * tileCount + world.cityMemoryTile(memory)) << 32
+            order[memory] = (long) (world.vision().cityMemoryPlayer(memory) * tileCount + world.vision().cityMemoryTile(memory)) << 32
                     | memory;
         }
         java.util.Arrays.sort(order);
@@ -238,11 +238,11 @@ public final class MapSnapshot {
         for (int n = 0; n < memories; n++) {
             int memory = (int) order[n];
             memoryKey[n] = (int) (order[n] >>> 32);
-            memoryOwner[n] = (byte) world.cityMemoryOwner(memory);
-            memorySize[n] = (short) world.cityMemorySize(memory);
+            memoryOwner[n] = (byte) world.vision().cityMemoryOwner(memory);
+            memorySize[n] = (short) world.vision().cityMemorySize(memory);
             memorySizeLevel[n] = (byte) (memorySize[n] <= world.rules().townMaxSize() ? 0
                     : memorySize[n] <= world.rules().cityMaxSize() ? 1 : 2);
-            memoryName[n] = world.cityMemoryName(memory);
+            memoryName[n] = world.vision().cityMemoryName(memory);
         }
         this.campTile = new int[world == null ? 0 : world.barbarians().campCount()];
         for (int camp = 0; camp < campTile.length; camp++) {

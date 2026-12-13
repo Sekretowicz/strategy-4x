@@ -26,18 +26,18 @@ public final class VisionRules {
      * @return сколько клеток {@code to} узнал или обновил
      */
     public static int giveMap(World world, int from, int to, boolean territoryOnly) {
-        if (!world.fog() || from == to) {
+        if (!world.vision().fog() || from == to) {
             return 0;
         }
         int learned = 0;
         int tiles = world.map().grid().tileCount();
         for (int tile = 0; tile < tiles; tile++) {
-            if (!world.explored(from, tile) || world.visible(to, tile)
+            if (!world.vision().explored(from, tile) || world.vision().visible(to, tile)
                     || territoryOnly && world.tileOwner(tile) != from
-                    || world.explored(to, tile) && !world.visible(from, tile)) {
+                    || world.vision().explored(to, tile) && !world.vision().visible(from, tile)) {
                 continue;
             }
-            world.learnTile(to, tile, from);
+            world.vision().learnTile(to, tile, from);
             learned++;
         }
         return learned;
@@ -48,7 +48,7 @@ public final class VisionRules {
         int count = 0;
         int tiles = world.map().grid().tileCount();
         for (int tile = 0; tile < tiles; tile++) {
-            count += world.explored(player, tile) ? 1 : 0;
+            count += world.vision().explored(player, tile) ? 1 : 0;
         }
         return count;
     }

@@ -71,26 +71,26 @@ class VisionRulesTest {
     @Test
     void unitSeesItsNeighboursOnly() {
         World world = world();
-        assertThat(world.fog()).isTrue();
-        assertThat(world.explored(0, at(20, 20))).isFalse();
+        assertThat(world.vision().fog()).isTrue();
+        assertThat(world.vision().explored(0, at(20, 20))).isFalse();
 
         world.addUnit(WARRIOR, 0, at(20, 20));
 
         // Восемь соседей ромба и сама клетка.
         for (int tile : new int[] {at(20, 20), at(21, 21), at(19, 19), at(21, 19), at(21, 21), at(22, 20),
                 at(18, 20), at(20, 22), at(20, 18)}) {
-            assertThat(world.visible(0, tile)).as("tile %s", grid.posAt(tile)).isTrue();
-            assertThat(world.explored(0, tile)).isTrue();
+            assertThat(world.vision().visible(0, tile)).as("tile %s", grid.posAt(tile)).isTrue();
+            assertThat(world.vision().explored(0, tile)).isTrue();
         }
         assertThat(VisionRules.exploredCount(world, 0)).isEqualTo(9);
         // Вторая клетка в сторону уже не видна; другой игрок не видит ничего.
-        assertThat(world.visible(0, at(24, 20))).isFalse();
-        assertThat(world.visible(0, at(22, 22))).isFalse();
-        assertThat(world.explored(0, at(24, 20))).isFalse();
-        assertThat(world.visible(1, at(20, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(22, 22))).isFalse();
+        assertThat(world.vision().explored(0, at(24, 20))).isFalse();
+        assertThat(world.vision().visible(1, at(20, 20))).isFalse();
         assertThat(VisionRules.exploredCount(world, 1)).isZero();
         // Варвары видят всё: их обзор не ведётся.
-        assertThat(world.visible(world.barbarianPlayer(), at(30, 30))).isTrue();
+        assertThat(world.vision().visible(world.barbarianPlayer(), at(30, 30))).isTrue();
     }
 
     @Test
@@ -101,12 +101,12 @@ class VisionRulesTest {
         world.addUnit(WARRIOR, 0, at(20, 20));
 
         // С холма видно второе кольцо через ровную клетку...
-        assertThat(world.visible(0, at(20, 24))).isTrue();
-        assertThat(world.visible(0, at(22, 22))).isTrue();
+        assertThat(world.vision().visible(0, at(20, 24))).isTrue();
+        assertThat(world.vision().visible(0, at(22, 22))).isTrue();
         // ...но не через холм того же роста: между (20,20) и (24,20) только (22,20).
-        assertThat(world.visible(0, at(24, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).isFalse();
         // Третьего кольца нет.
-        assertThat(world.visible(0, at(20, 26))).isFalse();
+        assertThat(world.vision().visible(0, at(20, 26))).isFalse();
     }
 
     @Test
@@ -117,8 +117,8 @@ class VisionRulesTest {
         World world = world();
         world.addUnit(WARRIOR, 0, at(20, 20));
 
-        assertThat(world.visible(0, at(24, 20))).as("over hills").isTrue();
-        assertThat(world.visible(0, at(16, 20))).as("over mountains").isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).as("over hills").isTrue();
+        assertThat(world.vision().visible(0, at(16, 20))).as("over mountains").isFalse();
     }
 
     @Test
@@ -127,8 +127,8 @@ class VisionRulesTest {
         World world = world();
         world.addUnit(WARRIOR, 0, at(20, 20));
 
-        assertThat(world.visible(0, at(22, 20))).isTrue();
-        assertThat(world.visible(0, at(24, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(22, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(24, 20))).isFalse();
     }
 
     @Test
@@ -137,9 +137,9 @@ class VisionRulesTest {
         World world = world();
         world.addUnit(RADAR, 0, at(20, 20));
 
-        assertThat(world.visible(0, at(24, 20))).isTrue();
-        assertThat(world.visible(0, at(22, 22))).isTrue();
-        assertThat(world.visible(0, at(26, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(22, 22))).isTrue();
+        assertThat(world.vision().visible(0, at(26, 20))).isFalse();
     }
 
     @Test
@@ -149,34 +149,34 @@ class VisionRulesTest {
 
         // Граница — одно кольцо (borderRadius 1), каждая её клетка видит ещё одно.
         assertThat(world.tileOwner(at(22, 20))).isZero();
-        assertThat(world.visible(0, at(24, 20))).isTrue();
-        assertThat(world.visible(0, at(22, 22))).isTrue();
-        assertThat(world.visible(0, at(26, 20))).isFalse();
-        assertThat(world.visible(0, at(23, 23))).isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(22, 22))).isTrue();
+        assertThat(world.vision().visible(0, at(26, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(23, 23))).isFalse();
 
         // Город раздвинул границы — обзор шире (угловые клетки граница Civ3 берёт позже, поэтому по прямой).
         CityRules.setCulture(world, city, 10);
         assertThat(world.tileOwner(at(22, 22))).isZero();
-        assertThat(world.visible(0, at(23, 23))).isTrue();
+        assertThat(world.vision().visible(0, at(23, 23))).isTrue();
     }
 
     @Test
     void capturedCityChangesWhoSeesItAndLoserRemembersIt() {
         World world = world();
         int city = CityRules.place(world, 0, at(20, 20), 3, "Rome", false);
-        assertThat(world.visible(1, at(20, 20))).isFalse();
+        assertThat(world.vision().visible(1, at(20, 20))).isFalse();
 
         CityRules.capture(world, city, 1);
 
-        assertThat(world.visible(1, at(20, 20))).isTrue();
-        assertThat(world.visible(0, at(20, 20))).isFalse();
-        assertThat(world.explored(0, at(20, 20))).isTrue();
-        int memory = world.cityMemoryAt(0, at(20, 20));
+        assertThat(world.vision().visible(1, at(20, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(20, 20))).isFalse();
+        assertThat(world.vision().explored(0, at(20, 20))).isTrue();
+        int memory = world.vision().cityMemoryAt(0, at(20, 20));
         assertThat(memory).isNotEqualTo(World.NONE);
-        assertThat(world.cityMemoryOwner(memory)).isEqualTo(1);
-        assertThat(world.cityMemoryName(memory)).isEqualTo("Rome");
-        assertThat(world.knownOwner(0, at(20, 20))).isEqualTo(1);
-        assertThat(world.cityMemoryAt(1, at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.vision().cityMemoryOwner(memory)).isEqualTo(1);
+        assertThat(world.vision().cityMemoryName(memory)).isEqualTo("Rome");
+        assertThat(world.vision().knownOwner(0, at(20, 20))).isEqualTo(1);
+        assertThat(world.vision().cityMemoryAt(1, at(20, 20))).isEqualTo(World.NONE);
     }
 
     @Test
@@ -188,18 +188,18 @@ class VisionRulesTest {
         world.addUnit(WARRIOR, 0, at(0, 0));
 
         // Соседи за обоими швами.
-        assertThat(world.visible(0, at(38, 0))).isTrue();
-        assertThat(world.visible(0, at(39, 39))).isTrue();
-        assertThat(world.visible(0, at(0, 38))).isTrue();
-        assertThat(world.visible(0, at(1, 39))).isTrue();
-        assertThat(world.visible(0, at(36, 0))).isFalse();
+        assertThat(world.vision().visible(0, at(38, 0))).isTrue();
+        assertThat(world.vision().visible(0, at(39, 39))).isTrue();
+        assertThat(world.vision().visible(0, at(0, 38))).isTrue();
+        assertThat(world.vision().visible(0, at(1, 39))).isTrue();
+        assertThat(world.vision().visible(0, at(36, 0))).isFalse();
         assertThat(VisionRules.exploredCount(world, 0)).isEqualTo(9);
 
         // Шаг через шов: старое скрылось, но осталось разведанным.
         world.setUnitTile(0, at(38, 0));
-        assertThat(world.visible(0, at(36, 0))).isTrue();
-        assertThat(world.visible(0, at(2, 0))).isFalse();
-        assertThat(world.explored(0, at(2, 0))).isTrue();
+        assertThat(world.vision().visible(0, at(36, 0))).isTrue();
+        assertThat(world.vision().visible(0, at(2, 0))).isFalse();
+        assertThat(world.vision().explored(0, at(2, 0))).isTrue();
         assertThat(VisionRules.exploredCount(world, 0)).isEqualTo(14);
     }
 
@@ -211,18 +211,18 @@ class VisionRulesTest {
 
         world.setUnitTile(warrior, at(22, 20));
         // Второй юнит остался — прежняя округа ещё видна.
-        assertThat(world.visible(0, at(18, 20))).isTrue();
-        assertThat(world.sightCount(0, at(21, 21))).isEqualTo(2);
+        assertThat(world.vision().visible(0, at(18, 20))).isTrue();
+        assertThat(world.vision().sightCount(0, at(21, 21))).isEqualTo(2);
 
         world.removeUnit(other);
-        assertThat(world.visible(0, at(18, 20))).isFalse();
-        assertThat(world.explored(0, at(18, 20))).isTrue();
-        assertThat(world.visible(0, at(24, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(18, 20))).isFalse();
+        assertThat(world.vision().explored(0, at(18, 20))).isTrue();
+        assertThat(world.vision().visible(0, at(24, 20))).isTrue();
 
         world.setUnitTile(warrior, at(30, 20));
-        assertThat(world.visible(0, at(24, 20))).isFalse();
-        assertThat(world.explored(0, at(24, 20))).isTrue();
-        assertThat(world.explored(0, at(26, 20))).isFalse();
+        assertThat(world.vision().visible(0, at(24, 20))).isFalse();
+        assertThat(world.vision().explored(0, at(24, 20))).isTrue();
+        assertThat(world.vision().explored(0, at(26, 20))).isFalse();
     }
 
     @Test
@@ -230,18 +230,18 @@ class VisionRulesTest {
         World world = world();
         int city = CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
         int scout = world.addUnit(WARRIOR, 0, at(22, 20));
-        assertThat(world.visible(0, at(20, 20))).isTrue();
-        assertThat(world.cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.vision().visible(0, at(20, 20))).isTrue();
+        assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
 
         world.setUnitTile(scout, at(30, 20));
         world.setCityPopulation(city, 5);
         world.setTileImprovements(at(21, 21), Job.MINE.addTo(world.tileImprovements(at(21, 21))));
 
         // Скрытый город — каким был; новая шахта — не видна.
-        int memory = world.cityMemoryAt(0, at(20, 20));
-        assertThat(world.cityMemorySize(memory)).isEqualTo(2);
-        assertThat(Job.MINE.in(world.knownImprovements(0, at(21, 21)))).isFalse();
-        assertThat(Job.ROAD.in(world.knownImprovements(0, at(20, 20)))).isTrue();
+        int memory = world.vision().cityMemoryAt(0, at(20, 20));
+        assertThat(world.vision().cityMemorySize(memory)).isEqualTo(2);
+        assertThat(Job.MINE.in(world.vision().knownImprovements(0, at(21, 21)))).isFalse();
+        assertThat(Job.ROAD.in(world.vision().knownImprovements(0, at(20, 20)))).isTrue();
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.fog()).isTrue();
         int remembered = snapshot.rememberedCityAt(0, at(20, 20));
@@ -260,12 +260,12 @@ class VisionRulesTest {
 
         // Город разрушен, пока его не видят: память о нём остаётся.
         CityRules.raze(world, city);
-        assertThat(world.cityMemoryAt(0, at(20, 20))).isNotEqualTo(World.NONE);
+        assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isNotEqualTo(World.NONE);
 
         // Вернулся — видит, что есть: памяти больше нет.
         world.setUnitTile(scout, at(22, 20));
-        assertThat(world.cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
-        assertThat(world.knownImprovements(0, at(21, 21))).isEqualTo(world.tileImprovements(at(21, 21)));
+        assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.vision().knownImprovements(0, at(21, 21))).isEqualTo(world.tileImprovements(at(21, 21)));
         assertThat(MapSnapshot.of(world).rememberedCityAt(0, at(20, 20))).isEqualTo(MapSnapshot.NONE);
     }
 
@@ -278,16 +278,16 @@ class VisionRulesTest {
         world.addUnit(WARRIOR, 0, at(20, 20));
 
         assertThat(VisionRules.giveMap(world, 1, 0, true)).isEqualTo(9);
-        assertThat(world.explored(0, at(10, 10))).isTrue();
-        assertThat(world.visible(0, at(10, 10))).isFalse();
-        assertThat(world.cityMemoryAt(0, at(10, 10))).isNotEqualTo(World.NONE);
-        assertThat(world.explored(0, at(30, 30))).isFalse();
+        assertThat(world.vision().explored(0, at(10, 10))).isTrue();
+        assertThat(world.vision().visible(0, at(10, 10))).isFalse();
+        assertThat(world.vision().cityMemoryAt(0, at(10, 10))).isNotEqualTo(World.NONE);
+        assertThat(world.vision().explored(0, at(30, 30))).isFalse();
 
         VisionRules.giveMap(world, 1, 0, false);
-        assertThat(world.explored(0, at(28, 30))).isTrue();
-        assertThat(world.explored(0, at(34, 30))).isTrue();
+        assertThat(world.vision().explored(0, at(28, 30))).isTrue();
+        assertThat(world.vision().explored(0, at(34, 30))).isTrue();
         // Своего обзора обмен не трогает.
-        assertThat(world.visible(0, at(21, 21))).isTrue();
+        assertThat(world.vision().visible(0, at(21, 21))).isTrue();
     }
 
     @Test
@@ -295,9 +295,9 @@ class VisionRulesTest {
         World world = world(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2));
         world.addUnit(WARRIOR, 0, at(20, 20));
 
-        assertThat(world.fog()).isFalse();
-        assertThat(world.visible(1, at(20, 20))).isTrue();
-        assertThat(world.explored(0, at(0, 0))).isTrue();
+        assertThat(world.vision().fog()).isFalse();
+        assertThat(world.vision().visible(1, at(20, 20))).isTrue();
+        assertThat(world.vision().explored(0, at(0, 0))).isTrue();
         assertThat(MapSnapshot.of(world).visible(0, at(0, 0))).isTrue();
         assertThat(VisionRules.giveMap(world, 0, 1, false)).isZero();
     }
@@ -355,17 +355,17 @@ class VisionRulesTest {
             }
             for (int player = 0; player < 2; player++) {
                 for (int t = 0; t < grid.tileCount(); t++) {
-                    counts[player * grid.tileCount() + t] = world.sightCount(player, t);
+                    counts[player * grid.tileCount() + t] = world.vision().sightCount(player, t);
                 }
             }
             long explored = VisionRules.exploredCount(world, 0) * 31L + VisionRules.exploredCount(world, 1);
-            world.rebuildVision();
+            world.vision().rebuildVision();
             for (int player = 0; player < 2; player++) {
                 for (int t = 0; t < grid.tileCount(); t++) {
-                    assertThat(world.sightCount(player, t)).as("step %d, player %d, tile %s", step, player,
+                    assertThat(world.vision().sightCount(player, t)).as("step %d, player %d, tile %s", step, player,
                             grid.posAt(t)).isEqualTo(counts[player * grid.tileCount() + t]);
                     // Видимое всегда разведано.
-                    assertThat(!world.visible(player, t) || world.explored(player, t)).isTrue();
+                    assertThat(!world.vision().visible(player, t) || world.vision().explored(player, t)).isTrue();
                 }
             }
             assertThat(VisionRules.exploredCount(world, 0) * 31L + VisionRules.exploredCount(world, 1))
@@ -374,12 +374,12 @@ class VisionRulesTest {
         long print = 17;
         for (int player = 0; player < 2; player++) {
             for (int t = 0; t < grid.tileCount(); t++) {
-                print = print * 31 + (world.explored(player, t) ? 1 : 0) + 2L * world.sightCount(player, t)
-                        + 7L * world.knownImprovements(player, t) + 13L * world.knownOwner(player, t);
+                print = print * 31 + (world.vision().explored(player, t) ? 1 : 0) + 2L * world.vision().sightCount(player, t)
+                        + 7L * world.vision().knownImprovements(player, t) + 13L * world.vision().knownOwner(player, t);
             }
         }
-        for (int memory = 0; memory < world.cityMemoryCount(); memory++) {
-            print = print * 31 + world.cityMemoryTile(memory) * 3L + world.cityMemorySize(memory);
+        for (int memory = 0; memory < world.vision().cityMemoryCount(); memory++) {
+            print = print * 31 + world.vision().cityMemoryTile(memory) * 3L + world.vision().cityMemorySize(memory);
         }
         return print;
     }
