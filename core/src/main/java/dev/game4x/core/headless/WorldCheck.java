@@ -89,7 +89,7 @@ public final class WorldCheck {
             if (worker != World.NONE && world.cityOwner(worker) != tileOwner) {
                 report.violation("worked-tile-outside-borders", at(world, tile) + " by " + world.cityName(worker));
             }
-            if (world.colonyAt(tile) != World.NONE && tileOwner != World.NONE) {
+            if (world.colonies().at(tile) != World.NONE && tileOwner != World.NONE) {
                 report.violation("colony-inside-borders", at(world, tile));
             }
         }

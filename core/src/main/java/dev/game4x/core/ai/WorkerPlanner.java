@@ -391,9 +391,9 @@ public final class WorkerPlanner {
                 mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
             }
         }
-        for (int colony = 0; colony < world.colonyCount(); colony++) {
-            int tile = world.colonyTile(colony);
-            int city = world.colonyOwner(colony) == player ? nearestCity(tile) : World.NONE;
+        for (int colony = 0; colony < world.colonies().count(); colony++) {
+            int tile = world.colonies().tile(colony);
+            int city = world.colonies().owner(colony) == player ? nearestCity(tile) : World.NONE;
             if (city != World.NONE) {
                 mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
             }
@@ -407,7 +407,7 @@ public final class WorkerPlanner {
     private void mark(int[] path, boolean resource) {
         for (int tile : path) {
             // Колонии дорога на своей клетке не нужна: она сама себе дорога.
-            if (!WorkRules.has(world, tile, Job.ROAD) && world.colonyAt(tile) == World.NONE) {
+            if (!WorkRules.has(world, tile, Job.ROAD) && world.colonies().at(tile) == World.NONE) {
                 Bits.set(wantsRoad, tile);
                 if (resource) {
                     Bits.set(wantsResourceRoad, tile);

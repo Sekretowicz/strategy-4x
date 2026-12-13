@@ -250,10 +250,8 @@ public final class World {
     private final TradeState trade;
     /** Сколько раз менялся список городов: растёт, когда город появляется или стирается. */
     private int cityVersion;
-    /** Колонии: клетка и владелец; номер колонии непостоянен. */
-    private int colonyCount;
-    private int[] colonyTile = new int[4];
-    private byte[] colonyOwner = new byte[4];
+    /** Колонии: клетка и владелец. */
+    private final ColonyState colonies;
     /** Наместник города: что он делает за игрока, биты {@link CityGovernor}; у игрока — для новых городов. */
     private byte[] cityGovernor = new byte[16];
     private final byte[] playerGovernor;
@@ -415,6 +413,7 @@ public final class World {
         // Своя копия карты: рабочие снимают с неё покров, а исходная годится для другой партии.
         this.map = map.ownCopy();
         this.trade = new TradeState(map.resourceTypes().size());
+        this.colonies = new ColonyState(trade);
         this.rules = rules;
         this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
@@ -1516,47 +1515,9 @@ public final class World {
 
     // ---- Колонии
 
-    public int colonyCount() {
-        return colonyCount;
-    }
-
-    /** Клетка колонии. Номер колонии непостоянен: после {@link #removeColony} его может занять другая. */
-    public int colonyTile(int colony) {
-        return colonyTile[colony];
-    }
-
-    public int colonyOwner(int colony) {
-        return colonyOwner[colony];
-    }
-
-    /** Номер колонии на клетке или {@link #NONE}. */
-    public int colonyAt(int tile) {
-        for (int colony = 0; colony < colonyCount; colony++) {
-            if (colonyTile[colony] == tile) {
-                return colony;
-            }
-        }
-        return NONE;
-    }
-
-    /** Заводит колонию без проверки правил. */
-    public int addColony(int tile, int owner) {
-        if (colonyCount == colonyTile.length) {
-            colonyTile = Arrays.copyOf(colonyTile, colonyCount * 2);
-            colonyOwner = Arrays.copyOf(colonyOwner, colonyCount * 2);
-        }
-        colonyTile[colonyCount] = tile;
-        colonyOwner[colonyCount] = (byte) owner;
-        trade.markStale();
-        return colonyCount++;
-    }
-
-    /** Убирает колонию; её номер достаётся последней из оставшихся. */
-    public void removeColony(int colony) {
-        colonyCount--;
-        colonyTile[colony] = colonyTile[colonyCount];
-        colonyOwner[colony] = colonyOwner[colonyCount];
-        trade.markStale();
+    /** Колонии: клетка и владелец. */
+    public ColonyState colonies() {
+        return colonies;
     }
 
     // ---- Наместник и память о принуждении
@@ -2635,10 +2596,7 @@ public final class World {
                 hash = mix(hash, turn);
                 hash = victory.mixOther(hash);
                 hash = barbarians.mix(hash);
-                hash = mix(hash, colonyCount);
-                for (int colony = 0; colony < colonyCount; colony++) {
-                    hash = mix(hash, (long) colonyTile[colony] << 8 | colonyOwner[colony] & 0xFF);
-                }
+                hash = colonies.mix(hash);
                 hash = mix(hash, spaceshipLossCount);
                 for (int loss = 0; loss < spaceshipLossCount; loss++) {
                     hash = mix(hash, (long) spaceshipLossVictim[loss] << 32 | spaceshipLossBy[loss] & 0xFFFFFFFFL);

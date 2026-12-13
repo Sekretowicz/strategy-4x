@@ -254,8 +254,8 @@ class MoodRulesTest {
 
         // Рабочий ушёл в колонию.
         assertThat(world.unitExists(worker)).isFalse();
-        assertThat(world.colonyAt(at(20, 26))).isNotEqualTo(World.NONE);
-        assertThat(world.colonyOwner(world.colonyAt(at(20, 26)))).isZero();
+        assertThat(world.colonies().at(at(20, 26))).isNotEqualTo(World.NONE);
+        assertThat(world.colonies().owner(world.colonies().at(at(20, 26)))).isZero();
         assertThat(MapSnapshot.of(world).colonyCount()).isEqualTo(1);
         // Без дороги от колонии до города ресурс не доходит.
         assertThat(TradeRules.luxuries(world, city)).isZero();
@@ -267,7 +267,7 @@ class MoodRulesTest {
         int enemy = world.addUnit(WARRIOR, 1, at(21, 27));
         world.setUnitMoves(enemy, world.moveScale());
         assertThat(UnitRules.move(world, enemy, at(20, 26))).isEqualTo(UnitRules.Move.OK);
-        assertThat(world.colonyCount()).isZero();
+        assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
         assertThat(TradeRules.luxuries(world, city)).isZero();
     }
@@ -277,12 +277,12 @@ class MoodRulesTest {
         resources[at(20, 26)] = 0;
         World world = world();
         city(world, 20, 20, 2);
-        world.addColony(at(20, 26), 0);
+        world.colonies().add(at(20, 26), 0);
         world.setTileImprovements(at(20, 26), Job.COLONY.code());
 
         CityRules.found(world, 0, at(20, 28), "Second");
 
-        assertThat(world.colonyCount()).isZero();
+        assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
     }
 
@@ -298,7 +298,7 @@ class MoodRulesTest {
         CityRules.found(world, 1, at(20, 28), "Neighbour");
         WorkRules.endTurn(world);
 
-        assertThat(world.colonyCount()).isZero();
+        assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
         assertThat(world.unitExists(worker)).isTrue();
         assertThat(world.unitJob(worker)).isZero();

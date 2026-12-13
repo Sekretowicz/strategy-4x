@@ -347,7 +347,7 @@ public final class WorkRules {
                 }
                 if (own == Job.COLONY) {
                     // Колонию основал этот рабочий: он уходит в неё.
-                    world.addColony(tile, world.unitOwner(unit));
+                    world.colonies().add(tile, world.unitOwner(unit));
                     world.removeUnit(unit);
                     continue;
                 }
@@ -406,11 +406,11 @@ public final class WorkRules {
      * @return была ли колония
      */
     static boolean dropColony(World world, int tile) {
-        int colony = world.colonyAt(tile);
+        int colony = world.colonies().at(tile);
         if (colony == World.NONE) {
             return false;
         }
-        world.removeColony(colony);
+        world.colonies().remove(colony);
         if (Job.COLONY.in(world.tileImprovements(tile))) {
             world.setTileImprovements(tile, Job.COLONY.layer().clear(world.tileImprovements(tile)));
         }
@@ -419,8 +419,8 @@ public final class WorkRules {
 
     /** Юнит, вошедший в чужую колонию, уничтожает её. */
     static boolean overrun(World world, int unit) {
-        int colony = world.colonyAt(world.unitTile(unit));
-        return colony != World.NONE && world.colonyOwner(colony) != world.unitOwner(unit)
+        int colony = world.colonies().at(world.unitTile(unit));
+        return colony != World.NONE && world.colonies().owner(colony) != world.unitOwner(unit)
                 && dropColony(world, world.unitTile(unit));
     }
 

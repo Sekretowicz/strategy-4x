@@ -211,9 +211,9 @@ public final class VictoryRules {
                 world.removeUnit(unit);
             }
         }
-        for (int colony = world.colonyCount() - 1; colony >= 0; colony--) {
-            if (world.colonyOwner(colony) == player) {
-                WorkRules.dropColony(world, world.colonyTile(colony));
+        for (int colony = world.colonies().count() - 1; colony >= 0; colony--) {
+            if (world.colonies().owner(colony) == player) {
+                WorkRules.dropColony(world, world.colonies().tile(colony));
             }
         }
         // С конца: место снесённого города занимает последний, уже просмотренный.

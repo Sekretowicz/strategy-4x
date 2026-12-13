@@ -867,9 +867,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     / Math.max(1, now[player][Metric.WORKED_TILES.ordinal()]);
             now[player][Metric.WORKERS_WANTED.ordinal()] = WorkerNeed.wanted(world, player, danger[player]);
         }
-        for (int colony = 0; colony < world.colonyCount(); colony++) {
-            if (world.colonyOwner(colony) < players) {
-                now[world.colonyOwner(colony)][Metric.COLONIES.ordinal()]++;
+        for (int colony = 0; colony < world.colonies().count(); colony++) {
+            if (world.colonies().owner(colony) < players) {
+                now[world.colonies().owner(colony)][Metric.COLONIES.ordinal()]++;
             }
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {

@@ -365,7 +365,7 @@ class GovernmentAndTradeTest {
         assertThat(colony.job()).isEqualTo(Job.COLONY);
 
         // Колония стоит — теперь нужна дорога от неё к городу и дорога к вину.
-        world.addColony(at(20, 26), 0);
+        world.colonies().add(at(20, 26), 0);
         world.setTileImprovements(at(20, 26), Job.COLONY.code());
         planner = new WorkerPlanner(world, 0, pathfinder, scratch);
         WorkerPlanner.Task task = planner.choose(worker, reach);
@@ -380,7 +380,7 @@ class GovernmentAndTradeTest {
         resources[at(20, 14)] = 1;
         World again = world();
         CityRules.found(again, 0, at(20, 20), "Town");
-        again.addColony(at(20, 26), 0);
+        again.colonies().add(at(20, 26), 0);
         again.setTileImprovements(at(20, 26), Job.COLONY.code());
         road(again, at(20, 22));
         road(again, at(20, 24));

@@ -89,8 +89,8 @@ public final class TradeRules {
         if (world.tileOwner(tile) == player) {
             return true;
         }
-        int colony = world.colonyAt(tile);
-        return colony != World.NONE && world.colonyOwner(colony) == player;
+        int colony = world.colonies().at(tile);
+        return colony != World.NONE && world.colonies().owner(colony) == player;
     }
 
     /** Глубина воды для сети: биты у типа грунта и у игрока; суша — ноль. */

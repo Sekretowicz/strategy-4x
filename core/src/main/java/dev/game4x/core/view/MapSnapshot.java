@@ -446,10 +446,10 @@ public final class MapSnapshot {
             playerGovernment[player * 2] = (byte) world.playerGovernment(player);
             playerGovernment[player * 2 + 1] = (byte) world.playerAnarchy(player);
         }
-        this.colonies = new int[world == null ? 0 : world.colonyCount() * 2];
+        this.colonies = new int[world == null ? 0 : world.colonies().count() * 2];
         for (int colony = 0; colony * 2 < colonies.length; colony++) {
-            colonies[colony * 2] = world.colonyTile(colony);
-            colonies[colony * 2 + 1] = world.colonyOwner(colony);
+            colonies[colony * 2] = world.colonies().tile(colony);
+            colonies[colony * 2 + 1] = world.colonies().owner(colony);
         }
         this.cityCulture = new int[cities * 3];
         this.cityOrigin = new int[cities * 2];
