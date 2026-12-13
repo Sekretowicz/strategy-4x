@@ -330,6 +330,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.CHOOSER_ROW) {
+            city.chooserRow(row, width, height);
+            return;
+        }
         if (row.kind() == RowKind.CITY_CARD) {
             city.card(row, width, height);
             return;

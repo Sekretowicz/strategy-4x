@@ -20,7 +20,6 @@ import dev.game4x.civ3render.Civ3CityRenderer;
 import dev.game4x.civ3render.LeaderArt;
 import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.civ3render.Civ3UnitRenderer;
-import dev.game4x.civ3render.CityScreen;
 import dev.game4x.civ3render.Civ3Render;
 import dev.game4x.civ3render.UnitAnimator;
 import dev.game4x.civ3render.Civ3TerrainRenderer;
@@ -37,7 +36,6 @@ import dev.game4x.gui.Render;
 import dev.game4x.gui.TileNotes;
 import dev.game4x.gui.TileInfoScreen;
 import dev.game4x.gui.UiAction;
-import dev.game4x.renderproc.ProcCityScreen;
 import dev.game4x.renderproc.ProcSprites;
 import dev.game4x.renderproc.ProcTerrainRenderer;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -192,7 +190,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Собственная графика проекта: есть, когда установки Civ3 нет (или задан {@code -Ds4x.art=proc}). */
     private ProcSprites proc;
     private ProcTerrainRenderer procTerrain;
-    private ProcCityScreen procCity;
     /** Какой ползунок тянут на странице внутреннего советника (-1 — никакой). */
     private GeneratedMap generatedMaps;
     /** Запись партии по спеке плейтеста ({@code s4x.spec}); {@code null} — партия не пишется. */
@@ -232,9 +229,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3ImprovementRenderer improvements;
     private Civ3FogRenderer fog;
     private AdvisorDialog advisors;
-    /** Новый экран города на общем слое gui (переходное: заменит прежний, когда будут готовы все части). */
-    private final CityDialog newCity = new CityDialog();
-    private static final boolean NEW_CITY = "on".equals(System.getProperty("s4x.newcity"));
+    /** Экран города на общем слое gui: данные и подписи — {@link CityDialog}, раскладка и ввод — {@code gui.CityScreen}. */
+    private final CityDialog cityScreen = new CityDialog();
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
     /** Переговоры: игру ведёт контроллер, раскладку и ввод — общий слой {@code gui}, рисует выбранный рендер. */
@@ -320,7 +316,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private String fightResult;
     private boolean fightWon;
     private CityView cityView;
-    private CityScreen cityScreen;
     private BuildingIcons buildingIcons;
     /** Нижняя панель (раскладка Civ3, общая для обоих рендеров) и картинка мини-карты, которую рисуют рендеры. */
     private final ConsoleScreen console = new ConsoleScreen();
@@ -370,7 +365,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int[] unitMenuTypes = new int[0];
     /** Технология для каждой строки списка под кнопкой науки. */
     private int[] researchMenuTechs = new int[0];
-    private boolean closeHovered;
     /** Клетка с городом, по которой щёлкнули один раз и ждут второго щелчка, или {@link World#NONE}. */
     private int pendingCityClick = World.NONE;
     private float pendingCityClickAt;
@@ -380,10 +374,6 @@ public final class PrototypeGame extends ApplicationAdapter {
     private float rightDragged;
     private static final float RIGHT_CLICK_SLACK = 6;
     /** Экран города: курсор над блоком производства и строка списка производства под курсором. */
-    private boolean productionHovered;
-    private int actionHovered = CityScreen.NO_ACTION;
-    private int chooserHovered = World.NONE;
-    private boolean closePressed;
     private boolean leftWasDown;
     private boolean leftJustDown;
     private boolean leftReleased;
@@ -394,7 +384,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         proc = civ3.isEmpty() ? ProcSprites.create() : null;
         uiScale = proc == null ? 1f : Float.parseFloat(System.getProperty("s4x.uiscale",
                 String.valueOf(Gdx.app.getPreferences("strategy4x-ui").getFloat("uiscale", 1f))));
-        procCity = proc == null ? null : new ProcCityScreen(proc);
         // Партия по спеке: мир из файла правил плейтеста, сценария нет.
         record = GameRecord.fromProperties().orElse(null);
         // За остальных ходит ИИ, поэтому туман по умолчанию есть, как в партии против ИИ.
@@ -449,9 +438,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Без листа Civ3 урожай клеток — те же значки, что в сводке города: еда, щиты, торговля.
             cityView.setFallbackIcons(proc.emoji("1f33e"), proc.emoji("1f528"), proc.emoji("1f4b0"));
         }
-        cityScreen = new CityScreen(civ3, panel.font(), panel.smallFont(), citizenHeads);
         buildingIcons = new BuildingIcons(civ3);
-        cityScreen.setBuildingIcons(buildingIcons);
         camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
@@ -566,12 +553,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                         }
                     }
                 }
-                case 'P' -> cityScreen.openChooser(openCity);
-                case 'G' -> openCity = openCity == World.NONE ? openCity : CityScreen.neighborCity(map, openCity, 1);
+                case 'P' -> cityScreen.screen().openChooser(openCity, -1);
+                case 'G' -> openCity = openCity == World.NONE ? openCity : CityDialog.neighborCity(map, openCity, 1);
                 case 'O' -> {
                     if (openCity != World.NONE) {
-                        cityScreen.layout(uiW(), uiH());
-                        cityScreen.openListChooser(map, CityScreen.neighborCity(map, openCity, 1), openCity);
+                        int next = CityDialog.neighborCity(map, openCity, 1);
+                        cityScreen.screen().layout(uiW(), uiH());
+                        cityScreen.screen().openChooser(next, cityScreen.screen().plaqueRowOf(next));
                     }
                 }
                 case '8' -> startRevolution();
@@ -980,18 +968,14 @@ public final class PrototypeGame extends ApplicationAdapter {
                     advisors.scroll((int) Math.signum(amountY), uiMX(), uiW(), uiH());
                     return true;
                 }
-                if (procCityOpen()) {
-                    if (procCity.contains(uiMX(), uiMY(), uiW(), uiH())) {
-                        procCity.scroll((int) Math.signum(amountY), map, openCity);
-                    } else {
-                        // Над картой между панелями колесо приближает и отдаляет её, как обычно.
-                        zoomBy((float) Math.pow(1.15, amountY));
-                    }
-                    return true;
-                }
                 if (cityScreenOpen()) {
                     // На экране города масштаб карты закреплён, а колесо листает список производства.
-                    cityScreen.scrollChooser((int) Math.signum(amountY), map, openCity);
+                    if (cityScreen.screen().chooserOpen()) {
+                        cityScreen.screen().scrollChooser((int) Math.signum(amountY));
+                    } else {
+                        cityScreen.screen().scrollImprovements((int) Math.signum(amountY), uiMX(), uiMY());
+                        cityScreen.screen().scrollList((int) Math.signum(amountY), uiMX());
+                    }
                     return true;
                 }
                 zoomBy((float) Math.pow(1.15, amountY));
@@ -1835,7 +1819,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         espionage.close();
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
-        newCity.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
         world = shown;
         activePlayer = 0;
@@ -2225,85 +2208,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         return panelVisible ? 412 : 21;
     }
 
-    /** Открыт ли собственный экран города (режим без листов Civ3). */
-    private boolean procCityOpen() {
-        return !NEW_CITY && procCity != null && openCity != World.NONE && !cityScreen.available() && !advisors.isOpen();
-    }
-
-    /** Ввод при собственном экране города: строка списка меняет производство, кнопки — остальное. */
-    private void handleProcCityInput() {
-        hovered = null;
-        path = new int[0];
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            openCity = World.NONE;
-            procCity.reset();
-            return;
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
-            endTurn();
-            return;
-        }
-        if (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT)) {
-            if (Gdx.input.isKeyJustPressed(Input.Keys.EQUALS) || Gdx.input.isKeyJustPressed(Input.Keys.PLUS)) {
-                stepUiScale(1);
-            } else if (Gdx.input.isKeyJustPressed(Input.Keys.MINUS)) {
-                stepUiScale(-1);
-            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_0)) {
-                setUiScale(1f);
-            }
-        } else {
-            if (Gdx.input.isKeyJustPressed(Input.Keys.EQUALS)) zoomBy(0.8f);
-            if (Gdx.input.isKeyJustPressed(Input.Keys.MINUS)) zoomBy(1.25f);
-        }
-        if (!leftJustDown) {
-            return;
-        }
-        if (!procCity.contains(uiMX(), uiMY(), uiW(), uiH())) {
-            // Щелчок по карте между панелями: поставить или снять жителя на этой клетке.
-            Vector3 point = camera.unproject(new Vector3(Gdx.input.getX(), Gdx.input.getY(), 0));
-            TilePos tile = iso.tileAt(point.x, point.y);
-            if (grid.contains(tile)) {
-                clickInCity(grid.indexOf(grid.normalize(tile)));
-            }
-            return;
-        }
-        int hit = procCity.hit(uiMX(), uiMY(), uiW(),
-                uiH(), map, openCity);
-        switch (hit) {
-            case ProcCityScreen.NONE -> {
-            }
-            case ProcCityScreen.ACTION_CLOSE -> {
-                sounds.ui(SoundPlayer.CANCEL);
-                openCity = World.NONE;
-                procCity.reset();
-            }
-            case ProcCityScreen.ACTION_PREVIOUS, ProcCityScreen.ACTION_NEXT -> {
-                int other = CityScreen.neighborCity(map, openCity, hit == ProcCityScreen.ACTION_NEXT ? 1 : -1);
-                if (other != World.NONE) {
-                    openCity = other;
-                    procCity.reset();
-                }
-            }
-            case ProcCityScreen.ACTION_HURRY -> hurryProduction(openCity);
-            case ProcCityScreen.ACTION_WORKERS -> {
-                CityRules.assignWorkers(world, openCity);
-                int shown = openCity;
-                refresh();
-                openCity = shown;
-            }
-            default -> {
-                int item = procCity.itemAt(hit, map, openCity);
-                if (item != ProcCityScreen.NONE) {
-                    sounds.ui(SoundPlayer.CLICK);
-                    chooseProduction(openCity, item);
-                }
-            }
-        }
-    }
-
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
     private boolean cityScreenOpen() {
-        return openCity != World.NONE && (NEW_CITY || cityScreen.available());
+        return openCity != World.NONE && !advisors.isOpen();
     }
 
     /**
@@ -2311,17 +2218,12 @@ public final class PrototypeGame extends ApplicationAdapter {
      * город должен оказаться посередине окна в рамке, в натуральном масштабе.
      */
     private void frameCity() {
-        int wanted = cityScreenOpen() || procCityOpen() ? openCity : World.NONE;
-        cityScreen.layout(uiW(), uiH());
-        newCity.screen().layout(uiW(), uiH());
+        int wanted = cityScreenOpen() ? openCity : World.NONE;
+        cityScreen.screen().layout(uiW(), uiH());
         if (wanted == World.NONE) {
             cityScreen.closeChooser();
         }
         if (wanted == framedCity) {
-            if (procCityOpen()) {
-                // Камеру могли сдвинуть, окно или масштаб интерфейса — измениться: город держим ровно посередине.
-                centerProcCity(wanted);
-            }
             return;
         }
         if (framedCity == World.NONE) {
@@ -2334,36 +2236,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             camera.zoom = savedZoom;
         } else {
             int tile = world.cityTile(wanted);
-            if (procCityOpen()) {
-                centerProcCity(wanted);
-                framedCity = wanted;
-                return;
-            }
             camera.zoom = 1;
             camera.position.set(
-                    iso.worldX(grid.x(tile), grid.y(tile)) - ((NEW_CITY ? newCity.screen().windowCenterX()
-                            : cityScreen.windowCenterX()) - uiW() / 2f),
-                    iso.worldY(grid.x(tile), grid.y(tile)) - ((NEW_CITY ? uiH() - newCity.screen().windowCenterY()
-                            : cityScreen.windowCenterY()) - uiH() / 2f),
+                    iso.worldX(grid.x(tile), grid.y(tile)) - (cityScreen.screen().windowCenterX() - uiW() / 2f),
+                    iso.worldY(grid.x(tile), grid.y(tile)) - (uiH() - cityScreen.screen().windowCenterY() - uiH() / 2f),
                     0);
         }
         framedCity = wanted;
-    }
-
-    /**
-     * Две панели города по краям (поля и ширины — {@code ProcCityScreen}): город ставится ровно на середину
-     * просвета между ними по горизонтали и посередине окна по вертикали, округа вписана зумом.
-     */
-    private void centerProcCity(int city) {
-        int tile = world.cityTile(city);
-        float scale = uiScale();
-        float freeLeft = ProcCityScreen.LEFT_WIDTH + ProcCityScreen.MARGIN;
-        float freeRight = uiW() - ProcCityScreen.RIGHT_WIDTH - ProcCityScreen.MARGIN;
-        camera.zoom = Math.max(0.5f, Math.min(2f, 560f / Math.max(1f, (freeRight - freeLeft) * scale)));
-        float centerX = (freeLeft + freeRight) / 2f;
-        camera.position.set(
-                iso.worldX(grid.x(tile), grid.y(tile)) - (centerX * scale - Gdx.graphics.getWidth() / 2f) * camera.zoom,
-                iso.worldY(grid.x(tile), grid.y(tile)), 0);
     }
 
     /** Берёт новый снимок мира после того, как правила его изменили. */
@@ -2576,10 +2455,6 @@ public final class PrototypeGame extends ApplicationAdapter {
             return 1f;
         }
         float fit = Gdx.graphics.getWidth() / 1000f;
-        if (procCityOpen()) {
-            // Две панели города (≈780 точек) и просвет карты между ними (≈320) должны помещаться.
-            fit = Math.min(Gdx.graphics.getWidth() / 1100f, Gdx.graphics.getHeight() / 520f);
-        }
         return Math.max(1f, Math.min(uiScale, fit));
     }
 
@@ -2638,10 +2513,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (forced != null) {
             boolean pressed = forced.startsWith("pressed:");
             String what = forced.substring(forced.indexOf(':') + 1);
-            if (what.equals("close")) {
-                closeHovered = true;
-                closePressed = pressed;
-            } else {
+            if (!what.equals("close")) {
                 int command = Integer.parseInt(what);
                 console.forceState(command, pressed ? command : Commands.NO_COMMAND);
                 hud.forceState(HudScreen.BUTTON_CITY, pressed ? HudScreen.BUTTON_CITY : HudScreen.NO_BUTTON);
@@ -2993,29 +2865,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (fullCity) {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
-            if (NEW_CITY) {
-                render.begin(uiW(), uiH());
-                newCity.paint(render, uiW(), uiH(), forcedMouse == null ? uiMX() : forcedMouse[0],
-                        forcedMouse == null ? uiMY() : forcedMouse[1], map, openCity);
-                render.end();
-                finishFrame();
-                return;
-            }
-            cityScreen.draw(shapes, batch, uiW(), uiH(), map, openCity, units,
-                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
-                    closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered,
-                    actionHovered);
+            render.begin(uiW(), uiH());
+            cityScreen.paint(render, uiW(), uiH(), forcedMouse == null ? uiMX() : forcedMouse[0],
+                    forcedMouse == null ? uiMY() : forcedMouse[1], map, openCity);
+            render.end();
             finishFrame();
             return;
         }
-        boolean cityOverlay = procCityOpen();
-        if (cityOverlay) {
-            // Над картой между панелями города — только сообщения игры; полосу кнопок и сведения прячем.
-            // Проекцию экрана выставлял Hud.draw; без него — сами: окна поверх рисуют в точках интерфейса.
-            shapes.getProjectionMatrix().setToOrtho2D(0, 0, uiW(), uiH());
-            batch.getProjectionMatrix().setToOrtho2D(0, 0, uiW(), uiH());
-            panel.drawStatus(batch, uiW(), uiH(), ProcCityScreen.LEFT_WIDTH + 24, 24);
-        } else if (panelVisible) {
+        if (panelVisible) {
             panel.draw(shapes, batch, uiW(), uiH());
         } else {
             // Сообщения игры живут в панели; без неё — строкой под кнопками меню.
@@ -3028,28 +2885,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         console.setCommandState(new ConsoleScreen.CommandState(mode == ClickMode.PLAY && world.unitExists(selectedUnit),
                 abilities(), consoleButtons()));
         console.setModel(consoleModel(tile));
-        if (!cityOverlay) {
-            hud.setModel(hudModel(placing, turnReady));
-            render.begin(uiW(), uiH());
-            hud.paint(render, uiW(), uiH());
-            console.paintMenu(render, uiW(), uiH());
-            render.end();
-        }
+        hud.setModel(hudModel(placing, turnReady));
+        render.begin(uiW(), uiH());
+        hud.paint(render, uiW(), uiH());
+        console.paintMenu(render, uiW(), uiH());
+        render.end();
         render.begin(uiW(), uiH());
         contextMenu.paint(render);
         // Нижняя панель: свои экраны города и советников закрывают её сами.
-        if (!procCityOpen()) {
-            console.paint(render, uiW(), uiH());
-        }
+        console.paint(render, uiW(), uiH());
         render.end();
-        if (procCityOpen()) {
-            scaleProcFonts(PROC_SCREEN_FONT);
-            procCity.draw(shapes, batch, panel.font(), panel.smallFont(), map, openCity,
-                    PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length], uiW(),
-                    uiH(), procCity.hit(uiMX(), uiMY(),
-                            uiW(), uiH(), map, openCity));
-            scaleProcFonts(1f / PROC_SCREEN_FONT);
-        }
         if (tileInfoScreen.isOpen()) {
             drawTileInfo();
         }
@@ -3295,10 +3140,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (cityScreenOpen()) {
             handleCityScreenInput();
-            return;
-        }
-        if (procCityOpen()) {
-            handleProcCityInput();
             return;
         }
         if (tileInfoScreen.isOpen()) {
@@ -3686,9 +3527,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 sounds.ui(SoundPlayer.CITY);
                 openCity = value;
                 selectedUnit = World.NONE;
-                if (action == MENU_PRODUCTION && cityScreen.available()) {
-                    cityScreen.layout(uiW(), uiH());
-                    cityScreen.openChooser(value);
+                if (action == MENU_PRODUCTION) {
+                    cityScreen.screen().layout(uiW(), uiH());
+                    cityScreen.screen().openChooser(value, -1);
                 }
             }
             default -> {
@@ -3889,127 +3730,64 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void handleCityScreenInput() {
         hovered = null;
         path = new int[0];
-        if (NEW_CITY) {
-            for (dev.game4x.gui.UiAction action : newCity.update(frameInput(), uiW(), uiH(), map, openCity)) {
-                switch (action) {
-                    case dev.game4x.gui.UiAction.CityClose close -> {
-                        sounds.ui(SoundPlayer.CANCEL);
-                        openCity = World.NONE;
-                    }
-                    case dev.game4x.gui.UiAction.CityPick pick -> {
-                        sounds.ui(SoundPlayer.CLICK);
-                        openCity = pick.city();
-                    }
-                    case dev.game4x.gui.UiAction.CityStep step -> {
-                        sounds.ui(SoundPlayer.CLICK);
-                        openCity = CityScreen.neighborCity(map, openCity, step.step());
-                    }
-                    default -> {
-                    }
-                }
-                if (openCity == World.NONE) {
-                    return;
-                }
-            }
-            return;
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            // Esc сначала закрывает список производства, потом сам экран.
-            if (cityScreen.chooserOpen()) {
-                cityScreen.closeChooser();
-            } else {
-                openCity = World.NONE;
-            }
-            return;
-        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
             endTurn();
             return;
         }
-        int mouseX = uiMX();
-        int mouseY = uiMY();
-        int height = uiH();
-        cityScreen.layout(uiW(), height);
-        if (cityScreen.chooserOpen()) {
-            // Пока открыт список, щелчок либо выбирает строку, либо закрывает его.
-            closeHovered = false;
-            productionHovered = false;
-            actionHovered = CityScreen.NO_ACTION;
-            cityScreen.hoverCitizen(-1);
-            chooserHovered = cityScreen.chooserTypeAt(mouseX, mouseY, height, map);
-            if (leftJustDown) {
-                if (chooserHovered != World.NONE) {
-                    sounds.ui(SoundPlayer.CLICK);
-                    chooseProduction(cityScreen.chooserCity(), chooserHovered);
+        boolean consumed = false;
+        for (dev.game4x.gui.UiAction action : cityScreen.update(frameInput(), uiW(), uiH(), map, openCity)) {
+            consumed = true;
+            switch (action) {
+                case dev.game4x.gui.UiAction.CityClose close -> {
+                    sounds.ui(SoundPlayer.CANCEL);
+                    openCity = World.NONE;
                 }
-                cityScreen.closeChooser();
-                chooserHovered = World.NONE;
+                case dev.game4x.gui.UiAction.CityStep step -> {
+                    sounds.ui(SoundPlayer.CLICK);
+                    openCity = CityDialog.neighborCity(map, openCity, step.step());
+                }
+                case dev.game4x.gui.UiAction.CityPick pick -> {
+                    sounds.ui(SoundPlayer.CLICK);
+                    openCity = pick.city();
+                }
+                case dev.game4x.gui.UiAction.CityProduction production -> {
+                    // Значок производства в строке плашки: список этого города, сам экран остаётся на месте.
+                    sounds.ui(SoundPlayer.CHOOSE);
+                    cityScreen.screen().openChooser(production.city(), cityScreen.screen().plaqueRowOf(production.city()));
+                }
+                case dev.game4x.gui.UiAction.CityChooser chooser -> {
+                    sounds.ui(SoundPlayer.CHOOSE);
+                    cityScreen.screen().openChooser(openCity, -1);
+                }
+                case dev.game4x.gui.UiAction.CityBuild build -> {
+                    sounds.ui(SoundPlayer.CLICK);
+                    chooseProduction(build.city(), build.item());
+                }
+                case dev.game4x.gui.UiAction.CityActionPressed pressed -> {
+                    sounds.ui(SoundPlayer.CLICK);
+                    if (pressed.action() == 0) {
+                        openGovernor(openCity);
+                    } else {
+                        hurryProduction(openCity);
+                    }
+                }
+                case dev.game4x.gui.UiAction.CityCitizen citizen -> {
+                    // Головы жителей лежат поверх карты округи: щелчок по недовольному — отчего он недоволен.
+                    if (CitizenHeads.mood(map, openCity, citizen.citizen()) == CitizenHeads.UNHAPPY) {
+                        sounds.ui(SoundPlayer.CLICK);
+                        showUnhappiness(openCity);
+                    }
+                }
+                default -> {
+                }
             }
-            return;
-        }
-        chooserHovered = World.NONE;
-        // s4x.citizen=N — для проверки по кадру: курсор над головой N-го жителя.
-        cityScreen.hoverCitizen(Integer.getInteger("s4x.citizen",
-                cityScreen.citizenAt(mouseX, mouseY, height, map, openCity)));
-        productionHovered = cityScreen.productionHit(mouseX, mouseY, height);
-        if (leftJustDown && productionHovered) {
-            sounds.ui(SoundPlayer.CHOOSE);
-            cityScreen.openChooser(openCity);
-            return;
-        }
-        actionHovered = cityScreen.actionAt(mouseX, mouseY, height);
-        if (leftJustDown && actionHovered != CityScreen.NO_ACTION) {
-            sounds.ui(SoundPlayer.CLICK);
-            if (actionHovered == CityScreen.ACTION_GOVERNOR) {
-                openGovernor(openCity);
-            } else {
-                hurryProduction(openCity);
-            }
-            return;
-        }
-        // Стрелки у имени и строки плашки слева переходят к другому городу того же владельца.
-        int arrow = cityScreen.arrowAt(mouseX, mouseY, height);
-        int otherCity = arrow != 0 ? CityScreen.neighborCity(map, openCity, arrow)
-                : cityScreen.listCityAt(mouseX, mouseY, height, map, openCity);
-        if (leftJustDown && arrow == 0 && otherCity != World.NONE && cityScreen.listProductionAt(mouseX)) {
-            // Значок производства в строке плашки: список производства этого города, сам экран остаётся на месте.
-            sounds.ui(SoundPlayer.CHOOSE);
-            cityScreen.openListChooser(map, otherCity, openCity);
-            return;
-        }
-        if (leftJustDown && otherCity != World.NONE && otherCity != openCity) {
-            sounds.ui(SoundPlayer.CLICK);
-            openCity = otherCity;
-            return;
-        }
-        closeHovered = cityScreen.closeHit(mouseX, mouseY, height);
-        if (leftJustDown) {
-            closePressed = closeHovered;
-        }
-        if (leftReleased) {
-            boolean close = closePressed && closeHovered;
-            closePressed = false;
-            if (close) {
-                sounds.ui(SoundPlayer.CANCEL);
-                closeHovered = false;
-                openCity = World.NONE;
+            if (openCity == World.NONE) {
                 return;
             }
         }
-        if (!leftJustDown || closeHovered) {
-            return;
-        }
-        // Головы жителей лежат поверх карты округи: щелчок по недовольному — отчего он недоволен.
-        int citizen = cityScreen.citizenAt(mouseX, mouseY, height, map, openCity);
-        if (citizen >= 0) {
-            if (CitizenHeads.mood(map, openCity, citizen) == CitizenHeads.UNHAPPY) {
-                sounds.ui(SoundPlayer.CLICK);
-                showUnhappiness(openCity);
-            }
-            return;
-        }
-        if (cityScreen.insideWindow(mouseX, mouseY, height) && framedCity == openCity) {
-            Vector3 point = camera.unproject(new Vector3(mouseX, mouseY, 0));
+        if (!consumed && leftJustDown && !cityScreen.screen().chooserOpen()
+                && cityScreen.screen().insideWindow(uiMX(), uiMY()) && framedCity == openCity) {
+            Vector3 point = camera.unproject(new Vector3(uiMX(), uiMY(), 0));
             TilePos tile = iso.tileAt(point.x, point.y);
             if (grid.contains(tile)) {
                 clickInCity(grid.indexOf(tile));
@@ -5903,7 +5681,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         citizenHeads.dispose();
         sounds.dispose();
         cityView.dispose();
-        cityScreen.dispose();
         buildingIcons.dispose();
         minimapImage.dispose();
         cityLabels.dispose();

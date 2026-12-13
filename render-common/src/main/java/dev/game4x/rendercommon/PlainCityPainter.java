@@ -108,9 +108,21 @@ public final class PlainCityPainter {
         fill(row.bounds(), color, height, true);
     }
 
+    public void chooserRow(Row row, int width, int height) {
+        if (!row.hovered() && !row.selected()) {
+            return;
+        }
+        begin2d(width, height);
+        fill(row.bounds(), row.hovered() ? HOVER : new Color(0.20f, 0.42f, 0.60f, 1f), height, false);
+    }
+
     public void picture(Picture picture, int width, int height) {
         begin2d(width, height);
         Rect bounds = picture.bounds();
+        if (picture.kind() == PictureKind.CHOOSER_PANEL) {
+            fill(bounds, BACK, height, true);
+            return;
+        }
         if (picture.kind() == PictureKind.CITY_PLAQUE) {
             plaque(picture, width, height);
             return;

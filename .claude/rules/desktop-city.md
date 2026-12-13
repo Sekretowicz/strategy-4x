@@ -1,6 +1,8 @@
 ---
 paths:
-  - "render-civ3/src/main/java/dev/game4x/civ3render/CityScreen.java"
+  - "gui/src/main/java/dev/game4x/gui/CityScreen.java"
+  - "desktop/src/main/java/dev/game4x/desktop/CityDialog.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3CityPainter.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/CityView.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/CitizenHeads.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/BuildingIcons.java"
@@ -10,7 +12,8 @@ paths:
 
 Общее о модуле — `desktop/CLAUDE.md`.
 
-- Экран города (`CityScreen`) — рамка Civ3 с окном на карту округи (`CityView`
+- Устройство: общий `gui.CityScreen` (раскладка, ввод, плашка, список «что строить») получает данные от `desktop.CityDialog`; рисуют `Civ3CityPainter` (листы Civ3) и `PlainCityPainter` (кодом: своя графика и запас без листов); карта округи под прозрачным окном — слой `CityView`, камеру ставит `PrototypeGame.frameCity` по `CityScreen.windowCenterX/Y`; действия — `UiAction.City*`, исполняет `handleCityScreenInput`. Ниже — описание содержания, снятое с оригинала.
+- Экран города — рамка Civ3 с окном на карту округи (`CityView`
   рисует урожай клеток). Лист `background.pcx` цельный (пергамент, полосы и стрелки запечены), поэтому по ширине
   рамка не растягивается: она в родных 1024, а по высоте занимает всё окно — верхняя полоса у верха, нижняя панель
   у низа, карте вся высота между ними; стоит рамка посередине окна. Левое поле (от 220) занимает плашка — список

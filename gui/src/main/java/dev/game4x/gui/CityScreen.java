@@ -30,7 +30,12 @@ public final class CityScreen {
 
     /** Всё, что показывает шапка; пустая строка — не показывать. */
     public record View(String name, String founded, String gold, String population, String government, String turn,
-                       boolean siblings, Plaque plaque, Body body) {
+                       boolean siblings, Plaque plaque, Body body, List<ChooserEntry> chooser, int owner, int era) {
+    }
+
+    /** Строка списка «что строить»: номер, значок, название, подпись и срок. */
+    public record ChooserEntry(int item, String unit, String building, String name, String detail, String turns,
+                               boolean current, boolean isUnit) {
     }
 
     /** Житель: нация, настроение, промежутков перед ним. */
@@ -104,7 +109,7 @@ public final class CityScreen {
 
     private boolean open;
     private View view = new View("", "", "", "", "", "", false, new Plaque("", "", "", "", List.of(), -1),
-            Body.empty());
+            Body.empty(), List.of(), 0, 0);
     private int listScroll;
     private float scale = 1;
     private float screenH = HEIGHT;
@@ -490,6 +495,115 @@ public final class CityScreen {
         this.productionOpen = productionOpen;
     }
 
+    // ---- Список «что строить»
+
+    private static final int CHOOSER_X = 814;
+    private static final int CHOOSER_Y = 129;
+    private static final int CHOOSER_W = 203;
+    private static final int CHOOSER_H = 360;
+    private static final int CHOOSER_FIRST_ROW = 62;
+    private static final int CHOOSER_ROW = 41;
+    public static final int CHOOSER_MAX_ROWS = 7;
+    private static final int LIST_CHOOSER_X = 4;
+    private static final int LIST_CHOOSER_ABOVE = 60;
+    private int chooserCity = -1;
+    private int chooserRow = -1;
+    private int chooserScroll;
+
+    /** Открывает список для города: {@code row} — строка плашки, из которой он открыт, или -1 (кнопкой в рамке). */
+    public void openChooser(int city, int row) {
+        chooserCity = city;
+        chooserRow = row;
+        chooserScroll = 0;
+    }
+
+    public void closeChooser() {
+        chooserCity = -1;
+        chooserRow = -1;
+    }
+
+    public boolean chooserOpen() {
+        return chooserCity >= 0;
+    }
+
+    public int chooserCity() {
+        return chooserCity;
+    }
+
+    /** Строка плашки, в которой лежит город (видимая), или -1. */
+    public int plaqueRowOf(int city) {
+        List<Card> cards = view.plaque().cards();
+        for (int i = listScroll; i < cards.size() && i < listScroll + listRows(); i++) {
+            if (cards.get(i).city() == city) {
+                return i - listScroll;
+            }
+        }
+        return -1;
+    }
+
+    /** Левый край и верх списка в точках экрана. */
+    private float[] chooserOrigin() {
+        if (chooserRow < 0) {
+            return new float[] {(frameX + CHOOSER_X) * scale, (CHOOSER_Y + drop) * scale};
+        }
+        float top = LIST_FIRST_ROW + chooserRow * LIST_ROW - LIST_CHOOSER_ABOVE;
+        top = Math.max(WINDOW_TOP + 4, Math.min(top, HEIGHT + drop - CHOOSER_H - 4));
+        return new float[] {(frameX + LIST_CHOOSER_X) * scale, top * scale};
+    }
+
+    private int chooserEntryAt(int mouseX, int mouseY) {
+        float[] at = chooserOrigin();
+        float x = (mouseX - at[0]) / scale;
+        float y = (mouseY - at[1]) / scale - CHOOSER_FIRST_ROW;
+        int row = (int) Math.floor(y / CHOOSER_ROW);
+        int index = chooserScroll + row;
+        return x >= 0 && x < CHOOSER_W && y >= 0 && row < CHOOSER_MAX_ROWS && index < view.chooser().size() ? index : -1;
+    }
+
+    public void scrollChooser(int amount) {
+        chooserScroll = Math.max(0, Math.min(Math.max(0, view.chooser().size() - CHOOSER_MAX_ROWS), chooserScroll + amount));
+    }
+
+    private void addChooser(Window window, int mouseX, int mouseY) {
+        float[] at = chooserOrigin();
+        Picture panel = Picture.of(PictureKind.CHOOSER_PANEL);
+        panel.setBounds(new Rect(at[0], at[1], CHOOSER_W * scale, CHOOSER_H * scale));
+        window.add(panel);
+        window.add(label(TextRole.CITY, TextAlign.CENTER, "PRODUCTION", new Rect(at[0], at[1] + 10 * scale, CHOOSER_W * scale,
+                14 * scale), Tone.NORMAL));
+        window.add(label(TextRole.CITY, TextAlign.CENTER, "choose what to build (wheel scrolls)",
+                new Rect(at[0], at[1] + 32 * scale, CHOOSER_W * scale, 14 * scale), Tone.FAINT));
+        int hover = chooserEntryAt(mouseX, mouseY);
+        int shown = Math.min(CHOOSER_MAX_ROWS, Math.max(0, view.chooser().size() - chooserScroll));
+        for (int i = 0; i < shown; i++) {
+            ChooserEntry entry = view.chooser().get(chooserScroll + i);
+            float top = CHOOSER_FIRST_ROW + i * CHOOSER_ROW;
+            Row row = new Row(RowKind.CHOOSER_ROW);
+            row.setBounds(new Rect(at[0] + 4 * scale, at[1] + top * scale, (CHOOSER_W - 8) * scale, CHOOSER_ROW * scale));
+            row.setSelected(entry.current());
+            row.setState(chooserScroll + i == hover, false);
+            window.add(row);
+            Picture icon = entry.isUnit() ? Picture.unit(entry.unit(), view.owner())
+                    : Picture.building(entry.building(), view.owner(), view.era());
+            icon.setBounds(new Rect(at[0] + 8 * scale, at[1] + (top + 4) * scale, 32 * scale, 32 * scale));
+            window.add(icon);
+            if (entry.isUnit()) {
+                window.add(label(TextRole.CITY, TextAlign.LEFT, entry.name() + "  " + entry.detail(),
+                        new Rect(at[0] + 44 * scale, at[1] + (top + 14) * scale, 100 * scale, 14 * scale), Tone.NORMAL));
+                window.add(label(TextRole.CITY, TextAlign.RIGHT, entry.turns(),
+                        new Rect(at[0] + 130 * scale, at[1] + (top + 14) * scale, (CHOOSER_W - 140) * scale, 14 * scale),
+                        Tone.NORMAL));
+            } else {
+                window.add(label(TextRole.CITY, TextAlign.LEFT, entry.name(),
+                        new Rect(at[0] + 44 * scale, at[1] + (top + 7) * scale, (CHOOSER_W - 50) * scale, 14 * scale),
+                        Tone.NORMAL));
+                window.add(label(TextRole.CITY, TextAlign.LEFT, entry.turns(),
+                        new Rect(at[0] + 44 * scale, at[1] + (top + 23) * scale, (CHOOSER_W - 50) * scale, 14 * scale),
+                        Tone.FAINT));
+            }
+        }
+    }
+
     private static Picture icon(CityIcon icon, Rect bounds) {
         Picture picture = Picture.cityIcon(icon);
         picture.setBounds(bounds);
@@ -555,6 +669,19 @@ public final class CityScreen {
             return actions;
         }
         layout(screenWidth, screenHeight);
+        if (chooserOpen()) {
+            // Пока открыт список, щелчок либо выбирает строку, либо закрывает его; Esc закрывает только список.
+            if (input.escape()) {
+                closeChooser();
+            } else if (input.leftJustDown()) {
+                int entry = chooserEntryAt(input.mouseX(), input.mouseY());
+                if (entry >= 0) {
+                    actions.add(new UiAction.CityBuild(chooserCity, view.chooser().get(entry).item()));
+                }
+                closeChooser();
+            }
+            return actions;
+        }
         if (input.escape()) {
             actions.add(new UiAction.CityClose());
             return actions;
@@ -638,8 +765,11 @@ public final class CityScreen {
                 window.add(step);
             }
         }
-        addPlaque(window, mouseX, mouseYDown);
-        addBody(window, mouseX, mouseYDown);
+        addPlaque(window, chooserOpen() ? -1 : mouseX, mouseYDown);
+        addBody(window, chooserOpen() ? -1 : mouseX, mouseYDown);
+        if (chooserOpen()) {
+            addChooser(window, mouseX, mouseYDown);
+        }
         window.add(label(TextRole.CITY_TITLE, TextAlign.CENTER, view.name(), r(303, 6, 407, 24), Tone.NORMAL));
         window.add(label(TextRole.CITY, TextAlign.CENTER, view.founded(), r(410, 33, 200, 14), Tone.FAINT));
         window.add(label(TextRole.CITY, TextAlign.LEFT, view.gold(), r(425, 48, 95, 14), Tone.NORMAL));

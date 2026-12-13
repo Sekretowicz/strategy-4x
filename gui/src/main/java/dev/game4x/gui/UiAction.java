@@ -166,4 +166,8 @@ public sealed interface UiAction {
     /** Экран города: щелчок по голове жителя ({@code citizen} — номер слева направо). */
     record CityCitizen(int citizen) implements UiAction {
     }
+
+    /** Экран города: в списке выбрана строка {@code item} (номер как в {@code MapSnapshot}: юниты, затем постройки) для {@code city}. */
+    record CityBuild(int city, int item) implements UiAction {
+    }
 }

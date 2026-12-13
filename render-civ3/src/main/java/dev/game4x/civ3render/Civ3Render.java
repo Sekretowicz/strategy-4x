@@ -421,6 +421,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.CHOOSER_ROW) {
+            if (city.hasSheets()) {
+                city.chooserRow(row, width, height);
+            } else {
+                plainCity.chooserRow(row, width, height);
+            }
+            return;
+        }
         if (row.kind() == RowKind.CITY_CARD) {
             if (city.hasSheets()) {
                 city.card(row, width, height);
@@ -472,6 +480,7 @@ public final class Civ3Render implements Render, Disposable {
     @Override
     public void paint(Picture picture) {
         if (picture.kind() == dev.game4x.gui.PictureKind.CITY_PLAQUE || picture.kind() == dev.game4x.gui.PictureKind.BUILDING_ICON
+                || picture.kind() == dev.game4x.gui.PictureKind.CHOOSER_PANEL
                 || (cityActive && picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON)
                 || (cityActive && picture.kind() == dev.game4x.gui.PictureKind.UNIT_ICON)) {
             if (city.hasSheets()) {

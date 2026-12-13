@@ -53,6 +53,7 @@ final class Civ3CityPainter implements Disposable {
     private final Optional<Texture> arrows;
     private final Optional<Texture> icons;
     private final Optional<Texture> paper;
+    private final Optional<Texture> queueBox;
     private final Optional<Texture> productButton;
     private final Optional<Texture> governButton;
     private final Optional<Texture> hurryButton;
@@ -77,6 +78,7 @@ final class Civ3CityPainter implements Disposable {
         arrows = load(civ3, "Art/city screen/cityMgmtButtons.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
         paper = load(civ3, "Art/PopUpandMenuBackground.pcx");
+        queueBox = load(civ3, "Art/city screen/ProductionQueueBox.pcx");
         productButton = load(civ3, "Art/city screen/ProdButton.pcx");
         governButton = load(civ3, "Art/city screen/govern.pcx");
         hurryButton = load(civ3, "Art/city screen/HurryButton.pcx");
@@ -174,6 +176,15 @@ final class Civ3CityPainter implements Disposable {
     }
 
     /** Карточка города: кайма и подложка, у открытого и под курсором темнее; под курсором над производством — оно одно. */
+    /** Строка списка «что строить»: под курсором и текущая подсвечены. */
+    void chooserRow(Row row, int width, int height) {
+        if (!row.hovered() && !row.selected()) {
+            return;
+        }
+        Rect b = row.bounds();
+        fill(b.x(), height - b.bottom(), b.width(), b.height(), row.hovered() ? ROW_HOVER : ROW_CURRENT, width, height);
+    }
+
     void card(Row row, int width, int height) {
         Rect b = row.bounds();
         float y = height - b.bottom();
@@ -268,6 +279,15 @@ final class Civ3CityPainter implements Disposable {
                 if (buildingIcons != null && heads != null) {
                     buildingIcons.draw(batch, picture.key(), picture.era(), heads.culture(picture.owner()), bounds.x(),
                             height - bounds.bottom(), bounds.height());
+                }
+            }
+            case CHOOSER_PANEL -> {
+                if (queueBox.isPresent()) {
+                    batch.draw(queueBox.get(), bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height());
+                } else {
+                    batch.end();
+                    fill(bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), PAPER, width, height);
+                    batch.begin();
                 }
             }
             case LUXURY_ICON -> luxuryIcons.ifPresent(texture -> {
@@ -368,6 +388,7 @@ final class Civ3CityPainter implements Disposable {
         icons.ifPresent(Texture::dispose);
         paper.ifPresent(Texture::dispose);
         productButton.ifPresent(Texture::dispose);
+        queueBox.ifPresent(Texture::dispose);
         governButton.ifPresent(Texture::dispose);
         hurryButton.ifPresent(Texture::dispose);
         luxuryIcons.ifPresent(Texture::dispose);

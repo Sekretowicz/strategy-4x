@@ -31,8 +31,26 @@ final class CityDialog {
         screen.setProductionOpen(open);
     }
 
+    /** Закрывает список, когда экран закрыт или сменился город. */
+    void closeChooser() {
+        screen.closeChooser();
+    }
+
     CityScreen screen() {
         return screen;
+    }
+
+    /** Соседний по номеру город того же владельца, по кругу: {@code step} — 1 вперёд или -1 назад. */
+    static int neighborCity(MapSnapshot map, int city, int step) {
+        int owner = map.cityOwner(city);
+        int count = map.cityCount();
+        for (int i = 1; i < count; i++) {
+            int other = ((city + step * i) % count + count) % count;
+            if (map.cityOwner(other) == owner) {
+                return other;
+            }
+        }
+        return city;
     }
 
     private static int siblings(MapSnapshot map, int city) {
@@ -89,6 +107,37 @@ final class CityDialog {
                 "Culture " + culture + "  (+" + cultureGain + " per turn)",
                 research == MapSnapshot.NONE ? "No research" : map.techs().get(research).name()
                         + (researchTurns < 0 ? "  (never)" : "  (" + turns(researchTurns) + ")"), cards, city);
+    }
+
+    /** Строки списка «что строить» для города, чьё производство выбирают: юниты, за ними постройки. */
+    private List<CityScreen.ChooserEntry> chooser(MapSnapshot map) {
+        int city = screen.chooserCity();
+        List<CityScreen.ChooserEntry> list = new ArrayList<>();
+        if (city < 0 || city >= map.cityCount()) {
+            return list;
+        }
+        int units = map.unitTypes().size();
+        int construction = map.cityConstruction(city);
+        int current = construction == MapSnapshot.NONE ? map.cityBuild(city) : units + construction;
+        for (int item = 0; item < units + map.buildings().size(); item++) {
+            boolean offered = item < units ? map.cityCanBuild(city, item) : map.cityCanConstruct(city, item - units);
+            if (!offered) {
+                continue;
+            }
+            if (item >= units) {
+                var def = map.buildings().get(item - units);
+                int turns = map.cityConstructionTurns(city, item - units);
+                list.add(new CityScreen.ChooserEntry(item, "", def.id(), def.name(), "", turns < 0 ? "-" : turns(turns),
+                        item == current, false));
+            } else {
+                var def = map.unitTypes().get(item);
+                int left = map.cityBuildTurns(city, item);
+                list.add(new CityScreen.ChooserEntry(item, def.id(), "", UnitNames.display(def.id()),
+                        def.attack() + "." + def.defense() + "." + def.moves(), left < 0 ? "-" : turns(left), item == current,
+                        true));
+            }
+        }
+        return list;
     }
 
     private CityScreen.Body body(MapSnapshot map, int city) {
@@ -186,6 +235,7 @@ final class CityDialog {
     }
 
     private void refresh(MapSnapshot map, int city) {
+        screen.setProductionOpen(screen.chooserOpen() && screen.chooserCity() == city);
         int owner = map.cityOwner(city);
         int founder = map.cityFounder(city);
         int population = map.cityPopulation(city);
@@ -198,7 +248,8 @@ final class CityDialog {
                 String.format(Locale.ROOT, "POP %,d", CityScreen.population(population)),
                 government != MapSnapshot.NONE && government < map.governments().size()
                         ? map.governments().get(government).name().toUpperCase(Locale.ROOT) : "",
-                "TURN " + map.turn(), siblings(map, city) > 1, plaque(map, city), body(map, city)));
+                "TURN " + map.turn(), siblings(map, city) > 1, plaque(map, city), body(map, city),
+                chooser(map), map.cityOwner(city), map.playerEra(map.cityOwner(city))));
         screen.setCitizenHint(citizen -> HINTS[Math.max(0, Math.min(HINTS.length - 1, citizen.mood() == CitizenHeads.HAPPY ? 0
                 : citizen.mood() == CitizenHeads.CONTENT ? 1 : citizen.mood() == CitizenHeads.UNHAPPY ? 2
                 : citizen.mood() == CitizenHeads.ENTERTAINER ? 3 : 4))] + " (" + map.playerName(citizen.nation()) + ")");

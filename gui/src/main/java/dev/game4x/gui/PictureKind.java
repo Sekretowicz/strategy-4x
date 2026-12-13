@@ -39,5 +39,7 @@ public enum PictureKind {
     /** Огонёк движения юнита гарнизона: {@link Picture#id()} — 0 не ходил, 1 ходил, 2 очков нет. */
     LED,
     /** Полоска здоровья юнита гарнизона: {@code id} — осталось, {@code index} — всего. */
-    HEALTH_BAR
+    HEALTH_BAR,
+    /** Подложка списка «что строить» ({@code ProductionQueueBox}). */
+    CHOOSER_PANEL
 }
