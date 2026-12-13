@@ -89,6 +89,23 @@ public final class PlainCityPainter {
     }
 
     private java.util.function.IntFunction<Color> playerColor = player -> Color.GRAY;
+    private final PlainIcons icons = new PlainIcons();
+
+    public PlainIcons icons() {
+        return icons;
+    }
+
+    private boolean region(com.badlogic.gdx.graphics.g2d.TextureRegion region, Rect at, int height, boolean faded) {
+        if (region == null) {
+            return false;
+        }
+        batch.begin();
+        batch.setColor(1, 1, 1, faded ? 0.35f : 1f);
+        batch.draw(region, at.x(), height - at.bottom(), at.width(), at.height());
+        batch.setColor(Color.WHITE);
+        batch.end();
+        return true;
+    }
     private static final String[] ICON_LETTERS = {"S", ":)", "$", "#", "F", "-#", "-$", "-F", "U", "$$", "♪"};
 
     public void setPlayerColor(java.util.function.IntFunction<Color> playerColor) {
@@ -129,6 +146,24 @@ public final class PlainCityPainter {
         }
         float side = Math.min(bounds.width(), bounds.height());
         Rect at = new Rect(bounds.x(), bounds.y(), side, side);
+        com.badlogic.gdx.graphics.g2d.TextureRegion art = switch (picture.kind()) {
+            case CITY_ICON -> icons.city(dev.game4x.gui.CityIcon.values()[Math.max(0, Math.min(
+                    dev.game4x.gui.CityIcon.values().length - 1, picture.id()))]);
+            case UNIT_ICON, STANDING_UNIT -> icons.unit(picture.key());
+            case BUILDING_ICON, BUILDING_LARGE -> icons.emoji(PlainIcons.BUILDING);
+            case RESOURCE, LUXURY_ICON -> icons.emoji(PlainIcons.RESOURCE);
+            default -> null;
+        };
+        if (art != null) {
+            if (picture.kind() == PictureKind.UNIT_ICON || picture.kind() == PictureKind.STANDING_UNIT) {
+                fill(at, playerColor.apply(picture.owner()), height, false);
+            }
+            if (region(art, at, height, picture.kind() == PictureKind.CITY_ICON
+                    && icons.faded(dev.game4x.gui.CityIcon.values()[Math.max(0, Math.min(
+                            dev.game4x.gui.CityIcon.values().length - 1, picture.id()))]))) {
+                return;
+            }
+        }
         String letters;
         Color color;
         if (picture.kind() == PictureKind.CITY_ICON) {
@@ -158,7 +193,9 @@ public final class PlainCityPainter {
         float fit = count <= 1 ? row.step() : Math.min(row.step(), (b.width() - side) / (count - 1));
         for (int i = 0; i < count; i++) {
             float x = row.fromRight() ? b.right() - side - (count - 1 - i) * fit : b.x() + i * fit;
-            fill(new Rect(x, b.y(), side, side), EDGE, height, false);
+            if (!region(icons.city(row.icon()), new Rect(x, b.y(), side, side), height, false)) {
+                fill(new Rect(x, b.y(), side, side), EDGE, height, false);
+            }
         }
     }
 
@@ -175,8 +212,12 @@ public final class PlainCityPainter {
         float stepX = b.width() / columns;
         float stepY = b.height() / rows;
         for (int i = 0; i < count; i++) {
-            fill(new Rect(b.x() + i % columns * stepX + 1, b.y() + i / columns * stepY + 1, stepX - 2, stepY - 2),
-                    i < box.stock() ? EDGE : PANEL, height, false);
+            Rect cell = new Rect(b.x() + i % columns * stepX + 1, b.y() + i / columns * stepY + 1, stepX - 2, stepY - 2);
+            float side = Math.min(stepX, stepY) - 2;
+            Rect icon = new Rect(cell.x() + (cell.width() - side) / 2, cell.y() + (cell.height() - side) / 2, side, side);
+            if (!region(icons.city(i < box.stock() ? box.full() : box.empty()), icon, height, i >= box.stock())) {
+                fill(cell, i < box.stock() ? EDGE : PANEL, height, false);
+            }
         }
     }
 

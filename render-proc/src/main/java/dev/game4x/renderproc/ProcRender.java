@@ -99,6 +99,8 @@ public final class ProcRender implements Render {
         this.espionage = new PlainEspionagePainter(batch, shapes, font);
         this.advisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
         this.city = new PlainCityPainter(batch, shapes, font, smallFont);
+        advisors.icons().setSources(sprites::emoji, sprites::unitIcon);
+        city.icons().setSources(sprites::emoji, sprites::unitIcon);
         this.console = new PlainConsolePainter(batch, shapes, font, smallFont, command -> {
             String code = ProcCommandIcons.code(command);
             return code == null ? null : sprites.emoji(code);

@@ -41,6 +41,24 @@ public final class PlainAdvisorPainter {
     private final BitmapFont font;
     private final BitmapFont smallFont;
     private IntFunction<Color> playerColor = player -> Color.GRAY;
+    private final PlainIcons icons = new PlainIcons();
+
+    public PlainIcons icons() {
+        return icons;
+    }
+
+    /** Рисует картинку в квадрат {@code at}, если она есть. */
+    private boolean region(com.badlogic.gdx.graphics.g2d.TextureRegion region, Rect at, int height, boolean faded) {
+        if (region == null) {
+            return false;
+        }
+        batch.begin();
+        batch.setColor(1, 1, 1, faded ? 0.35f : 1f);
+        batch.draw(region, at.x(), height - at.bottom(), at.width(), at.height());
+        batch.setColor(Color.WHITE);
+        batch.end();
+        return true;
+    }
 
     public PlainAdvisorPainter(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, BitmapFont smallFont) {
         this.batch = batch;
@@ -100,8 +118,12 @@ public final class PlainAdvisorPainter {
         }
         if (button.kind() == ButtonKind.ADVISOR_TAB) {
             fill(bounds, button.highlighted() ? TAB_ON : button.hovered() ? HOVER : PANEL, height, true);
-            text(font, LETTERS[Math.max(0, Math.min(5, button.command()))], new Rect(bounds.x(), bounds.y() + bounds.height() / 2 - 8,
-                    bounds.width(), 20), Align.center, Color.WHITE, height);
+            Rect glyph = new Rect(bounds.x() + bounds.width() * 0.2f, bounds.y() + bounds.height() * 0.2f, bounds.width() * 0.6f,
+                    bounds.height() * 0.6f);
+            if (!region(icons.advisor(button.command()), glyph, height, false)) {
+                text(font, LETTERS[Math.max(0, Math.min(5, button.command()))], new Rect(bounds.x(),
+                        bounds.y() + bounds.height() / 2 - 8, bounds.width(), 20), Align.center, Color.WHITE, height);
+            }
         } else {
             fill(bounds, button.hovered() ? HOVER : PANEL, height, true);
             text(font, "X", new Rect(bounds.x(), bounds.y() + 6, bounds.width(), 20), Align.center, Color.WHITE, height);
@@ -205,6 +227,27 @@ public final class PlainAdvisorPainter {
         float side = Math.min(bounds.width(), bounds.height()) * (picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? 1f : 0.7f);
         Rect at = new Rect(bounds.x(), bounds.y() + bounds.height() - side, side, side);
         fill(at, picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? PANEL : color, height, false);
+        com.badlogic.gdx.graphics.g2d.TextureRegion art = switch (picture.kind()) {
+            case CITY_ICON -> icons.city(dev.game4x.gui.CityIcon.values()[Math.max(0, Math.min(
+                    dev.game4x.gui.CityIcon.values().length - 1, picture.id()))]);
+            case UNIT_ICON -> icons.unit(picture.key());
+            case PEDIA -> picture.fallback().isEmpty() ? icons.emoji(PlainIcons.BUILDING) : icons.unit(picture.fallback());
+            case TECH -> icons.emoji(PlainIcons.TECH);
+            case RESOURCE, LUXURY_ICON -> icons.emoji(PlainIcons.RESOURCE);
+            case BUILDING_ICON, BUILDING_LARGE -> icons.emoji(PlainIcons.BUILDING);
+            default -> null;
+        };
+        if (art != null) {
+            boolean unit = picture.kind() == dev.game4x.gui.PictureKind.UNIT_ICON
+                    || picture.kind() == dev.game4x.gui.PictureKind.PEDIA && !picture.fallback().isEmpty();
+            if (unit) {
+                // Под значком юнита — цвет владельца, как у маркера на карте.
+                fill(at, playerColor.apply(picture.owner()), height, false);
+            }
+            if (region(art, at, height, false)) {
+                return;
+            }
+        }
         String letters = switch (picture.kind()) {
             case CITY_ICON -> CITY_LETTERS[Math.max(0, Math.min(CITY_LETTERS.length - 1, picture.id()))];
             case UNIT_ICON -> picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
