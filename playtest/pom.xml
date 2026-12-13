@@ -28,6 +28,10 @@
         </dependency>
         <dependency>
             <groupId>dev.game4x</groupId>
+            <artifactId>playtest-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.game4x</groupId>
             <artifactId>civ3-import</artifactId>
         </dependency>
         <dependency>

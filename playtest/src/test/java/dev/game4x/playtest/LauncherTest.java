@@ -125,7 +125,7 @@ class LauncherTest {
     /** Списки событий и решений для фильтра — ровно те, что пишет {@code Recorder}. */
     @Test
     void eventListsMatchWhatTheRecorderWrites() throws IOException {
-        String source = Files.readString(Path.of("src/main/java/dev/game4x/playtest/Recorder.java"),
+        String source = Files.readString(Path.of("../playtest-core/src/main/java/dev/game4x/playtest/Recorder.java"),
                 StandardCharsets.UTF_8);
         Set<String> written = new TreeSet<>();
         Matcher event = Pattern.compile("event\\(\"([a-z_]+)\"").matcher(source);

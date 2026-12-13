@@ -18,6 +18,7 @@
         <module>render-proc</module>
         <module>render-civ3</module>
         <module>desktop</module>
+        <module>playtest-core</module>
         <module>playtest</module>
     </modules>
 
@@ -73,6 +74,11 @@
             <dependency>
                 <groupId>dev.game4x</groupId>
                 <artifactId>civ3-import</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.game4x</groupId>
+                <artifactId>playtest-core</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

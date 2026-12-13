@@ -62,7 +62,8 @@ desktop ──► core ◄── civ3-import ◄── playtest
 - `assets` — абстракция графики и загрузчик Civ3; AWT только здесь, наружу — `RgbaImage`.
 - `desktop` — оболочка: ввод, `PrototypeGame`, выбор рендера; `IsoProjection` (в `render-common`) — единственное место изометрии, логика в координатах сетки.
 - `civ3-import` — `.biq` → определения и состояние `core` (каталог `civ3/` закрыт в `.gitignore`).
-- `playtest` — партии ИИ без окна на `biq/conquests.biq`: метрики, критерии, JSON; запись партии человека из
+- `playtest-core` — запуск партии по спеке, запись и сравнение (`PlaytestRun`, `Recorder`, `Metric`, `Compare`): нужен и плейтесту, и прототипу (партия человека с записью); от него зависит `desktop`.
+- `playtest` — запуск из командной строки и окно запуска поверх `playtest-core`; партии ИИ без окна на `biq/conquests.biq`: метрики, критерии, JSON; запись партии человека из
   `desktop` (`s4x.spec`) в тот же отчёт и сравнение с ИИ.
 
 `desktop`, `assets`, `civ3-import` черновые и будут выброшены. Устойчивый контракт — граница ядра

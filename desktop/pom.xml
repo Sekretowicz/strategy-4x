@@ -48,7 +48,7 @@
         <!-- Партия по спеке плейтеста и её запись (s4x.spec): тот же мир и тот же отчёт, что у партии ИИ. -->
         <dependency>
             <groupId>dev.game4x</groupId>
-            <artifactId>playtest</artifactId>
+            <artifactId>playtest-core</artifactId>
         </dependency>
         <dependency>
             <groupId>com.badlogicgames.gdx</groupId>

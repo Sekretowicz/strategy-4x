@@ -32,6 +32,7 @@ class ArchitectureTest {
     private static final Path GUI = Path.of("../gui/src/main/java");
     private static final Path DESKTOP = Path.of("../desktop/src/main/java");
     private static final Path PLAYTEST = Path.of("../playtest/src/main/java");
+    private static final Path PLAYTEST_CORE = Path.of("..", "playtest-core", "src", "main", "java");
     private static final Path CIV3_IMPORT = Path.of("../civ3-import/src/main/java");
     private static final Path ASSETS_PROC = Path.of("../assets/src/main/java/dev/game4x/assets/proc");
 
@@ -75,9 +76,6 @@ class ArchitectureTest {
     /** Файлы {@code render-civ3}, которые ещё читают живой мир; уйдут с переходом на общий слой GUI (Фаза 2). */
     private static final Set<String> CIV3_RENDER_TOUCHING_WORLD = Set.of();
 
-    /** Файлы {@code desktop}, которые зависят от {@code playtest}; уйдут в Фазе 3. */
-    private static final Set<String> DESKTOP_USING_PLAYTEST = Set.of("GameRecord.java");
-
     /** Файлы клиентов, которые читают формат Civ3 мимо импортёра ({@code dev.game4x.civ3.*}); Фаза 3. */
     private static final Set<String> DESKTOP_USING_BIQ = Set.of("GeneratedMap.java", "PrototypeGame.java", "ScenarioTrace.java");
     private static final Set<String> PLAYTEST_USING_BIQ = Set.of("Launcher.java", "GameLauncher.java");
@@ -91,7 +89,7 @@ class ArchitectureTest {
      * {@code world}.
      */
     private static final Map<String, Integer> WORLD_MUTATIONS_CEILING = Map.of(
-            "core/ai", 16, "core/headless", 1, "desktop", 25, "playtest", 9, "civ3-import", 12);
+            "core/ai", 16, "core/headless", 1, "desktop", 25, "playtest", 6, "playtest-core", 3, "civ3-import", 12);
 
     @Test
     void civ3RendererReadsTheLiveWorldOnlyInKnownPlaces() throws IOException {
@@ -100,9 +98,11 @@ class ArchitectureTest {
     }
 
     @Test
-    void desktopDependsOnPlaytestOnlyInKnownPlaces() throws IOException {
-        ratchet(filesWith(DESKTOP, Pattern.compile("dev\\.game4x\\.playtest")), DESKTOP_USING_PLAYTEST,
-                "desktop depending on playtest");
+    void desktopDoesNotDependOnThePlaytestLauncherModule() throws IOException {
+        // Партия с записью нужна и окну, и плейтесту: она в playtest-core; сам плейтест (запуск, окно запуска) — отдельный модуль.
+        String pom = Files.readString(Path.of("..", "desktop", "pom.xml"));
+        assertThat(pom).as("desktop must depend on playtest-core, not on playtest")
+                .doesNotContain("<artifactId>playtest</artifactId>");
     }
 
     @Test
@@ -150,7 +150,7 @@ class ArchitectureTest {
         Pattern call = Pattern.compile("\\bworld\\.(set|add|remove|learn)[A-Za-z]*\\(");
         Map<String, Path> areas = Map.of("core/ai", CORE.resolve("dev/game4x/core/ai"),
                 "core/headless", CORE.resolve("dev/game4x/core/headless"), "desktop", DESKTOP,
-                "playtest", PLAYTEST, "civ3-import", CIV3_IMPORT);
+                "playtest", PLAYTEST, "playtest-core", PLAYTEST_CORE, "civ3-import", CIV3_IMPORT);
         for (Map.Entry<String, Path> area : areas.entrySet()) {
             int count = 0;
             if (Files.isDirectory(area.getValue())) {

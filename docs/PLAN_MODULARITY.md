@@ -150,6 +150,7 @@ Civ3 проверяет пользователь.
 - `Civ3Ruleset` (сборка правил из `.biq`, проверка хеша) → `civ3-import` (`Civ3Ruleset`, обычный класс). Сборка партии по
   спеке, которой пользуется и `desktop`, — в нижний модуль (`core.headless` или `civ3-import`; решить по зависимостям).
 - **СДЕЛАНО:** `BiqRules` → `civ3-import` как `Civ3Ruleset` (`dev.game4x.civ3`); ратчет `ArchitectureTest` не считает его чтением формата файла.
+- **СДЕЛАНО:** новый модуль `playtest-core` (`PlaytestRun`, `PlaytestSpec`, `Recorder`, `Metric`, `Summary`, `Compare`, `MapImage`); `desktop` зависит от него, а не от `playtest` (проверяет `ArchitectureTest`). Осталось: клиенты `desktop` читают `BiqFile` напрямую (`GeneratedMap`, `PrototypeGame`, `ScenarioTrace`) — отдать через импортёр.
 - UI-запуск (`Launcher` 1503, `GameLauncher` 1202) из `playtest` в `desktop`, если плейтесту без окна не нужен.
 - `desktop` не зависит от `playtest`; клиенты не импортируют `BiqFile`.
 
