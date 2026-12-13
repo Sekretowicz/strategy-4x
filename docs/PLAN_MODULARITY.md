@@ -139,6 +139,8 @@ Civ3 проверяет пользователь.
 
 **2.4i Всплывающие окна — СДЕЛАНО.** `gui.Popup` (описание), `gui.PopupScreen` (раскладка, ввод, виджеты `Toggle`, `Combo`, `Field`, `TrackSlider`), `desktop.PopupDialog` (очередь и ответы), `desktop.PopupScripts` (окна из `script.txt`), `Civ3PopupPainter` и `PlainPopupPainter`; `civ3render.PopupWindow` удалён.
 
+**2.4j Слой земли карты — СДЕЛАНО.** `render-common.MapLayer` с реализациями `render-civ3.Civ3MapLayer` (рельеф → реки → надстройки → улучшения → ресурсы → границы → города → сетка → туман) и `render-proc.ProcMapLayer` (грунт → дороги → объекты → города → сетка); в `PrototypeGame` вместо двух веток один вызов `groundLayer().draw(...)`. Кадры совпали. Юниты, таблички, туман-фигуры и всё поверх земли рисует оболочка (отдельные слои — дальше при надобности).
+
 **2.5 Уборка.** Из `PrototypeGame` уходят `handleProc*`, поля `proc*`, ветвление; `DiplomacyPort` удаляется.
 
 Риск: крупнейший по объёму (около 25 экранов и слоёв). Gate: кадры совпадают, ввод проверен вручную.

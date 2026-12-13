@@ -10,6 +10,9 @@ import dev.game4x.civ3render.PathOverlay;
 import dev.game4x.civ3render.Civ3RiverRenderer;
 import dev.game4x.civ3render.Civ3ResourceRenderer;
 import dev.game4x.civ3render.CityView;
+import dev.game4x.civ3render.Civ3MapLayer;
+import dev.game4x.renderproc.ProcMapLayer;
+import dev.game4x.rendercommon.MapLayer;
 import dev.game4x.civ3render.Civ3ImprovementRenderer;
 import dev.game4x.civ3render.StrikeOverlay;
 import dev.game4x.civ3render.Civ3FogRenderer;
@@ -2285,8 +2288,36 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
     }
 
+    private MapLayer ground;
+    private final MapLayer placeholderGround = (batch, shape, view, xs, ys, seconds, grid) -> {
+        for (float dy : ys) {
+            for (float dx : xs) {
+                drawPlaceholderTerrain(dx, dy);
+            }
+        }
+        if (grid) {
+            drawGrid(xs, ys);
+        }
+    };
+
+    /** Слой земли кадра: Civ3 на листах, своя графика или цветные ромбы, когда нет ни того ни другого. */
+    private MapLayer groundLayer() {
+        if (ground == null) {
+            if (civ3Terrain.isPresent()) {
+                ground = new Civ3MapLayer(civ3Terrain.get(), civ3Rivers, civ3Overlays, improvements, civ3Resources, cities, fog,
+                        this::drawGrid);
+            } else if (procTerrain != null) {
+                ground = new ProcMapLayer(procTerrain, (target, dx, dy) -> cities.drawCities(target, dx, dy), this::drawGrid);
+            } else {
+                ground = placeholderGround;
+            }
+        }
+        return ground;
+    }
+
     /** Отдаёт рендеру GUI слой карты для превью клетки: зовётся, когда слой (пере)создан. */
     private void bindRenderMap() {
+        ground = null;
         if (civ3Render != null) {
             civ3Render.bindMap(iso, grid, civ3Terrain, civ3Rivers, civ3Overlays, improvements, civ3Resources);
         }
@@ -2528,93 +2559,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         Gdx.gl.glClearColor(BACKGROUND.r, BACKGROUND.g, BACKGROUND.b, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
-        if (civ3Terrain.isPresent()) {
-            batch.setProjectionMatrix(camera.combined);
-            batch.begin();
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    civ3Terrain.get().draw(batch, camera, dx, dy);
-                }
-            }
-            // Реки — поверх базового рельефа, но под лесом и горами.
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    float shiftX = dx;
-                    float shiftY = dy;
-                    civ3Rivers.ifPresent(rivers -> rivers.draw(batch, camera, shiftX, shiftY));
-                }
-            }
-            // Надстройки выше клетки и перекрывают соседей: повторы карты тоже идут сзади вперёд.
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    float shiftX = dx;
-                    float shiftY = dy;
-                    civ3Overlays.ifPresent(overlays -> overlays.draw(batch, camera, shiftX, shiftY));
-                }
-            }
-            // Улучшения клеток: орошение, дороги, шахты.
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    improvements.draw(batch, camera, dx, dy);
-                }
-            }
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    float shiftX = dx;
-                    float shiftY = dy;
-                    civ3Resources.ifPresent(resources -> resources.draw(batch, camera, shiftX, shiftY));
-                }
-            }
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    cities.drawBorders(batch, dx, dy);
-                }
-            }
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    cities.drawCities(batch, dx, dy);
-                    cities.drawBadges(batch, dx, dy);
-                    cities.drawEffects(batch, dx, dy, time);
-                }
-            }
-            if (gridShown) {
-                // Сетка — под туманом: на клетках в тумане она темнеет вместе с ними.
-                batch.end();
-                drawGrid(shiftsX, shiftsY);
-                batch.begin();
-            }
-            // Туман затемняет рельеф и города; юниты и таблички рисуются поверх него.
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    fog.draw(batch, camera, dx, dy);
-                }
-            }
-            batch.end();
-        } else {
-            for (float dy : shiftsY) {
-                for (float dx : shiftsX) {
-                    if (procTerrain == null) {
-                        drawPlaceholderTerrain(dx, dy);
-                        continue;
-                    }
-                    batch.setProjectionMatrix(camera.combined);
-                    batch.begin();
-                    procTerrain.drawGround(batch, camera, dx, dy);
-                    batch.end();
-                    shapes.setProjectionMatrix(camera.combined);
-                    shapes.begin(ShapeRenderer.ShapeType.Filled);
-                    procTerrain.drawRoads(shapes, camera, dx, dy);
-                    shapes.end();
-                    batch.begin();
-                    procTerrain.drawObjects(batch, camera, dx, dy);
-                    cities.drawCities(batch, dx, dy);
-                    batch.end();
-                }
-            }
-            if (gridShown) {
-                drawGrid(shiftsX, shiftsY);
-            }
-        }
+        groundLayer().draw(batch, shapes, camera, shiftsX, shiftsY, time, gridShown);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
