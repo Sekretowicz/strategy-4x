@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -35,7 +36,9 @@ public final class ProcCityScreen {
     public static final int RIGHT_WIDTH = 268;
     /** Высота панелей: окно без полей, но не меньше этого; выставляется в начале каждого вызова. */
     private float H = 500;
-    private static final int ROW = 24;
+    private static final int ROW = 40;
+    /** Ширина названия в строке списка производства: правее — цена. */
+    private static final int NAME_WIDTH = 140;
     private static final Color BACK = new Color(0.07f, 0.09f, 0.13f, 0.96f);
     private static final Color PANEL = new Color(0.13f, 0.17f, 0.23f, 1f);
     private static final Color BUTTON = new Color(0.22f, 0.32f, 0.44f, 1f);
@@ -305,8 +308,8 @@ public final class ProcCityScreen {
             if (!map.cityHasBuilding(city, i)) {
                 continue;
             }
-            float bx = x0 + 24 + column * 150;
-            float by = buildingsTop - 24 - line * 20;
+            float bx = x0 + 24 + column * 225;
+            float by = buildingsTop - 30 - line * 38;
             if (by < y0 + 60) {
                 break;
             }
@@ -315,10 +318,10 @@ public final class ProcCityScreen {
                 built = house;
             }
             if (built != null) {
-                batch.draw(built, bx, by - 16, 18, 18);
+                batch.draw(built, bx, by - 24, 32, 32);
             }
-            small.draw(batch, map.buildings().get(i).name(), bx + 22, by, 126, Align.left, false);
-            if (++column == 3) {
+            small.draw(batch, map.buildings().get(i).name(), bx + 38, by, 180, Align.left, false);
+            if (++column == 2) {
                 column = 0;
                 line++;
             }
@@ -336,10 +339,13 @@ public final class ProcCityScreen {
             }
             float ry = rowTop(height, row);
             if (icon != null) {
-                batch.draw(icon, listX(width) + 3, ry, 21, 21);
+                batch.draw(icon, listX(width) + 2, ry + 1, 36, 36);
             }
-            small.draw(batch, itemName(map, item), listX(width) + 28, ry + 17, 150, Align.left, false);
-            small.draw(batch, productionCostOf(map, city, item) + "", listX(width) + 180, ry + 17, 54, Align.right,
+            // Длинное название переносим на вторую строку, чтобы оно не наезжало на цену.
+            String name = itemName(map, item);
+            boolean wrapped = new GlyphLayout(small, name).width > NAME_WIDTH;
+            small.draw(batch, name, listX(width) + 44, ry + (wrapped ? 34 : 24), NAME_WIDTH, Align.left, wrapped);
+            small.draw(batch, productionCostOf(map, city, item) + "", listX(width) + 186, ry + 24, 48, Align.right,
                     false);
         }
         if (items.size() > rows()) {
