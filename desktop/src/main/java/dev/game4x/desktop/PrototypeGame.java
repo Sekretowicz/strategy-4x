@@ -837,6 +837,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             } else if (Integer.getInteger("s4x.rival") != null) {
                 advisors.setRival(Integer.getInteger("s4x.rival"));
             }
+            newAdvisors.setArmyView("unit".equals(System.getProperty("s4x.army")));
+            if ("menu".equals(System.getProperty("s4x.rival"))) {
+                newAdvisors.openRivalMenu();
+            } else if (Integer.getInteger("s4x.rival") != null) {
+                newAdvisors.setRival(Integer.getInteger("s4x.rival"));
+            }
         }
         // s4x.leaders=N+M у внешнего советника — выделить ещё и этих игроков; s4x.treaty=N+M — переключить
         // показ этих видов соглашений (номера строк панели с нуля).
@@ -1919,7 +1925,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
         if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE
-                || advisor == AdvisorScreen.TRADE || advisor == AdvisorScreen.SCIENCE) && world.playerCount() > 0) {
+                || advisor == AdvisorScreen.TRADE || advisor == AdvisorScreen.SCIENCE
+                || advisor == AdvisorScreen.MILITARY) && world.playerCount() > 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
             hud.closeList();
@@ -1968,6 +1975,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                     openAdvisor(open.advisor());
                 }
                 case dev.game4x.gui.UiAction.AdvisorGovernment government -> startRevolution();
+                case dev.game4x.gui.UiAction.AdvisorRival rival -> newAdvisors.setRival(rival.player());
+                case dev.game4x.gui.UiAction.AdvisorUnit unit -> {
+                    // Свой юнит становится выбранным, на чужого камера только смотрит.
+                    newAdvisors.close();
+                    selectedUnit = world.unitOwner(unit.unit()) == activePlayer ? unit.unit() : World.NONE;
+                    lookAt(grid.posAt(world.unitTile(unit.unit())));
+                }
                 case dev.game4x.gui.UiAction.AdvisorTech tech -> {
                     // Открытую технологию игрок берёт сразу, закрытую — целью: путь к ней встаёт в очередь.
                     if (!ResearchRules.setResearch(world, activePlayer, tech.tech())) {

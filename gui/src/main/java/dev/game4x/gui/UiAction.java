@@ -126,4 +126,12 @@ public sealed interface UiAction {
     /** Научный советник: щелчок по технологии, которой ещё нет ({@code tech} — номер в правилах). */
     record AdvisorTech(int tech) implements UiAction {
     }
+
+    /** Военный советник: щелчок по значку юнита — показать его на карте ({@code unit} — номер в мире). */
+    record AdvisorUnit(int unit) implements UiAction {
+    }
+
+    /** Военный советник: выбрана цивилизация для сравнения армий. */
+    record AdvisorRival(int player) implements UiAction {
+    }
 }

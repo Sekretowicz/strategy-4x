@@ -6,6 +6,7 @@ import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.gui.AdvisorScreen;
 import dev.game4x.gui.CulturePage;
 import dev.game4x.gui.DomesticPage;
+import dev.game4x.gui.MilitaryPage;
 import dev.game4x.gui.SciencePage;
 import dev.game4x.gui.TradePage;
 import dev.game4x.core.data.TechDef;
@@ -35,6 +36,9 @@ final class AdvisorDialog {
     private final CulturePage culture = new CulturePage();
     private final TradePage trade = new TradePage();
     private final SciencePage science = new SciencePage();
+    private final MilitaryPage military = new MilitaryPage();
+    /** С чьей армией сравниваем: номер игрока или {@link MapSnapshot#NONE}. */
+    private int rival = MapSnapshot.NONE;
     private java.util.Map<String, int[]> techPositions = java.util.Map.of();
     private java.util.Map<String, String> unitPediaKeys = java.util.Map.of();
     private java.util.Map<String, List<String>> techBuildings = java.util.Map.of();
@@ -47,6 +51,7 @@ final class AdvisorDialog {
         screen.setPage(AdvisorScreen.CULTURE, culture);
         screen.setPage(AdvisorScreen.TRADE, trade);
         screen.setPage(AdvisorScreen.SCIENCE, science);
+        screen.setPage(AdvisorScreen.MILITARY, military);
     }
 
     boolean isOpen() {
@@ -77,6 +82,24 @@ final class AdvisorDialog {
         techBuildings = buildings;
     }
 
+    /** Военный советник: показать обе армии по типам юнитов ({@code true}) или по городам. */
+    void setArmyView(boolean byUnit) {
+        military.setByUnit(byUnit);
+    }
+
+    void setRival(int player) {
+        rival = player;
+    }
+
+    void openRivalMenu() {
+        military.openMenu();
+    }
+
+    /** Юнит военного советника под курсором или -1. */
+    int hoverUnit() {
+        return military.hoverUnit();
+    }
+
     void shiftEra(int step) {
         science.shiftEra(step);
     }
@@ -91,6 +114,14 @@ final class AdvisorDialog {
             tradeGoods = new int[map.playerCount()][];
             for (int other = 0; other < tradeGoods.length; other++) {
                 tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
+            }
+        }
+        if (advisor == AdvisorScreen.MILITARY) {
+            if (rival == player || rival >= map.playerCount()) {
+                rival = MapSnapshot.NONE;
+            }
+            if (rival == MapSnapshot.NONE) {
+                rival = otherPlayer(map, player, 0);
             }
         }
         if (advisor == AdvisorScreen.SCIENCE && player < map.playerCount()) {
@@ -178,6 +209,22 @@ final class AdvisorDialog {
                     + map.playerBeakers(player) + " of " + map.techCost(research) + " beakers and add "
                     + map.playerScience(player) + " a turn."
                     + (goal == MapSnapshot.NONE ? "" : " Then " + queued + " more toward " + map.techs().get(goal).name() + ".");
+        }
+        if (screen.kind() == AdvisorScreen.MILITARY) {
+            military.setView(militaryView(map, player));
+            int units = 0;
+            for (int unit = 0; unit < map.unitSlots(); unit++) {
+                units += map.unitExists(unit) && map.unitOwner(unit) == player && map.unitDef(unit).attack() > 0 ? 1 : 0;
+            }
+            // Сравнение с армией выбранной цивилизации; разница меньше трети считается равенством.
+            int ours = armyStrength(map, player);
+            int theirs = rival == MapSnapshot.NONE ? 0 : armyStrength(map, rival);
+            mood = units == 0 || ours * 4 < theirs * 3 ? SAD : HAPPY;
+            remark = units == 0 ? "We have no army to speak of."
+                    : rival == MapSnapshot.NONE ? "We have " + units + (units == 1 ? " fighting unit." : " fighting units.")
+                    : ours * 3 > theirs * 4 ? "Compared to these guys, we have a strong military!"
+                    : ours * 4 < theirs * 3 ? "Compared to these guys, our military is weak."
+                    : "Compared to these guys, we have an average military.";
         }
         screen.setFace(new AdvisorScreen.Face(mood, era, remark));
     }
@@ -387,6 +434,98 @@ final class AdvisorDialog {
                     def.optional(), unlocks(map, player, def)));
         }
         return new SciencePage.View(techs, player, Math.min(ERAS - 1, map.playerEra(player)));
+    }
+
+    /** Чужой игрок по порядку, не считая {@code player}: номер игрока или {@link MapSnapshot#NONE}. */
+    private static int otherPlayer(MapSnapshot map, int player, int row) {
+        for (int other = 0; other < map.playerCount(); other++) {
+            if (other != player && row-- == 0) {
+                return other;
+            }
+        }
+        return MapSnapshot.NONE;
+    }
+
+    /** Грубая сила армии для реплики советника: сумма атаки и защиты всех юнитов. */
+    private static int armyStrength(MapSnapshot map, int owner) {
+        int strength = 0;
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            if (map.unitExists(unit) && map.unitOwner(unit) == owner) {
+                strength += map.unitDef(unit).attack() + map.unitDef(unit).defense();
+            }
+        }
+        return strength;
+    }
+
+    private static MilitaryPage.Unit armyUnit(MapSnapshot map, int unit) {
+        var grid = map.grid();
+        int tile = map.unitTile(unit);
+        return new MilitaryPage.Unit(unit, map.unitDef(unit).id(), map.unitOwner(unit),
+                (grid.x(tile) + 0.5f) / grid.width(), 1 - (grid.y(tile) + 0.5f) / grid.height());
+    }
+
+    private MilitaryPage.Side militarySide(MapSnapshot map, int owner) {
+        if (owner == MapSnapshot.NONE) {
+            return null;
+        }
+        List<MilitaryPage.Unit> all = new ArrayList<>();
+        List<List<MilitaryPage.Unit>> byType = new ArrayList<>();
+        for (int type = 0; type < map.unitTypes().size(); type++) {
+            byType.add(new ArrayList<>());
+        }
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            if (map.unitExists(unit) && map.unitOwner(unit) == owner) {
+                MilitaryPage.Unit entry = armyUnit(map, unit);
+                all.add(entry);
+                byType.get(map.unitTypeIndex(unit)).add(entry);
+            }
+        }
+        List<MilitaryPage.TypeLine> types = new ArrayList<>();
+        for (int type = 0; type < byType.size(); type++) {
+            if (!byType.get(type).isEmpty()) {
+                String id = map.unitTypes().get(type).id();
+                types.add(new MilitaryPage.TypeLine(id, UnitNames.display(id), byType.get(type)));
+            }
+        }
+        List<MilitaryPage.CityLine> cities = new ArrayList<>();
+        for (int city = 0; city < map.cityCount(); city++) {
+            if (map.cityOwner(city) != owner) {
+                continue;
+            }
+            List<MilitaryPage.Unit> garrison = new ArrayList<>();
+            for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE; unit = map.nextUnit(unit)) {
+                garrison.add(armyUnit(map, unit));
+            }
+            // Справа — военный юнит, который город строит, и через сколько ходов достроит.
+            int build = map.cityBuild(city);
+            int turns = map.cityBuildTurns(city);
+            boolean military = build != MapSnapshot.NONE
+                    && (map.unitTypes().get(build).attack() > 0 || map.unitTypes().get(build).defense() > 0);
+            cities.add(new MilitaryPage.CityLine(city, map.cityName(city), garrison,
+                    military ? map.unitTypes().get(build).id() : "", owner,
+                    military ? (turns < 0 ? "never" : turns + (turns == 1 ? " turn" : " turns")) : ""));
+        }
+        return new MilitaryPage.Side(owner, cities, types, all);
+    }
+
+    private MilitaryPage.View militaryView(MapSnapshot map, int player) {
+        int total = 0;
+        for (int unit = 0; unit < map.unitSlots(); unit++) {
+            total += map.unitExists(unit) && map.unitOwner(unit) == player ? 1 : 0;
+        }
+        List<String> counters = List.of("Total Units", Integer.toString(total), "Allowed Units", "no limit",
+                "Army Support Cost", "0 gold/turn");
+        List<MilitaryPage.Civ> civs = new ArrayList<>();
+        for (int other = 0; other < map.playerCount(); other++) {
+            if (other != player) {
+                civs.add(new MilitaryPage.Civ(other, map.playerName(other)));
+            }
+        }
+        // Дипломатии нет: все чужие — враги, как и у внешнего советника.
+        return new MilitaryPage.View("The Army of " + map.playerName(player),
+                rival == MapSnapshot.NONE ? "No other civilizations" : "The Army of " + map.playerName(rival), counters,
+                militarySide(map, player), militarySide(map, rival), rival != MapSnapshot.NONE, civs,
+                rival == MapSnapshot.NONE ? "" : map.playerName(rival));
     }
 
     /** Сколько культуры за ход дают городу его чудеса, великие и малые. */

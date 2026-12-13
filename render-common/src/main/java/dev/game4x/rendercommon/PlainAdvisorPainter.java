@@ -207,6 +207,49 @@ public final class PlainAdvisorPainter {
         fill(box.bounds(), BOX_STATE[Math.max(0, Math.min(3, box.state()))], height, true);
     }
 
+    private static final Color CROSSHAIR = new Color(0.25f, 0.90f, 0.85f, 1f);
+    private static final Color BAR_TRACK = new Color(0.62f, 0.64f, 0.52f, 1f);
+    private static final Color BAR_THUMB = new Color(0.16f, 0.36f, 0.24f, 1f);
+
+    /** Точки юнитов на мини-карте (цвет владельца) и перекрестье на клетке юнита под курсором. */
+    public void overlay(dev.game4x.gui.MapOverlay overlay, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = overlay.bounds();
+        float top = height - bounds.bottom();
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (int i = 0; i < overlay.count(); i++) {
+            shapes.setColor(playerColor.apply(overlay.owner(i)));
+            shapes.rect(bounds.x() + overlay.x(i) * bounds.width() - 1.5f, top + (1 - overlay.y(i)) * bounds.height() - 1.5f, 3, 3);
+        }
+        if (overlay.crossX() >= 0) {
+            float x = bounds.x() + overlay.crossX() * bounds.width();
+            float y = top + (1 - overlay.crossY()) * bounds.height();
+            shapes.setColor(CROSSHAIR);
+            shapes.rect(bounds.x(), y - 0.5f, bounds.width(), 1);
+            shapes.rect(x - 0.5f, top, 1, bounds.height());
+        }
+        shapes.end();
+    }
+
+    /** Полоса прокрутки строки: дорожка, ползунок и стрелки по краям. */
+    public void scrollBar(dev.game4x.gui.ScrollBar bar, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = bar.bounds();
+        float top = height - bounds.bottom();
+        float end = bar.endWidth() * bounds.width() / 300f;
+        float track = bounds.width() - 2 * end;
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(BAR_TRACK);
+        shapes.rect(bounds.x(), top, bounds.width(), bounds.height());
+        shapes.setColor(BAR_THUMB);
+        shapes.rect(bounds.x() + end + bar.start() * bounds.width(), top + 1, bar.length() * bounds.width(), bounds.height() - 2);
+        float mid = top + bounds.height() / 2;
+        shapes.triangle(bounds.x() + 2, mid, bounds.x() + end - 3, top + bounds.height() - 1, bounds.x() + end - 3, top + 1);
+        shapes.triangle(bounds.x() + bounds.width() - 2, mid, bounds.x() + bounds.width() - end + 3, top + 1,
+                bounds.x() + bounds.width() - end + 3, top + bounds.height() - 1);
+        shapes.end();
+    }
+
     public void slider(Slider slider, int width, int height) {
         begin2d(width, height);
         Rect bounds = slider.bounds();

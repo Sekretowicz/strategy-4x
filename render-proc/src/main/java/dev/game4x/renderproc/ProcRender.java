@@ -355,6 +355,16 @@ public final class ProcRender implements Render {
     }
 
     @Override
+    public void paint(dev.game4x.gui.MapOverlay overlay) {
+        advisors.overlay(overlay, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.ScrollBar bar) {
+        advisors.scrollBar(bar, width, height);
+    }
+
+    @Override
     public void paint(AdvisorFace face) {
         advisors.face(face, width, height);
     }

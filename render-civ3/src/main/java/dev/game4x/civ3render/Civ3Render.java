@@ -417,6 +417,7 @@ public final class Civ3Render implements Render, Disposable {
     public void setCivColor(java.util.function.IntFunction<Color> civColor) {
         espionage.setCivColor(civColor);
         plainEspionage.setCivColor(civColor);
+        plainAdvisors.setPlayerColor(civColor);
     }
 
     @Override
@@ -458,6 +459,16 @@ public final class Civ3Render implements Render, Disposable {
     /** Ключи цивилопедии технологий по id для значков научного советника. */
     public void setAdvisorTechIcons(java.util.Map<String, String> pediaKeys) {
         advisors.setTechIcons(pediaKeys);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.MapOverlay overlay) {
+        plainAdvisors.overlay(overlay, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.ScrollBar bar) {
+        plainAdvisors.scrollBar(bar, width, height);
     }
 
     @Override

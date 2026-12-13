@@ -55,6 +55,10 @@ public interface Render {
 
     void paint(TechBox box);
 
+    void paint(MapOverlay overlay);
+
+    void paint(ScrollBar bar);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 
