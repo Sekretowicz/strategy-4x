@@ -118,7 +118,7 @@ public final class WorldCheck {
             if (!Bits.get(listed, unit)) {
                 report.violation("unit-not-in-stack", unit(world, unit));
             }
-            if (owner < players && world.playerDefeated(owner)) {
+            if (owner < players && world.victory().playerDefeated(owner)) {
                 report.violation("unit-of-defeated", unit(world, unit));
             }
             int hp = world.unitHitPoints(unit);
@@ -156,7 +156,7 @@ public final class WorldCheck {
         for (int city = 0; city < world.cityCount(); city++) {
             int owner = world.cityOwner(city);
             int population = world.cityPopulation(city);
-            if (world.playerDefeated(owner) || world.cityAt(world.cityTile(city)) != city
+            if (world.victory().playerDefeated(owner) || world.cityAt(world.cityTile(city)) != city
                     || world.tileOwner(world.cityTile(city)) != owner || population < 1
                     || world.cityFoodStock(city) < 0 || world.cityShieldStock(city) < 0) {
                 report.violation("city-broken", name(world, city));

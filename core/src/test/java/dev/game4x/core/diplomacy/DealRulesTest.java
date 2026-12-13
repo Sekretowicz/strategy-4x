@@ -63,7 +63,7 @@ class DealRulesTest {
         long gift = DealRules.item(Kind.GOLD, 0, DealRules.NO_ARG, 1);
         assertThat(DealRules.canOffer(world, 0, 1, gift)).isEqualTo(Offer.OK);
 
-        world.setPlayerDefeated(1);
+        world.victory().setPlayerDefeated(1);
 
         assertThat(DealRules.canOffer(world, 0, 1, gift)).isEqualTo(Offer.NO_PLAYER);
         assertThat(DealRules.canOffer(world, 1, 0, DealRules.item(Kind.GOLD, 1, DealRules.NO_ARG, 1)))

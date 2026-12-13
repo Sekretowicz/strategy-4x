@@ -58,7 +58,7 @@ class FingerprintBaselineTest {
             Autoplay autoplay = new Autoplay(world, new SplittableRandom(seed * 31 + 7));
             lines.add("game " + seed + " " + game[1] + "x" + game[1] + " players=" + game[2] + " start "
                     + Long.toHexString(world.fingerprint()));
-            for (int turn = 1; turn <= game[4] && world.winner() == World.NONE; turn++) {
+            for (int turn = 1; turn <= game[4] && world.victory().winner() == World.NONE; turn++) {
                 autoplay.playTurn();
                 StringBuilder line = new StringBuilder("turn ").append(turn).append(' ')
                         .append(Long.toHexString(world.fingerprint()));

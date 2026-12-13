@@ -55,7 +55,7 @@ class LocalVictoryTest {
         assertThat(railroads).isGreaterThan(150);
         assertThat(roads).isGreaterThan(railroads);
         assertThat(world.hasRailroads()).isTrue();
-        assertThat(world.victoryLocations()).hasSize(31);
+        assertThat(world.victory().locations()).hasSize(31);
 
         JobDef railroad = world.rules().job(Job.RAILROAD);
         assertThat(railroad.turns()).isEqualTo(10);

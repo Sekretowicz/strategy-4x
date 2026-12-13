@@ -252,7 +252,7 @@ public final class MapSnapshot {
         int cities = world == null ? 0 : world.cityCount();
         this.playerCount = world == null ? 0 : world.playerCount();
         this.victory = world == null ? VictoryParams.NONE : world.rules().victory();
-        this.victoryTile = world == null ? new int[0] : world.victoryLocations().clone();
+        this.victoryTile = world == null ? new int[0] : world.victory().locations().clone();
         this.victoryHolder = new byte[victoryTile.length];
         for (int i = 0; i < victoryTile.length; i++) {
             victoryHolder[i] = (byte) VictoryRules.holder(world, victoryTile[i]);
@@ -266,12 +266,12 @@ public final class MapSnapshot {
             playerSpaceship[player] = spaceshipNeeded == 0 ? 0 : BuildingRules.spaceshipBuilt(world, player);
             playerPoints[player] = VictoryRules.points(world, player);
             playerScore[player] = VictoryRules.score(world, player);
-            playerOutcome[player] = (byte) ((world.playerDefeated(player) ? OUT_DEFEATED : 0)
+            playerOutcome[player] = (byte) ((world.victory().playerDefeated(player) ? OUT_DEFEATED : 0)
                     | (VictoryRules.won(world, player) ? OUT_WON : 0)
                     | (VictoryRules.inGame(world, player) ? OUT_IN_GAME : 0));
         }
         this.win = (byte) (world == null ? 0 : VictoryRules.win(world).ordinal());
-        this.winner = world == null ? World.NONE : world.winner();
+        this.winner = world == null ? World.NONE : world.victory().winner();
         this.turnsLeft = world == null ? -1 : VictoryRules.turnsLeft(world);
         this.relations = new byte[playerCount * playerCount];
         this.attitude = new short[playerCount * playerCount];

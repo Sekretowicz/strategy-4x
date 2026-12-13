@@ -299,7 +299,7 @@ public final class ResearchRules {
         disbandUnpaid(world, player);
         // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
         world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
-        if (world.playerDefeated(player)) {
+        if (world.victory().playerDefeated(player)) {
             return World.NONE;
         }
         if (BuildingRules.empireHas(world, player, BuildingDef.TAG_SHARED_KNOWLEDGE)) {
@@ -391,7 +391,7 @@ public final class ResearchRules {
      * за которую взялся бы сам; накопленные колбы уходят на следующую. Очков победы такая технология не даёт.
      */
     public static void grantCurrent(World world, int player) {
-        if (player >= world.playerCount() || world.playerDefeated(player)) {
+        if (player >= world.playerCount() || world.victory().playerDefeated(player)) {
             return;
         }
         pickResearch(world, player);

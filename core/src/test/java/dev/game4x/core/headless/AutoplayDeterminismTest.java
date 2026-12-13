@@ -45,7 +45,7 @@ class AutoplayDeterminismTest {
         int played = 0;
         String game = "seed " + seed + ", " + side + "x" + side + ", " + players + " players, " + continents
                 + " continents";
-        while (played < turns && first.winner() == World.NONE) {
+        while (played < turns && first.victory().winner() == World.NONE) {
             turn(one, game);
             turn(two, game);
             played++;
@@ -61,7 +61,7 @@ class AutoplayDeterminismTest {
         for (int unit = 0; unit < first.unitSlots(); unit++) {
             units += first.unitExists(unit) ? 1 : 0;
         }
-        return new Outcome(played, first.fingerprint(), first.cityCount(), units, first.ruinCount(), first.winner(),
+        return new Outcome(played, first.fingerprint(), first.cityCount(), units, first.ruinCount(), first.victory().winner(),
                 violations);
     }
 

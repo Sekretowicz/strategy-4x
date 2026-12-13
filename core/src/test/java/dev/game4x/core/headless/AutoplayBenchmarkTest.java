@@ -78,7 +78,7 @@ class AutoplayBenchmarkTest {
         Reach reach = new Reach(world.map().grid());
         long[] stages = new long[5];
         long worst = 0;
-        for (int turn = 0; turn < turns && world.winner() == World.NONE; turn++) {
+        for (int turn = 0; turn < turns && world.victory().winner() == World.NONE; turn++) {
             long turnStart = System.nanoTime();
             long t = turnStart;
             for (int player = 0; player < world.playerCount(); player++) {

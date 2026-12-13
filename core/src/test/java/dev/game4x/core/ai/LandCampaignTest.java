@@ -233,7 +233,7 @@ class LandCampaignTest {
         assertThat(log.captured).isEqualTo(1);
         assertThat(world.cityOwner(world.cityAt(fixture.at(24, 10)))).isZero();
         // Город был у игрока 1 единственным: он выбыл, и война с ним кончилась вместе с ним (VictoryRules.defeat).
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
     }
 

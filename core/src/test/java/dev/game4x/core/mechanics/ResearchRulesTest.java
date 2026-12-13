@@ -187,7 +187,7 @@ class ResearchRulesTest {
         World world = world();
         world.setPlayerScienceRate(0, 0);
         ResearchRules.setResearch(world, 0, IRON);
-        world.setPlayerDefeated(0);
+        world.victory().setPlayerDefeated(0);
 
         // Предел срока в шесть ходов выбывшему технологию не даёт.
         for (int turn = 0; turn < 12; turn++) {

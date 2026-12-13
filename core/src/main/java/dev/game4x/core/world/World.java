@@ -311,30 +311,11 @@ public final class World {
     /** Сколько клеток с железной дорогой: пока их нет, поиску пути не о чем беспокоиться. */
     private int railroadTiles;
 
-    /**
-     * Победа и выбывание — хранилище для {@code VictoryRules}. По игроку: очки победы, сумма счёта по
-     * ходам, потерянные города, живые и потерянные короли; биты — выбыл ли и был ли вообще в партии
-     * (имел город или юнита).
-     */
-    private final int[] playerPoints;
-    private final long[] playerScore;
-    private final short[] playerCitiesLost;
-    private final short[] playerKings;
-    private final short[] playerKingsLost;
-    private final long[] playerDefeated;
-    private final long[] playerSeen;
-    /** Король ли тип юнита: бит на тип. */
-    private final transient long[] unitTypeKing;
+    /** Победа и выбывание: очки, счёт, короли, точки победы, победитель. */
+    private final VictoryState victory;
     /** Стихия типа юнита: бит на тип — корабль ({@code sea}) и летающий ({@code air}); остальные сухопутные. */
     private final transient long[] unitTypeSea;
     private final transient long[] unitTypeAir;
-    /** Точки победы: бит на клетку и список клеток по порядку номеров. */
-    private final long[] victoryTiles;
-    private int[] victoryTileList = new int[0];
-    /** Победитель партии или {@link #NONE}, и чем он победил (номер, который понимает {@code VictoryRules}). */
-    private int winner = NONE;
-    private byte winKind;
-
     /** Первый юнит на клетке или {@link #NONE}. */
     private final int[] tileFirstUnit;
     /** Сколько номеров юнитов занято или было занято: данные юнитов лежат в {@code [0, unitSlots)}. */
@@ -577,19 +558,12 @@ public final class World {
             }
             jobResources[job.ordinal()] = Arrays.copyOf(needed, found);
         }
-        this.playerPoints = new int[owners];
-        this.playerScore = new long[owners];
-        this.playerCitiesLost = new short[owners];
-        this.playerKings = new short[owners];
-        this.playerKingsLost = new short[owners];
-        this.playerDefeated = Bits.create(owners);
-        this.playerSeen = Bits.create(owners);
-        this.unitTypeKing = Bits.create(Math.max(1, unitTypes.size()));
+        this.victory = new VictoryState(owners, tiles, unitTypes.size());
         this.unitTypeSea = Bits.create(Math.max(1, unitTypes.size()));
         this.unitTypeAir = Bits.create(Math.max(1, unitTypes.size()));
         for (int type = 0; type < unitTypes.size(); type++) {
             if (unitTypes.get(type).tags().contains(UnitDef.TAG_KING)) {
-                Bits.set(unitTypeKing, type);
+                victory.markKingType(type);
             }
             if (unitTypes.get(type).tags().contains(UnitDef.TAG_SEA)) {
                 Bits.set(unitTypeSea, type);
@@ -598,7 +572,6 @@ public final class World {
                 Bits.set(unitTypeAir, type);
             }
         }
-        this.victoryTiles = Bits.create(tiles);
         this.campTiles = Bits.create(tiles);
         this.vision = rules.vision();
         boolean fog = vision.fog();
@@ -1030,97 +1003,9 @@ public final class World {
         return false;
     }
 
-    // ---- Победа и выбывание: хранилище для VictoryRules
-
-    /** Очки победы игрока. */
-    public int playerPoints(int player) {
-        return playerPoints[player];
-    }
-
-    public void addPlayerPoints(int player, int points) {
-        playerPoints[player] += points;
-    }
-
-    /** Сумма счёта игрока по всем прошедшим ходам; счёт партии — она же, делённая на число ходов. */
-    public long playerScore(int player) {
-        return playerScore[player];
-    }
-
-    public void addPlayerScore(int player, int score) {
-        playerScore[player] += score;
-    }
-
-    /** Сколько городов у игрока отобрали. */
-    public int playerCitiesLost(int player) {
-        return playerCitiesLost[player];
-    }
-
-    public void countCityLost(int player) {
-        playerCitiesLost[player]++;
-    }
-
-    /** Сколько у игрока королей сейчас. */
-    public int playerKings(int player) {
-        return playerKings[player];
-    }
-
-    /** Сколько королей игрок потерял. */
-    public int playerKingsLost(int player) {
-        return playerKingsLost[player];
-    }
-
-    /** Выбыл ли игрок из партии. */
-    public boolean playerDefeated(int player) {
-        return Bits.get(playerDefeated, player);
-    }
-
-    public void setPlayerDefeated(int player) {
-        Bits.set(playerDefeated, player);
-    }
-
-    /** Был ли игрок в партии вообще: имел ли когда-нибудь город или юнита. */
-    public boolean playerSeen(int player) {
-        return Bits.get(playerSeen, player);
-    }
-
-    /** Точка ли победы эта клетка. */
-    public boolean victoryLocation(int tile) {
-        return Bits.get(victoryTiles, tile);
-    }
-
-    /** Клетки точек победы по порядку номеров. Не менять. */
-    public int[] victoryLocations() {
-        return victoryTileList;
-    }
-
-    /** Отмечает клетку точкой победы. */
-    public void addVictoryLocation(int tile) {
-        if (Bits.get(victoryTiles, tile)) {
-            return;
-        }
-        Bits.set(victoryTiles, tile);
-        int at = victoryTileList.length;
-        victoryTileList = Arrays.copyOf(victoryTileList, at + 1);
-        while (at > 0 && victoryTileList[at - 1] > tile) {
-            victoryTileList[at] = victoryTileList[at - 1];
-            at--;
-        }
-        victoryTileList[at] = tile;
-    }
-
-    /** Победитель партии или {@link #NONE}: партия ещё идёт. */
-    public int winner() {
-        return winner;
-    }
-
-    /** Чем победил победитель: номер, который понимает {@code VictoryRules}. */
-    public int winKind() {
-        return winKind;
-    }
-
-    public void setWinner(int player, int kind) {
-        winner = player;
-        winKind = (byte) kind;
+    /** Победа и выбывание: очки, счёт, короли, точки победы, победитель. */
+    public VictoryState victory() {
+        return victory;
     }
 
     // ---- Игроки и технологии
@@ -2288,8 +2173,7 @@ public final class World {
         unitOrderTurn[unit] = turn;
         unitCarrier[unit] = NONE;
         unitPath[unit] = null;
-        Bits.set(playerSeen, owner);
-        playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
+        victory.unitAdded(owner, type);
         link(unit, tile);
         unitSight(unit, owner, tile, 1);
         events.unitAdded(unit);
@@ -2317,10 +2201,7 @@ public final class World {
         unlink(unit);
         unitSight(unit, unitOwner[unit], tile, -1);
         unitCarrier[unit] = NONE;
-        if (Bits.get(unitTypeKing, unitType[unit])) {
-            playerKings[unitOwner[unit]]--;
-            playerKingsLost[unitOwner[unit]]++;
-        }
+        victory.unitRemoved(unitOwner[unit], unitType[unit]);
         playerUnits[unitOwner[unit]]--;
         unitPath[unit] = null;
         unitType[unit] = (short) NONE;
@@ -2342,9 +2223,9 @@ public final class World {
         int owner = unitOwner[unit];
         int tile = unitTile[unit];
         unitSight(unit, owner, tile, -1);
-        playerKings[owner] -= (short) (Bits.get(unitTypeKing, unitType[unit]) ? 1 : 0);
+        int formerType = unitType[unit];
         unitType[unit] = (short) type;
-        playerKings[owner] += (short) (Bits.get(unitTypeKing, type) ? 1 : 0);
+        victory.unitRetyped(owner, formerType, type);
         int max = unitMaxHitPoints(unit);
         unitHitPoints[unit] = (short) (max == 0 ? 0 : Math.max(1, max - lost));
         unitSight(unit, owner, tile, 1);
@@ -2400,12 +2281,7 @@ public final class World {
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
         events.unitOwnerChanged(unit, unitOwner[unit], owner);
-        if (Bits.get(unitTypeKing, unitType[unit])) {
-            playerKings[unitOwner[unit]]--;
-            playerKingsLost[unitOwner[unit]]++;
-            playerKings[owner]++;
-        }
-        Bits.set(playerSeen, owner);
+        victory.unitTransferred(unitOwner[unit], owner, unitType[unit]);
         playerUnits[unitOwner[unit]]--;
         playerUnits[owner]++;
         int previous = unitOwner[unit];
@@ -2553,7 +2429,7 @@ public final class World {
         cityFounder[city] = (byte) owner;
         cityFoundedTurn[city] = turn();
         tradeStale = true;
-        Bits.set(playerSeen, owner);
+        victory.markSeen(owner);
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
         }
@@ -2793,15 +2669,13 @@ public final class World {
                     hash = mix(hash, playerCitiesFounded[player]);
                     hash = mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
                     hash = mix(hash, playerGovernor[player]);
-                    hash = mix(hash, playerPoints[player]);
-                    hash = mix(hash, playerScore[player]);
-                    hash = mix(hash, playerCitiesLost[player]);
-                    hash = mix(hash, (long) playerKings[player] << 16 | playerKingsLost[player] & 0xFFFF);
+                    long[] carried = {hash};
+                    victory.mixPlayer(carried, player);
+                    hash = carried[0];
                 }
                 hash = mix(hash, playerTechs);
                 hash = mix(hash, playerHuman);
-                hash = mix(hash, playerDefeated);
-                hash = mix(hash, playerSeen);
+                hash = victory.mixPlayers(hash);
             }
             case PRINT_TILES -> {
                 for (int tile = 0; tile < tileOwner.length; tile++) {
@@ -2913,7 +2787,7 @@ public final class World {
             }
             case PRINT_OTHER -> {
                 hash = mix(hash, turn);
-                hash = mix(hash, (long) winner << 8 | winKind & 0xFF);
+                hash = victory.mixOther(hash);
                 hash = mix(hash, campCount);
                 for (int camp = 0; camp < campCount; camp++) {
                     hash = mix(hash, (long) campTile[camp] << 32 | (campStock[camp] & 0xFFFF) << 8
@@ -2936,19 +2810,19 @@ public final class World {
                     hash = mix(hash, ruinKind[ruin]);
                     hash = mix(hash, ruinName[ruin] == null ? 0 : ruinName[ruin].hashCode());
                 }
-                hash = mix(hash, victoryTileList);
+                hash = victory.mixTiles(hash);
             }
             default -> throw new IllegalArgumentException("Unknown fingerprint part " + part);
         }
         return hash;
     }
 
-    private static long mix(long hash, long value) {
+    static long mix(long hash, long value) {
         hash = (hash ^ value) * 0x9E3779B97F4A7C15L;
         return hash ^ hash >>> 29;
     }
 
-    private static long mix(long hash, long[] values) {
+    static long mix(long hash, long[] values) {
         hash = mix(hash, values.length);
         for (long value : values) {
             hash = mix(hash, value);
@@ -2956,7 +2830,7 @@ public final class World {
         return hash;
     }
 
-    private static long mix(long hash, int[] values) {
+    static long mix(long hash, int[] values) {
         hash = mix(hash, values.length);
         for (int value : values) {
             hash = mix(hash, value);

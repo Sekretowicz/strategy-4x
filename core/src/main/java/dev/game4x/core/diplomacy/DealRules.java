@@ -221,8 +221,8 @@ public final class DealRules {
         if (giver == taker) {
             return Offer.SELF;
         }
-        if (!player(world, giver) || !player(world, taker) || world.playerDefeated(giver)
-                || world.playerDefeated(taker)) {
+        if (!player(world, giver) || !player(world, taker) || world.victory().playerDefeated(giver)
+                || world.victory().playerDefeated(taker)) {
             return Offer.NO_PLAYER;
         }
         if (!world.rules().diplomacy().active()) {

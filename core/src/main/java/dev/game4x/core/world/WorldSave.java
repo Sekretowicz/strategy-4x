@@ -99,10 +99,10 @@ public final class WorldSave {
 
     /** Пишет состояние мира в поток; читает его {@link #read}. Поток не закрывается. */
     public static void write(World world, DataOutput out) throws IOException {
-        Field[] fields = savedFields();
+        List<Saved> fields = savedFields(world);
         out.writeInt(MAGIC);
         out.writeInt(VERSION);
-        out.writeInt(fields.length + 2);
+        out.writeInt(fields.size() + 2);
         out.writeUTF(MAP);
         out.writeByte(LONG);
         out.writeLong(mapPrint(world.map()));
@@ -117,11 +117,11 @@ public final class WorldSave {
         out.writeUTF(COVER);
         out.writeByte(LONGS);
         writeLongs(out, bare);
-        for (Field field : fields) {
-            byte tag = tagOf(field);
-            out.writeUTF(field.getName());
+        for (Saved saved : fields) {
+            byte tag = tagOf(saved.field());
+            out.writeUTF(saved.name());
             out.writeByte(tag);
-            writeValue(out, tag, get(field, world));
+            writeValue(out, tag, get(saved.field(), saved.holder()));
         }
     }
 
@@ -138,9 +138,9 @@ public final class WorldSave {
         if (version != VERSION) {
             throw new Mismatch("Saved game version " + version + ", this code reads " + VERSION);
         }
-        TreeMap<String, Field> byName = new TreeMap<>();
-        for (Field field : savedFields()) {
-            byName.put(field.getName(), field);
+        TreeMap<String, Saved> byName = new TreeMap<>();
+        for (Saved saved : savedFields(world)) {
+            byName.put(saved.name(), saved);
         }
         List<String> unknown = new ArrayList<>();
         long[] bare = null;
@@ -160,15 +160,15 @@ public final class WorldSave {
                 continue;
             }
             // Что осталось в byName к концу — полей, которых в файле нет.
-            Field field = byName.remove(name);
-            if (field == null) {
+            Saved saved = byName.remove(name);
+            if (saved == null) {
                 unknown.add(name);
                 continue;
             }
-            if (tagOf(field) != tag) {
+            if (tagOf(saved.field()) != tag) {
                 throw new Mismatch("Field " + name + " has another type in the save");
             }
-            put(field, world, value);
+            put(saved.field(), saved.holder(), value);
         }
         if (bare != null) {
             WorldMap map = world.map();
@@ -190,18 +190,37 @@ public final class WorldSave {
         return new Loaded(new ArrayList<>(byName.keySet()), unknown);
     }
 
-    /** Поля мира, которые сохраняются, по имени. */
-    private static Field[] savedFields() {
-        List<Field> fields = new ArrayList<>();
+    /**
+     * Сохраняемое поле: само поле, объект, в котором оно лежит (мир или его вложенное состояние), и имя в файле — у
+     * состояния с приставкой «состояние.».
+     */
+    private record Saved(String name, Object holder, Field field) {
+    }
+
+    /** Поля мира и его состояний ({@code VictoryState}...), которые сохраняются, по имени. */
+    private static List<Saved> savedFields(World world) {
+        List<Saved> fields = new ArrayList<>();
         for (Field field : World.class.getDeclaredFields()) {
             int modifiers = field.getModifiers();
-            if (!Modifier.isStatic(modifiers) && !Modifier.isTransient(modifiers)) {
-                field.setAccessible(true);
-                fields.add(field);
+            if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers)) {
+                continue;
+            }
+            field.setAccessible(true);
+            if (field.getType().getSimpleName().endsWith("State")) {
+                Object state = get(field, world);
+                for (Field inner : state.getClass().getDeclaredFields()) {
+                    int innerModifiers = inner.getModifiers();
+                    if (!Modifier.isStatic(innerModifiers) && !Modifier.isTransient(innerModifiers)) {
+                        inner.setAccessible(true);
+                        fields.add(new Saved(field.getName() + "." + inner.getName(), state, inner));
+                    }
+                }
+            } else {
+                fields.add(new Saved(field.getName(), world, field));
             }
         }
-        fields.sort(Comparator.comparing(Field::getName));
-        return fields.toArray(new Field[0]);
+        fields.sort(Comparator.comparing(Saved::name));
+        return fields;
     }
 
     private static byte tagOf(Field field) {
@@ -239,9 +258,9 @@ public final class WorldSave {
                 + " cannot be saved: mark it transient if the constructor derives it, or save it another way");
     }
 
-    private static Object get(Field field, World world) {
+    private static Object get(Field field, Object holder) {
         try {
-            return field.get(world);
+            return field.get(holder);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
@@ -251,7 +270,7 @@ public final class WorldSave {
      * Ставит сохранённое значение. У неизменяемого поля примитив должен совпасть (это проверка, что партия та
      * же), массив — по длине, и тогда переписывается содержимое; изменяемое поле получает массив из файла.
      */
-    private static void put(Field field, World world, Object value) {
+    private static void put(Field field, Object world, Object value) {
         boolean fixed = Modifier.isFinal(field.getModifiers());
         Object current = get(field, world);
         if (!fixed) {

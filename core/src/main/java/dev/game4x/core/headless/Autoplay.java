@@ -120,7 +120,7 @@ public final class Autoplay {
      */
     public int play(int turns) {
         int played = 0;
-        while (played < turns && world.winner() == World.NONE) {
+        while (played < turns && world.victory().winner() == World.NONE) {
             playTurn();
             played++;
         }

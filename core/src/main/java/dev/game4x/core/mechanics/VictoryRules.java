@@ -56,17 +56,17 @@ public final class VictoryRules {
 
     /** Победитель партии или {@link World#NONE}. При коалиционной победе с ним выиграли и его союзники. */
     public static int winner(World world) {
-        return world.winner();
+        return world.victory().winner();
     }
 
     /** Чем выиграна партия; {@link Win#NONE} — она ещё идёт. */
     public static Win win(World world) {
-        return world.winner() == World.NONE ? Win.NONE : Win.VALUES[world.winKind()];
+        return world.victory().winner() == World.NONE ? Win.NONE : Win.VALUES[world.victory().winKind()];
     }
 
     /** Выиграл ли игрок: он победитель или в одной коалиции с победителем. */
     public static boolean won(World world, int player) {
-        return world.winner() != World.NONE && allied(world, player, world.winner());
+        return world.victory().winner() != World.NONE && allied(world, player, world.victory().winner());
     }
 
     /**
@@ -82,7 +82,7 @@ public final class VictoryRules {
     public static int points(World world, int player) {
         int points = 0;
         for (int other = 0; other < world.playerCount(); other++) {
-            points += allied(world, player, other) ? world.playerPoints(other) : 0;
+            points += allied(world, player, other) ? world.victory().playerPoints(other) : 0;
         }
         return points;
     }
@@ -95,7 +95,7 @@ public final class VictoryRules {
     public static int score(World world, int player) {
         long sum = 0;
         for (int other = 0; other < world.playerCount(); other++) {
-            sum += allied(world, player, other) ? world.playerScore(other) : 0;
+            sum += allied(world, player, other) ? world.victory().playerScore(other) : 0;
         }
         return (int) (sum / Math.max(1, world.turn() - 1));
     }
@@ -108,7 +108,7 @@ public final class VictoryRules {
 
     /** В партии ли ещё игрок: был в ней и не выбыл. */
     public static boolean inGame(World world, int player) {
-        return world.playerSeen(player) && !world.playerDefeated(player);
+        return world.victory().playerSeen(player) && !world.victory().playerDefeated(player);
     }
 
     // ---- События
@@ -132,7 +132,7 @@ public final class VictoryRules {
         if (params.has(Mode.VICTORY_POINTS) && victor != barbarians && loser != barbarians
                 && !allied(world, victor, loser)) {
             UnitDef def = world.unitTypes().get(type);
-            world.addPlayerPoints(victor, params.unitPoints() * Math.max(0, def.cost()) / 10);
+            world.victory().addPlayerPoints(victor, params.unitPoints() * Math.max(0, def.cost()) / 10);
         }
         settle(world, loser);
     }
@@ -145,13 +145,13 @@ public final class VictoryRules {
      */
     static void cityTaken(World world, int from, int to, int population) {
         // Потерю считать и без победы: по ней держава без городов выбывает (destroyed).
-        world.countCityLost(from);
+        world.victory().countCityLost(from);
         VictoryParams params = world.rules().victory();
         if (!params.enabled()) {
             return;
         }
         if (params.has(Mode.VICTORY_POINTS) && !allied(world, from, to)) {
-            world.addPlayerPoints(to, params.cityPoints() * population);
+            world.victory().addPlayerPoints(to, params.cityPoints() * population);
         }
         settle(world, from);
     }
@@ -160,7 +160,7 @@ public final class VictoryRules {
     static void techLearned(World world, int player, int tech) {
         VictoryParams params = world.rules().victory();
         if (params.has(Mode.VICTORY_POINTS)) {
-            world.addPlayerPoints(player, params.techPoints() * world.techs().get(tech).cost());
+            world.victory().addPlayerPoints(player, params.techPoints() * world.techs().get(tech).cost());
         }
     }
 
@@ -169,7 +169,7 @@ public final class VictoryRules {
         VictoryParams params = world.rules().victory();
         BuildingDef def = world.buildings().get(building);
         if (params.has(Mode.VICTORY_POINTS) && def.kind() == BuildingDef.Kind.WONDER) {
-            world.addPlayerPoints(player, params.wonderPoints() * def.cost() / 100);
+            world.victory().addPlayerPoints(player, params.wonderPoints() * def.cost() / 100);
         }
     }
 
@@ -183,13 +183,13 @@ public final class VictoryRules {
      */
     static boolean settle(World world, int player) {
         VictoryParams params = world.rules().victory();
-        if (player >= world.playerCount() || world.playerDefeated(player)) {
+        if (player >= world.playerCount() || world.victory().playerDefeated(player)) {
             return false;
         }
-        boolean out = params.has(Mode.REGICIDE) && world.playerKingsLost(player) > 0
-                || params.has(Mode.MASS_REGICIDE) && world.playerKingsLost(player) > 0 && world.playerKings(player) == 0
+        boolean out = params.has(Mode.REGICIDE) && world.victory().playerKingsLost(player) > 0
+                || params.has(Mode.MASS_REGICIDE) && world.victory().playerKingsLost(player) > 0 && world.victory().playerKings(player) == 0
                 || params.has(Mode.ELIMINATION) && params.citiesLost() > 0
-                && world.playerCitiesLost(player) >= params.citiesLost();
+                && world.victory().playerCitiesLost(player) >= params.citiesLost();
         if (out) {
             defeat(world, player);
         }
@@ -201,10 +201,10 @@ public final class VictoryRules {
      * оборвутся сами, когда за них станет нечем платить.
      */
     public static void defeat(World world, int player) {
-        if (world.playerDefeated(player)) {
+        if (world.victory().playerDefeated(player)) {
             return;
         }
-        world.setPlayerDefeated(player);
+        world.victory().setPlayerDefeated(player);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             // Груз корабля пропадает вместе с ним, поэтому каждый номер проверяется заново.
             if (world.unitExists(unit) && world.unitOwner(unit) == player) {
@@ -243,7 +243,7 @@ public final class VictoryRules {
      */
     public static Win endTurn(World world) {
         VictoryParams params = world.rules().victory();
-        if (world.winner() != World.NONE) {
+        if (world.victory().winner() != World.NONE) {
             return Win.NONE;
         }
         int players = world.playerCount();
@@ -288,7 +288,7 @@ public final class VictoryRules {
             faces[owner] += 2 * MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.entertainers(mood);
         }
         for (int player = 0; player < players; player++) {
-            world.addPlayerScore(player, territory[player] + faces[player]);
+            world.victory().addPlayerScore(player, territory[player] + faces[player]);
         }
         Win win = Win.NONE;
         int winner = World.NONE;
@@ -329,17 +329,17 @@ public final class VictoryRules {
             win = winner == World.NONE ? Win.NONE : Win.TIME;
         }
         if (win != Win.NONE) {
-            world.setWinner(winner, win.ordinal());
+            world.victory().setWinner(winner, win.ordinal());
         }
         return win;
     }
 
     /** Очки за точки победы: на клетке стоит юнит игрока с защитой. Варварам и выбывшим очков нет. */
     private static void holdLocations(World world, VictoryParams params) {
-        for (int tile : world.victoryLocations()) {
+        for (int tile : world.victory().locations()) {
             int holder = holder(world, tile);
             if (holder != World.NONE) {
-                world.addPlayerPoints(holder, params.locationPoints());
+                world.victory().addPlayerPoints(holder, params.locationPoints());
             }
         }
     }
@@ -373,7 +373,7 @@ public final class VictoryRules {
                 units = true;
             }
         }
-        return !units || world.playerCitiesLost(player) > 0;
+        return !units || world.victory().playerCitiesLost(player) > 0;
     }
 
     /**
@@ -385,10 +385,10 @@ public final class VictoryRules {
         int first = World.NONE;
         boolean anyOut = false;
         for (int player = 0; player < world.playerCount(); player++) {
-            if (!world.playerSeen(player)) {
+            if (!world.victory().playerSeen(player)) {
                 continue;
             }
-            if (world.playerDefeated(player)) {
+            if (world.victory().playerDefeated(player)) {
                 anyOut = true;
             } else if (first == World.NONE) {
                 first = player;

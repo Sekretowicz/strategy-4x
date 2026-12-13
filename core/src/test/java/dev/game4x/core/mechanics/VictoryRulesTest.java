@@ -44,7 +44,7 @@ class VictoryRulesTest {
             UnitRules.endTurn(world);
         }
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
-        assertThat(world.playerDefeated(1)).isFalse();
+        assertThat(world.victory().playerDefeated(1)).isFalse();
     }
 
     @Test
@@ -63,7 +63,7 @@ class VictoryRulesTest {
         UnitRules.endTurn(world);
 
         // Города нет, поселенца нет — держава уничтожена вместе с уцелевшим отрядом.
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.unitExists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.CONQUEST);
         assertThat(VictoryRules.winner(world)).isZero();
@@ -78,13 +78,13 @@ class VictoryRulesTest {
         int straggler = world.addUnit(WARRIOR, 1, at(30, 30));
         int tank = world.addUnit(TANK, 0, at(18, 20));
         UnitRules.endTurn(world);
-        assertThat(world.playerDefeated(1)).isFalse();
+        assertThat(world.victory().playerDefeated(1)).isFalse();
 
         assertThat(UnitRules.move(world, tank, at(20, 20))).isEqualTo(UnitRules.Move.OK);
         UnitRules.endTurn(world);
 
         // Победы нет, но держава без городов и поселенцев, у которой города отбирали, выбывает.
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.unitExists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
         // Война с выбывшим кончилась: добивший свободен для новой войны и союза.
@@ -104,7 +104,7 @@ class VictoryRulesTest {
         UnitRules.move(world, tank, at(20, 20));
         UnitRules.endTurn(world);
 
-        assertThat(world.playerDefeated(1)).isFalse();
+        assertThat(world.victory().playerDefeated(1)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
     }
 
@@ -123,7 +123,7 @@ class VictoryRulesTest {
         assertThat(CombatRules.attack(world, tank, at(24, 24), new SplittableRandom(1)))
                 .isEqualTo(CombatRules.Attack.OK);
 
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.unitExists(guard)).isFalse();
         assertThat(world.cityCount()).isEqualTo(2);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(World.NONE);
@@ -147,11 +147,11 @@ class VictoryRulesTest {
         int tank = world.addUnit(TANK, 0, at(22, 24));
 
         CombatRules.attack(world, tank, at(24, 24), new SplittableRandom(1));
-        assertThat(world.playerDefeated(1)).isFalse();
+        assertThat(world.victory().playerDefeated(1)).isFalse();
 
         int other = world.addUnit(TANK, 0, at(28, 30));
         CombatRules.attack(world, other, at(30, 30), new SplittableRandom(1));
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
     }
 
     @Test
@@ -166,7 +166,7 @@ class VictoryRulesTest {
 
         UnitRules.move(world, tank, at(20, 20));
 
-        assertThat(world.playerDefeated(1)).isTrue();
+        assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.cityAt(at(30, 30))).isEqualTo(World.NONE);
         // Взятый город остался у победителя, и его юнит стоит в нём.
         assertThat(world.cityOwner(world.cityAt(at(20, 20)))).isZero();
@@ -180,30 +180,30 @@ class VictoryRulesTest {
         CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
         CityRules.place(world, 1, at(20, 20), 3, "Carthage", true);
         CityRules.place(world, 1, at(30, 30), 3, "Utica", false);
-        world.addVictoryLocation(at(14, 14));
-        world.addVictoryLocation(at(16, 16));
+        world.victory().addLocation(at(14, 14));
+        world.victory().addLocation(at(16, 16));
         world.addUnit(WARRIOR, 0, at(14, 14));
 
         UnitRules.endTurn(world);
-        assertThat(world.playerPoints(0)).isEqualTo(30);
+        assertThat(world.victory().playerPoints(0)).isEqualTo(30);
 
         // Воин стоит десять щитов: пять очков за каждые десять.
         world.addUnit(WARRIOR, 1, at(24, 24));
         int tank = world.addUnit(TANK, 0, at(22, 24));
         CombatRules.attack(world, tank, at(24, 24), new SplittableRandom(1));
-        assertThat(world.playerPoints(0)).isEqualTo(35);
+        assertThat(world.victory().playerPoints(0)).isEqualTo(35);
 
         // За город — по сто очков за жителя.
         int citizens = world.cityPopulation(world.cityAt(at(20, 20)));
         int other = world.addUnit(TANK, 0, at(18, 20));
         UnitRules.move(world, other, at(20, 20));
-        assertThat(world.playerPoints(0)).isEqualTo(35 + 100 * citizens);
+        assertThat(world.victory().playerPoints(0)).isEqualTo(35 + 100 * citizens);
 
         // Технология ценой 5 — по два очка за единицу; чудо в 400 щитов — по 25 за сотню.
         VictoryRules.techLearned(world, 0, VictoryFixture.STEAM);
-        assertThat(world.playerPoints(0)).isEqualTo(45 + 100 * citizens);
+        assertThat(world.victory().playerPoints(0)).isEqualTo(45 + 100 * citizens);
         VictoryRules.wonderBuilt(world, 0, WONDER);
-        assertThat(world.playerPoints(0)).isEqualTo(145 + 100 * citizens);
+        assertThat(world.victory().playerPoints(0)).isEqualTo(145 + 100 * citizens);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
     }
 
@@ -211,7 +211,7 @@ class VictoryRulesTest {
     void pointLimitWinsTheGame() {
         fixture.victory = points(60, 0, false);
         World world = fixture.world();
-        world.addVictoryLocation(at(14, 14));
+        world.victory().addLocation(at(14, 14));
         world.addUnit(WARRIOR, 1, at(14, 14));
         world.addUnit(WARRIOR, 0, at(30, 30));
 
@@ -223,14 +223,14 @@ class VictoryRulesTest {
         assertThat(VictoryRules.winner(world)).isEqualTo(1);
         // Выигранную партию больше не судят.
         UnitRules.endTurn(world);
-        assertThat(world.playerPoints(1)).isEqualTo(60);
+        assertThat(world.victory().playerPoints(1)).isEqualTo(60);
     }
 
     @Test
     void timeLimitGoesToTheBestByPoints() {
         fixture.victory = points(0, 3, false);
         World world = fixture.world();
-        world.addVictoryLocation(at(14, 14));
+        world.victory().addLocation(at(14, 14));
         world.addUnit(WARRIOR, 2, at(14, 14));
         world.addUnit(WARRIOR, 0, at(30, 30));
 
@@ -299,8 +299,8 @@ class VictoryRulesTest {
         DiplomacyRules.allyForever(world, 0, 1);
         DiplomacyRules.lock(world, 0, 2, true);
         DiplomacyRules.lock(world, 1, 2, true);
-        world.addVictoryLocation(at(14, 14));
-        world.addVictoryLocation(at(16, 16));
+        world.victory().addLocation(at(14, 14));
+        world.victory().addLocation(at(16, 16));
         world.addUnit(WARRIOR, 0, at(14, 14));
         world.addUnit(WARRIOR, 1, at(16, 16));
         world.addUnit(WARRIOR, 2, at(30, 30));
@@ -340,7 +340,7 @@ class VictoryRulesTest {
         CombatRules.attack(world, tank, at(24, 24), new SplittableRandom(1));
         UnitRules.endTurn(world);
 
-        assertThat(world.playerDefeated(2)).isTrue();
+        assertThat(world.victory().playerDefeated(2)).isTrue();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.CONQUEST);
         assertThat(VictoryRules.won(world, 1)).isTrue();
     }

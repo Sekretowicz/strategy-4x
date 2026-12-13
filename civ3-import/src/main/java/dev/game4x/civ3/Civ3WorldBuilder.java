@@ -242,7 +242,7 @@ final class Civ3WorldBuilder {
                 world.setTileImprovements(tile, improvements);
             }
             if (record.u8(23) == 0 && record.u8(24) == 0) {
-                world.addVictoryLocation(tile);
+                world.victory().addLocation(tile);
             }
         }
     }
