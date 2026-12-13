@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -105,7 +106,7 @@ public final class GameLauncher extends JFrame {
         BARBARIANS.put("Raging (200%)", 200);
     }
 
-    private final BiqRules biq;
+    private final Civ3Ruleset biq;
     private final Path root;
     private final Path recorded;
     private final ObjectMapper reader = com.fasterxml.jackson.databind.json.JsonMapper.builder()
@@ -159,7 +160,7 @@ public final class GameLauncher extends JFrame {
     private final JLabel graphicsNote = new JLabel(" ");
     private final Path graphicsConfig;
 
-    private GameLauncher(BiqRules biq) {
+    private GameLauncher(Civ3Ruleset biq) {
         super(TITLE);
         this.biq = biq;
         this.root = biq.file().toAbsolutePath().getParent().getParent();
@@ -1154,9 +1155,9 @@ public final class GameLauncher extends JFrame {
         } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException e) {
             // Остаётся оформление Java по умолчанию.
         }
-        BiqRules biq;
+        Civ3Ruleset biq;
         try {
-            biq = BiqRules.conquests();
+            biq = Civ3Ruleset.conquests();
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(null, e.getMessage(), TITLE, JOptionPane.ERROR_MESSAGE);
             System.exit(2);

@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class LauncherTest {
 
-    private final BiqRules biq = BiqRules.conquests();
+    private final Civ3Ruleset biq = Civ3Ruleset.conquests();
 
     private static PlaytestSpec pair(int turns, PlaytestSpec.LogSpec log, Integer saveEvery, Integer mapEvery) {
         return new PlaytestSpec("pair", new long[] {1, 2}, 50, List.of("Rome", "Greece"),
@@ -153,7 +154,7 @@ class LauncherTest {
 
     @Test
     void bootstrapNamesTheSameFileAndSignal() {
-        assertThat(Bootstrap.RULES).isEqualTo(BiqRules.FILE);
+        assertThat(Bootstrap.RULES).isEqualTo(Civ3Ruleset.FILE);
         assertThat(Bootstrap.READY).isEqualTo(Launcher.READY);
     }
 

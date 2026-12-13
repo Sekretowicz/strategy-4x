@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -13,7 +14,7 @@ import java.util.List;
 
 /**
  * Описание партии плейтеста: всё, чем один прогон отличается от другого. Имена цивилизаций и юнитов — из
- * {@code biq/conquests.biq} (id или название), их проверяет {@link BiqRules}.
+ * {@code biq/conquests.biq} (id или название), их проверяет {@link Civ3Ruleset}.
  *
  * @param name       имя спеки — им называются файлы отчёта
  * @param seeds      по партии на каждое число: оно задаёт и карту, и кубики

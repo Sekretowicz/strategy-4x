@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -32,7 +33,7 @@ public final class Bootstrap {
 
     private static final int TAIL = 40;
     /**
-     * Те же строки, что {@code BiqRules.FILE} и {@code Launcher.READY} (сверяет {@code LauncherTest}): EXE собирается
+     * Те же строки, что {@code Civ3Ruleset.FILE} и {@code Launcher.READY} (сверяет {@code LauncherTest}): EXE собирается
      * из одного этого файла, без классов проекта.
      */
     static final String RULES = "biq/conquests.biq";

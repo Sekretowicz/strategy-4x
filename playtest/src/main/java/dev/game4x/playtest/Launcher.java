@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -78,7 +79,7 @@ public final class Launcher extends JFrame {
     private static final int PREVIEW_WIDTH = 420;
     private static final int PREVIEW_HEIGHT = 260;
 
-    private final BiqRules biq;
+    private final Civ3Ruleset biq;
     private final Path root;
     private final Path specs;
     /** Спека пресета: из неё берутся поля, которых в окне нет (критерии). */
@@ -170,7 +171,7 @@ public final class Launcher extends JFrame {
     private Path lastDir;
     private PlaytestSpec lastSpec;
 
-    private Launcher(BiqRules biq) {
+    private Launcher(Civ3Ruleset biq) {
         super("Playtest launcher");
         this.biq = biq;
         this.root = biq.file().toAbsolutePath().getParent().getParent();
@@ -274,9 +275,9 @@ public final class Launcher extends JFrame {
         } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException e) {
             // Остаётся оформление Java по умолчанию.
         }
-        BiqRules biq;
+        Civ3Ruleset biq;
         try {
-            biq = BiqRules.conquests();
+            biq = Civ3Ruleset.conquests();
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(null, e.getMessage(), "Playtest launcher", JOptionPane.ERROR_MESSAGE);
             System.exit(2);
@@ -690,7 +691,7 @@ public final class Launcher extends JFrame {
         for (String civ : spec.civs()) {
             try {
                 names.add(biq.civ(civ).name());
-            } catch (BiqRules.UnknownName e) {
+            } catch (Civ3Ruleset.UnknownName e) {
                 status.setText(e.getMessage());
             }
         }
@@ -702,7 +703,7 @@ public final class Launcher extends JFrame {
         for (String unit : spec.startUnits() == null ? List.<String>of() : spec.startUnits()) {
             try {
                 unitList.addElement(unitName(unit));
-            } catch (BiqRules.UnknownName e) {
+            } catch (Civ3Ruleset.UnknownName e) {
                 status.setText(e.getMessage());
             }
         }

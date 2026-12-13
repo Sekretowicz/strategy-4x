@@ -1,9 +1,11 @@
 package dev.game4x.desktop;
 
+import dev.game4x.civ3.Civ3Ruleset;
+
 import dev.game4x.core.ai.MilitaryTrace;
 import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
-import dev.game4x.playtest.BiqRules;
+import dev.game4x.civ3.Civ3Ruleset;
 import dev.game4x.playtest.PlaytestRun;
 import dev.game4x.playtest.PlaytestSpec;
 
@@ -56,7 +58,7 @@ final class GameRecord {
         if (name == null) {
             return Optional.empty();
         }
-        BiqRules biq = BiqRules.conquests();
+        Civ3Ruleset biq = Civ3Ruleset.conquests();
         Path root = biq.file().getParent().getParent();
         Path file = Files.isRegularFile(Path.of(name)) ? Path.of(name)
                 : root.resolve("playtest").resolve("specs").resolve(name + ".json");
@@ -90,7 +92,7 @@ final class GameRecord {
     static GameRecord load(Path file) {
         Path save = file.toAbsolutePath();
         try {
-            PlaytestRun run = PlaytestRun.resume(save, BiqRules.conquests());
+            PlaytestRun run = PlaytestRun.resume(save, Civ3Ruleset.conquests());
             GameRecord record = new GameRecord(run, save.getParent(), PlaytestRun.continuedName(save, stamp()));
             record.save();
             return record;
@@ -110,7 +112,7 @@ final class GameRecord {
 
     /** Каталог записанных партий по умолчанию: {@code playtest/recorded}. */
     static Path defaultDir() {
-        return BiqRules.conquests().file().toAbsolutePath().getParent().getParent().resolve("playtest")
+        return Civ3Ruleset.conquests().file().toAbsolutePath().getParent().getParent().resolve("playtest")
                 .resolve("recorded");
     }
 

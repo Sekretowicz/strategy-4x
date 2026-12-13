@@ -1,8 +1,5 @@
-package dev.game4x.playtest;
+package dev.game4x.civ3;
 
-import dev.game4x.civ3.BiqFile;
-import dev.game4x.civ3.Civ3Buildings;
-import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
@@ -32,7 +29,7 @@ import java.util.function.Function;
  * партии: {@link UnknownName} перечисляет, что есть. {@link #verify(World)} проверяет, что мир собран из этих
  * же объектов.
  */
-public final class BiqRules {
+public final class Civ3Ruleset {
 
     /** Путь к файлу правил от корня репозитория. */
     public static final String FILE = "biq/conquests.biq";
@@ -61,7 +58,7 @@ public final class BiqRules {
     private final GameRules rules;
     private final BiqFile biq;
 
-    private BiqRules(Path file, byte[] bytes) {
+    private Civ3Ruleset(Path file, byte[] bytes) {
         this.file = file;
         this.sha256 = sha256(bytes);
         if (!sha256.equals(SHA256)) {
@@ -94,13 +91,13 @@ public final class BiqRules {
     }
 
     /** Стандартные правила Conquests из репозитория; каталог ищется вверх от рабочего. */
-    public static BiqRules conquests() {
+    public static Civ3Ruleset conquests() {
         Path dir = Path.of("").toAbsolutePath();
         for (Path at = dir; at != null; at = at.getParent()) {
             Path file = at.resolve(FILE);
             if (Files.isRegularFile(file)) {
                 try {
-                    return new BiqRules(file, Files.readAllBytes(file));
+                    return new Civ3Ruleset(file, Files.readAllBytes(file));
                 } catch (IOException e) {
                     throw new IllegalStateException("Cannot read " + file, e);
                 }

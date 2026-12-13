@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.game4x.core.mapgen.Unsatisfiable;
 
@@ -56,7 +57,7 @@ public final class Playtest {
             return;
         }
         // Правила грузятся первыми: без файла правил плейтест не начинается вовсе.
-        BiqRules biq = BiqRules.conquests();
+        Civ3Ruleset biq = Civ3Ruleset.conquests();
         Path root = biq.file().getParent().getParent();
         String versus = System.getProperty("s4x.versus");
         if (versus != null) {
@@ -184,7 +185,7 @@ public final class Playtest {
      *
      * @param watch наблюдатель партии по seed (окно запуска: прогресс и остановка)
      */
-    static List<Finished> playAll(PlaytestSpec spec, BiqRules biq, Path dir, boolean save, int threads,
+    static List<Finished> playAll(PlaytestSpec spec, Civ3Ruleset biq, Path dir, boolean save, int threads,
                                   java.util.function.LongFunction<PlaytestRun.Watch> watch) throws IOException {
         Files.createDirectories(dir);
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
@@ -239,7 +240,7 @@ public final class Playtest {
     }
 
     /** Сохранённая партия, которую доигрывает ИИ за всех; отчёт — рядом с сохранением. */
-    private static void load(Path file, BiqRules biq) throws IOException {
+    private static void load(Path file, Civ3Ruleset biq) throws IOException {
         java.util.Map<String, String> change = new java.util.TreeMap<>();
         for (String key : PlaytestSpec.AFTER_LOAD) {
             String value = System.getProperty("s4x." + key);
@@ -261,7 +262,7 @@ public final class Playtest {
     }
 
     /** ИИ на мире партии человека и сравнение двух партий. */
-    private static void versus(Path file, BiqRules biq) throws IOException {
+    private static void versus(Path file, Civ3Ruleset biq) throws IOException {
         JsonNode human = PlaytestRun.JSON.readTree(file.toFile());
         if (!human.has("human")) {
             System.err.println("Not a game played by a human: " + file);

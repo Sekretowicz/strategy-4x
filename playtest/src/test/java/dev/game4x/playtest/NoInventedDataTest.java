@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -15,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * В модуле плейтеста игровые данные не пишутся руками: ни один исходник не создаёт определений юнитов,
  * цивилизаций, технологий, построек, рельефа, ресурсов, форм правления и чисел правил — они приходят только из
- * {@link BiqRules}. Подмена правил спекой идёт через {@code GameRules.with...} и записана в отчёте.
+ * {@link Civ3Ruleset}. Подмена правил спекой идёт через {@code GameRules.with...} и записана в отчёте.
  */
 class NoInventedDataTest {
 
@@ -36,6 +37,6 @@ class NoInventedDataTest {
                 }
             }
         }
-        assertThat(found).as("game data in playtests comes only from " + BiqRules.FILE).isEmpty();
+        assertThat(found).as("game data in playtests comes only from " + Civ3Ruleset.FILE).isEmpty();
     }
 }

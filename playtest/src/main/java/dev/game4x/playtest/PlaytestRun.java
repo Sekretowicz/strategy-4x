@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -43,7 +44,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Одна партия плейтеста: мир из {@link BiqRules} и генератора карты, ходы ИИ, замеры, вердикты по критериям.
+ * Одна партия плейтеста: мир из {@link Civ3Ruleset} и генератора карты, ходы ИИ, замеры, вердикты по критериям.
  * Итог — дерево JSON ({@link #result()}): в нём всё, что нужно для разбора партии без повторного прогона.
  * <p>
  * Партию играет либо ИИ целиком ({@link #play}), либо человек в прототипе ({@link #start} с номером игрока):
@@ -65,7 +66,7 @@ public final class PlaytestRun {
 
     private final PlaytestSpec spec;
     private final long seed;
-    private final BiqRules biq;
+    private final Civ3Ruleset biq;
     /** Всё, что известно до первого хода: откуда правила, кто играет, подмены. */
     private final ObjectNode header = JSON.createObjectNode();
     private ObjectNode result;
@@ -79,17 +80,17 @@ public final class PlaytestRun {
     private SeededRandom random;
     /** Что загрузка сохранения не нашла в файле или в коде ({@link #resume}); у новой партии пусто. */
     private WorldSave.Loaded loaded = new WorldSave.Loaded(List.of(), List.of());
-    /** Наблюдатель партии ИИ ({@link #play(PlaytestSpec, long, BiqRules, Watch)}). */
+    /** Наблюдатель партии ИИ ({@link #play(PlaytestSpec, long, Civ3Ruleset, Watch)}). */
     private Watch watch = run -> true;
 
-    private PlaytestRun(PlaytestSpec spec, long seed, BiqRules biq) {
+    private PlaytestRun(PlaytestSpec spec, long seed, Civ3Ruleset biq) {
         this.spec = spec;
         this.seed = seed;
         this.biq = biq;
     }
 
     /** Играет партию спеки с этим seed. */
-    public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq) {
+    public static PlaytestRun play(PlaytestSpec spec, long seed, Civ3Ruleset biq) {
         return play(spec, seed, biq, run -> true);
     }
 
@@ -97,7 +98,7 @@ public final class PlaytestRun {
      * Играет партию спеки с этим seed, показывая каждый ход наблюдателю: прогресс в окне запуска, сохранения и
      * картинки по ходу партии ({@link #snapshots}), остановка.
      */
-    public static PlaytestRun play(PlaytestSpec spec, long seed, BiqRules biq, Watch watch) {
+    public static PlaytestRun play(PlaytestSpec spec, long seed, Civ3Ruleset biq, Watch watch) {
         PlaytestRun run = new PlaytestRun(spec, seed, biq);
         run.setUp(World.NONE);
         run.watch = watch;
@@ -109,7 +110,7 @@ public final class PlaytestRun {
      * Мир партии до первого хода — тот же, что у {@link #play} с этим seed: для мини-карты окна запуска. Имена спеки
      * проверяются так же, как у партии.
      */
-    public static World preview(PlaytestSpec spec, long seed, BiqRules biq) {
+    public static World preview(PlaytestSpec spec, long seed, Civ3Ruleset biq) {
         PlaytestRun run = new PlaytestRun(spec, seed, biq);
         run.setUp(World.NONE);
         return run.world;
@@ -161,7 +162,7 @@ public final class PlaytestRun {
      * мир вместе с записью ({@link #events()}, {@link #trace()}). Первый ход уже начат: {@link #turnStarting()} —
      * после каждого {@link #turnPlayed()}.
      */
-    public static PlaytestRun start(PlaytestSpec spec, long seed, BiqRules biq, int human) {
+    public static PlaytestRun start(PlaytestSpec spec, long seed, Civ3Ruleset biq, int human) {
         PlaytestRun run = new PlaytestRun(spec.with("every", "1"), seed, biq);
         run.setUp(human);
         run.turnStarting();
@@ -208,7 +209,7 @@ public final class PlaytestRun {
         return Files.isRegularFile(save.resolveSibling(name + ".json")) ? name : name + "-" + stamp;
     }
 
-    public static PlaytestRun resume(Path file, BiqRules biq) throws IOException {
+    public static PlaytestRun resume(Path file, Civ3Ruleset biq) throws IOException {
         return resume(file, biq, java.util.Map.of());
     }
 
@@ -218,7 +219,7 @@ public final class PlaytestRun {
      * ({@code untilFull}), иначе кончилось бы на первом же ходу, поэтому без {@code full} в {@code change} это
      * условие у него выключается.
      */
-    public static PlaytestRun resume(Path file, BiqRules biq, java.util.Map<String, String> change)
+    public static PlaytestRun resume(Path file, Civ3Ruleset biq, java.util.Map<String, String> change)
             throws IOException {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(Files.newInputStream(file))))) {
@@ -644,7 +645,7 @@ public final class PlaytestRun {
         if (spec.barbarians() != null) {
             BarbarianParams stock = rules.barbarians();
             if (stock.basicUnit() == null) {
-                throw new IllegalStateException(BiqRules.FILE + " names no barbarian unit types");
+                throw new IllegalStateException(Civ3Ruleset.FILE + " names no barbarian unit types");
             }
             // Типы юнитов варваров — из файла; числа — наша шкала агрессивности, не оригинал.
             rules = rules.withBarbarians(BarbarianScale.standard().params(spec.barbarians(), stock.basicUnit(),
@@ -692,7 +693,7 @@ public final class PlaytestRun {
      * Unit 1» и «Start Unit 2» правил файла, экспансионистам ещё «Scout». Добавок за уровень сложности (у Civ3 — ИИ
      * на высоких уровнях) нет: уровня сложности у плейтеста нет.
      */
-    static List<String> startUnits(PlaytestSpec spec, BiqRules biq, CivDef civ) {
+    static List<String> startUnits(PlaytestSpec spec, Civ3Ruleset biq, CivDef civ) {
         if (spec.startUnits() != null) {
             return spec.startUnits();
         }
@@ -734,7 +735,7 @@ public final class PlaytestRun {
         header.put("commit", commit());
         header.set("specification", JSON.valueToTree(spec));
         ObjectNode source = header.putObject("biq");
-        source.put("file", BiqRules.FILE);
+        source.put("file", Civ3Ruleset.FILE);
         source.put("sha256", biq.sha256());
         source.set("sections", JSON.valueToTree(biq.sections()));
         source.put("unitTypes", biq.units().size());

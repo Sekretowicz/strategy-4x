@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.diplomacy.DealRules;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Короткая партия на правилах из файла: играется, повторяется, отчёт полон; чужие данные в мир не проходят. */
 class PlaytestRunTest {
 
-    private final BiqRules biq = BiqRules.conquests();
+    private final Civ3Ruleset biq = Civ3Ruleset.conquests();
 
     private static PlaytestSpec spec(List<String> civs, List<String> startUnits, List<PlaytestSpec.Criterion> criteria) {
         return new PlaytestSpec("smoke", new long[] {7}, 60, civs, startUnits, 30, 10, 150, true, false, null, null, null, null,
@@ -41,7 +42,7 @@ class PlaytestRunTest {
         JsonNode result = run.result();
 
         assertThat(run.passed()).as(Summary.of(result)).isTrue();
-        assertThat(result.get("biq").get("sha256").asText()).isEqualTo(BiqRules.SHA256);
+        assertThat(result.get("biq").get("sha256").asText()).isEqualTo(Civ3Ruleset.SHA256);
         assertThat(result.get("biq").get("verified").asBoolean()).isTrue();
         assertThat(result.get("players").get(0).get("civ").asText()).isEqualTo("rome");
         assertThat(result.get("players").get(0).get("uniqueUnits").get(0).get("id").asText()).isEqualTo("legionary");
@@ -404,9 +405,9 @@ class PlaytestRunTest {
     @Test
     void specNamingWhatTheFileLacksDoesNotStart() {
         assertThatThrownBy(() -> PlaytestRun.play(spec(List.of("Rome", "Atlantis"), List.of("Settler"), List.of()),
-                7, biq)).isInstanceOf(BiqRules.UnknownName.class);
+                7, biq)).isInstanceOf(Civ3Ruleset.UnknownName.class);
         assertThatThrownBy(() -> PlaytestRun.play(spec(List.of("Rome", "Greece"), List.of("Mech Warrior"), List.of()),
-                7, biq)).isInstanceOf(BiqRules.UnknownName.class);
+                7, biq)).isInstanceOf(Civ3Ruleset.UnknownName.class);
         assertThatThrownBy(() -> PlaytestRun.play(spec(List.of("Rome", "Greece"), List.of("Settler"),
                 List.of(new PlaytestSpec.Criterion("happiness_index", null, null, 1, null))), 7, biq))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("happiness_index");

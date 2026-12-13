@@ -2973,7 +2973,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             fogShown = !fogShown;
             refresh();
         }
-        if (proc != null && !popups.isOpen() && mode == ClickMode.PLAY) {
+        if (!popups.isOpen() && mode == ClickMode.PLAY) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) {
                 pickCivilization();
             } else if (Gdx.input.isKeyJustPressed(Input.Keys.F12)) {

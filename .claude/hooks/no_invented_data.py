@@ -1,6 +1,6 @@
 """PreToolUse hook for Write/Edit: playtest sources must not create game definitions by hand.
 
-Game data in playtests comes only from biq/conquests.biq through BiqRules. The same rule is enforced
+Game data in playtests comes only from biq/conquests.biq through Civ3Ruleset. The same rule is enforced
 for everyone by NoInventedDataTest; this hook stops the edit before it lands.
 Reads the tool call as JSON on stdin; exit code 2 blocks the call and shows stderr to Claude.
 """
@@ -28,7 +28,7 @@ def main():
         return 0
     sys.stderr.write(
         "Blocked: playtest code must not create " + found.group(1) + " by hand. Game data in playtests "
-        "comes only from biq/conquests.biq: take it from BiqRules (civ, unit, tech, building, rules) "
+        "comes only from biq/conquests.biq: take it from Civ3Ruleset (civ, unit, tech, building, rules) "
         "and change rules only through GameRules.with...().\n")
     return 2
 

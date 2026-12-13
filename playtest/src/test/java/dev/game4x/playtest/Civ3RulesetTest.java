@@ -1,5 +1,6 @@
 package dev.game4x.playtest;
 
+import dev.game4x.civ3.Civ3Ruleset;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.UnitDef;
@@ -15,9 +16,9 @@ import static org.assertj.core.api.Assertions.tuple;
  * Правила плейтеста действительно читаются из {@code biq/conquests.biq}: файл на месте, он тот самый, и числа в
  * нём — числа стандартных правил Conquests, а не чьи-то ещё. Тест не пропускается: без файла сборка падает.
  */
-class BiqRulesTest {
+class Civ3RulesetTest {
 
-    private final BiqRules biq = BiqRules.conquests();
+    private final Civ3Ruleset biq = Civ3Ruleset.conquests();
 
     /** Карта стандартного размера берёт OCN из своей записи файла, любая другая — оценку по площади. */
     @Test
@@ -49,7 +50,7 @@ class BiqRulesTest {
 
     @Test
     void loadsTheStockRulesFile() {
-        assertThat(biq.sha256()).isEqualTo(BiqRules.SHA256);
+        assertThat(biq.sha256()).isEqualTo(Civ3Ruleset.SHA256);
         assertThat(biq.file()).isRegularFile();
         assertThat(biq.sections()).containsKeys("PRTO", "RACE", "TECH", "BLDG", "GOVT", "RULE");
         // Стандартные правила: 31 цивилизация без варваров, 83 технологии.
@@ -141,11 +142,11 @@ class BiqRulesTest {
     /** Чего в файле нет, того плейтест не получит — ни цивилизации, ни юнита. */
     @Test
     void inventedNamesAreRefused() {
-        assertThatThrownBy(() -> biq.civ("Atlantis")).isInstanceOf(BiqRules.UnknownName.class)
+        assertThatThrownBy(() -> biq.civ("Atlantis")).isInstanceOf(Civ3Ruleset.UnknownName.class)
                 .hasMessageContaining("rome");
-        assertThatThrownBy(() -> biq.unit("Laser Legionary")).isInstanceOf(BiqRules.UnknownName.class)
+        assertThatThrownBy(() -> biq.unit("Laser Legionary")).isInstanceOf(Civ3Ruleset.UnknownName.class)
                 .hasMessageContaining("legionary");
-        assertThatThrownBy(() -> biq.tech("Warp Drive")).isInstanceOf(BiqRules.UnknownName.class);
-        assertThatThrownBy(() -> biq.building("Death Star")).isInstanceOf(BiqRules.UnknownName.class);
+        assertThatThrownBy(() -> biq.tech("Warp Drive")).isInstanceOf(Civ3Ruleset.UnknownName.class);
+        assertThatThrownBy(() -> biq.building("Death Star")).isInstanceOf(Civ3Ruleset.UnknownName.class);
     }
 }
