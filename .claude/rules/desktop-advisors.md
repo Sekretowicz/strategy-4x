@@ -1,7 +1,9 @@
 ---
 paths:
-  - "render-civ3/src/main/java/dev/game4x/civ3render/AdvisorScreen.java"
-  - "render-civ3/src/main/java/dev/game4x/civ3render/ForeignAdvisor.java"
+  - "gui/src/main/java/dev/game4x/gui/Advisor*.java"
+  - "gui/src/main/java/dev/game4x/gui/*Page.java"
+  - "desktop/src/main/java/dev/game4x/desktop/AdvisorDialog.java"
+  - "render-civ3/src/main/java/dev/game4x/civ3render/Civ3AdvisorPainter.java"
   - "render-civ3/src/main/java/dev/game4x/civ3render/LeaderArt.java"
 ---
 
@@ -9,7 +11,8 @@ paths:
 
 Общее о модуле — `desktop/CLAUDE.md`.
 
-- Экраны советников (`AdvisorScreen`, F1–F6 или кнопка вверху слева) — на фонах `Art/Advisors`:
+- Устройство: общий `gui.AdvisorScreen` — оболочка (фон по виду, головы-закладки, голова с репликой, крестик, подписи мест над значками) и шесть страниц `gui.*Page` (`DomesticPage`, `TradePage`, `MilitaryPage`, `ForeignPage`, `CulturePage`, `SciencePage`), у каждой раскладка, ввод и тесты; данные, реплики и настроение собирает `desktop.AdvisorDialog` из `MapSnapshot` и отдаёт страницам; решения игрока (город, революция, ползунки, технология, юнит, переговоры) исполняет `PrototypeGame.handleAdvisorInput` по `UiAction.Advisor*`. Рисуют `Civ3AdvisorPainter` (листы Civ3) и `PlainAdvisorPainter` (кодом: своя графика и запас без листов); раскладка у обоих одна — Civ3. Ниже — описание содержания, снятое с оригинала.
+- Экраны советников (F1–F6 или кнопка вверху слева) — на фонах `Art/Advisors`:
   слева головы советников столбиком (`SmallHeads/advisor_tab.pcx`), справа вверху портрет с выражением
   лица по делам игрока (`SmallHeads/popup*.pcx`: столбцы — настроение, строки — эпоха) и его реплика;
   внутренний советник разложен по снимку оригинала, остальные пока по догадке;
@@ -26,8 +29,8 @@ paths:
   до них всё же дошли; справа одним списком знакомые игроки: «Can trade with» — с чьей столицей есть торговый
   путь (`TradeRules.linked`), со значками ресурсов, которые они могут нам продать (`DealRules.offerable`; что
   значат значки оригинала, не сверено), затем заголовок «Cannot Trade With» и остальные; путь и товары клиент
-  спрашивает у ядра один раз при открытии советника — `AdvisorScreen.setTradeDesk`; под курсором над значком —
-  белая табличка, как в оригинале (`AdvisorScreen.tip`/`drawTip`: места с подписями собираются за кадр; табличка
+  спрашивает у ядра один раз при открытии советника — `AdvisorDialog.setTradeDesk`; под курсором над значком —
+  белая табличка, как в оригинале (`AdvisorPage.tip` и `AdvisorScreen.addTip`: места с подписями собираются за кадр; табличка
   встаёт у точки, где курсор вошёл в место, и за ним не ходит): у своего
   источника «Near <ближайший свой город>», у ввоза и вывоза «Fine <ресурс> (<держава>)» (для вывоза — догадка),
   у несвязанного города «We need a Land Route|Sea Route to <город>» (по суше — если он на материке столицы,

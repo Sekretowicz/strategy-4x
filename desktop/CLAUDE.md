@@ -12,7 +12,7 @@
 - `desktop-render.md` — `Civ3*Renderer`, `Civ3UnitSprites`, `UnitAnimator`, `CityLabels`: листы Civ3, порядок
   слоёв, улучшения, лист тумана, ролики юнитов;
 - `desktop-city.md` — `CityScreen`, `CityView`, `CitizenHeads`, `BuildingIcons`: экран города, лица жителей;
-- `desktop-advisors.md` — `AdvisorScreen`, `ForeignAdvisor`, `LeaderArt`: шесть советников;
+- `desktop-advisors.md` — `gui.AdvisorScreen` и страницы `gui.*Page` (+ `AdvisorDialog` в `desktop`), `LeaderArt`: шесть советников;
 - `desktop-diplomacy.md` — `gui.DiplomacyScreen` (+ `DiplomacyDialog` в `desktop`), `gui.EspionageScreen` (+ `EspionageDialog`): переговоры, стол торга, реплики из `diplomacy.txt`,
   кнопки D и E на правой панели, экран шпионажа;
 - `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
@@ -42,9 +42,7 @@
   жители кружками, постройки, кнопки соседних городов, ускорения и «Auto-assign»; справа крестик и список «что можно
   строить» — щелчок меняет производство), между ними — сама карта: `frameProcCity` (в `frameCity`) ставит город посередине
   просвета и вписывает округу зумом, `CityView` затемняет всё вокруг и рисует рамки и урожай (без листа `CityIcons.pcx` — значками 🌾🔨💰 из атласа `ProcSprites`, `setFallbackIcons`; числа — только если нет и их), щелчок по клетке округи
-  ставит или снимает жителя (`clickInCity`), закрывают Esc и крестик; полоса `gui.HudScreen` и сведения на это время не рисуются; `ProcAdvisorScreen` — шесть советников одним окном с
-  закладками F1–F6 (города, казна, армия по типам, державы, культура, наука со щелчком по технологии). Оба — только
-  таблицы из снимка, ввод и действия — `PrototypeGame.handleProcCityInput` / `handleProcAdvisorInput`;
+  ставит или снимает жителя (`clickInCity`), закрывают Esc и крестик; полоса `gui.HudScreen` и сведения на это время не рисуются; экраны советников — общий `gui.AdvisorScreen` по раскладке Civ3 (рисует `ProcRender` кодом); ввод и действия — `PrototypeGame.handleProcCityInput` / `handleAdvisorInput`;
 - переговоры — общий экран `gui.DiplomacyScreen` (раскладка Civ3), его рисует `ProcRender` кодом; игру (ответы, ИИ, сделки) ведёт `DiplomacyDialog`. Открывается щелчком по державе на закладке Foreign, F11 (выбор державы, `pickCivilization`) или меню клетки «Contact»; ИИ приходит со сделкой так же (`aiProposal`);
   шпионаж (F12, кнопка E) — тот же `gui.EspionageScreen`, `ProcRender` рисует его кодом; сведения о клетке (ПКМ по клетке без своих юнитов, «Tile Info» в меню клетки) — общее окно `gui.TileInfoScreen` (раскладка Civ3, рисует `Render`: `ProcRender` кодом, `Civ3Render` листами), закрывают крестик, Esc, Enter или щелчок мимо; на экране города справа от рядов — округа ромбами, щелчок ставит
   или снимает жителя (`clickInCity`); на закладке Trade щелчки меняют ставки науки и роскоши и начинают революцию;

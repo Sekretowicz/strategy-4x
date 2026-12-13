@@ -32,7 +32,7 @@ import java.util.List;
 public final class Popup {
 
     public static final int NO_ADVISOR = -1;
-    /** Советники — в порядке экранов {@link AdvisorScreen}. */
+    /** Советники — в порядке экранов {@link dev.game4x.gui.AdvisorScreen}. */
     public static final int DOMESTIC = 0;
     public static final int TRADE = 1;
     public static final int MILITARY = 2;
