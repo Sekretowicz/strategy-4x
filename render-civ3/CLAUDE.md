@@ -1,7 +1,7 @@
 # render-civ3
 
 Рендер на листах и звуках установленной Civ3 (пакет `dev.game4x.civ3render`): `Civ3*Renderer`, `Civ3ConsolePainter` (нижняя панель листами),
-`Civ3UnitSprites`, экраны города, советников, дипломатии и шпионажа, окна `Popup`/`PopupWindow`, `UnitAnimator`,
+`Civ3UnitSprites`, экраны города, советников, дипломатии и шпионажа, окна (`Civ3PopupPainter` под `gui.PopupScreen`), `UnitAnimator`,
 `CityLabels`, `SoundPlayer`. Зависит от `core`, `assets` (загрузчик Civ3), `render-common` и LibGDX.
 О `render-proc`, `desktop` и `playtest` не знает (`ArchitectureTest` в `core`). Графика Civ3 в репозиторий не попадает.
 
