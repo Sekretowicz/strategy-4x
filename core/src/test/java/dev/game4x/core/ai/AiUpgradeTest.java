@@ -120,7 +120,7 @@ class AiUpgradeTest {
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
-        world.setPlayerGovernment(0, MONARCHY);
+        world.players().setPlayerGovernment(0, MONARCHY);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         world.players().setPlayerGold(0, 1000);
 

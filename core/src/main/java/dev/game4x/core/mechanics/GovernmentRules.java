@@ -36,7 +36,7 @@ public final class GovernmentRules {
 
     /** Форма правления игрока или {@code null}, если форм правления в правилах нет. */
     public static GovernmentDef of(World world, int player) {
-        int government = world.playerGovernment(player);
+        int government = world.players().playerGovernment(player);
         return government == World.NONE ? null : world.rules().governments().get(government);
     }
 
@@ -48,7 +48,7 @@ public final class GovernmentRules {
 
     /** Ждёт ли держава выбора: анархия кончилась, а новой формы правления игрок ещё не назвал. */
     public static boolean awaitsChoice(World world, int player) {
-        return inAnarchy(world, player) && world.playerAnarchy(player) == 0;
+        return inAnarchy(world, player) && world.players().playerAnarchy(player) == 0;
     }
 
     /** Чем игрок ускоряет производство. */
@@ -128,14 +128,14 @@ public final class GovernmentRules {
 
     /** Можно ли игроку устроить революцию. */
     public static Revolt canRevolt(World world, int player) {
-        if (world.playerGovernment(player) == World.NONE) {
+        if (world.players().playerGovernment(player) == World.NONE) {
             return Revolt.NO_GOVERNMENTS;
         }
         if (inAnarchy(world, player)) {
             return Revolt.ALREADY;
         }
         for (int government = 0; government < world.rules().governments().size(); government++) {
-            if (government != world.playerGovernment(player) && available(world, player, government)) {
+            if (government != world.players().playerGovernment(player) && available(world, player, government)) {
                 return Revolt.OK;
             }
         }
@@ -158,8 +158,8 @@ public final class GovernmentRules {
             if (governments.get(government).transition()) {
                 CivDef civ = world.players().playerCiv(player);
                 int turns = world.rules().anarchyTurns();
-                world.setPlayerGovernment(player, government);
-                world.setPlayerAnarchy(player,
+                world.players().setPlayerGovernment(player, government);
+                world.players().setPlayerAnarchy(player,
                         civ != null && civ.traits().contains(CivDef.RELIGIOUS) ? Math.min(2, turns) : turns);
                 break;
             }
@@ -169,7 +169,7 @@ public final class GovernmentRules {
 
     /** Может ли игрок сейчас принять эту форму правления: революция кончилась (или анархии в правилах нет). */
     public static boolean canAdopt(World world, int player, int government) {
-        if (!available(world, player, government) || government == world.playerGovernment(player)) {
+        if (!available(world, player, government) || government == world.players().playerGovernment(player)) {
             return false;
         }
         if (awaitsChoice(world, player)) {
@@ -196,15 +196,15 @@ public final class GovernmentRules {
         if (!canAdopt(world, player, government)) {
             return false;
         }
-        world.setPlayerGovernment(player, government);
-        world.setPlayerAnarchy(player, 0);
+        world.players().setPlayerGovernment(player, government);
+        world.players().setPlayerAnarchy(player, 0);
         return true;
     }
 
     /** Конец хода игрока: анархия на ход ближе к концу. */
     public static void endTurn(World world, int player) {
-        if (world.playerAnarchy(player) > 0) {
-            world.setPlayerAnarchy(player, world.playerAnarchy(player) - 1);
+        if (world.players().playerAnarchy(player) > 0) {
+            world.players().setPlayerAnarchy(player, world.players().playerAnarchy(player) - 1);
         }
     }
 }

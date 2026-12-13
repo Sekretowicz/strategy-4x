@@ -263,7 +263,7 @@ class GovernmentAndTradeTest {
         assertThat(GovernmentRules.revolt(world, 0)).isEqualTo(GovernmentRules.Revolt.OK);
         assertThat(GovernmentRules.inAnarchy(world, 0)).isTrue();
         assertThat(GovernmentRules.canRevolt(world, 0)).isEqualTo(GovernmentRules.Revolt.ALREADY);
-        assertThat(world.playerAnarchy(0)).isEqualTo(3);
+        assertThat(world.players().playerAnarchy(0)).isEqualTo(3);
         assertThat(GovernmentRules.adopt(world, 0, REPUBLIC)).isFalse();
         for (int turn = 0; turn < 3; turn++) {
             assertThat(GovernmentRules.awaitsChoice(world, 0)).isFalse();
@@ -275,7 +275,7 @@ class GovernmentAndTradeTest {
         assertThat(GovernmentRules.adopt(world, 0, ANARCHY)).isFalse();
         assertThat(GovernmentRules.adopt(world, 0, REPUBLIC)).isTrue();
         assertThat(GovernmentRules.of(world, 0).id()).isEqualTo("republic");
-        assertThat(world.playerGovernment(1)).isEqualTo(DESPOTISM);
+        assertThat(world.players().playerGovernment(1)).isEqualTo(DESPOTISM);
     }
 
     @Test
@@ -286,13 +286,13 @@ class GovernmentAndTradeTest {
 
         GovernmentRules.revolt(world, 0);
 
-        assertThat(world.playerAnarchy(0)).isEqualTo(2);
+        assertThat(world.players().playerAnarchy(0)).isEqualTo(2);
     }
 
     @Test
     void governmentDecidesHowProductionIsHurriedAndHowManyPolice() {
         World world = world();
-        world.setPlayerGovernor(0, 0);
+        world.players().setPlayerGovernor(0, 0);
         world.players().learn(0, REPUBLIC_TECH);
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         world.setCityPopulation(city, 6);
@@ -311,7 +311,7 @@ class GovernmentAndTradeTest {
         GovernmentRules.revolt(world, 0);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.UNAVAILABLE);
         assertThat(MoodRules.policeFaces(world, city)).isZero();
-        world.setPlayerAnarchy(0, 0);
+        world.players().setPlayerAnarchy(0, 0);
         GovernmentRules.adopt(world, 0, REPUBLIC);
 
         // Республика: платят золотом — два за щит, с пустым ящиком вдвое больше.

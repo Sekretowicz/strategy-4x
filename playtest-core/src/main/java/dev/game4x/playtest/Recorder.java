@@ -907,7 +907,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int player = 0; player < players; player++) {
             now[player][Metric.GOLD.ordinal()] = world.players().playerGold(player);
-            now[player][Metric.GOVERNMENT.ordinal()] = world.playerGovernment(player);
+            now[player][Metric.GOVERNMENT.ordinal()] = world.players().playerGovernment(player);
             now[player][Metric.SCIENCE_RATE.ordinal()] = world.players().playerScienceRate(player);
             for (int type = 0; type < kind.length; type++) {
                 now[player][Metric.SETTLERS_LOST.ordinal()] += kind[type] == Metric.SETTLERS ? gone[player][type] : 0;

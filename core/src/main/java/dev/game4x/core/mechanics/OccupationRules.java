@@ -84,10 +84,10 @@ public final class OccupationRules {
         int owner = world.cityOwner(city);
         int step = params.step(culture(world, owner), culture(world, nation));
         int chance = keep ? params.keep(step) : params.resist(step);
-        int government = world.playerGovernment(owner);
+        int government = world.players().playerGovernment(owner);
         if (government != World.NONE) {
             GovernmentDef def = world.rules().governments().get(government);
-            chance += def.resistanceVs(world.playerGovernment(nation));
+            chance += def.resistanceVs(world.players().playerGovernment(nation));
         }
         return Math.max(0, Math.min(100, chance));
     }
@@ -280,7 +280,7 @@ public final class OccupationRules {
      * правления, у экспансионистов ({@link CivDef#EXPANSIONIST}) — вдвое больше.
      */
     public static int assimilationChance(World world, int player) {
-        int government = world.playerGovernment(player);
+        int government = world.players().playerGovernment(player);
         int chance = government == World.NONE ? 0 : world.rules().governments().get(government).assimilation();
         CivDef civ = world.players().playerCiv(player);
         return Math.min(100, civ != null && civ.traits().contains(CivDef.EXPANSIONIST) ? chance * 2 : chance);

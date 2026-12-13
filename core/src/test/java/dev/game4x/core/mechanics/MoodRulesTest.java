@@ -97,8 +97,8 @@ class MoodRulesTest {
         // Вся торговля — в казну: развлечения появляются только там, где тест их заводит сам.
         ResearchRules.setScienceRate(world, 0, 0);
         // Наместник в настроение не вмешивается: правила проверяются как есть.
-        world.setPlayerGovernor(0, 0);
-        world.setPlayerGovernor(1, 0);
+        world.players().setPlayerGovernor(0, 0);
+        world.players().setPlayerGovernor(1, 0);
         return world;
     }
 

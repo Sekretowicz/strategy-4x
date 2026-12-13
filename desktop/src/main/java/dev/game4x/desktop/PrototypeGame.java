@@ -503,7 +503,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Для проверки беспорядков: s4x.governor=off — наместники новых городов за настроением не следят.
         if ("off".equals(System.getProperty("s4x.governor"))) {
             for (int player = 0; player < world.playerCount(); player++) {
-                world.setPlayerGovernor(player, 0);
+                world.players().setPlayerGovernor(player, 0);
             }
         }
         // Для проверки без мыши: основать города активного игрока на перечисленных клетках.
@@ -1100,7 +1100,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             if (closed.checked(0)) {
-                world.setPlayerGovernor(activePlayer, world.cityGovernor(city));
+                world.players().setPlayerGovernor(activePlayer, world.cityGovernor(city));
             }
             refresh();
             openCity = city;

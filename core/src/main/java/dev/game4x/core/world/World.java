@@ -151,9 +151,6 @@ public final class World {
     private final transient Regions land;
     /** Водоём клетки: номер области воды. */
     private final transient Regions water;
-    /** Форма правления игрока (номер в правилах) и сколько ходов анархии ему осталось. */
-    private final byte[] playerGovernment;
-    private final byte[] playerAnarchy;
     /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
     /** Торговая сеть: что дошло до каждого города. */
     private final TradeState trade;
@@ -165,7 +162,6 @@ public final class World {
     private final ColonyState colonies;
     /** Наместник города: что он делает за игрока, биты {@link CityGovernor}; у игрока — для новых городов. */
     private byte[] cityGovernor = new byte[16];
-    private final byte[] playerGovernor;
     /** Сколько ходов город ещё помнит принудительный труд. */
     private short[] cityResentment = new short[16];
     /**
@@ -308,8 +304,12 @@ public final class World {
         this.techs = List.copyOf(techs);
         // Данные игроков — с запасом на варваров: их номер идёт сразу за последним игроком.
         int owners = playerCount + 1;
+        int startGovernment = NONE;
+        for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
+            startGovernment = rules.governments().get(government).start() ? government : NONE;
+        }
         this.roster = new PlayerState(Arrays.copyOf(players.toArray(new CivDef[0]), owners), this.techs, owners,
-                rules.scienceRatePercent(), trade);
+                rules.scienceRatePercent(), startGovernment, trade);
         this.barbarians = new BarbarianState(map.grid().tileCount(), unitTypeIndex(unitTypes, rules.barbarians().basicUnit()),
                 unitTypeIndex(unitTypes, rules.barbarians().advancedUnit()));
         this.unitTypeTech = new short[unitTypes.size()];
@@ -362,15 +362,6 @@ public final class World {
         }
         this.landTiles = dry;
         this.playerUnits = new int[owners];
-        this.playerGovernment = new byte[owners];
-        this.playerAnarchy = new byte[owners];
-        int startGovernment = NONE;
-        for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
-            startGovernment = rules.governments().get(government).start() ? government : NONE;
-        }
-        Arrays.fill(playerGovernment, (byte) startGovernment);
-        this.playerGovernor = new byte[owners];
-        Arrays.fill(playerGovernor, (byte) CityGovernor.DEFAULT);
         this.tileFirstUnit = new int[tiles];
         Arrays.fill(tileFirstUnit, NONE);
         this.jobResources = new int[Job.values().length][];
@@ -858,24 +849,6 @@ public final class World {
         return water.regionOf(tile);
     }
 
-    /** Форма правления игрока: номер в {@code rules().governments()} или {@link #NONE}, если их в правилах нет. */
-    public int playerGovernment(int player) {
-        return playerGovernment[player];
-    }
-
-    public void setPlayerGovernment(int player, int government) {
-        playerGovernment[player] = (byte) government;
-    }
-
-    /** Сколько ходов анархии осталось игроку. */
-    public int playerAnarchy(int player) {
-        return playerAnarchy[player];
-    }
-
-    public void setPlayerAnarchy(int player, int turns) {
-        playerAnarchy[player] = (byte) Math.max(0, Math.min(Byte.MAX_VALUE, turns));
-    }
-
     /** Игроки: цивилизация, казна, наука, известные технологии, кто ходит человеком. */
     public PlayerState players() {
         return roster;
@@ -918,15 +891,6 @@ public final class World {
 
     public void setCityGovernor(int city, int flags) {
         cityGovernor[city] = (byte) flags;
-    }
-
-    /** С какими поручениями наместнику появляются новые города игрока. */
-    public int playerGovernor(int player) {
-        return playerGovernor[player];
-    }
-
-    public void setPlayerGovernor(int player, int flags) {
-        playerGovernor[player] = (byte) flags;
     }
 
     /** Сколько ходов город ещё помнит принудительный труд; ноль — обиды нет. */
@@ -1621,7 +1585,7 @@ public final class World {
         cityNationals[city * (playerCount + 1) + owner] = (short) population;
         cityName[city] = name;
         cityBuild[city] = (short) NONE;
-        cityGovernor[city] = playerGovernor[owner];
+        cityGovernor[city] = (byte) roster.playerGovernor(owner);
         cityResentment[city] = 0;
         cityUnrest[city] = 0;
         cityLoot[city] = 0;
@@ -1857,8 +1821,6 @@ public final class World {
             case PRINT_PLAYERS -> {
                 for (int player = 0; player < owners; player++) {
                     hash = roster.mixPlayer(hash, player);
-                    hash = mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
-                    hash = mix(hash, playerGovernor[player]);
                     long[] carried = {hash};
                     victory.mixPlayer(carried, player);
                     hash = carried[0];

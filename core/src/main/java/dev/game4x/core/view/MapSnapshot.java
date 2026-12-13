@@ -443,8 +443,8 @@ public final class MapSnapshot {
         this.governments = world == null ? List.of() : world.rules().governments();
         this.playerGovernment = new byte[playerCount * 2];
         for (int player = 0; player < playerCount; player++) {
-            playerGovernment[player * 2] = (byte) world.playerGovernment(player);
-            playerGovernment[player * 2 + 1] = (byte) world.playerAnarchy(player);
+            playerGovernment[player * 2] = (byte) world.players().playerGovernment(player);
+            playerGovernment[player * 2 + 1] = (byte) world.players().playerAnarchy(player);
         }
         this.colonies = new int[world == null ? 0 : world.colonies().count() * 2];
         for (int colony = 0; colony * 2 < colonies.length; colony++) {

@@ -1,5 +1,6 @@
 package dev.game4x.core.world;
 
+import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.util.Bits;
@@ -38,7 +39,12 @@ public final class PlayerState {
     /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
     private final long[] playerHuman;
 
-    PlayerState(CivDef[] civs, List<TechDef> techs, int owners, int sciencePercent, TradeState trade) {
+    /** Форма правления игрока (номер в правилах) и сколько ходов анархии ему осталось. */
+    private final byte[] playerGovernment;
+    private final byte[] playerAnarchy;
+    private final byte[] playerGovernor;
+
+    PlayerState(CivDef[] civs, List<TechDef> techs, int owners, int sciencePercent, int startGovernment, TradeState trade) {
         this.techs = techs;
         this.trade = trade;
         this.playerCiv = civs;
@@ -55,6 +61,11 @@ public final class PlayerState {
         this.playerTechs = Bits.create(Math.max(1, owners * techs.size()));
         this.playerCitiesFounded = new short[owners];
         this.playerHuman = Bits.create(owners);
+        this.playerGovernment = new byte[owners];
+        this.playerAnarchy = new byte[owners];
+        Arrays.fill(playerGovernment, (byte) startGovernment);
+        this.playerGovernor = new byte[owners];
+        Arrays.fill(playerGovernor, (byte) CityGovernor.DEFAULT);
     }
 
     /** Цивилизация игрока или {@code null} у безымянного игрока. */
@@ -165,6 +176,33 @@ public final class PlayerState {
         }
     }
 
+    /** Форма правления игрока: номер в {@code rules().governments()} или {@code NONE}, если их в правилах нет. */
+    public int playerGovernment(int player) {
+        return playerGovernment[player];
+    }
+
+    public void setPlayerGovernment(int player, int government) {
+        playerGovernment[player] = (byte) government;
+    }
+
+    /** Сколько ходов анархии осталось игроку. */
+    public int playerAnarchy(int player) {
+        return playerAnarchy[player];
+    }
+
+    public void setPlayerAnarchy(int player, int turns) {
+        playerAnarchy[player] = (byte) Math.max(0, Math.min(Byte.MAX_VALUE, turns));
+    }
+
+    /** С какими поручениями наместнику появляются новые города игрока. */
+    public int playerGovernor(int player) {
+        return playerGovernor[player];
+    }
+
+    public void setPlayerGovernor(int player, int flags) {
+        playerGovernor[player] = (byte) flags;
+    }
+
     /** Часть отпечатка мира по игроку: цивилизация, казна, ставки, исследования, счёт городов. */
     long mixPlayer(long hash, int player) {
         hash = World.mix(hash, playerCiv[player] == null ? 0 : playerCiv[player].id().hashCode());
@@ -176,7 +214,9 @@ public final class PlayerState {
         for (int i = 0; i < playerQueueLength[player]; i++) {
             hash = World.mix(hash, playerQueue[player * techs.size() + i]);
         }
-        return World.mix(hash, playerCitiesFounded[player]);
+        hash = World.mix(hash, playerCitiesFounded[player]);
+        hash = World.mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
+        return World.mix(hash, playerGovernor[player]);
     }
 
     /** Общая часть отпечатка: известные технологии и кто ходит человеком. */

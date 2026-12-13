@@ -89,7 +89,7 @@ class ArchitectureTest {
      * {@code world}.
      */
     private static final Map<String, Integer> WORLD_MUTATIONS_CEILING = Map.of(
-            "core/ai", 14, "core/headless", 0, "desktop", 15, "playtest", 6, "playtest-core", 3, "civ3-import", 5);
+            "core/ai", 14, "core/headless", 0, "desktop", 13, "playtest", 6, "playtest-core", 3, "civ3-import", 5);
 
     @Test
     void civ3RendererReadsTheLiveWorldOnlyInKnownPlaces() throws IOException {

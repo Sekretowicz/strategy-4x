@@ -89,10 +89,10 @@ class OccupationRulesTest {
                 new byte[grid.tileCount()], Rivers.none(grid));
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(civs), List.of());
         for (int player = 0; player < 3; player++) {
-            world.setPlayerGovernor(player, 0);
+            world.players().setPlayerGovernor(player, 0);
             ResearchRules.setScienceRate(world, player, 0);
             // Ассимиляция в этих тестах — только там, где тест сам выбирает деспотию.
-            world.setPlayerGovernment(player, REPUBLIC);
+            world.players().setPlayerGovernment(player, REPUBLIC);
         }
         // Столицы далеко в стороне и на равном расстоянии от места действия.
         CityRules.place(world, 0, at(4, 20), 1, "Home0", true);
@@ -168,7 +168,7 @@ class OccupationRulesTest {
         // Поровну — 60 %; республике в городе деспотии — на 5 % больше.
         CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(60);
-        world.setPlayerGovernment(1, DESPOTISM);
+        world.players().setPlayerGovernment(1, DESPOTISM);
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(65);
     }
 
@@ -235,7 +235,7 @@ class OccupationRulesTest {
         OccupationRules.endTurn(world, always(0));
         assertThat(world.cityNationals(city, 1)).isEqualTo(6);
 
-        world.setPlayerGovernment(0, DESPOTISM);
+        world.players().setPlayerGovernment(0, DESPOTISM);
         OccupationRules.endTurn(world, always(50));
         OccupationRules.endTurn(world, always(50));
 
@@ -323,8 +323,8 @@ class OccupationRulesTest {
         civs[0] = new CivDef("mongols", "Mongols", "Mongol", "Temujin", Set.of(CivDef.EXPANSIONIST), List.of(),
                 List.of());
         World world = world();
-        world.setPlayerGovernment(0, MONARCHY);
-        world.setPlayerGovernment(1, MONARCHY);
+        world.players().setPlayerGovernment(0, MONARCHY);
+        world.players().setPlayerGovernment(1, MONARCHY);
 
         // У монархии из этих правил 30 %; экспансионистам — 60 %.
         assertThat(OccupationRules.assimilationChance(world, 0)).isEqualTo(60);

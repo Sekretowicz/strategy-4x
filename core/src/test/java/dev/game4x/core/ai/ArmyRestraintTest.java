@@ -94,7 +94,7 @@ class ArmyRestraintTest {
         fixture.governments = List.of(new GovernmentDef("tyranny", "Tyranny", null, GovernmentDef.Hurry.NONE, 0,
                 true, false, 0, new int[0], new GovernmentDef.UnitSupport(0, 0, 0, 0, 1)));
         World world = world();
-        world.setPlayerGovernment(0, 0);
+        world.players().setPlayerGovernment(0, 0);
         ResearchRules.setScienceRate(world, 0, 100);
 
         assertThat(ResearchRules.income(world, 0)).isLessThan(1);
