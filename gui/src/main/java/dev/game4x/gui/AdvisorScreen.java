@@ -46,6 +46,10 @@ public final class AdvisorScreen {
     private int kind = NONE;
     private final AdvisorPage[] pages = new AdvisorPage[KINDS];
     private Face face = new Face(0, 0, "");
+    private int tipShown = -1;
+    private float tipAtX;
+    private float tipAtY;
+    private boolean pediaHover;
     private float originX;
     private float originY;
     private float scale = 1;
@@ -76,6 +80,41 @@ public final class AdvisorScreen {
 
     public void setFace(Face face) {
         this.face = face;
+    }
+
+    /** Над местом с подписью ли курсор: оболочка ставит указатель цивилопедии. */
+    public boolean pediaHover() {
+        return kind != NONE && pediaHover;
+    }
+
+    /**
+     * Подпись места под курсором — белая табличка в тонкой рамке: встаёт чуть выше точки, где курсор вошёл в это место, и
+     * стоит там, пока он его не покинет.
+     */
+    private void addTip(Window window, Frame frame, AdvisorPage page, float x, float y, Render render) {
+        int found = -1;
+        List<AdvisorPage.TipZone> zones = page.tips();
+        for (int i = 0; i < zones.size(); i++) {
+            AdvisorPage.TipZone zone = zones.get(i);
+            if (inside(x, y, zone.x(), zone.y(), zone.width(), zone.height())) {
+                found = i;
+            }
+        }
+        if (found != tipShown) {
+            tipShown = found;
+            tipAtX = x;
+            tipAtY = y;
+        }
+        pediaHover = found >= 0;
+        if (found < 0) {
+            return;
+        }
+        String text = zones.get(found).text();
+        float width = render.textWidth(TextRole.ADVISOR, text) / frame.scale() + 8;
+        float left = Math.max(70, Math.min(WIDTH - 70 - width, tipAtX - 45));
+        Tooltip tip = new Tooltip(text);
+        tip.setBounds(frame.r(left, tipAtY - 22, width, 15));
+        window.add(tip);
     }
 
     // ---- Раскладка (используют и страницы)
@@ -190,7 +229,9 @@ public final class AdvisorScreen {
         advisorFace.setBounds(frame.r(FACE_X, FACE_Y, FACE_W, FACE_H));
         window.add(advisorFace);
         if (page != null) {
+            page.clearTips();
             page.build(window, frame, x, y);
+            addTip(window, frame, page, x, y, render);
         }
         window.paintTree(render);
     }

@@ -154,6 +154,7 @@ public final class PlainAdvisorPainter {
         begin2d(width, height);
         Rect bounds = picture.bounds();
         Color color = switch (picture.kind()) {
+            case RESOURCE -> new Color(0.55f, 0.45f, 0.25f, 1f);
             case UNIT_ICON -> playerColor.apply(picture.owner());
             case CITIZEN -> new Color(0.85f, 0.7f, 0.55f, 1f);
             default -> EDGE;
@@ -177,6 +178,14 @@ public final class PlainAdvisorPainter {
         if (!letters.isEmpty()) {
             text(smallFont, letters, new Rect(at.x(), at.y() + side / 2 - 8, side, 16), Align.center, Color.WHITE, height);
         }
+    }
+
+    public void tooltip(dev.game4x.gui.Tooltip tip, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = tip.bounds();
+        fill(bounds, Color.WHITE, height, true);
+        text(smallFont, tip.text(), new Rect(bounds.x() + 4, bounds.y() - 1, bounds.width(), bounds.height()), Align.left,
+                Color.BLACK, height);
     }
 
     public void slider(Slider slider, int width, int height) {

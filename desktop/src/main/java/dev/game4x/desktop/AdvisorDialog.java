@@ -6,6 +6,9 @@ import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.gui.AdvisorScreen;
 import dev.game4x.gui.CulturePage;
 import dev.game4x.gui.DomesticPage;
+import dev.game4x.gui.TradePage;
+import dev.game4x.core.data.ResourceDef;
+import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.gui.FrameInput;
 import dev.game4x.gui.Render;
 import dev.game4x.gui.UiAction;
@@ -28,10 +31,15 @@ final class AdvisorDialog {
     private final AdvisorScreen screen = new AdvisorScreen();
     private final DomesticPage domestic = new DomesticPage();
     private final CulturePage culture = new CulturePage();
+    private final TradePage trade = new TradePage();
+    private java.util.Map<String, Integer> resourceIcons = java.util.Map.of();
+    private java.util.function.IntFunction<int[]> tradeDesk = other -> null;
+    private int[][] tradeGoods = new int[0][];
 
     AdvisorDialog() {
         screen.setPage(AdvisorScreen.DOMESTIC, domestic);
         screen.setPage(AdvisorScreen.CULTURE, culture);
+        screen.setPage(AdvisorScreen.TRADE, trade);
     }
 
     boolean isOpen() {
@@ -42,7 +50,27 @@ final class AdvisorDialog {
         return screen.kind();
     }
 
-    void open(int advisor) {
+    void setResourceIcons(java.util.Map<String, Integer> icons) {
+        resourceIcons = icons;
+    }
+
+    /** Что другой игрок может продать нашему: номера ресурсов или {@code null}, если торгового пути нет. */
+    void setTradeDesk(java.util.function.IntFunction<int[]> desk) {
+        tradeDesk = desk;
+    }
+
+    boolean pediaHover() {
+        return screen.pediaHover();
+    }
+
+    void open(int advisor, MapSnapshot map, int player) {
+        if (advisor == AdvisorScreen.TRADE) {
+            // Путь и товары спрашиваются у ядра один раз, когда советника открывают.
+            tradeGoods = new int[map.playerCount()][];
+            for (int other = 0; other < tradeGoods.length; other++) {
+                tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
+            }
+        }
         screen.open(advisor);
     }
 
@@ -86,6 +114,15 @@ final class AdvisorDialog {
             remark = gain > 0 ? "Our culture grows by " + gain + " every turn."
                     : total == 0 ? "Our people have no culture to boast of yet. Build temples and libraries!"
                     : "Our culture is known, but nothing adds to it: we have no temples or libraries.";
+        }
+        if (screen.kind() == AdvisorScreen.TRADE) {
+            trade.setView(tradeView(map, player));
+            int partners = 0;
+            for (int[] goods : tradeGoods) {
+                partners += goods != null ? 1 : 0;
+            }
+            remark = partners == 0 ? "We have no one to trade with yet."
+                    : "We can trade with " + partners + (partners == 1 ? " nation." : " nations.");
         }
         screen.setFace(new AdvisorScreen.Face(mood, era, remark));
     }
@@ -143,6 +180,110 @@ final class AdvisorDialog {
                 "Expenses: " + (map.playerScience(player) + luxury), "Treasury: " + map.playerGold(player) + " Gold",
                 "Net Gain:+" + map.playerIncome(player), map.playerScienceRate(player), map.playerLuxuryRate(player),
                 researchText, research == MapSnapshot.NONE, governmentText, government == MapSnapshot.NONE, cities);
+    }
+
+    private int icon(MapSnapshot map, int type) {
+        Integer icon = resourceIcons.get(map.resourceTypes().get(type).id());
+        return icon == null ? -1 : icon;
+    }
+
+    /** Ближайший к клетке город игрока или {@link MapSnapshot#NONE}. */
+    private static int nearestCity(MapSnapshot map, int player, int tile) {
+        int best = MapSnapshot.NONE;
+        int least = Integer.MAX_VALUE;
+        for (int city = 0; city < map.cityCount(); city++) {
+            int distance = map.cityOwner(city) == player ? map.grid().distance(tile, map.cityTile(city)) : least;
+            if (distance < least) {
+                least = distance;
+                best = city;
+            }
+        }
+        return best;
+    }
+
+    private TradePage.View tradeView(MapSnapshot map, int player) {
+        // Свои источники: по значку на каждый, без бонусных (бонусные не торгуются).
+        List<TradePage.Good> local = new ArrayList<>();
+        for (int type = 0; type < map.resourceTypes().size(); type++) {
+            if (map.resourceTypes().get(type).kind() == ResourceDef.Kind.BONUS) {
+                continue;
+            }
+            for (int tile = 0; tile < map.grid().tileCount() && local.size() < 256; tile++) {
+                if (map.tileOwner(tile) == player && map.resourceIndex(tile) == type) {
+                    int near = nearestCity(map, player, tile);
+                    local.add(new TradePage.Good(icon(map, type), near == MapSnapshot.NONE ? "" : "Near " + map.cityName(near)));
+                }
+            }
+        }
+        // Ввоз и вывоз — ресурсы действующих сделок игрока.
+        List<TradePage.Good> imports = new ArrayList<>();
+        List<TradePage.Good> exports = new ArrayList<>();
+        for (int deal = 0; deal < map.dealCount(); deal++) {
+            if (map.dealFirst(deal) != player && map.dealSecond(deal) != player) {
+                continue;
+            }
+            for (int i = 0; i < map.dealItemCount(deal); i++) {
+                long item = map.dealItem(deal, i);
+                if (DealRules.kind(item) == DealRules.Kind.RESOURCE) {
+                    ResourceDef resource = map.resourceTypes().get(DealRules.arg(item));
+                    int partner = map.dealFirst(deal) == player ? map.dealSecond(deal) : map.dealFirst(deal);
+                    TradePage.Good good = new TradePage.Good(icon(map, DealRules.arg(item)),
+                            "Fine " + resource.name() + " (" + map.playerName(partner) + ")");
+                    (DealRules.giver(item) == player ? exports : imports).add(good);
+                }
+            }
+        }
+        int capital = MapSnapshot.NONE;
+        for (int city = 0; city < map.cityCount(); city++) {
+            capital = map.cityOwner(city) == player && map.isCapital(city) ? city : capital;
+        }
+        List<String> trading = new ArrayList<>();
+        List<TradePage.Unconnected> unconnected = new ArrayList<>();
+        for (int city = 0; city < map.cityCount(); city++) {
+            if (map.cityOwner(city) != player) {
+                continue;
+            }
+            if (map.cityConnected(city)) {
+                trading.add(map.cityName(city));
+                continue;
+            }
+            List<Integer> icons = new ArrayList<>();
+            for (int type = 0; type < map.resourceTypes().size() && icons.size() < 4; type++) {
+                if (map.resourceTypes().get(type).kind() != ResourceDef.Kind.BONUS && map.cityHasResource(city, type)) {
+                    icons.add(icon(map, type));
+                }
+            }
+            // Чего городу не хватает до столицы: на одном с ней материке — дороги, иначе — пути по морю.
+            String route = capital != MapSnapshot.NONE && map.cityContinent(city) == map.cityContinent(capital)
+                    ? "Land Route" : "Sea Route";
+            unconnected.add(new TradePage.Unconnected(map.cityName(city),
+                    "We need a " + route + " to " + map.cityName(city), icons));
+        }
+        // Знакомые игроки одним списком: сначала те, с чьей столицей есть торговый путь, затем заголовок и остальные.
+        List<TradePage.Partner> partners = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) {
+                partners.add(new TradePage.Partner("Cannot Trade With", true, List.of()));
+            }
+            for (int other = 0; other < map.playerCount(); other++) {
+                int[] goods = other < tradeGoods.length ? tradeGoods[other] : null;
+                if (other == player || !map.hasContact(player, other) || map.playerDefeated(other)
+                        || (goods != null) != (pass == 0)) {
+                    continue;
+                }
+                List<TradePage.Good> sold = new ArrayList<>();
+                for (int i = 0; goods != null && i < goods.length; i++) {
+                    sold.add(new TradePage.Good(icon(map, goods[i]), map.resourceTypes().get(goods[i]).name()));
+                }
+                partners.add(new TradePage.Partner(map.playerName(other), false, sold));
+            }
+        }
+        // Заголовок «Cannot Trade With» без игроков под ним не нужен.
+        if (!partners.isEmpty() && partners.get(partners.size() - 1).header()) {
+            partners.remove(partners.size() - 1);
+        }
+        return new TradePage.View(map.playerName(player) + " - Trade Agreements", local, imports, exports, trading,
+                unconnected, partners);
     }
 
     /** Сколько культуры за ход дают городу его чудеса, великие и малые. */

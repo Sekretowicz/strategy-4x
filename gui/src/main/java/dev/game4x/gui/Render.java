@@ -51,6 +51,8 @@ public interface Render {
 
     void paint(AdvisorFace face);
 
+    void paint(Tooltip tooltip);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

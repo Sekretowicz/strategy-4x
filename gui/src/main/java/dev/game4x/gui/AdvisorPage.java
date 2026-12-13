@@ -1,9 +1,29 @@
 package dev.game4x.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Страница экрана советника: собирает свои виджеты и разбирает щелчки; данные получает от контроллера. */
 public abstract class AdvisorPage {
+    /** Место со всплывающей подписью (точки фона). */
+    public record TipZone(float x, float y, float width, float height, String text) {
+    }
+
+    private final List<TipZone> tips = new ArrayList<>();
+
+    /** Подписи мест, собранные при последней сборке виджетов. */
+    public List<TipZone> tips() {
+        return tips;
+    }
+
+    void clearTips() {
+        tips.clear();
+    }
+
+    protected void tip(float x, float y, float width, float height, String text) {
+        tips.add(new TipZone(x, y, width, height, text));
+    }
+
     /** Какой вариант фона листа (у научного — эпоха). */
     public int backgroundVariant() {
         return 0;

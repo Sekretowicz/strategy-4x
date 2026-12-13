@@ -432,6 +432,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
         popups = new PopupWindow(civ3, panel.font(), sounds);
         advisors.setTradeDesk(this::tradeGoods);
+        newAdvisors.setTradeDesk(this::tradeGoods);
         diplomacy = new DiplomacyDialog(popups, this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
                 debug::on);
@@ -1856,6 +1857,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         espionage.close();
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
+        newAdvisors.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
         world = shown;
         activePlayer = 0;
@@ -1901,11 +1903,12 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
-        if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE) && world.playerCount() > 0) {
+        if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE
+                || advisor == AdvisorScreen.TRADE) && world.playerCount() > 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
             hud.closeList();
-            newAdvisors.open(advisor);
+            newAdvisors.open(advisor, map, activePlayer);
             return;
         }
         if (!advisors.available() && procAdvisors != null && world.playerCount() > 0 && advisor >= 0) {

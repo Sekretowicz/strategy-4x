@@ -437,6 +437,15 @@ public final class Civ3Render implements Render, Disposable {
     }
 
     @Override
+    public void paint(dev.game4x.gui.Tooltip tooltip) {
+        if (advisors.hasSheets()) {
+            advisors.tooltip(tooltip, width, height);
+        } else {
+            plainAdvisors.tooltip(tooltip, width, height);
+        }
+    }
+
+    @Override
     public void paint(AdvisorFace face) {
         if (advisors.hasSheets()) {
             advisors.face(face, width, height);

@@ -68,6 +68,7 @@ final class Civ3AdvisorPainter implements Disposable {
     private final Optional<Texture> speech;
     private final Optional<Texture> icons;
     private final Optional<Texture> signs;
+    private final Optional<Texture> resources;
     private final Optional<Texture> meter;
     private final Optional<Texture> arrow;
     private final Optional<Texture>[] portraits;
@@ -99,6 +100,7 @@ final class Civ3AdvisorPainter implements Disposable {
         speech = load(civ3, "Art/Advisors/dialogbox.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
         signs = load(civ3, "Art/Advisors/domestic_plusminus.pcx");
+        resources = load(civ3, "Art/resources.pcx");
         meter = load(civ3, "Art/Advisors/cultureometer.pcx");
         arrow = load(civ3, "Art/Advisors/arrowdot.pcx");
         portraits = new Optional[PORTRAITS.length];
@@ -270,6 +272,13 @@ final class Civ3AdvisorPainter implements Disposable {
                             playerColor.apply(picture.owner()));
                 }
             }
+            case RESOURCE -> resources.ifPresent(texture -> {
+                int icon = picture.id();
+                if (icon >= 0 && (icon / 6 + 1) * 50 <= texture.getHeight()) {
+                    batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(),
+                            icon % 6 * 50, icon / 6 * 50, 50, 50, false, false);
+                }
+            });
             case METER -> meter.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
                     bounds.width(), bounds.height(), 1, 1, 73, 13, false, false));
             case ARROW_DOT -> arrow.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
@@ -277,6 +286,19 @@ final class Civ3AdvisorPainter implements Disposable {
             default -> {
             }
         }
+        batch.end();
+    }
+
+    /** Белая табличка с подписью места под курсором, в тонкой чёрной рамке. */
+    void tooltip(dev.game4x.gui.Tooltip tip, int width, int height) {
+        Rect bounds = tip.bounds();
+        fill(bounds.x() - 1, height - bounds.bottom() - 1, bounds.width() + 2, bounds.height() + 2, Color.BLACK, width, height);
+        fill(bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), Color.WHITE, width, height);
+        project(width, height);
+        batch.begin();
+        smallFont.setColor(Color.BLACK);
+        smallFont.draw(batch, tip.text(), bounds.x() + 4, height - bounds.y() - 2);
+        smallFont.setColor(Color.WHITE);
         batch.end();
     }
 
@@ -315,7 +337,7 @@ final class Civ3AdvisorPainter implements Disposable {
         for (Optional<Texture> texture : portraits) {
             texture.ifPresent(Texture::dispose);
         }
-        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, meter, arrow)) {
+        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, resources, meter, arrow)) {
             texture.ifPresent(Texture::dispose);
         }
     }

@@ -344,6 +344,11 @@ public final class ProcRender implements Render {
     }
 
     @Override
+    public void paint(dev.game4x.gui.Tooltip tooltip) {
+        advisors.tooltip(tooltip, width, height);
+    }
+
+    @Override
     public void paint(AdvisorFace face) {
         advisors.face(face, width, height);
     }
