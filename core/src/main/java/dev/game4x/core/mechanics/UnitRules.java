@@ -513,7 +513,7 @@ public final class UnitRules {
         if (world.unitMoves(unit) <= 0) {
             return Upgrade.NO_MOVES;
         }
-        return world.playerGold(world.unitOwner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
+        return world.players().playerGold(world.unitOwner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
     }
 
     /**
@@ -538,7 +538,7 @@ public final class UnitRules {
         }
         int target = upgradeTarget(world, unit);
         int owner = world.unitOwner(unit);
-        world.setPlayerGold(owner, world.playerGold(owner) - upgradeCost(world, unit, target));
+        world.players().setPlayerGold(owner, world.players().playerGold(owner) - upgradeCost(world, unit, target));
         world.setUnitType(unit, target);
         world.setUnitMoves(unit, 0);
         return Upgrade.OK;

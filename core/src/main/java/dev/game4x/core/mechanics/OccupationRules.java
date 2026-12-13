@@ -282,7 +282,7 @@ public final class OccupationRules {
     public static int assimilationChance(World world, int player) {
         int government = world.playerGovernment(player);
         int chance = government == World.NONE ? 0 : world.rules().governments().get(government).assimilation();
-        CivDef civ = world.playerCiv(player);
+        CivDef civ = world.players().playerCiv(player);
         return Math.min(100, civ != null && civ.traits().contains(CivDef.EXPANSIONIST) ? chance * 2 : chance);
     }
 

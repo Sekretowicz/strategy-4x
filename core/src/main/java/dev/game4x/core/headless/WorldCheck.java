@@ -45,7 +45,7 @@ public final class WorldCheck {
         if (player == world.barbarianPlayer()) {
             return "barbarians";
         }
-        return world.playerCiv(player) == null ? "player " + player : world.playerCiv(player).id();
+        return world.players().playerCiv(player) == null ? "player " + player : world.players().playerCiv(player).id();
     }
 
     /** Клетка для сообщений: «x,y». */

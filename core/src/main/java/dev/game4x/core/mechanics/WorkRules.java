@@ -125,7 +125,7 @@ public final class WorkRules {
             return Work.CANNOT;
         }
         int tech = world.techIndex(def.requiresTech());
-        if (tech != World.NONE && !world.knows(world.unitOwner(unit), tech)) {
+        if (tech != World.NONE && !world.players().knows(world.unitOwner(unit), tech)) {
             return Work.NO_TECH;
         }
         return supplied(world, world.unitOwner(unit), job) ? Work.OK : Work.NO_RESOURCE;
@@ -231,7 +231,7 @@ public final class WorkRules {
 
     /** Сколько работы юнит вкладывает за ход: трудолюбивые — в полтора раза больше. */
     public static int rate(World world, int unit) {
-        CivDef civ = world.playerCiv(world.unitOwner(unit));
+        CivDef civ = world.players().playerCiv(world.unitOwner(unit));
         int rate = world.rules().workerRate();
         return civ != null && civ.traits().contains(CivDef.INDUSTRIOUS) ? rate * 3 / 2 : rate;
     }
@@ -312,7 +312,7 @@ public final class WorkRules {
         for (int city = 0; rail != null && city < world.cityCount(); city++) {
             int tile = world.cityTile(city);
             if (!has(world, tile, Job.RAILROAD)
-                    && (railTech == World.NONE || world.knows(world.cityOwner(city), railTech))
+                    && (railTech == World.NONE || world.players().knows(world.cityOwner(city), railTech))
                     && supplied(world, city, world.jobResources(Job.RAILROAD))) {
                 world.setTileImprovements(tile, Job.RAILROAD.addTo(world.tileImprovements(tile)));
             }

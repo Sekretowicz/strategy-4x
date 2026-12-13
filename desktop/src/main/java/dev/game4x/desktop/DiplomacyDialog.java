@@ -153,12 +153,12 @@ final class DiplomacyDialog {
     // ---- Реплики из Text/diplomacy.txt
 
     private String leaderOf(int player) {
-        String leader = world.playerCiv(player) == null ? "" : world.playerCiv(player).leader();
+        String leader = world.players().playerCiv(player) == null ? "" : world.players().playerCiv(player).leader();
         return leader.isEmpty() ? playerName(player) : leader;
     }
 
     private String adjective(int player) {
-        return world.playerCiv(player) == null ? playerName(player) : world.playerCiv(player).adjective();
+        return world.players().playerCiv(player) == null ? playerName(player) : world.players().playerCiv(player).adjective();
     }
 
     private String people(int player) {
@@ -324,7 +324,7 @@ final class DiplomacyDialog {
     }
 
     private String playerName(int player) {
-        return world.playerCiv(player) == null ? "Player " + (player + 1) : world.playerCiv(player).name();
+        return world.players().playerCiv(player) == null ? "Player " + (player + 1) : world.players().playerCiv(player).name();
     }
 
     /**
@@ -342,7 +342,7 @@ final class DiplomacyDialog {
     }
 
     private String leaderName() {
-        String leader = world.playerCiv(other) == null ? "" : world.playerCiv(other).leader();
+        String leader = world.players().playerCiv(other) == null ? "" : world.players().playerCiv(other).leader();
         return leader.isEmpty() ? playerName(other) : leader;
     }
 
@@ -637,7 +637,7 @@ final class DiplomacyDialog {
             for (int section = 0; section < DiplomacyScreen.SECTIONS; section++) {
                 String heading = listed("HEADINGS", SECTIONS.length, section, SECTIONS[section]);
                 headings[side][section] = section != SECTION_GOLD ? heading
-                        : heading + " (" + world.playerGold(giverOf(side)) + " in treasury)";
+                        : heading + " (" + world.players().playerGold(giverOf(side)) + " in treasury)";
             }
         }
         screen.setView(new DiplomacyScreen.View(title(map), reply, advice(), leaderName(), playerName(other),

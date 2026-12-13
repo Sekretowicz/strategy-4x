@@ -252,7 +252,7 @@ public final class Civ3Ruleset {
             throw new IllegalStateException("World rules are not the ones derived from " + FILE);
         }
         for (int player = 0; player < world.playerCount(); player++) {
-            CivDef civ = world.playerCiv(player);
+            CivDef civ = world.players().playerCiv(player);
             boolean found = false;
             for (CivDef known : playableCivs()) {
                 found |= known == civ;

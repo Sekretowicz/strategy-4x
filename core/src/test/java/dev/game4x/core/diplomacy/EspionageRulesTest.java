@@ -49,7 +49,7 @@ class EspionageRulesTest {
     /** Мир, где у игрока 0 разведуправление. */
     private World spying() {
         World world = world();
-        world.learn(0, DiplomacyFixture.IRON_WORKING);
+        world.players().learn(0, DiplomacyFixture.IRON_WORKING);
         world.addBuilding(capital(world, 0), DiplomacyFixture.INTELLIGENCE_AGENCY);
         return world;
     }
@@ -141,7 +141,7 @@ class EspionageRulesTest {
 
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.SUCCESS);
         assertThat(world.diplomacy().hasEmbassy(0, 1)).isTrue();
-        assertThat(world.playerGold(0)).isEqualTo(1000 - price);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000 - price);
         assertThat(EspionageRules.canPerform(world, 0, 1, EMBASSY, false, World.NONE)).isEqualTo(Mission.ALREADY);
         // Посольство нельзя учредить шпионом: в правилах его проводят только дипломаты.
         assertThat(EspionageRules.canPerform(world, 0, 2, EMBASSY, true, World.NONE)).isEqualTo(Mission.WRONG_AGENT);
@@ -150,7 +150,7 @@ class EspionageRulesTest {
     @Test
     void embassyRefusedWithoutGoldOrInWar() {
         World world = world();
-        world.setPlayerGold(0, 0);
+        world.players().setPlayerGold(0, 0);
 
         // Правила пускают, денег нет.
         assertThat(EspionageRules.canPerform(world, 0, 1, EMBASSY, false, World.NONE)).isEqualTo(Mission.OK);
@@ -160,7 +160,7 @@ class EspionageRulesTest {
                 rolls(0)))).isEqualTo(Outcome.REFUSED);
         assertThat(world.diplomacy().hasEmbassy(0, 1)).isFalse();
 
-        world.setPlayerGold(0, 1000);
+        world.players().setPlayerGold(0, 1000);
         DiplomacyRules.declareWar(world, 0, 1);
         assertThat(EspionageRules.canPerform(world, 0, 1, EMBASSY, false, World.NONE))
                 .isEqualTo(Mission.EMBASSY_REFUSED);
@@ -198,7 +198,7 @@ class EspionageRulesTest {
         int result = EspionageRules.perform(world, 0, 1, INVESTIGATE, false, city, World.NONE, rolls(99));
 
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.SUCCESS);
-        assertThat(world.playerGold(0)).isEqualTo(1000 - price);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000 - price);
         assertThat(world.diplomacy().caughtSpying(0, 1)).isFalse();
     }
 
@@ -206,8 +206,8 @@ class EspionageRulesTest {
     void stealTechnologyThroughEmbassy() {
         World world = world();
         world.diplomacy().setEmbassy(0, 1);
-        world.learn(1, DiplomacyFixture.BRONZE);
-        world.learn(1, DiplomacyFixture.IRON_WORKING);
+        world.players().learn(1, DiplomacyFixture.BRONZE);
+        world.players().learn(1, DiplomacyFixture.IRON_WORKING);
         int city = capital(world, 1);
         int price = EspionageRules.cost(world, 0, 1, STEAL_TECH, city, EspionageRules.CAREFULLY);
 
@@ -217,16 +217,16 @@ class EspionageRulesTest {
 
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.SUCCESS);
         assertThat(EspionageRules.stolenTech(result)).isEqualTo(DiplomacyFixture.BRONZE);
-        assertThat(world.knows(0, DiplomacyFixture.BRONZE)).isTrue();
-        assertThat(world.knows(0, DiplomacyFixture.IRON_WORKING)).isFalse();
-        assertThat(world.playerGold(0)).isEqualTo(1000 - price);
+        assertThat(world.players().knows(0, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.players().knows(0, DiplomacyFixture.IRON_WORKING)).isFalse();
+        assertThat(world.players().playerGold(0)).isEqualTo(1000 - price);
 
         // Не попался, но и не добыл.
         int failed = EspionageRules.perform(world, 0, 1, STEAL_TECH, false, city, EspionageRules.CAREFULLY,
                 rolls(0, 80));
         assertThat(EspionageRules.outcome(failed)).isEqualTo(Outcome.FAILED);
         assertThat(EspionageRules.stolenTech(failed)).isEqualTo(World.NONE);
-        assertThat(world.knows(0, DiplomacyFixture.IRON_WORKING)).isFalse();
+        assertThat(world.players().knows(0, DiplomacyFixture.IRON_WORKING)).isFalse();
         assertThat(world.diplomacy().caughtSpying(0, 1)).isFalse();
 
         // Сразу: 40% не попасться. Пойманный дипломат — инцидент, посольство остаётся.
@@ -249,7 +249,7 @@ class EspionageRulesTest {
         int result = EspionageRules.perform(world, 0, 1, STEAL_TECH, false, city, EspionageRules.SAFELY, rolls(0));
 
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.UNABLE);
-        assertThat(world.playerGold(0)).isEqualTo(1000 - price);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000 - price);
         assertThat(world.diplomacy().caughtSpying(0, 1)).isFalse();
     }
 
@@ -264,7 +264,7 @@ class EspionageRulesTest {
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.SUCCESS);
         assertThat(EspionageRules.hasSpy(world, 0, 1)).isTrue();
         assertThat(EspionageRules.hasSpy(world, 1, 0)).isFalse();
-        assertThat(world.playerGold(0)).isEqualTo(1000 - price);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000 - price);
         assertThat(EspionageRules.canPerform(world, 0, 1, PLANT_SPY, true, World.NONE)).isEqualTo(Mission.ALREADY);
         assertThat(EspionageRules.canPerform(world, 0, 1, STEAL_TECH, true, World.NONE)).isEqualTo(Mission.OK);
         // У саботажа механики пока нет.
@@ -293,7 +293,7 @@ class EspionageRulesTest {
     void caughtSpyIsLost() {
         World world = spying();
         world.diplomacy().setSpy(0, 1, true);
-        world.learn(1, DiplomacyFixture.BRONZE);
+        world.players().learn(1, DiplomacyFixture.BRONZE);
         int city = capital(world, 1);
 
         // Шпион сразу: 60% не попасться.
@@ -303,7 +303,7 @@ class EspionageRulesTest {
         assertThat(EspionageRules.outcome(result)).isEqualTo(Outcome.CAUGHT);
         assertThat(EspionageRules.hasSpy(world, 0, 1)).isFalse();
         assertThat(world.diplomacy().caughtSpying(0, 1)).isTrue();
-        assertThat(world.knows(0, DiplomacyFixture.BRONZE)).isFalse();
+        assertThat(world.players().knows(0, DiplomacyFixture.BRONZE)).isFalse();
     }
 
     @Test
@@ -326,7 +326,7 @@ class EspionageRulesTest {
     void exposeEnemySpy() {
         World world = spying();
         world.diplomacy().setSpy(0, 1, true);
-        world.setPlayerGold(0, 10_000);
+        world.players().setPlayerGold(0, 10_000);
 
         // Шпиона игрока 1 у нас нет — не попались, но разоблачать некого.
         int nobody = EspionageRules.perform(world, 0, 1, EXPOSE, true, World.NONE, EspionageRules.SAFELY, rolls(0));
@@ -350,7 +350,7 @@ class EspionageRulesTest {
         world.diplomacy().setContact(0, 1);
         World unknown = new DiplomacyFixture().world();
         unknown.diplomacy().setContact(0, 1);
-        unknown.learn(0, DiplomacyFixture.WRITING);
+        unknown.players().learn(0, DiplomacyFixture.WRITING);
 
         assertThat(EspionageRules.diplomaticAdvance(world, 0)).isFalse();
         assertThat(EspionageRules.canConduct(world, 0)).isFalse();
@@ -369,7 +369,7 @@ class EspionageRulesTest {
         assertThat(EspionageRules.canPerform(world, 0, 1, PLANT_SPY, true, World.NONE)).isEqualTo(Mission.NO_CENTER);
         assertThat(EspionageRules.espionageAdvance(world, 0)).isFalse();
 
-        world.learn(0, DiplomacyFixture.IRON_WORKING);
+        world.players().learn(0, DiplomacyFixture.IRON_WORKING);
         world.addBuilding(capital(world, 0), DiplomacyFixture.INTELLIGENCE_AGENCY);
 
         assertThat(EspionageRules.espionageAdvance(world, 0)).isTrue();

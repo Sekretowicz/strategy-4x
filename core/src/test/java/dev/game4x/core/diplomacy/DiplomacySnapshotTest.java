@@ -15,8 +15,8 @@ class DiplomacySnapshotTest {
     @Test
     void snapshotShowsRelationsAndDeals() {
         World world = fixture.acquainted();
-        world.learn(0, DiplomacyFixture.MAP_MAKING);
-        world.learn(1, DiplomacyFixture.MAP_MAKING);
+        world.players().learn(0, DiplomacyFixture.MAP_MAKING);
+        world.players().learn(1, DiplomacyFixture.MAP_MAKING);
         DiplomacyRules.establishEmbassy(world, 0, 1);
         DealRules.sign(world, 0, 1, new long[] {DealRules.item(Kind.ROP, 0),
                 DealRules.item(Kind.GOLD_PER_TURN, 1, DealRules.NO_ARG, 3)});

@@ -61,25 +61,7 @@ public final class World {
     private int turn = 1;
 
     private final transient List<TechDef> techs;
-    /** Цивилизация игрока; {@code null} — безымянный игрок, которому доступно всё. */
-    private final transient CivDef[] playerCiv;
-    private final int[] playerGold;
-    /** Доля торговли игрока, идущая в науку, в процентах. */
-    private final byte[] playerScienceRate;
-    /** Доля торговли игрока, идущая на развлечения, в процентах. */
-    private final byte[] playerLuxuryRate;
-    /** Технология, которую игрок изучает: номер в {@link #techs} или {@link #NONE}. */
-    private final short[] playerResearch;
-    /** Колбы, накопленные на изучаемую технологию, и сколько ходов она уже изучается. */
-    private final int[] playerBeakers;
-    private final short[] playerResearchTurns;
-    /** Очередь исследований игрока: по {@code techs.size()} мест на игрока, занято первых {@link #playerQueueLength}. */
-    private final short[] playerQueue;
-    private final short[] playerQueueLength;
-    /** Известные технологии: бит на пару (игрок, технология). */
-    private final long[] playerTechs;
-    /** Сколько городов игрок уже основал: по этому счёту берётся имя следующего. */
-    private final short[] playerCitiesFounded;
+    private final PlayerState roster;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
     private final transient short[] unitTypeTech;
     /** Ресурсы, нужные типу юнита: номера в списке ресурсов карты. */
@@ -173,8 +155,6 @@ public final class World {
     private final byte[] playerGovernment;
     private final byte[] playerAnarchy;
     /** Кто с кем знаком: бит на пару игроков, отмечены обе стороны. */
-    /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
-    private final long[] playerHuman;
     /** Торговая сеть: что дошло до каждого города. */
     private final TradeState trade;
     /** Дипломатия: отношения, войны, обиды, сделки и шпионы игроков. */
@@ -328,19 +308,8 @@ public final class World {
         this.techs = List.copyOf(techs);
         // Данные игроков — с запасом на варваров: их номер идёт сразу за последним игроком.
         int owners = playerCount + 1;
-        this.playerCiv = Arrays.copyOf(players.toArray(new CivDef[0]), owners);
-        this.playerGold = new int[owners];
-        this.playerScienceRate = new byte[owners];
-        Arrays.fill(playerScienceRate, (byte) rules.scienceRatePercent());
-        this.playerLuxuryRate = new byte[owners];
-        this.playerResearch = new short[owners];
-        Arrays.fill(playerResearch, (short) NONE);
-        this.playerBeakers = new int[owners];
-        this.playerResearchTurns = new short[owners];
-        this.playerQueue = new short[owners * techs.size()];
-        this.playerQueueLength = new short[owners];
-        this.playerTechs = Bits.create(Math.max(1, owners * techs.size()));
-        this.playerCitiesFounded = new short[owners];
+        this.roster = new PlayerState(Arrays.copyOf(players.toArray(new CivDef[0]), owners), this.techs, owners,
+                rules.scienceRatePercent(), trade);
         this.barbarians = new BarbarianState(map.grid().tileCount(), unitTypeIndex(unitTypes, rules.barbarians().basicUnit()),
                 unitTypeIndex(unitTypes, rules.barbarians().advancedUnit()));
         this.unitTypeTech = new short[unitTypes.size()];
@@ -359,10 +328,10 @@ public final class World {
             }
         }
         for (int player = 0; player < playerCount; player++) {
-            for (String id : playerCiv[player] == null ? List.<String>of() : playerCiv[player].startTechs()) {
+            for (String id : roster.playerCiv(player) == null ? List.<String>of() : roster.playerCiv(player).startTechs()) {
                 int tech = techIndex(id);
                 if (tech != NONE) {
-                    learn(player, tech);
+                    roster.learn(player, tech);
                 }
             }
         }
@@ -395,7 +364,6 @@ public final class World {
         this.playerUnits = new int[owners];
         this.playerGovernment = new byte[owners];
         this.playerAnarchy = new byte[owners];
-        this.playerHuman = Bits.create(owners);
         int startGovernment = NONE;
         for (int government = 0; government < rules.governments().size() && startGovernment == NONE; government++) {
             startGovernment = rules.governments().get(government).start() ? government : NONE;
@@ -452,7 +420,7 @@ public final class World {
         this.playerBorderPercent = new short[owners];
         for (int player = 0; player < owners; player++) {
             int percent = 100;
-            for (Modifier modifier : playerCiv[player] == null ? List.<Modifier>of() : playerCiv[player].modifiers()) {
+            for (Modifier modifier : roster.playerCiv(player) == null ? List.<Modifier>of() : roster.playerCiv(player).modifiers()) {
                 percent += modifier.stat() == Stat.BORDER_CULTURE ? modifier.percent() : 0;
             }
             playerBorderPercent[player] = (short) Math.max(10, percent);
@@ -476,8 +444,8 @@ public final class World {
             for (int player = 0; player < owners; player++) {
                 int percent = 100;
                 // Великим чудесам скидок не бывает: метка черты у чуда значит другое (золотой век).
-                for (Modifier modifier : playerCiv[player] == null || def.kind() == BuildingDef.Kind.WONDER
-                        ? List.<Modifier>of() : playerCiv[player].modifiers()) {
+                for (Modifier modifier : roster.playerCiv(player) == null || def.kind() == BuildingDef.Kind.WONDER
+                        ? List.<Modifier>of() : roster.playerCiv(player).modifiers()) {
                     if (modifier.stat() == Stat.BUILDING_COST && modifier.vs().matches(costNames)) {
                         percent += modifier.percent();
                     }
@@ -778,92 +746,6 @@ public final class World {
         return NONE;
     }
 
-    /** Цивилизация игрока или {@code null} у безымянного игрока. */
-    public CivDef playerCiv(int player) {
-        return playerCiv[player];
-    }
-
-    public int playerGold(int player) {
-        return playerGold[player];
-    }
-
-    public void setPlayerGold(int player, int gold) {
-        playerGold[player] = gold;
-    }
-
-    /** Доля торговли игрока, идущая в науку, в процентах. */
-    public int playerScienceRate(int player) {
-        return playerScienceRate[player];
-    }
-
-    public void setPlayerScienceRate(int player, int percent) {
-        playerScienceRate[player] = (byte) percent;
-    }
-
-    /** Доля торговли игрока, идущая на развлечения, в процентах. */
-    public int playerLuxuryRate(int player) {
-        return playerLuxuryRate[player];
-    }
-
-    public void setPlayerLuxuryRate(int player, int percent) {
-        playerLuxuryRate[player] = (byte) percent;
-    }
-
-    /** Технология, которую игрок изучает: номер в {@link #techs()} или {@link #NONE}. */
-    public int playerResearch(int player) {
-        return playerResearch[player];
-    }
-
-    public void setPlayerResearch(int player, int tech) {
-        playerResearch[player] = (short) tech;
-    }
-
-    /** Колбы, накопленные на изучаемую технологию. */
-    public int playerBeakers(int player) {
-        return playerBeakers[player];
-    }
-
-    public void setPlayerBeakers(int player, int beakers) {
-        playerBeakers[player] = beakers;
-    }
-
-    /** Сколько ходов игрок уже изучает нынешнюю технологию. */
-    public int playerResearchTurns(int player) {
-        return playerResearchTurns[player];
-    }
-
-    public void setPlayerResearchTurns(int player, int turns) {
-        playerResearchTurns[player] = (short) turns;
-    }
-
-    /** Сколько технологий стоит в очереди исследований игрока после изучаемой. */
-    public int researchQueueLength(int player) {
-        return playerQueueLength[player];
-    }
-
-    /** Технология на месте {@code index} очереди исследований игрока (0 — следующая). */
-    public int researchQueued(int player, int index) {
-        return playerQueue[player * techs.size() + index];
-    }
-
-    /** Заменяет очередь исследований игрока первыми {@code count} технологиями из {@code queue}. */
-    public void setResearchQueue(int player, int[] queue, int count) {
-        for (int i = 0; i < count; i++) {
-            playerQueue[player * techs.size() + i] = (short) queue[i];
-        }
-        playerQueueLength[player] = (short) count;
-    }
-
-    public boolean knows(int player, int tech) {
-        return Bits.get(playerTechs, player * techs.size() + tech);
-    }
-
-    /** Игрок узнаёт технологию. */
-    public void learn(int player, int tech) {
-        Bits.set(playerTechs, player * techs.size() + tech);
-        trade.markStale();
-    }
-
     /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
     public int unitTypeTech(int unitType) {
         return unitTypeTech[unitType];
@@ -892,15 +774,6 @@ public final class World {
     /** Тип, в который улучшается тип юнита: номер в {@link #unitTypes()} или {@link #NONE}. */
     public int unitTypeUpgrade(int unitType) {
         return unitTypeUpgrade[unitType];
-    }
-
-    /** Сколько городов игрок основал за партию. */
-    public int playerCitiesFounded(int player) {
-        return playerCitiesFounded[player];
-    }
-
-    public void countCityFounded(int player) {
-        playerCitiesFounded[player]++;
     }
 
     // ---- Клетки
@@ -1003,21 +876,10 @@ public final class World {
         playerAnarchy[player] = (byte) Math.max(0, Math.min(Byte.MAX_VALUE, turns));
     }
 
-    // ---- Игроки: за кого ходит человек
-
-    /** Ходит ли за игрока человек; по умолчанию — нет. */
-    public boolean playerHuman(int player) {
-        return Bits.get(playerHuman, player);
+    /** Игроки: цивилизация, казна, наука, известные технологии, кто ходит человеком. */
+    public PlayerState players() {
+        return roster;
     }
-
-    public void setPlayerHuman(int player, boolean human) {
-        if (human) {
-            Bits.set(playerHuman, player);
-        } else {
-            Bits.clear(playerHuman, player);
-        }
-    }
-
 
     /** Дипломатия: отношения, войны, обиды, сделки и шпионы игроков. */
     public DiplomacyState diplomacy() {
@@ -1994,24 +1856,14 @@ public final class World {
         switch (part) {
             case PRINT_PLAYERS -> {
                 for (int player = 0; player < owners; player++) {
-                    hash = mix(hash, playerCiv[player] == null ? 0 : playerCiv[player].id().hashCode());
-                    hash = mix(hash, playerGold[player]);
-                    hash = mix(hash, playerScienceRate[player] << 8 | playerLuxuryRate[player] & 0xFF);
-                    hash = mix(hash, playerResearch[player]);
-                    hash = mix(hash, playerBeakers[player]);
-                    hash = mix(hash, playerResearchTurns[player]);
-                    for (int i = 0; i < playerQueueLength[player]; i++) {
-                        hash = mix(hash, playerQueue[player * techs.size() + i]);
-                    }
-                    hash = mix(hash, playerCitiesFounded[player]);
+                    hash = roster.mixPlayer(hash, player);
                     hash = mix(hash, playerGovernment[player] << 8 | playerAnarchy[player] & 0xFF);
                     hash = mix(hash, playerGovernor[player]);
                     long[] carried = {hash};
                     victory.mixPlayer(carried, player);
                     hash = carried[0];
                 }
-                hash = mix(hash, playerTechs);
-                hash = mix(hash, playerHuman);
+                hash = roster.mixTail(hash);
                 hash = victory.mixPlayers(hash);
             }
             case PRINT_TILES -> {

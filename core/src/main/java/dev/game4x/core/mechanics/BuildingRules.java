@@ -123,11 +123,11 @@ public final class BuildingRules {
             return Construct.DISABLED;
         }
         int tech = world.buildingTech(building);
-        if (tech != World.NONE && !world.knows(owner, tech)) {
+        if (tech != World.NONE && !world.players().knows(owner, tech)) {
             return Construct.NO_TECH;
         }
         int obsolete = world.buildingObsoleteTech(building);
-        if (obsolete != World.NONE && world.knows(owner, obsolete)) {
+        if (obsolete != World.NONE && world.players().knows(owner, obsolete)) {
             return Construct.OBSOLETE;
         }
         int required = world.buildingRequired(building);
@@ -345,7 +345,7 @@ public final class BuildingRules {
     public static boolean expired(World world, int player, int building) {
         int obsolete = world.buildingObsoleteTech(building);
         return obsolete != World.NONE && world.buildings().get(building).kind() != BuildingDef.Kind.IMPROVEMENT
-                && player < world.playerCount() && world.knows(player, obsolete);
+                && player < world.playerCount() && world.players().knows(player, obsolete);
     }
 
     /** Город игрока, где стоит и действует (не устарела) постройка, или {@link World#NONE}. */

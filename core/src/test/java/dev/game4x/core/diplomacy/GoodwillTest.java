@@ -56,7 +56,7 @@ class GoodwillTest {
     void techGiftWeighsMoreThanGoldOfTheSameWorth() {
         World world = world();
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
-        world.learn(0, DiplomacyFixture.BRONZE);
+        world.players().learn(0, DiplomacyFixture.BRONZE);
         long worth = DealRules.tribute(world, 0, 1, new long[] {tech});
 
         assertThat(DealRules.sign(world, 0, 1, new long[] {tech})).isEqualTo(Offer.OK);

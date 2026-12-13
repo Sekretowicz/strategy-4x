@@ -99,7 +99,7 @@ public final class DiseaseRules {
         for (int tech = 0; tech < world.techs().size(); tech++) {
             if (world.techs().get(tech).tags().contains(TechDef.TAG_CURES_DISEASE)) {
                 for (int player = 0; player < world.playerCount(); player++) {
-                    cured[player] |= world.knows(player, tech);
+                    cured[player] |= world.players().knows(player, tech);
                 }
             }
         }

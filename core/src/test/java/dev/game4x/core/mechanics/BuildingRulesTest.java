@@ -174,12 +174,12 @@ class BuildingRulesTest {
         assertThat(BuildingRules.setConstruction(world, city, LIBRARY)).isFalse();
         assertThat(world.cityConstruction(city)).isEqualTo(World.NONE);
 
-        world.learn(0, 0);
+        world.players().learn(0, 0);
         world.addBuilding(city, LIBRARY);
         assertThat(BuildingRules.canConstruct(world, city, LIBRARY)).isEqualTo(Construct.ALREADY_BUILT);
         assertThat(BuildingRules.canConstruct(world, city, UNIVERSITY)).isEqualTo(Construct.OK);
 
-        world.learn(0, 1);
+        world.players().learn(0, 1);
         assertThat(BuildingRules.canConstruct(world, city, PYRAMIDS)).isEqualTo(Construct.OBSOLETE);
     }
 
@@ -297,9 +297,9 @@ class BuildingRulesTest {
         assertThat(CityRules.cityScience(world, city)).isEqualTo(4);
 
         // Казна в долг не уходит.
-        world.setPlayerGold(0, 1);
+        world.players().setPlayerGold(0, 1);
         ResearchRules.endTurn(world, 0);
-        assertThat(world.playerGold(0)).isZero();
+        assertThat(world.players().playerGold(0)).isZero();
     }
 
     @Test
@@ -430,13 +430,13 @@ class BuildingRulesTest {
         assertThat(BuildingRules.shieldsPerGold(world, TEMPLE)).isZero();
         assertThat(BuildingRules.setConstruction(world, city, WEALTH)).isTrue();
         world.setCityShieldStock(city, 15);
-        int gold = world.playerGold(0);
+        int gold = world.players().playerGold(0);
         int shields = CityRules.cityShields(world, city);
 
         CityRules.endTurn(world, city);
 
         // 15 + щиты хода: по золотому за каждые восемь, остаток ждёт.
-        assertThat(world.playerGold(0)).isEqualTo(gold + (15 + shields) / 8);
+        assertThat(world.players().playerGold(0)).isEqualTo(gold + (15 + shields) / 8);
         assertThat(world.cityShieldStock(city)).isEqualTo((15 + shields) % 8);
         assertThat(world.hasBuilding(city, WEALTH)).isFalse();
         assertThat(world.cityConstruction(city)).isEqualTo(WEALTH);

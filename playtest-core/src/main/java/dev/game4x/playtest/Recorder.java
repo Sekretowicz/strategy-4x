@@ -500,7 +500,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         for (int player = 0; player < players; player++) {
             for (int tech = 0; tech < knew[player].length; tech++) {
-                if (!knew[player][tech] && world.knows(player, tech)) {
+                if (!knew[player][tech] && world.players().knows(player, tech)) {
                     event("tech", "player", label(player), "tech", world.techs().get(tech).id(), "era",
                             world.techs().get(tech).era());
                 }
@@ -750,7 +750,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         for (int player = 0; player < players; player++) {
             for (int tech = 0; tech < knew[player].length; tech++) {
-                knew[player][tech] = world.knows(player, tech);
+                knew[player][tech] = world.players().knows(player, tech);
             }
             for (int other = 0; other < players; other++) {
                 war[player][other] = other != player && world.diplomacy().atWar(player, other);
@@ -906,9 +906,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         for (int player = 0; player < players; player++) {
-            now[player][Metric.GOLD.ordinal()] = world.playerGold(player);
+            now[player][Metric.GOLD.ordinal()] = world.players().playerGold(player);
             now[player][Metric.GOVERNMENT.ordinal()] = world.playerGovernment(player);
-            now[player][Metric.SCIENCE_RATE.ordinal()] = world.playerScienceRate(player);
+            now[player][Metric.SCIENCE_RATE.ordinal()] = world.players().playerScienceRate(player);
             for (int type = 0; type < kind.length; type++) {
                 now[player][Metric.SETTLERS_LOST.ordinal()] += kind[type] == Metric.SETTLERS ? gone[player][type] : 0;
             }
@@ -928,7 +928,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             now[player][Metric.THREAT.ordinal()] = (int) (forces.threat(player) / MilitaryPower.SCALE);
             now[player][Metric.RESISTANCE.ordinal()] = (int) (forces.resistance(player) / MilitaryPower.SCALE);
             for (int tech = 0; tech < world.techs().size(); tech++) {
-                now[player][Metric.TECHS.ordinal()] += world.knows(player, tech) ? 1 : 0;
+                now[player][Metric.TECHS.ordinal()] += world.players().knows(player, tech) ? 1 : 0;
             }
             for (int other = 0; other < players; other++) {
                 now[player][Metric.WARS.ordinal()] += other != player && world.diplomacy().atWar(player, other) ? 1 : 0;
@@ -1081,9 +1081,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (owner < 0 || owner >= players) {
             return "barbarians";
         }
-        String id = world.playerCiv(owner).id();
+        String id = world.players().playerCiv(owner).id();
         for (int other = 0; other < players; other++) {
-            if (other != owner && world.playerCiv(other).id().equals(id)) {
+            if (other != owner && world.players().playerCiv(other).id().equals(id)) {
                 return id + "_" + owner;
             }
         }

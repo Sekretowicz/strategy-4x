@@ -123,7 +123,7 @@ public final class GovernmentRules {
             return false;
         }
         int tech = world.techIndex(governments.get(government).requiresTech());
-        return tech == World.NONE || world.knows(player, tech);
+        return tech == World.NONE || world.players().knows(player, tech);
     }
 
     /** Можно ли игроку устроить революцию. */
@@ -156,7 +156,7 @@ public final class GovernmentRules {
         List<GovernmentDef> governments = world.rules().governments();
         for (int government = 0; government < governments.size(); government++) {
             if (governments.get(government).transition()) {
-                CivDef civ = world.playerCiv(player);
+                CivDef civ = world.players().playerCiv(player);
                 int turns = world.rules().anarchyTurns();
                 world.setPlayerGovernment(player, government);
                 world.setPlayerAnarchy(player,

@@ -60,7 +60,7 @@ public final class Autoplay {
         this.scratch = pathfinder.newScratch();
         this.reach = new Reach(world.map().grid());
         for (int player = 0; player < world.playerCount(); player++) {
-            world.setPlayerHuman(player, false);
+            world.players().setPlayerHuman(player, false);
         }
     }
 

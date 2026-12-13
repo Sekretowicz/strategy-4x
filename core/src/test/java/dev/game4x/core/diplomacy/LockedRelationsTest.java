@@ -71,7 +71,7 @@ class LockedRelationsTest {
         fixture.players = 4;
         World world = fixture.acquainted();
         for (int player = 0; player < 4; player++) {
-            world.learn(player, DiplomacyFixture.NATIONALISM);
+            world.players().learn(player, DiplomacyFixture.NATIONALISM);
         }
         DiplomacyRules.establishEmbassy(world, 1, 2);
         assertThat(DealRules.sign(world, 1, 2, new long[] {DealRules.item(Kind.MPP, 1)})).isEqualTo(Offer.OK);

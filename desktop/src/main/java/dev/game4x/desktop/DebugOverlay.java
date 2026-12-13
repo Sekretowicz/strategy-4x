@@ -290,8 +290,8 @@ final class DebugOverlay {
                 }
             }
             String[] cells = {snapshot.playerName(player), Integer.toString(world.cityCountOf(player)),
-                    Integer.toString(count), Integer.toString(world.playerGold(player)),
-                    Integer.toString(world.playerScienceRate(player)),
+                    Integer.toString(count), Integer.toString(world.players().playerGold(player)),
+                    Integer.toString(world.players().playerScienceRate(player)),
                     Long.toString(forces.attack(player) / MilitaryPower.SCALE),
                     Long.toString(forces.defense(player) / MilitaryPower.SCALE),
                     wars.length() > 22 ? wars.substring(0, 22) + "…" : wars.toString()};

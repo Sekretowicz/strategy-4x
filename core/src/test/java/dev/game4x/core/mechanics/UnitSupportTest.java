@@ -107,9 +107,9 @@ class UnitSupportTest {
         assertThat(GovernmentRules.unitSupport(world, 0)).isEqualTo(3);
         assertThat(ResearchRules.income(world, 0)).isEqualTo(taxes - 3);
 
-        world.setPlayerGold(0, 100);
+        world.players().setPlayerGold(0, 100);
         ResearchRules.endTurn(world, 0);
-        assertThat(world.playerGold(0)).isEqualTo(100 + taxes - 3);
+        assertThat(world.players().playerGold(0)).isEqualTo(100 + taxes - 3);
         assertThat(world.unitCountOf(0)).isEqualTo(7);
         assertThat(world.cityOwner(city)).isZero();
     }
@@ -122,7 +122,7 @@ class UnitSupportTest {
         units(world, SPEARMAN, 4, at(10, 10));
         units(world, WARRIOR, 4, at(10, 10));
         int taxes = ResearchRules.income(world, 0) + GovernmentRules.unitSupport(world, 0);
-        world.setPlayerGold(0, 0);
+        world.players().setPlayerGold(0, 0);
 
         ResearchRules.endTurn(world, 0);
 
@@ -133,7 +133,7 @@ class UnitSupportTest {
             spearmen += world.unitExists(unit) && world.unitTypeIndex(unit) == SPEARMAN ? 1 : 0;
         }
         assertThat(spearmen).isEqualTo(4);
-        assertThat(world.playerGold(0)).isGreaterThanOrEqualTo(0);
+        assertThat(world.players().playerGold(0)).isGreaterThanOrEqualTo(0);
     }
 
     /** До первого города содержания нет: поселенец, ещё не основавший столицу, не распускается. */

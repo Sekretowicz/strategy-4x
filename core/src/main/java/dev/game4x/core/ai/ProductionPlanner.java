@@ -278,7 +278,7 @@ public final class ProductionPlanner {
     public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces, Weights weights,
                                 MilitaryDemand demand, Trace trace) {
         int owner = world.cityOwner(city);
-        CivDef civ = world.playerCiv(owner);
+        CivDef civ = world.players().playerCiv(owner);
         int stock = world.cityShieldStock(city);
         int shields = CityRules.cityShields(world, city);
 
@@ -713,10 +713,10 @@ public final class ProductionPlanner {
         if (upkeep > 0 && ResearchRules.income(world, player) < upkeep) {
             return Army.UNPAID;
         }
-        int tech = world.playerResearch(player);
+        int tech = world.players().playerResearch(player);
         boolean slow = tech != World.NONE && (long) ResearchRules.science(world, player)
                 * world.rules().minResearchTurns() < ResearchRules.cost(world, tech);
-        boolean room = world.playerScienceRate(player) + world.playerLuxuryRate(player) < 100;
+        boolean room = world.players().playerScienceRate(player) + world.players().playerLuxuryRate(player) < 100;
         return slow && room && garrisoned(world, player) ? Army.STANDING : Army.FREE;
     }
 
@@ -787,7 +787,7 @@ public final class ProductionPlanner {
         if (def.tags().contains(BuildingDef.TAG_CAPITAL)) {
             return;
         }
-        CivDef civ = world.playerCiv(world.cityOwner(city));
+        CivDef civ = world.players().playerCiv(world.cityOwner(city));
         GameRules rules = world.rules();
         int population = world.cityPopulation(city);
         int limit = BuildingRules.maxPopulation(world, city);

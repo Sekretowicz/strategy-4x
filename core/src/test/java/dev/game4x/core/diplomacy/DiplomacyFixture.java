@@ -131,8 +131,8 @@ public final class DiplomacyFixture {
         int[][] spots = {{8, 8}, {30, 8}, {8, 30}, {30, 30}};
         for (int player = 0; player < players; player++) {
             CityRules.place(world, player, at(spots[player][0], spots[player][1]), 3, "City" + player, true);
-            world.setPlayerGold(player, 1000);
-            world.learn(player, WRITING);
+            world.players().setPlayerGold(player, 1000);
+            world.players().learn(player, WRITING);
             for (int other = 0; other < player; other++) {
                 world.diplomacy().setContact(player, other);
             }

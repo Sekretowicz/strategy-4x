@@ -161,7 +161,7 @@ public final class AiPlayer {
 
     /** Улучшает ли ИИ юниты при нынешней форме правления: не тогда, когда стройку ускоряют золотом. */
     private static boolean upgrades(World world, int player) {
-        return !world.playerHuman(player) && GovernmentRules.hurry(world, player) != GovernmentDef.Hurry.GOLD;
+        return !world.players().playerHuman(player) && GovernmentRules.hurry(world, player) != GovernmentDef.Hurry.GOLD;
     }
 
     /**
@@ -175,7 +175,7 @@ public final class AiPlayer {
         if (!upgrades(world, player)) {
             return;
         }
-        int budget = world.playerGold(player);
+        int budget = world.players().playerGold(player);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             int goal = mine(world, player, unit) && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
                     ? world.cityAt(world.unitGoal(unit)) : World.NONE;
@@ -254,8 +254,8 @@ public final class AiPlayer {
      * планировщика. Начатое не бросает: смена технологии сжигает накопленные колбы. Человеку не выбирает.
      */
     private static void research(World world, int player, ResearchPlanner planner) {
-        int current = world.playerResearch(player);
-        if (world.playerHuman(player)
+        int current = world.players().playerResearch(player);
+        if (world.players().playerHuman(player)
                 || current != World.NONE && ResearchRules.canResearch(world, player, current)) {
             return;
         }
@@ -270,7 +270,7 @@ public final class AiPlayer {
      * Человеку доли не трогает. Зовётся после выбора технологии: доля науки зависит от того, что изучается.
      */
     static void budget(World world, int player) {
-        if (world.playerHuman(player)) {
+        if (world.players().playerHuman(player)) {
             return;
         }
         luxury(world, player);
@@ -288,7 +288,7 @@ public final class AiPlayer {
     static void science(World world, int player) {
         int step = ResearchRules.RATE_STEP;
         int rate = 0;
-        for (int percent = (100 - world.playerLuxuryRate(player)) / step * step; percent > 0; percent -= step) {
+        for (int percent = (100 - world.players().playerLuxuryRate(player)) / step * step; percent > 0; percent -= step) {
             ResearchRules.setScienceRate(world, player, percent);
             if (ResearchRules.income(world, player) >= 0) {
                 rate = percent;
@@ -296,7 +296,7 @@ public final class AiPlayer {
             }
         }
         ResearchRules.setScienceRate(world, player, rate);
-        int tech = world.playerResearch(player);
+        int tech = world.players().playerResearch(player);
         if (rate == 0 || tech == World.NONE) {
             return;
         }
@@ -419,7 +419,7 @@ public final class AiPlayer {
         }
         int price = CityRules.hurryGold(world, city);
         boolean rich = GovernmentRules.hurry(world, world.cityOwner(city)) == GovernmentDef.Hurry.GOLD
-                && price * GOLD_RESERVE_FACTOR <= world.playerGold(world.cityOwner(city));
+                && price * GOLD_RESERVE_FACTOR <= world.players().playerGold(world.cityOwner(city));
         if (guard && !defended || rich) {
             CityRules.hurry(world, city);
         }

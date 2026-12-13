@@ -144,17 +144,17 @@ final class Civ3WorldBuilder {
             for (int i = 0; i < record.int32(techList); i++) {
                 int tech = record.int32(techList + 4 + 4 * i);
                 if (tech >= 0 && tech < techs.size()) {
-                    world.learn(player, tech);
+                    world.players().learn(player, tech);
                 }
             }
             // Игрок, начинающий не с первой эпохи, знает все технологии прежних эпох.
             int startEra = record.int32(leadNumbers(record) + 4);
             for (int tech = 0; tech < techs.size(); tech++) {
                 if (techs.get(tech).era() < startEra) {
-                    world.learn(player, tech);
+                    world.players().learn(player, tech);
                 }
             }
-            world.setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
+            world.players().setPlayerGold(player, Math.max(0, record.int32(leadNumbers(record) + 8)));
             // «Starts with Embassies»: посольства у всех держав сценария, а с ними и знакомство.
             if (startsWithEmbassies(record)) {
                 for (int other = 0; other < count; other++) {

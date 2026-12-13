@@ -131,7 +131,7 @@ class OccupationRulesTest {
         long mood = MoodRules.mood(world, city);
         assertThat(MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood)
                 + MoodRules.entertainers(mood)).isZero();
-        world.setPlayerGold(0, 1000);
+        world.players().setPlayerGold(0, 1000);
         CityRules.setProduction(world, city, WARRIOR);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.RESISTANCE);
         MapSnapshot snapshot = MapSnapshot.of(world);
@@ -246,22 +246,22 @@ class OccupationRulesTest {
     @Test
     void conquerorTakesTheCitysShareOfTheTreasury() {
         World world = world();
-        world.setPlayerGold(1, 100);
-        world.setPlayerGold(0, 10);
+        world.players().setPlayerGold(1, 100);
+        world.players().setPlayerGold(0, 10);
         int city = CityRules.place(world, 1, at(20, 20), 6, "Prize", false);
 
         // Шесть жителей из семи у державы, плюс один в знаменателе: 100 · 6 / 8.
         assertThat(CityRules.plunder(world, city)).isEqualTo(75);
         CityRules.capture(world, city, 0);
-        assertThat(world.playerGold(0)).isEqualTo(85);
-        assertThat(world.playerGold(1)).isEqualTo(25);
+        assertThat(world.players().playerGold(0)).isEqualTo(85);
+        assertThat(world.players().playerGold(1)).isEqualTo(25);
         // Город помнит, что взят силой и с какой добычей, — пока не сменит владельца иначе.
         assertThat(world.cityConquered(city)).isTrue();
         assertThat(world.cityLoot(city)).isEqualTo(75);
         // Последний город в одного жителя отдаёт половину казны; ушедший сам — ничего.
         assertThat(CityRules.plunder(world, DiplomacyRules.capital(world, 1))).isEqualTo(12);
         CityRules.defect(world, city, 1);
-        assertThat(world.playerGold(0)).isEqualTo(85);
+        assertThat(world.players().playerGold(0)).isEqualTo(85);
         assertThat(world.cityConquered(city)).isFalse();
         assertThat(world.cityLoot(city)).isZero();
     }
@@ -269,7 +269,7 @@ class OccupationRulesTest {
     @Test
     void cityOfOneCitizenIsDestroyedWhenCaptured() {
         World world = world();
-        world.setPlayerGold(1, 100);
+        world.players().setPlayerGold(1, 100);
         int city = CityRules.place(world, 1, at(20, 20), 1, "Hamlet", false);
         int cities = world.cityCount();
 
@@ -278,7 +278,7 @@ class OccupationRulesTest {
 
         assertThat(world.cityCount()).isEqualTo(cities - 1);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(World.NONE);
-        assertThat(world.playerGold(0)).isEqualTo(33);
+        assertThat(world.players().playerGold(0)).isEqualTo(33);
         assertThat(world.ruinCount()).isEqualTo(1);
         assertThat(world.ruinName(0)).isEqualTo("Hamlet");
         assertThat(world.ruinTile(0)).isEqualTo(at(20, 20));

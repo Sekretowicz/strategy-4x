@@ -130,8 +130,8 @@ class ResourceDealTest {
     @Test
     void embargoStopsResourceTradeWithTheTarget() {
         World world = linked();
-        world.learn(0, DiplomacyFixture.NATIONALISM);
-        world.learn(1, DiplomacyFixture.NATIONALISM);
+        world.players().learn(0, DiplomacyFixture.NATIONALISM);
+        world.players().learn(1, DiplomacyFixture.NATIONALISM);
         // Третий — сосед первого по дороге, ему вино уже идёт.
         int toll = fixture.at(8, 30);
         for (int y = 10; y <= 28; y += 2) {

@@ -316,12 +316,12 @@ class LocalInstallTest {
         List<String> names = new java.util.ArrayList<>();
         int knownByFirst = 0;
         for (int player = 0; player < world.playerCount(); player++) {
-            if (world.playerCiv(player) != null) {
-                names.add(world.playerCiv(player).name());
+            if (world.players().playerCiv(player) != null) {
+                names.add(world.players().playerCiv(player).name());
             }
         }
         for (int tech = 0; tech < world.techs().size(); tech++) {
-            knownByFirst += world.knows(0, tech) ? 1 : 0;
+            knownByFirst += world.players().knows(0, tech) ? 1 : 0;
         }
         assertThat(names).contains("Japan", "China", "United States");
         // Война идёт в новейшее время: прежние эпохи игрокам известны целиком.
@@ -336,7 +336,7 @@ class LocalInstallTest {
         assertThat(Civ3WorldBuilder.allianceNames(BiqFile.read(file))).contains("Allies", "Japanese Empire");
         int japan = -1;
         for (int player = 0; player < world.playerCount(); player++) {
-            if (world.playerCiv(player) != null && world.playerCiv(player).name().equals("Japan")) {
+            if (world.players().playerCiv(player) != null && world.players().playerCiv(player).name().equals("Japan")) {
                 japan = player;
             }
         }
@@ -361,7 +361,7 @@ class LocalInstallTest {
         int russia = -1;
         int denmark = -1;
         for (int player = 0; player < europe.playerCount(); player++) {
-            String name = europe.playerCiv(player) == null ? "" : europe.playerCiv(player).name();
+            String name = europe.players().playerCiv(player) == null ? "" : europe.players().playerCiv(player).name();
             france = name.equals("France") ? player : france;
             britain = name.equals("Britain") ? player : britain;
             russia = name.equals("Russia") ? player : russia;

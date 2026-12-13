@@ -50,7 +50,7 @@ public final class ResearchRules {
     }
 
     private static boolean known(World world, int player, int tech, long[] extra) {
-        return world.knows(player, tech) || extra != null && Bits.get(extra, tech);
+        return world.players().knows(player, tech) || extra != null && Bits.get(extra, tech);
     }
 
     /**
@@ -62,7 +62,7 @@ public final class ResearchRules {
      */
     public static int[] path(World world, int player, int goal) {
         int techs = world.techs().size();
-        if (goal < 0 || goal >= techs || world.knows(player, goal)) {
+        if (goal < 0 || goal >= techs || world.players().knows(player, goal)) {
             return new int[0];
         }
         long[] needed = Bits.create(techs);
@@ -75,7 +75,7 @@ public final class ResearchRules {
             TechDef def = world.techs().get(stack[--top]);
             for (String required : def.requires()) {
                 int index = world.techIndex(required);
-                if (index != World.NONE && !world.knows(player, index) && !Bits.get(needed, index)) {
+                if (index != World.NONE && !world.players().knows(player, index) && !Bits.get(needed, index)) {
                     Bits.set(needed, index);
                     stack[top++] = index;
                     count++;
@@ -83,7 +83,7 @@ public final class ResearchRules {
             }
             for (int other = 0; other < techs; other++) {
                 TechDef earlier = world.techs().get(other);
-                if (earlier.era() < def.era() && !earlier.optional() && !world.knows(player, other)
+                if (earlier.era() < def.era() && !earlier.optional() && !world.players().knows(player, other)
                         && !Bits.get(needed, other)) {
                     Bits.set(needed, other);
                     stack[top++] = other;
@@ -122,14 +122,14 @@ public final class ResearchRules {
         if (path.length == 0) {
             return false;
         }
-        int current = world.playerResearch(player);
+        int current = world.players().playerResearch(player);
         int count = 0;
         for (int tech : path) {
             if (tech != current) {
                 path[count++] = tech;
             }
         }
-        world.setResearchQueue(player, path, count);
+        world.players().setResearchQueue(player, path, count);
         if (!canResearch(world, player, current)) {
             researchNext(world, player);
         }
@@ -141,22 +141,22 @@ public final class ResearchRules {
      * Очередь пуста — не изучает ничего ({@link World#NONE}). Колбы начинаются с нуля.
      */
     public static void researchNext(World world, int player) {
-        int length = world.researchQueueLength(player);
+        int length = world.players().researchQueueLength(player);
         int[] rest = new int[length];
         int count = 0;
         int next = World.NONE;
         for (int i = 0; i < length; i++) {
-            int tech = world.researchQueued(player, i);
+            int tech = world.players().researchQueued(player, i);
             if (next == World.NONE && canResearch(world, player, tech)) {
                 next = tech;
-            } else if (!world.knows(player, tech)) {
+            } else if (!world.players().knows(player, tech)) {
                 rest[count++] = tech;
             }
         }
-        world.setResearchQueue(player, rest, count);
-        world.setPlayerResearch(player, next);
-        world.setPlayerBeakers(player, 0);
-        world.setPlayerResearchTurns(player, 0);
+        world.players().setResearchQueue(player, rest, count);
+        world.players().setPlayerResearch(player, next);
+        world.players().setPlayerBeakers(player, 0);
+        world.players().setPlayerResearchTurns(player, 0);
     }
 
     /**
@@ -169,7 +169,7 @@ public final class ResearchRules {
         for (int tech = 0; tech < world.techs().size(); tech++) {
             TechDef def = world.techs().get(tech);
             last = Math.max(last, def.era());
-            if (!def.optional() && !world.knows(player, tech)) {
+            if (!def.optional() && !world.players().knows(player, tech)) {
                 era = Math.min(era, def.era());
             }
         }
@@ -217,9 +217,9 @@ public final class ResearchRules {
      */
     public static int turnsLeft(World world, int player, int tech) {
         GameRules rules = world.rules();
-        boolean current = world.playerResearch(player) == tech;
-        int beakers = current ? world.playerBeakers(player) : 0;
-        int spent = current ? world.playerResearchTurns(player) : 0;
+        boolean current = world.players().playerResearch(player) == tech;
+        int beakers = current ? world.players().playerBeakers(player) : 0;
+        int spent = current ? world.players().playerResearchTurns(player) : 0;
         int science = science(world, player);
         int byScience = science <= 0 ? Integer.MAX_VALUE : (Math.max(0, cost(world, tech) - beakers) + science - 1) / science;
         int turns = Math.min(Math.max(byScience, rules.minResearchTurns() - spent), rules.maxResearchTurns() - spent);
@@ -236,11 +236,11 @@ public final class ResearchRules {
         if (!canResearch(world, player, tech)) {
             return false;
         }
-        world.setResearchQueue(player, new int[0], 0);
-        if (world.playerResearch(player) != tech) {
-            world.setPlayerResearch(player, tech);
-            world.setPlayerBeakers(player, 0);
-            world.setPlayerResearchTurns(player, 0);
+        world.players().setResearchQueue(player, new int[0], 0);
+        if (world.players().playerResearch(player) != tech) {
+            world.players().setPlayerResearch(player, tech);
+            world.players().setPlayerBeakers(player, 0);
+            world.players().setPlayerResearchTurns(player, 0);
         }
         return true;
     }
@@ -259,15 +259,15 @@ public final class ResearchRules {
      */
     public static void setScienceRate(World world, int player, int percent) {
         int science = rate(percent);
-        world.setPlayerScienceRate(player, science);
-        world.setPlayerLuxuryRate(player, Math.min(world.playerLuxuryRate(player), 100 - science));
+        world.players().setPlayerScienceRate(player, science);
+        world.players().setPlayerLuxuryRate(player, Math.min(world.players().playerLuxuryRate(player), 100 - science));
     }
 
     /** Игрок меняет долю торговли, идущую на развлечения; если новая доля не помещается, уступает наука. */
     public static void setLuxuryRate(World world, int player, int percent) {
         int luxury = rate(percent);
-        world.setPlayerLuxuryRate(player, luxury);
-        world.setPlayerScienceRate(player, Math.min(world.playerScienceRate(player), 100 - luxury));
+        world.players().setPlayerLuxuryRate(player, luxury);
+        world.players().setPlayerScienceRate(player, Math.min(world.players().playerScienceRate(player), 100 - luxury));
     }
 
     /**
@@ -298,7 +298,7 @@ public final class ResearchRules {
     public static int endTurn(World world, int player) {
         disbandUnpaid(world, player);
         // В долг казна не уходит: продажи построек за неуплату, как в Civ3, пока нет.
-        world.setPlayerGold(player, Math.max(0, world.playerGold(player) + income(world, player)));
+        world.players().setPlayerGold(player, Math.max(0, world.players().playerGold(player) + income(world, player)));
         if (world.victory().playerDefeated(player)) {
             return World.NONE;
         }
@@ -306,21 +306,21 @@ public final class ResearchRules {
             shareKnowledge(world, player);
         }
         pickResearch(world, player);
-        int tech = world.playerResearch(player);
+        int tech = world.players().playerResearch(player);
         if (tech == World.NONE) {
             return World.NONE;
         }
         GameRules rules = world.rules();
-        int beakers = world.playerBeakers(player) + science(world, player);
-        int turns = world.playerResearchTurns(player) + 1;
+        int beakers = world.players().playerBeakers(player) + science(world, player);
+        int turns = world.players().playerResearchTurns(player) + 1;
         if (beakers >= cost(world, tech) && turns >= rules.minResearchTurns() || turns >= rules.maxResearchTurns()) {
-            world.learn(player, tech);
+            world.players().learn(player, tech);
             VictoryRules.techLearned(world, player, tech);
             researchNext(world, player);
             return tech;
         }
-        world.setPlayerBeakers(player, beakers);
-        world.setPlayerResearchTurns(player, turns);
+        world.players().setPlayerBeakers(player, beakers);
+        world.players().setPlayerResearchTurns(player, turns);
         return World.NONE;
     }
 
@@ -341,7 +341,7 @@ public final class ResearchRules {
         while (true) {
             int support = GovernmentRules.unitSupport(world, player);
             long beforeUnits = Math.max(0, (long) income(world, player) + support);
-            if (support == 0 || world.playerGold(player) + beforeUnits >= support) {
+            if (support == 0 || world.players().playerGold(player) + beforeUnits >= support) {
                 break;
             }
             int worst = World.NONE;
@@ -376,13 +376,13 @@ public final class ResearchRules {
 
     /** Игрок, который ничего не изучает, берётся за следующую из очереди, а без очереди — за {@link #defaultResearch}. */
     private static void pickResearch(World world, int player) {
-        if (world.playerResearch(player) == World.NONE) {
+        if (world.players().playerResearch(player) == World.NONE) {
             researchNext(world, player);
         }
-        if (world.playerResearch(player) == World.NONE) {
-            world.setPlayerResearch(player, defaultResearch(world, player));
-            world.setPlayerBeakers(player, 0);
-            world.setPlayerResearchTurns(player, 0);
+        if (world.players().playerResearch(player) == World.NONE) {
+            world.players().setPlayerResearch(player, defaultResearch(world, player));
+            world.players().setPlayerBeakers(player, 0);
+            world.players().setPlayerResearchTurns(player, 0);
         }
     }
 
@@ -395,9 +395,9 @@ public final class ResearchRules {
             return;
         }
         pickResearch(world, player);
-        int tech = world.playerResearch(player);
+        int tech = world.players().playerResearch(player);
         if (tech != World.NONE) {
-            world.learn(player, tech);
+            world.players().learn(player, tech);
             researchNext(world, player);
         }
     }
@@ -414,11 +414,11 @@ public final class ResearchRules {
             int knowers = 0;
             for (int other = 0; other < world.playerCount() && knowers < 2; other++) {
                 knowers += other != player && VictoryRules.inGame(world, other) && world.diplomacy().hasContact(player, other)
-                        && world.knows(other, tech) ? 1 : 0;
+                        && world.players().knows(other, tech) ? 1 : 0;
             }
             if (knowers >= 2) {
-                world.learn(player, tech);
-                if (world.playerResearch(player) == tech) {
+                world.players().learn(player, tech);
+                if (world.players().playerResearch(player) == tech) {
                     researchNext(world, player);
                 }
             }

@@ -165,7 +165,7 @@ public final class DealAi {
         for (int player = 0; player < world.playerCount(); player++) {
             if (player == ai || DiplomacyRules.hasContact(world, ai, player) && world.playerAlive(player)) {
                 known++;
-                lacking += world.knows(player, tech) ? 0 : 1;
+                lacking += world.players().knows(player, tech) ? 0 : 1;
             }
         }
         return (long) ResearchRules.cost(world, tech) * lacking / Math.max(1, known);
@@ -176,13 +176,13 @@ public final class DealAi {
      * {@code other} лишь в обмен на технологию. От союзника сценария и от того, с кем враг общий, монополию не берегут.
      */
     public static boolean monopoly(World world, int ai, int other, int tech) {
-        if (!world.knows(ai, tech) || commonEnemyCities(world, ai, other) > 0
+        if (!world.players().knows(ai, tech) || commonEnemyCities(world, ai, other) > 0
                 || DiplomacyRules.scenarioAllies(world, ai, other)) {
             return false;
         }
         for (int player = 0; player < world.playerCount(); player++) {
             if (player != ai && player != other && world.playerAlive(player)
-                    && DiplomacyRules.hasContact(world, ai, player) && world.knows(player, tech)) {
+                    && DiplomacyRules.hasContact(world, ai, player) && world.players().knows(player, tech)) {
                 return false;
             }
         }
@@ -219,7 +219,7 @@ public final class DealAi {
     private static boolean knows(World world, int player, String tech) {
         for (int i = 0; tech != null && i < world.techs().size(); i++) {
             if (world.techs().get(i).id().equals(tech)) {
-                return world.knows(player, i);
+                return world.players().knows(player, i);
             }
         }
         return tech == null;
@@ -669,13 +669,13 @@ public final class DealAi {
         int factor = world.rules().diplomacy().perTurnWorth();
         if (factor > 1 && gives(ai, items, Kind.RESOURCE)) {
             long rent = Math.min(deficit / factor, Math.min(spareIncome(world, other) - perTurn,
-                    world.playerGold(other) - lump - perTurn));
+                    world.players().playerGold(other) - lump - perTurn));
             if (rent > 0) {
                 perTurn += (int) rent;
                 deficit -= rent * factor;
             }
         }
-        long gold = world.playerGold(other) - lump - perTurn;
+        long gold = world.players().playerGold(other) - lump - perTurn;
         if (deficit <= gold) {
             lump += (int) deficit;
         } else if (factor > 1) {
@@ -730,7 +730,7 @@ public final class DealAi {
         }
         // Выигрыш в сотых — в золото, которое ИИ отдаёт по givePercent.
         long gold = Math.min(-deficit(world, ai, other, items) / givePercent(world, ai, other),
-                world.playerGold(ai) - promised);
+                world.players().playerGold(ai) - promised);
         if (gold <= 0) {
             return new long[0];
         }
@@ -765,7 +765,7 @@ public final class DealAi {
      * @param random кубик торга; {@code null} — торговать со всеми
      */
     public static void negotiate(World world, int ai, RandomGenerator random) {
-        if (!world.rules().diplomacy().active() || world.playerHuman(ai)) {
+        if (!world.rules().diplomacy().active() || world.players().playerHuman(ai)) {
             return;
         }
         reviewDeals(world, ai);
@@ -774,7 +774,7 @@ public final class DealAi {
                 continue;
             }
             openEmbassy(world, ai, other);
-            if (world.playerHuman(other)) {
+            if (world.players().playerHuman(other)) {
                 continue;
             }
             if (world.diplomacy().atWar(ai, other) && proposes(ai, other, random)) {
@@ -850,7 +850,7 @@ public final class DealAi {
      */
     private static void openEmbassy(World world, int ai, int other) {
         if (!DiplomacyRules.embassyBetween(world, ai, other)
-                && world.playerGold(ai) >= (long) EMBASSY_RESERVE * world.rules().diplomacy().embassyCost()
+                && world.players().playerGold(ai) >= (long) EMBASSY_RESERVE * world.rules().diplomacy().embassyCost()
                 && DiplomacyRules.canEstablishEmbassy(world, ai, other) == DiplomacyRules.Embassy.OK) {
             DiplomacyRules.establishEmbassy(world, ai, other);
         }
@@ -873,7 +873,7 @@ public final class DealAi {
             long item = DealRules.item(Kind.ALLIANCE, ai, enemy, 0);
             int count = 0;
             for (int other = 0; other < world.playerCount(); other++) {
-                if (other != ai && other != enemy && !world.playerHuman(other) && world.playerAlive(other)
+                if (other != ai && other != enemy && !world.players().playerHuman(other) && world.playerAlive(other)
                         && !world.diplomacy().atWar(ai, other) && !world.diplomacy().atWar(other, enemy)
                         && DealRules.canOffer(world, ai, other, item) == Offer.OK) {
                     // Вставка по убыванию желания; равные остаются в порядке номеров.
@@ -1041,7 +1041,7 @@ public final class DealAi {
 
     /** Может ли ИИ прийти к человеку: дипломатия есть, ИИ жив и с ним знаком. */
     private static boolean mayApproach(World world, int ai, int human) {
-        return world.rules().diplomacy().active() && !world.playerHuman(ai) && ai != human && world.playerAlive(ai)
+        return world.rules().diplomacy().active() && !world.players().playerHuman(ai) && ai != human && world.playerAlive(ai)
                 && DiplomacyRules.hasContact(world, ai, human);
     }
 

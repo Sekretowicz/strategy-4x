@@ -97,12 +97,12 @@ class AiUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
-        world.learn(0, BRONZE);
+        world.players().learn(0, BRONZE);
         int first = world.addUnit(WARRIOR, 0, at(10, 10));
         int second = world.addUnit(WARRIOR, 0, at(10, 10));
         int third = world.addUnit(WARRIOR, 0, at(10, 10));
         int field = world.addUnit(WARRIOR, 0, at(4, 10));
-        world.setPlayerGold(0, 65);
+        world.players().setPlayerGold(0, 65);
 
         AiPlayer.upgrade(world, 0);
 
@@ -111,7 +111,7 @@ class AiUpgradeTest {
         assertThat(world.unitTypeIndex(second)).isEqualTo(SPEARMAN);
         assertThat(world.unitTypeIndex(third)).isEqualTo(WARRIOR);
         assertThat(world.unitTypeIndex(field)).isEqualTo(WARRIOR);
-        assertThat(world.playerGold(0)).isEqualTo(5);
+        assertThat(world.players().playerGold(0)).isEqualTo(5);
     }
 
     @Test
@@ -119,15 +119,15 @@ class AiUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
-        world.learn(0, BRONZE);
+        world.players().learn(0, BRONZE);
         world.setPlayerGovernment(0, MONARCHY);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        world.setPlayerGold(0, 1000);
+        world.players().setPlayerGold(0, 1000);
 
         AiPlayer.upgrade(world, 0);
 
         assertThat(world.unitTypeIndex(unit)).isEqualTo(WARRIOR);
-        assertThat(world.playerGold(0)).isEqualTo(1000);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000);
         assertThat(UnitRules.canUpgrade(world, unit)).isEqualTo(UnitRules.Upgrade.OK);
     }
 
@@ -139,8 +139,8 @@ class AiUpgradeTest {
         world.addBuilding(fort, BARRACKS);
         int far = CityRules.found(world, 0, at(14, 10), "Far");
         world.addBuilding(far, BARRACKS);
-        world.learn(0, BRONZE);
-        world.setPlayerGold(0, 30);
+        world.players().learn(0, BRONZE);
+        world.players().setPlayerGold(0, 30);
         int spare = world.addUnit(WARRIOR, 0, world.cityTile(home));
         int guard = world.addUnit(WARRIOR, 0, world.cityTile(home));
         UnitRules.fortify(world, spare);

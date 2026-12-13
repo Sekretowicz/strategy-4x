@@ -186,8 +186,8 @@ class BarbarianAiTest {
         RandomGenerator random = new SplittableRandom(7);
         int city = CityRules.place(world, 0, at(26, 26), 3, "Town", false);
         // Вся торговля — в науку: казна сама не растёт, и видно, сколько унесли.
-        world.setPlayerScienceRate(0, 100);
-        world.setPlayerGold(0, 100);
+        world.players().setPlayerScienceRate(0, 100);
+        world.players().setPlayerGold(0, 100);
         camp(world, at(20, 20), 2);
         int guard = world.firstUnitAt(at(20, 20));
 
@@ -204,7 +204,7 @@ class BarbarianAiTest {
             turn(world, random);
         }
         // Каждый унёс пятую часть того, что было в казне, и исчез; город остался владельцу.
-        assertThat(world.playerGold(0)).isEqualTo(64);
+        assertThat(world.players().playerGold(0)).isEqualTo(64);
         assertThat(barbarians(world)).isEqualTo(1);
         assertThat(world.cityOwner(city)).isZero();
         assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(3);
@@ -240,8 +240,8 @@ class BarbarianAiTest {
         World world = world(0, 0, 0);
         RandomGenerator random = new SplittableRandom(7);
         int city = CityRules.place(world, 0, at(26, 26), 3, "Town", false);
-        world.setPlayerScienceRate(0, 100);
-        world.setPlayerGold(0, 100);
+        world.players().setPlayerScienceRate(0, 100);
+        world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 3; n++) {
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
@@ -258,7 +258,7 @@ class BarbarianAiTest {
         }
 
         assertThat(world.tileImprovements(at(22, 24))).isZero();
-        assertThat(world.playerGold(0)).isEqualTo(100);
+        assertThat(world.players().playerGold(0)).isEqualTo(100);
         assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(3);
         // Разорять больше нечего: набег кончился, оба ушли; в лагере остался сторож.
         assertThat(barbarians(world)).isEqualTo(1);
@@ -309,8 +309,8 @@ class BarbarianAiTest {
         assertThat(barbarians(world)).isEqualTo(1);
         assertThat(world.barbarians().campUprising(0)).isZero();
 
-        world.learn(0, IRON);
-        world.learn(1, IRON);
+        world.players().learn(0, IRON);
+        world.players().learn(1, IRON);
         UnitRules.endTurn(world, pathfinder, scratch);
         BarbarianRules.endTurn(world, random);
 
@@ -342,7 +342,7 @@ class BarbarianAiTest {
 
         assertThat(world.unitTile(champion)).isEqualTo(at(20, 20));
         assertThat(world.barbarians().campCount()).isZero();
-        assertThat(world.playerGold(1)).isEqualTo(25);
+        assertThat(world.players().playerGold(1)).isEqualTo(25);
     }
 
     @Test
@@ -357,11 +357,11 @@ class BarbarianAiTest {
         CityRules.place(world, 0, at(10, 10), 3, "North", false);
         CityRules.place(world, 1, at(30, 30), 3, "South", false);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, at(30, 30)));
-        world.setPlayerGold(0, 100);
+        world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 20; n++) {
             turn(world, random);
         }
-        StringBuilder state = new StringBuilder().append(world.playerGold(0));
+        StringBuilder state = new StringBuilder().append(world.players().playerGold(0));
         for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
             state.append(" camp ").append(world.barbarians().campTile(camp));
         }

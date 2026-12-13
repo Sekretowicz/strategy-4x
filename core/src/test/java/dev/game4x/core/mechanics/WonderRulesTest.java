@@ -204,7 +204,7 @@ class WonderRulesTest {
         // Данный чудом амбар не содержат.
         assertThat(BuildingRules.maintenance(world, near)).isZero();
 
-        world.learn(0, EDUCATION);
+        world.players().learn(0, EDUCATION);
         assertThat(BuildingRules.acts(world, near, GRANARY)).isFalse();
         assertThat(BuildingRules.cultureGain(world, home)).isEqualTo(4);
     }
@@ -249,9 +249,9 @@ class WonderRulesTest {
         BuildingRules.complete(world, city, EVOLUTION);
         int known = 0;
         for (int tech = 0; tech < TECHS.size(); tech++) {
-            known += world.knows(0, tech) ? 1 : 0;
+            known += world.players().knows(0, tech) ? 1 : 0;
         }
-        assertThat(world.knows(0, WRITING)).isTrue();
+        assertThat(world.players().knows(0, WRITING)).isTrue();
         assertThat(known).isEqualTo(2);
     }
 
@@ -263,15 +263,15 @@ class WonderRulesTest {
         CityRules.found(world, 1, at(30, 6), "First");
         CityRules.found(world, 2, at(30, 30), "Second");
         BuildingRules.complete(world, city, LIBRARY);
-        world.learn(1, EDUCATION);
-        world.learn(2, EDUCATION);
+        world.players().learn(1, EDUCATION);
+        world.players().learn(2, EDUCATION);
         world.diplomacy().setContact(0, 1);
         ResearchRules.endTurn(world, 0);
-        assertThat(world.knows(0, EDUCATION)).isFalse();
+        assertThat(world.players().knows(0, EDUCATION)).isFalse();
 
         world.diplomacy().setContact(0, 2);
         ResearchRules.endTurn(world, 0);
-        assertThat(world.knows(0, EDUCATION)).isTrue();
+        assertThat(world.players().knows(0, EDUCATION)).isTrue();
     }
 
     /** Смит платит за торговые постройки; Колосс прибавляет торговлю только клетке, которая её уже даёт. */

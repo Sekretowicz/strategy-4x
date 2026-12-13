@@ -77,18 +77,18 @@ class DiplomacyRulesTest {
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CONTACT);
         world.diplomacy().setContact(0, 1);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_TECH);
-        world.learn(0, DiplomacyFixture.WRITING);
+        world.players().learn(0, DiplomacyFixture.WRITING);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CAPITAL);
         world.setCapital(1, true);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_GOLD);
-        world.setPlayerGold(0, 50);
+        world.players().setPlayerGold(0, 50);
         DiplomacyRules.declareWar(world, 0, 1);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.AT_WAR);
         DiplomacyRules.makePeace(world, 0, 1);
 
         assertThat(DiplomacyRules.establishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.OK);
 
-        assertThat(world.playerGold(0)).isEqualTo(20);
+        assertThat(world.players().playerGold(0)).isEqualTo(20);
         assertThat(world.diplomacy().hasEmbassy(0, 1)).isTrue();
         assertThat(world.diplomacy().hasEmbassy(1, 0)).isFalse();
         assertThat(DiplomacyRules.embassyBetween(world, 1, 0)).isTrue();

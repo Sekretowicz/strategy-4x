@@ -92,8 +92,8 @@ class SeaBarbariansTest {
     }
 
     private static void learn(World world, int tech) {
-        world.learn(0, tech);
-        world.learn(1, tech);
+        world.players().learn(0, tech);
+        world.players().learn(1, tech);
     }
 
     @Test
@@ -101,9 +101,9 @@ class SeaBarbariansTest {
         World world = world(GridTopology.NO_TILE);
 
         assertThat(BarbarianRules.shipType(world)).isEqualTo(World.NONE);
-        world.learn(0, SAILING);
+        world.players().learn(0, SAILING);
         assertThat(BarbarianRules.shipType(world)).as("half of the players is not enough").isEqualTo(World.NONE);
-        world.learn(1, SAILING);
+        world.players().learn(1, SAILING);
         assertThat(BarbarianRules.shipType(world)).as("the unique dromon is skipped").isEqualTo(GALLEY);
         learn(world, IRON);
         assertThat(BarbarianRules.shipType(world)).isEqualTo(FRIGATE);

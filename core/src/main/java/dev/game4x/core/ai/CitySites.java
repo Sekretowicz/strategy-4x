@@ -119,7 +119,7 @@ public final class CitySites {
         this.tooCloseVersion = world.cityVersion();
         this.canMine = world.rules().job(Job.MINE) != null;
         this.canIrrigate = world.rules().job(Job.IRRIGATION) != null;
-        CivDef civ = world.playerCiv(player);
+        CivDef civ = world.players().playerCiv(player);
         this.coastPercent = civ != null && civ.traits().contains(CivDef.SEAFARING)
                 ? weights.seafaringCoastPercent() : weights.coastPercent();
         this.resourceValue = resourceValues();
@@ -316,7 +316,7 @@ public final class CitySites {
         // для неё нет, и место она ищет дальше обычного — по всему, куда дойдёт. Иначе поселенец последней державы
         // стоял часовым сотни ходов в чужих границах (standard3: 23 державы без городов к концу партии). Первый
         // город партии по-прежнему ищет место не хуже нижней оценки и не дальше searchTurns.
-        boolean lost = homeless && world.playerCitiesFounded(player) > 0;
+        boolean lost = homeless && world.players().playerCitiesFounded(player) > 0;
         reach.flood(world, unit, lost ? Integer.MAX_VALUE / 2 : weights.searchTurns() * full);
         int turnCost = homeless ? weights.firstCityTurn() : weights.turn();
         int minScore = minScore();
@@ -425,7 +425,7 @@ public final class CitySites {
      * одного, — любое место, где город основать можно.
      */
     private int minScore() {
-        return world.cityCountOf(player) == 0 && world.playerCitiesFounded(player) > 0 ? NO_SITE + 1
+        return world.cityCountOf(player) == 0 && world.players().playerCitiesFounded(player) > 0 ? NO_SITE + 1
                 : weights.minScore();
     }
 

@@ -207,7 +207,7 @@ public final class DealRules {
             case CITY -> canOfferCity(world, giver, arg, war);
             case CONTACT -> canOfferContact(world, giver, taker, arg);
             case GOLD, GOLD_PER_TURN -> amount(item) <= 0 ? Offer.BAD_ITEM
-                    : world.playerGold(giver) < amount(item) ? Offer.NO_GOLD : Offer.OK;
+                    : world.players().playerGold(giver) < amount(item) ? Offer.NO_GOLD : Offer.OK;
             case TECH -> canOfferTech(world, giver, taker, arg);
             case WORKER -> canOfferWorker(world, giver, taker, arg);
         };
@@ -373,10 +373,10 @@ public final class DealRules {
         if (tech < 0 || tech >= world.techs().size()) {
             return Offer.BAD_ITEM;
         }
-        if (!world.knows(giver, tech)) {
+        if (!world.players().knows(giver, tech)) {
             return Offer.NOT_OWNED;
         }
-        if (world.knows(taker, tech)) {
+        if (world.players().knows(taker, tech)) {
             return Offer.ALREADY;
         }
         return ResearchRules.canResearch(world, taker, tech) ? Offer.OK : Offer.CANNOT_LEARN;
@@ -425,8 +425,8 @@ public final class DealRules {
                 default -> 1;
             };
             int amount = switch (kind) {
-                case GOLD -> world.playerGold(giver);
-                case GOLD_PER_TURN -> Math.min(world.playerGold(giver), ResearchRules.income(world, giver));
+                case GOLD -> world.players().playerGold(giver);
+                case GOLD_PER_TURN -> Math.min(world.players().playerGold(giver), ResearchRules.income(world, giver));
                 default -> 0;
             };
             boolean single = args == 1 && kind != Kind.RESOURCE && kind != Kind.TECH && kind != Kind.WORKER
@@ -479,7 +479,7 @@ public final class DealRules {
                 }
             }
         }
-        if (firstGold > world.playerGold(first) || secondGold > world.playerGold(second)) {
+        if (firstGold > world.players().playerGold(first) || secondGold > world.players().playerGold(second)) {
             return Offer.NO_GOLD;
         }
         return world.diplomacy().atWar(first, second) && !peace ? Offer.AT_WAR : Offer.OK;
@@ -511,8 +511,8 @@ public final class DealRules {
             switch (kind(item)) {
                 case GOLD -> pay(world, giver, taker, amount(item));
                 case TECH -> {
-                    world.learn(taker, arg(item));
-                    if (world.playerResearch(taker) == arg(item)) {
+                    world.players().learn(taker, arg(item));
+                    if (world.players().playerResearch(taker) == arg(item)) {
                         ResearchRules.researchNext(world, taker);
                     }
                 }
@@ -643,8 +643,8 @@ public final class DealRules {
     }
 
     private static void pay(World world, int giver, int taker, int gold) {
-        world.setPlayerGold(giver, world.playerGold(giver) - gold);
-        world.setPlayerGold(taker, world.playerGold(taker) + gold);
+        world.players().setPlayerGold(giver, world.players().playerGold(giver) - gold);
+        world.players().setPlayerGold(taker, world.players().playerGold(taker) + gold);
     }
 
     /** Юнит переходит к новому хозяину и оказывается в его столице, без очков движения и без приказа. */
@@ -827,7 +827,7 @@ public final class DealRules {
                 }
             }
         }
-        if (firstPays > world.playerGold(first) || secondPays > world.playerGold(second)) {
+        if (firstPays > world.players().playerGold(first) || secondPays > world.players().playerGold(second)) {
             return false;
         }
         boolean resources = false;

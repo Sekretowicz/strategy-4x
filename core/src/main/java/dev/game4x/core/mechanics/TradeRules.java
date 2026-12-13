@@ -115,7 +115,7 @@ public final class TradeRules {
     private static int waters(World world, int player) {
         int waters = COAST;
         for (int tech = 0; tech < world.techs().size(); tech++) {
-            if (world.knows(player, tech)) {
+            if (world.players().knows(player, tech)) {
                 TechDef def = world.techs().get(tech);
                 waters |= def.tags().contains(TechDef.TAG_SEA_TRADE) ? SEA : 0;
                 waters |= def.tags().contains(TechDef.TAG_OCEAN_TRADE) ? SEA | OCEAN : 0;

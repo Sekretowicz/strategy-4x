@@ -32,8 +32,8 @@ class DealRulesTest {
     @Test
     void goldAndTechChangeHandsAtSigning() {
         World world = fixture.acquainted();
-        world.learn(0, DiplomacyFixture.BRONZE);
-        world.setPlayerResearch(1, DiplomacyFixture.BRONZE);
+        world.players().learn(0, DiplomacyFixture.BRONZE);
+        world.players().setPlayerResearch(1, DiplomacyFixture.BRONZE);
         long[] deal = {DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0),
                 DealRules.item(Kind.GOLD, 1, DealRules.NO_ARG, 300)};
 
@@ -49,10 +49,10 @@ class DealRulesTest {
 
         // Подписанную сделку слышит слушатель мира (запись партии).
         assertThat(heard[0]).containsExactly(deal);
-        assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isTrue();
-        assertThat(world.playerResearch(1)).isEqualTo(World.NONE);
-        assertThat(world.playerGold(0)).isEqualTo(1300);
-        assertThat(world.playerGold(1)).isEqualTo(700);
+        assertThat(world.players().knows(1, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.players().playerResearch(1)).isEqualTo(World.NONE);
+        assertThat(world.players().playerGold(0)).isEqualTo(1300);
+        assertThat(world.players().playerGold(1)).isEqualTo(700);
         // Разовые пункты не хранятся.
         assertThat(world.diplomacy().dealSlots()).isZero();
     }
@@ -73,7 +73,7 @@ class DealRulesTest {
     @Test
     void offersAreRefusedWithReason() {
         World world = fixture.acquainted();
-        world.learn(0, DiplomacyFixture.IRON_WORKING);
+        world.players().learn(0, DiplomacyFixture.IRON_WORKING);
 
         assertThat(DealRules.canOffer(world, 0, 0, DealRules.item(Kind.GOLD, 0, DealRules.NO_ARG, 1)))
                 .isEqualTo(Offer.SELF);
@@ -107,7 +107,7 @@ class DealRulesTest {
         World strangers = fixture.world();
         CityRules.place(strangers, 0, fixture.at(8, 8), 1, "A", true);
         CityRules.place(strangers, 1, fixture.at(30, 30), 1, "B", true);
-        strangers.setPlayerGold(0, 10);
+        strangers.players().setPlayerGold(0, 10);
         assertThat(DealRules.canOffer(strangers, 0, 1, DealRules.item(Kind.GOLD, 0, DealRules.NO_ARG, 1)))
                 .isEqualTo(Offer.NO_CONTACT);
     }
@@ -115,7 +115,7 @@ class DealRulesTest {
     @Test
     void atWarOnlyPeaceWithOneTimeItemsCanBeSigned() {
         World world = fixture.acquainted();
-        world.learn(0, DiplomacyFixture.BRONZE);
+        world.players().learn(0, DiplomacyFixture.BRONZE);
         DiplomacyRules.declareWar(world, 0, 1);
         long tech = DealRules.item(Kind.TECH, 0, DiplomacyFixture.BRONZE, 0);
 
@@ -129,7 +129,7 @@ class DealRulesTest {
                 .isEqualTo(Offer.OK);
 
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
-        assertThat(world.knows(1, DiplomacyFixture.BRONZE)).isTrue();
+        assertThat(world.players().knows(1, DiplomacyFixture.BRONZE)).isTrue();
         int deal = DealRules.find(world, 0, 1, Kind.PEACE, DealRules.NO_ARG);
         assertThat(deal).isNotEqualTo(World.NONE);
         assertThat(DealRules.turnsLeft(world, deal)).isEqualTo(20);
@@ -148,14 +148,14 @@ class DealRulesTest {
         assertThat(DealRules.canSign(world, 0, 1, new long[] {DealRules.item(Kind.GOLD, 2, DealRules.NO_ARG, 1)}))
                 .isEqualTo(Offer.BAD_ITEM);
         assertThat(DealRules.sign(world, 0, 1, new long[] {gold, gold})).isEqualTo(Offer.DUPLICATE);
-        assertThat(world.playerGold(0)).isEqualTo(1000);
+        assertThat(world.players().playerGold(0)).isEqualTo(1000);
     }
 
     @Test
     void goldPerTurnIsPaidUntilThePayerRunsOut() {
         World world = fixture.acquainted();
-        world.setPlayerGold(0, 25);
-        world.setPlayerGold(1, 0);
+        world.players().setPlayerGold(0, 25);
+        world.players().setPlayerGold(1, 0);
 
         assertThat(DealRules.sign(world, 0, 1,
                 new long[] {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 10)})).isEqualTo(Offer.OK);
@@ -163,14 +163,14 @@ class DealRulesTest {
 
         DealRules.endTurn(world);
         DealRules.endTurn(world);
-        assertThat(world.playerGold(0)).isEqualTo(5);
-        assertThat(world.playerGold(1)).isEqualTo(20);
+        assertThat(world.players().playerGold(0)).isEqualTo(5);
+        assertThat(world.players().playerGold(1)).isEqualTo(20);
         assertThat(world.diplomacy().dealExists(deal)).isTrue();
 
         DealRules.endTurn(world);
 
         assertThat(world.diplomacy().dealExists(deal)).isFalse();
-        assertThat(world.playerGold(0)).isEqualTo(5);
+        assertThat(world.players().playerGold(0)).isEqualTo(5);
         assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 
@@ -232,16 +232,16 @@ class DealRulesTest {
     @Test
     void aDealGivenEachTurnByOneSideEndsAfterItsTerm() {
         World world = fixture.acquainted();
-        world.learn(1, DiplomacyFixture.BRONZE);
+        world.players().learn(1, DiplomacyFixture.BRONZE);
         long[] items = {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 5),
                 DealRules.item(Kind.TECH, 1, DiplomacyFixture.BRONZE, 0)};
         assertThat(DealRules.sign(world, 0, 1, items)).isEqualTo(Offer.OK);
-        int gold = world.playerGold(1);
+        int gold = world.players().playerGold(1);
 
         turns(world, 21);
 
         // Ровно 20 выплат, и сделки нет; никто её не срывал.
-        assertThat(world.playerGold(1)).isEqualTo(gold + 100);
+        assertThat(world.players().playerGold(1)).isEqualTo(gold + 100);
         assertThat(DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isEqualTo(World.NONE);
         assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
@@ -311,8 +311,8 @@ class DealRulesTest {
 
         assertThat(DealRules.canOffer(world, 0, 1, contact)).isEqualTo(Offer.ALREADY);
         assertThat(DealRules.canOffer(partial, 0, 1, contact)).isEqualTo(Offer.NO_TECH);
-        partial.learn(0, DiplomacyFixture.PRINTING);
-        partial.learn(1, DiplomacyFixture.PRINTING);
+        partial.players().learn(0, DiplomacyFixture.PRINTING);
+        partial.players().learn(1, DiplomacyFixture.PRINTING);
         assertThat(DealRules.canOffer(partial, 0, 1, contact)).isEqualTo(Offer.NO_EMBASSY);
         partial.diplomacy().setEmbassy(1, 0);
         assertThat(DealRules.canOffer(partial, 0, 1, DealRules.item(Kind.CONTACT, 0, 1, 0)))
@@ -355,8 +355,8 @@ class DealRulesTest {
     @Test
     void offerableListsWhatCanBeGiven() {
         World world = fixture.acquainted();
-        world.learn(0, DiplomacyFixture.BRONZE);
-        world.learn(0, DiplomacyFixture.IRON_WORKING);
+        world.players().learn(0, DiplomacyFixture.BRONZE);
+        world.players().learn(0, DiplomacyFixture.IRON_WORKING);
         int worker = world.addUnit(DiplomacyFixture.WORKER, 0, fixture.at(8, 8));
 
         long[] items = DealRules.offerable(world, 0, 1);
@@ -375,11 +375,11 @@ class DealRulesTest {
     @Test
     void endOfTurnPaysDealsAndMeetsPlayers() {
         World world = fixture.acquainted();
-        world.setPlayerGold(1, 0);
+        world.players().setPlayerGold(1, 0);
         DealRules.sign(world, 0, 1, new long[] {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 7)});
 
         UnitRules.endTurn(world);
 
-        assertThat(world.playerGold(1)).isGreaterThanOrEqualTo(7);
+        assertThat(world.players().playerGold(1)).isGreaterThanOrEqualTo(7);
     }
 }

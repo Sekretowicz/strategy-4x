@@ -364,10 +364,10 @@ class PlaytestRunTest {
         world.setEvents(human.events());
         world.diplomacy().setContact(0, 1);
         int tech = 0;
-        while (!ResearchRules.canResearch(world, 1, tech) || world.knows(0, tech)) {
+        while (!ResearchRules.canResearch(world, 1, tech) || world.players().knows(0, tech)) {
             tech++;
         }
-        world.learn(0, tech);
+        world.players().learn(0, tech);
         String id = world.techs().get(tech).id();
         long[] deal = {DealRules.item(DealRules.Kind.TECH, 0, tech, 0)};
 

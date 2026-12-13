@@ -114,7 +114,7 @@ class DiseaseRulesTest {
         cover[at(32, 20)] = JUNGLE;
         ground[at(22, 30)] = FLOOD_PLAIN;
         World world = world(SURE);
-        world.learn(0, 0);
+        world.players().learn(0, 0);
         int river = CityRules.place(world, 0, at(20, 20), 4, "Ur", true);
         int jungle = CityRules.place(world, 0, at(30, 20), 4, "Uruk", false);
         // У второго игрока технологии нет: его пойма болеет.

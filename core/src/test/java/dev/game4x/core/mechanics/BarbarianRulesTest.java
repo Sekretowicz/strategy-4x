@@ -142,8 +142,8 @@ class BarbarianRulesTest {
         assertThat(world.barbarians().campAt(at(20, 20))).isEqualTo(World.NONE);
         // Оставшийся лагерь занял освободившийся номер.
         assertThat(world.barbarians().campAt(at(30, 30))).isZero();
-        assertThat(world.playerGold(1)).isEqualTo(25);
-        assertThat(world.playerGold(0)).isZero();
+        assertThat(world.players().playerGold(1)).isEqualTo(25);
+        assertThat(world.players().playerGold(0)).isZero();
     }
 
     @Test
@@ -171,15 +171,15 @@ class BarbarianRulesTest {
         assertThat(BarbarianRules.unitType(world, WARRIOR)).isEqualTo(WARRIOR);
 
         // Один из трёх — мало, двое — больше половины.
-        world.learn(0, IRON);
+        world.players().learn(0, IRON);
         assertThat(BarbarianRules.widelyKnown(world, IRON)).isFalse();
         assertThat(BarbarianRules.unitType(world, WARRIOR)).isEqualTo(WARRIOR);
-        world.learn(1, IRON);
+        world.players().learn(1, IRON);
         assertThat(BarbarianRules.unitType(world, WARRIOR)).isEqualTo(SWORDSMAN);
 
         // Уникальный юнит той же технологии варварам не достаётся, а следующий общий — достаётся.
-        world.learn(0, FEUDALISM);
-        world.learn(1, FEUDALISM);
+        world.players().learn(0, FEUDALISM);
+        world.players().learn(1, FEUDALISM);
         assertThat(BarbarianRules.unitType(world, WARRIOR)).isEqualTo(INFANTRY);
         assertThat(BarbarianRules.unitType(world, LEGIONARY)).isEqualTo(INFANTRY);
 
@@ -193,7 +193,7 @@ class BarbarianRulesTest {
         world.addUnit(SETTLER, 0, at(4, 4));
         int last = world.addUnit(SETTLER, 1, at(8, 4));
         // Третьего игрока в мире нет вовсе: живых двое, технологию знает один — не большинство.
-        world.learn(0, IRON);
+        world.players().learn(0, IRON);
         assertThat(world.playerAlive(2)).isFalse();
         assertThat(BarbarianRules.widelyKnown(world, IRON)).isFalse();
 

@@ -318,11 +318,11 @@ public final class BarbarianRules {
         }
         int city = world.cityAt(tile);
         int owner = world.cityOwner(city);
-        int gold = world.playerGold(owner);
+        int gold = world.players().playerGold(owner);
         int percent = world.rules().barbarians().sackGoldPercent();
         Loot loot = Loot.NOTHING;
         if (gold > 0 && percent > 0) {
-            world.setPlayerGold(owner, gold - Math.max(1, gold * percent / 100));
+            world.players().setPlayerGold(owner, gold - Math.max(1, gold * percent / 100));
             loot = Loot.GOLD;
         } else if (world.cityShieldStock(city) > 0) {
             world.setCityShieldStock(city, 0);
@@ -429,7 +429,7 @@ public final class BarbarianRules {
         for (int player = 0; player < world.playerCount(); player++) {
             if (world.playerAlive(player)) {
                 alive++;
-                know += world.knows(player, tech) ? 1 : 0;
+                know += world.players().knows(player, tech) ? 1 : 0;
             }
         }
         return know * 2 > alive;
@@ -449,7 +449,7 @@ public final class BarbarianRules {
             return false;
         }
         world.barbarians().removeCamp(camp);
-        world.setPlayerGold(owner, world.playerGold(owner) + world.rules().barbarians().campGold());
+        world.players().setPlayerGold(owner, world.players().playerGold(owner) + world.rules().barbarians().campGold());
         return true;
     }
 }

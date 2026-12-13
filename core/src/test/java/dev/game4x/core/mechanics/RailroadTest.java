@@ -40,14 +40,14 @@ class RailroadTest {
         int worker = world.addUnit(WORKER, 0, at(22, 20));
         assertThat(WorkRules.canWork(world, worker, Job.RAILROAD)).isEqualTo(Work.NO_TECH);
 
-        world.learn(0, STEAM);
+        world.players().learn(0, STEAM);
         assertThat(WorkRules.canWork(world, worker, Job.RAILROAD)).isEqualTo(Work.NO_ROAD);
         improve(world, at(22, 20), Job.ROAD);
         assertThat(WorkRules.canWork(world, worker, Job.RAILROAD)).isEqualTo(Work.OK);
 
         // Игроку без железа и угля железную дорогу не положить.
         int stranger = world.addUnit(WORKER, 1, at(30, 30));
-        world.learn(1, STEAM);
+        world.players().learn(1, STEAM);
         improve(world, at(30, 30), Job.ROAD);
         assertThat(WorkRules.canWork(world, stranger, Job.RAILROAD)).isEqualTo(Work.NO_RESOURCE);
     }
@@ -55,7 +55,7 @@ class RailroadTest {
     @Test
     void railroadTakesSixTurnsAndKeepsTheRoad() {
         World world = supplied();
-        world.learn(0, STEAM);
+        world.players().learn(0, STEAM);
         int tile = at(22, 20);
         improve(world, tile, Job.ROAD);
         int worker = world.addUnit(WORKER, 0, tile);
@@ -131,7 +131,7 @@ class RailroadTest {
         UnitRules.endTurn(world);
         assertThat(WorkRules.has(world, at(20, 20), Job.RAILROAD)).isFalse();
 
-        world.learn(0, STEAM);
+        world.players().learn(0, STEAM);
         UnitRules.endTurn(world);
         assertThat(WorkRules.has(world, at(20, 20), Job.RAILROAD)).isTrue();
     }
@@ -139,7 +139,7 @@ class RailroadTest {
     @Test
     void railroadToLaysTheRoadFirst() {
         World world = supplied();
-        world.learn(0, STEAM);
+        world.players().learn(0, STEAM);
         int tile = at(22, 20);
         int worker = world.addUnit(WORKER, 0, tile);
         Pathfinder pathfinder = new Pathfinder(fixture.grid);

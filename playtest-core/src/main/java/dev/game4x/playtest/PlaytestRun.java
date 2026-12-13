@@ -630,7 +630,7 @@ public final class PlaytestRun {
             }
             CivDef civ = biq.civ(name);
             for (int player = 0; player < world.playerCount(); player++) {
-                if (world.playerCiv(player) == civ) {
+                if (world.players().playerCiv(player) == civ) {
                     labels.add(recorder.label(player));
                 }
             }
@@ -1092,7 +1092,7 @@ public final class PlaytestRun {
                     values.put(recorder.label(player), value);
                     sum += value;
                     ok += within(criterion, value) ? 1 : 0;
-                    if (recorder.world.playerCiv(player) == namedCiv) {
+                    if (recorder.world.players().playerCiv(player) == namedCiv) {
                         named = value;
                         found = true;
                     }

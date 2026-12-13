@@ -70,9 +70,9 @@ class ResearchRulesTest {
     void civilizationStartsWithItsTechsAndNamesItsCities() {
         World world = world();
 
-        assertThat(world.knows(0, BRONZE)).isTrue();
-        assertThat(world.knows(0, POTTERY)).isFalse();
-        assertThat(world.knows(1, POTTERY)).isTrue();
+        assertThat(world.players().knows(0, BRONZE)).isTrue();
+        assertThat(world.players().knows(0, POTTERY)).isFalse();
+        assertThat(world.players().knows(1, POTTERY)).isTrue();
 
         int rome = CityRules.found(world, 0, at(10, 10), null);
         int veii = CityRules.found(world, 0, at(16, 10), null);
@@ -95,8 +95,8 @@ class ResearchRulesTest {
         assertThat(ResearchRules.canResearch(world, 0, FEUDALISM)).isFalse();
 
         // Новая эпоха открывается, когда изучено всё обязательное в прежней; литература не обязательна.
-        world.learn(0, POTTERY);
-        world.learn(0, IRON);
+        world.players().learn(0, POTTERY);
+        world.players().learn(0, IRON);
         assertThat(ResearchRules.canResearch(world, 0, FEUDALISM)).isTrue();
         assertThat(ResearchRules.defaultResearch(world, 0)).isEqualTo(3);
     }
@@ -115,19 +115,19 @@ class ResearchRulesTest {
         for (int turn = 0; turn < 3; turn++) {
             UnitRules.endTurn(world);
         }
-        assertThat(world.knows(0, IRON)).isFalse();
-        assertThat(world.playerBeakers(0)).isEqualTo(9);
-        assertThat(world.playerGold(0)).isEqualTo(9);
+        assertThat(world.players().knows(0, IRON)).isFalse();
+        assertThat(world.players().playerBeakers(0)).isEqualTo(9);
+        assertThat(world.players().playerGold(0)).isEqualTo(9);
         assertThat(ResearchRules.turnsLeft(world, 0, IRON)).isEqualTo(1);
 
         UnitRules.endTurn(world);
-        assertThat(world.knows(0, IRON)).isTrue();
-        assertThat(world.playerResearch(0)).isEqualTo(World.NONE);
-        assertThat(world.playerBeakers(0)).isZero();
+        assertThat(world.players().knows(0, IRON)).isTrue();
+        assertThat(world.players().playerResearch(0)).isEqualTo(World.NONE);
+        assertThat(world.players().playerBeakers(0)).isZero();
 
         // Никто ничего не выбрал — со следующего хода изучается самое дешёвое из открытого.
         UnitRules.endTurn(world);
-        assertThat(world.playerResearch(0)).isEqualTo(POTTERY);
+        assertThat(world.players().playerResearch(0)).isEqualTo(POTTERY);
     }
 
     @Test
@@ -137,15 +137,15 @@ class ResearchRulesTest {
 
         // Доли идут шагами по пять процентов и вместе не больше ста: лишнее уступает другая доля.
         ResearchRules.setLuxuryRate(world, 0, 33);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(35);
+        assertThat(world.players().playerLuxuryRate(0)).isEqualTo(35);
         ResearchRules.setScienceRate(world, 0, 90);
-        assertThat(world.playerScienceRate(0)).isEqualTo(90);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(10);
+        assertThat(world.players().playerScienceRate(0)).isEqualTo(90);
+        assertThat(world.players().playerLuxuryRate(0)).isEqualTo(10);
         ResearchRules.setLuxuryRate(world, 0, 100);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(100);
-        assertThat(world.playerScienceRate(0)).isEqualTo(0);
+        assertThat(world.players().playerLuxuryRate(0)).isEqualTo(100);
+        assertThat(world.players().playerScienceRate(0)).isEqualTo(0);
         ResearchRules.setScienceRate(world, 0, 70);
-        assertThat(world.playerLuxuryRate(0)).isEqualTo(30);
+        assertThat(world.players().playerLuxuryRate(0)).isEqualTo(30);
 
         // Торговля 6: наука 4, развлечения 1, казне остаток.
         assertThat(CityRules.cityScience(world, city)).isEqualTo(4);
@@ -163,29 +163,29 @@ class ResearchRulesTest {
         CityRules.found(world, 0, at(10, 10), null);
 
         // Гончарное дело стоит 4 колбы, при 3 за ход хватило бы на втором ходу — так и есть: минимум два.
-        world.setPlayerScienceRate(0, 100);
+        world.players().setPlayerScienceRate(0, 100);
         ResearchRules.setResearch(world, 0, POTTERY);
         assertThat(ResearchRules.turnsLeft(world, 0, POTTERY)).isEqualTo(2);
         UnitRules.endTurn(world);
-        assertThat(world.knows(0, POTTERY)).isFalse();
+        assertThat(world.players().knows(0, POTTERY)).isFalse();
         UnitRules.endTurn(world);
-        assertThat(world.knows(0, POTTERY)).isTrue();
+        assertThat(world.players().knows(0, POTTERY)).isTrue();
 
         // Без науки технология всё равно придёт за шесть ходов.
-        world.setPlayerScienceRate(0, 0);
+        world.players().setPlayerScienceRate(0, 0);
         ResearchRules.setResearch(world, 0, IRON);
         assertThat(ResearchRules.turnsLeft(world, 0, IRON)).isEqualTo(6);
         for (int turn = 0; turn < 6; turn++) {
-            assertThat(world.knows(0, IRON)).isFalse();
+            assertThat(world.players().knows(0, IRON)).isFalse();
             UnitRules.endTurn(world);
         }
-        assertThat(world.knows(0, IRON)).isTrue();
+        assertThat(world.players().knows(0, IRON)).isTrue();
     }
 
     @Test
     void theDefeatedLearnNothing() {
         World world = world();
-        world.setPlayerScienceRate(0, 0);
+        world.players().setPlayerScienceRate(0, 0);
         ResearchRules.setResearch(world, 0, IRON);
         world.victory().setPlayerDefeated(0);
 
@@ -193,7 +193,7 @@ class ResearchRulesTest {
         for (int turn = 0; turn < 12; turn++) {
             UnitRules.endTurn(world);
         }
-        assertThat(world.knows(0, IRON)).isFalse();
+        assertThat(world.players().knows(0, IRON)).isFalse();
     }
 
     @Test
@@ -202,13 +202,13 @@ class ResearchRulesTest {
         CityRules.found(world, 0, at(10, 10), null);
         ResearchRules.setResearch(world, 0, IRON);
         UnitRules.endTurn(world);
-        assertThat(world.playerBeakers(0)).isEqualTo(3);
+        assertThat(world.players().playerBeakers(0)).isEqualTo(3);
 
         assertThat(ResearchRules.setResearch(world, 0, IRON)).isTrue();
-        assertThat(world.playerBeakers(0)).isEqualTo(3);
+        assertThat(world.players().playerBeakers(0)).isEqualTo(3);
         assertThat(ResearchRules.setResearch(world, 0, BRONZE)).isFalse();
         assertThat(ResearchRules.setResearch(world, 0, POTTERY)).isTrue();
-        assertThat(world.playerBeakers(0)).isZero();
+        assertThat(world.players().playerBeakers(0)).isZero();
     }
 
     @Test
@@ -227,7 +227,7 @@ class ResearchRulesTest {
         assertThat(MapSnapshot.of(world).playerUnitAvailable(0, LEGIONARY)).isTrue();
         assertThat(MapSnapshot.of(world).playerUnitAvailable(1, LEGIONARY)).isFalse();
 
-        world.learn(0, IRON);
+        world.players().learn(0, IRON);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
         // Новый город Рима сразу берётся за лучшего защитника из доступных — копейщика.
         assertThat(world.cityBuild(rome)).isEqualTo(SPEARMAN);
@@ -238,11 +238,11 @@ class ResearchRulesTest {
         World world = world();
         assertThat(ResearchRules.era(world, 0)).isZero();
 
-        world.learn(0, POTTERY);
-        world.learn(0, IRON);
+        world.players().learn(0, POTTERY);
+        world.players().learn(0, IRON);
         // Литература необязательна: первая эпоха пройдена и без неё.
         assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
-        world.learn(0, FEUDALISM);
+        world.players().learn(0, FEUDALISM);
         assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
         assertThat(MapSnapshot.of(world).playerEra(0)).isEqualTo(1);
         assertThat(MapSnapshot.of(world).playerEra(1)).isZero();
@@ -259,8 +259,8 @@ class ResearchRulesTest {
         assertThat(ResearchRules.path(world, egypt, POTTERY)).isEmpty();
 
         assertThat(ResearchRules.setGoal(world, egypt, FEUDALISM)).isTrue();
-        assertThat(world.playerResearch(egypt)).isEqualTo(BRONZE);
-        assertThat(world.researchQueueLength(egypt)).isEqualTo(2);
+        assertThat(world.players().playerResearch(egypt)).isEqualTo(BRONZE);
+        assertThat(world.players().researchQueueLength(egypt)).isEqualTo(2);
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.techQueuePlace(egypt, IRON)).isEqualTo(1);
         assertThat(snapshot.techQueuePlace(egypt, FEUDALISM)).isEqualTo(2);
@@ -270,9 +270,9 @@ class ResearchRulesTest {
         for (int turn = 0; turn < 6; turn++) {
             UnitRules.endTurn(world);
         }
-        assertThat(world.knows(egypt, BRONZE)).isTrue();
-        assertThat(world.playerResearch(egypt)).isEqualTo(IRON);
-        assertThat(world.researchQueueLength(egypt)).isEqualTo(1);
+        assertThat(world.players().knows(egypt, BRONZE)).isTrue();
+        assertThat(world.players().playerResearch(egypt)).isEqualTo(IRON);
+        assertThat(world.players().researchQueueLength(egypt)).isEqualTo(1);
     }
 
     @Test
@@ -281,29 +281,29 @@ class ResearchRulesTest {
         int egypt = 1;
         ResearchRules.setResearch(world, egypt, BRONZE);
         UnitRules.endTurn(world);
-        int turns = world.playerResearchTurns(egypt);
+        int turns = world.players().playerResearchTurns(egypt);
 
         // Начатое не бросается: цель лишь ставит остальное в очередь.
         ResearchRules.setGoal(world, egypt, FEUDALISM);
-        assertThat(world.playerResearch(egypt)).isEqualTo(BRONZE);
-        assertThat(world.playerResearchTurns(egypt)).isEqualTo(turns);
-        assertThat(world.researchQueueLength(egypt)).isEqualTo(2);
+        assertThat(world.players().playerResearch(egypt)).isEqualTo(BRONZE);
+        assertThat(world.players().playerResearchTurns(egypt)).isEqualTo(turns);
+        assertThat(world.players().researchQueueLength(egypt)).isEqualTo(2);
 
         // Железо получено со стороны — после бронзы очередь его пропускает.
-        world.learn(egypt, IRON);
+        world.players().learn(egypt, IRON);
         for (int turn = 0; turn < 5; turn++) {
             UnitRules.endTurn(world);
         }
-        assertThat(world.knows(egypt, BRONZE)).isTrue();
-        assertThat(world.playerResearch(egypt)).isEqualTo(FEUDALISM);
-        assertThat(world.researchQueueLength(egypt)).isZero();
+        assertThat(world.players().knows(egypt, BRONZE)).isTrue();
+        assertThat(world.players().playerResearch(egypt)).isEqualTo(FEUDALISM);
+        assertThat(world.players().researchQueueLength(egypt)).isZero();
 
         // Выбор технологии вручную очищает очередь.
         World fresh = world();
         ResearchRules.setGoal(fresh, 0, FEUDALISM);
-        assertThat(fresh.researchQueueLength(0)).isPositive();
+        assertThat(fresh.players().researchQueueLength(0)).isPositive();
         assertThat(ResearchRules.setResearch(fresh, 0, IRON)).isTrue();
-        assertThat(fresh.researchQueueLength(0)).isZero();
+        assertThat(fresh.players().researchQueueLength(0)).isZero();
     }
 
     @Test

@@ -88,8 +88,8 @@ class UnitUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        world.learn(0, BRONZE);
-        world.setPlayerGold(0, 100);
+        world.players().learn(0, BRONZE);
+        world.players().setPlayerGold(0, 100);
         UnitRules.fortify(world, unit);
 
         assertThat(UnitRules.canUpgrade(world, unit)).isEqualTo(Upgrade.NO_FACILITY);
@@ -101,7 +101,7 @@ class UnitUpgradeTest {
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.OK);
 
         assertThat(world.unitTypeIndex(unit)).isEqualTo(SPEARMAN);
-        assertThat(world.playerGold(0)).isEqualTo(70);
+        assertThat(world.players().playerGold(0)).isEqualTo(70);
         assertThat(world.unitMoves(unit)).isZero();
         assertThat(world.unitHitPoints(unit)).isEqualTo(4);
         assertThat(world.unitOrder(unit)).isEqualTo(UnitOrder.FORTIFY.ordinal());
@@ -115,15 +115,15 @@ class UnitUpgradeTest {
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        world.learn(0, BRONZE);
-        world.learn(0, FEUDALISM);
-        world.setPlayerGold(0, 100);
+        world.players().learn(0, BRONZE);
+        world.players().learn(0, FEUDALISM);
+        world.players().setPlayerGold(0, 100);
 
         assertThat(UnitRules.upgradeTarget(world, unit)).isEqualTo(PIKEMAN);
         assertThat(UnitRules.upgradeCost(world, unit, PIKEMAN)).isEqualTo(60);
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.OK);
         assertThat(world.unitTypeIndex(unit)).isEqualTo(PIKEMAN);
-        assertThat(world.playerGold(0)).isEqualTo(40);
+        assertThat(world.players().playerGold(0)).isEqualTo(40);
     }
 
     @Test
@@ -133,18 +133,18 @@ class UnitUpgradeTest {
         world.addBuilding(city, BARRACKS);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         int settler = world.addUnit(SETTLER, 0, at(10, 10));
-        world.setPlayerGold(0, 29);
+        world.players().setPlayerGold(0, 29);
 
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.NOT_OBSOLETE);
-        world.learn(0, BRONZE);
+        world.players().learn(0, BRONZE);
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.NO_GOLD);
         assertThat(UnitRules.canUpgrade(world, settler)).isEqualTo(Upgrade.CANNOT);
-        world.setPlayerGold(0, 30);
+        world.players().setPlayerGold(0, 30);
         world.setUnitMoves(unit, 0);
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.NO_MOVES);
 
         assertThat(world.unitTypeIndex(unit)).isEqualTo(WARRIOR);
-        assertThat(world.playerGold(0)).isEqualTo(30);
+        assertThat(world.players().playerGold(0)).isEqualTo(30);
     }
 
     @Test
@@ -152,8 +152,8 @@ class UnitUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 1, at(10, 10), "Foreign");
         world.addBuilding(city, BARRACKS);
-        world.learn(0, BRONZE);
-        world.setPlayerGold(0, 100);
+        world.players().learn(0, BRONZE);
+        world.players().setPlayerGold(0, 100);
         int field = world.addUnit(WARRIOR, 0, at(6, 10));
 
         assertThat(UnitRules.canUpgrade(world, field)).isEqualTo(Upgrade.NO_CITY);
@@ -165,8 +165,8 @@ class UnitUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
-        world.learn(0, BRONZE);
-        world.setPlayerGold(0, 100);
+        world.players().learn(0, BRONZE);
+        world.players().setPlayerGold(0, 100);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         world.setUnitHitPoints(unit, 1);
 
@@ -180,7 +180,7 @@ class UnitUpgradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
-        world.learn(0, BRONZE);
+        world.players().learn(0, BRONZE);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         int other = CityRules.found(world, 0, at(4, 10), "Other");
         world.addBuilding(other, LEONARDO);
@@ -193,14 +193,14 @@ class UnitUpgradeTest {
         World world = world();
         int port = CityRules.found(world, 0, at(17, 11), "Port");
         world.addBuilding(port, BARRACKS);
-        world.learn(0, OPTICS);
-        world.setPlayerGold(0, 100);
+        world.players().learn(0, OPTICS);
+        world.players().setPlayerGold(0, 100);
         int galley = world.addUnit(GALLEY, 0, at(17, 11));
 
         assertThat(UnitRules.canUpgrade(world, galley)).isEqualTo(Upgrade.NO_FACILITY);
         world.addBuilding(port, HARBOR);
         assertThat(UnitRules.upgrade(world, galley)).isEqualTo(Upgrade.OK);
         assertThat(world.unitTypeIndex(galley)).isEqualTo(CARAVEL);
-        assertThat(world.playerGold(0)).isEqualTo(70);
+        assertThat(world.players().playerGold(0)).isEqualTo(70);
     }
 }

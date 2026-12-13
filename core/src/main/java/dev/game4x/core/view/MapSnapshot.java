@@ -327,28 +327,28 @@ public final class MapSnapshot {
             techCosts[tech] = ResearchRules.cost(world, tech);
         }
         for (int player = 0; player < playerCount; player++) {
-            playerName[player] = world.playerCiv(player) == null ? "Player " + (player + 1)
-                    : world.playerCiv(player).name();
-            playerLeader[player] = world.playerCiv(player) == null ? "" : world.playerCiv(player).leader();
-            int research = world.playerResearch(player);
-            playerBeakers[player] = world.playerBeakers(player);
+            playerName[player] = world.players().playerCiv(player) == null ? "Player " + (player + 1)
+                    : world.players().playerCiv(player).name();
+            playerLeader[player] = world.players().playerCiv(player) == null ? "" : world.players().playerCiv(player).leader();
+            int research = world.players().playerResearch(player);
+            playerBeakers[player] = world.players().playerBeakers(player);
             playerEra[player] = (byte) ResearchRules.era(world, player);
-            playerLuxury[player * 2] = world.playerLuxuryRate(player);
-            playerState[player * 6] = world.playerGold(player);
+            playerLuxury[player * 2] = world.players().playerLuxuryRate(player);
+            playerState[player * 6] = world.players().playerGold(player);
             playerState[player * 6 + 1] = ResearchRules.income(world, player);
             playerState[player * 6 + 2] = ResearchRules.science(world, player);
-            playerState[player * 6 + 3] = world.playerScienceRate(player);
+            playerState[player * 6 + 3] = world.players().playerScienceRate(player);
             playerState[player * 6 + 4] = research;
             playerState[player * 6 + 5] = research == NONE ? 0 : ResearchRules.turnsLeft(world, player, research);
-            for (int i = 0, place = 0; i < world.researchQueueLength(player); i++) {
-                int tech = world.researchQueued(player, i);
-                if (!world.knows(player, tech)) {
+            for (int i = 0, place = 0; i < world.players().researchQueueLength(player); i++) {
+                int tech = world.players().researchQueued(player, i);
+                if (!world.players().knows(player, tech)) {
                     techQueue[player * techs.size() + tech] = (short) ++place;
                 }
             }
             for (int tech = 0; tech < techs.size(); tech++) {
                 int at = (player * techs.size() + tech) * 2;
-                if (world.knows(player, tech)) {
+                if (world.players().knows(player, tech)) {
                     Bits.set(playerTechs, at);
                 } else if (ResearchRules.canResearch(world, player, tech)) {
                     Bits.set(playerTechs, at + 1);

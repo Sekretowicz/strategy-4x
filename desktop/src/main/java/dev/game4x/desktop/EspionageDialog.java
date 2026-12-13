@@ -283,7 +283,7 @@ final class EspionageDialog {
             riskLabels.add(RISKS[level] + (price >= 0 ? " (" + price + " Gold)" : ""));
         }
         return new EspionageScreen.View(civs, selected, spy, typeOpen(false), typeOpen(true), shown,
-                map.playerName(me) + " - Assets", world.playerGold(me) + " Gold", assets, cityNames, selectedCity,
+                map.playerName(me) + " - Assets", world.players().playerGold(me) + " Gold", assets, cityNames, selectedCity,
                 "Operational Costs" + (single >= 0 ? ": " + single + " Gold" : ""), risky, risk, riskLabels, ready(),
                 mission >= 0, status);
     }

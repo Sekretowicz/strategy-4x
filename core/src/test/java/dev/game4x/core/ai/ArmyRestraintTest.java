@@ -39,7 +39,7 @@ class ArmyRestraintTest {
         for (int i = 0; i < 6; i++) {
             world.addUnit(AiFixture.SPEARMAN, 1, world.cityTile(far));
         }
-        world.setPlayerResearch(0, 0);
+        world.players().setPlayerResearch(0, 0);
         ResearchRules.setScienceRate(world, 0, 50);
         return world;
     }
@@ -74,7 +74,7 @@ class ArmyRestraintTest {
     void emptyCityOrResearchAtItsShortestTermLetsTheArmyCompete() {
         World world = world();
         // Наука за наименьший срок окупает технологию — поднимать её незачем.
-        world.setPlayerResearch(0, World.NONE);
+        world.players().setPlayerResearch(0, World.NONE);
         assertThat(ProductionPlanner.army(world, 0)).isEqualTo(ProductionPlanner.Army.FREE);
 
         World bare = world();

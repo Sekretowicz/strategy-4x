@@ -62,7 +62,7 @@ class WarRulesTest {
     @Test
     void alliesAreCountedOnEachSide() {
         World world = fixture.acquainted();
-        world.learn(2, DiplomacyFixture.WRITING);
+        world.players().learn(2, DiplomacyFixture.WRITING);
         world.diplomacy().setEmbassy(0, 2);
         DiplomacyRules.declareWar(world, 0, 1);
         assertThat(DealRules.sign(world, 0, 2, new long[] {DealRules.item(Kind.ALLIANCE, 0, 1, 0)}))

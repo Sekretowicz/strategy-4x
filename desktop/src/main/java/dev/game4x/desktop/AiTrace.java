@@ -36,7 +36,7 @@ public final class AiTrace {
 
     /** Имя цивилизации игрока; без правил Civ3 у игроков цивилизаций нет — тогда номер. */
     private static String civName(World world, int player) {
-        return world.playerCiv(player) == null ? "player " + player : world.playerCiv(player).id();
+        return world.players().playerCiv(player) == null ? "player " + player : world.players().playerCiv(player).id();
     }
 
     public static void main(String[] args) {
@@ -77,7 +77,7 @@ public final class AiTrace {
         for (int turn = 0; turn < turns; turn++) {
             long started = System.nanoTime();
             for (int player = 0; player < world.playerCount(); player++) {
-                boolean watched = world.playerCiv(player) != null && world.playerCiv(player).id().equals(watch);
+                boolean watched = world.players().playerCiv(player) != null && world.players().playerCiv(player).id().equals(watch);
                 for (int unit = 0; watched && unit < world.unitSlots(); unit++) {
                     if (world.unitExists(unit) && world.unitOwner(unit) == player
                             && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)

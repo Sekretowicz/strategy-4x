@@ -112,7 +112,7 @@ public final class EspionageRules {
         for (BuildingDef building : world.buildings()) {
             if (building.tags().contains(BuildingDef.TAG_SPY_MISSIONS)) {
                 int tech = building.requiresTech() == null ? World.NONE : world.techIndex(building.requiresTech());
-                if (tech == World.NONE || world.knows(player, tech)) {
+                if (tech == World.NONE || world.players().knows(player, tech)) {
                     return true;
                 }
             }
@@ -253,7 +253,7 @@ public final class EspionageRules {
         if (risky(def) && (risk < 0 || risk >= EspionageParams.RISKS)) {
             return Mission.NO_RISK;
         }
-        return world.playerGold(player) < cost(world, player, target, mission, city, risk) ? Mission.NO_GOLD
+        return world.players().playerGold(player) < cost(world, player, target, mission, city, risk) ? Mission.NO_GOLD
                 : Mission.OK;
     }
 
@@ -311,7 +311,7 @@ public final class EspionageRules {
     private static int techCount(World world, int player) {
         int count = 0;
         for (int tech = 0; tech < world.techs().size(); tech++) {
-            count += world.knows(player, tech) ? 1 : 0;
+            count += world.players().knows(player, tech) ? 1 : 0;
         }
         return count;
     }
@@ -338,7 +338,7 @@ public final class EspionageRules {
         }
         MissionDef def = world.rules().diplomacy().missions().get(mission);
         EspionageParams params = world.rules().diplomacy().espionage();
-        world.setPlayerGold(player, world.playerGold(player) - cost(world, player, target, mission, city, risk));
+        world.players().setPlayerGold(player, world.players().playerGold(player) - cost(world, player, target, mission, city, risk));
         switch (def.id()) {
             case MISSION_EMBASSY -> {
                 world.diplomacy().setEmbassy(player, target);
@@ -378,7 +378,7 @@ public final class EspionageRules {
         int tech = World.NONE;
         if (steal) {
             tech = stealable(world, player, target, random.nextInt(stealable));
-            world.learn(player, tech);
+            world.players().learn(player, tech);
         } else if (def.id().equals(MISSION_STEAL_MAP)) {
             VisionRules.giveMap(world, target, player, false);
         } else if (expose) {
@@ -395,7 +395,7 @@ public final class EspionageRules {
     private static int stealable(World world, int player, int target, int pick) {
         int count = 0;
         for (int tech = 0; tech < world.techs().size(); tech++) {
-            if (world.knows(target, tech) && !world.knows(player, tech)
+            if (world.players().knows(target, tech) && !world.players().knows(player, tech)
                     && ResearchRules.canResearch(world, player, tech)) {
                 if (count == pick) {
                     return tech;

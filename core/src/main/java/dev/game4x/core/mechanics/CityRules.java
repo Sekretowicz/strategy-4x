@@ -188,7 +188,7 @@ public final class CityRules {
             return World.NONE;
         }
         String given = name == null ? nextCityName(world, player) : name;
-        world.countCityFounded(player);
+        world.players().countCityFounded(player);
         return place(world, player, tile, 1, given, world.cityCountOf(player) == 0);
     }
 
@@ -202,8 +202,8 @@ public final class CityRules {
      * кельтов; одна цивилизация у двух игроков), получает впереди «New » — столько раз, сколько нужно.
      */
     public static String nextCityName(World world, int player) {
-        CivDef civ = world.playerCiv(player);
-        int founded = world.playerCitiesFounded(player);
+        CivDef civ = world.players().playerCiv(player);
+        int founded = world.players().playerCitiesFounded(player);
         String name;
         if (civ == null || civ.cityNames().isEmpty()) {
             name = "City " + (founded + 1);
@@ -668,8 +668,8 @@ public final class CityRules {
         int oldOwner = world.cityOwner(city);
         int population = world.cityPopulation(city);
         int gold = plunder(world, city);
-        world.setPlayerGold(oldOwner, world.playerGold(oldOwner) - gold);
-        world.setPlayerGold(newOwner, world.playerGold(newOwner) + gold);
+        world.players().setPlayerGold(oldOwner, world.players().playerGold(oldOwner) - gold);
+        world.players().setPlayerGold(newOwner, world.players().playerGold(newOwner) + gold);
         world.addRuin(world.cityTile(city), world.cityName(city), oldOwner, newOwner, gold, World.RUIN_DESTROYED);
         WarRules.cityRazed(world, newOwner, oldOwner);
         BuildingRules.cityLost(world, city, newOwner);
@@ -749,7 +749,7 @@ public final class CityRules {
         for (int other = 0; other < world.cityCount(); other++) {
             citizens += world.cityOwner(other) == owner ? world.cityPopulation(other) : 0;
         }
-        return (int) ((long) world.playerGold(owner) * world.cityPopulation(city) / (citizens + 1));
+        return (int) ((long) world.players().playerGold(owner) * world.cityPopulation(city) / (citizens + 1));
     }
 
     private static void transfer(World world, int city, int newOwner, boolean conquest) {
@@ -757,8 +757,8 @@ public final class CityRules {
         world.setCityLoot(city, World.NONE, World.NONE);
         if (conquest) {
             int gold = plunder(world, city);
-            world.setPlayerGold(oldOwner, world.playerGold(oldOwner) - gold);
-            world.setPlayerGold(newOwner, world.playerGold(newOwner) + gold);
+            world.players().setPlayerGold(oldOwner, world.players().playerGold(oldOwner) - gold);
+            world.players().setPlayerGold(newOwner, world.players().playerGold(newOwner) + gold);
             world.setCityLoot(city, gold, oldOwner);
             WarRules.cityCaptured(world, newOwner, oldOwner);
         }
@@ -880,7 +880,7 @@ public final class CityRules {
      */
     public static boolean availableTo(World world, int player, int unitType) {
         UnitDef def = world.unitTypes().get(unitType);
-        CivDef civ = world.playerCiv(player);
+        CivDef civ = world.players().playerCiv(player);
         return def.cost() > 0 && def.tags().contains(UnitRules.TAG_BUILDABLE)
                 && (civ == null || def.civs().isEmpty() || def.civs().contains(civ.id()));
     }
@@ -898,12 +898,12 @@ public final class CityRules {
             return Build.NOT_BUILDABLE;
         }
         int owner = world.cityOwner(city);
-        CivDef civ = world.playerCiv(owner);
+        CivDef civ = world.players().playerCiv(owner);
         if (civ != null && !def.civs().isEmpty() && !def.civs().contains(civ.id())) {
             return Build.OTHER_CIV;
         }
         int tech = world.unitTypeTech(unitType);
-        if (tech != World.NONE && !world.knows(owner, tech)) {
+        if (tech != World.NONE && !world.players().knows(owner, tech)) {
             return Build.NO_TECH;
         }
         if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cityTile(city))) {
@@ -1062,7 +1062,7 @@ public final class CityRules {
         if (perGold > 0) {
             // «Богатство» не достраивается: щиты уходят в казну, остаток ждёт следующего хода.
             int owner = world.cityOwner(city);
-            world.setPlayerGold(owner, world.playerGold(owner) + stock / perGold);
+            world.players().setPlayerGold(owner, world.players().playerGold(owner) + stock / perGold);
             world.setCityShieldStock(city, stock % perGold);
             return;
         }
@@ -1237,7 +1237,7 @@ public final class CityRules {
             return Hurry.NOT_NECESSARY;
         }
         if (method == GovernmentDef.Hurry.GOLD) {
-            return hurryGold(world, city) > world.playerGold(world.cityOwner(city)) ? Hurry.NO_GOLD : Hurry.OK;
+            return hurryGold(world, city) > world.players().playerGold(world.cityOwner(city)) ? Hurry.NO_GOLD : Hurry.OK;
         }
         return hurryCitizens(world, city) * 2 > world.cityPopulation(city) ? Hurry.TOO_MANY : Hurry.OK;
     }
@@ -1257,7 +1257,7 @@ public final class CityRules {
         }
         int owner = world.cityOwner(city);
         if (GovernmentRules.hurry(world, owner) == GovernmentDef.Hurry.GOLD) {
-            world.setPlayerGold(owner, world.playerGold(owner) - hurryGold(world, city));
+            world.players().setPlayerGold(owner, world.players().playerGold(owner) - hurryGold(world, city));
             world.setCityShieldStock(city, buildCost(world, city));
             return Hurry.OK;
         }
@@ -1373,12 +1373,12 @@ public final class CityRules {
 
     /** Торговля города, отданная науке, до прибавок построек. */
     private static int scienceShare(World world, int city) {
-        return cityCommerce(world, city) * world.playerScienceRate(world.cityOwner(city)) / 100;
+        return cityCommerce(world, city) * world.players().playerScienceRate(world.cityOwner(city)) / 100;
     }
 
     /** Доля торговли на развлечения — от торговли, какой она была бы без беспорядков: по ней и судят о настроении. */
     private static int luxuryShare(World world, int city) {
-        return cityYield(world, city, 2) * world.playerLuxuryRate(world.cityOwner(city)) / 100;
+        return cityYield(world, city, 2) * world.players().playerLuxuryRate(world.cityOwner(city)) / 100;
     }
 
     /**

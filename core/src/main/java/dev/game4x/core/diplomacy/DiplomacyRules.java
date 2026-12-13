@@ -182,7 +182,7 @@ public final class DiplomacyRules {
         boolean exists = false;
         for (int tech = 0; tech < world.techs().size(); tech++) {
             if (world.techs().get(tech).tags().contains(tag)) {
-                if (world.knows(player, tech)) {
+                if (world.players().knows(player, tech)) {
                     return true;
                 }
                 exists = true;
@@ -230,7 +230,7 @@ public final class DiplomacyRules {
         if (capital(world, host) == World.NONE) {
             return Embassy.NO_CAPITAL;
         }
-        return world.playerGold(player) < cost ? Embassy.NO_GOLD : Embassy.OK;
+        return world.players().playerGold(player) < cost ? Embassy.NO_GOLD : Embassy.OK;
     }
 
     /**
@@ -242,7 +242,7 @@ public final class DiplomacyRules {
     public static Embassy establishEmbassy(World world, int player, int host) {
         Embassy verdict = canEstablishEmbassy(world, player, host);
         if (verdict == Embassy.OK) {
-            world.setPlayerGold(player, world.playerGold(player) - world.rules().diplomacy().embassyCost());
+            world.players().setPlayerGold(player, world.players().playerGold(player) - world.rules().diplomacy().embassyCost());
             world.diplomacy().setEmbassy(player, host);
         }
         return verdict;

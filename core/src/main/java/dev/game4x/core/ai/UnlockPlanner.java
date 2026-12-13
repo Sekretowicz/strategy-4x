@@ -168,7 +168,7 @@ public final class UnlockPlanner implements ResearchPlanner {
             BuildingDef b = world.buildings().get(building);
             int obsolete = world.buildingObsoleteTech(building);
             if (world.buildingTech(building) != tech || !b.tags().contains(BuildingDef.TAG_BUILDABLE)
-                    || obsolete != World.NONE && world.knows(player, obsolete)) {
+                    || obsolete != World.NONE && world.players().knows(player, obsolete)) {
                 continue;
             }
             if (b.kind() == BuildingDef.Kind.WONDER) {
@@ -205,7 +205,7 @@ public final class UnlockPlanner implements ResearchPlanner {
         int[] best = new int[ROLES.length];
         for (int type = 0; type < world.unitTypes().size(); type++) {
             int tech = world.unitTypeTech(type);
-            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.knows(player, tech)) {
+            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
                 continue;
             }
             boolean supplied = true;
@@ -224,7 +224,7 @@ public final class UnlockPlanner implements ResearchPlanner {
         int[] best = new int[ROLES.length];
         for (int type = 0; type < world.unitTypes().size(); type++) {
             int tech = world.unitTypeTech(type);
-            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.knows(player, tech)) {
+            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
                 continue;
             }
             for (int role = 0; role < ROLES.length; role++) {

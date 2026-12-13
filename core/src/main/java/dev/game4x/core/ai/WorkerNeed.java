@@ -151,7 +151,7 @@ public final class WorkerNeed {
                 continue;
             }
             int tech = world.techIndex(def.requiresTech());
-            if ((tech == World.NONE || world.knows(player, tech)) && WorkRules.supplied(world, player, YIELD_JOBS[i])) {
+            if ((tech == World.NONE || world.players().knows(player, tech)) && WorkRules.supplied(world, player, YIELD_JOBS[i])) {
                 jobs |= 1 << i;
             }
         }

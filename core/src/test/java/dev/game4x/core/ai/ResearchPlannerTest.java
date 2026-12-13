@@ -63,13 +63,13 @@ class ResearchPlannerTest {
     @Test
     void choosesResearchWhenThereIsNone() {
         World world = world();
-        assertThat(world.playerResearch(0)).isEqualTo(World.NONE);
+        assertThat(world.players().playerResearch(0)).isEqualTo(World.NONE);
 
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
         AiPlayer.playTurn(world, 0, pathfinder, pathfinder.newScratch(), new Reach(fixture.grid));
 
         // Первый нападающий (новая роль) важнее, чем копейщик чуть сильнее воина; пустышка — последняя.
-        assertThat(world.playerResearch(0)).isEqualTo(ARCHERY);
+        assertThat(world.players().playerResearch(0)).isEqualTo(ARCHERY);
         long[] priorities = UnlockPlanner.DEFAULT.priorities(world, 0);
         assertThat(priorities[ARCHERY]).isGreaterThan(priorities[BRONZE]);
         assertThat(priorities[BRONZE]).isGreaterThan(priorities[POTTERY]);
@@ -81,22 +81,22 @@ class ResearchPlannerTest {
     void keepsWhatIsAlreadyResearched() {
         World world = world();
         ResearchRules.setResearch(world, 0, POTTERY);
-        world.setPlayerBeakers(0, 7);
+        world.players().setPlayerBeakers(0, 7);
 
         playTurn(world, 0, UnlockPlanner.DEFAULT);
 
-        assertThat(world.playerResearch(0)).isEqualTo(POTTERY);
-        assertThat(world.playerBeakers(0)).isEqualTo(7);
+        assertThat(world.players().playerResearch(0)).isEqualTo(POTTERY);
+        assertThat(world.players().playerBeakers(0)).isEqualTo(7);
     }
 
     @Test
     void leavesTheHumanAlone() {
         World world = world();
-        world.setPlayerHuman(0, true);
+        world.players().setPlayerHuman(0, true);
 
         playTurn(world, 0, UnlockPlanner.DEFAULT);
 
-        assertThat(world.playerResearch(0)).isEqualTo(World.NONE);
+        assertThat(world.players().playerResearch(0)).isEqualTo(World.NONE);
     }
 
     @Test
@@ -110,7 +110,7 @@ class ResearchPlannerTest {
         // Оценка мир не меняет.
         assertThat(UnlockPlanner.DEFAULT.priorities(first, 1)).containsExactly(
                 UnlockPlanner.DEFAULT.priorities(first, 1));
-        assertThat(first.playerResearch(1)).isEqualTo(World.NONE);
+        assertThat(first.players().playerResearch(1)).isEqualTo(World.NONE);
     }
 
     @Test
@@ -128,7 +128,7 @@ class ResearchPlannerTest {
         playTurn(world, 0, potteryFirst);
 
         assertThat(calls[0]).isEqualTo(1);
-        assertThat(world.playerResearch(0)).isEqualTo(POTTERY);
+        assertThat(world.players().playerResearch(0)).isEqualTo(POTTERY);
     }
 
     @Test
@@ -144,7 +144,7 @@ class ResearchPlannerTest {
 
         assertThat(wantsIron.choose(world, 0)).isEqualTo(BRONZE);
         for (int tech = 0; tech < TECHS.size(); tech++) {
-            world.learn(0, tech);
+            world.players().learn(0, tech);
         }
         assertThat(wantsIron.choose(world, 0)).isEqualTo(World.NONE);
     }
@@ -182,10 +182,10 @@ class ResearchPlannerTest {
         for (int player = 0; player < world.playerCount(); player++) {
             int known = 0;
             for (int tech = 0; tech < TECHS.size(); tech++) {
-                known += world.knows(player, tech) ? 1 : 0;
+                known += world.players().knows(player, tech) ? 1 : 0;
             }
             assertThat(known).as("player %d", player).isGreaterThanOrEqualTo(2);
-            assertThat(world.knows(player, ARCHERY)).isTrue();
+            assertThat(world.players().knows(player, ARCHERY)).isTrue();
         }
     }
 }

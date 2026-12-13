@@ -21,8 +21,8 @@ class AttitudeRulesTest {
         fixture.players = 4;
         World world = fixture.acquainted();
         for (int player = 0; player < 4; player++) {
-            world.learn(player, DiplomacyFixture.NATIONALISM);
-            world.learn(player, DiplomacyFixture.MAP_MAKING);
+            world.players().learn(player, DiplomacyFixture.NATIONALISM);
+            world.players().learn(player, DiplomacyFixture.MAP_MAKING);
             for (int other = 0; other < 4; other++) {
                 if (other != player) {
                     world.diplomacy().setEmbassy(player, other);

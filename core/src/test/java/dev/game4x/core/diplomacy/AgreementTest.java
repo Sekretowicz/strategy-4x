@@ -20,8 +20,8 @@ class AgreementTest {
         fixture.players = 4;
         World world = fixture.acquainted();
         for (int player = 0; player < 4; player++) {
-            world.learn(player, DiplomacyFixture.NATIONALISM);
-            world.learn(player, DiplomacyFixture.MAP_MAKING);
+            world.players().learn(player, DiplomacyFixture.NATIONALISM);
+            world.players().learn(player, DiplomacyFixture.MAP_MAKING);
             for (int other = 0; other < 4; other++) {
                 if (other != player) {
                     world.diplomacy().setEmbassy(player, other);
@@ -38,9 +38,9 @@ class AgreementTest {
         long protection = DealRules.item(Kind.MPP, 0);
 
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.NO_TECH);
-        world.learn(0, DiplomacyFixture.MAP_MAKING);
+        world.players().learn(0, DiplomacyFixture.MAP_MAKING);
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.NO_TECH);
-        world.learn(1, DiplomacyFixture.MAP_MAKING);
+        world.players().learn(1, DiplomacyFixture.MAP_MAKING);
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.NO_EMBASSY);
         world.diplomacy().setEmbassy(1, 0);
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.OK);

@@ -44,7 +44,7 @@ class WarDecisionTest {
     private static World diplomats(DiplomacyFixture fixture) {
         World world = fixture.acquainted();
         for (int player = 0; player < fixture.players; player++) {
-            world.learn(player, DiplomacyFixture.NATIONALISM);
+            world.players().learn(player, DiplomacyFixture.NATIONALISM);
             for (int other = 0; other < fixture.players; other++) {
                 if (other != player) {
                     world.diplomacy().setEmbassy(player, other);
@@ -409,8 +409,8 @@ class WarDecisionTest {
         World world = fixture.acquainted();
         world.diplomacy().setEmbassy(0, 1);
         world.diplomacy().setEmbassy(1, 0);
-        world.setPlayerGold(0, 100);
-        world.setPlayerGold(1, 100);
+        world.players().setPlayerGold(0, 100);
+        world.players().setPlayerGold(1, 100);
         WarFactor.Situation situation = new WarFactor.Situation(world, 0, WarDecision.Weights.DEFAULT);
         assertThat(StandardWarFactor.TREATIES.appeal(situation, 1)).isEqualTo(1.0);
         assertThat(StandardWarFactor.PARTNERS.appeal(situation, 1)).isEqualTo(1.0);

@@ -102,7 +102,7 @@ class AutoplayDeterminismTest {
     void fingerprintSeesEveryKindOfChange() {
         World world = HeadlessFixture.world(1, 40, 2, 1);
         long[] before = parts(world);
-        world.setPlayerGold(0, world.playerGold(0) + 1);
+        world.players().setPlayerGold(0, world.players().playerGold(0) + 1);
         assertThat(changed(before, parts(world))).containsExactly("players");
 
         before = parts(world);

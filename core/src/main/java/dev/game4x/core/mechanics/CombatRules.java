@@ -329,7 +329,7 @@ public final class CombatRules {
         if (level + 1 >= rules.experience().size() || world.unitOwner(unit) == world.barbarianPlayer()) {
             return false;
         }
-        CivDef civ = world.playerCiv(world.unitOwner(unit));
+        CivDef civ = world.players().playerCiv(world.unitOwner(unit));
         int chance = rules.experience().get(level).promotionPermille()
                 * (civ != null && civ.traits().contains(CivDef.MILITARISTIC) ? 2 : 1);
         if (random.nextInt(1000) >= chance) {

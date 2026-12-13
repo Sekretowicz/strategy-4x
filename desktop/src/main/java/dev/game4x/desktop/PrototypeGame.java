@@ -668,10 +668,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                 int next = world.unitExists(unit) && world.unitOwner(unit) == activePlayer
                         ? world.unitTypeUpgrade(world.unitTypeIndex(unit)) : World.NONE;
                 if (next != World.NONE && world.unitTypeTech(next) != World.NONE) {
-                    world.learn(activePlayer, world.unitTypeTech(next));
+                    world.players().learn(activePlayer, world.unitTypeTech(next));
                 }
             }
-            world.setPlayerGold(activePlayer, 5000);
+            world.players().setPlayerGold(activePlayer, 5000);
             refresh();
         }
         if (System.getProperty("s4x.screenshot") != null) {
@@ -924,7 +924,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if ("advanced".equals(askResearch)) {
             int known = World.NONE;
             for (int tech = map.techs().size() - 1; tech >= 0; tech--) {
-                known = world.knows(activePlayer, tech) ? tech : known;
+                known = world.players().knows(activePlayer, tech) ? tech : known;
             }
             if (known != World.NONE) {
                 askResearch(known);
@@ -1284,7 +1284,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Человек ничего не изучает, хотя есть что: пора выбрать (в автоигре выбирает ИИ). */
     private boolean researchUnchosen() {
         return world.playerCount() > 0 && !"all".equals(System.getProperty("s4x.ai"))
-                && world.playerResearch(activePlayer) == World.NONE
+                && world.players().playerResearch(activePlayer) == World.NONE
                 && ResearchRules.defaultResearch(world, activePlayer) != World.NONE;
     }
 
@@ -1620,8 +1620,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             panel.showNote("Statistics need a game record: start a game from the launcher or with -Ds4x.spec=<name>");
             return;
         }
-        String human = world.playerCount() == 0 || world.playerCiv(activePlayer) == null ? ""
-                : world.playerCiv(activePlayer).id();
+        String human = world.playerCount() == 0 || world.players().playerCiv(activePlayer) == null ? ""
+                : world.players().playerCiv(activePlayer).id();
         stats.open(record, human);
     }
 
@@ -1676,7 +1676,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (worker != World.NONE) {
                     generatedWorld.addUnit(worker, player, generated.startTile(player));
                 }
-                var civ = generatedWorld.playerCiv(player);
+                var civ = generatedWorld.players().playerCiv(player);
                 if (scout != World.NONE && civ != null && civ.traits().contains("expansionist")) {
                     generatedWorld.addUnit(scout, player, generated.startTile(player));
                 }
@@ -1719,7 +1719,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void applyCivColors(World shown, Map<String, Integer> civColors) {
         for (int player = 0; player < PLAYER_COLORS.length; player++) {
             PLAYER_COLORS[player].set(DEFAULT_COLORS[player % DEFAULT_COLORS.length]);
-            var civ = player < shown.playerCount() ? shown.playerCiv(player) : null;
+            var civ = player < shown.playerCount() ? shown.players().playerCiv(player) : null;
             Integer index = civ == null ? null : civColors.get(civ.id());
             if (index == null || civ3.isEmpty()) {
                 continue;
@@ -1797,11 +1797,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         int[] cultures = new int[shown.playerCount()];
         int[] palettes = new int[shown.playerCount()];
         for (int player = 0; player < cultures.length; player++) {
-            palettes[player] = shown.playerCiv(player) == null ? -1
-                    : civColors.getOrDefault(shown.playerCiv(player).id(), -1);
+            palettes[player] = shown.players().playerCiv(player) == null ? -1
+                    : civColors.getOrDefault(shown.players().playerCiv(player).id(), -1);
             // У безымянного игрока — европейская группа: так города выглядели до появления цивилизаций.
-            cultures[player] = shown.playerCiv(player) == null ? 1
-                    : civCultures.getOrDefault(shown.playerCiv(player).id(), 1);
+            cultures[player] = shown.players().playerCiv(player) == null ? 1
+                    : civCultures.getOrDefault(shown.players().playerCiv(player).id(), 1);
         }
         citizenHeads.setPlayerCultures(cultures);
         citizenHeads.setPlayerColors(palettes);
@@ -1810,12 +1810,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         int[] raceNumbers = new int[shown.playerCount()];
         String[] peoples = new String[shown.playerCount()];
         for (int player = 0; player < leaderKeys.length; player++) {
-            String[] words = shown.playerCiv(player) == null ? null : civWords.get(shown.playerCiv(player).id());
-            leaderKeys[player] = shown.playerCiv(player) == null ? null : civPediaKeys.get(shown.playerCiv(player).id());
+            String[] words = shown.players().playerCiv(player) == null ? null : civWords.get(shown.players().playerCiv(player).id());
+            leaderKeys[player] = shown.players().playerCiv(player) == null ? null : civPediaKeys.get(shown.players().playerCiv(player).id());
             leaderTitles[player] = words == null ? "" : words[1];
             peoples[player] = words == null ? "" : words[0];
-            raceNumbers[player] = shown.playerCiv(player) == null ? 0
-                    : civNumbers.getOrDefault(shown.playerCiv(player).id(), 0);
+            raceNumbers[player] = shown.players().playerCiv(player) == null ? 0
+                    : civNumbers.getOrDefault(shown.players().playerCiv(player).id(), 0);
         }
         leaderArt.setPlayers(leaderKeys, leaderTitles);
         diplomacy.setPlayers(raceNumbers, peoples);
@@ -1929,8 +1929,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     lookAt(grid.posAt(world.cityTile(city.city())));
                 }
                 case dev.game4x.gui.UiAction.AdvisorRate rate -> {
-                    int current = rate.science() ? world.playerScienceRate(activePlayer)
-                            : world.playerLuxuryRate(activePlayer);
+                    int current = rate.science() ? world.players().playerScienceRate(activePlayer)
+                            : world.players().playerLuxuryRate(activePlayer);
                     if (rate.percent() != current) {
                         if (rate.science()) {
                             ResearchRules.setScienceRate(world, activePlayer, rate.percent());
@@ -2071,7 +2071,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         world.diplomacy().setContact(activePlayer, target);
         world.diplomacy().setEmbassy(activePlayer, target);
         world.diplomacy().setSpy(activePlayer, target, true);
-        world.setPlayerGold(activePlayer, Math.max(world.playerGold(activePlayer), 5000));
+        world.players().setPlayerGold(activePlayer, Math.max(world.players().playerGold(activePlayer), 5000));
         int capital = DiplomacyRules.capital(world, activePlayer);
         for (int building = 0; building < world.buildings().size() && capital != World.NONE; building++) {
             if (world.buildings().get(building).tags().contains(dev.game4x.core.data.BuildingDef.TAG_SPY_MISSIONS)
@@ -2094,8 +2094,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         String theirs = city != World.NONE ? world.cityName(city) : capital != World.NONE ? world.cityName(capital) : "";
         String noun = civWord(target, 0, map.playerName(target));
         String title = civWord(target, 1, "");
-        String leader = world.playerCiv(target) == null || world.playerCiv(target).leader().isEmpty()
-                ? map.playerName(target) : world.playerCiv(target).leader();
+        String leader = world.players().playerCiv(target) == null || world.players().playerCiv(target).leader().isEmpty()
+                ? map.playerName(target) : world.players().playerCiv(target).leader();
         switch (id) {
             case EspionageRules.MISSION_EMBASSY -> {
                 if (capital == World.NONE) {
@@ -2104,8 +2104,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 int size = world.cityPopulation(capital);
                 String kind = size <= world.rules().townMaxSize() ? "town"
                         : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
-                String adjective = world.playerCiv(target) == null ? map.playerName(target)
-                        : world.playerCiv(target).adjective();
+                String adjective = world.players().playerCiv(target) == null ? map.playerName(target)
+                        : world.players().playerCiv(target).adjective();
                 missionReport("ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS", Popup.HAPPY,
                         "We have established an embassy in " + theirs + ".", "TITLE0=" + rulerTitle(),
                         "CIVADJ1=" + adjective, "CITYSIZE2=" + kind, "CITY3=" + theirs);
@@ -4241,11 +4241,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int city = openCity;
-        ResearchRules.setScienceRate(world, activePlayer, world.playerScienceRate(activePlayer) + step);
+        ResearchRules.setScienceRate(world, activePlayer, world.players().playerScienceRate(activePlayer) + step);
         refresh();
         openCity = city;
-        panel.showNote("Science " + world.playerScienceRate(activePlayer) + "%, taxes "
-                + (100 - world.playerScienceRate(activePlayer) - world.playerLuxuryRate(activePlayer)) + "%");
+        panel.showNote("Science " + world.players().playerScienceRate(activePlayer) + "%, taxes "
+                + (100 - world.players().playerScienceRate(activePlayer) - world.players().playerLuxuryRate(activePlayer)) + "%");
     }
 
     private void chooseMenuItem(int button, int item) {
@@ -4800,7 +4800,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Map<String, Integer> civNumbers = Map.of();
 
     private String civWord(int player, int index, String fallback) {
-        dev.game4x.core.data.CivDef civ = player < world.playerCount() ? world.playerCiv(player) : null;
+        dev.game4x.core.data.CivDef civ = player < world.playerCount() ? world.players().playerCiv(player) : null;
         String[] words = civ == null ? null : civWords.get(civ.id());
         return words == null || index >= words.length || words[index].isEmpty() ? fallback : words[index];
     }
@@ -5153,7 +5153,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 dev.game4x.core.util.Bits.set(existed, unit);
             }
         }
-        int researched = world.playerResearch(activePlayer);
+        int researched = world.players().playerResearch(activePlayer);
         int[] holders = cityHolders();
         int ruinsBefore = world.ruinCount();
         int shipsBefore = world.spaceshipLossCount();
@@ -5176,7 +5176,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String ai = System.getProperty("s4x.ai", record != null ? "on" : "off");
         // Человек — активный игрок, если за него не ходит ИИ: с ним ИИ сам не договаривается.
         for (int player = 0; player < world.playerCount(); player++) {
-            world.setPlayerHuman(player, player == activePlayer && !"all".equals(ai));
+            world.players().setPlayerHuman(player, player == activePlayer && !"all".equals(ai));
         }
         // Всё, что двигается до конца хода, игрок увидит сценами; в автоигре (s4x.ai=all) сцен нет.
         world.setEvents(events("all".equals(ai) ? null : unitMoves));
@@ -5224,7 +5224,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Карты игрок не видит: сцены показывать некому.
             animator.skip();
         }
-        boolean learned = researched != World.NONE && world.knows(activePlayer, researched);
+        boolean learned = researched != World.NONE && world.players().knows(activePlayer, researched);
         // Построенный юнит мог занять номер погибшего: его взгляд наследовать незачем.
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit) && (unit >= slotsBefore || !dev.game4x.core.util.Bits.get(existed, unit))) {

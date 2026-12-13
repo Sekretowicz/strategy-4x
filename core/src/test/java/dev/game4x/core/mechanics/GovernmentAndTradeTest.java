@@ -205,9 +205,9 @@ class GovernmentAndTradeTest {
         assertThat(TradeRules.luxuries(world, along)).isEqualTo(1);
         assertThat(TradeRules.luxuries(world, overseas)).isZero();
         // Чужая наука моря не открывает.
-        world.learn(1, ASTRONOMY);
+        world.players().learn(1, ASTRONOMY);
         assertThat(TradeRules.luxuries(world, overseas)).isZero();
-        world.learn(0, ASTRONOMY);
+        world.players().learn(0, ASTRONOMY);
         assertThat(TradeRules.luxuries(world, overseas)).isEqualTo(1);
     }
 
@@ -223,7 +223,7 @@ class GovernmentAndTradeTest {
         world.addBuilding(home, HARBOR);
         world.addBuilding(overseas, HARBOR);
 
-        world.learn(0, NAVIGATION);
+        world.players().learn(0, NAVIGATION);
 
         assertThat(TradeRules.luxuries(world, overseas)).isEqualTo(1);
     }
@@ -240,9 +240,9 @@ class GovernmentAndTradeTest {
         world.addBuilding(home, HARBOR);
         world.addBuilding(overseas, HARBOR);
 
-        world.learn(0, ASTRONOMY);
+        world.players().learn(0, ASTRONOMY);
         assertThat(TradeRules.luxuries(world, overseas)).isZero();
-        world.learn(0, NAVIGATION);
+        world.players().learn(0, NAVIGATION);
         assertThat(TradeRules.luxuries(world, overseas)).isEqualTo(1);
         // Без гавани на своём берегу сеть на воду не выходит.
         world.removeBuilding(home, HARBOR);
@@ -257,7 +257,7 @@ class GovernmentAndTradeTest {
         assertThat(GovernmentRules.canRevolt(world, 0)).isEqualTo(GovernmentRules.Revolt.NOTHING_TO_ADOPT);
         assertThat(GovernmentRules.adopt(world, 0, REPUBLIC)).isFalse();
 
-        world.learn(0, REPUBLIC_TECH);
+        world.players().learn(0, REPUBLIC_TECH);
         // Без революции форму не сменить.
         assertThat(GovernmentRules.adopt(world, 0, REPUBLIC)).isFalse();
         assertThat(GovernmentRules.revolt(world, 0)).isEqualTo(GovernmentRules.Revolt.OK);
@@ -282,7 +282,7 @@ class GovernmentAndTradeTest {
     void religiousCivGetsOverAnarchyInTwoTurns() {
         CivDef pious = new CivDef("pious", "Pious", "Pious", "Nobody", Set.of(CivDef.RELIGIOUS), List.of(), List.of());
         World world = world(pious, null);
-        world.learn(0, REPUBLIC_TECH);
+        world.players().learn(0, REPUBLIC_TECH);
 
         GovernmentRules.revolt(world, 0);
 
@@ -293,7 +293,7 @@ class GovernmentAndTradeTest {
     void governmentDecidesHowProductionIsHurriedAndHowManyPolice() {
         World world = world();
         world.setPlayerGovernor(0, 0);
-        world.learn(0, REPUBLIC_TECH);
+        world.players().learn(0, REPUBLIC_TECH);
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         world.setCityPopulation(city, 6);
         CityRules.assignWorkers(world, city);
@@ -319,12 +319,12 @@ class GovernmentAndTradeTest {
         assertThat(CityRules.hurryGold(world, city)).isEqualTo(160);
         world.setCityShieldStock(city, 10);
         assertThat(CityRules.hurryGold(world, city)).isEqualTo(60);
-        world.setPlayerGold(0, 59);
+        world.players().setPlayerGold(0, 59);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.NO_GOLD);
         assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.NO_GOLD);
-        world.setPlayerGold(0, 100);
+        world.players().setPlayerGold(0, 100);
         assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.OK);
-        assertThat(world.playerGold(0)).isEqualTo(40);
+        assertThat(world.players().playerGold(0)).isEqualTo(40);
         assertThat(world.cityShieldStock(city)).isEqualTo(40);
         // Жителей это не стоило, и обижаться некому.
         assertThat(world.cityPopulation(city)).isEqualTo(6);

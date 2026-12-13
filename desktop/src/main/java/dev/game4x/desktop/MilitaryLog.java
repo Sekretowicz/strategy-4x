@@ -15,7 +15,7 @@ final class MilitaryLog implements MilitaryTrace {
     }
 
     private String who(Campaign campaign) {
-        var civ = world.playerCiv(campaign.player());
+        var civ = world.players().playerCiv(campaign.player());
         return "turn " + world.turn() + ": " + (civ == null ? "player " + campaign.player() : civ.id());
     }
 
@@ -66,28 +66,28 @@ final class MilitaryLog implements MilitaryTrace {
 
     @Override
     public void hunted(int player, int ship, int tile, boolean won) {
-        var civ = world.playerCiv(player);
+        var civ = world.players().playerCiv(player);
         System.out.printf("turn %d: %s %s hunts a ship at %s: %s%n", world.turn(), civ == null ? "player " + player
                 : civ.id(), type(ship), at(tile), won ? "won" : "lost");
     }
 
     @Override
     public void huntPlanned(int player, int camp, int units) {
-        var civ = world.playerCiv(player);
+        var civ = world.players().playerCiv(player);
         System.out.printf("turn %d: %s goes for the barbarian camp at %s with %d units%n", world.turn(),
                 civ == null ? "player " + player : civ.id(), at(camp), units);
     }
 
     @Override
     public void huntEnded(int player, int camp, boolean cleared) {
-        var civ = world.playerCiv(player);
+        var civ = world.players().playerCiv(player);
         System.out.printf("turn %d: %s %s the barbarian camp at %s%n", world.turn(),
                 civ == null ? "player " + player : civ.id(), cleared ? "cleared" : "gives up on", at(camp));
     }
 
     @Override
     public void bombarded(int player, int type, int tile, int hits, int kills) {
-        var civ = world.playerCiv(player);
+        var civ = world.players().playerCiv(player);
         System.out.printf("turn %d: %s %s bombards %s: %d hits, %d killed%n", world.turn(), civ == null
                 ? "player " + player : civ.id(), world.unitTypes().get(type).id(), at(tile), hits, kills);
     }
@@ -95,7 +95,7 @@ final class MilitaryLog implements MilitaryTrace {
     @Override
     public void bombed(int player, int type, int tile, int stopped, boolean shotDown, boolean interceptorLost,
                        int hits, int kills) {
-        var civ = world.playerCiv(player);
+        var civ = world.players().playerCiv(player);
         System.out.printf("turn %d: %s %s bombs %s: %s%s, %d hits, %d killed%n", world.turn(), civ == null
                 ? "player " + player : civ.id(), world.unitTypes().get(type).id(), at(tile),
                 new String[] {"got through", "intercepted", "stopped by a battery", "shot down by flak"}[stopped],

@@ -233,7 +233,7 @@ public final class ScenarioTrace {
         Reach reach = new Reach(grid);
         int players = world.playerCount();
         for (int player = 0; player < players; player++) {
-            world.setPlayerHuman(player, false);
+            world.players().setPlayerHuman(player, false);
         }
         deals = new int[players];
         alliances = new int[players];
@@ -380,7 +380,7 @@ public final class ScenarioTrace {
         }
         for (int player = 0; player < players; player++) {
             points[player] = VictoryRules.points(world, player);
-            gold[player] = world.playerGold(player);
+            gold[player] = world.players().playerGold(player);
         }
         int[] taken = metric(metrics, "cities_taken");
         int[] lost = metric(metrics, "cities_lost");
@@ -932,7 +932,7 @@ public final class ScenarioTrace {
         if (player == world.barbarianPlayer()) {
             return "barbarians";
         }
-        return world.playerCiv(player) == null ? "player " + player : world.playerCiv(player).id();
+        return world.players().playerCiv(player) == null ? "player " + player : world.players().playerCiv(player).id();
     }
 
     private String at(int tile) {
@@ -994,7 +994,7 @@ public final class ScenarioTrace {
                     civ(player), cities, population, disorder, land[player], campaign[player], idle[player], sea[player], civil[player], working[player],
                     forces.attack(player) / MilitaryPower.SCALE, forces.defense(player) / MilitaryPower.SCALE,
                     forces.threat(player) / MilitaryPower.SCALE, forces.resistance(player) / MilitaryPower.SCALE,
-                    world.playerGold(player), VictoryRules.points(world, player), wars);
+                    world.players().playerGold(player), VictoryRules.points(world, player), wars);
             if ("on".equals(System.getProperty("t.units"))) {
                 out.printf("        units:%s%n", unitTypes(player));
             }
@@ -1122,7 +1122,7 @@ public final class ScenarioTrace {
             print = 31 * print + world.cityShieldStock(city);
         }
         for (int player = 0; player < world.playerCount(); player++) {
-            print = 31 * print + world.playerGold(player);
+            print = 31 * print + world.players().playerGold(player);
         }
         return print;
     }
