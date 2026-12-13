@@ -14,6 +14,9 @@ import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.CityScreen;
 import dev.game4x.gui.Label;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.Row;
+import dev.game4x.gui.RowKind;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.TextAlign;
 import dev.game4x.gui.TextRole;
@@ -29,12 +32,31 @@ import java.util.Optional;
 final class Civ3CityPainter implements Disposable {
     private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
     private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
+    /** Вырезки значков в листе {@code CityIcons.pcx} по {@code CityIcon}: x, y, ширина, высота. */
+    private static final int[][] CITY_ICONS = {{39, 3, 16, 28}, {382, 9, 13, 15}, {66, 4, 25, 24}, {132, 9, 16, 18},
+            {192, 8, 20, 19}, {163, 9, 16, 18}, {97, 4, 25, 24}, {221, 10, 22, 16}, {536, 10, 15, 15}, {746, 3, 29, 27},
+            {567, 8, 14, 16}};
+    private static final Color BUILD_INK = new Color(0.10f, 0.20f, 0.60f, 1);
+    private static final Color CARD = new Color(1f, 0.98f, 0.90f, 0.45f);
+    private static final Color CARD_EDGE = new Color(0.55f, 0.45f, 0.30f, 0.8f);
+    private static final Color PAPER = new Color(0.93f, 0.87f, 0.72f, 1);
+    private static final Color SEAM_DARK = new Color(0.42f, 0.33f, 0.20f, 1);
+    private static final Color SEAM_LIGHT = new Color(0.98f, 0.94f, 0.82f, 1);
+    private static final Color ROW_HOVER = new Color(0.80f, 0.66f, 0.38f, 0.8f);
+    private static final Color ROW_CURRENT = new Color(0.80f, 0.70f, 0.45f, 0.45f);
+    private static final Color CELL = new Color(0.62f, 0.52f, 0.36f, 0.55f);
     private static final int ARROW_STEP_X = 43;
     private static final int ARROW_STEP_Y = 48;
 
     private final Optional<Texture> background;
     private final Optional<Texture> close;
     private final Optional<Texture> arrows;
+    private final Optional<Texture> icons;
+    private final Optional<Texture> paper;
+    private CitizenHeads heads;
+    private BuildingIcons buildingIcons;
+    private Civ3UnitRenderer units;
+    private java.util.function.IntFunction<Color> playerColor = player -> Color.GRAY;
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
     private final BitmapFont font;
@@ -49,6 +71,8 @@ final class Civ3CityPainter implements Disposable {
         background = load(civ3, "Art/city screen/background.pcx");
         close = load(civ3, "Art/city screen/XandView.pcx");
         arrows = load(civ3, "Art/city screen/cityMgmtButtons.pcx");
+        icons = load(civ3, "Art/city screen/CityIcons.pcx");
+        paper = load(civ3, "Art/PopUpandMenuBackground.pcx");
     }
 
     private static Optional<Texture> load(Optional<Civ3Install> civ3, String path) {
@@ -94,6 +118,100 @@ final class Civ3CityPainter implements Disposable {
         batch.end();
     }
 
+    void bind(CitizenHeads heads, BuildingIcons buildingIcons, Civ3UnitRenderer units,
+              java.util.function.IntFunction<Color> playerColor) {
+        this.heads = heads;
+        this.buildingIcons = buildingIcons;
+        this.units = units;
+        this.playerColor = playerColor;
+    }
+
+    private void fill(float x, float y, float w, float h, Color color, int width, int height) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shapes.updateMatrices();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(color);
+        shapes.rect(x, y, w, h);
+        shapes.end();
+    }
+
+    /** Плашка городов: пергамент листа всплывающих окон повторами (без листа — ровная заливка) и швы у рамки. */
+    void plaque(Picture picture, int width, int height) {
+        Rect bounds = picture.bounds();
+        float scale = bounds.width() > 0 && bounds.height() > 0 ? 1 : 1;
+        if (paper.isPresent()) {
+            project(width, height);
+            batch.begin();
+            batch.setColor(Color.WHITE);
+            Texture texture = paper.get();
+            for (float y = 0; y < bounds.height(); y += texture.getHeight()) {
+                int partH = (int) Math.min(texture.getHeight(), bounds.height() - y);
+                for (float x = 0; x < bounds.width(); x += texture.getWidth()) {
+                    int partW = (int) Math.min(texture.getWidth(), bounds.width() - x);
+                    batch.draw(texture, bounds.x() + x, height - (bounds.y() + y + partH), partW, partH, 0, 0, partW, partH,
+                            false, false);
+                }
+            }
+            batch.end();
+        } else {
+            fill(bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), PAPER, width, height);
+        }
+        float seam = Math.max(1, bounds.width() > 0 ? 1 : 1);
+        fill(bounds.x(), height - (CityScreen.WINDOW_TOP - 2), bounds.width(), seam, SEAM_DARK, width, height);
+        fill(bounds.x(), height - (CityScreen.WINDOW_TOP - 1), bounds.width(), seam, SEAM_LIGHT, width, height);
+        fill(bounds.right() - 2, 0, seam, height, SEAM_DARK, width, height);
+        fill(bounds.right() - 1, 0, seam, height, SEAM_LIGHT, width, height);
+    }
+
+    /** Карточка города: кайма и подложка, у открытого и под курсором темнее; под курсором над производством — оно одно. */
+    void card(Row row, int width, int height) {
+        Rect b = row.bounds();
+        float y = height - b.bottom();
+        float inset = b.width() > 0 ? 1 : 1;
+        fill(b.x(), y, b.width(), b.height(), CARD_EDGE, width, height);
+        fill(b.x() + inset, y + inset, b.width() - 2 * inset, b.height() - 2 * inset, PAPER, width, height);
+        boolean whole = row.hovered() && !row.emphasis();
+        fill(b.x() + inset, y + inset, b.width() - 2 * inset, b.height() - 2 * inset,
+                whole ? ROW_HOVER : row.selected() ? ROW_CURRENT : CARD, width, height);
+        float buildW = 132f / 216f * b.width();
+        if (row.emphasis()) {
+            fill(b.right() - buildW - 12, y + inset, buildW + 11, b.height() * 37 / 60f, ROW_HOVER, width, height);
+        }
+        fill(b.right() - buildW - 13, y + 5, 1, b.height() * 37 / 60f, CELL, width, height);
+    }
+
+    void picture(Picture picture, int width, int height) {
+        Rect bounds = picture.bounds();
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        switch (picture.kind()) {
+            case CITY_ICON -> {
+                int[] source = CITY_ICONS[picture.id()];
+                float h = bounds.height();
+                icons.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), h * source[2] / source[3],
+                        h, source[0], source[1], source[2], source[3], false, false));
+            }
+            case UNIT_ICON -> {
+                if (units != null) {
+                    units.drawIcon(batch, font, picture.key(), bounds.x(), height - bounds.bottom(), bounds.height(),
+                            playerColor.apply(picture.owner()));
+                }
+            }
+            case BUILDING_ICON -> {
+                if (buildingIcons != null && heads != null) {
+                    buildingIcons.draw(batch, picture.key(), picture.era(), heads.culture(picture.owner()), bounds.x(),
+                            height - bounds.bottom(), bounds.height());
+                }
+            }
+            default -> {
+            }
+        }
+        batch.end();
+    }
+
     void button(Button button, int width, int height) {
         Rect bounds = button.bounds();
         project(width, height);
@@ -122,7 +240,8 @@ final class Civ3CityPainter implements Disposable {
         batch.begin();
         float scale = used.getData().scaleX;
         used.getData().setScale(title ? scale * 1.35f : scale);
-        used.setColor(label.tone() == Tone.FAINT ? FAINT_INK : INK);
+        used.setColor(label.tone() == Tone.FAINT ? FAINT_INK : label.tone() == Tone.LINK ? BUILD_INK
+                : label.tone() == Tone.BLACK ? Color.BLACK : label.tone() == Tone.ALERT ? Color.RED : INK);
         used.draw(batch, label.text(), bounds.x(), height - bounds.y(), bounds.width(), align, false);
         used.setColor(Color.WHITE);
         used.getData().setScale(scale);
@@ -134,5 +253,7 @@ final class Civ3CityPainter implements Disposable {
         background.ifPresent(Texture::dispose);
         close.ifPresent(Texture::dispose);
         arrows.ifPresent(Texture::dispose);
+        icons.ifPresent(Texture::dispose);
+        paper.ifPresent(Texture::dispose);
     }
 }

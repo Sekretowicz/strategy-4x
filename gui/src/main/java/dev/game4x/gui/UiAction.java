@@ -146,4 +146,12 @@ public sealed interface UiAction {
     /** Экран города: перейти к соседнему городу владельца ({@code step} -1 или 1). */
     record CityStep(int step) implements UiAction {
     }
+
+    /** Экран города: щелчок по карточке — открыть этот город. */
+    record CityPick(int city) implements UiAction {
+    }
+
+    /** Экран города: щелчок по производству в карточке — открыть список «что строить» для {@code city}. */
+    record CityProduction(int city) implements UiAction {
+    }
 }

@@ -5,6 +5,7 @@ public final class Row extends Widget {
     private final RowKind kind;
     private boolean selected;
     private boolean empty;
+    private boolean emphasis;
     private int player = -1;
     private boolean embassy;
     private boolean spy;
@@ -23,6 +24,15 @@ public final class Row extends Widget {
 
     public void setSelected(boolean selected) {
         this.selected = selected;
+    }
+
+    /** Подсвечена отдельная часть строки (у карточки города — столбец производства). */
+    public boolean emphasis() {
+        return emphasis;
+    }
+
+    public void setEmphasis(boolean emphasis) {
+        this.emphasis = emphasis;
     }
 
     /** Пустая полоса: города в списке закончились. */

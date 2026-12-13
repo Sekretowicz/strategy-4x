@@ -25,5 +25,9 @@ public enum PictureKind {
     /** Обводка выбранного правителя цветом его державы. */
     SELECT_RING,
     /** Панель соглашений ({@code foreignTAB}): {@link Picture#id()} — открытая закладка. */
-    FOREIGN_PANEL
+    FOREIGN_PANEL,
+    /** Значок постройки: {@link Picture#key()} — id, {@code owner} — чья держава (эпоха и культурная группа). */
+    BUILDING_ICON,
+    /** Плашка городов слева от рамки: пергамент и швы. */
+    CITY_PLAQUE
 }

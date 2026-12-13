@@ -35,6 +35,10 @@ public final class Picture extends Widget {
         return picture;
     }
 
+    public static Picture building(String id, int owner, int era) {
+        return new Picture(PictureKind.BUILDING_ICON, 0, id, owner, era, 0, 0);
+    }
+
     public static Picture tech(String id) {
         return new Picture(PictureKind.TECH, 0, id, -1, 0, 0, 0);
     }

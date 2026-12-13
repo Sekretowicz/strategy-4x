@@ -78,6 +78,7 @@ public final class Civ3Render implements Render, Disposable {
     private final PlainConsolePainter plainConsole;
     private final Civ3DiplomacyPainter diplomacy;
     private final PlainDialogPainter plainDialog;
+    private boolean cityActive;
     private final Civ3CityPainter city;
     private final PlainCityPainter plainCity;
     private final Civ3AdvisorPainter advisors;
@@ -159,6 +160,7 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        cityActive = window.kind() == WindowKind.CITY;
         if (window.kind() == WindowKind.CITY) {
             if (city.hasSheets()) {
                 city.window(window, width, height);
@@ -419,6 +421,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.CITY_CARD) {
+            if (city.hasSheets()) {
+                city.card(row, width, height);
+            } else {
+                plainCity.card(row, width, height);
+            }
+            return;
+        }
         if (row.kind() == RowKind.LINE) {
             if (advisors.hasSheets()) {
                 advisors.row(row, width, height);
@@ -454,12 +464,27 @@ public final class Civ3Render implements Render, Disposable {
     /** Цвет значка державы в списке шпионажа, когда картинки значка нет. */
     public void setCivColor(java.util.function.IntFunction<Color> civColor) {
         espionage.setCivColor(civColor);
+        plainCity.setPlayerColor(civColor);
         plainEspionage.setCivColor(civColor);
         plainAdvisors.setPlayerColor(civColor);
     }
 
     @Override
     public void paint(Picture picture) {
+        if (picture.kind() == dev.game4x.gui.PictureKind.CITY_PLAQUE || picture.kind() == dev.game4x.gui.PictureKind.BUILDING_ICON
+                || (cityActive && picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON)
+                || (cityActive && picture.kind() == dev.game4x.gui.PictureKind.UNIT_ICON)) {
+            if (city.hasSheets()) {
+                if (picture.kind() == dev.game4x.gui.PictureKind.CITY_PLAQUE) {
+                    city.plaque(picture, width, height);
+                } else {
+                    city.picture(picture, width, height);
+                }
+            } else {
+                plainCity.picture(picture, width, height);
+            }
+            return;
+        }
         if (advisors.hasSheets()) {
             advisors.picture(picture, width, height);
         } else {
@@ -521,6 +546,12 @@ public final class Civ3Render implements Render, Disposable {
         } else {
             plainAdvisors.face(face, width, height);
         }
+    }
+
+    /** Значки построек, жителей и юнитов на экране города. */
+    public void bindCity(CitizenHeads heads, BuildingIcons buildingIcons, Civ3UnitRenderer units,
+                         java.util.function.IntFunction<Color> playerColor) {
+        city.bind(heads, buildingIcons, units, playerColor);
     }
 
     /** Жители и значки юнитов в списках советников. */

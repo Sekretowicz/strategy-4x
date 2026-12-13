@@ -77,6 +77,7 @@ public final class ProcRender implements Render {
     private final PlainDialogPainter dialog;
     private final PlainEspionagePainter espionage;
     private final PlainAdvisorPainter advisors;
+    private boolean cityActive;
     private final PlainCityPainter city;
     private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
@@ -128,6 +129,7 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Window window) {
+        cityActive = window.kind() == WindowKind.CITY;
         if (window.kind() == WindowKind.CITY) {
             city.window(window, width, height);
             return;
@@ -328,6 +330,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.CITY_CARD) {
+            city.card(row, width, height);
+            return;
+        }
         if (row.kind() == RowKind.LINE) {
             advisors.row(row, width, height);
             return;
@@ -348,10 +354,15 @@ public final class ProcRender implements Render {
     public void setCivColor(java.util.function.IntFunction<Color> civColor) {
         espionage.setCivColor(civColor);
         advisors.setPlayerColor(civColor);
+        city.setPlayerColor(civColor);
     }
 
     @Override
     public void paint(Picture picture) {
+        if (cityActive) {
+            city.picture(picture, width, height);
+            return;
+        }
         advisors.picture(picture, width, height);
     }
 

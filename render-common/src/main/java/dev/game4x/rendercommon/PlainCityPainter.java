@@ -11,6 +11,9 @@ import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
 import dev.game4x.gui.CityScreen;
 import dev.game4x.gui.Label;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.PictureKind;
+import dev.game4x.gui.Row;
 import dev.game4x.gui.Rect;
 import dev.game4x.gui.TextAlign;
 import dev.game4x.gui.TextRole;
@@ -82,6 +85,55 @@ public final class PlainCityPainter {
         batch.begin();
         font.setColor(Color.WHITE);
         font.draw(batch, mark, bounds.x(), height - (bounds.y() + bounds.height() / 2 - 8), bounds.width(), Align.center, false);
+        batch.end();
+    }
+
+    private java.util.function.IntFunction<Color> playerColor = player -> Color.GRAY;
+    private static final String[] ICON_LETTERS = {"S", ":)", "$", "#", "F", "-#", "-$", "-F", "U", "$$", "♪"};
+
+    public void setPlayerColor(java.util.function.IntFunction<Color> playerColor) {
+        this.playerColor = playerColor;
+    }
+
+    /** Плашка городов: тёмная панель во всю высоту. */
+    public void plaque(Picture picture, int width, int height) {
+        begin2d(width, height);
+        fill(picture.bounds(), PANEL, height, false);
+    }
+
+    /** Карточка города: плашка, у открытого и под курсором светлее. */
+    public void card(Row row, int width, int height) {
+        begin2d(width, height);
+        Color color = row.hovered() && !row.emphasis() ? HOVER : row.selected() ? new Color(0.20f, 0.42f, 0.60f, 1f) : BACK;
+        fill(row.bounds(), color, height, true);
+    }
+
+    public void picture(Picture picture, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = picture.bounds();
+        if (picture.kind() == PictureKind.CITY_PLAQUE) {
+            plaque(picture, width, height);
+            return;
+        }
+        float side = Math.min(bounds.width(), bounds.height());
+        Rect at = new Rect(bounds.x(), bounds.y(), side, side);
+        String letters;
+        Color color;
+        if (picture.kind() == PictureKind.CITY_ICON) {
+            color = PANEL;
+            letters = ICON_LETTERS[Math.max(0, Math.min(ICON_LETTERS.length - 1, picture.id()))];
+        } else if (picture.kind() == PictureKind.UNIT_ICON) {
+            color = playerColor.apply(picture.owner());
+            letters = picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
+        } else {
+            color = EDGE;
+            letters = picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
+        }
+        fill(at, color, height, false);
+        batch.begin();
+        smallFont.setColor(Color.WHITE);
+        smallFont.draw(batch, letters, at.x(), height - (at.y() + side / 2 - 8), side, Align.center, false);
+        smallFont.setColor(Color.WHITE);
         batch.end();
     }
 

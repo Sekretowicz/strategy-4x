@@ -437,6 +437,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         script = Civ3Script.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
         espionage = new EspionageDialog(() -> combatRandom, this::missionDone);
         units = new Civ3UnitRenderer(civ3, iso, unitSprites);
+        if (civ3Render != null) {
+            civ3Render.bindCity(citizenHeads, buildingIcons, units, player -> PLAYER_COLORS[player % PLAYER_COLORS.length]);
+        }
         units.setProc(proc);
         pathOverlay = new PathOverlay(civ3, iso);
         strikeOverlay = new StrikeOverlay(civ3);
@@ -3891,6 +3894,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                     case dev.game4x.gui.UiAction.CityClose close -> {
                         sounds.ui(SoundPlayer.CANCEL);
                         openCity = World.NONE;
+                    }
+                    case dev.game4x.gui.UiAction.CityPick pick -> {
+                        sounds.ui(SoundPlayer.CLICK);
+                        openCity = pick.city();
                     }
                     case dev.game4x.gui.UiAction.CityStep step -> {
                         sounds.ui(SoundPlayer.CLICK);
