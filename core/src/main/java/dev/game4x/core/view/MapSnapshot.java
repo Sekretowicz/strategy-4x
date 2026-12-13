@@ -244,9 +244,9 @@ public final class MapSnapshot {
                     : memorySize[n] <= world.rules().cityMaxSize() ? 1 : 2);
             memoryName[n] = world.cityMemoryName(memory);
         }
-        this.campTile = new int[world == null ? 0 : world.campCount()];
+        this.campTile = new int[world == null ? 0 : world.barbarians().campCount()];
         for (int camp = 0; camp < campTile.length; camp++) {
-            campTile[camp] = world.campTile(camp);
+            campTile[camp] = world.barbarians().campTile(camp);
         }
         int tiles = map.grid().tileCount();
         int cities = world == null ? 0 : world.cityCount();

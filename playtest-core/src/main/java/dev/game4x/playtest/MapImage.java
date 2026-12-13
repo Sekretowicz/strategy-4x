@@ -53,8 +53,8 @@ final class MapImage {
             }
             fill(image, grid.x(tile), grid.y(tile), color, 0);
         }
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            fill(image, grid.x(world.campTile(camp)), grid.y(world.campTile(camp)), CAMP, 1);
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            fill(image, grid.x(world.barbarians().campTile(camp)), grid.y(world.barbarians().campTile(camp)), CAMP, 1);
         }
         if (world.cityCount() == 0) {
             // Мир до первого хода (мини-карта окна запуска): вместо городов — стартовые клетки игроков.

@@ -66,7 +66,7 @@ public final class BarbarianAi {
         if (!world.rules().barbarians().active()) {
             return;
         }
-        for (int camp = 0; camp < world.campCount(); camp++) {
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
             launch(world, camp, pathfinder, scratch, random);
         }
         int barbarians = world.barbarianPlayer();
@@ -150,8 +150,8 @@ public final class BarbarianAi {
     private static void launch(World world, int camp, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                                RandomGenerator random) {
         BarbarianParams params = world.rules().barbarians();
-        int tile = world.campTile(camp);
-        boolean risen = world.campUprising(camp) == World.CAMP_RISEN;
+        int tile = world.barbarians().campTile(camp);
+        boolean risen = world.barbarians().campUprising(camp) == World.CAMP_RISEN;
         int guard = world.firstUnitAt(tile);
         if (guard == World.NONE || world.nextUnit(guard) == World.NONE
                 || !risen && BarbarianRules.squad(world, tile) <= params.raidSize()) {
@@ -189,7 +189,7 @@ public final class BarbarianAi {
         for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
             world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, risen ? RECKLESS : 0);
         }
-        world.setCampUprising(camp, risen ? 0 : world.campUprising(camp));
+        world.barbarians().setCampUprising(camp, risen ? 0 : world.barbarians().campUprising(camp));
     }
 
     /**

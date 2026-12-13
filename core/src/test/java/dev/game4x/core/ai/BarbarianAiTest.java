@@ -151,14 +151,14 @@ class BarbarianAiTest {
 
         turn(world, random);
         assertThat(world.turn()).isEqualTo(2);
-        assertThat(world.campCount()).isZero();
+        assertThat(world.barbarians().campCount()).isZero();
         turn(world, random);
-        assertThat(world.campCount()).isEqualTo(1);
+        assertThat(world.barbarians().campCount()).isEqualTo(1);
         turn(world, random);
         turn(world, random);
-        assertThat(world.campCount()).isEqualTo(2).isEqualTo(BarbarianRules.maxCamps(world));
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            assertThat(BarbarianRules.squad(world, world.campTile(camp))).isEqualTo(1);
+        assertThat(world.barbarians().campCount()).isEqualTo(2).isEqualTo(BarbarianRules.maxCamps(world));
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            assertThat(BarbarianRules.squad(world, world.barbarians().campTile(camp))).isEqualTo(1);
         }
     }
 
@@ -307,14 +307,14 @@ class BarbarianAiTest {
         turn(world, random);
         turn(world, random);
         assertThat(barbarians(world)).isEqualTo(1);
-        assertThat(world.campUprising(0)).isZero();
+        assertThat(world.barbarians().campUprising(0)).isZero();
 
         world.learn(0, IRON);
         world.learn(1, IRON);
         UnitRules.endTurn(world, pathfinder, scratch);
         BarbarianRules.endTurn(world, random);
 
-        assertThat(world.campUprising(0)).isEqualTo(World.CAMP_RISEN);
+        assertThat(world.barbarians().campUprising(0)).isEqualTo(World.CAMP_RISEN);
         assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(5);
         int risen = world.nextUnit(world.firstUnitAt(at(20, 20)));
         assertThat(world.unitTypeIndex(risen)).isEqualTo(SWORDSMAN);
@@ -322,14 +322,14 @@ class BarbarianAiTest {
         BarbarianAi.playTurn(world, pathfinder, scratch, random);
 
         // Орда слабее гарнизона, но идёт на город, а не разорять; сторож остаётся.
-        assertThat(world.campUprising(0)).isZero();
+        assertThat(world.barbarians().campUprising(0)).isZero();
         assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(1);
         assertThat(world.unitOrder(risen)).isEqualTo(UnitOrder.RAID.ordinal());
         assertThat(world.unitGoal(risen)).isEqualTo(at(26, 26));
         assertThat(world.unitOrderJob(risen)).isEqualTo(1);
         // Второй раз по тому же поводу лагерь не восстаёт.
         turn(world, random);
-        assertThat(world.campUprising(0)).isZero();
+        assertThat(world.barbarians().campUprising(0)).isZero();
     }
 
     @Test
@@ -341,7 +341,7 @@ class BarbarianAiTest {
         CombatRules.attack(world, champion, at(20, 20), new SplittableRandom(1));
 
         assertThat(world.unitTile(champion)).isEqualTo(at(20, 20));
-        assertThat(world.campCount()).isZero();
+        assertThat(world.barbarians().campCount()).isZero();
         assertThat(world.playerGold(1)).isEqualTo(25);
     }
 
@@ -362,8 +362,8 @@ class BarbarianAiTest {
             turn(world, random);
         }
         StringBuilder state = new StringBuilder().append(world.playerGold(0));
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            state.append(" camp ").append(world.campTile(camp));
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            state.append(" camp ").append(world.barbarians().campTile(camp));
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             if (world.unitExists(unit)) {

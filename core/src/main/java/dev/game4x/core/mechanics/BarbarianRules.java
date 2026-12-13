@@ -64,36 +64,36 @@ public final class BarbarianRules {
      */
     public static void endTurn(World world, RandomGenerator random) {
         BarbarianParams params = world.rules().barbarians();
-        if (!params.active() || world.barbarianBasicType() == World.NONE) {
+        if (!params.active() || world.barbarians().basicType() == World.NONE) {
             return;
         }
         callUprisings(world, random);
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            int tile = world.campTile(camp);
-            int uprising = world.campUprising(camp);
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            int tile = world.barbarians().campTile(camp);
+            int uprising = world.barbarians().campUprising(camp);
             if (uprising == 1) {
                 int type = lineType(world, 1) != World.NONE ? lineType(world, 1) : lineType(world, 0);
                 // Орда восстания тоже не выходит за предел числа варваров.
                 for (int n = 0; n < params.uprisingSize() && room(world) > 0; n++) {
                     spawn(world, tile, type);
                 }
-                world.setCampUprising(camp, World.CAMP_RISEN);
+                world.barbarians().setCampUprising(camp, World.CAMP_RISEN);
             } else if (uprising > 1) {
-                world.setCampUprising(camp, uprising - 1);
+                world.barbarians().setCampUprising(camp, uprising - 1);
             }
             if (params.unitTurns() > 0 && squad(world, tile) <= params.raidSize() && room(world) > 0) {
-                int stock = world.campStock(camp) + 1;
+                int stock = world.barbarians().campStock(camp) + 1;
                 if (stock >= params.unitTurns()) {
                     stock = 0;
                     int advanced = lineType(world, 1);
                     spawn(world, tile, advanced != World.NONE && random.nextInt(100) < params.advancedPercent()
                             ? advanced : lineType(world, 0));
                 }
-                world.setCampStock(camp, stock);
+                world.barbarians().setCampStock(camp, stock);
             }
         }
         launchShips(world);
-        if (params.campTurns() > 0 && world.turn() >= params.firstCampTurn() && world.campCount() < maxCamps(world)
+        if (params.campTurns() > 0 && world.turn() >= params.firstCampTurn() && world.barbarians().campCount() < maxCamps(world)
                 && room(world) > 0 && random.nextInt(params.campTurns()) == 0) {
             int tiles = world.map().grid().tileCount();
             for (int n = 0; n < CAMP_TRIES; n++) {
@@ -117,8 +117,8 @@ public final class BarbarianRules {
         }
         int ships = ships(world);
         int limit = maxShips(world);
-        for (int camp = 0; camp < world.campCount() && ships < limit && room(world) > 0; camp++) {
-            int tile = world.campTile(camp);
+        for (int camp = 0; camp < world.barbarians().campCount() && ships < limit && room(world) > 0; camp++) {
+            int tile = world.barbarians().campTile(camp);
             if ((world.turn() + tile) % params.shipTurns() != 0) {
                 continue;
             }
@@ -251,14 +251,14 @@ public final class BarbarianRules {
         boolean changed = false;
         for (int line = 0; line < 2; line++) {
             int type = lineType(world, line);
-            int seen = world.barbarianSeenType(line);
+            int seen = world.barbarians().seenType(line);
             changed |= seen != World.NOT_SEEN && seen != type;
-            world.setBarbarianSeenType(line, type);
+            world.barbarians().setSeenType(line, type);
         }
-        for (int camp = 0; changed && camp < world.campCount(); camp++) {
-            if (world.campUprising(camp) == 0 && random.nextInt(100) < params.uprisingPercent()) {
+        for (int camp = 0; changed && camp < world.barbarians().campCount(); camp++) {
+            if (world.barbarians().campUprising(camp) == 0 && random.nextInt(100) < params.uprisingPercent()) {
                 // Единица — «в этот же ход»: счётчик проверяется сразу после назначения.
-                world.setCampUprising(camp, 1 + random.nextInt(params.uprisingDelay() + 1));
+                world.barbarians().setCampUprising(camp, 1 + random.nextInt(params.uprisingDelay() + 1));
             }
         }
     }
@@ -271,7 +271,7 @@ public final class BarbarianRules {
      *         ещё мало кто знает
      */
     public static int lineType(World world, int line) {
-        int base = line == 0 ? world.barbarianBasicType() : world.barbarianAdvancedType();
+        int base = line == 0 ? world.barbarians().basicType() : world.barbarians().advancedType();
         if (base == World.NONE || line != 0 && !widelyKnown(world, world.unitTypeTech(base))) {
             return World.NONE;
         }
@@ -347,7 +347,7 @@ public final class BarbarianRules {
      */
     public static Camp canPlaceCamp(World world, int tile) {
         BarbarianParams params = world.rules().barbarians();
-        if (!params.active() || world.barbarianBasicType() == World.NONE) {
+        if (!params.active() || world.barbarians().basicType() == World.NONE) {
             return Camp.NO_BARBARIANS;
         }
         WorldMap map = world.map();
@@ -369,13 +369,13 @@ public final class BarbarianRules {
                 return Camp.OCCUPIED;
             }
         }
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            int other = world.campTile(camp);
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            int other = world.barbarians().campTile(camp);
             if (other == tile || grid.distance(tile, other) < params.campSpacing()) {
                 return Camp.TOO_CLOSE;
             }
         }
-        return world.campCount() < maxCamps(world) ? Camp.OK : Camp.LIMIT;
+        return world.barbarians().campCount() < maxCamps(world) ? Camp.OK : Camp.LIMIT;
     }
 
     /** Стоит ли на клетке юнит кого-то из игроков. */
@@ -392,8 +392,8 @@ public final class BarbarianRules {
     public static Camp placeCamp(World world, int tile) {
         Camp verdict = canPlaceCamp(world, tile);
         if (verdict == Camp.OK) {
-            world.addCamp(tile);
-            int guard = world.addUnit(unitType(world, world.barbarianBasicType()), world.barbarianPlayer(), tile);
+            world.barbarians().addCamp(tile);
+            int guard = world.addUnit(unitType(world, world.barbarians().basicType()), world.barbarianPlayer(), tile);
             UnitRules.fortify(world, guard);
         }
         return verdict;
@@ -443,12 +443,12 @@ public final class BarbarianRules {
      * @return разорён ли лагерь
      */
     static boolean disperse(World world, int unit) {
-        int camp = world.campAt(world.unitTile(unit));
+        int camp = world.barbarians().campAt(world.unitTile(unit));
         int owner = world.unitOwner(unit);
         if (camp == World.NONE || owner == world.barbarianPlayer()) {
             return false;
         }
-        world.removeCamp(camp);
+        world.barbarians().removeCamp(camp);
         world.setPlayerGold(owner, world.playerGold(owner) + world.rules().barbarians().campGold());
         return true;
     }

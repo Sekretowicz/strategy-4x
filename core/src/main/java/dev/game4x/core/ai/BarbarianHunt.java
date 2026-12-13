@@ -76,7 +76,7 @@ final class BarbarianHunt {
     void prepare(World world, int player, boolean allowed, MilitaryTrace trace) {
         int target = current(world, player);
         if (target != World.NONE) {
-            if (world.campAt(target) == World.NONE) {
+            if (world.barbarians().campAt(target) == World.NONE) {
                 release(world, player, target);
                 trace.huntEnded(player, target, true);
                 target = World.NONE;
@@ -115,7 +115,7 @@ final class BarbarianHunt {
     void command(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch,
                  RandomGenerator random, MilitaryTrace trace) {
         int target = current(world, player);
-        if (target == World.NONE || world.campAt(target) == World.NONE) {
+        if (target == World.NONE || world.barbarians().campAt(target) == World.NONE) {
             return;
         }
         int muster = muster(world, player, target);
@@ -228,8 +228,8 @@ final class BarbarianHunt {
         long bestAttacker = Forces.bestAttacker(world, player);
         int best = World.NONE;
         long bestScore = 0;
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            int tile = world.campTile(camp);
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            int tile = world.barbarians().campTile(camp);
             int muster = muster(world, player, tile);
             if (muster == World.NONE || grid.distance(muster, tile) > weights.range()) {
                 continue;
@@ -399,7 +399,7 @@ final class BarbarianHunt {
     /** Удары по лагерю теми, кто рядом: лучший шанс первым; пустой лагерь занимает первый, кто может войти. */
     private void strike(World world, int player, int camp, RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
-        for (int guard = world.unitSlots(); guard > 0 && world.campAt(camp) != World.NONE; guard--) {
+        for (int guard = world.unitSlots(); guard > 0 && world.barbarians().campAt(camp) != World.NONE; guard--) {
             if (!CombatRules.hasEnemy(world, player, camp)) {
                 for (int unit = 0; unit < world.unitSlots(); unit++) {
                     if (StackAssault.marching(world, player, UnitOrder.HUNT, unit, camp)
@@ -437,7 +437,7 @@ final class BarbarianHunt {
             CombatRules.Rounds rounds = new CombatRules.Rounds();
             Forces.fight(world, best, camp, random, rounds, trace);
             // Бой снимает приказ — уцелевшему его надо вернуть; вошедший в лагерь его уже разорил.
-            if (world.unitExists(best) && world.campAt(camp) != World.NONE) {
+            if (world.unitExists(best) && world.barbarians().campAt(camp) != World.NONE) {
                 Forces.enlist(world, best, UnitOrder.HUNT, camp, Forces.UNDER_WAY);
             }
         }

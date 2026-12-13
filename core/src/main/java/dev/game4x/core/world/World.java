@@ -350,20 +350,8 @@ public final class World {
     private int[] freeUnits = new int[16];
     private int freeUnitCount;
 
-    /** Типы, с которых начинаются линии юнитов варваров: номера в {@link #unitTypes} или {@link #NONE}. */
-    private final transient short barbarianBasicType;
-    private final transient short barbarianAdvancedType;
-    /** Лагеря варваров: клетка по номеру лагеря. Номера идут подряд; место убранного занимает последний. */
-    private int campCount;
-    private int[] campTile = new int[8];
-    /** Сколько ходов лагерь уже копит на следующего юнита. */
-    private short[] campStock = new short[8];
-    /** Восстание лагеря: ходов до него, ноль — не ждёт, {@link #CAMP_RISEN} — поднялся и ещё не выступил. */
-    private byte[] campUprising = new byte[8];
-    /** Какими типами варвары воевали на прошлом ходу, по линиям; {@link #NOT_SEEN} — ещё не смотрели. */
-    private final short[] barbarianSeenType = {NOT_SEEN, NOT_SEEN};
-    /** Стоит ли на клетке лагерь: бит на клетку. */
-    private final long[] campTiles;
+    /** Варвары: лагеря и типы их юнитов. */
+    private final BarbarianState barbarians;
 
     // ---- Обзор (туман войны). Без тумана ({@code VisionParams.NONE}) массивы пустые и не ведутся.
     private final transient VisionParams vision;
@@ -446,8 +434,8 @@ public final class World {
         this.playerQueueLength = new short[owners];
         this.playerTechs = Bits.create(Math.max(1, owners * techs.size()));
         this.playerCitiesFounded = new short[owners];
-        this.barbarianBasicType = (short) unitTypeIndex(unitTypes, rules.barbarians().basicUnit());
-        this.barbarianAdvancedType = (short) unitTypeIndex(unitTypes, rules.barbarians().advancedUnit());
+        this.barbarians = new BarbarianState(map.grid().tileCount(), unitTypeIndex(unitTypes, rules.barbarians().basicUnit()),
+                unitTypeIndex(unitTypes, rules.barbarians().advancedUnit()));
         this.unitTypeTech = new short[unitTypes.size()];
         this.unitTypeUpgrade = new short[unitTypes.size()];
         this.unitTypeResources = new int[unitTypes.size()][];
@@ -564,7 +552,6 @@ public final class World {
                 Bits.set(unitTypeAir, type);
             }
         }
-        this.campTiles = Bits.create(tiles);
         this.vision = rules.vision();
         boolean fog = vision.fog();
         this.tileHeight = new byte[fog ? tiles : 0];
@@ -887,97 +874,9 @@ public final class World {
         return playerCount;
     }
 
-    /** Тип, с которого начинается пешая линия варваров: номер в {@link #unitTypes()} или {@link #NONE}. */
-    public int barbarianBasicType() {
-        return barbarianBasicType;
-    }
-
-    /** Тип, с которого начинается вторая линия варваров, или {@link #NONE}. */
-    public int barbarianAdvancedType() {
-        return barbarianAdvancedType;
-    }
-
-    public int campCount() {
-        return campCount;
-    }
-
-    /** Клетка лагеря. Номер лагеря непостоянен: после {@link #removeCamp} его может занять другой. */
-    public int campTile(int camp) {
-        return campTile[camp];
-    }
-
-    /** Номер лагеря на клетке или {@link #NONE}. */
-    public int campAt(int tile) {
-        if (!Bits.get(campTiles, tile)) {
-            return NONE;
-        }
-        int camp = 0;
-        while (campTile[camp] != tile) {
-            camp++;
-        }
-        return camp;
-    }
-
-    /**
-     * Заводит лагерь без проверки правил и без юнитов.
-     *
-     * @return номер нового лагеря
-     */
-    public int addCamp(int tile) {
-        if (Bits.get(campTiles, tile)) {
-            throw new IllegalStateException("Tile " + map.grid().posAt(tile) + " already has a camp");
-        }
-        if (campCount == campTile.length) {
-            campTile = Arrays.copyOf(campTile, campCount * 2);
-            campStock = Arrays.copyOf(campStock, campCount * 2);
-            campUprising = Arrays.copyOf(campUprising, campCount * 2);
-        }
-        Bits.set(campTiles, tile);
-        campTile[campCount] = tile;
-        campStock[campCount] = 0;
-        campUprising[campCount] = 0;
-        return campCount++;
-    }
-
-    /** Убирает лагерь; его номер достаётся последнему из оставшихся. */
-    public void removeCamp(int camp) {
-        Bits.clear(campTiles, campTile[camp]);
-        campCount--;
-        campTile[camp] = campTile[campCount];
-        campStock[camp] = campStock[campCount];
-        campUprising[camp] = campUprising[campCount];
-    }
-
-    /** Сколько ходов лагерь уже копит на следующего юнита. */
-    public int campStock(int camp) {
-        return campStock[camp];
-    }
-
-    public void setCampStock(int camp, int turns) {
-        campStock[camp] = (short) turns;
-    }
-
-    /** Восстание лагеря: ходов до него; ноль — не ждёт; {@link #CAMP_RISEN} — поднялся и ещё не выступил. */
-    public int campUprising(int camp) {
-        return campUprising[camp];
-    }
-
-    public void setCampUprising(int camp, int turns) {
-        campUprising[camp] = (byte) turns;
-    }
-
-    /**
-     * Каким типом варвары воевали на прошлом ходу: по смене типа видно, что они получили новый.
-     *
-     * @param line 0 — пешая линия, 1 — вторая
-     * @return номер типа, {@link #NONE} — линии пока нет, {@link #NOT_SEEN} — ещё не сверялись
-     */
-    public int barbarianSeenType(int line) {
-        return barbarianSeenType[line];
-    }
-
-    public void setBarbarianSeenType(int line, int type) {
-        barbarianSeenType[line] = (short) type;
+    /** Варвары: лагеря и типы их юнитов. */
+    public BarbarianState barbarians() {
+        return barbarians;
     }
 
     /** Жив ли игрок: есть ли у него хотя бы город или юнит. Обходит все юниты — не для частых вызовов. */
@@ -2735,12 +2634,7 @@ public final class World {
             case PRINT_OTHER -> {
                 hash = mix(hash, turn);
                 hash = victory.mixOther(hash);
-                hash = mix(hash, campCount);
-                for (int camp = 0; camp < campCount; camp++) {
-                    hash = mix(hash, (long) campTile[camp] << 32 | (campStock[camp] & 0xFFFF) << 8
-                            | campUprising[camp] & 0xFF);
-                }
-                hash = mix(hash, (long) barbarianSeenType[0] << 16 | barbarianSeenType[1] & 0xFFFF);
+                hash = barbarians.mix(hash);
                 hash = mix(hash, colonyCount);
                 for (int colony = 0; colony < colonyCount; colony++) {
                     hash = mix(hash, (long) colonyTile[colony] << 8 | colonyOwner[colony] & 0xFF);

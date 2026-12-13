@@ -488,13 +488,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 event("city_destroyed", "from", label(cityOwners[old]), "city", cityNames[old]);
             }
         }
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            campsAppeared += contains(campTiles, world.campTile(camp)) ? 0 : 1;
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            campsAppeared += contains(campTiles, world.barbarians().campTile(camp)) ? 0 : 1;
         }
         for (int tile : campTiles) {
             boolean left = false;
-            for (int camp = 0; camp < world.campCount(); camp++) {
-                left |= world.campTile(camp) == tile;
+            for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+                left |= world.barbarians().campTile(camp) == tile;
             }
             campsGone += left ? 0 : 1;
         }
@@ -744,9 +744,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 cityBuildings[city][building] = world.hasBuilding(city, building);
             }
         }
-        campTiles = new int[world.campCount()];
+        campTiles = new int[world.barbarians().campCount()];
         for (int camp = 0; camp < campTiles.length; camp++) {
-            campTiles[camp] = world.campTile(camp);
+            campTiles[camp] = world.barbarians().campTile(camp);
         }
         for (int player = 0; player < players; player++) {
             for (int tech = 0; tech < knew[player].length; tech++) {
@@ -939,7 +939,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         int[] global = new int[Metric.Global.values().length];
         int barbarian = world.barbarianPlayer();
-        global[Metric.Global.CAMPS.ordinal()] = world.campCount();
+        global[Metric.Global.CAMPS.ordinal()] = world.barbarians().campCount();
         global[Metric.Global.BARBARIANS.ordinal()] = world.unitCountOf(barbarian);
         for (int type = 0; type < world.unitTypes().size(); type++) {
             global[Metric.Global.BARBARIANS_SPAWNED.ordinal()] += built[barbarian][type];

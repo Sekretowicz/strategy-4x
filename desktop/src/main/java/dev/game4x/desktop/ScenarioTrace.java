@@ -999,7 +999,7 @@ public final class ScenarioTrace {
                 out.printf("        units:%s%n", unitTypes(player));
             }
         }
-        out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.campCount());
+        out.printf("     barbarians: land %d ships %d camps %d%n", land[players], sea[players], world.barbarians().campCount());
     }
 
     /**

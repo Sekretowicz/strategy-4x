@@ -415,8 +415,8 @@ public final class MilitaryPower {
                 continue;
             }
             int continent = world.continentOf(world.cityTile(city));
-            for (int camp = 0; barbarians && camp < world.campCount(); camp++) {
-                if (world.continentOf(world.campTile(camp)) == continent) {
+            for (int camp = 0; barbarians && camp < world.barbarians().campCount(); camp++) {
+                if (world.continentOf(world.barbarians().campTile(camp)) == continent) {
                     return true;
                 }
             }

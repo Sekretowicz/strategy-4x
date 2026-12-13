@@ -1018,8 +1018,8 @@ public final class PlaytestRun {
     private void leftovers() {
         GridTopology grid = world.map().grid();
         ArrayNode camps = result.putArray("campsLeft");
-        for (int camp = 0; camp < world.campCount(); camp++) {
-            int tile = world.campTile(camp);
+        for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
+            int tile = world.barbarians().campTile(camp);
             int guards = 0;
             for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
                 guards++;

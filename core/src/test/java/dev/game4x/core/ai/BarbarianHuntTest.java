@@ -69,7 +69,7 @@ class BarbarianHuntTest {
         }
         CityRules.place(world, 1, fixture.at(50, 30), 3, null, true);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, fixture.at(50, 30)));
-        world.addCamp(camp);
+        world.barbarians().addCamp(camp);
         UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), camp));
         return world;
     }
@@ -82,7 +82,7 @@ class BarbarianHuntTest {
         fixture.play(world, 15, new SplittableRandom(3), log);
 
         assertThat(log.planned).isPositive();
-        assertThat(world.campAt(camp)).isEqualTo(World.NONE);
+        assertThat(world.barbarians().campAt(camp)).isEqualTo(World.NONE);
         assertThat(log.cleared).isPositive();
         // Город без гарнизона не остался: копейщики в поход не ходят.
         int guards = 0;
@@ -101,7 +101,7 @@ class BarbarianHuntTest {
         fixture.play(world, 6, new SplittableRandom(3), log);
 
         assertThat(log.planned).isZero();
-        assertThat(world.campAt(camp)).isNotEqualTo(World.NONE);
+        assertThat(world.barbarians().campAt(camp)).isNotEqualTo(World.NONE);
         for (int unit = 0; unit < world.unitSlots(); unit++) {
             assertThat(world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.HUNT.ordinal()).isFalse();
         }
@@ -114,14 +114,14 @@ class BarbarianHuntTest {
         world.setWar(0, 1, true);
         // Второй лагерь — у самых границ: угроза своей земле, на него идут и в войну.
         int near = fixture.at(15, 31);
-        world.addCamp(near);
+        world.barbarians().addCamp(near);
         UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), near));
 
         fixture.play(world, 15, new SplittableRandom(3), log);
 
         assertThat(log.planned).isPositive();
-        assertThat(world.campAt(near)).isEqualTo(World.NONE);
-        assertThat(world.campAt(camp)).isNotEqualTo(World.NONE);
+        assertThat(world.barbarians().campAt(near)).isEqualTo(World.NONE);
+        assertThat(world.barbarians().campAt(camp)).isNotEqualTo(World.NONE);
     }
 
     @Test
