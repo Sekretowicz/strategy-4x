@@ -1,5 +1,9 @@
 package dev.game4x.desktop;
 
+import dev.game4x.civ3.Civ3Meta;
+
+import dev.game4x.civ3.Civ3Rules;
+
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.civ3.BiqFile;
 import dev.game4x.civ3.Civ3Buildings;
@@ -65,34 +69,34 @@ final class GeneratedMap {
                 .filter(Files::isRegularFile)
                 .map(BiqFile::read);
         this.biq = rules.orElse(null);
-        this.terrainTypes = rules.map(Civ3Scenario::terrainTypes).orElseGet(GeneratedMap::stubTerrain);
+        this.terrainTypes = rules.map(Civ3Rules::terrainTypes).orElseGet(GeneratedMap::stubTerrain);
         // Без Civ3 ресурсов нет: брать их описания пока больше неоткуда.
-        this.resourceTypes = rules.map(Civ3Scenario::resourceTypes).orElse(List.of());
-        this.resourceIcons = rules.map(Civ3Scenario::resourceIcons).orElse(Map.of());
-        this.unitTypes = rules.map(Civ3Scenario::unitTypes).orElse(List.of(
+        this.resourceTypes = rules.map(Civ3Rules::resourceTypes).orElse(List.of());
+        this.resourceIcons = rules.map(Civ3Meta::resourceIcons).orElse(Map.of());
+        this.unitTypes = rules.map(Civ3Rules::unitTypes).orElse(List.of(
                 new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_BUILDABLE),
                         List.of(), List.of(), 2),
                 new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
-        this.unitIcons = rules.map(Civ3Scenario::unitIcons).orElse(Map.of());
-        this.rangedUnits = rules.map(Civ3Scenario::rangedUnits).orElse(Set.of());
-        this.techs = rules.map(Civ3Scenario::techs).orElse(List.of());
-        this.civs = rules.map(Civ3Scenario::civs).orElse(List.of());
-        this.civColors = rules.map(Civ3Scenario::civColors).orElse(Map.of());
-        this.techPositions = rules.map(Civ3Scenario::techPositions).orElse(Map.of());
-        this.techPediaKeys = rules.map(Civ3Scenario::techPediaKeys).orElse(Map.of());
-        this.unitPediaKeys = rules.map(Civ3Scenario::unitPediaKeys).orElse(Map.of());
-        this.eraPediaKeys = rules.map(Civ3Scenario::eraPediaKeys).orElse(List.of());
-        this.techBuildings = rules.map(Civ3Scenario::techBuildings).orElse(Map.of());
-        this.civCultures = rules.map(Civ3Scenario::civCultures).orElse(Map.of());
-        this.civWords = rules.map(Civ3Scenario::civWords).orElse(Map.of());
-        this.eraResearchers = rules.map(Civ3Scenario::eraResearchers).orElse(List.of());
-        this.civPediaKeys = rules.map(Civ3Scenario::civPediaKeys).orElse(Map.of());
-        this.civNumbers = rules.map(Civ3Scenario::civNumbers).orElse(Map.of());
+        this.unitIcons = rules.map(Civ3Meta::unitIcons).orElse(Map.of());
+        this.rangedUnits = rules.map(Civ3Meta::rangedUnits).orElse(Set.of());
+        this.techs = rules.map(Civ3Rules::techs).orElse(List.of());
+        this.civs = rules.map(Civ3Rules::civs).orElse(List.of());
+        this.civColors = rules.map(Civ3Meta::civColors).orElse(Map.of());
+        this.techPositions = rules.map(Civ3Meta::techPositions).orElse(Map.of());
+        this.techPediaKeys = rules.map(Civ3Meta::techPediaKeys).orElse(Map.of());
+        this.unitPediaKeys = rules.map(Civ3Meta::unitPediaKeys).orElse(Map.of());
+        this.eraPediaKeys = rules.map(Civ3Meta::eraPediaKeys).orElse(List.of());
+        this.techBuildings = rules.map(Civ3Meta::techBuildings).orElse(Map.of());
+        this.civCultures = rules.map(Civ3Meta::civCultures).orElse(Map.of());
+        this.civWords = rules.map(Civ3Meta::civWords).orElse(Map.of());
+        this.eraResearchers = rules.map(Civ3Meta::eraResearchers).orElse(List.of());
+        this.civPediaKeys = rules.map(Civ3Meta::civPediaKeys).orElse(Map.of());
+        this.civNumbers = rules.map(Civ3Meta::civNumbers).orElse(Map.of());
         // Без Civ3 построек нет: брать их описания пока больше неоткуда.
         this.buildings = rules.map(Civ3Buildings::defs).orElse(List.of());
         this.buildingPediaKeys = rules.map(Civ3Buildings::pediaKeys).orElse(Map.of());
         // Без Civ3 — те же числа, что в её стандартных правилах.
-        this.rules = rules.map(Civ3Scenario::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
+        this.rules = rules.map(Civ3Rules::gameRules).orElse(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1,
                 List.of(new ExperienceLevel("Conscript", 2, 34, 500), new ExperienceLevel("Regular", 3, 50, 250),
                         new ExperienceLevel("Veteran", 4, 58, 125), new ExperienceLevel("Elite", 5, 66, 0)), 1,
                 240, 4, 50, 50, List.of(), 2, 3, 20, 10, 6).withMood(new dev.game4x.core.data.MoodParams(2, 2, 1, 6, 20, 20, 2)));
@@ -173,7 +177,7 @@ final class GeneratedMap {
         int width = map.grid().width();
         int height = map.grid().height();
         GameRules rules = this.rules.withOptimalCities(biq != null
-                ? Civ3Scenario.optimalCities(biq, width, height) : Civ3Scenario.estimateOptimalCities(width, height));
+                ? Civ3Rules.optimalCities(biq, width, height) : Civ3Rules.estimateOptimalCities(width, height));
         if (civs.size() < 2) {
             return new World(map, rules, unitTypes, players);
         }

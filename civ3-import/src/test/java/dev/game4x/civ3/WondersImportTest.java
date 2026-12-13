@@ -60,9 +60,9 @@ class WondersImportTest {
 
     @Test
     void unitUpgradesCostThreeGoldPerShieldAndLeonardoHalvesThem() {
-        assertThat(Civ3Scenario.gameRules(RULES).upgradeGoldPerShield()).isEqualTo(3);
+        assertThat(Civ3Rules.gameRules(RULES).upgradeGoldPerShield()).isEqualTo(3);
         assertThat(named("Leonardo's Workshop").tags()).contains(BuildingDef.TAG_HALF_UPGRADE_COST);
-        List<UnitDef> units = Civ3Scenario.unitTypes(RULES);
+        List<UnitDef> units = Civ3Rules.unitTypes(RULES);
         // «Upgrade Unit» стоит ровно у тех, кому есть во что улучшаться.
         assertThat(units).allSatisfy(unit -> assertThat(unit.tags().contains(UnitRules.TAG_UPGRADES))
                 .as(unit.id()).isEqualTo(!unit.upgradesTo().isEmpty()));

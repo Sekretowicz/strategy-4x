@@ -147,15 +147,15 @@ public final class Civ3Buildings {
     }
 
     static String[] ids(BiqFile biq) {
-        return Civ3Scenario.ids(biq.section("BLDG"), NAME, 32, "building_");
+        return Civ3Rules.ids(biq.section("BLDG"), NAME, 32, "building_");
     }
 
     /** Постройки в порядке файла: города сценария ссылаются на них номерами. */
     public static List<BuildingDef> defs(BiqFile biq) {
         List<BiqFile.Record> records = biq.section("BLDG");
         String[] ids = ids(biq);
-        String[] techIds = Civ3Scenario.ids(biq.section("TECH"), 0, 32, "tech_");
-        String[] resourceIds = Civ3Scenario.ids(biq.section("GOOD"), 0, 24, "resource_");
+        String[] techIds = Civ3Rules.ids(biq.section("TECH"), 0, 32, "tech_");
+        String[] resourceIds = Civ3Rules.ids(biq.section("GOOD"), 0, 24, "resource_");
         TagQuery water = TagQuery.any(TerrainDef.TAG_WATER);
         int[] partCounts = spaceshipParts(biq);
         List<BuildingDef> result = new ArrayList<>(records.size());

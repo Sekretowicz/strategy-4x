@@ -17,7 +17,7 @@ class DiseaseImportTest {
 
     @Test
     void jungleMarshAndFloodPlainCarryDiseaseAndOnlyFloodPlainIsCurable() {
-        List<TerrainDef> terrains = Civ3Scenario.terrainTypes(RULES);
+        List<TerrainDef> terrains = Civ3Rules.terrainTypes(RULES);
 
         for (String id : List.of("jungle", "marsh", "flood_plain")) {
             assertThat(terrain(terrains, id).diseasePercent()).as(id).isEqualTo(50);
@@ -33,12 +33,12 @@ class DiseaseImportTest {
 
     @Test
     void sanitationCuresAndScenarioRulesHaveDisease() {
-        List<String> curing = Civ3Scenario.techs(RULES).stream()
+        List<String> curing = Civ3Rules.techs(RULES).stream()
                 .filter(tech -> tech.tags().contains(TechDef.TAG_CURES_DISEASE)).map(TechDef::id).toList();
 
         assertThat(curing).containsExactly("sanitation");
-        assertThat(Civ3Scenario.gameRules(RULES).disease()).isEqualTo(DiseaseParams.standard());
-        assertThat(Civ3Scenario.techTags(1 << 3)).containsExactly(TechDef.TAG_CURES_DISEASE);
+        assertThat(Civ3Rules.gameRules(RULES).disease()).isEqualTo(DiseaseParams.standard());
+        assertThat(Civ3Rules.techTags(1 << 3)).containsExactly(TechDef.TAG_CURES_DISEASE);
     }
 
     private static TerrainDef terrain(List<TerrainDef> terrains, String id) {

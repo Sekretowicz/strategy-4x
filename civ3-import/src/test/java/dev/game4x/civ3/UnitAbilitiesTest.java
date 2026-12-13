@@ -15,19 +15,19 @@ class UnitAbilitiesTest {
 
     @Test
     void radarBitBecomesTag() {
-        assertThat(Civ3Scenario.abilityTags(1 << 5)).containsExactly(UnitDef.TAG_RADAR);
-        assertThat(Civ3Scenario.abilityTags(1 << 5 | 1 << 21))
+        assertThat(Civ3Rules.abilityTags(1 << 5)).containsExactly(UnitDef.TAG_RADAR);
+        assertThat(Civ3Rules.abilityTags(1 << 5 | 1 << 21))
                 .containsExactlyInAnyOrder(UnitDef.TAG_RADAR, AirRules.TAG_STEALTH);
-        assertThat(Civ3Scenario.abilityTags(1 << 3)).containsExactly(BombardRules.TAG_ONE_SHOT);
+        assertThat(Civ3Rules.abilityTags(1 << 3)).containsExactly(BombardRules.TAG_ONE_SHOT);
         // Бит 4 — «все клетки как дорога», бит 6 — морская пехота (читается отдельно): меток здесь не дают.
-        assertThat(Civ3Scenario.abilityTags(1 << 4 | 1 << 6)).isEmpty();
+        assertThat(Civ3Rules.abilityTags(1 << 4 | 1 << 6)).isEmpty();
     }
 
     @Test
     void visionNumbersFollowCiv3() {
-        assertThat(Civ3Scenario.VISION.fog()).isTrue();
-        assertThat(Civ3Scenario.VISION.radius()).isEqualTo(1);
-        assertThat(Civ3Scenario.VISION.radarRadius()).isEqualTo(2);
-        assertThat(Civ3Scenario.VISION.heights()).containsEntry("hills", 1).containsEntry("mountains", 2);
+        assertThat(Civ3Rules.VISION.fog()).isTrue();
+        assertThat(Civ3Rules.VISION.radius()).isEqualTo(1);
+        assertThat(Civ3Rules.VISION.radarRadius()).isEqualTo(2);
+        assertThat(Civ3Rules.VISION.heights()).containsEntry("hills", 1).containsEntry("mountains", 2);
     }
 }

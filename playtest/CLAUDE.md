@@ -77,7 +77,7 @@
   варваров при заданной агрессивности — `BarbarianScale.standard()` (наши, не оригинала), типы их юнитов — из файла;
   оптимальное число городов (`optimalCities`, OCN) — по размеру карты спеки (`Civ3Ruleset.optimalCities`):
   размер, записанный в файле, берёт число своей записи (80 × 80 — «Small», 17), любой другой — оценку по площади
-  (`Civ3Scenario.estimateOptimalCities`; 50 × 50 в `settle` — 13).
+  (`Civ3Rules.estimateOptimalCities`; 50 × 50 в `settle` — 13).
 - `Metric` (на игрока) и `Metric.Global` (на мир) — список метрик; имя в JSON и критериях — строчными. Всё до
   `FIRST_COUNTER` читается из мира в момент замера, дальше — накопительные счётчики.
 - Метрики рабочих: `worked_tiles` — клеток с жителями, `raw_tiles` — из них неулучшенных (`WorkerNeed.rawWorked`),

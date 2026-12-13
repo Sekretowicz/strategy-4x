@@ -77,8 +77,8 @@ class ArchitectureTest {
     private static final Set<String> CIV3_RENDER_TOUCHING_WORLD = Set.of();
 
     /** Файлы клиентов, которые читают формат Civ3 мимо импортёра ({@code dev.game4x.civ3.*}); Фаза 3. */
-    private static final Set<String> DESKTOP_USING_BIQ = Set.of("GeneratedMap.java", "PrototypeGame.java", "ScenarioTrace.java");
-    private static final Set<String> PLAYTEST_USING_BIQ = Set.of("Launcher.java", "GameLauncher.java");
+    private static final Set<String> DESKTOP_USING_BIQ = Set.of("GeneratedMap.java");
+    private static final Set<String> PLAYTEST_USING_BIQ = Set.of();
 
     /** Пары пакетов {@code core}, зависящие друг от друга в обе стороны; цель — пустое множество. */
     private static final Set<String> PACKAGE_CYCLES = Set.of("diplomacy<->mechanics");
@@ -107,8 +107,8 @@ class ArchitectureTest {
 
     @Test
     void clientsReadTheCiv3FormatOnlyInKnownPlaces() throws IOException {
-        // Набор правил Civ3Ruleset — часть импортёра и клиентам доступен; формат файла (BiqFile и разбор записей) — нет.
-        Pattern civ3 = Pattern.compile("dev\\.game4x\\.civ3\\.(?!Civ3Ruleset)");
+        // Сценарий, правила и метаданные Civ3 — часть импортёра и клиентам доступны; формат файла (BiqFile, PkwareDcl) — нет.
+        Pattern civ3 = Pattern.compile("dev\\.game4x\\.civ3\\.(BiqFile|PkwareDcl)");
         ratchet(filesWith(DESKTOP, civ3), DESKTOP_USING_BIQ, "desktop using civ3-import classes");
         ratchet(filesWith(PLAYTEST, civ3), PLAYTEST_USING_BIQ, "playtest using civ3-import classes");
         assertThat(filesWith(RENDER_CIV3, civ3)).as("render-civ3 must not read the Civ3 file format").isEmpty();

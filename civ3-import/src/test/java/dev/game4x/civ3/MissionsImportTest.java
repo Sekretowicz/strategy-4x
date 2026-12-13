@@ -17,7 +17,7 @@ class MissionsImportTest {
 
     @Test
     void missionsComeFromEspnInOrder() {
-        List<MissionDef> missions = Civ3Scenario.gameRules(RULES).diplomacy().missions();
+        List<MissionDef> missions = Civ3Rules.gameRules(RULES).diplomacy().missions();
 
         assertThat(missions).hasSize(9);
         MissionDef embassy = missions.get(0);

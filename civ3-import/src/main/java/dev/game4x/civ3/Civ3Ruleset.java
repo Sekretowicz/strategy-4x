@@ -75,13 +75,13 @@ public final class Civ3Ruleset {
                 throw new IllegalStateException(file + " has no " + name + " section: " + sections);
             }
         }
-        this.terrains = Civ3Scenario.terrainTypes(biq);
-        this.resources = Civ3Scenario.resourceTypes(biq);
-        this.units = Civ3Scenario.unitTypes(biq);
-        this.techs = Civ3Scenario.techs(biq);
-        this.civs = Civ3Scenario.civs(biq);
+        this.terrains = Civ3Rules.terrainTypes(biq);
+        this.resources = Civ3Rules.resourceTypes(biq);
+        this.units = Civ3Rules.unitTypes(biq);
+        this.techs = Civ3Rules.techs(biq);
+        this.civs = Civ3Rules.civs(biq);
         this.buildings = Civ3Buildings.defs(biq);
-        this.rules = Civ3Scenario.gameRules(biq);
+        this.rules = Civ3Rules.gameRules(biq);
         require("terrain types", terrains.size());
         require("resources", resources.size());
         require("unit types", units.size());
@@ -159,17 +159,17 @@ public final class Civ3Ruleset {
 
     /** Оптимальное число городов (OCN) карты такого размера: из записи размеров мира файла, а без записи — оценка. */
     public int optimalCities(int width, int height) {
-        return Civ3Scenario.optimalCities(biq, width, height);
+        return Civ3Rules.optimalCities(biq, width, height);
     }
 
     /** Размеры мира файла (WSIZ): Tiny … Huge в стандартных правилах. */
-    public List<Civ3Scenario.WorldSize> worldSizes() {
-        return Civ3Scenario.worldSizes(biq);
+    public List<Civ3Rules.WorldSize> worldSizes() {
+        return Civ3Rules.worldSizes(biq);
     }
 
     /** Стартовые юниты файла (RULE): общие для всех и разведчик экспансионистов. */
-    public Civ3Scenario.StartUnits startUnits() {
-        return Civ3Scenario.startUnits(biq);
+    public Civ3Rules.StartUnits startUnits() {
+        return Civ3Rules.startUnits(biq);
     }
 
     /** Цивилизации, которые достаются игрокам (без варваров). */

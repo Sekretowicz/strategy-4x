@@ -10,13 +10,13 @@
 (`War.LOCKED`, `Peace.LOCKED`, `Offer.LOCKED`), а при зафиксированном мире — не ударить (`Attack.ALLY`) и не занять
 город (`lockedPeace`); союз сценария — `allyForever` (мир зафиксирован и бит `World.scenarioAllied`, проверка —
 `scenarioAllies`): только у него наивысшее отношение, цены союзника в `DealAi` и общая коалиционная победа, а
-просто зафиксированный мир (партия без войн, `PlaytestSpec.peace`) их не даёт; из `.biq` — секция GAME (`Civ3Scenario.civAlliances`, `allianceNames`). Знакомство — бит на пару
+просто зафиксированный мир (партия без войн, `PlaytestSpec.peace`) их не даёт; из `.biq` — секция GAME (`Civ3WorldBuilder.civAlliances`, `allianceNames`). Знакомство — бит на пару
 (`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
 направленную пару (`canEstablishEmbassy`/`establishEmbassy`, причина отказа — `Embassy`), `capital`, `knowsTag`
 (умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — только флаг.
 Числа — `GameRules.diplomacy` (`DiplomacyParams`; `NONE` — сделок и посольств нет), метки технологий —
 `TechDef.TAG_EMBASSY`, `TAG_PROTECTION`, `TAG_PASSAGE`, `TAG_ALLIANCE`, `TAG_EMBARGO`, `TAG_MAP_TRADE`,
-`TAG_CONTACT_TRADE` (из `.biq` — биты 0, 8–11, 15, 16 флагов TECH, `Civ3Scenario.TECH_FLAG_TAGS`).
+`TAG_CONTACT_TRADE` (из `.biq` — биты 0, 8–11, 15, 16 флагов TECH, `Civ3Rules.TECH_FLAG_TAGS`).
 `DealRules` — сделки: пункт — один `long` (`item(вид, кто даёт, аргумент, количество)`, вид — `Kind`),
 предложение — `long[]`; `canOffer` (причина — `Offer`; рабочего отдают только из своей столицы — `NOT_IN_CAPITAL`), `offerable`, `canSign`/`sign` (разовые пункты исполняются,
 длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются; подписанную слышит слушатель
@@ -62,7 +62,7 @@
 помнит реванш, прошлые войны и вражду. `DealRules.boundDeals` — сколько сделок в сроке сорвёт война пары.
 
 `EspionageRules` — миссии дипломатов и шпионов экрана шпионажа: список — `DiplomacyParams.missions` (`MissionDef`: id
-`EspionageRules.MISSION_*`, имя, описание, базовая цена, кто проводит; из `.biq` — секция ESPN, `Civ3Scenario.missions`),
+`EspionageRules.MISSION_*`, имя, описание, базовая цена, кто проводит; из `.biq` — секция ESPN, `Civ3Rules.missions`),
 `canPerform` (причина — `Mission`), `perform`, `diplomaticAdvance` (технология посольств), `espionageAdvance` (знает
 технологию разведуправления), `intelligenceCenter` (город с постройкой `BuildingDef.TAG_SPY_MISSIONS`), `canConduct`
 (кнопка E), `needsCity`, `risky`, `implemented`. Дипломатические миссии, кроме посольства, требуют посольства у цели;

@@ -17,7 +17,7 @@ class LocalBarbariansTest {
         assumeTrue(root != null, "Civ3 is not installed locally");
         BiqFile rules = BiqFile.read(root.resolve("Conquests").resolve("conquests.biq"));
 
-        BarbarianParams barbarians = Civ3Scenario.gameRules(rules).barbarians();
+        BarbarianParams barbarians = Civ3Rules.gameRules(rules).barbarians();
 
         assertThat(barbarians.basicUnit()).isEqualTo("warrior");
         assertThat(barbarians.advancedUnit()).isEqualTo("horseman");

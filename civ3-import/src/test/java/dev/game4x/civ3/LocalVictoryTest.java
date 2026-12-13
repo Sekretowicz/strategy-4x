@@ -26,7 +26,7 @@ class LocalVictoryTest {
 
     @Test
     void pacificWarIsWonByCoalitionPointsOrDomination() {
-        VictoryParams victory = Civ3Scenario.victory(conquest("9 WWII in the Pacific.biq"));
+        VictoryParams victory = Civ3Rules.victory(conquest("9 WWII in the Pacific.biq"));
 
         assertThat(victory.has(Mode.VICTORY_POINTS)).isTrue();
         assertThat(victory.has(Mode.DOMINATION)).isTrue();
@@ -72,14 +72,14 @@ class LocalVictoryTest {
     @Test
     void shortGameModesAndKingsAreRead() {
         BiqFile sengoku = conquest("7 Sengoku - Sword of the Shogun.biq");
-        VictoryParams victory = Civ3Scenario.victory(sengoku);
+        VictoryParams victory = Civ3Rules.victory(sengoku);
         assertThat(victory.has(Mode.REGICIDE)).isTrue();
         assertThat(victory.has(Mode.CONQUEST)).isTrue();
         assertThat(victory.has(Mode.VICTORY_POINTS)).isFalse();
-        assertThat(Civ3Scenario.unitTypes(sengoku)).filteredOn(type -> type.tags().contains(UnitDef.TAG_KING))
+        assertThat(Civ3Rules.unitTypes(sengoku)).filteredOn(type -> type.tags().contains(UnitDef.TAG_KING))
                 .isNotEmpty().allMatch(type -> type.id().startsWith("shogun"));
 
-        VictoryParams middleAges = Civ3Scenario.victory(conquest("4 Middle Ages.biq"));
+        VictoryParams middleAges = Civ3Rules.victory(conquest("4 Middle Ages.biq"));
         assertThat(middleAges.has(Mode.MASS_REGICIDE)).isTrue();
         assertThat(middleAges.pointLimit()).isEqualTo(30000);
     }

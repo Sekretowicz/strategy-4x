@@ -97,12 +97,12 @@ class LocalBuildingsTest {
         // Захваченные города: шесть ступеней отношения к чужой культуре из секции CULT, юнит усмиряет одного.
         OccupationParams occupation = new OccupationParams(new int[] {300, 200, 100, 75, 50, 33},
                 new int[] {40, 50, 60, 70, 80, 90}, new int[] {30, 40, 50, 60, 70, 80}, 1, true, 2000, 4);
-        assertThat(Civ3Scenario.gameRules(rules).mood())
+        assertThat(Civ3Rules.gameRules(rules).mood())
                 .isEqualTo(new MoodParams(2, 2, 1, 6, 20, 20, 2).withOccupation(occupation));
         assertThat(find(buildings, "harbor").tags()).contains(BuildingDef.TAG_WATER_TRADE);
         assertThat(find(buildings, "airport").tags()).contains(BuildingDef.TAG_AIR_TRADE);
         // Формы правления: с деспотии начинают, анархию пережидают, республика платит золотом.
-        List<GovernmentDef> governments = Civ3Scenario.gameRules(rules).governments();
+        List<GovernmentDef> governments = Civ3Rules.gameRules(rules).governments();
         assertThat(governments).extracting(GovernmentDef::id).contains("anarchy", "despotism", "monarchy",
                 "republic", "democracy");
         GovernmentDef despotism = governments.stream().filter(GovernmentDef::start).findFirst().orElseThrow();

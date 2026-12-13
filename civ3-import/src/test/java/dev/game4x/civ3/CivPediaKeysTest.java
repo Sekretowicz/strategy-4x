@@ -14,13 +14,13 @@ class CivPediaKeysTest {
     void everyCivHasItsRaceKey() {
         BiqFile rules = BiqFile.read(Path.of("../biq/conquests.biq"));
 
-        Map<String, String> keys = Civ3Scenario.civPediaKeys(rules);
+        Map<String, String> keys = Civ3Meta.civPediaKeys(rules);
 
-        assertThat(keys).hasSameSizeAs(Civ3Scenario.civs(rules));
+        assertThat(keys).hasSameSizeAs(Civ3Rules.civs(rules));
         assertThat(keys.get("rome")).isEqualToIgnoringCase("RACE_Romans");
         assertThat(keys.get("america")).isEqualToIgnoringCase("RACE_American");
         assertThat(keys.values()).allMatch(key -> key.toUpperCase().startsWith("RACE_"));
         // Номера записей RACE: нулевая — варвары, Рим — первая.
-        assertThat(Civ3Scenario.civNumbers(rules).get("rome")).isEqualTo(1);
+        assertThat(Civ3Meta.civNumbers(rules).get("rome")).isEqualTo(1);
     }
 }

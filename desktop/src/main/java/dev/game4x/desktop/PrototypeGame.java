@@ -1,5 +1,7 @@
 package dev.game4x.desktop;
 
+import dev.game4x.civ3.Civ3Meta;
+
 import dev.game4x.rendercommon.MinimapImage;
 import dev.game4x.rendercommon.UnitNames;
 import dev.game4x.gui.Popup;
@@ -1399,7 +1401,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         try {
             return java.nio.file.Files.isRegularFile(rules)
-                    ? Civ3Scenario.techPositions(dev.game4x.civ3.BiqFile.read(rules)) : java.util.Map.of();
+                    ? Civ3Meta.techPositions(rules) : java.util.Map.of();
         } catch (RuntimeException e) {
             return java.util.Map.of();
         }
@@ -4789,7 +4791,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /**
      * Слова цивилизаций для сообщений советников по id: народ, титул правителя, прилагательное
-     * ({@code Civ3Scenario.civWords}); знание клиента, из правил Civ3.
+     * ({@code Civ3Meta.civWords}); знание клиента, из правил Civ3.
      */
     private Map<String, String[]> civWords = Map.of();
     /** Ключ записи цивилопедии по id цивилизации: по нему находятся портреты правителя. */

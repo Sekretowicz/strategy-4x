@@ -14,9 +14,9 @@ class EraResearchersTest {
     void everyEraNamesItsResearchers() {
         BiqFile rules = BiqFile.read(Path.of("../biq/conquests.biq"));
 
-        List<List<String>> names = Civ3Scenario.eraResearchers(rules);
+        List<List<String>> names = Civ3Meta.eraResearchers(rules);
 
-        assertThat(names).hasSize(Civ3Scenario.eraPediaKeys(rules).size());
+        assertThat(names).hasSize(Civ3Meta.eraPediaKeys(rules).size());
         assertThat(names).allMatch(era -> !era.isEmpty());
         assertThat(names.get(0)).containsExactly("Mystics", "Sages", "Prophets");
     }

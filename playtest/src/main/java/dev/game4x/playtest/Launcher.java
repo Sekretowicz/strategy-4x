@@ -91,7 +91,7 @@ public final class Launcher extends JFrame {
     private final JSpinner size = spinner(80, 20, 400, 2);
     /** Размеры мира файла (WSIZ) и «Custom» последним: выбор размера ставит сторону карты и число игроков. */
     private final JComboBox<String> sizeChoice = new JComboBox<>();
-    private final List<dev.game4x.civ3.Civ3Scenario.WorldSize> worldSizes;
+    private final List<dev.game4x.civ3.Civ3Rules.WorldSize> worldSizes;
     /** Пресеты мира — файлы {@code playtest/worlds/*.json}: накладываются на поля генератора. */
     private final JComboBox<String> worldPreset = new JComboBox<>();
     private final Map<String, JsonNode> worldPresets = new LinkedHashMap<>();
@@ -313,7 +313,7 @@ public final class Launcher extends JFrame {
         form.section("Game");
         form.row("Name", name);
         form.row("Seeds (1,4,9 or 1-5)", seeds);
-        for (dev.game4x.civ3.Civ3Scenario.WorldSize each : worldSizes) {
+        for (dev.game4x.civ3.Civ3Rules.WorldSize each : worldSizes) {
             sizeChoice.addItem(String.format(Locale.ROOT, "%s — %d × %d, %d civs", each.name(), each.width(),
                     each.height(), each.civs()));
         }
@@ -432,7 +432,7 @@ public final class Launcher extends JFrame {
 
         JPanel unitPanel = new JPanel(new BorderLayout(4, 4));
         unitPanel.setBorder(BorderFactory.createTitledBorder("Start units"));
-        dev.game4x.civ3.Civ3Scenario.StartUnits file = biq.startUnits();
+        dev.game4x.civ3.Civ3Rules.StartUnits file = biq.startUnits();
         fileUnits.setText("As in the file: " + String.join(", ", file.units().stream().map(this::unitName).toList())
                 + (file.scout() == null ? "" : "; " + unitName(file.scout()) + " for expansionists"));
         fileUnits.setSelected(true);
@@ -960,7 +960,7 @@ public final class Launcher extends JFrame {
         if (custom) {
             return;
         }
-        dev.game4x.civ3.Civ3Scenario.WorldSize chosen = worldSizes.get(index);
+        dev.game4x.civ3.Civ3Rules.WorldSize chosen = worldSizes.get(index);
         size.setValue(chosen.width());
         if (!loading) {
             playerCount.setValue(Math.min(Math.max(1, chosen.civs()), civNames.size()));

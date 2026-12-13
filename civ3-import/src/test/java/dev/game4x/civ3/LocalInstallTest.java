@@ -82,7 +82,7 @@ class LocalInstallTest {
     @Test
     void readsStandardResources() {
         BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
-        List<ResourceDef> resources = Civ3Scenario.resourceTypes(rules);
+        List<ResourceDef> resources = Civ3Rules.resourceTypes(rules);
 
         assertThat(resources).extracting(ResourceDef::id).contains("horses", "iron", "wheat", "fish");
         ResourceDef horses = resources.stream().filter(r -> r.id().equals("horses")).findFirst().orElseThrow();
@@ -94,7 +94,7 @@ class LocalInstallTest {
         assertThat(wheat.kind()).isEqualTo(ResourceDef.Kind.BONUS);
         assertThat(wheat.appearancePercent()).isZero();
         assertThat(wheat.food()).isPositive();
-        assertThat(Civ3Scenario.resourceIcons(rules)).containsKeys("horses", "wheat");
+        assertThat(Civ3Meta.resourceIcons(rules)).containsKeys("horses", "wheat");
     }
 
     @Test
@@ -115,7 +115,7 @@ class LocalInstallTest {
 
     @Test
     void readsStandardGameRules() {
-        GameRules rules = Civ3Scenario.gameRules(BiqFile.read(conquests().resolve("conquests.biq")));
+        GameRules rules = Civ3Rules.gameRules(BiqFile.read(conquests().resolve("conquests.biq")));
 
         assertThat(rules.foodPerCitizen()).isEqualTo(2);
         assertThat(rules.townMaxSize()).isEqualTo(6);
@@ -186,7 +186,7 @@ class LocalInstallTest {
     @Test
     void readsStandardUnitTypes() {
         BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
-        List<UnitDef> units = Civ3Scenario.unitTypes(rules);
+        List<UnitDef> units = Civ3Rules.unitTypes(rules);
 
         UnitDef settler = units.stream().filter(u -> u.id().equals("settler")).findFirst().orElseThrow();
         assertThat(settler.tags()).contains(UnitRules.TAG_FOUNDS_CITY);
@@ -207,13 +207,13 @@ class LocalInstallTest {
         assertThat(warrior.tags()).doesNotContain(UnitRules.TAG_AMPHIBIOUS);
         UnitDef marine = units.stream().filter(u -> u.id().equals("marine")).findFirst().orElseThrow();
         assertThat(marine.tags()).contains(UnitRules.TAG_AMPHIBIOUS);
-        assertThat(Civ3Scenario.unitIcons(rules)).containsKeys("settler", "warrior");
+        assertThat(Civ3Meta.unitIcons(rules)).containsKeys("settler", "warrior");
         // Лучник стреляет с места, воин подбегает.
-        assertThat(Civ3Scenario.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
+        assertThat(Civ3Meta.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
         // С начала игры строят тех, кому не нужна технология: поселенец стоит двух жителей.
         assertThat(settler.populationCost()).isEqualTo(2);
         // Четыре уровня опыта со здоровьем 2, 3, 4, 5; юнит появляется обычным.
-        var gameRules = Civ3Scenario.gameRules(rules);
+        var gameRules = Civ3Rules.gameRules(rules);
         assertThat(gameRules.experience()).extracting(level -> level.hitPoints()).containsExactly(2, 3, 4, 5);
         assertThat(gameRules.experience().get(gameRules.startExperience()).name()).isEqualTo("Regular");
         assertThat(gameRules.experience().get(1).retreatPercent()).isBetween(1, 99);
@@ -239,8 +239,8 @@ class LocalInstallTest {
     @Test
     void readsCivilizationsAndTechs() {
         BiqFile rules = BiqFile.read(conquests().resolve("conquests.biq"));
-        var techs = Civ3Scenario.techs(rules);
-        var civs = Civ3Scenario.civs(rules);
+        var techs = Civ3Rules.techs(rules);
+        var civs = Civ3Rules.civs(rules);
 
         var bronze = techs.stream().filter(t -> t.id().equals("bronze_working")).findFirst().orElseThrow();
         assertThat(bronze.era()).isZero();
@@ -270,7 +270,7 @@ class LocalInstallTest {
         assertThat(rome.cityNames().get(0)).isEqualTo("Rome");
         assertThat(rome.traits()).containsExactlyInAnyOrder("militaristic", "commercial");
         assertThat(rome.startTechs()).containsExactlyInAnyOrder("warrior_code", "alphabet");
-        assertThat(Civ3Scenario.civColors(rules)).containsKey("rome");
+        assertThat(Civ3Meta.civColors(rules)).containsKey("rome");
         // Пристрастия ИИ в производстве: «build often»; «build never» в стандартных правилах пуст.
         assertThat(rome.buildOften()).containsExactlyInAnyOrder(BuildFocus.OFFENSE, BuildFocus.DEFENSE,
                 BuildFocus.GROWTH, BuildFocus.PRODUCTION);
@@ -278,17 +278,17 @@ class LocalInstallTest {
         assertThat(civs.stream().filter(c -> c.id().equals("england")).findFirst().orElseThrow().buildOften())
                 .containsExactlyInAnyOrder(BuildFocus.NAVAL, BuildFocus.WEALTH, BuildFocus.TRADE, BuildFocus.CULTURE);
         // Рим — средиземноморская группа, Китай — азиатская, Англия — европейская.
-        assertThat(Civ3Scenario.civCultures(rules)).containsEntry("rome", 2).containsEntry("china", 4)
+        assertThat(Civ3Meta.civCultures(rules)).containsEntry("rome", 2).containsEntry("china", 4)
                 .containsEntry("england", 1);
-        int[] bronzeBox = Civ3Scenario.techPositions(rules).get("bronze_working");
+        int[] bronzeBox = Civ3Meta.techPositions(rules).get("bronze_working");
         assertThat(bronzeBox[0]).isBetween(1, 1023);
         assertThat(bronzeBox[1]).isBetween(1, 767);
-        assertThat(Civ3Scenario.techPediaKeys(rules)).containsEntry("bronze_working", "TECH_Bronze_Working");
-        assertThat(Civ3Scenario.techBuildings(rules).get("industrialization")).contains("BLDG_Factory", "BLDG_Coal_Plant");
-        assertThat(Civ3Scenario.unitPediaKeys(rules)).containsEntry("warrior", "PRTO_Warrior");
-        assertThat(Civ3Scenario.techBuildings(rules).get("pottery")).containsExactly("BLDG_Granary");
+        assertThat(Civ3Meta.techPediaKeys(rules)).containsEntry("bronze_working", "TECH_Bronze_Working");
+        assertThat(Civ3Meta.techBuildings(rules).get("industrialization")).contains("BLDG_Factory", "BLDG_Coal_Plant");
+        assertThat(Civ3Meta.unitPediaKeys(rules)).containsEntry("warrior", "PRTO_Warrior");
+        assertThat(Civ3Meta.techBuildings(rules).get("pottery")).containsExactly("BLDG_Granary");
 
-        var gameRules = Civ3Scenario.gameRules(rules);
+        var gameRules = Civ3Rules.gameRules(rules);
         assertThat(gameRules.techRate()).isEqualTo(240);
         assertThat(gameRules.minResearchTurns()).isEqualTo(4);
         assertThat(gameRules.maxResearchTurns()).isEqualTo(50);
@@ -297,12 +297,12 @@ class LocalInstallTest {
         assertThat(gameRules.job(dev.game4x.core.data.Job.IRRIGATION).turns()).isEqualTo(8);
         assertThat(gameRules.job(dev.game4x.core.data.Job.MINE).turns()).isEqualTo(12);
         assertThat(gameRules.roadMoveDivisor()).isEqualTo(3);
-        var worker = Civ3Scenario.unitTypes(rules).stream().filter(u -> u.id().equals("worker")).findFirst().orElseThrow();
+        var worker = Civ3Rules.unitTypes(rules).stream().filter(u -> u.id().equals("worker")).findFirst().orElseThrow();
         assertThat(worker.tags()).contains("work_road", "work_mine", "work_irrigation", "work_fortress",
                 UnitRules.TAG_JOINS_CITY).doesNotContain(UnitRules.TAG_PILLAGE);
-        var warrior = Civ3Scenario.unitTypes(rules).stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
+        var warrior = Civ3Rules.unitTypes(rules).stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
         assertThat(warrior.tags()).contains(UnitRules.TAG_PILLAGE).doesNotContain(UnitRules.TAG_JOINS_CITY);
-        var terrain = Civ3Scenario.terrainTypes(rules);
+        var terrain = Civ3Rules.terrainTypes(rules);
         var hills = terrain.stream().filter(t -> t.id().equals("hills")).findFirst().orElseThrow();
         assertThat(hills.mineShields()).isEqualTo(2);
         assertThat(hills.irrigationFood()).isZero();
@@ -333,7 +333,7 @@ class LocalInstallTest {
         Path file = conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq");
         World world = Civ3Scenario.load(file).world();
 
-        assertThat(Civ3Scenario.allianceNames(BiqFile.read(file))).contains("Allies", "Japanese Empire");
+        assertThat(Civ3WorldBuilder.allianceNames(BiqFile.read(file))).contains("Allies", "Japanese Empire");
         int japan = -1;
         for (int player = 0; player < world.playerCount(); player++) {
             if (world.playerCiv(player) != null && world.playerCiv(player).name().equals("Japan")) {
@@ -416,7 +416,7 @@ class LocalInstallTest {
     void readsBombardmentAndMissilesOfStandardRules() {
         BiqFile biq = BiqFile.read(conquests().resolve("conquests.biq"));
         Map<String, UnitDef> units = new TreeMap<>();
-        for (UnitDef def : Civ3Scenario.unitTypes(biq)) {
+        for (UnitDef def : Civ3Rules.unitTypes(biq)) {
             units.put(def.id(), def);
         }
 
@@ -437,14 +437,14 @@ class LocalInstallTest {
         assertThat(units.get("nuclear_submarine").capacity()).isEqualTo(1);
         assertThat(units.get("destroyer").tags()).doesNotContain(TransportRules.TAG_CARRIES_MISSILES);
         assertThat(units.get("carrier").tags()).contains(TransportRules.TAG_CARRIES_AIR);
-        assertThat(Civ3Scenario.gameRules(biq).bombard()).isEqualTo(new BombardParams(16, 16, 50, 5, 10, 4));
+        assertThat(Civ3Rules.gameRules(biq).bombard()).isEqualTo(new BombardParams(16, 16, 50, 5, 10, 4));
     }
 
     @Test
     void readsAirMissionsAndAirDefenseOfStandardRules() {
         BiqFile biq = BiqFile.read(conquests().resolve("conquests.biq"));
         Map<String, UnitDef> units = new TreeMap<>();
-        for (UnitDef def : Civ3Scenario.unitTypes(biq)) {
+        for (UnitDef def : Civ3Rules.unitTypes(biq)) {
             units.put(def.id(), def);
         }
 
@@ -475,7 +475,7 @@ class LocalInstallTest {
 
     @Test
     void readsStandardTerrainRules() {
-        List<TerrainDef> terrains = Civ3Scenario.terrainTypes(BiqFile.read(conquests().resolve("conquests.biq")));
+        List<TerrainDef> terrains = Civ3Rules.terrainTypes(BiqFile.read(conquests().resolve("conquests.biq")));
 
         assertThat(terrains).hasSize(14);
         TerrainDef hills = terrains.get(5);

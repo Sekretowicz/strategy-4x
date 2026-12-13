@@ -120,7 +120,7 @@ public final class GameLauncher extends JFrame {
     private final JPanel opponentPanel = new JPanel(new GridLayout(0, 2, 6, 2));
     private final List<JComboBox<String>> opponentSlots = new ArrayList<>();
     private final JComboBox<String> size = new JComboBox<>();
-    private final List<dev.game4x.civ3.Civ3Scenario.WorldSize> sizes;
+    private final List<dev.game4x.civ3.Civ3Rules.WorldSize> sizes;
     /** Пресет мира в окне «World settings»: «Custom» и файлы {@code playtest/worlds}; выбор кладёт его числа в поля. */
     private final JComboBox<String> world = new JComboBox<>();
     /** Поля генератора карты ({@link PlaytestSpec.MapSpec}) по имени в спеке; подписи — {@link #MAP_LABELS}. */
@@ -288,7 +288,7 @@ public final class GameLauncher extends JFrame {
         }
         civ.addItem(RANDOM);
         civNames.forEach(civ::addItem);
-        for (dev.game4x.civ3.Civ3Scenario.WorldSize each : sizes) {
+        for (dev.game4x.civ3.Civ3Rules.WorldSize each : sizes) {
             size.addItem(each.name() + " (" + each.width() + " × " + each.width() + ", " + each.civs() + " civs)");
         }
         size.addItem(AS_SETUP);

@@ -37,7 +37,7 @@ paths:
   (`DiplomacyDialog.onAsked`) идут в запись (`GameRecord.proposal`, `offer`), подписанные сделки — сами, через
   `WorldEvents.dealSigned`. Esc — шаг назад. Экран зовёт правила на мире
   напрямую (приказов-объектов нет). Реплики обеих сторон и названия разделов — из `Text/diplomacy.txt`
-  (`Civ3Diplomacy` в `assets`; блок реплик цивилизации — по номеру её записи RACE, `Civ3Scenario.civNumbers`):
+  (`Civ3Diplomacy` в `assets`; блок реплик цивилизации — по номеру её записи RACE, `Civ3Meta.civNumbers`):
   приветствие `AIPEACEGREETINGS`/`AIWARGREETINGS`, у стола `AIPROPOSALRESPONSE`, согласие `AIWILLACCEPT`
   (мир — `AIACCEPTPEACE`), отказы по ступеням `DealAi.Verdict` — `AIWEAKREJECT`, `AINEUTRALREJECT`,
   `AISTRONGREJECT`, `AITOTALREJECT`, встречное `AICOUNTERPEACE`/`AINOCOUNTERPEACE` (в войну — `...WAR`), ответы

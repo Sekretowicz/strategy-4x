@@ -19,7 +19,7 @@ class ClearingImportTest {
 
     @Test
     void clearingJobsComeFromTfrmAndForestShieldsFromRule() {
-        GameRules rules = Civ3Scenario.gameRules(RULES);
+        GameRules rules = Civ3Rules.gameRules(RULES);
 
         assertThat(rules.job(Job.CLEAR_FOREST).turns()).isEqualTo(4);
         assertThat(rules.job(Job.CLEAR_FOREST).shields()).isEqualTo(10);
@@ -30,7 +30,7 @@ class ClearingImportTest {
 
     @Test
     void eachCoverKnowsWhichJobClearsIt() {
-        List<TerrainDef> terrains = Civ3Scenario.terrainTypes(RULES);
+        List<TerrainDef> terrains = Civ3Rules.terrainTypes(RULES);
 
         assertThat(clearedBy(terrains, "forest")).isEqualTo(Job.CLEAR_FOREST);
         assertThat(clearedBy(terrains, "jungle")).isEqualTo(Job.CLEAR_WETLANDS);
@@ -42,7 +42,7 @@ class ClearingImportTest {
 
     @Test
     void workersCanClear() {
-        UnitDef worker = Civ3Scenario.unitTypes(RULES).stream().filter(type -> type.id().equals("worker"))
+        UnitDef worker = Civ3Rules.unitTypes(RULES).stream().filter(type -> type.id().equals("worker"))
                 .findFirst().orElseThrow();
 
         assertThat(worker.tags()).contains(WorkRules.TAG_CLEAR_FOREST, WorkRules.TAG_CLEAR_WETLANDS);
