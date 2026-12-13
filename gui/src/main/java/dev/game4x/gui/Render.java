@@ -61,6 +61,12 @@ public interface Render {
 
     void paint(Segment segment);
 
+    void paint(IconRow row);
+
+    void paint(IconBox box);
+
+    void paint(ProgressBar bar);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

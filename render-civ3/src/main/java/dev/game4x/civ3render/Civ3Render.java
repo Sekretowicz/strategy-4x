@@ -525,6 +525,33 @@ public final class Civ3Render implements Render, Disposable {
     }
 
     @Override
+    public void paint(dev.game4x.gui.IconRow row) {
+        if (city.hasSheets()) {
+            city.iconRow(row, width, height);
+        } else {
+            plainCity.iconRow(row, width, height);
+        }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.IconBox box) {
+        if (city.hasSheets()) {
+            city.iconBox(box, width, height);
+        } else {
+            plainCity.iconBox(box, width, height);
+        }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.ProgressBar bar) {
+        if (city.hasSheets()) {
+            city.progress(bar, width, height);
+        } else {
+            plainCity.progress(bar, width, height);
+        }
+    }
+
+    @Override
     public void paint(dev.game4x.gui.Segment segment) {
         plainAdvisors.segment(segment, width, height);
     }

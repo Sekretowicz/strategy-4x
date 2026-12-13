@@ -137,6 +137,44 @@ public final class PlainCityPainter {
         batch.end();
     }
 
+    /** Ряд значков буквами-квадратами; не помещаются — внахлёст. */
+    public void iconRow(dev.game4x.gui.IconRow row, int width, int height) {
+        begin2d(width, height);
+        Rect b = row.bounds();
+        int count = row.count();
+        float side = Math.min(b.height(), 20);
+        float fit = count <= 1 ? row.step() : Math.min(row.step(), (b.width() - side) / (count - 1));
+        for (int i = 0; i < count; i++) {
+            float x = row.fromRight() ? b.right() - side - (count - 1 - i) * fit : b.x() + i * fit;
+            fill(new Rect(x, b.y(), side, side), EDGE, height, false);
+        }
+    }
+
+    /** Ящик квадратами: занятые светлые, пустые тёмные. */
+    public void iconBox(dev.game4x.gui.IconBox box, int width, int height) {
+        begin2d(width, height);
+        Rect b = box.bounds();
+        int count = box.count();
+        if (count <= 0) {
+            return;
+        }
+        int columns = (count + 9) / 10;
+        int rows = (count + columns - 1) / columns;
+        float stepX = b.width() / columns;
+        float stepY = b.height() / rows;
+        for (int i = 0; i < count; i++) {
+            fill(new Rect(b.x() + i % columns * stepX + 1, b.y() + i / columns * stepY + 1, stepX - 2, stepY - 2),
+                    i < box.stock() ? EDGE : PANEL, height, false);
+        }
+    }
+
+    public void progress(dev.game4x.gui.ProgressBar bar, int width, int height) {
+        begin2d(width, height);
+        Rect b = bar.bounds();
+        fill(b, PANEL, height, true);
+        fill(new Rect(b.x(), b.y(), b.width() * bar.fraction(), b.height()), new Color(0.87f, 0.78f, 0.32f, 1f), height, false);
+    }
+
     public void label(Label label, int width, int height) {
         begin2d(width, height);
         Rect bounds = label.bounds();

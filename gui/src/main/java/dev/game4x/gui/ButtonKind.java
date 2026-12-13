@@ -33,5 +33,9 @@ public enum ButtonKind {
     /** Крестик экрана города: состояния — обычный, под курсором, нажат. */
     CITY_CLOSE,
     /** Стрелка к соседнему городу ({@link Button#command()}: -1 предыдущий, 1 следующий). */
-    CITY_STEP
+    CITY_STEP,
+    /** Большая кнопка производства справа ({@link Button#highlighted()} — список открыт). */
+    CITY_PRODUCTION,
+    /** Кнопки на стрелке производства: наместник ({@code command} 0) и ускорение (1). */
+    CITY_ACTION
 }

@@ -154,4 +154,16 @@ public sealed interface UiAction {
     /** Экран города: щелчок по производству в карточке — открыть список «что строить» для {@code city}. */
     record CityProduction(int city) implements UiAction {
     }
+
+    /** Экран города: кнопка производства — открыть список «что строить». */
+    record CityChooser() implements UiAction {
+    }
+
+    /** Экран города: наместник (0) или ускорение (1). */
+    record CityActionPressed(int action) implements UiAction {
+    }
+
+    /** Экран города: щелчок по голове жителя ({@code citizen} — номер слева направо). */
+    record CityCitizen(int citizen) implements UiAction {
+    }
 }

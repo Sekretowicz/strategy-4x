@@ -35,7 +35,7 @@ final class Civ3CityPainter implements Disposable {
     /** Вырезки значков в листе {@code CityIcons.pcx} по {@code CityIcon}: x, y, ширина, высота. */
     private static final int[][] CITY_ICONS = {{39, 3, 16, 28}, {382, 9, 13, 15}, {66, 4, 25, 24}, {132, 9, 16, 18},
             {192, 8, 20, 19}, {163, 9, 16, 18}, {97, 4, 25, 24}, {221, 10, 22, 16}, {536, 10, 15, 15}, {746, 3, 29, 27},
-            {567, 8, 14, 16}};
+            {567, 8, 14, 16}, {256, 10, 15, 16}, {285, 9, 19, 17}, {599, 9, 13, 15}};
     private static final Color BUILD_INK = new Color(0.10f, 0.20f, 0.60f, 1);
     private static final Color CARD = new Color(1f, 0.98f, 0.90f, 0.45f);
     private static final Color CARD_EDGE = new Color(0.55f, 0.45f, 0.30f, 0.8f);
@@ -180,6 +180,62 @@ final class Civ3CityPainter implements Disposable {
             fill(b.right() - buildW - 12, y + inset, buildW + 11, b.height() * 37 / 60f, ROW_HOVER, width, height);
         }
         fill(b.right() - buildW - 13, y + 5, 1, b.height() * 37 / 60f, CELL, width, height);
+    }
+
+    private void drawIcon(int[] source, float x, float yTop, float h, int height) {
+        float w = h * source[2] / source[3];
+        icons.ifPresent(texture -> batch.draw(texture, x, height - (yTop + h), w, h, source[0], source[1], source[2], source[3],
+                false, false));
+    }
+
+    /** Ряд значков: слева направо или от правого края; не помещаются — внахлёст. */
+    void iconRow(dev.game4x.gui.IconRow row, int width, int height) {
+        Rect b = row.bounds();
+        int[] source = CITY_ICONS[row.icon().ordinal()];
+        float h = b.height();
+        float w = h * source[2] / source[3];
+        int count = row.count();
+        if (count <= 0) {
+            return;
+        }
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        float fit = count <= 1 ? row.step() : Math.min(row.step(), (b.width() - w) / (count - 1));
+        for (int i = 0; i < count; i++) {
+            float x = row.fromRight() ? b.right() - w - (count - 1 - i) * fit : b.x() + i * fit;
+            drawIcon(source, x, b.y(), h, height);
+        }
+        batch.end();
+    }
+
+    /** Ящик: десять рядов, столбцов сколько нужно; занятые места — значок, остальные — бледный двойник. */
+    void iconBox(dev.game4x.gui.IconBox box, int width, int height) {
+        Rect b = box.bounds();
+        int count = box.count();
+        if (count <= 0) {
+            return;
+        }
+        int columns = (count + 9) / 10;
+        int rows = (count + columns - 1) / columns;
+        float stepX = b.width() / columns;
+        float stepY = b.height() / rows;
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        for (int i = 0; i < count; i++) {
+            int[] source = CITY_ICONS[(i < box.stock() ? box.full() : box.empty()).ordinal()];
+            drawIcon(source, b.x() + i % columns * stepX + (stepX - source[2]) / 2,
+                    b.y() + i / columns * stepY + (stepY - source[3]) / 2, source[3], height);
+        }
+        batch.end();
+    }
+
+    /** Заливка шкалы культуры: доля накопленного от порога следующего расширения границ. */
+    void progress(dev.game4x.gui.ProgressBar bar, int width, int height) {
+        Rect b = bar.bounds();
+        fill(b.x(), height - b.bottom(), b.width() * bar.fraction(), b.height(), new Color(222 / 255f, 198 / 255f, 82 / 255f, 1),
+                width, height);
     }
 
     void picture(Picture picture, int width, int height) {

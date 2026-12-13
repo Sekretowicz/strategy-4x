@@ -382,6 +382,21 @@ public final class ProcRender implements Render {
     }
 
     @Override
+    public void paint(dev.game4x.gui.IconRow row) {
+        city.iconRow(row, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.IconBox box) {
+        city.iconBox(box, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.ProgressBar bar) {
+        city.progress(bar, width, height);
+    }
+
+    @Override
     public void paint(dev.game4x.gui.Segment segment) {
         advisors.segment(segment, width, height);
     }
