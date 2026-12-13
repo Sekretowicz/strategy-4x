@@ -9,6 +9,7 @@ public final class Picture extends Widget {
     private final int era;
     private final int index;
     private final int mood;
+    private String fallback = "";
 
     public Picture(PictureKind kind, int id, String key, int owner, int era, int index, int mood) {
         this.kind = kind;
@@ -22,6 +23,24 @@ public final class Picture extends Widget {
 
     public static Picture cityIcon(CityIcon icon) {
         return new Picture(PictureKind.CITY_ICON, icon.ordinal(), "", -1, 0, 0, 0);
+    }
+
+    /**
+     * Мелкая картинка цивилопедии ({@code key}); без записи — значок юнита {@code fallbackUnit} цвета {@code owner}.
+     * {@code era} — эпоха игрока: у построек картинок по эпохам четыре.
+     */
+    public static Picture pedia(String key, String fallbackUnit, int owner, int era) {
+        Picture picture = new Picture(PictureKind.PEDIA, 0, key == null ? "" : key, owner, era, 0, 0);
+        picture.fallback = fallbackUnit == null ? "" : fallbackUnit;
+        return picture;
+    }
+
+    public static Picture tech(String id) {
+        return new Picture(PictureKind.TECH, 0, id, -1, 0, 0, 0);
+    }
+
+    public String fallback() {
+        return fallback;
     }
 
     public static Picture of(PictureKind kind) {

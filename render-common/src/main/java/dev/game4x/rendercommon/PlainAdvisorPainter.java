@@ -92,6 +92,12 @@ public final class PlainAdvisorPainter {
     public void button(Button button, int width, int height) {
         begin2d(width, height);
         Rect bounds = button.bounds();
+        if (button.kind() == ButtonKind.ERA_STEP) {
+            fill(bounds, button.hovered() ? HOVER : PANEL, height, true);
+            text(smallFont, (button.command() == 0 ? "< " : "") + button.text() + (button.command() == 0 ? "" : " >"),
+                    new Rect(bounds.x(), bounds.y() + 9, bounds.width(), 16), Align.center, Color.WHITE, height);
+            return;
+        }
         if (button.kind() == ButtonKind.ADVISOR_TAB) {
             fill(bounds, button.highlighted() ? TAB_ON : button.hovered() ? HOVER : PANEL, height, true);
             text(font, LETTERS[Math.max(0, Math.min(5, button.command()))], new Rect(bounds.x(), bounds.y() + bounds.height() / 2 - 8,
@@ -154,6 +160,8 @@ public final class PlainAdvisorPainter {
         begin2d(width, height);
         Rect bounds = picture.bounds();
         Color color = switch (picture.kind()) {
+            case TECH, PEDIA, OPTIONAL_SIGN -> picture.kind() == dev.game4x.gui.PictureKind.OPTIONAL_SIGN
+                    ? new Color(0.9f, 0.7f, 0.2f, 1f) : new Color(0.5f, 0.6f, 0.8f, 1f);
             case RESOURCE -> new Color(0.55f, 0.45f, 0.25f, 1f);
             case UNIT_ICON -> playerColor.apply(picture.owner());
             case CITIZEN -> new Color(0.85f, 0.7f, 0.55f, 1f);
@@ -173,6 +181,8 @@ public final class PlainAdvisorPainter {
         String letters = switch (picture.kind()) {
             case CITY_ICON -> CITY_LETTERS[Math.max(0, Math.min(CITY_LETTERS.length - 1, picture.id()))];
             case UNIT_ICON -> picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
+            case TECH -> picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
+            case PEDIA -> picture.fallback().isEmpty() ? "" : picture.fallback().substring(0, 1).toUpperCase();
             default -> "";
         };
         if (!letters.isEmpty()) {
@@ -186,6 +196,15 @@ public final class PlainAdvisorPainter {
         fill(bounds, Color.WHITE, height, true);
         text(smallFont, tip.text(), new Rect(bounds.x() + 4, bounds.y() - 1, bounds.width(), bounds.height()), Align.left,
                 Color.BLACK, height);
+    }
+
+    private static final Color[] BOX_STATE = {new Color(0.20f, 0.30f, 0.22f, 1f), new Color(0.12f, 0.35f, 0.40f, 1f),
+            new Color(0.20f, 0.26f, 0.38f, 1f), new Color(0.12f, 0.15f, 0.20f, 1f)};
+
+    /** Рамка технологии: цвет по состоянию (известна, изучается, можно изучать, закрыта). */
+    public void techBox(dev.game4x.gui.TechBox box, int width, int height) {
+        begin2d(width, height);
+        fill(box.bounds(), BOX_STATE[Math.max(0, Math.min(3, box.state()))], height, true);
     }
 
     public void slider(Slider slider, int width, int height) {

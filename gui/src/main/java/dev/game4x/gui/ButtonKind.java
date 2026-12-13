@@ -27,5 +27,7 @@ public enum ButtonKind {
     /** Голова советника в столбике слева: номер — {@link Button#command()}; выбранная — {@link Button#highlighted()}. */
     ADVISOR_TAB,
     /** Кнопка выхода экрана советника (лист {@code advisor_EXIT}). */
-    ADVISOR_EXIT
+    ADVISOR_EXIT,
+    /** Кнопка перехода на соседнюю эпоху внизу научного экрана ({@link Button#command()}: 0 назад, 1 вперёд). */
+    ERA_STEP
 }

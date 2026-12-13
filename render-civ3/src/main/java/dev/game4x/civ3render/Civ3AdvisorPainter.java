@@ -45,6 +45,11 @@ final class Civ3AdvisorPainter implements Disposable {
     /** Вырезки значков в листе {@code CityIcons.pcx} по {@code CityIcon}: x, y, ширина, высота. */
     private static final int[][] CITY_ICONS = {{39, 3, 16, 28}, {382, 9, 13, 15}, {66, 4, 25, 24}, {132, 9, 16, 18},
             {192, 8, 20, 19}, {163, 9, 16, 18}, {97, 4, 25, 24}, {221, 10, 22, 16}, {536, 10, 15, 15}, {746, 3, 29, 27}};
+    private static final int[][][] TECH_BOXES = {
+            {{3, 9, 98, 64}, {1, 88, 159, 70}, {1, 170, 161, 101}, {1, 278, 188, 70}},
+            {{3, 365, 98, 64}, {1, 445, 159, 70}, {1, 529, 160, 100}, {1, 636, 188, 70}},
+            {{3, 719, 104, 67}, {3, 798, 158, 75}, {2, 883, 159, 101}, {1, 989, 188, 72}},
+            {{1, 1075, 106, 69}, {1, 1156, 163, 75}, {1, 1238, 163, 103}, {1, 1346, 188, 72}}};
     private static final int SIGN_W = 11;
     private static final int MINUS_H = 5;
     private static final int PLUS_H = 12;
@@ -69,6 +74,14 @@ final class Civ3AdvisorPainter implements Disposable {
     private final Optional<Texture> icons;
     private final Optional<Texture> signs;
     private final Optional<Texture> resources;
+    private final Optional<Texture> boxes;
+    private final Optional<Texture> nav;
+    private final Optional<Texture> optionalSign;
+    private final Optional<Civ3Install> civ3;
+    private final dev.game4x.assets.civ3.Civ3PediaIcons pediaIcons;
+    private java.util.Map<String, String> techPediaKeys = java.util.Map.of();
+    private final java.util.Map<String, Optional<Texture>> techIcons = new java.util.HashMap<>();
+    private final java.util.Map<String, Optional<Texture>[]> pediaSmall = new java.util.HashMap<>();
     private final Optional<Texture> meter;
     private final Optional<Texture> arrow;
     private final Optional<Texture>[] portraits;
@@ -84,7 +97,12 @@ final class Civ3AdvisorPainter implements Disposable {
     Civ3AdvisorPainter(Optional<Civ3Install> civ3, SpriteBatch batch, ShapeRenderer shapes, BitmapFont font,
                        BitmapFont smallFont) {
         this.batch = batch;
+        this.civ3 = civ3;
         this.shapes = shapes;
+        pediaIcons = dev.game4x.assets.civ3.Civ3PediaIcons.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
+        boxes = load(civ3, "Art/Advisors/techboxes.pcx");
+        nav = load(civ3, "Art/Tech Chooser/scienceNAV.pcx");
+        optionalSign = load(civ3, "Art/Advisors/non_required.pcx");
         this.font = font;
         this.smallFont = smallFont;
         backgrounds = new Optional[BACKGROUNDS.length];
@@ -111,6 +129,47 @@ final class Civ3AdvisorPainter implements Disposable {
 
     private static Optional<Texture> load(Optional<Civ3Install> civ3, String path) {
         return civ3.flatMap(install -> install.art(path)).map(Civ3TerrainRenderer::toTexture);
+    }
+
+    /** Ключи записей цивилопедии технологий по id: значок технологии ищется по ним в {@code PediaIcons.txt}. */
+    void setTechIcons(java.util.Map<String, String> pediaKeys) {
+        techPediaKeys = pediaKeys;
+        techIcons.values().forEach(texture -> texture.ifPresent(Texture::dispose));
+        techIcons.clear();
+        for (Optional<Texture>[] icons : pediaSmall.values()) {
+            for (Optional<Texture> icon : icons) {
+                icon.ifPresent(Texture::dispose);
+            }
+        }
+        pediaSmall.clear();
+    }
+
+    private Optional<Texture> techIcon(String tech) {
+        return techIcons.computeIfAbsent(tech, id -> Optional.ofNullable(techPediaKeys.get(id))
+                .flatMap(pediaIcons::first).flatMap(path -> load(civ3, path)));
+    }
+
+    /**
+     * Мелкие картинки записи цивилопедии. Запись юнита в {@code PediaIcons.txt} — крупная и мелкая; запись постройки — слово
+     * SINGLE, ERA или CULTURE, номер в листе значков, затем крупные картинки и столько же мелких.
+     */
+    @SuppressWarnings("unchecked")
+    private Optional<Texture>[] pediaSmall(String pediaKey) {
+        Optional<Texture>[] icons = pediaSmall.get(pediaKey);
+        if (icons == null) {
+            java.util.List<String> lines = pediaIcons.lines("ICON_" + pediaKey);
+            int first = 0;
+            while (first < lines.size() && !lines.get(first).toLowerCase(java.util.Locale.ROOT).endsWith(".pcx")) {
+                first++;
+            }
+            int variants = (lines.size() - first) / 2;
+            icons = new Optional[variants];
+            for (int i = 0; i < variants; i++) {
+                icons[i] = load(civ3, lines.get(first + variants + i));
+            }
+            pediaSmall.put(pediaKey, icons);
+        }
+        return icons;
     }
 
     void bind(CitizenHeads heads, Civ3UnitRenderer units, IntFunction<Color> playerColor) {
@@ -162,6 +221,11 @@ final class Civ3AdvisorPainter implements Disposable {
         project(width, height);
         batch.begin();
         batch.setColor(Color.WHITE);
+        if (button.kind() == ButtonKind.ERA_STEP) {
+            batch.end();
+            eraStep(button, width, height);
+            return;
+        }
         if (button.kind() == ButtonKind.ADVISOR_TAB) {
             int row = button.command();
             int state = button.highlighted() ? 2 : button.hovered() ? 1 : 0;
@@ -214,6 +278,7 @@ final class Civ3AdvisorPainter implements Disposable {
     void label(Label label, int width, int height) {
         Rect bounds = label.bounds();
         boolean title = label.role() == TextRole.SCREEN_TITLE;
+        boolean era = label.role() == TextRole.ADVISOR_ERA;
         BitmapFont used = label.role() == TextRole.ADVISOR ? smallFont : font;
         int align = label.align() == TextAlign.CENTER ? Align.center : label.align() == TextAlign.RIGHT ? Align.right
                 : Align.left;
@@ -229,7 +294,7 @@ final class Civ3AdvisorPainter implements Disposable {
         project(width, height);
         batch.begin();
         float scale = used.getData().scaleX;
-        used.getData().setScale(title ? scale * 1.5f : scale);
+        used.getData().setScale(title ? scale * 1.5f : era ? scale * 1.6f : scale);
         used.setColor(title ? INK : ink(label.tone()));
         used.draw(batch, text, bounds.x(), height - bounds.y(), 0, text.length(), bounds.width(), align, false, "...");
         used.setColor(Color.WHITE);
@@ -279,6 +344,22 @@ final class Civ3AdvisorPainter implements Disposable {
                             icon % 6 * 50, icon / 6 * 50, 50, 50, false, false);
                 }
             });
+            case TECH -> techIcon(picture.key()).ifPresent(texture -> batch.draw(texture, bounds.x(),
+                    height - bounds.bottom(), bounds.width(), bounds.height()));
+            case PEDIA -> {
+                Optional<Texture>[] variants = picture.key().isEmpty() ? null : pediaSmall(picture.key());
+                Optional<Texture> icon = variants == null || variants.length == 0 ? Optional.empty()
+                        : variants[variants.length == 4 ? Math.min(3, picture.era()) : 0];
+                if (icon.isPresent()) {
+                    batch.draw(icon.get(), bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height());
+                } else if (units != null && !picture.fallback().isEmpty()) {
+                    // Без записи в цивилопедии у юнита остаётся значок с карты.
+                    units.drawIcon(batch, font, picture.fallback(), bounds.x(), height - bounds.bottom(), bounds.height(),
+                            playerColor.apply(picture.owner()));
+                }
+            }
+            case OPTIONAL_SIGN -> optionalSign.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
+                    bounds.width(), bounds.height(), 5, 1, 21, 21, false, false));
             case METER -> meter.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
                     bounds.width(), bounds.height(), 1, 1, 73, 13, false, false));
             case ARROW_DOT -> arrow.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
@@ -298,6 +379,41 @@ final class Civ3AdvisorPainter implements Disposable {
         batch.begin();
         smallFont.setColor(Color.BLACK);
         smallFont.draw(batch, tip.text(), bounds.x() + 4, height - bounds.y() - 2);
+        smallFont.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    /** Рамка технологии из листа {@code techboxes}: столбцы — известна, изучается, можно изучать, закрыта. */
+    void techBox(dev.game4x.gui.TechBox box, int width, int height) {
+        int[][][] boxesAt = TECH_BOXES;
+        int[] cell = boxesAt[Math.min(3, box.era())][box.size()];
+        Rect bounds = box.bounds();
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        boxes.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                bounds.height(), cell[0] + box.state() * 189, cell[1], cell[2], cell[3], false, false));
+        batch.end();
+    }
+
+    /** Кнопка соседней эпохи: плашка, стрелка снаружи от неё и подпись «To …». */
+    void eraStep(Button button, int width, int height) {
+        Rect bounds = button.bounds();
+        float s = bounds.width() / 128f;
+        boolean back = button.command() == 0;
+        float arrowX = back ? bounds.x() - 42 * s : bounds.x() + 126 * s;
+        int state = button.hovered() ? 1 : 0;
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        nav.ifPresent(texture -> {
+            batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), 1, 1 + state * 34,
+                    128, 33, false, false);
+            batch.draw(texture, arrowX, height - (bounds.y() + (33 + 9) / 2f * s), 44 * s, 9 * s,
+                    1 + (back ? 0 : 1) * 45, 103, 44, 9, false, false);
+        });
+        smallFont.setColor(Color.BLACK);
+        smallFont.draw(batch, button.text(), bounds.x(), height - (bounds.y() + 10 * s), bounds.width(), Align.center, false);
         smallFont.setColor(Color.WHITE);
         batch.end();
     }
@@ -337,7 +453,9 @@ final class Civ3AdvisorPainter implements Disposable {
         for (Optional<Texture> texture : portraits) {
             texture.ifPresent(Texture::dispose);
         }
-        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, resources, meter, arrow)) {
+        setTechIcons(java.util.Map.of());
+        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, resources, meter, arrow,
+                boxes, nav, optionalSign)) {
             texture.ifPresent(Texture::dispose);
         }
     }

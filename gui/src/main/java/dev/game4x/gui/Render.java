@@ -53,6 +53,8 @@ public interface Render {
 
     void paint(Tooltip tooltip);
 
+    void paint(TechBox box);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

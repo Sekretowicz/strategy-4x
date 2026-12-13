@@ -486,10 +486,15 @@ public final class PrototypeGame extends ApplicationAdapter {
             Civ3Scenario loaded = Civ3Scenario.load(scenario.get());
             Gdx.graphics.setTitle("strategy-4x — " + loaded.title());
             advisors.setTechPositions(loaded.techPositions());
+            newAdvisors.setTechPositions(procTechPositions());
             if (procAdvisors != null) {
                 procAdvisors.setTechPositions(loaded.techPositions());
             }
             advisors.setTechIcons(loaded.techPediaKeys(), loaded.unitPediaKeys(), loaded.techBuildings());
+            newAdvisors.setTechIcons(loaded.unitPediaKeys(), loaded.techBuildings());
+            if (civ3Render != null) {
+                civ3Render.setAdvisorTechIcons(loaded.techPediaKeys());
+            }
             unitSprites.setPedia(loaded.unitPediaKeys(), loaded.eraPediaKeys());
             buildingIcons.setPediaKeys(loaded.buildingPediaKeys());
             civWords = loaded.civWords();
@@ -1465,12 +1470,17 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void showRecorded() {
         advisors.setTechPositions(generatedMaps.techPositions());
+        newAdvisors.setTechPositions(procTechPositions());
         if (procAdvisors != null) {
             procAdvisors.setTechPositions(procTechPositions());
         }
         buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
         advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                 generatedMaps.techBuildings());
+        newAdvisors.setTechIcons(generatedMaps.unitPediaKeys(), generatedMaps.techBuildings());
+        if (civ3Render != null) {
+            civ3Render.setAdvisorTechIcons(generatedMaps.techPediaKeys());
+        }
         unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
         civWords = generatedMaps.civWords();
         eraResearchers = generatedMaps.eraResearchers();
@@ -1715,12 +1725,17 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
             advisors.setTechPositions(generatedMaps.techPositions());
+            newAdvisors.setTechPositions(procTechPositions());
         if (procAdvisors != null) {
             procAdvisors.setTechPositions(procTechPositions());
         }
             buildingIcons.setPediaKeys(generatedMaps.buildingPediaKeys());
             advisors.setTechIcons(generatedMaps.techPediaKeys(), generatedMaps.unitPediaKeys(),
                     generatedMaps.techBuildings());
+            newAdvisors.setTechIcons(generatedMaps.unitPediaKeys(), generatedMaps.techBuildings());
+            if (civ3Render != null) {
+                civ3Render.setAdvisorTechIcons(generatedMaps.techPediaKeys());
+            }
             unitSprites.setPedia(generatedMaps.unitPediaKeys(), generatedMaps.eraPediaKeys());
             civWords = generatedMaps.civWords();
             eraResearchers = generatedMaps.eraResearchers();
@@ -1904,7 +1919,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
         if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE
-                || advisor == AdvisorScreen.TRADE) && world.playerCount() > 0) {
+                || advisor == AdvisorScreen.TRADE || advisor == AdvisorScreen.SCIENCE) && world.playerCount() > 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
             hud.closeList();
@@ -1937,6 +1952,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 openAdvisor(advisor);
             }
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) newAdvisors.shiftEra(-1);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) newAdvisors.shiftEra(1);
         if (leftJustDown) {
             sounds.ui(SoundPlayer.CLICK);
         }
@@ -1951,6 +1968,13 @@ public final class PrototypeGame extends ApplicationAdapter {
                     openAdvisor(open.advisor());
                 }
                 case dev.game4x.gui.UiAction.AdvisorGovernment government -> startRevolution();
+                case dev.game4x.gui.UiAction.AdvisorTech tech -> {
+                    // Открытую технологию игрок берёт сразу, закрытую — целью: путь к ней встаёт в очередь.
+                    if (!ResearchRules.setResearch(world, activePlayer, tech.tech())) {
+                        ResearchRules.setGoal(world, activePlayer, tech.tech());
+                    }
+                    refresh();
+                }
                 case dev.game4x.gui.UiAction.AdvisorCity city -> {
                     sounds.ui(SoundPlayer.CITY);
                     newAdvisors.close();

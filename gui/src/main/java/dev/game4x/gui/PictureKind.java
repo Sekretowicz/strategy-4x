@@ -17,5 +17,7 @@ public enum PictureKind {
     /** Пустая шкала культуры из листа {@code cultureometer}. */
     METER,
     /** Стрелка от выбранного города к его странице ({@code arrowdot}). */
-    ARROW_DOT
+    ARROW_DOT,
+    /** Знак «для смены эпохи не нужна» на углу рамки технологии ({@code non_required}). */
+    OPTIONAL_SIGN
 }

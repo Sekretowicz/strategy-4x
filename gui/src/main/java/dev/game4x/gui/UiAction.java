@@ -122,4 +122,8 @@ public sealed interface UiAction {
     /** Культурный советник: щелчок по строке города — показать справа его страницу. */
     record AdvisorPick(int city) implements UiAction {
     }
+
+    /** Научный советник: щелчок по технологии, которой ещё нет ({@code tech} — номер в правилах). */
+    record AdvisorTech(int tech) implements UiAction {
+    }
 }

@@ -6,7 +6,9 @@ import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.gui.AdvisorScreen;
 import dev.game4x.gui.CulturePage;
 import dev.game4x.gui.DomesticPage;
+import dev.game4x.gui.SciencePage;
 import dev.game4x.gui.TradePage;
+import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.gui.FrameInput;
@@ -32,6 +34,10 @@ final class AdvisorDialog {
     private final DomesticPage domestic = new DomesticPage();
     private final CulturePage culture = new CulturePage();
     private final TradePage trade = new TradePage();
+    private final SciencePage science = new SciencePage();
+    private java.util.Map<String, int[]> techPositions = java.util.Map.of();
+    private java.util.Map<String, String> unitPediaKeys = java.util.Map.of();
+    private java.util.Map<String, List<String>> techBuildings = java.util.Map.of();
     private java.util.Map<String, Integer> resourceIcons = java.util.Map.of();
     private java.util.function.IntFunction<int[]> tradeDesk = other -> null;
     private int[][] tradeGoods = new int[0][];
@@ -40,6 +46,7 @@ final class AdvisorDialog {
         screen.setPage(AdvisorScreen.DOMESTIC, domestic);
         screen.setPage(AdvisorScreen.CULTURE, culture);
         screen.setPage(AdvisorScreen.TRADE, trade);
+        screen.setPage(AdvisorScreen.SCIENCE, science);
     }
 
     boolean isOpen() {
@@ -59,6 +66,21 @@ final class AdvisorDialog {
         tradeDesk = desk;
     }
 
+    /** @param positions левый верхний угол рамки технологии на научном экране по её id */
+    void setTechPositions(java.util.Map<String, int[]> positions) {
+        techPositions = positions;
+    }
+
+    /** @param unitKeys ключ записи цивилопедии по id типа юнита; @param buildings ключи построек, что открывает технология */
+    void setTechIcons(java.util.Map<String, String> unitKeys, java.util.Map<String, List<String>> buildings) {
+        unitPediaKeys = unitKeys;
+        techBuildings = buildings;
+    }
+
+    void shiftEra(int step) {
+        science.shiftEra(step);
+    }
+
     boolean pediaHover() {
         return screen.pediaHover();
     }
@@ -70,6 +92,14 @@ final class AdvisorDialog {
             for (int other = 0; other < tradeGoods.length; other++) {
                 tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
             }
+        }
+        if (advisor == AdvisorScreen.SCIENCE && player < map.playerCount()) {
+            // Научный встаёт на эпоху технологии, которую игрок изучает или может изучать.
+            int tech = map.playerResearch(player);
+            for (int other = 0; tech == MapSnapshot.NONE && other < map.techs().size(); other++) {
+                tech = map.playerCanResearch(player, other) ? other : tech;
+            }
+            science.setEra(tech == MapSnapshot.NONE ? 0 : map.techs().get(tech).era());
         }
         screen.open(advisor);
     }
@@ -123,6 +153,31 @@ final class AdvisorDialog {
             }
             remark = partners == 0 ? "We have no one to trade with yet."
                     : "We can trade with " + partners + (partners == 1 ? " nation." : " nations.");
+        }
+        if (screen.kind() == AdvisorScreen.SCIENCE) {
+            science.setView(scienceView(map, player));
+            int research = map.playerResearch(player);
+            int hover = science.hoverTech();
+            mood = research == MapSnapshot.NONE ? SURPRISED : HAPPY;
+            boolean asked = hover != MapSnapshot.NONE && hover != research && map.playerCanResearch(player, hover);
+            int turns = asked ? map.techTurns(player, hover) : map.playerResearchTurns(player);
+            String span = turns + (turns == 1 ? " turn." : " turns.");
+            // Цель — последняя в очереди исследований.
+            int goal = MapSnapshot.NONE;
+            int queued = 0;
+            for (int tech = 0; tech < map.techs().size(); tech++) {
+                int place = map.techQueuePlace(player, tech);
+                goal = place > queued ? tech : goal;
+                queued = Math.max(queued, place);
+            }
+            boolean closed = hover != MapSnapshot.NONE && !asked && hover != research && !map.playerKnows(player, hover);
+            remark = asked ? map.techs().get(hover).name() + " would take our wise men " + span
+                    : closed ? map.techs().get(hover).name() + " needs other advances first. Shall we make it our goal?"
+                    : research == MapSnapshot.NONE ? "Our wise men await your orders. What shall we study?"
+                    : map.techs().get(research).name() + " will be ours in " + span + " We have "
+                    + map.playerBeakers(player) + " of " + map.techCost(research) + " beakers and add "
+                    + map.playerScience(player) + " a turn."
+                    + (goal == MapSnapshot.NONE ? "" : " Then " + queued + " more toward " + map.techs().get(goal).name() + ".");
         }
         screen.setFace(new AdvisorScreen.Face(mood, era, remark));
     }
@@ -284,6 +339,54 @@ final class AdvisorDialog {
         }
         return new TradePage.View(map.playerName(player) + " - Trade Agreements", local, imports, exports, trading,
                 unconnected, partners);
+    }
+
+    /** Что технология откроет игроку: юниты, положенные его цивилизации, затем постройки и чудеса (не больше шести). */
+    private List<SciencePage.Unlock> unlocks(MapSnapshot map, int player, TechDef def) {
+        List<SciencePage.Unlock> list = new ArrayList<>();
+        for (int type = 0; type < map.unitTypes().size() && list.size() < 6; type++) {
+            if (def.id().equals(map.unitTypes().get(type).requiresTech()) && map.playerUnitAvailable(player, type)) {
+                String id = map.unitTypes().get(type).id();
+                list.add(new SciencePage.Unlock(unitPediaKeys.get(id), id));
+            }
+        }
+        for (String building : techBuildings.getOrDefault(def.id(), List.of())) {
+            if (list.size() < 6) {
+                list.add(new SciencePage.Unlock(building, ""));
+            }
+        }
+        return list;
+    }
+
+    private SciencePage.View scienceView(MapSnapshot map, int player) {
+        int research = map.playerResearch(player);
+        boolean queue = false;
+        for (int tech = 0; tech < map.techs().size() && !queue; tech++) {
+            queue = map.techQueuePlace(player, tech) > 0;
+        }
+        List<SciencePage.Tech> techs = new ArrayList<>();
+        for (int tech = 0; tech < map.techs().size(); tech++) {
+            TechDef def = map.techs().get(tech);
+            int[] at = techPositions.get(def.id());
+            if (at == null) {
+                continue;
+            }
+            boolean possible = map.playerCanResearch(player, tech);
+            int place = map.techQueuePlace(player, tech);
+            // Столбцы листа: известна, изучается (и стоит в очереди), можно изучать, пока закрыта.
+            int state = map.playerKnows(player, tech) ? 0 : tech == research || place > 0 ? 1 : possible ? 2 : 3;
+            // Как в оригинале: при очереди перед названием — место, изучаемая первая.
+            String name = !queue ? def.name() : tech == research ? "1." + def.name()
+                    : place > 0 ? (place + 1) + "." + def.name() : def.name();
+            // У открытой для изучения — срок в скобках.
+            if (possible) {
+                int turns = map.techTurns(player, tech);
+                name += " (" + turns + (turns == 1 ? " turn)" : " turns)");
+            }
+            techs.add(new SciencePage.Tech(tech, def.id(), Math.max(0, Math.min(3, def.era())), at[0], at[1], name, state,
+                    def.optional(), unlocks(map, player, def)));
+        }
+        return new SciencePage.View(techs, player, Math.min(ERAS - 1, map.playerEra(player)));
     }
 
     /** Сколько культуры за ход дают городу его чудеса, великие и малые. */

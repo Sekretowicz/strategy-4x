@@ -251,7 +251,8 @@ public final class ProcRender implements Render {
             plain.toolbarButton(button, width, height);
             return;
         }
-        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT) {
+        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT
+                || button.kind() == ButtonKind.ERA_STEP) {
             advisors.button(button, width, height);
             return;
         }
@@ -346,6 +347,11 @@ public final class ProcRender implements Render {
     @Override
     public void paint(dev.game4x.gui.Tooltip tooltip) {
         advisors.tooltip(tooltip, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.TechBox box) {
+        advisors.techBox(box, width, height);
     }
 
     @Override

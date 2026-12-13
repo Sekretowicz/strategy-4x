@@ -291,7 +291,8 @@ public final class Civ3Render implements Render, Disposable {
             plain.toolbarButton(button, width, height);
             return;
         }
-        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT) {
+        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT
+                || button.kind() == ButtonKind.ERA_STEP) {
             if (advisors.hasSheets()) {
                 advisors.button(button, width, height);
             } else {
@@ -443,6 +444,20 @@ public final class Civ3Render implements Render, Disposable {
         } else {
             plainAdvisors.tooltip(tooltip, width, height);
         }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.TechBox box) {
+        if (advisors.hasSheets()) {
+            advisors.techBox(box, width, height);
+        } else {
+            plainAdvisors.techBox(box, width, height);
+        }
+    }
+
+    /** Ключи цивилопедии технологий по id для значков научного советника. */
+    public void setAdvisorTechIcons(java.util.Map<String, String> pediaKeys) {
+        advisors.setTechIcons(pediaKeys);
     }
 
     @Override
