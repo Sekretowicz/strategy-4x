@@ -110,6 +110,7 @@ public final class Civ3Render implements Render, Disposable {
         this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
         this.advisors = new Civ3AdvisorPainter(civ3, batch, shapes, font, smallFont);
         this.plainAdvisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
+        advisors.setPlain(plainAdvisors);
         this.espionage = new Civ3EspionagePainter(civ3, batch, font);
         this.plainEspionage = new PlainEspionagePainter(batch, shapes, font);
         this.plainDialog = new PlainDialogPainter(batch, shapes, font);
@@ -133,6 +134,7 @@ public final class Civ3Render implements Render, Disposable {
     public void bindLeaders(LeaderArt leaders) {
         diplomacy.bindLeaders(leaders);
         espionage.bindLeaders(leaders);
+        advisors.bindLeaders(leaders);
     }
 
     /** Подключает картинку мини-карты, которую собирает оболочка при каждом снимке мира. */
@@ -406,6 +408,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Checkbox checkbox) {
+        if (checkbox.advisor()) {
+            if (advisors.hasSheets()) {
+                advisors.checkbox(checkbox, width, height);
+            } else {
+                plainAdvisors.checkbox(checkbox, width, height);
+            }
+            return;
+        }
         if (espionage.hasSheets()) {
             espionage.checkbox(checkbox, width, height);
         } else {
@@ -459,6 +469,11 @@ public final class Civ3Render implements Render, Disposable {
     /** Ключи цивилопедии технологий по id для значков научного советника. */
     public void setAdvisorTechIcons(java.util.Map<String, String> pediaKeys) {
         advisors.setTechIcons(pediaKeys);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Segment segment) {
+        plainAdvisors.segment(segment, width, height);
     }
 
     @Override

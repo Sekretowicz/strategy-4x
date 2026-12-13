@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.gui.AdvisorFace;
+import dev.game4x.rendercommon.PlainAdvisorPainter;
 import dev.game4x.gui.AdvisorScreen;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.ButtonKind;
@@ -74,6 +75,9 @@ final class Civ3AdvisorPainter implements Disposable {
     private final Optional<Texture> icons;
     private final Optional<Texture> signs;
     private final Optional<Texture> resources;
+    private final Optional<Texture> foreignPanel;
+    private final Optional<Texture> checks;
+    private LeaderArt leaders;
     private final Optional<Texture> boxes;
     private final Optional<Texture> nav;
     private final Optional<Texture> optionalSign;
@@ -100,6 +104,8 @@ final class Civ3AdvisorPainter implements Disposable {
         this.civ3 = civ3;
         this.shapes = shapes;
         pediaIcons = dev.game4x.assets.civ3.Civ3PediaIcons.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of()));
+        foreignPanel = load(civ3, "Art/Advisors/foreignTAB.pcx");
+        checks = load(civ3, "Art/3checkboxes-USE.pcx");
         boxes = load(civ3, "Art/Advisors/techboxes.pcx");
         nav = load(civ3, "Art/Tech Chooser/scienceNAV.pcx");
         optionalSign = load(civ3, "Art/Advisors/non_required.pcx");
@@ -172,7 +178,12 @@ final class Civ3AdvisorPainter implements Disposable {
         return icons;
     }
 
+    void bindLeaders(LeaderArt leaders) {
+        this.leaders = leaders;
+    }
+
     void bind(CitizenHeads heads, Civ3UnitRenderer units, IntFunction<Color> playerColor) {
+        this.civColor = playerColor;
         this.heads = heads;
         this.units = units;
         this.playerColor = playerColor;
@@ -268,6 +279,12 @@ final class Civ3AdvisorPainter implements Disposable {
             case PURPLE -> PURPLE_INK;
             case GOLD -> GOLD_INK;
             case ALERT -> Color.RED;
+            case RED -> new Color(0.93f * 0.8f, 0.42f * 0.8f, 0.38f * 0.8f, 1);
+            case BLUE -> new Color(0.47f * 0.8f, 0.42f * 0.8f, 0.85f * 0.8f, 1);
+            case TEAL -> new Color(0.25f * 0.8f, 0.62f * 0.8f, 0.58f * 0.8f, 1);
+            case GREEN -> new Color(0.25f * 0.8f, 0.65f * 0.8f, 0.25f * 0.8f, 1);
+            case GREY -> new Color(0.62f * 0.8f, 0.62f * 0.8f, 0.58f * 0.8f, 1);
+            case YELLOW -> new Color(0.72f * 0.8f, 0.68f * 0.8f, 0.36f * 0.8f, 1);
             case TECH -> TECH_INK;
             case QUEUE -> QUEUE_INK;
             case ORANGE -> ORANGE_INK;
@@ -295,7 +312,15 @@ final class Civ3AdvisorPainter implements Disposable {
         batch.begin();
         float scale = used.getData().scaleX;
         used.getData().setScale(title ? scale * 1.5f : era ? scale * 1.6f : scale);
-        used.setColor(title ? INK : ink(label.tone()));
+        Color tint = ink(label.tone());
+        if (label.tone() == Tone.PLAYER) {
+            Color base = civColor.apply(label.player());
+            tint = label.highlighted() ? base : new Color(base).mul(0.55f, 0.55f, 0.55f, 1);
+        } else if (label.tone() == Tone.ORANGE && label.role() == TextRole.ADVISOR && label.text().length() > 0
+                && !label.highlighted()) {
+            tint = new Color(0.93f, 0.50f, 0.25f, 1);
+        }
+        used.setColor(title ? INK : tint);
         used.draw(batch, text, bounds.x(), height - bounds.y(), 0, text.length(), bounds.width(), align, false, "...");
         used.setColor(Color.WHITE);
         used.getData().setScale(scale);
@@ -360,6 +385,23 @@ final class Civ3AdvisorPainter implements Disposable {
             }
             case OPTIONAL_SIGN -> optionalSign.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
                     bounds.width(), bounds.height(), 5, 1, 21, 21, false, false));
+            case LEADER_HEAD -> {
+                if (leaders != null && leaders.hasHead(picture.owner())) {
+                    leaders.drawHead(batch, picture.owner(), picture.era(), picture.mood(), bounds.x(),
+                            height - bounds.bottom(), bounds.height());
+                } else {
+                    batch.end();
+                    plainHead(picture, width, height);
+                    batch.begin();
+                }
+            }
+            case SELECT_RING -> {
+                batch.end();
+                plainRing(picture, width, height);
+                batch.begin();
+            }
+            case FOREIGN_PANEL -> foreignPanel.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
+                    bounds.width(), bounds.height(), 1 + picture.id() * 224, 1, 222, 236, false, false));
             case METER -> meter.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
                     bounds.width(), bounds.height(), 1, 1, 73, 13, false, false));
             case ARROW_DOT -> arrow.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
@@ -418,6 +460,33 @@ final class Civ3AdvisorPainter implements Disposable {
         batch.end();
     }
 
+    private IntFunction<Color> civColor = player -> Color.GRAY;
+    private PlainAdvisorPainter plain;
+
+    void setPlain(PlainAdvisorPainter plain) {
+        this.plain = plain;
+    }
+
+    private void plainHead(Picture picture, int width, int height) {
+        plain.picture(picture, width, height);
+    }
+
+    private void plainRing(Picture picture, int width, int height) {
+        plain.picture(picture, width, height);
+    }
+
+    /** Флажок панели внешнего советника из листа {@code 3checkboxes-USE}: обычный, под курсором, отмечен. */
+    void checkbox(dev.game4x.gui.Checkbox box, int width, int height) {
+        Rect bounds = box.bounds();
+        int state = box.checked() ? 2 : box.hovered() ? 1 : 0;
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        checks.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                bounds.height(), 1 + state * 16, 1, 15, 15, false, false));
+        batch.end();
+    }
+
     void slider(Slider slider, int width, int height) {
         Rect bounds = slider.bounds();
         float s = bounds.width() / 190f;
@@ -455,7 +524,7 @@ final class Civ3AdvisorPainter implements Disposable {
         }
         setTechIcons(java.util.Map.of());
         for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, resources, meter, arrow,
-                boxes, nav, optionalSign)) {
+                boxes, nav, optionalSign, foreignPanel, checks)) {
             texture.ifPresent(Texture::dispose);
         }
     }

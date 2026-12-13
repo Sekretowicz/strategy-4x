@@ -33,6 +33,7 @@ STATES = {
     "advisor2-trade": {**ANCIENT, "advisor": "trade", "newadvisors": "on"},
     "advisor2-science": {**ANCIENT, "advisor": "science", "newadvisors": "on"},
     "advisor2-military": {**ANCIENT, "advisor": "military", "newadvisors": "on", "army": "unit"},
+    "advisor2-foreign": {**ANCIENT, "advisor": "foreign", "newadvisors": "on"},
     "advisor-trade": {**ANCIENT, "advisor": "trade"},
     "advisor-military": {**ANCIENT, "advisor": "military"},
     "advisor-foreign": {**ANCIENT, "advisor": "foreign"},

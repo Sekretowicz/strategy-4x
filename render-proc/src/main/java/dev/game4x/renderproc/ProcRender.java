@@ -325,6 +325,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Checkbox checkbox) {
+        if (checkbox.advisor()) {
+            advisors.checkbox(checkbox, width, height);
+            return;
+        }
         espionage.checkbox(checkbox, width, height);
     }
 
@@ -352,6 +356,11 @@ public final class ProcRender implements Render {
     @Override
     public void paint(dev.game4x.gui.TechBox box) {
         advisors.techBox(box, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Segment segment) {
+        advisors.segment(segment, width, height);
     }
 
     @Override

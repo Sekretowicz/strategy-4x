@@ -4,10 +4,21 @@ package dev.game4x.gui;
 public final class Checkbox extends Widget {
     private final boolean open;
     private final boolean checked;
+    private boolean advisor;
 
     public Checkbox(boolean open, boolean checked) {
         this.open = open;
         this.checked = checked;
+    }
+
+    /** Флажок панели внешнего советника (лист {@code 3checkboxes}), а не экрана шпионажа. */
+    public boolean advisor() {
+        return advisor;
+    }
+
+    public Checkbox forAdvisor() {
+        advisor = true;
+        return this;
     }
 
     public boolean open() {

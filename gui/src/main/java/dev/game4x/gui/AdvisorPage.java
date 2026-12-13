@@ -35,6 +35,10 @@ public abstract class AdvisorPage {
     /** Разбирает ввод кадра; щелчок — {@code input.leftJustDown()}, курсор — в точках фона. */
     public abstract void update(FrameInput input, AdvisorScreen.Frame frame, float x, float y, List<UiAction> actions);
 
+    /** Дополняет окно тем, что зависит от размеров текста (их знает только рендер). */
+    public void addMeasured(Window window, AdvisorScreen.Frame frame, Render render) {
+    }
+
     /** Колесо мыши; {@code x} — курсор по горизонтали в точках фона. */
     public void scroll(int amount, float x) {
     }

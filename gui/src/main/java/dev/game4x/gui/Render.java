@@ -59,6 +59,8 @@ public interface Render {
 
     void paint(ScrollBar bar);
 
+    void paint(Segment segment);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

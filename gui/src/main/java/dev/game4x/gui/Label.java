@@ -9,6 +9,7 @@ public final class Label extends Widget {
     private boolean dimmed;
     private boolean highlighted;
     private Tone tone = Tone.NORMAL;
+    private int player = -1;
 
     public Label(TextRole role, TextAlign align, String text) {
         this.role = role;
@@ -58,6 +59,15 @@ public final class Label extends Widget {
     /** Цвет чернил на экране советника. */
     public Tone tone() {
         return tone;
+    }
+
+    /** Чей цвет у чернил {@link Tone#PLAYER}. */
+    public int player() {
+        return player;
+    }
+
+    public void setPlayer(int player) {
+        this.player = player;
     }
 
     public void setTone(Tone tone) {

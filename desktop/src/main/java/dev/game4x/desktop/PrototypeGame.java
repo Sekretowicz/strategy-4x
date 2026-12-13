@@ -237,7 +237,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3FogRenderer fog;
     private AdvisorScreen advisors;
     /** Новые экраны советников на общем слое gui (переходное: заменят прежние, когда готовы все шесть страниц). */
-    private final AdvisorDialog newAdvisors = new AdvisorDialog();
+    private AdvisorDialog newAdvisors;
     private static final boolean NEW_ADVISORS = "on".equals(System.getProperty("s4x.newadvisors"));
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
@@ -422,6 +422,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         citizenHeads = new CitizenHeads(civ3);
         leaderArt = new LeaderArt(civ3);
         advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads, leaderArt);
+        newAdvisors = new AdvisorDialog(leaderArt);
         stats = new StatsScreen(panel.font());
         // Запуск ради кадра — без звука, если его не включили явно (-Ds4x.sound=on); -Ds4x.sound=off глушит всегда.
         String sound = System.getProperty("s4x.sound", System.getProperty("s4x.screenshot") != null ? "off" : "on");
@@ -846,6 +847,19 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // s4x.leaders=N+M у внешнего советника — выделить ещё и этих игроков; s4x.treaty=N+M — переключить
         // показ этих видов соглашений (номера строк панели с нуля).
+        if ("foreign".equals(advisor) && NEW_ADVISORS) {
+            if ("trades".equals(System.getProperty("s4x.foreigntab"))) {
+                newAdvisors.foreign().setTab(dev.game4x.gui.ForeignPage.TRADES);
+            }
+            String chosen = System.getProperty("s4x.leaders");
+            for (String leader : chosen == null ? new String[0] : chosen.split("\\+")) {
+                newAdvisors.foreign().select(Integer.parseInt(leader.trim()));
+            }
+            String treaties = System.getProperty("s4x.treaty");
+            for (String treaty : treaties == null ? new String[0] : treaties.split("\\+")) {
+                newAdvisors.foreign().toggle(Integer.parseInt(treaty.trim()));
+            }
+        }
         if ("foreign".equals(advisor)) {
             // s4x.foreigntab=trades — закладка торговли.
             if ("trades".equals(System.getProperty("s4x.foreigntab"))) {
@@ -1926,7 +1940,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void openAdvisor(int advisor) {
         if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE
                 || advisor == AdvisorScreen.TRADE || advisor == AdvisorScreen.SCIENCE
-                || advisor == AdvisorScreen.MILITARY) && world.playerCount() > 0) {
+                || advisor == AdvisorScreen.MILITARY || advisor == AdvisorScreen.FOREIGN) && world.playerCount() > 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
             hud.closeList();
@@ -1959,6 +1973,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 openAdvisor(advisor);
             }
         }
+        newAdvisors.setShift(Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT));
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT)) newAdvisors.shiftEra(-1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT)) newAdvisors.shiftEra(1);
         if (leftJustDown) {
@@ -1975,6 +1990,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                     openAdvisor(open.advisor());
                 }
                 case dev.game4x.gui.UiAction.AdvisorGovernment government -> startRevolution();
+                case dev.game4x.gui.UiAction.AdvisorTalk talk -> {
+                    newAdvisors.close();
+                    openDiplomacy(talk.player());
+                }
                 case dev.game4x.gui.UiAction.AdvisorRival rival -> newAdvisors.setRival(rival.player());
                 case dev.game4x.gui.UiAction.AdvisorUnit unit -> {
                     // Свой юнит становится выбранным, на чужого камера только смотрит.

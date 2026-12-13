@@ -134,4 +134,8 @@ public sealed interface UiAction {
     /** Военный советник: выбрана цивилизация для сравнения армий. */
     record AdvisorRival(int player) implements UiAction {
     }
+
+    /** Внешний советник: двойной щелчок по правителю — начать переговоры с {@code player}. */
+    record AdvisorTalk(int player) implements UiAction {
+    }
 }

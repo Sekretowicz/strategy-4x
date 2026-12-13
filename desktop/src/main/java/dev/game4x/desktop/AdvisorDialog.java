@@ -6,6 +6,8 @@ import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.gui.AdvisorScreen;
 import dev.game4x.gui.CulturePage;
 import dev.game4x.gui.DomesticPage;
+import dev.game4x.civ3render.LeaderArt;
+import dev.game4x.gui.ForeignPage;
 import dev.game4x.gui.MilitaryPage;
 import dev.game4x.gui.SciencePage;
 import dev.game4x.gui.TradePage;
@@ -37,6 +39,8 @@ final class AdvisorDialog {
     private final TradePage trade = new TradePage();
     private final SciencePage science = new SciencePage();
     private final MilitaryPage military = new MilitaryPage();
+    private final ForeignPage foreign = new ForeignPage();
+    private final LeaderArt leaders;
     /** С чьей армией сравниваем: номер игрока или {@link MapSnapshot#NONE}. */
     private int rival = MapSnapshot.NONE;
     private java.util.Map<String, int[]> techPositions = java.util.Map.of();
@@ -46,12 +50,14 @@ final class AdvisorDialog {
     private java.util.function.IntFunction<int[]> tradeDesk = other -> null;
     private int[][] tradeGoods = new int[0][];
 
-    AdvisorDialog() {
+    AdvisorDialog(LeaderArt leaders) {
+        this.leaders = leaders;
         screen.setPage(AdvisorScreen.DOMESTIC, domestic);
         screen.setPage(AdvisorScreen.CULTURE, culture);
         screen.setPage(AdvisorScreen.TRADE, trade);
         screen.setPage(AdvisorScreen.SCIENCE, science);
         screen.setPage(AdvisorScreen.MILITARY, military);
+        screen.setPage(AdvisorScreen.FOREIGN, foreign);
     }
 
     boolean isOpen() {
@@ -100,6 +106,15 @@ final class AdvisorDialog {
         return military.hoverUnit();
     }
 
+    /** Страница внешнего советника: проверке по кадру — выделить игрока и переключить вид соглашений. */
+    ForeignPage foreign() {
+        return foreign;
+    }
+
+    void setShift(boolean shift) {
+        screen.setShift(shift);
+    }
+
     void shiftEra(int step) {
         science.shiftEra(step);
     }
@@ -115,6 +130,9 @@ final class AdvisorDialog {
             for (int other = 0; other < tradeGoods.length; other++) {
                 tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
             }
+        }
+        if (advisor == AdvisorScreen.FOREIGN) {
+            foreign.open(player);
         }
         if (advisor == AdvisorScreen.MILITARY) {
             if (rival == player || rival >= map.playerCount()) {
@@ -225,6 +243,27 @@ final class AdvisorDialog {
                     : ours * 3 > theirs * 4 ? "Compared to these guys, we have a strong military!"
                     : ours * 4 < theirs * 3 ? "Compared to these guys, our military is weak."
                     : "Compared to these guys, we have an average military.";
+        }
+        if (screen.kind() == AdvisorScreen.FOREIGN) {
+            foreign.setView(foreignView(map, player));
+            int known = 0;
+            int wars = 0;
+            String enemy = "";
+            for (int other = 0; other < map.playerCount(); other++) {
+                if (other != player && map.hasContact(player, other) && !map.playerDefeated(other)) {
+                    known++;
+                    if (map.atWar(player, other)) {
+                        wars++;
+                        enemy = map.playerName(other);
+                    }
+                }
+            }
+            mood = wars > 0 ? SAD : HAPPY;
+            remark = known == 0 ? "We have not met any other nation yet."
+                    : wars == 0 ? "We are at peace with everyone we know."
+                    : wars == 1 ? "We are at war with " + enemy + "."
+                    : wars == known ? "We are at war with everyone we know."
+                    : "We are at war with " + wars + " nations.";
         }
         screen.setFace(new AdvisorScreen.Face(mood, era, remark));
     }
@@ -434,6 +473,89 @@ final class AdvisorDialog {
                     def.optional(), unlocks(map, player, def)));
         }
         return new SciencePage.View(techs, player, Math.min(ERAS - 1, map.playerEra(player)));
+    }
+
+    /** Есть ли у двоих действующая сделка с пунктом этого вида; {@code target} — третья сторона пункта или NONE. */
+    private static boolean dealt(MapSnapshot map, int a, int b, DealRules.Kind kind, int target) {
+        for (int deal = 0; deal < map.dealCount(); deal++) {
+            if (map.dealFirst(deal) == a && map.dealSecond(deal) == b
+                    || map.dealFirst(deal) == b && map.dealSecond(deal) == a) {
+                for (int i = 0; i < map.dealItemCount(deal); i++) {
+                    long item = map.dealItem(deal, i);
+                    if (DealRules.kind(item) == kind && (target == MapSnapshot.NONE || DealRules.arg(item) == target)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private ForeignPage.View foreignView(MapSnapshot map, int player) {
+        // Рассаживает по кругу игрока и знакомых ему живых игроков по порядку номеров.
+        int[] seats = new int[ForeignPage.SLOTS];
+        java.util.Arrays.fill(seats, MapSnapshot.NONE);
+        seats[0] = player;
+        int slot = 1;
+        int hidden = 0;
+        for (int other = 0; other < map.playerCount(); other++) {
+            if (other == player || !map.hasContact(player, other) || map.playerDefeated(other)) {
+                continue;
+            }
+            if (slot < ForeignPage.SLOTS) {
+                seats[slot++] = other;
+            } else {
+                hidden++;
+            }
+        }
+        List<ForeignPage.Head> heads = new ArrayList<>();
+        for (int i = 0; i < slot; i++) {
+            int who = seats[i];
+            int mood = who == player ? LeaderArt.HAPPY : map.atWar(player, who) ? LeaderArt.ANGRY : LeaderArt.NEUTRAL;
+            heads.add(new ForeignPage.Head(who, leaders.label(map, who), mood, map.playerEra(who)));
+        }
+        int[][][] links = new int[2][ForeignPage.SLOTS][ForeignPage.SLOTS];
+        boolean[][][] against = new boolean[2][ForeignPage.SLOTS][ForeignPage.SLOTS];
+        DealRules.Kind[] joint = {DealRules.Kind.ALLIANCE, DealRules.Kind.EMBARGO};
+        int[] paired = {ForeignPage.ALLIANCE, ForeignPage.EMBARGO};
+        for (int a = 0; a < slot; a++) {
+            for (int b = 0; b < slot; b++) {
+                if (a == b) {
+                    continue;
+                }
+                for (int tab = 0; tab < 2; tab++) {
+                    for (int third = 0; third < map.playerCount(); third++) {
+                        // Союз или эмбарго {@code a} с третьим против {@code b}.
+                        if (third != seats[a] && third != seats[b] && dealt(map, seats[a], third, joint[tab], seats[b])) {
+                            against[tab][a][b] = true;
+                        }
+                    }
+                }
+                if (b < a) {
+                    continue;
+                }
+                int pa = seats[a];
+                int pb = seats[b];
+                boolean war = map.atWar(pa, pb);
+                int treaties = 0;
+                treaties |= war ? 1 << ForeignPage.WAR : 0;
+                treaties |= !war && map.hasContact(pa, pb) ? 1 << ForeignPage.PEACE : 0;
+                treaties |= map.mutualProtection(pa, pb) ? 1 << ForeignPage.PROTECTION : 0;
+                treaties |= map.rightOfPassage(pa, pb) ? 1 << ForeignPage.PASSAGE : 0;
+                treaties |= map.relationLocked(pa, pb) && !war ? 1 << ForeignPage.LOCKED : 0;
+                treaties |= dealt(map, pa, pb, joint[0], MapSnapshot.NONE) ? 1 << paired[0] : 0;
+                // Торгуют — идёт сделка с ресурсом или золотом за ход; могли бы — знакомы и не воюют.
+                boolean active = dealt(map, pa, pb, DealRules.Kind.RESOURCE, MapSnapshot.NONE)
+                        || dealt(map, pa, pb, DealRules.Kind.GOLD_PER_TURN, MapSnapshot.NONE);
+                int trades = 0;
+                trades |= active ? 1 << ForeignPage.ACTIVE : 0;
+                trades |= !active && !war && map.hasContact(pa, pb) ? 1 << ForeignPage.POTENTIAL : 0;
+                trades |= dealt(map, pa, pb, joint[1], MapSnapshot.NONE) ? 1 << paired[1] : 0;
+                links[0][a][b] = treaties;
+                links[1][a][b] = trades;
+            }
+        }
+        return new ForeignPage.View(heads, hidden, links, against);
     }
 
     /** Чужой игрок по порядку, не считая {@code player}: номер игрока или {@link MapSnapshot#NONE}. */

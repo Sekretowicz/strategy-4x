@@ -78,6 +78,13 @@ public final class AdvisorScreen {
         kind = NONE;
     }
 
+    /** Shift зажат: щелчок по правителю у внешнего советника добавляет его к выделенным. */
+    public void setShift(boolean shift) {
+        if (pages[FOREIGN] instanceof ForeignPage foreign) {
+            foreign.setShift(shift);
+        }
+    }
+
     public void setFace(Face face) {
         this.face = face;
     }
@@ -231,6 +238,7 @@ public final class AdvisorScreen {
         if (page != null) {
             page.clearTips();
             page.build(window, frame, x, y);
+            page.addMeasured(window, frame, render);
             addTip(window, frame, page, x, y, render);
         }
         window.paintTree(render);

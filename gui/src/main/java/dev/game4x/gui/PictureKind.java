@@ -19,5 +19,11 @@ public enum PictureKind {
     /** Стрелка от выбранного города к его странице ({@code arrowdot}). */
     ARROW_DOT,
     /** Знак «для смены эпохи не нужна» на углу рамки технологии ({@code non_required}). */
-    OPTIONAL_SIGN
+    OPTIONAL_SIGN,
+    /** Голова правителя ({@link Picture#owner()} — держава, {@code era}, {@code mood}: 0 доволен, 1 спокоен, 2 зол). */
+    LEADER_HEAD,
+    /** Обводка выбранного правителя цветом его державы. */
+    SELECT_RING,
+    /** Панель соглашений ({@code foreignTAB}): {@link Picture#id()} — открытая закладка. */
+    FOREIGN_PANEL
 }
