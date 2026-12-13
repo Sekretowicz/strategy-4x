@@ -101,7 +101,7 @@ public final class MoodRules {
      */
     public static int resentful(World world, int city) {
         int turns = world.rules().mood().resentmentTurns();
-        return turns <= 0 ? 0 : (world.cityResentment(city) + turns - 1) / turns;
+        return turns <= 0 ? 0 : (world.cities().resentment(city) + turns - 1) / turns;
     }
 
     /**
@@ -134,7 +134,7 @@ public final class MoodRules {
     public static boolean celebrating(World world, int city) {
         MoodParams params = world.rules().mood();
         if (!params.active() || params.celebrationSize() == 0
-                || world.cityPopulation(city) < params.celebrationSize()) {
+                || world.cities().population(city) < params.celebrationSize()) {
             return false;
         }
         long mood = mood(world, city);
@@ -146,7 +146,7 @@ public final class MoodRules {
      * других его городах.
      */
     public static int buildingFaces(World world, int city) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int sum = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
             sum += world.buildings().get(building).happy() > 0 && BuildingRules.acts(world, city, building)
@@ -163,7 +163,7 @@ public final class MoodRules {
      * чудес владельца (Оракул удваивает храмы).
      */
     public static int buildingFaces(World world, int city, int building) {
-        return faces(world, world.cityOwner(city), building);
+        return faces(world, world.cities().owner(city), building);
     }
 
     private static int faces(World world, int owner, int building) {
@@ -181,12 +181,12 @@ public final class MoodRules {
 
     /** Лица, которые городу даёт постройка, стоящая в другом городе его владельца. */
     private static int empireFaces(World world, int city, int building) {
-        int home = cityWith(world, world.cityOwner(city), building);
+        int home = cityWith(world, world.cities().owner(city), building);
         if (home == World.NONE) {
             return 0;
         }
         boolean reaches = !world.buildings().get(building).tags().contains(BuildingDef.TAG_CONTINENTAL)
-                || world.continentOf(world.cityTile(home)) == world.continentOf(world.cityTile(city));
+                || world.continentOf(world.cities().tile(home)) == world.continentOf(world.cities().tile(city));
         return reaches ? world.buildingContentEmpire(building) : 0;
     }
 
@@ -200,10 +200,10 @@ public final class MoodRules {
      * владельца, умеющего нападать, но не больше предела его формы правления.
      */
     public static int policeFaces(World world, int city) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int limit = GovernmentRules.militaryPolice(world, owner);
         int count = 0;
-        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE && count < limit;
+        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE && count < limit;
                 unit = world.nextUnit(unit)) {
             UnitDef def = world.unitDef(unit);
             count += world.unitOwner(unit) == owner && def.attack() > 0 && !def.tags().contains(UnitRules.TAG_SEA)

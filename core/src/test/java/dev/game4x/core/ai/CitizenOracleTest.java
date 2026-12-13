@@ -41,7 +41,7 @@ class CitizenOracleTest {
             oracle.check(world, 0);
 
             int[] area = new int[CityRules.MAX_WORK_AREA];
-            int count = CityRules.workArea(world, world.cityTile(0), area);
+            int count = CityRules.workArea(world, world.cities().tile(0), area);
             int[] food = new int[count];
             int[] value = new int[count];
             int tiles = 0;

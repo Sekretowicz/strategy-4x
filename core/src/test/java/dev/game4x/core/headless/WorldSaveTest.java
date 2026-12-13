@@ -48,7 +48,7 @@ class WorldSaveTest {
             loadedPlay.playTurn();
             compare(whole, loaded, "turn " + whole.turn());
         }
-        assertThat(whole.cityCount()).as("the game went somewhere").isGreaterThan(3);
+        assertThat(whole.cities().count()).as("the game went somewhere").isGreaterThan(3);
     }
 
     @Test

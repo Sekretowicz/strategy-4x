@@ -136,10 +136,10 @@ class BuildingRulesTest {
         assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(3);
         CityRules.endTurn(world, city);
         CityRules.endTurn(world, city);
-        assertThat(world.hasBuilding(city, MARKET)).isFalse();
+        assertThat(world.cities().hasBuilding(city, MARKET)).isFalse();
         CityRules.endTurn(world, city);
-        assertThat(world.hasBuilding(city, MARKET)).isTrue();
-        assertThat(world.cityShieldStock(city)).isEqualTo(1);
+        assertThat(world.cities().hasBuilding(city, MARKET)).isTrue();
+        assertThat(world.cities().shieldStock(city)).isEqualTo(1);
 
         // Пороги 8 и 80 вместо 10 и 100.
         assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(8);
@@ -172,7 +172,7 @@ class BuildingRulesTest {
         assertThat(BuildingRules.canConstruct(world, city, UNIVERSITY)).isEqualTo(Construct.NEEDS_BUILDING);
         assertThat(BuildingRules.canConstruct(world, city, BUILDINGS.size())).isEqualTo(Construct.UNKNOWN_BUILDING);
         assertThat(BuildingRules.setConstruction(world, city, LIBRARY)).isFalse();
-        assertThat(world.cityConstruction(city)).isEqualTo(World.NONE);
+        assertThat(world.cities().construction(city)).isEqualTo(World.NONE);
 
         world.players().learn(0, 0);
         world.addBuilding(city, LIBRARY);
@@ -243,22 +243,22 @@ class BuildingRulesTest {
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         assertThat(BuildingRules.setConstruction(world, city, TEMPLE)).isTrue();
 
-        assertThat(world.cityBuild(city)).isEqualTo(World.NONE);
+        assertThat(world.cities().build(city)).isEqualTo(World.NONE);
         assertThat(CityRules.buildCost(world, city)).isEqualTo(6);
         assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(3);
         assertThat(MapSnapshot.of(world).cityConstruction(city)).isEqualTo(TEMPLE);
 
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
-        assertThat(world.hasBuilding(city, TEMPLE)).isFalse();
+        assertThat(world.cities().hasBuilding(city, TEMPLE)).isFalse();
         UnitRules.endTurn(world);
 
-        assertThat(world.hasBuilding(city, TEMPLE)).isTrue();
-        assertThat(world.cityConstruction(city)).isEqualTo(World.NONE);
-        assertThat(world.cityBuild(city)).isEqualTo(0);
-        assertThat(world.cityShieldStock(city)).isZero();
+        assertThat(world.cities().hasBuilding(city, TEMPLE)).isTrue();
+        assertThat(world.cities().construction(city)).isEqualTo(World.NONE);
+        assertThat(world.cities().build(city)).isEqualTo(0);
+        assertThat(world.cities().shieldStock(city)).isZero();
         // Дворец даёт культуру с первого хода, храм — с хода, когда достроен: 3 × 1 + 2.
-        assertThat(world.cityCulture(city)).isEqualTo(5);
+        assertThat(world.cities().culture(city)).isEqualTo(5);
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.cityHasBuilding(city, TEMPLE)).isTrue();
         assertThat(snapshot.cityCanConstruct(city, TEMPLE)).isFalse();
@@ -268,7 +268,7 @@ class BuildingRulesTest {
         assertThat(world.tileOwner(at(22, 22))).isEqualTo(World.NONE);
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
-        assertThat(world.cityCulture(city)).isEqualTo(11);
+        assertThat(world.cities().culture(city)).isEqualTo(11);
         assertThat(world.tileOwner(at(22, 22))).isEqualTo(0);
     }
 
@@ -307,25 +307,25 @@ class BuildingRulesTest {
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         world.addBuilding(city, GRANARY);
-        world.setCityFoodStock(city, 19);
+        world.cities().setFoodStock(city, 19);
         CityRules.endTurn(world, city);
-        assertThat(world.cityPopulation(city)).isEqualTo(2);
-        assertThat(world.cityFoodStock(city)).isEqualTo(10);
+        assertThat(world.cities().population(city)).isEqualTo(2);
+        assertThat(world.cities().foodStock(city)).isEqualTo(10);
 
         world.removeBuilding(city, GRANARY);
-        world.setCityPopulation(city, 6);
+        world.cities().setPopulation(city, 6);
         CityRules.assignWorkers(world, city);
-        world.setCityFoodStock(city, 19);
+        world.cities().setFoodStock(city, 19);
         assertThat(BuildingRules.maxPopulation(world, city)).isEqualTo(6);
         CityRules.endTurn(world, city);
-        assertThat(world.cityPopulation(city)).isEqualTo(6);
-        assertThat(world.cityFoodStock(city)).isEqualTo(20);
+        assertThat(world.cities().population(city)).isEqualTo(6);
+        assertThat(world.cities().foodStock(city)).isEqualTo(20);
 
         world.addBuilding(city, AQUEDUCT);
         assertThat(BuildingRules.maxPopulation(world, city)).isEqualTo(12);
         CityRules.endTurn(world, city);
-        assertThat(world.cityPopulation(city)).isEqualTo(7);
-        assertThat(world.cityFoodStock(city)).isZero();
+        assertThat(world.cities().population(city)).isEqualTo(7);
+        assertThat(world.cities().foodStock(city)).isZero();
     }
 
     @Test
@@ -356,7 +356,7 @@ class BuildingRulesTest {
     void barracksTurnOutVeteransAndWallsHelpDefenders() {
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Fort");
-        world.setCityShieldStock(city, 10);
+        world.cities().setShieldStock(city, 10);
         CityRules.endTurn(world, city);
         int regular = world.firstUnitAt(at(20, 20));
         assertThat(world.unitLevel(regular)).isZero();
@@ -364,7 +364,7 @@ class BuildingRulesTest {
 
         world.addBuilding(city, BARRACKS);
         world.addBuilding(city, WALLS);
-        world.setCityShieldStock(city, 10);
+        world.cities().setShieldStock(city, 10);
         CityRules.endTurn(world, city);
 
         int veteran = world.nextUnit(regular);
@@ -384,9 +384,9 @@ class BuildingRulesTest {
 
         CityRules.capture(world, city, 1);
 
-        assertThat(world.cityOwner(city)).isEqualTo(1);
-        assertThat(world.cityFounder(city)).isEqualTo(0);
-        assertThat(world.cityFoundedTurn(city)).isEqualTo(turn);
+        assertThat(world.cities().owner(city)).isEqualTo(1);
+        assertThat(world.cities().founder(city)).isEqualTo(0);
+        assertThat(world.cities().foundedTurn(city)).isEqualTo(turn);
     }
 
     @Test
@@ -394,17 +394,17 @@ class BuildingRulesTest {
         World world = world();
         int old = CityRules.found(world, 0, at(10, 10), "Old");
         int fresh = CityRules.found(world, 0, at(20, 20), "Fresh");
-        assertThat(world.hasBuilding(old, PALACE)).isTrue();
-        assertThat(world.hasBuilding(fresh, PALACE)).isFalse();
+        assertThat(world.cities().hasBuilding(old, PALACE)).isTrue();
+        assertThat(world.cities().hasBuilding(fresh, PALACE)).isFalse();
 
         assertThat(BuildingRules.setConstruction(world, fresh, PALACE)).isTrue();
-        world.setCityShieldStock(fresh, 4);
+        world.cities().setShieldStock(fresh, 4);
         CityRules.endTurn(world, fresh);
 
-        assertThat(world.isCapital(fresh)).isTrue();
-        assertThat(world.isCapital(old)).isFalse();
-        assertThat(world.hasBuilding(fresh, PALACE)).isTrue();
-        assertThat(world.hasBuilding(old, PALACE)).isFalse();
+        assertThat(world.cities().isCapital(fresh)).isTrue();
+        assertThat(world.cities().isCapital(old)).isFalse();
+        assertThat(world.cities().hasBuilding(fresh, PALACE)).isTrue();
+        assertThat(world.cities().hasBuilding(old, PALACE)).isFalse();
 
         world.addBuilding(fresh, TEMPLE);
         world.addBuilding(fresh, WALLS);
@@ -412,14 +412,14 @@ class BuildingRulesTest {
         world.addBuilding(fresh, EPIC);
         CityRules.capture(world, fresh, 1);
 
-        assertThat(world.hasBuilding(fresh, PALACE)).isFalse();
-        assertThat(world.hasBuilding(fresh, TEMPLE)).isFalse();
-        assertThat(world.hasBuilding(fresh, EPIC)).isFalse();
-        assertThat(world.hasBuilding(fresh, WALLS)).isTrue();
-        assertThat(world.hasBuilding(fresh, PYRAMIDS)).isTrue();
+        assertThat(world.cities().hasBuilding(fresh, PALACE)).isFalse();
+        assertThat(world.cities().hasBuilding(fresh, TEMPLE)).isFalse();
+        assertThat(world.cities().hasBuilding(fresh, EPIC)).isFalse();
+        assertThat(world.cities().hasBuilding(fresh, WALLS)).isTrue();
+        assertThat(world.cities().hasBuilding(fresh, PYRAMIDS)).isTrue();
         // Столица прежнего владельца возвращается в оставшийся город вместе с дворцом.
-        assertThat(world.isCapital(old)).isTrue();
-        assertThat(world.hasBuilding(old, PALACE)).isTrue();
+        assertThat(world.cities().isCapital(old)).isTrue();
+        assertThat(world.cities().hasBuilding(old, PALACE)).isTrue();
     }
 
     @Test
@@ -429,7 +429,7 @@ class BuildingRulesTest {
         assertThat(BuildingRules.shieldsPerGold(world, WEALTH)).isEqualTo(8);
         assertThat(BuildingRules.shieldsPerGold(world, TEMPLE)).isZero();
         assertThat(BuildingRules.setConstruction(world, city, WEALTH)).isTrue();
-        world.setCityShieldStock(city, 15);
+        world.cities().setShieldStock(city, 15);
         int gold = world.players().playerGold(0);
         int shields = CityRules.cityShields(world, city);
 
@@ -437,9 +437,9 @@ class BuildingRulesTest {
 
         // 15 + щиты хода: по золотому за каждые восемь, остаток ждёт.
         assertThat(world.players().playerGold(0)).isEqualTo(gold + (15 + shields) / 8);
-        assertThat(world.cityShieldStock(city)).isEqualTo((15 + shields) % 8);
-        assertThat(world.hasBuilding(city, WEALTH)).isFalse();
-        assertThat(world.cityConstruction(city)).isEqualTo(WEALTH);
+        assertThat(world.cities().shieldStock(city)).isEqualTo((15 + shields) % 8);
+        assertThat(world.cities().hasBuilding(city, WEALTH)).isFalse();
+        assertThat(world.cities().construction(city)).isEqualTo(WEALTH);
     }
 
     @Test
@@ -450,17 +450,17 @@ class BuildingRulesTest {
         CityRules.setCulture(world, city, 40);
 
         CityRules.capture(world, city, 1);
-        assertThat(world.cityCulture(city)).isZero();
-        assertThat(world.cityPastCulture(city, 0)).isEqualTo(40);
+        assertThat(world.cities().culture(city)).isZero();
+        assertThat(world.cities().pastCulture(city, 0)).isEqualTo(40);
         CityRules.setCulture(world, city, 7);
 
         // Отвоевал прежний владелец — его культура вернулась, завоеватель свою унёс в память.
         CityRules.capture(world, city, 0);
-        assertThat(world.cityCulture(city)).isEqualTo(40);
-        assertThat(world.cityPastCulture(city, 1)).isEqualTo(7);
+        assertThat(world.cities().culture(city)).isEqualTo(40);
+        assertThat(world.cities().pastCulture(city, 1)).isEqualTo(7);
         // И снова потерял — завоеватель продолжает со своих семи.
         CityRules.capture(world, city, 1);
-        assertThat(world.cityCulture(city)).isEqualTo(7);
+        assertThat(world.cities().culture(city)).isEqualTo(7);
         assertThat(MapSnapshot.of(world).cityCulture(city)).isEqualTo(7);
     }
 
@@ -480,11 +480,11 @@ class BuildingRulesTest {
 
         CityRules.capture(world, city, 1);
         // Храм разрушен, чудо стоит, но завоевателю культуры не даёт.
-        assertThat(world.hasBuilding(city, PYRAMIDS)).isTrue();
+        assertThat(world.cities().hasBuilding(city, PYRAMIDS)).isTrue();
         assertThat(BuildingRules.cultureGain(world, city)).isZero();
-        int before = world.cityCulture(city);
+        int before = world.cities().culture(city);
         CityRules.endTurn(world, city);
-        assertThat(world.cityCulture(city)).isEqualTo(before);
+        assertThat(world.cities().culture(city)).isEqualTo(before);
 
         CityRules.capture(world, city, 0);
         assertThat(world.wonderBuilder(PYRAMIDS)).isZero();

@@ -260,13 +260,13 @@ public final class DealRules {
 
     /** Город — свой, не столица и только при мирном договоре: в мирное время городами не торгуют. */
     private static Offer canOfferCity(World world, int giver, int city, boolean war) {
-        if (city < 0 || city >= world.cityCount()) {
+        if (city < 0 || city >= world.cities().count()) {
             return Offer.BAD_ITEM;
         }
-        if (world.cityOwner(city) != giver) {
+        if (world.cities().owner(city) != giver) {
             return Offer.NOT_OWNED;
         }
-        return world.isCapital(city) ? Offer.CAPITAL : war ? Offer.OK : Offer.NOT_AT_WAR;
+        return world.cities().isCapital(city) ? Offer.CAPITAL : war ? Offer.OK : Offer.NOT_AT_WAR;
     }
 
     private static Offer canOfferResource(World world, int giver, int taker, int resource) {
@@ -388,7 +388,7 @@ public final class DealRules {
             return Offer.NOT_OWNED;
         }
         int home = DiplomacyRules.capital(world, giver);
-        if (home == World.NONE || world.unitTile(unit) != world.cityTile(home)) {
+        if (home == World.NONE || world.unitTile(unit) != world.cities().tile(home)) {
             return Offer.NOT_IN_CAPITAL;
         }
         return DiplomacyRules.capital(world, taker) == World.NONE ? Offer.NO_CAPITAL : Offer.OK;
@@ -421,7 +421,7 @@ public final class DealRules {
                 case RESOURCE -> world.map().resourceTypes().size();
                 case TECH -> world.techs().size();
                 case WORKER -> world.unitSlots();
-                case CITY -> world.cityCount();
+                case CITY -> world.cities().count();
                 default -> 1;
             };
             int amount = switch (kind) {
@@ -650,7 +650,7 @@ public final class DealRules {
     /** Юнит переходит к новому хозяину и оказывается в его столице, без очков движения и без приказа. */
     private static void giveUnit(World world, int unit, int owner) {
         world.setUnitOwner(unit, owner);
-        world.setUnitTile(unit, world.cityTile(DiplomacyRules.capital(world, owner)));
+        world.setUnitTile(unit, world.cities().tile(DiplomacyRules.capital(world, owner)));
         world.setUnitMoves(unit, 0);
         world.setUnitJob(unit, 0);
         world.setUnitOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);

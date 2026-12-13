@@ -61,7 +61,7 @@ class AutoplayDeterminismTest {
         for (int unit = 0; unit < first.unitSlots(); unit++) {
             units += first.unitExists(unit) ? 1 : 0;
         }
-        return new Outcome(played, first.fingerprint(), first.cityCount(), units, first.ruinCount(), first.victory().winner(),
+        return new Outcome(played, first.fingerprint(), first.cities().count(), units, first.ruinCount(), first.victory().winner(),
                 violations);
     }
 

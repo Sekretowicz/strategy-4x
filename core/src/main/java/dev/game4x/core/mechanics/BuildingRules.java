@@ -69,7 +69,7 @@ public final class BuildingRules {
 
     /** Может ли город строить постройку. */
     public static Construct canConstruct(World world, int city, int building) {
-        if (city < 0 || city >= world.cityCount()) {
+        if (city < 0 || city >= world.cities().count()) {
             return Construct.NO_CITY;
         }
         if (building < 0 || building >= world.buildings().size()) {
@@ -80,10 +80,10 @@ public final class BuildingRules {
         if (def.cost() <= 0 && shieldsPerGold(world, building) == 0 || !def.tags().contains(BuildingDef.TAG_BUILDABLE)) {
             return Construct.NOT_BUILDABLE;
         }
-        if (world.hasBuilding(city, building)) {
+        if (world.cities().hasBuilding(city, building)) {
             return Construct.ALREADY_BUILT;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int parts = world.buildingFlat(building, Stat.SPACESHIP);
         if (parts > 0) {
             if (!world.rules().victory().has(VictoryParams.Mode.SPACE_RACE)) {
@@ -93,24 +93,24 @@ public final class BuildingRules {
                 return Construct.NEEDS_SPACE_PROGRAM;
             }
             int have = 0;
-            for (int other = 0; other < world.cityCount(); other++) {
-                have += other != city && world.cityOwner(other) == owner && (world.hasBuilding(other, building)
-                        || world.cityConstruction(other) == building) ? 1 : 0;
+            for (int other = 0; other < world.cities().count(); other++) {
+                have += other != city && world.cities().owner(other) == owner && (world.cities().hasBuilding(other, building)
+                        || world.cities().construction(other) == building) ? 1 : 0;
             }
             if (have >= parts) {
                 return Construct.PART_DONE;
             }
         }
         if (def.kind() != BuildingDef.Kind.IMPROVEMENT) {
-            for (int other = 0; other < world.cityCount(); other++) {
-                if (world.hasBuilding(other, building)
-                        && (def.kind() == BuildingDef.Kind.WONDER || world.cityOwner(other) == owner)) {
+            for (int other = 0; other < world.cities().count(); other++) {
+                if (world.cities().hasBuilding(other, building)
+                        && (def.kind() == BuildingDef.Kind.WONDER || world.cities().owner(other) == owner)) {
                     return Construct.WONDER_BUILT;
                 }
             }
             // Чудо держава строит в одном городе: второй город за то же чудо не берётся (отличие от Civ3).
-            for (int other = 0; other < world.cityCount(); other++) {
-                if (other != city && world.cityOwner(other) == owner && world.cityConstruction(other) == building) {
+            for (int other = 0; other < world.cities().count(); other++) {
+                if (other != city && world.cities().owner(other) == owner && world.cities().construction(other) == building) {
                     return Construct.WONDER_IN_PROGRESS;
                 }
             }
@@ -134,14 +134,14 @@ public final class BuildingRules {
         if (required != World.NONE) {
             // Одна — в этом же городе; больше — столько городов игрока должны её иметь.
             int have = 0;
-            for (int other = 0; def.requiredCount() > 1 && other < world.cityCount(); other++) {
-                have += world.cityOwner(other) == owner && world.hasBuilding(other, required) ? 1 : 0;
+            for (int other = 0; def.requiredCount() > 1 && other < world.cities().count(); other++) {
+                have += world.cities().owner(other) == owner && world.cities().hasBuilding(other, required) ? 1 : 0;
             }
-            if (def.requiredCount() > 1 ? have < def.requiredCount() : !world.hasBuilding(city, required)) {
+            if (def.requiredCount() > 1 ? have < def.requiredCount() : !world.cities().hasBuilding(city, required)) {
                 return Construct.NEEDS_BUILDING;
             }
         }
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         boolean river = world.map().rivers().borders(tile);
         if (def.tags().contains(BuildingDef.TAG_COASTAL) && !atWater(world, tile)) {
             return Construct.NEEDS_COAST;
@@ -167,7 +167,7 @@ public final class BuildingRules {
      * ({@link Stat#BUILDING_COST}).
      */
     public static int cost(World world, int city, int building) {
-        return world.buildingCost(world.cityOwner(city), building);
+        return world.buildingCost(world.cities().owner(city), building);
     }
 
     static boolean atWater(World world, int tile) {
@@ -186,9 +186,9 @@ public final class BuildingRules {
     /** Лежит ли ресурс в рабочей округе города на территории его владельца. */
     private static boolean resourceInArea(World world, int city, int resource) {
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
-            if (world.map().resourceIndex(area[i]) == resource && world.tileOwner(area[i]) == world.cityOwner(city)) {
+            if (world.map().resourceIndex(area[i]) == resource && world.tileOwner(area[i]) == world.cities().owner(city)) {
                 return true;
             }
         }
@@ -204,7 +204,7 @@ public final class BuildingRules {
         if (canConstruct(world, city, building) != Construct.OK) {
             return false;
         }
-        world.setCityConstruction(city, building);
+        world.cities().setConstruction(city, building);
         return true;
     }
 
@@ -269,9 +269,9 @@ public final class BuildingRules {
      */
     public static int cultureGain(World world, int city) {
         int sum = 0;
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (!world.hasBuilding(city, building)) {
+            if (!world.cities().hasBuilding(city, building)) {
                 continue;
             }
             BuildingDef def = world.buildings().get(building);
@@ -288,7 +288,7 @@ public final class BuildingRules {
      * форме правления без содержания построек (анархия, {@code GovernmentDef.buildingUpkeep}) не платит ничего.
      */
     public static int maintenance(World world, int city) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         GovernmentDef government = owner < world.playerCount() ? GovernmentRules.of(world, owner) : null;
         if (government != null && !government.buildingUpkeep()) {
             return 0;
@@ -297,11 +297,11 @@ public final class BuildingRules {
         int commercialFree = -1;
         for (int building = 0; building < world.buildings().size(); building++) {
             BuildingDef def = world.buildings().get(building);
-            if (!world.hasBuilding(city, building) || def.maintenance() == 0) {
+            if (!world.cities().hasBuilding(city, building) || def.maintenance() == 0) {
                 continue;
             }
             if (def.tags().contains(BuildingDef.TAG_COMMERCIAL) && commercialFree < 0) {
-                commercialFree = empireHas(world, world.cityOwner(city), BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP) ? 1 : 0;
+                commercialFree = empireHas(world, world.cities().owner(city), BuildingDef.TAG_PAYS_COMMERCIAL_UPKEEP) ? 1 : 0;
             }
             sum += commercialFree == 1 && def.tags().contains(BuildingDef.TAG_COMMERCIAL) ? 0 : def.maintenance();
         }
@@ -326,15 +326,15 @@ public final class BuildingRules {
      * амбар, Великая стена — стены). Как в Civ3, устаревшее чудо культуру даёт, а прочего — нет.
      */
     public static boolean acts(World world, int city, int building) {
-        int owner = world.cityOwner(city);
-        if (world.hasBuilding(city, building)) {
+        int owner = world.cities().owner(city);
+        if (world.cities().hasBuilding(city, building)) {
             return !expired(world, owner, building);
         }
         int[] granters = world.buildingGrantedBy(building);
         for (int i = 0; i < granters.length; i += 2) {
             int home = cityWith(world, owner, granters[i]);
             if (home != World.NONE && (granters[i + 1] == 0
-                    || world.continentOf(world.cityTile(home)) == world.continentOf(world.cityTile(city)))) {
+                    || world.continentOf(world.cities().tile(home)) == world.continentOf(world.cities().tile(city)))) {
                 return true;
             }
         }
@@ -353,8 +353,8 @@ public final class BuildingRules {
         if (expired(world, player, building)) {
             return World.NONE;
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && world.hasBuilding(city, building)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && world.cities().hasBuilding(city, building)) {
                 return city;
             }
         }
@@ -403,9 +403,9 @@ public final class BuildingRules {
             if (!def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.hasBuilding(city, building)
-                        && (def.kind() == BuildingDef.Kind.WONDER || world.cityOwner(city) == player)) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().hasBuilding(city, building)
+                        && (def.kind() == BuildingDef.Kind.WONDER || world.cities().owner(city) == player)) {
                     return true;
                 }
             }
@@ -428,8 +428,8 @@ public final class BuildingRules {
         for (int building = 0; building < world.buildings().size(); building++) {
             int parts = world.buildingFlat(building, Stat.SPACESHIP);
             int have = 0;
-            for (int city = 0; parts > 0 && city < world.cityCount(); city++) {
-                have += world.cityOwner(city) == player && world.hasBuilding(city, building) ? 1 : 0;
+            for (int city = 0; parts > 0 && city < world.cities().count(); city++) {
+                have += world.cities().owner(city) == player && world.cities().hasBuilding(city, building) ? 1 : 0;
             }
             sum += Math.min(parts, have);
         }
@@ -446,12 +446,12 @@ public final class BuildingRules {
      * @param by кто взял или разрушил город, или {@link World#NONE}
      */
     public static void cityLost(World world, int city, int by) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         boolean program = false;
         for (int building = 0; building < world.buildings().size(); building++) {
             BuildingDef def = world.buildings().get(building);
             program |= def.kind() == BuildingDef.Kind.SMALL_WONDER && def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM)
-                    && world.hasBuilding(city, building);
+                    && world.cities().hasBuilding(city, building);
         }
         if (!program) {
             return;
@@ -461,8 +461,8 @@ public final class BuildingRules {
             if (world.buildingFlat(building, Stat.SPACESHIP) <= 0) {
                 continue;
             }
-            for (int other = 0; other < world.cityCount(); other++) {
-                if (world.cityOwner(other) == owner && world.hasBuilding(other, building)) {
+            for (int other = 0; other < world.cities().count(); other++) {
+                if (world.cities().owner(other) == owner && world.cities().hasBuilding(other, building)) {
                     world.removeBuilding(other, building);
                     lost++;
                 }
@@ -489,7 +489,7 @@ public final class BuildingRules {
         if (world.buildings().isEmpty()) {
             return Short.MAX_VALUE;
         }
-        if (!hasTag(world, city, BuildingDef.TAG_SIZE_CITY) && !atFreshWater(world, world.cityTile(city))) {
+        if (!hasTag(world, city, BuildingDef.TAG_SIZE_CITY) && !atFreshWater(world, world.cities().tile(city))) {
             return rules.townMaxSize();
         }
         return hasTag(world, city, BuildingDef.TAG_SIZE_METROPOLIS) ? Short.MAX_VALUE : rules.cityMaxSize();
@@ -541,7 +541,7 @@ public final class BuildingRules {
         world.addBuilding(city, building);
         int free = world.buildingFlat(building, Stat.FREE_TECHS);
         for (int i = 0; i < free; i++) {
-            ResearchRules.grantCurrent(world, world.cityOwner(city));
+            ResearchRules.grantCurrent(world, world.cities().owner(city));
         }
     }
 
@@ -550,14 +550,14 @@ public final class BuildingRules {
      * дворец, а этот город его получает (если дворец в правилах есть).
      */
     public static void makeCapital(World world, int city) {
-        int owner = world.cityOwner(city);
-        for (int other = 0; other < world.cityCount(); other++) {
-            if (world.cityOwner(other) == owner && other != city) {
-                world.setCapital(other, false);
+        int owner = world.cities().owner(city);
+        for (int other = 0; other < world.cities().count(); other++) {
+            if (world.cities().owner(other) == owner && other != city) {
+                world.cities().setCapital(other, false);
                 removeTagged(world, other, BuildingDef.TAG_CAPITAL);
             }
         }
-        world.setCapital(city, true);
+        world.cities().setCapital(city, true);
         if (!hasTag(world, city, BuildingDef.TAG_CAPITAL)) {
             for (int building = 0; building < world.buildings().size(); building++) {
                 if (world.buildings().get(building).tags().contains(BuildingDef.TAG_CAPITAL)) {
@@ -587,7 +587,7 @@ public final class BuildingRules {
 
     private static void removeTagged(World world, int city, String tag) {
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (world.hasBuilding(city, building) && world.buildings().get(building).tags().contains(tag)) {
+            if (world.cities().hasBuilding(city, building) && world.buildings().get(building).tags().contains(tag)) {
                 world.removeBuilding(city, building);
             }
         }

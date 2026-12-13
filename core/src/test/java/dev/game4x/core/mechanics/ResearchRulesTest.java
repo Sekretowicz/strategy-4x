@@ -78,10 +78,10 @@ class ResearchRulesTest {
         int veii = CityRules.found(world, 0, at(16, 10), null);
         int third = CityRules.found(world, 0, at(22, 10), null);
         int thebes = CityRules.found(world, 1, at(30, 30), null);
-        assertThat(world.cityName(rome)).isEqualTo("Rome");
-        assertThat(world.cityName(veii)).isEqualTo("Veii");
-        assertThat(world.cityName(third)).isEqualTo("Rome 2");
-        assertThat(world.cityName(thebes)).isEqualTo("Thebes");
+        assertThat(world.cities().name(rome)).isEqualTo("Rome");
+        assertThat(world.cities().name(veii)).isEqualTo("Veii");
+        assertThat(world.cities().name(third)).isEqualTo("Rome 2");
+        assertThat(world.cities().name(thebes)).isEqualTo("Thebes");
         assertThat(MapSnapshot.of(world).playerName(1)).isEqualTo("Egypt");
     }
 
@@ -230,7 +230,7 @@ class ResearchRulesTest {
         world.players().learn(0, IRON);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
         // Новый город Рима сразу берётся за лучшего защитника из доступных — копейщика.
-        assertThat(world.cityBuild(rome)).isEqualTo(SPEARMAN);
+        assertThat(world.cities().build(rome)).isEqualTo(SPEARMAN);
     }
 
     @Test

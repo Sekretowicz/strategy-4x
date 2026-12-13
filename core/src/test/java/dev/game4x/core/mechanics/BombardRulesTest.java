@@ -193,7 +193,7 @@ class BombardRulesTest {
         assertThat(world.unitExists(target)).isFalse();
         assertThat(world.unitExists(missile)).isFalse();
         // Город остался за хозяином: обстрел клеток не занимает.
-        assertThat(world.cityOwner(world.cityAt(at(20, 10)))).isEqualTo(1);
+        assertThat(world.cities().owner(world.cityAt(at(20, 10)))).isEqualTo(1);
     }
 
     @Test
@@ -206,13 +206,13 @@ class BombardRulesTest {
         // Выпали жители: три выстрела, но последнего жителя город не теряет.
         BombardRules.bombard(world, world.addUnit(CRUISE, 0, at(12, 10)), at(20, 10), dice(0, 0), result);
         assertThat(result.citizens).isEqualTo(2);
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
+        assertThat(world.cities().population(city)).isEqualTo(1);
 
         // Выпали постройки, и из них — храм (вторая по списку): он уничтожен, следующие выстрелы — мимо.
         BombardRules.bombard(world, world.addUnit(CRUISE, 0, at(12, 10)), at(20, 10), dice(0, 1), result);
         assertThat(result.buildings).isEqualTo(1);
-        assertThat(world.hasBuilding(city, TEMPLE)).isFalse();
-        assertThat(world.hasBuilding(city, PALACE)).isTrue();
+        assertThat(world.cities().hasBuilding(city, TEMPLE)).isFalse();
+        assertThat(world.cities().hasBuilding(city, PALACE)).isTrue();
     }
 
     @Test

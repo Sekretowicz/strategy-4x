@@ -137,7 +137,7 @@ public final class WarScore {
                 continue;
             }
             int city = world.cityAt(world.unitGoal(unit));
-            if (city != World.NONE && world.cityOwner(city) == enemy) {
+            if (city != World.NONE && world.cities().owner(city) == enemy) {
                 return true;
             }
         }

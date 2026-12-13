@@ -182,7 +182,7 @@ public final class CombatRules {
         // Защитников на клетке не было, а пленные уже свои: чужой город под ними взят. Спрашивать
         // UnitRules.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
         int city = world.cityAt(tile);
-        if (city != World.NONE && world.cityOwner(city) != owner) {
+        if (city != World.NONE && world.cities().owner(city) != owner) {
             CityRules.capture(world, city, owner);
         }
         if (UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
@@ -238,7 +238,7 @@ public final class CombatRules {
         int percent = map.defenseBonusPercent(tile);
         int city = world.cityAt(tile);
         if (city != World.NONE) {
-            int population = world.cityPopulation(city);
+            int population = world.cities().population(city);
             percent += population <= rules.townMaxSize() ? rules.townDefensePercent()
                     : population <= rules.cityMaxSize() ? rules.cityDefensePercent() : rules.metropolisDefensePercent();
             percent += BuildingRules.percent(world, city, Stat.DEFENSE);

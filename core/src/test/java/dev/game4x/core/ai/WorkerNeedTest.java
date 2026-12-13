@@ -26,7 +26,7 @@ class WorkerNeedTest {
                 fixture.world().rules().withOptimalCities(optimal), fixture.units, fixture.techs, fixture.civs,
                 fixture.buildings);
         int city = CityRules.place(world, 0, home, 3, null, true);
-        world.setCityPopulation(city, population);
+        world.cities().setPopulation(city, population);
         CityRules.assignWorkers(world, city);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, home));
         return world;
@@ -37,7 +37,7 @@ class WorkerNeedTest {
     /** Вся округа города улучшена: дорога и орошение на каждой клетке. */
     static void improve(World world, int city) {
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.IRRIGATION.addTo(Job.ROAD.addTo(0)));
         }
@@ -62,7 +62,7 @@ class WorkerNeedTest {
         // Шахта вместо орошения — тоже возделанная клетка: с дорогой на ней работы больше нет.
         World world = world(6);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(0), area);
+        int count = CityRules.workArea(world, world.cities().tile(0), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.MINE.addTo(Job.ROAD.addTo(0)));
         }

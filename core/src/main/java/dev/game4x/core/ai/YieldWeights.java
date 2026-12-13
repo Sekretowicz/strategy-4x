@@ -56,7 +56,7 @@ public final class YieldWeights {
 
     /** Упёрся ли город в предел размера: без акведука или больницы еда сверх прокорма ему ни к чему. */
     public static boolean capped(World world, int city) {
-        return world.cityPopulation(city) >= BuildingRules.maxPopulation(world, city);
+        return world.cities().population(city) >= BuildingRules.maxPopulation(world, city);
     }
 
     /** Что городу нужнее сейчас, при нынешней расстановке жителей. */

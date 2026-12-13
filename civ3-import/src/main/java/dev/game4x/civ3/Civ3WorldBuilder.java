@@ -176,13 +176,13 @@ final class Civ3WorldBuilder {
             }
             int placed = CityRules.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
                     city.string(2, 24), city.u8(1) != 0);
-            world.setCityCulture(placed, Math.max(0, city.int32(tail)));
+            world.cities().setCulture(placed, Math.max(0, city.int32(tail)));
             Civ3Buildings.place(world, placed, city, 30);
         }
         // Границы по культуре раздвигаются у всех городов разом, кольцо за кольцом: иначе город,
         // записанный в файле раньше, забрал бы клетки под боком у соседа.
         for (int radius = rules.borderRadius() + 1, widest = radius; radius <= widest; radius++) {
-            for (int city = 0; city < world.cityCount(); city++) {
+            for (int city = 0; city < world.cities().count(); city++) {
                 int reach = CityRules.borderRadius(world, city);
                 widest = Math.max(widest, reach);
                 if (reach >= radius) {

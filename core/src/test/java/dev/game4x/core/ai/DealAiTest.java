@@ -450,7 +450,7 @@ class DealAiTest {
         DealAi.negotiate(world, 0);
 
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
-        assertThat(world.cityOwner(world.cityAt(fixture.at(12, 8)))).isZero();
+        assertThat(world.cities().owner(world.cityAt(fixture.at(12, 8)))).isZero();
     }
 
     @Test

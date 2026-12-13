@@ -37,7 +37,7 @@ class ArmyRestraintTest {
         // Сосед рядом с крепкой обороной: нажим на нападающих высок, и без сдерживания город строил бы лучников.
         int far = CityRules.place(world, 1, fixture.at(26, 20), 1, "Near", true);
         for (int i = 0; i < 6; i++) {
-            world.addUnit(AiFixture.SPEARMAN, 1, world.cityTile(far));
+            world.addUnit(AiFixture.SPEARMAN, 1, world.cities().tile(far));
         }
         world.players().setPlayerResearch(0, 0);
         ResearchRules.setScienceRate(world, 0, 50);

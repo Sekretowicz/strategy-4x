@@ -109,7 +109,7 @@ class MoodRulesTest {
     /** Город из стольких жителей, все на клетках. */
     private int city(World world, int x, int y, int population) {
         int city = CityRules.found(world, 0, at(x, y), "Town");
-        world.setCityPopulation(city, population);
+        world.cities().setPopulation(city, population);
         CityRules.assignWorkers(world, city);
         assertThat(CityRules.workingCitizens(world, city)).isEqualTo(population);
         return city;
@@ -132,7 +132,7 @@ class MoodRulesTest {
         assertMood(world, city, 0, 2, 0, 0);
         assertThat(MoodRules.disorder(world, city)).isFalse();
 
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
         CityRules.assignWorkers(world, city);
         assertMood(world, city, 0, 2, 3, 0);
         assertThat(MoodRules.disorder(world, city)).isTrue();
@@ -166,10 +166,10 @@ class MoodRulesTest {
         assertMood(world, city, 0, 4, 2, 0);
 
         // Рабочий не полиция; из трёх воинов считаются двое — предел правил.
-        world.addUnit(WORKER, 0, world.cityTile(city));
+        world.addUnit(WORKER, 0, world.cities().tile(city));
         assertThat(MoodRules.policeFaces(world, city)).isZero();
         for (int i = 0; i < 3; i++) {
-            world.addUnit(WARRIOR, 0, world.cityTile(city));
+            world.addUnit(WARRIOR, 0, world.cities().tile(city));
         }
         assertThat(MoodRules.policeFaces(world, city)).isEqualTo(2);
         assertMood(world, city, 0, 6, 0, 0);
@@ -315,8 +315,8 @@ class MoodRulesTest {
 
         assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.OK);
 
-        assertThat(world.cityPopulation(city)).isEqualTo(4);
-        assertThat(world.cityShieldStock(city)).isEqualTo(40);
+        assertThat(world.cities().population(city)).isEqualTo(4);
+        assertThat(world.cities().shieldStock(city)).isEqualTo(40);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.NOT_NECESSARY);
         // Двоих отданных город помнит: оба рождённых довольными недовольны, и цирка едва хватает.
         assertThat(MoodRules.resentful(world, city)).isEqualTo(2);
@@ -330,11 +330,11 @@ class MoodRulesTest {
         CityRules.endTurn(world, city);
         assertThat(world.unitSlots()).isEqualTo(units + 1);
         // Через двадцать ходов забыт один, ещё через двадцать — второй.
-        world.setCityResentment(city, 21);
+        world.cities().setResentment(city, 21);
         assertThat(MoodRules.resentful(world, city)).isEqualTo(2);
-        world.setCityResentment(city, 20);
+        world.cities().setResentment(city, 20);
         assertThat(MoodRules.resentful(world, city)).isEqualTo(1);
-        world.setCityResentment(city, 1);
+        world.cities().setResentment(city, 1);
         CityRules.endTurn(world, city);
         assertThat(MoodRules.resentful(world, city)).isZero();
     }
@@ -347,22 +347,22 @@ class MoodRulesTest {
         // Два жителя из двух — больше половины города.
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.TOO_MANY);
 
-        world.setCityPopulation(city, 6);
+        world.cities().setPopulation(city, 6);
         CityRules.assignWorkers(world, city);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.DISORDER);
         world.addBuilding(city, CIRCUS);
         BuildingRules.setConstruction(world, city, GARDENS);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.WONDER);
         assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.WONDER);
-        assertThat(world.cityPopulation(city)).isEqualTo(6);
+        assertThat(world.cities().population(city)).isEqualTo(6);
     }
 
     @Test
     void governorKeepsOrderWhenToldTo() {
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Town");
-        world.setCityGovernor(city, CityGovernor.MOODS);
-        world.setCityPopulation(city, 6);
+        world.cities().setGovernor(city, CityGovernor.MOODS);
+        world.cities().setPopulation(city, 6);
 
         // Расставляя жителей, наместник двоих оставляет развлекать: иначе беспорядки.
         CityRules.assignWorkers(world, city);
@@ -372,7 +372,7 @@ class MoodRulesTest {
         assertThat(CityRules.keepOrder(world, city)).isTrue();
         assertMood(world, city, 0, 6, 0, 0);
         // Без поручения наместник не вмешивается.
-        world.setCityGovernor(city, 0);
+        world.cities().setGovernor(city, 0);
         world.removeBuilding(city, CIRCUS);
         assertThat(CityRules.keepOrder(world, city)).isFalse();
         assertThat(MoodRules.disorder(world, city)).isTrue();
@@ -390,7 +390,7 @@ class MoodRulesTest {
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         int plain = CityRules.cityCommerce(world, city);
 
-        world.setCityGovernor(city, CityGovernor.COMMERCE);
+        world.cities().setGovernor(city, CityGovernor.COMMERCE);
         CityRules.assignWorkers(world, city);
 
         assertThat(CityRules.cityCommerce(world, city)).isGreaterThan(plain);
@@ -401,7 +401,7 @@ class MoodRulesTest {
         World world = world();
         int city = city(world, 20, 20, 5);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         for (int i = 0, taken = 0; i < count && taken < 2; i++) {
             if (world.tileWorker(area[i]) == city) {
                 CityRules.toggleWorker(world, city, area[i]);
@@ -439,8 +439,8 @@ class MoodRulesTest {
         assertThat(CityRules.cityTaxes(world, city)).isZero();
         assertThat(CityRules.cityScience(world, city)).isZero();
         CityRules.endTurn(world, city);
-        assertThat(world.cityFoodStock(city)).isZero();
-        assertThat(world.cityShieldStock(city)).isZero();
+        assertThat(world.cities().foodStock(city)).isZero();
+        assertThat(world.cities().shieldStock(city)).isZero();
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.cityDisorder(city)).isTrue();
         assertThat(snapshot.cityUnhappy(city)).isEqualTo(3);
@@ -449,8 +449,8 @@ class MoodRulesTest {
         world.addBuilding(city, CIRCUS);
         assertThat(CityRules.cityShields(world, city)).isPositive();
         CityRules.endTurn(world, city);
-        assertThat(world.cityFoodStock(city)).isPositive();
-        assertThat(world.cityShieldStock(city)).isPositive();
+        assertThat(world.cities().foodStock(city)).isPositive();
+        assertThat(world.cities().shieldStock(city)).isPositive();
     }
 
     @Test
@@ -465,8 +465,8 @@ class MoodRulesTest {
         int home = city(world, 10, 10, 6);
         int near = city(world, 16, 16, 6);
         int overseas = city(world, 34, 16, 6);
-        assertThat(world.continentOf(world.cityTile(home))).isEqualTo(world.continentOf(world.cityTile(near)))
-                .isNotEqualTo(world.continentOf(world.cityTile(overseas)));
+        assertThat(world.continentOf(world.cities().tile(home))).isEqualTo(world.continentOf(world.cities().tile(near)))
+                .isNotEqualTo(world.continentOf(world.cities().tile(overseas)));
 
         world.addBuilding(home, GARDENS);
         assertThat(MoodRules.buildingFaces(world, home)).isEqualTo(3);
@@ -501,7 +501,7 @@ class MoodRulesTest {
         assertMood(world, city, 4, 2, 0, 0);
         assertThat(MoodRules.celebrating(world, city)).isTrue();
         // Маленький город не празднует.
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
         CityRules.assignWorkers(world, city);
         assertThat(MoodRules.celebrating(world, city)).isFalse();
     }

@@ -86,8 +86,8 @@ public final class AiPlayer {
         CitySites sites = new CitySites(world, player);
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
         sites.seaSafety(Colonists.safety(world, player, forces));
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player) {
                 CitizenPlanner.assign(world, city);
                 ProductionPlanner.apply(world, city, sites, forces, demand);
                 hurry(world, city);
@@ -142,7 +142,7 @@ public final class AiPlayer {
                 } else {
                     int home = nearestCity(world, player, world.unitTile(unit));
                     if (home != World.NONE) {
-                        UnitRules.goTo(world, unit, world.cityTile(home), pathfinder, scratch);
+                        UnitRules.goTo(world, unit, world.cities().tile(home), pathfinder, scratch);
                     }
                     // Пути домой нет (его перекрыли чужие): боец укрепляется, где стоит, а не ищет путь
                     // каждый ход заново. Укрепившийся остаётся свободным — его возьмут в поход или гарнизон.
@@ -200,23 +200,23 @@ public final class AiPlayer {
             }
             int best = World.NONE;
             int bestCost = 0;
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (city == here || world.cityOwner(city) != player
-                        || world.continentOf(world.cityTile(city)) != world.continentOf(tile)
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (city == here || world.cities().owner(city) != player
+                        || world.continentOf(world.cities().tile(city)) != world.continentOf(tile)
                         || !UnitRules.upgradesIn(world, unit, city)) {
                     continue;
                 }
                 int target = UnitRules.upgradeTarget(world, unit, city);
                 int cost = target == World.NONE ? 0 : UnitRules.upgradeCost(world, unit, target);
                 if (target != World.NONE && cost <= budget && (best == World.NONE
-                        || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(best)))) {
+                        || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(best)))) {
                     best = city;
                     bestCost = cost;
                 }
             }
             if (best != World.NONE) {
                 budget -= bestCost;
-                UnitRules.goTo(world, unit, world.cityTile(best), pathfinder, scratch);
+                UnitRules.goTo(world, unit, world.cities().tile(best), pathfinder, scratch);
             }
         }
     }
@@ -329,13 +329,13 @@ public final class AiPlayer {
             return;
         }
         int weights = YieldWeights.BALANCED;
-        int[] troubled = new int[world.cityCount()];
+        int[] troubled = new int[world.cities().count()];
         int troubledCount = 0;
         long calmCommerce = 0;
         long maxGain = 0;
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
             CitizenPlanner.assign(world, city);
@@ -346,7 +346,7 @@ public final class AiPlayer {
             }
             troubled[troubledCount++] = city;
             int best = 0;
-            int count = CityRules.workArea(world, world.cityTile(city), area);
+            int count = CityRules.workArea(world, world.cities().tile(city), area);
             for (int i = 0; i < count; i++) {
                 int tile = area[i];
                 best = Math.max(best, YieldWeights.value(weights,
@@ -410,16 +410,16 @@ public final class AiPlayer {
         if (CityRules.canHurry(world, city) != CityRules.Hurry.OK) {
             return;
         }
-        int build = world.cityBuild(city);
-        boolean guard = world.cityConstruction(city) == World.NONE && build != World.NONE
+        int build = world.cities().build(city);
+        boolean guard = world.cities().construction(city) == World.NONE && build != World.NONE
                 && UnitRole.garrison(world.unitTypes().get(build));
         boolean defended = false;
-        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
-            defended |= world.unitOwner(unit) == world.cityOwner(city) && UnitRole.garrison(world.unitDef(unit));
+        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            defended |= world.unitOwner(unit) == world.cities().owner(city) && UnitRole.garrison(world.unitDef(unit));
         }
         int price = CityRules.hurryGold(world, city);
-        boolean rich = GovernmentRules.hurry(world, world.cityOwner(city)) == GovernmentDef.Hurry.GOLD
-                && price * GOLD_RESERVE_FACTOR <= world.players().playerGold(world.cityOwner(city));
+        boolean rich = GovernmentRules.hurry(world, world.cities().owner(city)) == GovernmentDef.Hurry.GOLD
+                && price * GOLD_RESERVE_FACTOR <= world.players().playerGold(world.cities().owner(city));
         if (guard && !defended || rich) {
             CityRules.hurry(world, city);
         }
@@ -433,8 +433,8 @@ public final class AiPlayer {
     public static void govern(World world, int player) {
         CitySites sites = null;
         MilitaryPower forces = null;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && (world.cityGovernor(city) & CityGovernor.PRODUCTION) != 0) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && (world.cities().governor(city) & CityGovernor.PRODUCTION) != 0) {
                 if (sites == null) {
                     sites = new CitySites(world, player);
                     forces = ProductionPlanner.Weights.DEFAULT.forces(world);
@@ -450,7 +450,7 @@ public final class AiPlayer {
 
     private static boolean ownCityAt(World world, int player, int tile) {
         int city = world.cityAt(tile);
-        return city != World.NONE && world.cityOwner(city) == player;
+        return city != World.NONE && world.cities().owner(city) == player;
     }
 
     /**
@@ -515,8 +515,8 @@ public final class AiPlayer {
 
     /** Строит ли город сейчас стража. */
     private static boolean buildsGuard(World world, int city) {
-        int build = world.cityBuild(city);
-        return world.cityConstruction(city) == World.NONE && build != World.NONE
+        int build = world.cities().build(city);
+        return world.cities().construction(city) == World.NONE && build != World.NONE
                 && UnitRole.garrison(world.unitTypes().get(build));
     }
 
@@ -589,9 +589,9 @@ public final class AiPlayer {
     private static int nearestCity(World world, int player, int tile) {
         GridTopology grid = world.map().grid();
         int nearest = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && (nearest == World.NONE
-                    || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(nearest)))) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && (nearest == World.NONE
+                    || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(nearest)))) {
                 nearest = city;
             }
         }
@@ -667,7 +667,7 @@ public final class AiPlayer {
             }
             int home = roomyCity(world, unit);
             if (home != World.NONE) {
-                walk(world, unit, world.cityTile(home), null, pathfinder, scratch);
+                walk(world, unit, world.cities().tile(home), null, pathfinder, scratch);
                 UnitRules.joinCity(world, unit);
             }
         }
@@ -679,11 +679,11 @@ public final class AiPlayer {
         int tile = world.unitTile(unit);
         int added = world.unitDef(unit).populationCost();
         int nearest = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == world.unitOwner(unit)
-                    && world.cityPopulation(city) + added <= BuildingRules.maxPopulation(world, city)
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == world.unitOwner(unit)
+                    && world.cities().population(city) + added <= BuildingRules.maxPopulation(world, city)
                     && (nearest == World.NONE
-                    || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(nearest)))) {
+                    || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(nearest)))) {
                 nearest = city;
             }
         }

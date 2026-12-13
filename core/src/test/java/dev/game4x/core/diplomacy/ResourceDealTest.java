@@ -39,7 +39,7 @@ class ResourceDealTest {
         assertThat(TradeRules.connected(world, capital(world, 0))).isTrue();
         assertThat(dev.game4x.core.view.MapSnapshot.of(world).cityConnected(capital(world, 0))).isTrue();
         assertThat(dev.game4x.core.view.MapSnapshot.of(world).cityContinent(capital(world, 0)))
-                .isEqualTo(world.continentOf(world.cityTile(capital(world, 0))));
+                .isEqualTo(world.continentOf(world.cities().tile(capital(world, 0))));
 
         // Город третьего игрока на дороге: через его землю путь не идёт.
         CityRules.place(world, 2, fixture.at(20, 10), 1, "Toll", false);
@@ -137,7 +137,7 @@ class ResourceDealTest {
         for (int y = 10; y <= 28; y += 2) {
             DiplomacyFixture.road(world, fixture.at(8, y));
         }
-        assertThat(world.cityTile(capital(world, 2))).isEqualTo(toll);
+        assertThat(world.cities().tile(capital(world, 2))).isEqualTo(toll);
         long wine = DealRules.item(Kind.RESOURCE, 0, DiplomacyFixture.WINE, 0);
         assertThat(DealRules.sign(world, 0, 2, new long[] {wine})).isEqualTo(Offer.OK);
         long embargo = DealRules.item(Kind.EMBARGO, 1, 2, 0);

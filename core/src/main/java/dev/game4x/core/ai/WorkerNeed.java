@@ -83,8 +83,8 @@ public final class WorkerNeed {
         int jobs = jobs(world, player);
         int[] area = new int[CityRules.MAX_WORK_AREA];
         int raw = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player) {
                 raw += rawWorked(world, city, jobs, area, danger);
             }
         }
@@ -98,8 +98,8 @@ public final class WorkerNeed {
      * @param workers сколько рабочих у игрока уже есть, считая тех, что строятся в других городах
      */
     public static int priority(World world, int city, int workers, Weights weights) {
-        int population = world.cityPopulation(city);
-        int cities = Math.max(1, world.cityCountOf(world.cityOwner(city)));
+        int population = world.cities().population(city);
+        int cities = Math.max(1, world.cityCountOf(world.cities().owner(city)));
         // Жители сверх первого: его город отдать не может.
         double size = (population - 1.0) / Math.max(1, world.rules().townMaxSize() - 1);
         double steepness = 1 + (double) optimalCities(world) / cities;
@@ -122,7 +122,7 @@ public final class WorkerNeed {
 
     /** На скольких клетках города стоят его жители, а рабочий игрока ещё может прибавить урожай. */
     public static int rawWorked(World world, int city) {
-        return rawWorked(world, city, jobs(world, world.cityOwner(city)), new int[CityRules.MAX_WORK_AREA], null);
+        return rawWorked(world, city, jobs(world, world.cities().owner(city)), new int[CityRules.MAX_WORK_AREA], null);
     }
 
     /**
@@ -131,7 +131,7 @@ public final class WorkerNeed {
      * @param danger клетки не в счёт; {@code null} — считать все
      */
     private static int rawWorked(World world, int city, int jobs, int[] area, long[] danger) {
-        int center = world.cityTile(city);
+        int center = world.cities().tile(city);
         int count = CityRules.workArea(world, center, area);
         int raw = 0;
         for (int i = 0; i < count; i++) {
@@ -202,9 +202,9 @@ public final class WorkerNeed {
     /** Материки, где у игрока есть города: бит на номер материка. */
     private static long[] continents(World world, int player) {
         long[] home = Bits.create(64);
-        for (int city = 0; city < world.cityCount(); city++) {
-            int continent = world.continentOf(world.cityTile(city));
-            if (world.cityOwner(city) == player && continent >= 0) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            int continent = world.continentOf(world.cities().tile(city));
+            if (world.cities().owner(city) == player && continent >= 0) {
                 if (continent >= home.length * 64) {
                     home = java.util.Arrays.copyOf(home, continent / 64 + 1);
                 }

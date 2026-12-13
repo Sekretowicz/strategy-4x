@@ -41,7 +41,7 @@ final class Garrison {
     static int wanted(World world, int city, int cap) {
         int wanted = 1;
         if (world.rules().mood().active()) {
-            wanted = Math.max(wanted, Math.min(GovernmentRules.militaryPolice(world, world.cityOwner(city)),
+            wanted = Math.max(wanted, Math.min(GovernmentRules.militaryPolice(world, world.cities().owner(city)),
                     MoodRules.policeFaces(world, city) + MoodRules.unhappy(MoodRules.mood(world, city))));
         }
         return Math.max(wanted, hold(world, city, cap));
@@ -53,7 +53,7 @@ final class Garrison {
      * но не уходит к врагу.
      */
     static int hold(World world, int city, int cap) {
-        int occupation = Math.max(world.cityResisters(city), OccupationRules.garrisonFor(world, city, FLIP_RISK));
+        int occupation = Math.max(world.cities().resisters(city), OccupationRules.garrisonFor(world, city, FLIP_RISK));
         return Math.max(1, Math.min(cap, occupation));
     }
 
@@ -70,9 +70,9 @@ final class Garrison {
 
     /** Сколько бойцов владельца стоит в городе и никуда не собирается: без приказа идти или воевать. */
     static int standing(World world, int city) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int count = 0;
-        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
             count += Forces.free(world, owner, unit) && soldier(world, unit) ? 1 : 0;
         }
         return count;
@@ -90,11 +90,11 @@ final class Garrison {
      */
     static void reinforce(World world, int player, int cap, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         GridTopology grid = world.map().grid();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int tile = world.cityTile(city);
+            int tile = world.cities().tile(city);
             int missing = wanted(world, city, cap) - standing(world, city);
             for (int unit = 0; unit < world.unitSlots() && missing > 0; unit++) {
                 missing -= world.unitExists(unit) && world.unitOwner(unit) == player

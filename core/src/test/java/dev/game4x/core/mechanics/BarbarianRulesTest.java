@@ -159,7 +159,7 @@ class BarbarianRulesTest {
 
         assertThat(UnitRules.canCapture(world, other, at(30, 30))).isFalse();
         assertThat(UnitRules.move(world, other, at(30, 30))).isEqualTo(Move.FOREIGN);
-        assertThat(world.cityOwner(0)).isZero();
+        assertThat(world.cities().owner(0)).isZero();
     }
 
     @Test

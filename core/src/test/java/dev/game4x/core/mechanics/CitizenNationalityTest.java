@@ -17,12 +17,12 @@ class CitizenNationalityTest {
         World world = fixture.world();
         int city = CityRules.place(world, 1, fixture.at(12, 12), 3, "Home", true);
 
-        assertThat(world.cityNationals(city, 1)).isEqualTo(3);
-        assertThat(world.cityNationals(city, 0)).isZero();
+        assertThat(world.cities().nationals(city, 1)).isEqualTo(3);
+        assertThat(world.cities().nationals(city, 0)).isZero();
 
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
 
-        assertThat(world.cityNationals(city, 1)).isEqualTo(5);
+        assertThat(world.cities().nationals(city, 1)).isEqualTo(5);
     }
 
     @Test
@@ -32,25 +32,25 @@ class CitizenNationalityTest {
 
         CityRules.capture(world, city, 0);
 
-        assertThat(world.cityOwner(city)).isZero();
-        assertThat(world.cityNationals(city, 1)).isEqualTo(3);
-        assertThat(world.cityNationals(city, 0)).isZero();
+        assertThat(world.cities().owner(city)).isZero();
+        assertThat(world.cities().nationals(city, 1)).isEqualTo(3);
+        assertThat(world.cities().nationals(city, 0)).isZero();
 
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
 
-        assertThat(world.cityNationals(city, 1)).isEqualTo(3);
-        assertThat(world.cityNationals(city, 0)).isEqualTo(2);
+        assertThat(world.cities().nationals(city, 1)).isEqualTo(3);
+        assertThat(world.cities().nationals(city, 0)).isEqualTo(2);
 
         // Убывают сперва чужие.
-        world.setCityPopulation(city, 3);
+        world.cities().setPopulation(city, 3);
 
-        assertThat(world.cityNationals(city, 1)).isEqualTo(1);
-        assertThat(world.cityNationals(city, 0)).isEqualTo(2);
+        assertThat(world.cities().nationals(city, 1)).isEqualTo(1);
+        assertThat(world.cities().nationals(city, 0)).isEqualTo(2);
 
-        world.setCityPopulation(city, 1);
+        world.cities().setPopulation(city, 1);
 
-        assertThat(world.cityNationals(city, 1)).isZero();
-        assertThat(world.cityNationals(city, 0)).isEqualTo(1);
+        assertThat(world.cities().nationals(city, 1)).isZero();
+        assertThat(world.cities().nationals(city, 0)).isEqualTo(1);
     }
 
     @Test
@@ -58,7 +58,7 @@ class CitizenNationalityTest {
         World world = fixture.world();
         int city = CityRules.place(world, 1, fixture.at(12, 12), 2, "Taken", true);
         CityRules.capture(world, city, 0);
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
 
         MapSnapshot map = MapSnapshot.of(world);
 

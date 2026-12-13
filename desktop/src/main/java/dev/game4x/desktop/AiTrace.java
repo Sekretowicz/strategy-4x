@@ -85,8 +85,8 @@ public final class AiTrace {
                         explain(world, player, unit, reach, turn);
                     }
                 }
-                for (int city = 0; watched && production && city < world.cityCount(); city++) {
-                    if (world.cityOwner(city) == player) {
+                for (int city = 0; watched && production && city < world.cities().count(); city++) {
+                    if (world.cities().owner(city) == player) {
                         explainProduction(world, city, turn);
                     }
                 }
@@ -107,12 +107,12 @@ public final class AiTrace {
                     units += world.unitExists(unit) ? 1 : 0;
                 }
                 System.out.printf("timing turn %d: %d cities, %d units, this turn ai %.2f ms, end %.2f ms%n", turn + 1,
-                        world.cityCount(), units, (planned - started) / 1e6, (ended - planned) / 1e6);
+                        world.cities().count(), units, (planned - started) / 1e6, (ended - planned) / 1e6);
             }
-            for (; !timing && known < world.cityCount(); known++) {
-                int tile = world.cityTile(known);
-                System.out.printf("turn %d: %s founds %s at %d,%d%s%s%n", turn, civName(world, world.cityOwner(known)),
-                        world.cityName(known), grid.x(tile), grid.y(tile), map.rivers().borders(tile) ? " river" : "",
+            for (; !timing && known < world.cities().count(); known++) {
+                int tile = world.cities().tile(known);
+                System.out.printf("turn %d: %s founds %s at %d,%d%s%s%n", turn, civName(world, world.cities().owner(known)),
+                        world.cities().name(known), grid.x(tile), grid.y(tile), map.rivers().borders(tile) ? " river" : "",
                         water(world, tile));
             }
         }
@@ -132,26 +132,26 @@ public final class AiTrace {
                     print = 31 * print + world.unitGoal(unit);
                 }
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                print = 31 * print + world.cityOwner(city);
-                print = 31 * print + world.cityTile(city);
-                print = 31 * print + world.cityPopulation(city);
-                print = 31 * print + world.cityShieldStock(city);
+            for (int city = 0; city < world.cities().count(); city++) {
+                print = 31 * print + world.cities().owner(city);
+                print = 31 * print + world.cities().tile(city);
+                print = 31 * print + world.cities().population(city);
+                print = 31 * print + world.cities().shieldStock(city);
             }
             System.out.printf("timing fingerprint: %016x%n", print);
         }
         // Итог: размер каждого города и сколько в нём стоит бойцов.
         for (int player = 0; player < world.playerCount(); player++) {
             StringBuilder line = new StringBuilder(civName(world, player)).append(':');
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) != player) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) != player) {
                     continue;
                 }
                 int guards = 0;
-                for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+                for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
                     guards += world.unitDef(unit).defense() > 0 ? 1 : 0;
                 }
-                line.append(' ').append(world.cityPopulation(city)).append('/').append(guards);
+                line.append(' ').append(world.cities().population(city)).append('/').append(guards);
             }
             System.out.println("sizes/guards " + line);
         }
@@ -180,7 +180,7 @@ public final class AiTrace {
     }
 
     static void explainProduction(World world, int city, int turn, boolean always) {
-        int player = world.cityOwner(city);
+        int player = world.cities().owner(city);
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         java.util.List<String> lines = new java.util.ArrayList<>();
         java.util.List<Long> scores = new java.util.ArrayList<>();
@@ -200,28 +200,28 @@ public final class AiTrace {
                     lines.add(line.toString());
                     scores.add(score);
                 });
-        if (!always && choice.building() == world.cityConstruction(city)
-                && (choice.building() != World.NONE || choice.unitType() == world.cityBuild(city))) {
+        if (!always && choice.building() == world.cities().construction(city)
+                && (choice.building() != World.NONE || choice.unitType() == world.cities().build(city))) {
             return;
         }
-        int now = world.cityConstruction(city);
+        int now = world.cities().construction(city);
         // Гарнизон и чужая атака рядом — то, из чего планировщик считает нехватку защиты.
         int garrison = 0;
         StringBuilder guards = new StringBuilder();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTile(unit) == world.cityTile(city)
+            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTile(unit) == world.cities().tile(city)
                     && UnitRole.garrison(world.unitDef(unit))) {
                 garrison++;
                 guards.append(' ').append(world.unitDef(unit).id());
             }
         }
         System.out.printf("turn %d: %s (size %d, %d shields, %d of %s, garrison %d:%s, defense %d vs attack near %d)"
-                        + " picks %s%n", turn, world.cityName(city),
-                world.cityPopulation(city), CityRules.cityShields(world, city), world.cityShieldStock(city),
+                        + " picks %s%n", turn, world.cities().name(city),
+                world.cities().population(city), CityRules.cityShields(world, city), world.cities().shieldStock(city),
                 now != World.NONE ? world.buildings().get(now).id()
-                        : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "nothing",
-                garrison, guards, CombatRules.defensePower(world, world.cityTile(city)),
-                MilitaryPower.attackNear(world, player, world.cityTile(city), weights.threatRadius(),
+                        : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "nothing",
+                garrison, guards, CombatRules.defensePower(world, world.cities().tile(city)),
+                MilitaryPower.attackNear(world, player, world.cities().tile(city), weights.threatRadius(),
                         weights.peaceThreatPercent()),
                 choice.building() != World.NONE ? world.buildings().get(choice.building()).id()
                         : choice.unitType() != World.NONE ? world.unitTypes().get(choice.unitType()).id() : "nothing");

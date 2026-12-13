@@ -109,7 +109,7 @@ class SeaCampaignTest {
         assertThat(log.planned).isEmpty();
         assertThat(log.sailed).isZero();
         assertThat(world.unitTile(caravel)).isEqualTo(port);
-        assertThat(world.cityOwner(world.cityAt(target))).isEqualTo(1);
+        assertThat(world.cities().owner(world.cityAt(target))).isEqualTo(1);
     }
 
     /** Те же типы, но боевые корабли и галеру строить нельзя: охраны взять негде. */
@@ -140,7 +140,7 @@ class SeaCampaignTest {
         assertThat(log.sailedAlone).isZero();
         assertThat(log.landed).isPositive();
         assertThat(log.captured).isEqualTo(1);
-        assertThat(world.cityOwner(world.cityAt(target))).isZero();
+        assertThat(world.cities().owner(world.cityAt(target))).isZero();
     }
 
     @Test
@@ -220,7 +220,7 @@ class SeaCampaignTest {
         troops(world, ARCHER, 3, port);
         world.addUnit(CARAVEL, 0, port);
         // Порт достроит триеру за ход, а свободная триера — на другом краю пролива, в десятке ходов пути.
-        world.setCityShieldStock(world.cityAt(port), UNITS.get(TRIREME).cost());
+        world.cities().setShieldStock(world.cityAt(port), UNITS.get(TRIREME).cost());
         int far = world.addUnit(TRIREME, 0, fixture.at(28, 58));
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
         ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT);
@@ -333,12 +333,12 @@ class SeaCampaignTest {
         MilitaryDemand demand = new MilitaryDemand(0, 3, 0, this.port, true);
         // Другой город начал каравеллу (три места — вся нужда) с нуля, а у порта щитов хватит на неё за ход.
         CityRules.setProduction(world, other, CARAVEL);
-        world.setCityShieldStock(other, 0);
-        world.setCityShieldStock(port, UNITS.get(CARAVEL).cost());
+        world.cities().setShieldStock(other, 0);
+        world.cities().setShieldStock(port, UNITS.get(CARAVEL).cost());
         assertThat(CityRules.turnsToBuild(world, other)).isGreaterThan(1);
         assertThat(terms(world, port, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL]).isPositive();
         // Другой город достроит её на этом же ходу: нужда закрыта, порту транспорт не нужен.
-        world.setCityShieldStock(other, UNITS.get(CARAVEL).cost());
+        world.cities().setShieldStock(other, UNITS.get(CARAVEL).cost());
         assertThat(terms(world, port, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL]).isZero();
     }
 

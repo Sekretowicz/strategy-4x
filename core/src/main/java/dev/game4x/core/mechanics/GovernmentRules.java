@@ -88,11 +88,11 @@ public final class GovernmentRules {
         GovernmentDef.UnitSupport support = government.support();
         GameRules rules = world.rules();
         long free = support.free();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int size = world.cityPopulation(city);
+            int size = world.cities().population(city);
             free += size <= rules.townMaxSize() ? support.perTown()
                     : size <= rules.cityMaxSize() ? support.perCity() : support.perMetropolis();
         }

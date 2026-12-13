@@ -295,12 +295,12 @@ class GovernmentAndTradeTest {
         world.players().setPlayerGovernor(0, 0);
         world.players().learn(0, REPUBLIC_TECH);
         int city = CityRules.found(world, 0, at(20, 20), "Town");
-        world.setCityPopulation(city, 6);
+        world.cities().setPopulation(city, 6);
         CityRules.assignWorkers(world, city);
         world.addBuilding(city, CIRCUS);
         CityRules.setProduction(world, city, CATAPULT);
         for (int i = 0; i < 3; i++) {
-            world.addUnit(WARRIOR, 0, world.cityTile(city));
+            world.addUnit(WARRIOR, 0, world.cities().tile(city));
         }
         // Деспотия: двое полицейских, платят жителями.
         assertThat(MoodRules.policeFaces(world, city)).isEqualTo(2);
@@ -317,7 +317,7 @@ class GovernmentAndTradeTest {
         // Республика: платят золотом — два за щит, с пустым ящиком вдвое больше.
         assertThat(MoodRules.policeFaces(world, city)).isZero();
         assertThat(CityRules.hurryGold(world, city)).isEqualTo(160);
-        world.setCityShieldStock(city, 10);
+        world.cities().setShieldStock(city, 10);
         assertThat(CityRules.hurryGold(world, city)).isEqualTo(60);
         world.players().setPlayerGold(0, 59);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.NO_GOLD);
@@ -325,9 +325,9 @@ class GovernmentAndTradeTest {
         world.players().setPlayerGold(0, 100);
         assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.OK);
         assertThat(world.players().playerGold(0)).isEqualTo(40);
-        assertThat(world.cityShieldStock(city)).isEqualTo(40);
+        assertThat(world.cities().shieldStock(city)).isEqualTo(40);
         // Жителей это не стоило, и обижаться некому.
-        assertThat(world.cityPopulation(city)).isEqualTo(6);
+        assertThat(world.cities().population(city)).isEqualTo(6);
         assertThat(MoodRules.resentful(world, city)).isZero();
     }
 
@@ -339,7 +339,7 @@ class GovernmentAndTradeTest {
             World world = new World(world().map(), RULES.withOptimalCities(optimal), UNITS, TECHS,
                     Arrays.asList(new CivDef[2]), BUILDINGS);
             int city = CityRules.found(world, 0, at(20, 20), "Town");
-            int worker = world.addUnit(WORKER, 0, world.cityTile(city));
+            int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
             world.setUnitMoves(worker, world.moveScale());
 
             WorkerPlanner.Task task = new WorkerPlanner(world, 0, pathfinder, scratch).choose(worker, reach);
@@ -354,7 +354,7 @@ class GovernmentAndTradeTest {
         resources[at(20, 26)] = 1;
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Town");
-        int worker = world.addUnit(WORKER, 0, world.cityTile(city));
+        int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
         world.setUnitMoves(worker, world.moveScale());
 
         // Колония на мехах вне границ ценнее дороги к вину, но обе работы в списке.
@@ -394,19 +394,19 @@ class GovernmentAndTradeTest {
     void aiHurriesGuardForUndefendedCity() {
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Town");
-        world.setCityPopulation(city, 4);
+        world.cities().setPopulation(city, 4);
         CityRules.assignWorkers(world, city);
-        assertThat(world.cityBuild(city)).isEqualTo(WARRIOR);
+        assertThat(world.cities().build(city)).isEqualTo(WARRIOR);
 
         AiPlayer.playTurn(world, 0, pathfinder, scratch, reach);
 
-        assertThat(world.cityBuild(city)).isEqualTo(WARRIOR);
-        assertThat(world.cityShieldStock(city)).isEqualTo(10);
-        assertThat(world.cityPopulation(city)).isEqualTo(3);
+        assertThat(world.cities().build(city)).isEqualTo(WARRIOR);
+        assertThat(world.cities().shieldStock(city)).isEqualTo(10);
+        assertThat(world.cities().population(city)).isEqualTo(3);
         // Со стражем в городе ИИ жителями больше не платит.
         CityRules.endTurn(world, city);
-        int before = world.cityPopulation(city);
+        int before = world.cities().population(city);
         AiPlayer.playTurn(world, 0, pathfinder, scratch, reach);
-        assertThat(world.cityPopulation(city)).isEqualTo(before);
+        assertThat(world.cities().population(city)).isEqualTo(before);
     }
 }

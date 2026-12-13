@@ -87,7 +87,7 @@ class DiplomacyTest {
 
         assertThat(UnitRules.move(world, archer, fixture.at(40, 40))).isEqualTo(UnitRules.Move.OK);
 
-        assertThat(world.cityOwner(world.cityAt(fixture.at(40, 40)))).isZero();
+        assertThat(world.cities().owner(world.cityAt(fixture.at(40, 40)))).isZero();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
     }
 

@@ -231,7 +231,7 @@ class UnitOrdersTest {
         int foreign = world.addUnit(WORKER, 1, at(26, 26));
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
         int worker = world.addUnit(WORKER, 0, at(20, 20));
-        int before = world.cityPopulation(city);
+        int before = world.cities().population(city);
 
         assertThat(UnitRules.canJoinCity(world, outside)).isEqualTo(Join.NO_CITY);
         assertThat(UnitRules.canJoinCity(world, foreign)).isEqualTo(Join.NO_CITY);
@@ -239,7 +239,7 @@ class UnitOrdersTest {
         assertThat(UnitRules.joinCity(world, worker)).isEqualTo(Join.OK);
 
         assertThat(world.unitExists(worker)).isFalse();
-        assertThat(world.cityPopulation(city)).isEqualTo(before + 1);
+        assertThat(world.cities().population(city)).isEqualTo(before + 1);
         assertThat(CityRules.workingCitizens(world, city)).isEqualTo(before + 1);
     }
 

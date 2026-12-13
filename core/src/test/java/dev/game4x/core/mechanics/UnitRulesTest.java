@@ -185,7 +185,7 @@ class UnitRulesTest {
         assertThat(UnitRules.foundCity(world, warrior, "No")).isEqualTo(World.NONE);
         int city = UnitRules.foundCity(world, settler, "Home");
         assertThat(city).isZero();
-        assertThat(world.cityName(city)).isEqualTo("Home");
+        assertThat(world.cities().name(city)).isEqualTo("Home");
         assertThat(world.unitExists(settler)).isFalse();
         assertThat(world.unitExists(warrior)).isTrue();
         assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(warrior);
@@ -245,11 +245,11 @@ class UnitRulesTest {
         for (int turn = 0; turn < 9; turn++) {
             UnitRules.endTurn(world);
         }
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
-        assertThat(world.cityFoodStock(city)).isEqualTo(18);
+        assertThat(world.cities().population(city)).isEqualTo(1);
+        assertThat(world.cities().foodStock(city)).isEqualTo(18);
         UnitRules.endTurn(world);
-        assertThat(world.cityPopulation(city)).isEqualTo(2);
-        assertThat(world.cityFoodStock(city)).isZero();
+        assertThat(world.cities().population(city)).isEqualTo(2);
+        assertThat(world.cities().foodStock(city)).isZero();
         assertThat(CityRules.workingCitizens(world, city)).isEqualTo(2);
 
         // Игрок снял жителей с клеток: еды не хватает, запас пуст — город теряет жителя.
@@ -260,16 +260,16 @@ class UnitRulesTest {
         }
         assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(-2);
         UnitRules.endTurn(world);
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
+        assertThat(world.cities().population(city)).isEqualTo(1);
         // Последнего жителя город не теряет никогда.
-        world.setTileWorker(world.cityTile(city), World.NONE);
+        world.setTileWorker(world.cities().tile(city), World.NONE);
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == city) {
                 CityRules.toggleWorker(world, city, tile);
             }
         }
         UnitRules.endTurn(world);
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
+        assertThat(world.cities().population(city)).isEqualTo(1);
     }
 
     @Test

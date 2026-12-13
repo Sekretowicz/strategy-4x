@@ -305,7 +305,7 @@ final class DiplomacyDialog {
             case GOLD -> listed("GOLD", 2, 1, "Lump Sum");
             case GOLD_PER_TURN -> listed("GOLD", 2, 0, "Per Turn");
             case TECH -> world.techs().get(arg).name();
-            case CITY -> world.cityName(arg);
+            case CITY -> world.cities().name(arg);
             case WORKER -> UnitNames.display(world.unitDef(arg).id());
         };
     }

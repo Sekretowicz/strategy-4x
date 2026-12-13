@@ -111,7 +111,7 @@ class UnitSupportTest {
         ResearchRules.endTurn(world, 0);
         assertThat(world.players().playerGold(0)).isEqualTo(100 + taxes - 3);
         assertThat(world.unitCountOf(0)).isEqualTo(7);
-        assertThat(world.cityOwner(city)).isZero();
+        assertThat(world.cities().owner(city)).isZero();
     }
 
     @Test

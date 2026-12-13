@@ -126,8 +126,8 @@ public final class WarDecision {
             if (!world.unitTypes().get(type).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                     return true;
                 }
             }
@@ -151,12 +151,12 @@ public final class WarDecision {
         long[] seen = Bits.create(grid.tileCount());
         int[] around = new int[(2 * radius + 1) * (2 * radius + 1)];
         int found = 0;
-        for (int city = 0; city < world.cityCount() && found < limit; city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count() && found < limit; city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int continent = world.continentOf(world.cityTile(city));
-            int count = grid.area(world.cityTile(city), radius, around);
+            int continent = world.continentOf(world.cities().tile(city));
+            int count = grid.area(world.cities().tile(city), radius, around);
             for (int i = 0; i < count && found < limit; i++) {
                 int tile = around[i];
                 if (Bits.get(seen, tile)) {
@@ -180,14 +180,14 @@ public final class WarDecision {
         long sum = 0;
         int cities = 0;
         int buildings = world.buildings().size();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
             int built = 0;
             int open = 0;
             for (int building = 0; building < buildings; building++) {
-                if (world.hasBuilding(city, building)) {
+                if (world.cities().hasBuilding(city, building)) {
                     built++;
                 } else if (BuildingRules.canConstruct(world, city, building) == BuildingRules.Construct.OK
                         && world.buildings().get(building).cost() > 0) {
@@ -196,7 +196,7 @@ public final class WarDecision {
             }
             long built1000 = built + open == 0 ? 1000 : 1000L * built / (built + open);
             int limit = BuildingRules.maxPopulation(world, city);
-            long grown = Math.min(1000, 1000L * world.cityPopulation(city) / Math.max(1, Math.min(limit, 1000)));
+            long grown = Math.min(1000, 1000L * world.cities().population(city) / Math.max(1, Math.min(limit, 1000)));
             sum += (built1000 + grown) / 2;
             cities++;
         }
@@ -400,13 +400,13 @@ public final class WarDecision {
 
     /** Есть ли у цели город на материке, где есть город игрока. */
     static boolean neighbours(World world, int player, int target) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != target) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != target) {
                 continue;
             }
-            int continent = world.continentOf(world.cityTile(city));
-            for (int own = 0; own < world.cityCount(); own++) {
-                if (world.cityOwner(own) == player && world.continentOf(world.cityTile(own)) == continent) {
+            int continent = world.continentOf(world.cities().tile(city));
+            for (int own = 0; own < world.cities().count(); own++) {
+                if (world.cities().owner(own) == player && world.continentOf(world.cities().tile(own)) == continent) {
                     return true;
                 }
             }

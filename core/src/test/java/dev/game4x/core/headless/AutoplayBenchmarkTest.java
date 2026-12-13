@@ -39,7 +39,7 @@ class AutoplayBenchmarkTest {
         long started = System.nanoTime();
         autoplay.play(warmup);
         System.out.printf("bench warmup %d turns: %.0f ms, %d cities, %d units%n", warmup,
-                (System.nanoTime() - started) / 1e6, world.cityCount(), units(world, World.NONE));
+                (System.nanoTime() - started) / 1e6, world.cities().count(), units(world, World.NONE));
         // Бойцы разных типов по кругу — в города владельца, а с s4x.benchScatter=on — на случайную ничью или
         // свою сушу: тогда они идут домой своим ходом. С s4x.benchWar=on все игроки воюют со всеми.
         int[] types = {2, 3, 4, 5};
@@ -47,11 +47,11 @@ class AutoplayBenchmarkTest {
         SplittableRandom places = new SplittableRandom(seed + 1);
         for (int player = 0; player < world.playerCount(); player++) {
             int added = 0;
-            for (int city = 0; added < extra && world.cityCountOf(player) > 0; city = (city + 1) % world.cityCount()) {
-                if (world.cityOwner(city) != player) {
+            for (int city = 0; added < extra && world.cityCountOf(player) > 0; city = (city + 1) % world.cities().count()) {
+                if (world.cities().owner(city) != player) {
                     continue;
                 }
-                int tile = world.cityTile(city);
+                int tile = world.cities().tile(city);
                 for (int tries = 0; scatter && tries < 100; tries++) {
                     int next = places.nextInt(world.map().grid().tileCount());
                     if (!world.map().isWater(next) && !world.map().impassable(next) && world.cityAt(next) == World.NONE
@@ -97,7 +97,7 @@ class AutoplayBenchmarkTest {
         }
         System.out.printf("bench %dx%d, %d players, %d cities, %d units (%d barbarian) over %d turns: "
                         + "players %.1f, barbarians %.1f, end %.1f, camps %.1f, occupation %.1f ms/turn, worst %.0f ms, print %016x%n",
-                side, side, players, world.cityCount(), units(world, World.NONE), units(world, world.barbarianPlayer()),
+                side, side, players, world.cities().count(), units(world, World.NONE), units(world, world.barbarianPlayer()),
                 turns, stages[0] / 1e6 / turns, stages[1] / 1e6 / turns, stages[2] / 1e6 / turns,
                 stages[3] / 1e6 / turns, stages[4] / 1e6 / turns, worst / 1e6, world.fingerprint());
     }

@@ -190,7 +190,7 @@ public final class ScenarioTrace {
     static Outcome play(Path file, long seed, PrintStream out) {
         Civ3Scenario scenario = Civ3Scenario.load(file);
         out.printf("=== %s: %d players, %d cities, combat seed %d, %s%n", scenario.title(),
-                scenario.world().playerCount(), scenario.world().cityCount(), seed, scenario.world().rules().victory());
+                scenario.world().playerCount(), scenario.world().cities().count(), seed, scenario.world().rules().victory());
         return new ScenarioTrace(scenario.world(), out).run(seed);
     }
 
@@ -264,8 +264,8 @@ public final class ScenarioTrace {
                     stage = "ai " + civ(player);
                     int[] owners = cityOwners();
                     if (production && civ(player).equals(System.getProperty("t.watch"))) {
-                        for (int city = 0; city < world.cityCount(); city++) {
-                            if (world.cityOwner(city) == player) {
+                        for (int city = 0; city < world.cities().count(); city++) {
+                            if (world.cities().owner(city) == player) {
                                 AiTrace.explainProduction(world, city, world.turn(), true);
                             }
                         }
@@ -371,11 +371,11 @@ public final class ScenarioTrace {
         int[] population = metric(metrics, "population");
         int[] points = metric(metrics, "points");
         int[] gold = metric(metrics, "gold");
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner >= 0 && owner < players) {
                 cities[owner]++;
-                population[owner] += world.cityPopulation(city);
+                population[owner] += world.cities().population(city);
             }
         }
         for (int player = 0; player < players; player++) {
@@ -652,7 +652,7 @@ public final class ScenarioTrace {
         }
         out.printf("turn %d: %s -> %s (%s, need %d, muster %s): troops at muster %d (power %d), on the way %d (%d), "
                         + "aboard %d (%d), launched %d (%d); transports at muster %d, elsewhere %d, places %d; escorts at "
-                        + "muster %d, elsewhere %d%n", world.turn(), civ(player), world.cityName(campaign.city()),
+                        + "muster %d, elsewhere %d%n", world.turn(), civ(player), world.cities().name(campaign.city()),
                 campaign.overseas() ? "sea" : "land", campaign.need(), at(campaign.muster()), troops[0], power[0], troops[1],
                 power[1], troops[2], power[2], troops[3], power[3], ships[0], ships[1], ships[4], ships[2], ships[3]);
         // Все транспорты и боевые корабли игрока: где стоят и чьему замыслу служат — видно, кто не доходит до порта и
@@ -667,7 +667,7 @@ public final class ScenarioTrace {
                 fleet.append(' ').append('#').append(unit).append('@').append(at(world.unitTile(unit))).append(' ')
                         .append(UnitOrder.values()[world.unitOrder(unit)]);
                 if (goal != World.NONE && world.cityAt(goal) != World.NONE) {
-                    fleet.append("->").append(world.cityName(world.cityAt(goal)));
+                    fleet.append("->").append(world.cities().name(world.cityAt(goal)));
                 }
                 fleet.append(" cargo ").append(world.cargoCount(unit)).append(';');
             }
@@ -740,7 +740,7 @@ public final class ScenarioTrace {
                     boolean coast = coastal(world.unitTile(unit));
                     counters[owner][BUILT_AIR_COAST] += coast ? 1 : 0;
                     int city = world.cityAt(world.unitTile(unit));
-                    planeCities.merge(civ(owner) + " " + (city == World.NONE ? "?" : world.cityName(city))
+                    planeCities.merge(civ(owner) + " " + (city == World.NONE ? "?" : world.cities().name(city))
                             + (coast ? " (coast)" : " (inland)"), 1, Integer::sum);
                 }
             }
@@ -763,10 +763,10 @@ public final class ScenarioTrace {
 
     /** Владелец города по клетке: пары «клетка, владелец». */
     private int[] cityOwners() {
-        int[] result = new int[world.cityCount() * 2];
-        for (int city = 0; city < world.cityCount(); city++) {
-            result[city * 2] = world.cityTile(city);
-            result[city * 2 + 1] = world.cityOwner(city);
+        int[] result = new int[world.cities().count() * 2];
+        for (int city = 0; city < world.cities().count(); city++) {
+            result[city * 2] = world.cities().tile(city);
+            result[city * 2 + 1] = world.cities().owner(city);
         }
         return result;
     }
@@ -783,7 +783,7 @@ public final class ScenarioTrace {
     private void noteCaptures(int[] owners, boolean flipped) {
         for (int i = 0; i < owners.length; i += 2) {
             int city = world.cityAt(owners[i]);
-            if (city == World.NONE || world.cityOwner(city) == owners[i + 1]) {
+            if (city == World.NONE || world.cities().owner(city) == owners[i + 1]) {
                 continue;
             }
             for (Occupation old : occupations) {
@@ -796,11 +796,11 @@ public final class ScenarioTrace {
             Occupation taken = new Occupation();
             taken.flipped = flipped;
             taken.tile = owners[i];
-            taken.name = world.cityName(city);
+            taken.name = world.cities().name(city);
             taken.turn = world.turn();
             taken.from = owners[i + 1];
-            taken.to = world.cityOwner(city);
-            taken.population = world.cityPopulation(city);
+            taken.to = world.cities().owner(city);
+            taken.population = world.cities().population(city);
             taken.happyBefore = happyBuildings(city);
             occupations.add(taken);
         }
@@ -809,14 +809,14 @@ public final class ScenarioTrace {
     private int happyBuildings(int city) {
         int count = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
-            count += world.hasBuilding(city, building) && world.buildings().get(building).happy() > 0 ? 1 : 0;
+            count += world.cities().hasBuilding(city, building) && world.buildings().get(building).happy() > 0 ? 1 : 0;
         }
         return count;
     }
 
     private String building(int city) {
-        return world.cityConstruction(city) != World.NONE ? world.buildings().get(world.cityConstruction(city)).id()
-                : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "nothing";
+        return world.cities().construction(city) != World.NONE ? world.buildings().get(world.cities().construction(city)).id()
+                : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "nothing";
     }
 
     private void followOccupations() {
@@ -825,7 +825,7 @@ public final class ScenarioTrace {
                 continue;
             }
             int city = world.cityAt(taken.tile);
-            if (city == World.NONE || world.cityOwner(city) != taken.to) {
+            if (city == World.NONE || world.cities().owner(city) != taken.to) {
                 taken.fate = city == World.NONE ? 2 : 1;
                 taken.fateAge = taken.age;
                 continue;
@@ -834,8 +834,8 @@ public final class ScenarioTrace {
             if (taken.age <= OCCUPATION_TURNS && MoodRules.disorder(world, city)) {
                 taken.disorderTurns++;
             }
-            taken.resisters = Math.max(taken.resisters, world.cityResisters(city));
-            taken.resistTurns += world.cityResisters(city) > 0 ? 1 : 0;
+            taken.resisters = Math.max(taken.resisters, world.cities().resisters(city));
+            taken.resistTurns += world.cities().resisters(city) > 0 ? 1 : 0;
             taken.flipRisk = Math.max(taken.flipRisk,
                     OccupationRules.flipRisk(world, city) / (OccupationRules.CHANCE_SCALE / 1000));
             if (taken.age == 2) {
@@ -904,7 +904,7 @@ public final class ScenarioTrace {
         String key = String.format("%-18s %-7s stage %d at %s -> %s", civ(world.unitOwner(unit)),
                 UnitOrder.values()[world.unitOrder(unit)], world.unitOrderJob(unit), at(world.unitTile(unit)),
                 city == World.NONE ? (goal >= 0 && goal < grid.tileCount() ? at(goal) : "?")
-                        : world.cityName(city) + " of " + civ(world.cityOwner(city)) + " dist "
+                        : world.cities().name(city) + " of " + civ(world.cities().owner(city)) + " dist "
                         + grid.distance(world.unitTile(unit), goal));
         int[] group = stuckGroups.computeIfAbsent(key, k -> new int[2]);
         group[0] = Math.max(group[0], turns);
@@ -976,10 +976,10 @@ public final class ScenarioTrace {
             int cities = 0;
             int population = 0;
             int disorder = 0;
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == player) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == player) {
                     cities++;
-                    population += world.cityPopulation(city);
+                    population += world.cities().population(city);
                     disorder += MoodRules.disorder(world, city) ? 1 : 0;
                 }
             }
@@ -1014,12 +1014,12 @@ public final class ScenarioTrace {
         int[] around = new int[(2 * BORDER_SEARCH + 1) * (2 * BORDER_SEARCH + 1)];
         out.printf("  -- cities on turn %d%n", world.turn());
         out.println("city\tturn\towner\tname\tat\tsize\tshields\tgarrison\tdefenders\tborder\twar_border\tdefense\tattack_near\tbuilds\tguards");
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner < 0 || owner >= world.playerCount()) {
                 continue;
             }
-            int tile = world.cityTile(city);
+            int tile = world.cities().tile(city);
             int garrison = 0;
             int defenders = 0;
             Map<String, Integer> guards = new TreeMap<>();
@@ -1040,11 +1040,11 @@ public final class ScenarioTrace {
                     war = world.diplomacy().atWar(owner, other) ? Math.min(war, grid.distance(tile, around[i])) : war;
                 }
             }
-            int building = world.cityConstruction(city);
+            int building = world.cities().construction(city);
             String builds = building != World.NONE ? world.buildings().get(building).id()
-                    : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-";
+                    : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "-";
             out.printf("city\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%s\t%s%n", world.turn(), civ(owner),
-                    world.cityName(city), at(tile), world.cityPopulation(city), CityRules.cityShields(world, city),
+                    world.cities().name(city), at(tile), world.cities().population(city), CityRules.cityShields(world, city),
                     garrison, defenders, border == Integer.MAX_VALUE ? "-" : String.valueOf(border),
                     war == Integer.MAX_VALUE ? "-" : String.valueOf(war),
                     CombatRules.defensePower(world, tile), MilitaryPower.attackNear(world, owner, tile,
@@ -1098,7 +1098,7 @@ public final class ScenarioTrace {
         out.printf("%n--- units built: %s%n", built);
         out.printf("--- planes built by city: %s%n", planeCities);
         Map<String, Integer> now = new TreeMap<>();
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             now.merge(building(city), 1, Integer::sum);
         }
         out.println("--- cities build now: " + now);
@@ -1115,11 +1115,11 @@ public final class ScenarioTrace {
                 print = 31 * print + world.unitHitPoints(unit);
             }
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            print = 31 * print + world.cityOwner(city);
-            print = 31 * print + world.cityTile(city);
-            print = 31 * print + world.cityPopulation(city);
-            print = 31 * print + world.cityShieldStock(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            print = 31 * print + world.cities().owner(city);
+            print = 31 * print + world.cities().tile(city);
+            print = 31 * print + world.cities().population(city);
+            print = 31 * print + world.cities().shieldStock(city);
         }
         for (int player = 0; player < world.playerCount(); player++) {
             print = 31 * print + world.players().playerGold(player);

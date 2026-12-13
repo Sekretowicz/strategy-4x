@@ -124,15 +124,15 @@ public final class TargetPlanner implements WarPlanner {
         // Новой целью бывает только город, который по силам полной группе; идущий замысел это не обрывает — его
         // судит MilitaryAi.alive (выступивший за это не бросается).
         long capacity = Forces.groupCapacity(world, player, weights.maxGroup());
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner == player || owner >= world.playerCount() || !world.playerAlive(owner)) {
                 continue;
             }
             boolean war = DiplomacyRules.atWar(world, player, owner);
             boolean taken = false;
             for (Campaign other : running) {
-                taken |= other.targetTile() == world.cityTile(city);
+                taken |= other.targetTile() == world.cities().tile(city);
             }
             if (taken || warOnly && !war) {
                 continue;
@@ -152,7 +152,7 @@ public final class TargetPlanner implements WarPlanner {
             // целью не становится — группа, дойдя, сняла бы осаду на следующий ход. Начатый поход это не
             // обрывает: оборону к его приходу может размягчить обстрел.
             if (champion != World.NONE && CombatRules.odds(world, world.unitTypes().get(champion),
-                    world.cityTile(city)) * 1000 < weights.wearPermille()) {
+                    world.cities().tile(city)) * 1000 < weights.wearPermille()) {
                 continue;
             }
             long score = score(world, campaign, war);
@@ -199,7 +199,7 @@ public final class TargetPlanner implements WarPlanner {
      * стоит {@code distanceCost} атаки).
      */
     private long score(World world, Campaign campaign, boolean war) {
-        int value = world.cityPopulation(campaign.city()) + 2 + (world.isCapital(campaign.city()) ? 2 : 0);
+        int value = world.cities().population(campaign.city()) + 2 + (world.cities().isCapital(campaign.city()) ? 2 : 0);
         long score = value * 1_000_000L / (need(world, campaign.city()) + (long) campaign.steps() * weights.distanceCost()
                 + 1);
         if (campaign.overseas()) {
@@ -221,7 +221,7 @@ public final class TargetPlanner implements WarPlanner {
      * Вся нужная атака на город: {@code siegePercent} от его защиты вместе с подмогой вокруг ({@link #relief}).
      */
     long need(World world, int city) {
-        return Math.max(1, (CombatRules.defensePower(world, world.cityTile(city)) + relief(world, city))
+        return Math.max(1, (CombatRules.defensePower(world, world.cities().tile(city)) + relief(world, city))
                 * weights.siegePercent() / 100);
     }
 
@@ -231,7 +231,7 @@ public final class TargetPlanner implements WarPlanner {
      * вся: новой войны ради неприступного города ИИ не начинает.
      */
     private static long wave(World world, int player, int city, long need, long capacity) {
-        return DiplomacyRules.atWar(world, player, world.cityOwner(city)) ? Math.max(1, Math.min(need, capacity)) : need;
+        return DiplomacyRules.atWar(world, player, world.cities().owner(city)) ? Math.max(1, Math.min(need, capacity)) : need;
     }
 
     /**
@@ -239,17 +239,17 @@ public final class TargetPlanner implements WarPlanner {
      * @param capacity сколько атаки соберёт полная группа игрока ({@link Forces#groupCapacity}) — предел волны
      */
     private Campaign describe(World world, int player, int city, LandRoutes routes, long capacity) {
-        if (city == World.NONE || world.cityOwner(city) == player) {
+        if (city == World.NONE || world.cities().owner(city) == player) {
             return null;
         }
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         long need = wave(world, player, city, need(world, city), capacity);
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         int muster = World.NONE;
-        for (int own = 0; own < world.cityCount(); own++) {
-            int ownTile = world.cityTile(own);
-            if (world.cityOwner(own) == player && world.continentOf(ownTile) == continent
+        for (int own = 0; own < world.cities().count(); own++) {
+            int ownTile = world.cities().tile(own);
+            if (world.cities().owner(own) == player && world.continentOf(ownTile) == continent
                     && (muster == World.NONE || grid.distance(ownTile, tile) < grid.distance(muster, tile))) {
                 muster = ownTile;
             }
@@ -257,8 +257,8 @@ public final class TargetPlanner implements WarPlanner {
         // Плацдарм из одного города армии не выставит, а подкрепления на чужой материк посуху не дойдут: пока своих
         // городов там мало, войска везут из дома морем.
         int footholds = 0;
-        for (int own = 0; own < world.cityCount(); own++) {
-            footholds += world.cityOwner(own) == player && world.continentOf(world.cityTile(own)) == continent ? 1 : 0;
+        for (int own = 0; own < world.cities().count(); own++) {
+            footholds += world.cities().owner(own) == player && world.continentOf(world.cities().tile(own)) == continent ? 1 : 0;
         }
         if (muster != World.NONE && footholds < weights.beachheadCities()) {
             Campaign bySea = overseas(world, player, city, need, routes);
@@ -273,7 +273,7 @@ public final class TargetPlanner implements WarPlanner {
         // Один материк — ещё не дорога: чужой город на перешейке посуху не обойти.
         if (muster != World.NONE && routes.reaches(world, player, muster, tile)) {
             int steps = routes.landSteps(world, player, muster, tile);
-            return new Campaign(player, city, tile, world.cityOwner(city), false, muster, World.NONE, World.NONE, need,
+            return new Campaign(player, city, tile, world.cities().owner(city), false, muster, World.NONE, World.NONE, need,
                     steps, turns(steps, landMoves(world, player)));
         }
         return overseas(world, player, city, need, routes);
@@ -401,7 +401,7 @@ public final class TargetPlanner implements WarPlanner {
             if (drop == GridTopology.NO_TILE || !world.map().isWater(drop) || Forces.foreign(world, player, drop)) {
                 continue;
             }
-            int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cityTile(city), need, routes);
+            int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cities().tile(city), need, routes);
             int steps = port == World.NONE ? SeaReach.UNREACHED : routes.seaSteps(world, port, drop);
             if (steps != SeaReach.UNREACHED && (bestPort == World.NONE || steps < bestSteps)) {
                 bestPort = port;
@@ -409,12 +409,12 @@ public final class TargetPlanner implements WarPlanner {
                 bestSteps = steps;
             }
         }
-        int landSteps = routes.landSteps(world, player, beachhead, world.cityTile(city));
+        int landSteps = routes.landSteps(world, player, beachhead, world.cities().tile(city));
         if (bestPort == World.NONE || landSteps == LandReach.UNREACHED || !canShip(world, player, bestPort)) {
             return null;
         }
         int turns = turns(bestSteps, seaMoves(world, player, bestPort)) + turns(landSteps, landMoves(world, player));
-        return new Campaign(player, city, world.cityTile(city), world.cityOwner(city), true, bestPort, beachhead,
+        return new Campaign(player, city, world.cities().tile(city), world.cities().owner(city), true, bestPort, beachhead,
                 bestDrop, need, bestSteps + landSteps, turns);
     }
 
@@ -425,8 +425,8 @@ public final class TargetPlanner implements WarPlanner {
      */
     private long relief(World world, int city) {
         GridTopology grid = world.map().grid();
-        int tile = world.cityTile(city);
-        int owner = world.cityOwner(city);
+        int tile = world.cities().tile(city);
+        int owner = world.cities().owner(city);
         int continent = world.continentOf(tile);
         long sum = 0;
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -448,7 +448,7 @@ public final class TargetPlanner implements WarPlanner {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         int continent = world.continentOf(tile);
         int bestLanding = World.NONE;
         int bestDrop = World.NONE;
@@ -467,7 +467,7 @@ public final class TargetPlanner implements WarPlanner {
                 if (drop == GridTopology.NO_TILE || !world.map().isWater(drop) || Forces.foreign(world, player, drop)) {
                     continue;
                 }
-                int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cityTile(city), need, routes);
+                int port = port(world, player, world.waterBodyOf(drop), drop, continent, world.cities().tile(city), need, routes);
                 int steps = port == World.NONE ? SeaReach.UNREACHED : routes.seaSteps(world, port, drop);
                 if (steps == SeaReach.UNREACHED) {
                     continue;
@@ -487,7 +487,7 @@ public final class TargetPlanner implements WarPlanner {
         if (bestPort == World.NONE || !canShip(world, player, bestPort)) {
             return null;
         }
-        return new Campaign(player, city, tile, world.cityOwner(city), true, bestPort, bestLanding, bestDrop, need,
+        return new Campaign(player, city, tile, world.cities().owner(city), true, bestPort, bestLanding, bestDrop, need,
                 bestSteps, turns(bestSteps, seaMoves(world, player, bestPort)));
     }
 
@@ -502,9 +502,9 @@ public final class TargetPlanner implements WarPlanner {
         GridTopology grid = world.map().grid();
         int port = World.NONE;
         long portPower = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
-            if (world.cityOwner(city) != player || world.continentOf(tile) == targetContinent
+        for (int city = 0; city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
+            if (world.cities().owner(city) != player || world.continentOf(tile) == targetContinent
                     || !Forces.touches(world, tile, body)) {
                 continue;
             }

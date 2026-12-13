@@ -80,10 +80,10 @@ class InvasionAutoplayTest {
         fixture.play(first, 150, new SplittableRandom(9), MilitaryTrace.NONE);
         fixture.play(second, 150, new SplittableRandom(9), MilitaryTrace.NONE);
 
-        assertThat(second.cityCount()).isEqualTo(first.cityCount());
-        for (int city = 0; city < first.cityCount(); city++) {
-            assertThat(second.cityOwner(city)).isEqualTo(first.cityOwner(city));
-            assertThat(second.cityPopulation(city)).isEqualTo(first.cityPopulation(city));
+        assertThat(second.cities().count()).isEqualTo(first.cities().count());
+        for (int city = 0; city < first.cities().count(); city++) {
+            assertThat(second.cities().owner(city)).isEqualTo(first.cities().owner(city));
+            assertThat(second.cities().population(city)).isEqualTo(first.cities().population(city));
         }
         assertThat(second.unitSlots()).isEqualTo(first.unitSlots());
         for (int unit = 0; unit < first.unitSlots(); unit++) {

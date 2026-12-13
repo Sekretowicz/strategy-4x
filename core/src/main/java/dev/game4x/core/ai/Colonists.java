@@ -155,7 +155,7 @@ final class Colonists {
                                Pathfinder.Scratch scratch, MilitaryTrace trace, Weights weights) {
         int player = world.unitOwner(unit);
         int here = world.unitTile(unit);
-        int port = world.cityAt(here) != World.NONE && world.cityOwner(world.cityAt(here)) == player
+        int port = world.cityAt(here) != World.NONE && world.cities().owner(world.cityAt(here)) == player
                 && coastal(world, here) ? here : nearestPort(world, player, here, sites, speed);
         int site = port == World.NONE ? GridTopology.NO_TILE : sites.overseas(port, speed, GridTopology.NO_TILE);
         if (site == GridTopology.NO_TILE) {
@@ -218,7 +218,7 @@ final class Colonists {
         }
         int goal = world.unitGoal(ship);
         int city = world.cityAt(goal);
-        boolean home = city != World.NONE && world.cityOwner(city) == player;
+        boolean home = city != World.NONE && world.cities().owner(city) == player;
         if (!home && (CityRules.canFound(world, player, goal) != CityRules.FoundCity.OK || occupied(world, player, goal))) {
             // Место заняли, пока плыли: другое с этой же воды или домой.
             int next = sites.overseas(world.unitTile(ship), speed, goal);
@@ -405,9 +405,9 @@ final class Colonists {
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         int best = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int port = world.cityTile(city);
-            if (world.cityOwner(city) == player && world.continentOf(port) == continent && coastal(world, port)
+        for (int city = 0; city < world.cities().count(); city++) {
+            int port = world.cities().tile(city);
+            if (world.cities().owner(city) == player && world.continentOf(port) == continent && coastal(world, port)
                     && (best == World.NONE || grid.distance(tile, port) < grid.distance(tile, best))
                     && sites.overseas(port, speed, GridTopology.NO_TILE) != GridTopology.NO_TILE) {
                 best = port;
@@ -420,9 +420,9 @@ final class Colonists {
     private static int nearestOwnPort(World world, int player, int water) {
         GridTopology grid = world.map().grid();
         int best = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int port = world.cityTile(city);
-            if (world.cityOwner(city) == player && Forces.sharesWater(world, water, port)
+        for (int city = 0; city < world.cities().count(); city++) {
+            int port = world.cities().tile(city);
+            if (world.cities().owner(city) == player && Forces.sharesWater(world, water, port)
                     && (best == World.NONE || grid.distance(water, port) < grid.distance(water, best))) {
                 best = port;
             }
@@ -451,8 +451,8 @@ final class Colonists {
                 return true;
             }
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                 return true;
             }
         }
@@ -470,8 +470,8 @@ final class Colonists {
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if (Forces.transport(def) && def.moves() > speed) {
-                for (int city = 0; city < world.cityCount(); city++) {
-                    if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                for (int city = 0; city < world.cities().count(); city++) {
+                    if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                         speed = def.moves();
                         break;
                     }
@@ -494,16 +494,16 @@ final class Colonists {
         int tile = world.unitTile(unit);
         int added = world.unitDef(unit).populationCost();
         int nearest = World.NONE;
-        for (int other = 0; other < world.cityCount(); other++) {
-            if (world.cityOwner(other) == player && world.continentOf(world.cityTile(other)) == world.continentOf(tile)
-                    && world.cityPopulation(other) + added <= BuildingRules.maxPopulation(world, other)
+        for (int other = 0; other < world.cities().count(); other++) {
+            if (world.cities().owner(other) == player && world.continentOf(world.cities().tile(other)) == world.continentOf(tile)
+                    && world.cities().population(other) + added <= BuildingRules.maxPopulation(world, other)
                     && (nearest == World.NONE
-                    || grid.distance(tile, world.cityTile(other)) < grid.distance(tile, world.cityTile(nearest)))) {
+                    || grid.distance(tile, world.cities().tile(other)) < grid.distance(tile, world.cities().tile(nearest)))) {
                 nearest = other;
             }
         }
         if (nearest != World.NONE) {
-            UnitRules.moveToward(world, unit, world.cityTile(nearest), pathfinder, scratch);
+            UnitRules.moveToward(world, unit, world.cities().tile(nearest), pathfinder, scratch);
             if (UnitRules.joinCity(world, unit) == UnitRules.Join.OK) {
                 trace.settlerJoined(player, nearest);
             }

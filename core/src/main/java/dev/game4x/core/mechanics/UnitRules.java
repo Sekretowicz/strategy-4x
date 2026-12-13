@@ -118,7 +118,7 @@ public final class UnitRules {
         WorldMap map = world.map();
         int owner = world.unitOwner(unit);
         int city = world.cityAt(tile);
-        if (city != World.NONE && world.cityOwner(city) != owner && !canCapture(world, unit, tile)) {
+        if (city != World.NONE && world.cities().owner(city) != owner && !canCapture(world, unit, tile)) {
             return Move.FOREIGN;
         }
         if (world.unitAir(unit)) {
@@ -126,7 +126,7 @@ public final class UnitRules {
             return AirRules.canLand(world, unit, tile) ? Move.OK : Move.TERRAIN;
         }
         boolean sea = world.unitSea(unit);
-        boolean ownCity = city != World.NONE && world.cityOwner(city) == owner;
+        boolean ownCity = city != World.NONE && world.cities().owner(city) == owner;
         boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
         if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
             return Move.TERRAIN;
@@ -146,9 +146,9 @@ public final class UnitRules {
     public static boolean canCapture(World world, int unit, int tile) {
         int city = world.cityAt(tile);
         UnitDef def = world.unitDef(unit);
-        return city != World.NONE && world.cityOwner(city) != world.unitOwner(unit)
+        return city != World.NONE && world.cities().owner(city) != world.unitOwner(unit)
                 && world.unitOwner(unit) != world.barbarianPlayer()
-                && !DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.cityOwner(city))
+                && !DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.cities().owner(city))
                 && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
                 && world.unitLand(unit);
     }
@@ -160,7 +160,7 @@ public final class UnitRules {
      */
     public static boolean seizesInPeace(World world, int unit, int tile) {
         return canCapture(world, unit, tile)
-                && !DiplomacyRules.atWar(world, world.unitOwner(unit), world.cityOwner(world.cityAt(tile)));
+                && !DiplomacyRules.atWar(world, world.unitOwner(unit), world.cities().owner(world.cityAt(tile)));
     }
 
     /** Может ли юнит прямо сейчас шагнуть на соседнюю клетку. */
@@ -189,7 +189,7 @@ public final class UnitRules {
         if (verdict == Move.OK) {
             if (canCapture(world, unit, tile)) {
                 // Захват города у того, с кем мир, — объявление войны.
-                DiplomacyRules.provoke(world, world.unitOwner(unit), world.cityOwner(world.cityAt(tile)));
+                DiplomacyRules.provoke(world, world.unitOwner(unit), world.cities().owner(world.cityAt(tile)));
                 CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
             }
             int cost = stepCost(world, unit, world.unitTile(unit), tile);
@@ -424,10 +424,10 @@ public final class UnitRules {
             return Join.CANNOT;
         }
         int city = world.cityAt(world.unitTile(unit));
-        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
             return Join.NO_CITY;
         }
-        return world.cityPopulation(city) + def.populationCost() > BuildingRules.maxPopulation(world, city)
+        return world.cities().population(city) + def.populationCost() > BuildingRules.maxPopulation(world, city)
                 ? Join.FULL : Join.OK;
     }
 
@@ -444,7 +444,7 @@ public final class UnitRules {
         }
         int city = world.cityAt(world.unitTile(unit));
         // Новые жители — той же национальности, что и юнит: захваченный рабочий остаётся чужим и в городе.
-        world.addCitizens(city, world.unitNation(unit), world.unitDef(unit).populationCost());
+        world.cities().addCitizens(city, world.unitNation(unit), world.unitDef(unit).populationCost());
         world.removeUnit(unit);
         CityRules.assignWorkers(world, city);
         return Join.OK;
@@ -461,7 +461,7 @@ public final class UnitRules {
 
     /** Во что улучшился бы юнит, приди он в город {@code city} игрока: {@link #upgradeTarget} без казны и хода. */
     public static int upgradeTarget(World world, int unit, int city) {
-        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
             return World.NONE;
         }
         int target = World.NONE;
@@ -500,7 +500,7 @@ public final class UnitRules {
             return Upgrade.CANNOT;
         }
         int city = world.cityAt(world.unitTile(unit));
-        if (city == World.NONE || world.cityOwner(city) != world.unitOwner(unit)) {
+        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
             return Upgrade.NO_CITY;
         }
         if (!upgradesIn(world, unit, city)) {
@@ -758,7 +758,7 @@ public final class UnitRules {
      * границы сошлись, и подводится итог хода для победы ({@link VictoryRules#endTurn}).
      */
     public static void endTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             CityRules.endTurn(world, city);
         }
         for (int player = 0; player < world.playerCount(); player++) {

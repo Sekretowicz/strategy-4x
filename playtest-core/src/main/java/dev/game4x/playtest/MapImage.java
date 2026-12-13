@@ -56,7 +56,7 @@ final class MapImage {
         for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
             fill(image, grid.x(world.barbarians().campTile(camp)), grid.y(world.barbarians().campTile(camp)), CAMP, 1);
         }
-        if (world.cityCount() == 0) {
+        if (world.cities().count() == 0) {
             // Мир до первого хода (мини-карта окна запуска): вместо городов — стартовые клетки игроков.
             for (int player = 0; player < Math.min(world.playerCount(), world.map().startCount()); player++) {
                 int tile = world.map().startTile(player);
@@ -64,9 +64,9 @@ final class MapImage {
                 fill(image, grid.x(tile), grid.y(tile), PLAYERS[player % PLAYERS.length], 2);
             }
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
+            int owner = world.cities().owner(city);
             fill(image, grid.x(tile), grid.y(tile), CITY, 0);
             fill(image, grid.x(tile), grid.y(tile), PLAYERS[owner % PLAYERS.length], 2);
         }

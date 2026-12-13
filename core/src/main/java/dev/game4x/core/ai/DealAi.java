@@ -97,7 +97,7 @@ public final class DealAi {
     private static long cityWorth(World world, int ai, long item) {
         int city = DealRules.arg(item);
         long worth = CityRules.worth(world, city);
-        return world.cityFounder(city) == ai ? worth * ORIGINAL_CITY_PERCENT / 100 : worth;
+        return world.cities().founder(city) == ai ? worth * ORIGINAL_CITY_PERCENT / 100 : worth;
     }
 
     /**
@@ -209,8 +209,8 @@ public final class DealAi {
         }
         long lift = lift(world, taker, resource);
         long shields = 0;
-        for (int city = 0; lift > 0 && city < world.cityCount(); city++) {
-            shields += world.cityOwner(city) == taker ? CityRules.cityShields(world, city) : 0;
+        for (int city = 0; lift > 0 && city < world.cities().count(); city++) {
+            shields += world.cities().owner(city) == taker ? CityRules.cityShields(world, city) : 0;
         }
         return works * params.resourceWorth() + shields * params.dealTurns() * lift / 100;
     }
@@ -423,7 +423,7 @@ public final class DealAi {
         int count = 0;
         for (long item : items) {
             count += DealRules.giver(item) == ai && DealRules.kind(item) == Kind.CITY
-                    && world.cityFounder(DealRules.arg(item)) == ai ? 1 : 0;
+                    && world.cities().founder(DealRules.arg(item)) == ai ? 1 : 0;
         }
         return count;
     }
@@ -531,9 +531,9 @@ public final class DealAi {
             long cheapestWorth = Long.MAX_VALUE;
             long dearest = 0;
             long dearestWorth = -1;
-            for (int city = 0; city < world.cityCount(); city++) {
+            for (int city = 0; city < world.cities().count(); city++) {
                 long item = DealRules.item(Kind.CITY, other, city, 0);
-                if ((world.cityFounder(city) == other) != (pass == 1) || contains(items, item)
+                if ((world.cities().founder(city) == other) != (pass == 1) || contains(items, item)
                         || DealRules.canOffer(world, other, ai, item) != Offer.OK) {
                     continue;
                 }

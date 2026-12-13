@@ -298,7 +298,7 @@ public final class BarbarianRules {
             return false;
         }
         int city = world.cityAt(tile);
-        return city != World.NONE && world.cityOwner(city) != world.barbarianPlayer()
+        return city != World.NONE && world.cities().owner(city) != world.barbarianPlayer()
                 && world.firstUnitAt(tile) == World.NONE && world.unitDef(unit).attack() > 0
                 && !world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)
                 && !world.unitDef(unit).tags().contains(UnitRules.TAG_AIR);
@@ -317,18 +317,18 @@ public final class BarbarianRules {
             return Loot.CANNOT;
         }
         int city = world.cityAt(tile);
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int gold = world.players().playerGold(owner);
         int percent = world.rules().barbarians().sackGoldPercent();
         Loot loot = Loot.NOTHING;
         if (gold > 0 && percent > 0) {
             world.players().setPlayerGold(owner, gold - Math.max(1, gold * percent / 100));
             loot = Loot.GOLD;
-        } else if (world.cityShieldStock(city) > 0) {
-            world.setCityShieldStock(city, 0);
+        } else if (world.cities().shieldStock(city) > 0) {
+            world.cities().setShieldStock(city, 0);
             loot = Loot.PRODUCTION;
-        } else if (world.cityPopulation(city) > 1) {
-            world.setCityPopulation(city, world.cityPopulation(city) - 1);
+        } else if (world.cities().population(city) > 1) {
+            world.cities().setPopulation(city, world.cities().population(city) - 1);
             CityRules.assignWorkers(world, city);
             loot = Loot.POPULATION;
         }

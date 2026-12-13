@@ -122,8 +122,8 @@ public final class EspionageRules {
 
     /** Есть ли у игрока разведуправление: город с постройкой {@link BuildingDef#TAG_SPY_MISSIONS}. */
     public static boolean intelligenceCenter(World world, int player) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && BuildingRules.hasTag(world, city, BuildingDef.TAG_SPY_MISSIONS)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && BuildingRules.hasTag(world, city, BuildingDef.TAG_SPY_MISSIONS)) {
                 return true;
             }
         }
@@ -216,7 +216,7 @@ public final class EspionageRules {
         if (spy && plant == hasSpy(world, player, target)) {
             return plant ? Mission.ALREADY : Mission.NO_SPY;
         }
-        if (city != World.NONE && needsCity(def) && (city >= world.cityCount() || world.cityOwner(city) != target)) {
+        if (city != World.NONE && needsCity(def) && (city >= world.cities().count() || world.cities().owner(city) != target)) {
             return Mission.NO_CITY;
         }
         if (embassy) {
@@ -276,7 +276,7 @@ public final class EspionageRules {
         }
         MissionDef def = world.rules().diplomacy().missions().get(mission);
         int site = needsCity(def) ? city : DiplomacyRules.capital(world, target);
-        if (!implemented(def) || site == World.NONE || site >= world.cityCount() || world.cityOwner(site) != target
+        if (!implemented(def) || site == World.NONE || site >= world.cities().count() || world.cities().owner(site) != target
                 || risky(def) && (risk < 0 || risk >= EspionageParams.RISKS)) {
             return -1;
         }
@@ -284,8 +284,8 @@ public final class EspionageRules {
         long price = base * distance(world, player, site) * (CityRules.sizeLevel(world, site) + 1);
         GridTopology grid = world.map().grid();
         price += switch (def.id()) {
-            case MISSION_EMBASSY -> base + world.cityPopulation(site);
-            case MISSION_INVESTIGATE_CITY -> base * world.cityPopulation(site);
+            case MISSION_EMBASSY -> base + world.cities().population(site);
+            case MISSION_INVESTIGATE_CITY -> base * world.cities().population(site);
             case MISSION_STEAL_TECH -> base * techCount(world, target) * world.rules().techRate() / 100;
             case MISSION_STEAL_MAP -> base * ((grid.width() + grid.height()) / 2);
             default -> base;
@@ -300,9 +300,9 @@ public final class EspionageRules {
     private static int distance(World world, int player, int city) {
         GridTopology grid = world.map().grid();
         int best = Integer.MAX_VALUE;
-        for (int own = 0; own < world.cityCount(); own++) {
-            if (world.cityOwner(own) == player) {
-                best = Math.min(best, grid.distance(world.cityTile(city), world.cityTile(own)));
+        for (int own = 0; own < world.cities().count(); own++) {
+            if (world.cities().owner(own) == player) {
+                best = Math.min(best, grid.distance(world.cities().tile(city), world.cities().tile(own)));
             }
         }
         return best == Integer.MAX_VALUE ? 0 : best;

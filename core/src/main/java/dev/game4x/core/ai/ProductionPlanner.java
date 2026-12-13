@@ -222,13 +222,13 @@ public final class ProductionPlanner {
         }
         Choice choice = choose(world, city, sites, forces, Weights.DEFAULT, demand, null);
         if (choice.building() != World.NONE) {
-            return world.cityConstruction(city) != choice.building()
+            return world.cities().construction(city) != choice.building()
                     && BuildingRules.setConstruction(world, city, choice.building());
         }
         if (choice.unitType() == World.NONE) {
             return false;
         }
-        return world.cityBuild(city) != choice.unitType() && CityRules.setProduction(world, city, choice.unitType());
+        return world.cities().build(city) != choice.unitType() && CityRules.setProduction(world, city, choice.unitType());
     }
 
     /**
@@ -237,7 +237,7 @@ public final class ProductionPlanner {
      */
     public static boolean committed(World world, int city) {
         int cost = CityRules.buildCost(world, city);
-        int stock = world.cityShieldStock(city);
+        int stock = world.cities().shieldStock(city);
         // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
         // город, достроив дешёвого юнита, строил бы таких же без конца. Щитов уже хватает, а вещь не готова —
         // юнит ждёт жителей, которых у города нет: держаться за него незачем.
@@ -247,10 +247,10 @@ public final class ProductionPlanner {
 
     /** Можно ли городу и дальше строить то, что он строит. */
     private static boolean allowed(World world, int city) {
-        int construction = world.cityConstruction(city);
+        int construction = world.cities().construction(city);
         return construction != World.NONE
                 ? BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK
-                : CityRules.canBuild(world, city, world.cityBuild(city)) == CityRules.Build.OK;
+                : CityRules.canBuild(world, city, world.cities().build(city)) == CityRules.Build.OK;
     }
 
     /**
@@ -277,13 +277,13 @@ public final class ProductionPlanner {
      */
     public static Choice choose(World world, int city, CitySites sites, MilitaryPower forces, Weights weights,
                                 MilitaryDemand demand, Trace trace) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         CivDef civ = world.players().playerCiv(owner);
-        int stock = world.cityShieldStock(city);
+        int stock = world.cities().shieldStock(city);
         int shields = CityRules.cityShields(world, city);
 
         // Что у игрока уже есть и что уже строится в других городах.
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         int settlers = 0;
         int workers = 0;
         int defenders = 0;
@@ -310,15 +310,15 @@ public final class ProductionPlanner {
         int cities = 0;
         int coastal = 0;
         int richer = 0;
-        for (int other = 0; other < world.cityCount(); other++) {
-            if (world.cityOwner(other) != owner) {
+        for (int other = 0; other < world.cities().count(); other++) {
+            if (world.cities().owner(other) != owner) {
                 continue;
             }
             cities++;
-            coastal += CityRules.atWater(world, world.cityTile(other)) ? 1 : 0;
+            coastal += CityRules.atWater(world, world.cities().tile(other)) ? 1 : 0;
             richer += other != city && CityRules.cityShields(world, other) > shields ? 1 : 0;
-            int build = world.cityBuild(other);
-            if (other != city && world.cityConstruction(other) == World.NONE && build != World.NONE) {
+            int build = world.cities().build(other);
+            if (other != city && world.cities().construction(other) == World.NONE && build != World.NONE) {
                 UnitDef def = world.unitTypes().get(build);
                 settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
@@ -602,7 +602,7 @@ public final class ProductionPlanner {
         // Чудо, за которое город взялся бы, не будь у игрока городов побогаче: на случай, когда больше нечего.
         int spare = World.NONE;
         long spareScore = 0;
-        int governor = world.cityGovernor(city);
+        int governor = world.cities().governor(city);
         for (int building = 0; building < world.buildings().size(); building++) {
             if (BuildingRules.canConstruct(world, city, building) != BuildingRules.Construct.OK) {
                 continue;
@@ -723,12 +723,12 @@ public final class ProductionPlanner {
     /** Хватает ли каждому городу игрока бойцов в нём ({@link Garrison#wanted}). */
     private static boolean garrisoned(World world, int player) {
         int cap = MilitaryAi.Weights.DEFAULT.occupationGarrison();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
             int soldiers = 0;
-            for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
                 soldiers += world.unitOwner(unit) == player && Garrison.soldier(world, unit) ? 1 : 0;
             }
             if (soldiers < Garrison.wanted(world, city, cap)) {
@@ -787,9 +787,9 @@ public final class ProductionPlanner {
         if (def.tags().contains(BuildingDef.TAG_CAPITAL)) {
             return;
         }
-        CivDef civ = world.players().playerCiv(world.cityOwner(city));
+        CivDef civ = world.players().playerCiv(world.cities().owner(city));
         GameRules rules = world.rules();
-        int population = world.cityPopulation(city);
+        int population = world.cities().population(city);
         int limit = BuildingRules.maxPopulation(world, city);
         if (def.culture() > 0) {
             boolean cramped = CityRules.borderLevel(world, city) == 0
@@ -816,7 +816,7 @@ public final class ProductionPlanner {
             }
         }
         if (world.rules().victory().has(VictoryParams.Mode.SPACE_RACE)) {
-            int owner = world.cityOwner(city);
+            int owner = world.cities().owner(city);
             if (world.buildingFlat(building, Stat.SPACESHIP) > 0) {
                 add(terms, Term.SPACE, weights.space(), BuildFocus.SCIENCE, civ, weights);
             } else if (def.tags().contains(BuildingDef.TAG_SPACE_PROGRAM) && !BuildingRules.spaceProgram(world, owner)) {
@@ -851,11 +851,11 @@ public final class ProductionPlanner {
                 case TILE_FOOD, TILE_SHIELDS, TILE_COMMERCE -> {
                     if (area == null) {
                         area = new int[CityRules.MAX_WORK_AREA];
-                        count = CityRules.workArea(world, world.cityTile(city), area);
+                        count = CityRules.workArea(world, world.cities().tile(city), area);
                     }
                     int tiles = 0;
                     for (int i = 0; i < count; i++) {
-                        tiles += world.tileOwner(area[i]) == world.cityOwner(city) && area[i] != world.cityTile(city)
+                        tiles += world.tileOwner(area[i]) == world.cities().owner(city) && area[i] != world.cities().tile(city)
                                 && modifier.vs().matches(world.map().terrainAt(area[i]).tags()) ? 1 : 0;
                     }
                     // Прибавку дают только клетки, на которых кто-то работает.
@@ -881,7 +881,7 @@ public final class ProductionPlanner {
      * @return ноль — уже упёрся; меньше нуля — не дорастёт: еды сверх прокорма нет
      */
     private static int turnsToLimit(World world, int city, int limit) {
-        int left = limit - world.cityPopulation(city);
+        int left = limit - world.cities().population(city);
         if (left <= 0) {
             return 0;
         }
@@ -890,7 +890,7 @@ public final class ProductionPlanner {
             return -1;
         }
         int box = CityRules.growthFood(world, city);
-        long food = Math.max(0, box - world.cityFoodStock(city)) + (long) (left - 1) * box;
+        long food = Math.max(0, box - world.cities().foodStock(city)) + (long) (left - 1) * box;
         return (int) ((food + surplus - 1) / surplus);
     }
 }

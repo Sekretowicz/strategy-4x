@@ -49,8 +49,8 @@ class ColonistsTest {
 
     private int citiesOn(World world, int player, int continent) {
         int count = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            count += world.cityOwner(city) == player && world.continentOf(world.cityTile(city)) == continent ? 1 : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            count += world.cities().owner(city) == player && world.continentOf(world.cities().tile(city)) == continent ? 1 : 0;
         }
         return count;
     }

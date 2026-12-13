@@ -42,11 +42,11 @@ class PeacefulMovesTest {
         // Приказ идти исполняется вслепую: в город, куда шли, пока в нём был защитник, он не входит.
         UnitRules.goTo(world, warrior, city, pathfinder, pathfinder.newScratch());
 
-        assertThat(world.cityOwner(world.cityAt(city))).isEqualTo(1);
+        assertThat(world.cities().owner(world.cityAt(city))).isEqualTo(1);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
         // Шаг прямо в город — по-прежнему захват и война.
         assertThat(UnitRules.move(world, warrior, city)).isEqualTo(UnitRules.Move.OK);
-        assertThat(world.cityOwner(world.cityAt(city))).isZero();
+        assertThat(world.cities().owner(world.cityAt(city))).isZero();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
     }
 }

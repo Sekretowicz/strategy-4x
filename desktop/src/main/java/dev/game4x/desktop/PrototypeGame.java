@@ -518,15 +518,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // s4x.build=id — все города активного игрока строят юнита этого типа или постройку с таким id.
         String build = System.getProperty("s4x.build");
-        for (int city = 0; build != null && world.buildingIndex(build) != World.NONE && city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == activePlayer) {
+        for (int city = 0; build != null && world.buildingIndex(build) != World.NONE && city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == activePlayer) {
                 BuildingRules.setConstruction(world, city, world.buildingIndex(build));
             }
         }
         for (int type = 0; build != null && type < world.unitTypes().size(); type++) {
             if (world.unitTypes().get(type).id().equals(build)) {
-                for (int city = 0; city < world.cityCount(); city++) {
-                    if (world.cityOwner(city) == activePlayer) {
+                for (int city = 0; city < world.cities().count(); city++) {
+                    if (world.cities().owner(city) == activePlayer) {
                         CityRules.setProduction(world, city, type);
                     }
                 }
@@ -548,11 +548,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case 'B' -> foundCityWithSelected();
                 case 'E' -> endTurn();
                 case 'C' -> {
-                    for (int city = 0; city < world.cityCount(); city++) {
-                        if (world.cityOwner(city) == activePlayer) {
+                    for (int city = 0; city < world.cities().count(); city++) {
+                        if (world.cities().owner(city) == activePlayer) {
                             openCity = city;
                             selectedUnit = World.NONE;
-                            lookAt(grid.posAt(world.cityTile(city)));
+                            lookAt(grid.posAt(world.cities().tile(city)));
                             break;
                         }
                     }
@@ -654,8 +654,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         // s4x.upgradeprep=on — для проверки улучшения по кадру: в городах активного игрока казармы, гавань и аэропорт,
         // 5000 золотых и технологии следующих по цепочке типов его юнитов.
         if ("on".equals(System.getProperty("s4x.upgradeprep"))) {
-            for (int city = 0; city < world.cityCount(); city++) {
-                for (int building = 0; city < world.cityCount() && world.cityOwner(city) == activePlayer
+            for (int city = 0; city < world.cities().count(); city++) {
+                for (int building = 0; city < world.cities().count() && world.cities().owner(city) == activePlayer
                         && building < world.buildings().size(); building++) {
                     java.util.Set<String> tags = world.buildings().get(building).tags();
                     if (tags.contains(BuildingDef.TAG_VETERAN_LAND) || tags.contains(BuildingDef.TAG_VETERAN_SEA)
@@ -1065,10 +1065,10 @@ public final class PrototypeGame extends ApplicationAdapter {
      * производстве) нет: он выбирает так же, как ИИ.
      */
     private void openGovernor(int city) {
-        if (city == World.NONE || world.cityOwner(city) != activePlayer) {
+        if (city == World.NONE || world.cities().owner(city) != activePlayer) {
             return;
         }
-        int flags = world.cityGovernor(city);
+        int flags = world.cities().governor(city);
         Popup governor = Popup.titled("City Governor").width(675).height(619).cancellable().tab("General");
         for (int row = 0; row < GOVERNOR_ROWS.length; row++) {
             governor.row(GOVERNOR_ROWS[row]).choice(flags >>> row & 1, "No", "Yes").label("in")
@@ -1078,29 +1078,29 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (!ok) {
                 return;
             }
-            int continent = world.continentOf(world.cityTile(city));
-            for (int other = 0; other < world.cityCount(); other++) {
-                if (world.cityOwner(other) != activePlayer) {
+            int continent = world.continentOf(world.cities().tile(city));
+            for (int other = 0; other < world.cities().count(); other++) {
+                if (world.cities().owner(other) != activePlayer) {
                     continue;
                 }
-                int before = world.cityGovernor(other);
+                int before = world.cities().governor(other);
                 int after = before;
                 for (int row = 0; row < GOVERNOR_ROWS.length; row++) {
                     int where = closed.choice(row * 2 + 1);
                     boolean applies = other == city || where == 1
-                            || where == 2 && world.continentOf(world.cityTile(other)) == continent;
+                            || where == 2 && world.continentOf(world.cities().tile(other)) == continent;
                     if (applies) {
                         after = closed.choice(row * 2) == 1 ? after | 1 << row : after & ~(1 << row);
                     }
                 }
                 if (after != before) {
-                    world.setCityGovernor(other, after);
+                    world.cities().setGovernor(other, after);
                     // Новые поручения — новая расстановка жителей.
                     CityRules.assignWorkers(world, other);
                 }
             }
             if (closed.checked(0)) {
-                world.players().setPlayerGovernor(activePlayer, world.cityGovernor(city));
+                world.players().setPlayerGovernor(activePlayer, world.cities().governor(city));
             }
             refresh();
             openCity = city;
@@ -1112,11 +1112,11 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Отказ объясняет внутренний советник; согласие игрока стоит городу жителей.
      */
     private void hurryProduction(int city) {
-        if (city == World.NONE || world.cityOwner(city) != activePlayer) {
+        if (city == World.NONE || world.cities().owner(city) != activePlayer) {
             return;
         }
-        int construction = world.cityConstruction(city);
-        int build = world.cityBuild(city);
+        int construction = world.cities().construction(city);
+        int build = world.cities().build(city);
         String what = construction != World.NONE ? world.buildings().get(construction).name()
                 : build != World.NONE ? UnitNames.display(world.unitTypes().get(build).id()) : "nothing";
         CityRules.Hurry verdict = CityRules.canHurry(world, city);
@@ -1597,9 +1597,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         refresh();
         // Камера — на первый свой город, иначе на первый свой юнит.
         int look = World.NONE;
-        for (int city = 0; city < world.cityCount() && look == World.NONE; city++) {
-            if (world.cityOwner(city) == activePlayer) {
-                look = world.cityTile(city);
+        for (int city = 0; city < world.cities().count() && look == World.NONE; city++) {
+            if (world.cities().owner(city) == activePlayer) {
+                look = world.cities().tile(city);
             }
         }
         for (int unit = 0; unit < world.unitSlots() && look == World.NONE; unit++) {
@@ -1926,7 +1926,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     advisors.close();
                     selectedUnit = World.NONE;
                     openCity = city.city();
-                    lookAt(grid.posAt(world.cityTile(city.city())));
+                    lookAt(grid.posAt(world.cities().tile(city.city())));
                 }
                 case dev.game4x.gui.UiAction.AdvisorRate rate -> {
                     int current = rate.science() ? world.players().playerScienceRate(activePlayer)
@@ -2091,7 +2091,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String id = world.rules().diplomacy().missions().get(mission).id();
         EspionageRules.Outcome outcome = EspionageRules.outcome(result);
         int capital = DiplomacyRules.capital(world, target);
-        String theirs = city != World.NONE ? world.cityName(city) : capital != World.NONE ? world.cityName(capital) : "";
+        String theirs = city != World.NONE ? world.cities().name(city) : capital != World.NONE ? world.cities().name(capital) : "";
         String noun = civWord(target, 0, map.playerName(target));
         String title = civWord(target, 1, "");
         String leader = world.players().playerCiv(target) == null || world.players().playerCiv(target).leader().isEmpty()
@@ -2101,7 +2101,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (capital == World.NONE) {
                     return;
                 }
-                int size = world.cityPopulation(capital);
+                int size = world.cities().population(capital);
                 String kind = size <= world.rules().townMaxSize() ? "town"
                         : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
                 String adjective = world.players().playerCiv(target) == null ? map.playerName(target)
@@ -2112,7 +2112,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             case EspionageRules.MISSION_INVESTIGATE_CITY -> {
                 Runnable open = () -> {
-                    if (city < world.cityCount() && world.cityOwner(city) == target) {
+                    if (city < world.cities().count() && world.cities().owner(city) == target) {
                         openCity = city;
                         selectedUnit = World.NONE;
                     }
@@ -2168,7 +2168,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case EspionageRules.MISSION_EXPOSE_SPY -> {
                 // Шпион цели сидел в нашей столице, наш — в её.
                 int home = DiplomacyRules.capital(world, activePlayer);
-                String ours = home == World.NONE ? "" : world.cityName(home);
+                String ours = home == World.NONE ? "" : world.cities().name(home);
                 switch (outcome) {
                     case SUCCESS -> missionReport("ESPIONAGE_MISSION_EXPOSE_MOLE_SUCCESS", Popup.HAPPY,
                             "We have exposed the spy of " + leader + " in " + ours + ".", "CITY0=" + ours,
@@ -2239,7 +2239,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             camera.position.set(savedCameraX, savedCameraY, 0);
             camera.zoom = savedZoom;
         } else {
-            int tile = world.cityTile(wanted);
+            int tile = world.cities().tile(wanted);
             camera.zoom = 1;
             camera.position.set(
                     iso.worldX(grid.x(tile), grid.y(tile)) - (cityScreen.screen().windowCenterX() - uiW() / 2f),
@@ -3330,7 +3330,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private boolean hasOwnThings(int tile) {
         int city = world.cityAt(tile);
-        return hasOwnUnits(tile) || city != World.NONE && world.cityOwner(city) == activePlayer;
+        return hasOwnUnits(tile) || city != World.NONE && world.cities().owner(city) == activePlayer;
     }
 
     /**
@@ -3403,9 +3403,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             contextMenu.add(" Fortify All (" + own + " units)", MENU_FORTIFY_ALL, tile);
         }
         int city = world.cityAt(tile);
-        if (city != World.NONE && world.cityOwner(city) == activePlayer) {
+        if (city != World.NONE && world.cities().owner(city) == activePlayer) {
             contextMenu.separator();
-            contextMenu.add("Zoom to " + world.cityName(city), MENU_ZOOM_CITY, city);
+            contextMenu.add("Zoom to " + world.cities().name(city), MENU_ZOOM_CITY, city);
             contextMenu.separator();
             contextMenu.add("Change Production", MENU_PRODUCTION, city);
         }
@@ -3555,8 +3555,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     panel.showNote("We have no cities");
                 } else {
                     cycledCity = city;
-                    lookAt(grid.posAt(world.cityTile(city)));
-                    panel.showNote(world.cityName(city));
+                    lookAt(grid.posAt(world.cities().tile(city)));
+                    panel.showNote(world.cities().name(city));
                 }
             }
             case Commands.COMMAND_UNIT_PREV, Commands.COMMAND_UNIT_NEXT -> {
@@ -3591,15 +3591,15 @@ public final class PrototypeGame extends ApplicationAdapter {
      * (иначе следующий).
      */
     private int nextOwnCity(int from, int step) {
-        int count = world.cityCount();
-        if (step == 0 && from != World.NONE && from < count && world.cityOwner(from) == activePlayer) {
+        int count = world.cities().count();
+        if (step == 0 && from != World.NONE && from < count && world.cities().owner(from) == activePlayer) {
             return from;
         }
         int direction = step < 0 ? -1 : 1;
         int start = from == World.NONE ? (direction > 0 ? -1 : 0) : from;
         for (int i = 1; i <= count; i++) {
             int city = Math.floorMod(start + direction * i, Math.max(1, count));
-            if (world.cityOwner(city) == activePlayer) {
+            if (world.cities().owner(city) == activePlayer) {
                 return city;
             }
         }
@@ -3883,7 +3883,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return;
                 }
                 refresh();
-                panel.showNote(UnitNames.display(type) + " joined " + world.cityName(city));
+                panel.showNote(UnitNames.display(type) + " joined " + world.cities().name(city));
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Commands.COMMAND_SKIP -> {
@@ -4408,10 +4408,10 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Кто владел каждым городом до действия игрока: пары «клетка, владелец». */
     private int[] cityHolders() {
-        int[] holders = new int[world.cityCount() * 2];
-        for (int city = 0; city < world.cityCount(); city++) {
-            holders[city * 2] = world.cityTile(city);
-            holders[city * 2 + 1] = world.cityOwner(city);
+        int[] holders = new int[world.cities().count() * 2];
+        for (int city = 0; city < world.cities().count(); city++) {
+            holders[city * 2] = world.cities().tile(city);
+            holders[city * 2 + 1] = world.cities().owner(city);
         }
         return holders;
     }
@@ -4425,16 +4425,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (int i = 0; i < holders.length; i += 2) {
             int tile = holders[i];
             int city = world.cityAt(tile);
-            if (city == World.NONE || holders[i + 1] == activePlayer || world.cityOwner(city) != activePlayer) {
+            if (city == World.NONE || holders[i + 1] == activePlayer || world.cities().owner(city) != activePlayer) {
                 continue;
             }
             int resisters = dev.game4x.core.mechanics.OccupationRules.settle(world, city, combatRandom);
-            String name = world.cityName(city);
-            int loot = world.cityLoot(city);
+            String name = world.cities().name(city);
+            int loot = world.cities().loot(city);
             refresh();
             PopupDialog.Answer answer = (closed, ok) -> {
                 int taken = world.cityAt(tile);
-                if (taken == World.NONE || world.cityOwner(taken) != activePlayer) {
+                if (taken == World.NONE || world.cities().owner(taken) != activePlayer) {
                     return;
                 }
                 if (ok && closed.item() == 1) {
@@ -4587,7 +4587,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             int first = world.firstUnitAt(tile);
             int city = world.cityAt(tile);
             return first != World.NONE && world.unitOwner(first) == activePlayer
-                    || city != World.NONE && world.cityOwner(city) == activePlayer
+                    || city != World.NONE && world.cities().owner(city) == activePlayer
                     || world.tileOwner(tile) == activePlayer;
         }
 
@@ -4694,7 +4694,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         @Override
         public void coverCleared(int tile, int player, int city, int shields) {
             if (player == activePlayer && city != World.NONE) {
-                String note = String.format(NOTE_CLEARED, shields, world.cityName(city));
+                String note = String.format(NOTE_CLEARED, shields, world.cities().name(city));
                 whenShown(() -> tileNotes.show(tile, note));
             }
         }
@@ -4702,9 +4702,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Болезнь — над городом или клеткой юнита, когда сцены хода доиграны.
         @Override
         public void diseaseStruck(int city) {
-            if (world.cityOwner(city) == activePlayer) {
-                int tile = world.cityTile(city);
-                String note = String.format(NOTE_DISEASE, world.cityName(city));
+            if (world.cities().owner(city) == activePlayer) {
+                int tile = world.cities().tile(city);
+                String note = String.format(NOTE_DISEASE, world.cities().name(city));
                 whenShown(() -> tileNotes.show(tile, note));
             }
         }
@@ -4850,25 +4850,25 @@ public final class PrototypeGame extends ApplicationAdapter {
             int tile = holders[i];
             int before = holders[i + 1];
             int city = world.cityAt(tile);
-            if (city == World.NONE || world.cityOwner(city) == before) {
+            if (city == World.NONE || world.cities().owner(city) == before) {
                 continue;
             }
-            int owner = world.cityOwner(city);
-            String name = world.cityName(city);
+            int owner = world.cities().owner(city);
+            String name = world.cities().name(city);
             if (before == activePlayer) {
                 String nation = civWord(owner, 0, map.playerName(owner));
-                boolean shown = world.cityConquered(city)
+                boolean shown = world.cities().conquered(city)
                         ? showScriptPopup("THEY_CAPTURE_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
-                                "CITY1=" + name, "CIVNOUN2=" + nation, "NUM0=" + world.cityLoot(city))
+                                "CITY1=" + name, "CIVNOUN2=" + nation, "NUM0=" + world.cities().loot(city))
                         : showScriptPopup("THEY_CONVERT_CITY", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
                                 "CITY1=" + name, "CIVNOUN2=" + nation);
                 if (!shown) {
-                    panel.showNote(name + (world.cityConquered(city) ? " was captured by " : " went over to ") + nation);
+                    panel.showNote(name + (world.cities().conquered(city) ? " was captured by " : " went over to ") + nation);
                 }
-            } else if (owner == activePlayer && !world.cityConquered(city)) {
+            } else if (owner == activePlayer && !world.cities().conquered(city)) {
                 PopupDialog.Answer answer = (closed, ok) -> {
                     int ours = world.cityAt(tile);
-                    if (ok && closed.item() == 1 && ours != World.NONE && world.cityOwner(ours) == activePlayer
+                    if (ok && closed.item() == 1 && ours != World.NONE && world.cities().owner(ours) == activePlayer
                             && before < world.playerCount() && !world.victory().playerDefeated(before)) {
                         // «Rebuff the rebels»: город остаётся у прежнего владельца.
                         CityRules.defect(world, ours, before);
@@ -5065,7 +5065,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 false);
         int city = UnitRules.foundCity(world, selectedUnit, null);
         refresh();
-        String name = world.cityName(city);
+        String name = world.cities().name(city);
         whenShown(() -> panel.showNote((russian ? "Основан город " : "Founded ") + name));
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
     }
@@ -5115,7 +5115,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int city = openCity;
-        if (tile == world.cityTile(city)) {
+        if (tile == world.cities().tile(city)) {
             CityRules.assignWorkers(world, city);
         } else if (!CityRules.toggleWorker(world, city, tile)) {
             panel.showError(panel.isRussian()
@@ -5166,9 +5166,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean decided = world.victory().winner() != World.NONE;
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
-        for (int other = 0; other < world.cityCount(); other++) {
+        for (int other = 0; other < world.cities().count(); other++) {
             if (dev.game4x.core.mechanics.MoodRules.celebrating(world, other)) {
-                dev.game4x.core.util.Bits.set(celebrated, world.cityTile(other));
+                dev.game4x.core.util.Bits.set(celebrated, world.cities().tile(other));
             }
         }
         targeting = TARGET_NONE;
@@ -5238,13 +5238,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         whenShown(() -> {
             // Города активного игрока: о беспорядках, как в оригинале, сообщается в начале каждого хода,
             // о празднике — когда он начался; уведомление встаёт над самим городом.
-            for (int other = 0; other < world.cityCount(); other++) {
-                if (world.cityOwner(other) != activePlayer) {
+            for (int other = 0; other < world.cities().count(); other++) {
+                if (world.cities().owner(other) != activePlayer) {
                     continue;
                 }
-                int tile = world.cityTile(other);
+                int tile = world.cities().tile(other);
                 if (dev.game4x.core.mechanics.MoodRules.disorder(world, other)) {
-                    tileNotes.show(tile, String.format(NOTE_DISORDER, world.cityName(other)));
+                    tileNotes.show(tile, String.format(NOTE_DISORDER, world.cities().name(other)));
                 } else if (dev.game4x.core.mechanics.MoodRules.celebrating(world, other)
                         && !dev.game4x.core.util.Bits.get(celebrated, tile)) {
                     tileNotes.show(tile, NOTE_CELEBRATION);
@@ -5442,7 +5442,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int city = CityRules.found(world, activePlayer, tile, null);
         refresh();
-        panel.showNote(world.cityName(city) + (russian ? ": еда " : ": food ") + CityRules.cityFood(world, city)
+        panel.showNote(world.cities().name(city) + (russian ? ": еда " : ": food ") + CityRules.cityFood(world, city)
                 + (russian ? ", щиты " : ", shields ") + CityRules.cityShields(world, city)
                 + (russian ? ", торговля " : ", commerce ") + CityRules.cityCommerce(world, city));
     }

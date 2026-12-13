@@ -131,16 +131,16 @@ class LocalInstallTest {
         Civ3Scenario scenario = Civ3Scenario.load(conquests().resolve("Scenarios/9 MP WWII in the Pacific.biq"));
         World world = scenario.world();
 
-        assertThat(world.cityCount()).isGreaterThan(20);
+        assertThat(world.cities().count()).isGreaterThan(20);
         assertThat(world.playerCount()).isGreaterThan(1);
         List<String> names = new ArrayList<>();
-        for (int city = 0; city < world.cityCount(); city++) {
-            names.add(world.cityName(city));
-            int tile = world.cityTile(city);
-            assertThat(world.map().isWater(tile)).as(world.cityName(city)).isFalse();
+        for (int city = 0; city < world.cities().count(); city++) {
+            names.add(world.cities().name(city));
+            int tile = world.cities().tile(city);
+            assertThat(world.map().isWater(tile)).as(world.cities().name(city)).isFalse();
             assertThat(world.cityAt(tile)).isEqualTo(city);
-            assertThat(world.tileOwner(tile)).isEqualTo(world.cityOwner(city));
-            assertThat(world.cityPopulation(city)).isPositive();
+            assertThat(world.tileOwner(tile)).isEqualTo(world.cities().owner(city));
+            assertThat(world.cities().population(city)).isPositive();
             assertThat(CityRules.cityFood(world, city)).isGreaterThanOrEqualTo(2);
         }
         assertThat(names).contains("Tokyo", "Manila");
@@ -152,30 +152,30 @@ class LocalInstallTest {
         World world = scenario.world();
 
         assertThat(world.rules().borderFactor()).isEqualTo(10);
-        int[] owned = new int[world.cityCount()];
+        int[] owned = new int[world.cities().count()];
         for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
             if (world.tileBorderCity(tile) != World.NONE) {
                 owned[world.tileBorderCity(tile)]++;
             }
         }
         int widened = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int level = CityRules.borderLevel(world.rules(), world.cityCulture(city));
+        for (int city = 0; city < world.cities().count(); city++) {
+            int level = CityRules.borderLevel(world.rules(), world.cities().culture(city));
             // В сценарии у городов от десятков до сотни с лишним культуры: одно-два расширения.
-            assertThat(level).as(world.cityName(city)).isBetween(0, 2);
+            assertThat(level).as(world.cities().name(city)).isBetween(0, 2);
             widened += level > 0 ? 1 : 0;
             // Больше клеток, чем в его границах, городу не достаётся.
             int[] area = new int[49];
-            assertThat(owned[city]).as(world.cityName(city))
-                    .isBetween(1, CityRules.borderArea(world, world.cityTile(city), level + 1, area));
+            assertThat(owned[city]).as(world.cities().name(city))
+                    .isBetween(1, CityRules.borderArea(world, world.cities().tile(city), level + 1, area));
         }
-        assertThat(widened).isGreaterThan(world.cityCount() / 2);
+        assertThat(widened).isGreaterThan(world.cities().count() / 2);
         // Чунцин — сотня культуры, но соседи тесно: границы шире начальных, хотя и не все 37 клеток.
         int widest = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             widest = Math.max(widest, owned[city]);
-            if (world.cityName(city).equals("Chunking")) {
-                assertThat(world.cityCulture(city)).isEqualTo(100);
+            if (world.cities().name(city).equals("Chunking")) {
+                assertThat(world.cities().culture(city)).isEqualTo(100);
                 assertThat(owned[city]).isGreaterThan(9);
             }
         }

@@ -166,8 +166,8 @@ public final class DiplomacyRules {
 
     /** Столица игрока или {@link World#NONE}, если её нет. */
     public static int capital(World world, int player) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && world.isCapital(city)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && world.cities().isCapital(city)) {
                 return city;
             }
         }

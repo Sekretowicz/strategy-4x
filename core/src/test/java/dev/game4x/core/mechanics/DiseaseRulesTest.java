@@ -69,7 +69,7 @@ class DiseaseRulesTest {
         world.setEvents(new WorldEvents() {
             @Override
             public void diseaseStruck(int city) {
-                events.add("city " + world.cityName(city));
+                events.add("city " + world.cities().name(city));
             }
 
             @Override
@@ -90,7 +90,7 @@ class DiseaseRulesTest {
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
         // Две больные клетки и верный бросок — всё равно один житель за ход.
-        assertThat(world.cityPopulation(city)).isEqualTo(3);
+        assertThat(world.cities().population(city)).isEqualTo(3);
         assertThat(events).containsExactly("city Ur");
     }
 
@@ -103,8 +103,8 @@ class DiseaseRulesTest {
 
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
-        assertThat(world.cityPopulation(small)).isEqualTo(1);
-        assertThat(world.cityPopulation(clean)).isEqualTo(5);
+        assertThat(world.cities().population(small)).isEqualTo(1);
+        assertThat(world.cities().population(clean)).isEqualTo(5);
         assertThat(events).isEmpty();
     }
 
@@ -124,9 +124,9 @@ class DiseaseRulesTest {
 
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
-        assertThat(world.cityPopulation(river)).isEqualTo(4);
-        assertThat(world.cityPopulation(jungle)).isEqualTo(3);
-        assertThat(world.cityPopulation(theirs)).isEqualTo(3);
+        assertThat(world.cities().population(river)).isEqualTo(4);
+        assertThat(world.cities().population(jungle)).isEqualTo(3);
+        assertThat(world.cities().population(theirs)).isEqualTo(3);
     }
 
     @Test
@@ -139,9 +139,9 @@ class DiseaseRulesTest {
         int city = CityRules.place(world, 0, at(20, 20), 4, "Ur", true);
 
         DiseaseRules.endTurn(world, new Fixed(150_000));
-        assertThat(world.cityPopulation(city)).isEqualTo(4);
+        assertThat(world.cities().population(city)).isEqualTo(4);
         DiseaseRules.endTurn(world, new Fixed(149_999));
-        assertThat(world.cityPopulation(city)).isEqualTo(3);
+        assertThat(world.cities().population(city)).isEqualTo(3);
     }
 
     @Test
@@ -177,7 +177,7 @@ class DiseaseRulesTest {
 
         DiseaseRules.endTurn(world, new Fixed(0));
 
-        assertThat(world.cityPopulation(city)).isEqualTo(4);
+        assertThat(world.cities().population(city)).isEqualTo(4);
         assertThat(world.unitExists(unit)).isTrue();
     }
 

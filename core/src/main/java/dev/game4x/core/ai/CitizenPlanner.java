@@ -42,7 +42,7 @@ public final class CitizenPlanner {
     }
 
     private static int place(World world, int city) {
-        int unit = world.cityConstruction(city) == World.NONE ? world.cityBuild(city) : World.NONE;
+        int unit = world.cities().construction(city) == World.NONE ? world.cities().build(city) : World.NONE;
         if (unit != World.NONE && world.unitTypes().get(unit).populationCost() > 0) {
             int weights = forUnit(world, city, unit);
             if (weights != 0) {
@@ -129,8 +129,8 @@ public final class CitizenPlanner {
     static void assignFed(World world, int city, int weights, int floor) {
         assign(world, city, YieldWeights.FEED);
         int surplus = CityRules.cityFoodSurplus(world, city);
-        int owner = world.cityOwner(city);
-        int center = world.cityTile(city);
+        int owner = world.cities().owner(city);
+        int center = world.cities().tile(city);
         int[] area = new int[CityRules.MAX_WORK_AREA];
         int count = CityRules.workArea(world, center, area);
         int[] food = new int[count];
@@ -179,11 +179,11 @@ public final class CitizenPlanner {
      */
     private static long turnsToUnit(World world, int city, UnitDef def, int need) {
         int surplus = CityRules.cityFoodSurplus(world, city);
-        int shields = CityRules.turnsToBuild(def.cost(), world.cityShieldStock(city), CityRules.cityShields(world, city));
+        int shields = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
         if (surplus < 0 || shields < 0) {
             return Long.MAX_VALUE;
         }
-        int population = world.cityPopulation(city);
+        int population = world.cities().population(city);
         if (population >= need) {
             return shields;
         }
@@ -191,7 +191,7 @@ public final class CitizenPlanner {
             return Long.MAX_VALUE;
         }
         GameRules rules = world.rules();
-        long food = -world.cityFoodStock(city);
+        long food = -world.cities().foodStock(city);
         for (int size = population; size < need; size++) {
             food += size <= rules.townMaxSize() ? rules.growthFoodTown()
                     : size <= rules.cityMaxSize() ? rules.growthFoodCity() : rules.growthFoodMetropolis();

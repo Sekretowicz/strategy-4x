@@ -59,7 +59,7 @@ class VictoryRulesTest {
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
 
         assertThat(UnitRules.move(world, tank, at(20, 20))).isEqualTo(UnitRules.Move.OK);
-        assertThat(world.cityOwner(world.cityAt(at(20, 20)))).isZero();
+        assertThat(world.cities().owner(world.cityAt(at(20, 20)))).isZero();
         UnitRules.endTurn(world);
 
         // Города нет, поселенца нет — держава уничтожена вместе с уцелевшим отрядом.
@@ -125,13 +125,13 @@ class VictoryRulesTest {
 
         assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.unitExists(guard)).isFalse();
-        assertThat(world.cityCount()).isEqualTo(2);
+        assertThat(world.cities().count()).isEqualTo(2);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(world.tileOwner(at(30, 10))).isEqualTo(World.NONE);
         // Уцелевшие города целы и стоят под своими номерами.
         int athens = world.cityAt(at(30, 30));
-        assertThat(world.cityName(athens)).isEqualTo("Athens");
-        assertThat(world.cityOwner(athens)).isEqualTo(2);
+        assertThat(world.cities().name(athens)).isEqualTo("Athens");
+        assertThat(world.cities().owner(athens)).isEqualTo(2);
         assertThat(world.tileBorderCity(at(30, 30))).isEqualTo(athens);
         // Третий ещё в игре — победы нет.
         UnitRules.endTurn(world);
@@ -169,7 +169,7 @@ class VictoryRulesTest {
         assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(world.cityAt(at(30, 30))).isEqualTo(World.NONE);
         // Взятый город остался у победителя, и его юнит стоит в нём.
-        assertThat(world.cityOwner(world.cityAt(at(20, 20)))).isZero();
+        assertThat(world.cities().owner(world.cityAt(at(20, 20)))).isZero();
         assertThat(world.unitTile(tank)).isEqualTo(at(20, 20));
     }
 
@@ -194,7 +194,7 @@ class VictoryRulesTest {
         assertThat(world.victory().playerPoints(0)).isEqualTo(35);
 
         // За город — по сто очков за жителя.
-        int citizens = world.cityPopulation(world.cityAt(at(20, 20)));
+        int citizens = world.cities().population(world.cityAt(at(20, 20)));
         int other = world.addUnit(TANK, 0, at(18, 20));
         UnitRules.move(world, other, at(20, 20));
         assertThat(world.victory().playerPoints(0)).isEqualTo(35 + 100 * citizens);
@@ -266,11 +266,11 @@ class VictoryRulesTest {
         World world = fixture.world();
         int rome = CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
         CityRules.place(world, 1, at(30, 30), 2, "Carthage", true);
-        world.setCityCulture(rome, 499);
+        world.cities().setCulture(rome, 499);
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
 
-        world.setCityCulture(rome, 500);
+        world.cities().setCulture(rome, 500);
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.CULTURE);
         assertThat(VictoryRules.winner(world)).isZero();
@@ -286,7 +286,7 @@ class VictoryRulesTest {
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
 
-        world.setCityPopulation(carthage, 1);
+        world.cities().setPopulation(carthage, 1);
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.DOMINATION);
         assertThat(VictoryRules.winner(world)).isZero();

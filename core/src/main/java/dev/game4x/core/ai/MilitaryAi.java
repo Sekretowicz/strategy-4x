@@ -211,7 +211,7 @@ public final class MilitaryAi {
             }
             recruiter.release(world, campaign);
             int city = Forces.target(world, campaign);
-            if (city != World.NONE && world.cityOwner(city) != player) {
+            if (city != World.NONE && world.cities().owner(city) != player) {
                 trace.abandoned(campaign);
             }
         }
@@ -395,7 +395,7 @@ public final class MilitaryAi {
         // к соседу); игрок уже воюет с другим — второй войны разом не начинают (WarDecision). Новую войну замысел сам
         // не начинает — её решает WarDecision: иначе союзник, взявший город из-под носа, получал войну («Napoleonic
         // Europe»: Австрия и Турция), а в rivals4 так начиналась часть войн при свободной земле.
-        int owner = world.cityOwner(Forces.target(world, campaign));
+        int owner = world.cities().owner(Forces.target(world, campaign));
         if (!DiplomacyRules.atWar(world, player, owner) && (launched
                 || DiplomacyRules.canDeclareWar(world, player, owner) != DiplomacyRules.War.OK
                 || DealRules.bound(world, player, owner) || DiplomacyRules.atWar(world, player)

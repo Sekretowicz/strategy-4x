@@ -136,7 +136,7 @@ class CombatRulesTest {
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 19), acrossRiver)).isEqualTo(10 + 25);
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(19, 19), inCity)).isEqualTo(10 + 50);
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(19, 21), inTown)).isEqualTo(10);
-        assertThat(world.cityPopulation(city)).isEqualTo(7);
+        assertThat(world.cities().population(city)).isEqualTo(7);
 
         // Воин против воина на лугу (+10%): раунд выигрывается с шансом 1 / 2.1, бой — до трёх побед.
         double p = 1 / 2.1;
@@ -202,7 +202,7 @@ class CombatRulesTest {
         CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
 
         assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
-        assertThat(world.cityOwner(city)).isZero();
+        assertThat(world.cities().owner(city)).isZero();
     }
 
     @Test
@@ -281,7 +281,7 @@ class CombatRulesTest {
         World world = world();
         int capital = CityRules.found(world, 1, at(20, 20), "Capital");
         int second = CityRules.found(world, 1, at(26, 20), "Second");
-        world.setCityShieldStock(capital, 7);
+        world.cities().setShieldStock(capital, 7);
         int guard = world.addUnit(WARRIOR, 1, at(20, 20));
         int worker = world.addUnit(WORKER, 0, at(19, 21));
         int warrior = world.addUnit(WARRIOR, 0, at(21, 21));
@@ -293,14 +293,14 @@ class CombatRulesTest {
 
         assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
 
-        assertThat(world.cityOwner(capital)).isZero();
+        assertThat(world.cities().owner(capital)).isZero();
         assertThat(world.unitTile(warrior)).isEqualTo(at(20, 20));
         assertThat(world.tileOwner(at(21, 21))).isZero();
-        assertThat(world.isCapital(capital)).isFalse();
-        assertThat(world.isCapital(second)).isTrue();
-        assertThat(world.cityShieldStock(capital)).isZero();
-        assertThat(world.cityBuild(capital)).isEqualTo(WARRIOR);
+        assertThat(world.cities().isCapital(capital)).isFalse();
+        assertThat(world.cities().isCapital(second)).isTrue();
+        assertThat(world.cities().shieldStock(capital)).isZero();
+        assertThat(world.cities().build(capital)).isEqualTo(WARRIOR);
         assertThat(CityRules.workingCitizens(world, capital)).isEqualTo(1);
-        assertThat(world.cityOwner(second)).isEqualTo(1);
+        assertThat(world.cities().owner(second)).isEqualTo(1);
     }
 }

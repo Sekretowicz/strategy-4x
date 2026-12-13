@@ -59,7 +59,7 @@ class EspionageRulesTest {
     }
 
     private int distance(World world, int from, int to) {
-        return fixture.grid.distance(world.cityTile(from), world.cityTile(to));
+        return fixture.grid.distance(world.cities().tile(from), world.cities().tile(to));
     }
 
     /** Генератор, который отдаёт броски по порядку (последний — дальше всегда). */
@@ -86,7 +86,7 @@ class EspionageRulesTest {
         int target = capital(world, 1);
         int home = capital(world, 0);
         int dist = distance(world, target, home);
-        int population = world.cityPopulation(target);
+        int population = world.cities().population(target);
         assertThat(CityRules.sizeLevel(world, target)).isZero();
 
         // base × dist × level + ...; у посёлка level = 1.
@@ -121,13 +121,13 @@ class EspionageRulesTest {
 
         // Город игрока ближе к цели — расстояние меряют от него.
         CityRules.place(world, 0, fixture.at(24, 8), 1, "Near", false);
-        int near = fixture.grid.distance(world.cityTile(target), fixture.at(24, 8));
+        int near = fixture.grid.distance(world.cities().tile(target), fixture.at(24, 8));
         assertThat(EspionageRules.cost(world, 0, 1, INVESTIGATE, target, World.NONE))
-                .isEqualTo(10 * near + 10 * world.cityPopulation(target));
+                .isEqualTo(10 * near + 10 * world.cities().population(target));
         // Город цели крупнее посёлка: уровень 2.
-        world.setCityPopulation(target, world.rules().townMaxSize() + 1);
+        world.cities().setPopulation(target, world.rules().townMaxSize() + 1);
         assertThat(EspionageRules.cost(world, 0, 1, INVESTIGATE, target, World.NONE))
-                .isEqualTo(10 * near * 2 + 10 * world.cityPopulation(target));
+                .isEqualTo(10 * near * 2 + 10 * world.cities().population(target));
     }
 
     @Test
@@ -312,7 +312,7 @@ class EspionageRulesTest {
         World world = spying();
         world.diplomacy().setSpy(0, 1, true);
         int city = capital(world, 1);
-        int far = world.cityTile(city);
+        int far = world.cities().tile(city);
         assertThat(world.vision().explored(0, far)).isFalse();
 
         int result = EspionageRules.perform(world, 0, 1, STEAL_MAP, true, city, EspionageRules.SAFELY, rolls(0, 0));

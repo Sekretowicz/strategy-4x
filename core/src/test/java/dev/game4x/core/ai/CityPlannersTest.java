@@ -214,10 +214,10 @@ class CityPlannersTest {
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         // Щиты на поселенца почти накоплены, а житель один: поселенец забрал бы двух.
         int perTurn = CityRules.cityShields(world, city);
-        world.setCityShieldStock(city, 30 - perTurn);
+        world.cities().setShieldStock(city, 30 - perTurn);
 
         assertThat(GrowthPlan.ready(world, city, AiFixture.SETTLER)).isFalse();
-        world.setCityShieldStock(city, 0);
+        world.cities().setShieldStock(city, 0);
         assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.SETTLER);
     }
@@ -229,7 +229,7 @@ class CityPlannersTest {
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
-        world.setCityShieldStock(city, 30 - CityRules.cityShields(world, city));
+        world.cities().setShieldStock(city, 30 - CityRules.cityShields(world, city));
         assertThat(GrowthPlan.ready(world, city, AiFixture.SETTLER)).isFalse();
         assertThat(CityRules.cityFoodSurplus(world, city)).isPositive();
 
@@ -305,7 +305,7 @@ class CityPlannersTest {
         fixture.play(world, 14);
 
         assertThat(world.cityCountOf(0)).isEqualTo(2);
-        assertThat(world.unitTile(escort)).isEqualTo(world.cityTile(1));
+        assertThat(world.unitTile(escort)).isEqualTo(world.cities().tile(1));
     }
 
     @Test
@@ -317,7 +317,7 @@ class CityPlannersTest {
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         // Город занят храмом больше чем наполовину: стража он не строит, ждать некого.
         dev.game4x.core.mechanics.BuildingRules.setConstruction(world, city, AiFixture.TEMPLE);
-        world.setCityShieldStock(city, 20);
+        world.cities().setShieldStock(city, 20);
 
         fixture.play(world, 1);
 
@@ -397,7 +397,7 @@ class CityPlannersTest {
         World world = fixture.world();
         int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         // Щитов уже хватает на любого: ждать копейщика не дольше, чем воина.
-        world.setCityShieldStock(city, 20);
+        world.cities().setShieldStock(city, 20);
 
         assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.SPEARMAN);
@@ -424,7 +424,7 @@ class CityPlannersTest {
         int small = CityRules.place(world, 0, fixture.at(20, 20), 2, "Small", true);
         int grown = CityRules.place(world, 0, fixture.at(40, 40), 6, "Grown", false);
         // Щиты почти накоплены: акведук был бы готов задолго до того, как малый город дорастёт до предела.
-        world.setCityShieldStock(small, 55);
+        world.cities().setShieldStock(small, 55);
         // Городу, которому нечем расти, до предела не дойти: акведук ему ни к чему.
         Arrays.fill(fixture.ground, AiFixture.TUNDRA);
         World barren = fixture.world();
@@ -522,10 +522,10 @@ class CityPlannersTest {
         int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         CityRules.setProduction(world, city, AiFixture.ARCHER);
-        world.setCityShieldStock(city, 15);
+        world.cities().setShieldStock(city, 15);
 
         assertThat(ProductionPlanner.apply(world, city, new CitySites(world, 0), forces(world))).isFalse();
-        assertThat(world.cityBuild(city)).isEqualTo(AiFixture.ARCHER);
+        assertThat(world.cities().build(city)).isEqualTo(AiFixture.ARCHER);
     }
 
     @Test
@@ -541,8 +541,8 @@ class CityPlannersTest {
 
         assertThat(world.cityCountOf(0)).isGreaterThanOrEqualTo(3);
         assertThat(world.cityCountOf(1)).isGreaterThanOrEqualTo(2);
-        for (int city = 0; city < world.cityCount(); city++) {
-            assertThat(world.cityPopulation(city)).isPositive();
+        for (int city = 0; city < world.cities().count(); city++) {
+            assertThat(world.cities().population(city)).isPositive();
         }
     }
 }

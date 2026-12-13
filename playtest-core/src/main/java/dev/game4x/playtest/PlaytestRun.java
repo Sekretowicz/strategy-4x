@@ -927,21 +927,21 @@ public final class PlaytestRun {
     private void cities(World world, Recorder recorder) {
         GridTopology grid = world.map().grid();
         ArrayNode cities = result.putArray("cities");
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             ObjectNode node = cities.addObject();
-            node.put("name", world.cityName(city));
-            node.put("owner", recorder.label(world.cityOwner(city)));
-            node.put("founded", world.cityFoundedTurn(city));
-            node.put("population", world.cityPopulation(city));
-            node.put("culture", world.cityCulture(city));
-            node.put("x", grid.x(world.cityTile(city)));
-            node.put("y", grid.y(world.cityTile(city)));
-            node.put("producing", world.cityConstruction(city) != World.NONE
-                    ? world.buildings().get(world.cityConstruction(city)).id()
-                    : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-");
+            node.put("name", world.cities().name(city));
+            node.put("owner", recorder.label(world.cities().owner(city)));
+            node.put("founded", world.cities().foundedTurn(city));
+            node.put("population", world.cities().population(city));
+            node.put("culture", world.cities().culture(city));
+            node.put("x", grid.x(world.cities().tile(city)));
+            node.put("y", grid.y(world.cities().tile(city)));
+            node.put("producing", world.cities().construction(city) != World.NONE
+                    ? world.buildings().get(world.cities().construction(city)).id()
+                    : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "-");
             // Ряды города в моменты sampleTurns; null — города ещё не было. Фильтр спеки может их выключить.
             String[] names = {"population", "foodSurplus", "shields", "commerce", "producing"};
-            List<Object[]> samples = recorder.citySamples.getOrDefault(world.cityTile(city), List.of());
+            List<Object[]> samples = recorder.citySamples.getOrDefault(world.cities().tile(city), List.of());
             if (spec.log().cities()) {
                 ObjectNode series = node.putObject("series");
                 for (int value = 0; value < names.length; value++) {
@@ -954,7 +954,7 @@ public final class PlaytestRun {
             }
             ArrayNode buildings = node.putArray("buildings");
             for (int building = 0; building < world.buildings().size(); building++) {
-                if (world.hasBuilding(city, building)) {
+                if (world.cities().hasBuilding(city, building)) {
                     buildings.add(world.buildings().get(building).id());
                 }
             }
@@ -1039,7 +1039,7 @@ public final class PlaytestRun {
                 node.put("player", recorder.label(world.unitOwner(unit)));
                 node.put("x", grid.x(tile));
                 node.put("y", grid.y(tile));
-                node.put("in", world.cityAt(tile) == World.NONE ? "field" : world.cityName(world.cityAt(tile)));
+                node.put("in", world.cityAt(tile) == World.NONE ? "field" : world.cities().name(world.cityAt(tile)));
                 node.put("order", dev.game4x.core.data.UnitOrder.values()[world.unitOrder(unit)].name());
             }
         }

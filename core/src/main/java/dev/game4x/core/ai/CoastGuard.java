@@ -67,8 +67,8 @@ public final class CoastGuard implements Fleet {
     @Override
     public int wanted(World world, int player) {
         int coastal = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && exposed(world, player, world.cityTile(city))) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && exposed(world, player, world.cities().tile(city))) {
                 coastal++;
             }
         }
@@ -77,10 +77,10 @@ public final class CoastGuard implements Fleet {
 
     /** Может ли до города доплыть враг: у него есть город у той же воды. */
     private static boolean exposed(World world, int player, int tile) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner != player && owner < world.playerCount() && world.diplomacy().atWar(player, owner)
-                    && Forces.sharesWater(world, tile, world.cityTile(city))) {
+                    && Forces.sharesWater(world, tile, world.cities().tile(city))) {
                 return true;
             }
         }
@@ -179,9 +179,9 @@ public final class CoastGuard implements Fleet {
         int[] area = new int[(2 * standoff + 1) * (2 * standoff + 1)];
         int best = World.NONE;
         long bestScore = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int target = world.cityTile(city);
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int target = world.cities().tile(city);
+            int owner = world.cities().owner(city);
             if (owner == player || owner >= world.playerCount() || !DiplomacyRules.atWar(world, player, owner)
                     || !Forces.touches(world, target, body)) {
                 continue;
@@ -411,9 +411,9 @@ public final class CoastGuard implements Fleet {
         int body = Forces.bodyOf(world, from);
         int best = World.NONE;
         long bestScore = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
+            int owner = world.cities().owner(city);
             if (owner == player || owner >= world.playerCount() || !DiplomacyRules.atWar(world, player, owner)
                     || !Forces.touches(world, tile, body)) {
                 continue;
@@ -488,8 +488,8 @@ public final class CoastGuard implements Fleet {
             }
         }
         GridTopology grid = world.map().grid();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && grid.distance(world.cityTile(city), tile) <= DEFEND_RADIUS) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && grid.distance(world.cities().tile(city), tile) <= DEFEND_RADIUS) {
                 return Math.min(DEFEND_PERMILLE, weights.attackPermille());
             }
         }
@@ -525,16 +525,16 @@ public final class CoastGuard implements Fleet {
         int player = world.unitOwner(ship);
         int from = world.unitTile(ship);
         int city = world.cityAt(from);
-        if (city != World.NONE && world.cityOwner(city) == player) {
+        if (city != World.NONE && world.cities().owner(city) == player) {
             UnitRules.sentry(world, ship);
             return;
         }
         GridTopology grid = world.map().grid();
         int body = Forces.bodyOf(world, from);
         int home = World.NONE;
-        for (int other = 0; other < world.cityCount(); other++) {
-            int tile = world.cityTile(other);
-            if (world.cityOwner(other) == player && Forces.touches(world, tile, body)
+        for (int other = 0; other < world.cities().count(); other++) {
+            int tile = world.cities().tile(other);
+            if (world.cities().owner(other) == player && Forces.touches(world, tile, body)
                     && (home == World.NONE || grid.distance(from, tile) < grid.distance(from, home))) {
                 home = tile;
             }

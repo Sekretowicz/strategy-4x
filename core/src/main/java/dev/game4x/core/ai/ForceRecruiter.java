@@ -186,7 +186,7 @@ public final class ForceRecruiter implements Recruiter {
         for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
-                int turns = CityRules.turnsToBuild(def.cost(), world.cityShieldStock(city), CityRules.cityShields(world, city));
+                int turns = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
                 best = turns < 0 ? best : Math.min(best, turns);
             }
         }
@@ -348,8 +348,8 @@ public final class ForceRecruiter implements Recruiter {
             return Forces.groupWears(world, campaign.player(), campaign.targetTile(), weights.wearPermille()) ? 0 : 1;
         }
         long best = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != campaign.player()) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != campaign.player()) {
                 continue;
             }
             for (int type = 0; type < world.unitTypes().size(); type++) {

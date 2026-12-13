@@ -58,7 +58,7 @@ class UnitNationalityTest {
         // Пленный не остаётся внутри чужого города: город без защитников взят вместе с ним.
         assertThat(rounds.captured()).isEqualTo(1);
         assertThat(world.unitOwner(worker)).isZero();
-        assertThat(world.cityOwner(city)).isZero();
+        assertThat(world.cities().owner(city)).isZero();
         assertThat(world.unitTile(warrior)).isEqualTo(fixture.at(20, 20));
     }
 

@@ -210,7 +210,7 @@ public final class AirRules {
     public static int battery(World world, int city) {
         int sum = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (!world.hasBuilding(city, building)) {
+            if (!world.cities().hasBuilding(city, building)) {
                 continue;
             }
             BuildingDef def = world.buildings().get(building);
@@ -351,7 +351,7 @@ public final class AirRules {
 
         // 2. Зенитная батарея города: срабатывает с тем же шансом; уцелевший всё равно теряет вылет.
         int city = world.cityAt(tile);
-        int battery = city == World.NONE || world.cityOwner(city) == owner ? 0 : battery(world, city);
+        int battery = city == World.NONE || world.cities().owner(city) == owner ? 0 : battery(world, city);
         if (battery > 0 && random.nextInt(100) < percent) {
             boolean down = hits(battery, def.defense(), random);
             if (sortie != null) {
@@ -360,7 +360,7 @@ public final class AirRules {
             }
             if (down) {
                 world.removeUnit(unit);
-                VictoryRules.unitDefeated(world, world.cityOwner(city), owner, type);
+                VictoryRules.unitDefeated(world, world.cities().owner(city), owner, type);
             }
             return Bombard.OK;
         }
@@ -396,7 +396,7 @@ public final class AirRules {
     public static boolean base(World world, int player, int tile) {
         int city = world.cityAt(tile);
         if (city != World.NONE) {
-            return world.cityOwner(city) == player;
+            return world.cities().owner(city) == player;
         }
         if (!Job.AIRFIELD.in(world.tileImprovements(tile))) {
             return false;

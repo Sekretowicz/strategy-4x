@@ -55,7 +55,7 @@ class LockedRelationsTest {
         // Пустой город союзника шагом не занять.
         assertThat(UnitRules.canCapture(world, attacker, fixture.at(12, 12))).isFalse();
         assertThat(UnitRules.move(world, attacker, fixture.at(12, 12))).isEqualTo(UnitRules.Move.FOREIGN);
-        assertThat(world.cityOwner(city)).isEqualTo(1);
+        assertThat(world.cities().owner(city)).isEqualTo(1);
 
         world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(12, 12));
         assertThat(CombatRules.canAttack(world, attacker, fixture.at(12, 12))).isEqualTo(CombatRules.Attack.ALLY);

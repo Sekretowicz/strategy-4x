@@ -39,18 +39,18 @@ public final class DiseaseRules {
         }
         boolean[] cured = cured(world);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityPopulation(city) <= 1) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().population(city) <= 1) {
                 continue;
             }
-            int owner = world.cityOwner(city);
-            int count = CityRules.workArea(world, world.cityTile(city), area);
+            int owner = world.cities().owner(city);
+            int count = CityRules.workArea(world, world.cities().tile(city), area);
             long strength = 0;
             for (int i = 0; i < count; i++) {
                 strength += strength(world, area[i], cured[owner]);
             }
             if (strength > 0 && strikes(random, params.chancePerMille() * strength * params.cityPercent())) {
-                world.setCityPopulation(city, world.cityPopulation(city) - 1);
+                world.cities().setPopulation(city, world.cities().population(city) - 1);
                 CityRules.assignWorkers(world, city);
                 world.events().diseaseStruck(city);
             }

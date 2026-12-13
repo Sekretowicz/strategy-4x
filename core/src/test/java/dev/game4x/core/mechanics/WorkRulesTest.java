@@ -352,9 +352,9 @@ class WorkRulesTest {
         assertThat(world.map().coverAt(tile)).isNull();
         assertThat(world.map().moveCost(tile)).isEqualTo(1);
         assertThat(world.unitJob(worker)).isZero();
-        assertThat(world.cityShieldStock(near)).isEqualTo(10);
-        assertThat(world.cityShieldStock(far)).isZero();
-        assertThat(world.cityShieldStock(foreign)).isZero();
+        assertThat(world.cities().shieldStock(near)).isEqualTo(10);
+        assertThat(world.cities().shieldStock(far)).isZero();
+        assertThat(world.cities().shieldStock(foreign)).isZero();
         assertThat(seen).containsExactly(tile, 0, near, 10);
         // Исходная карта не тронута: по ней можно начать другую партию.
         assertThat(map.coverAt(tile)).isNotNull();
@@ -384,7 +384,7 @@ class WorkRulesTest {
             WorkRules.endTurn(world);
         }
         assertThat(world.map().coverAt(tile)).isNull();
-        assertThat(world.cityShieldStock(city)).isZero();
+        assertThat(world.cities().shieldStock(city)).isZero();
         assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
     }
 }

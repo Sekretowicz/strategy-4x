@@ -292,7 +292,7 @@ public final class Civ3Buildings {
             }
         }
         // Город с дворцом — столица, что бы ни говорил его собственный флаг.
-        if (!world.isCapital(city) && BuildingRules.hasTag(world, city, BuildingDef.TAG_CAPITAL)) {
+        if (!world.cities().isCapital(city) && BuildingRules.hasTag(world, city, BuildingDef.TAG_CAPITAL)) {
             BuildingRules.makeCapital(world, city);
         }
     }

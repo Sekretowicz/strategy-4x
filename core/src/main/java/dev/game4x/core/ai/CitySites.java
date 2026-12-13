@@ -123,10 +123,10 @@ public final class CitySites {
         this.coastPercent = civ != null && civ.traits().contains(CivDef.SEAFARING)
                 ? weights.seafaringCoastPercent() : weights.coastPercent();
         this.resourceValue = resourceValues();
-        for (int city = 0; city < world.cityCount(); city++) {
-            share(world.cityTile(city));
-            if (world.cityOwner(city) == player) {
-                anchor(world.cityTile(city));
+        for (int city = 0; city < world.cities().count(); city++) {
+            share(world.cities().tile(city));
+            if (world.cities().owner(city) == player) {
+                anchor(world.cities().tile(city));
             }
         }
         // Поселенцы, которые уже идут основывать город, своё место держат.
@@ -477,8 +477,8 @@ public final class CitySites {
             }
             for (int type = 0; type < world.unitTypes().size() && canFerry == 2; type++) {
                 if (Forces.transport(world.unitTypes().get(type))) {
-                    for (int city = 0; city < world.cityCount(); city++) {
-                        if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    for (int city = 0; city < world.cities().count(); city++) {
+                        if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                             canFerry = 1;
                             break;
                         }

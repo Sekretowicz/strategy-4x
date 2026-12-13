@@ -118,8 +118,8 @@ public final class WorkerPlanner {
         this.wantsRoad = Bits.create(tiles);
         this.wantsResourceRoad = Bits.create(tiles);
         this.supplied = Bits.create(Math.max(1, map.resourceTypes().size()));
-        for (int city = 0; city < world.cityCount(); city++) {
-            for (int resource = 0; world.cityOwner(city) == player && resource < map.resourceTypes().size();
+        for (int city = 0; city < world.cities().count(); city++) {
+            for (int resource = 0; world.cities().owner(city) == player && resource < map.resourceTypes().size();
                     resource++) {
                 if (TradeRules.has(world, city, resource)) {
                     Bits.set(supplied, resource);
@@ -129,11 +129,11 @@ public final class WorkerPlanner {
         this.taken = Bits.create(tiles);
         Arrays.fill(servedBy, (short) World.NONE);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int count = CityRules.workArea(world, world.cityTile(city), area);
+            int count = CityRules.workArea(world, world.cities().tile(city), area);
             for (int i = 0; i < count; i++) {
                 // Клетку, которую обрабатывают, держит тот, кто обрабатывает; ничью — первый из городов.
                 int worker = world.tileWorker(area[i]);
@@ -174,9 +174,9 @@ public final class WorkerPlanner {
     /** Ближайший свой город к клетке или {@link World#NONE}. */
     private int nearestCity(int tile) {
         int nearest = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && (nearest == World.NONE
-                    || grid.distance(tile, world.cityTile(city)) < grid.distance(tile, world.cityTile(nearest)))) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && (nearest == World.NONE
+                    || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(nearest)))) {
                 nearest = city;
             }
         }
@@ -367,20 +367,20 @@ public final class WorkerPlanner {
             }
             return WorkRules.has(world, to, Job.ROAD) ? 1 : 2 + 2 * map.moveCost(to);
         };
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
             int nearest = World.NONE;
             for (int other = 0; other < city; other++) {
-                if (world.cityOwner(other) == player && (nearest == World.NONE
-                        || grid.distance(world.cityTile(city), world.cityTile(other))
-                        < grid.distance(world.cityTile(city), world.cityTile(nearest)))) {
+                if (world.cities().owner(other) == player && (nearest == World.NONE
+                        || grid.distance(world.cities().tile(city), world.cities().tile(other))
+                        < grid.distance(world.cities().tile(city), world.cities().tile(nearest)))) {
                     nearest = other;
                 }
             }
             if (nearest != World.NONE) {
-                mark(pathfinder.findPath(world.cityTile(city), world.cityTile(nearest), cost, 1, scratch));
+                mark(pathfinder.findPath(world.cities().tile(city), world.cities().tile(nearest), cost, 1, scratch));
             }
         }
         for (int tile = 0; tile < grid.tileCount(); tile++) {
@@ -388,14 +388,14 @@ public final class WorkerPlanner {
             int city = world.tileBorderCity(tile);
             if (resource != null && resource.kind() != ResourceDef.Kind.BONUS && world.tileOwner(tile) == player
                     && city != World.NONE && world.cityAt(tile) == World.NONE && !map.isWater(tile)) {
-                mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
+                mark(pathfinder.findPath(tile, world.cities().tile(city), cost, 1, scratch), missing(tile));
             }
         }
         for (int colony = 0; colony < world.colonies().count(); colony++) {
             int tile = world.colonies().tile(colony);
             int city = world.colonies().owner(colony) == player ? nearestCity(tile) : World.NONE;
             if (city != World.NONE) {
-                mark(pathfinder.findPath(tile, world.cityTile(city), cost, 1, scratch), missing(tile));
+                mark(pathfinder.findPath(tile, world.cities().tile(city), cost, 1, scratch), missing(tile));
             }
         }
     }
@@ -493,7 +493,7 @@ public final class WorkerPlanner {
                 return false;
             }
             int city = nearestCity(tile);
-            return city != World.NONE && grid.distance(tile, world.cityTile(city)) <= weights.colonyRange();
+            return city != World.NONE && grid.distance(tile, world.cities().tile(city)) <= weights.colonyRange();
         }
         return (owner == player || owner == World.NONE && Bits.get(wantsRoad, tile))
                 && WorkRules.suits(world, tile, job) && !WorkRules.has(world, tile, job)

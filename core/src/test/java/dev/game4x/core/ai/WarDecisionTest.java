@@ -220,7 +220,7 @@ class WarDecisionTest {
         DiplomacyFixture fixture = new DiplomacyFixture();
         World world = fixture.acquainted();
         int taken = CityRules.place(world, 1, fixture.at(20, 20), 1, "Taken", true);
-        world.setCityLoot(taken, 0, 0);
+        world.cities().setLoot(taken, 0, 0);
         WarFactor.Situation situation = new WarFactor.Situation(world, 0, WarDecision.Weights.DEFAULT);
 
         // Отнятых городов у первого столько же, сколько своих у игрока, — шанс вдвое (revanchePercent 100).

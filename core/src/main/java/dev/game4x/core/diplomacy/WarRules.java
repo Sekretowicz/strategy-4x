@@ -84,8 +84,8 @@ public final class WarRules {
     /** Сколько городов, взятых силой у {@code victim}, сейчас у {@code holder} — за любую войну. */
     public static int citiesTakenHeld(World world, int holder, int victim) {
         int held = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            held += world.cityOwner(city) == holder && world.cityTakenFrom(city) == victim ? 1 : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            held += world.cities().owner(city) == holder && world.cities().takenFrom(city) == victim ? 1 : 0;
         }
         return held;
     }

@@ -40,7 +40,7 @@ public final class CitizenOracle {
     public void check(World world, int city) {
         int shieldsWeight = YieldWeights.shields(YieldWeights.BALANCED);
         int commerceWeight = YieldWeights.commerce(YieldWeights.BALANCED);
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         int tiles = 0;
         int totalFood = 0;
         plannedFood = 0;
@@ -101,7 +101,7 @@ public final class CitizenOracle {
 
     /** Та же проверка, что у правил: клетка в территории владельца, без города, не занята другим городом. */
     private static boolean workable(World world, int city, int tile) {
-        return world.tileOwner(tile) == world.cityOwner(city) && world.cityAt(tile) == World.NONE
+        return world.tileOwner(tile) == world.cities().owner(city) && world.cityAt(tile) == World.NONE
                 && (world.tileWorker(tile) == World.NONE || world.tileWorker(tile) == city);
     }
 

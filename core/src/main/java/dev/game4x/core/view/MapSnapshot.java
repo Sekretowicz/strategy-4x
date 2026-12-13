@@ -249,7 +249,7 @@ public final class MapSnapshot {
             campTile[camp] = world.barbarians().campTile(camp);
         }
         int tiles = map.grid().tileCount();
-        int cities = world == null ? 0 : world.cityCount();
+        int cities = world == null ? 0 : world.cities().count();
         this.playerCount = world == null ? 0 : world.playerCount();
         this.victory = world == null ? VictoryParams.NONE : world.rules().victory();
         this.victoryTile = world == null ? new int[0] : world.victory().locations().clone();
@@ -431,9 +431,9 @@ public final class MapSnapshot {
             int causes = MoodRules.causes(world, city);
             cityCauses[city * 7] = (short) (causes & 0xFFFF);
             cityCauses[city * 7 + 1] = (short) (causes >>> 16);
-            cityCauses[city * 7 + 2] = (short) world.cityGovernor(city);
-            cityCauses[city * 7 + 3] = (short) world.cityResisters(city);
-            cityCauses[city * 7 + 4] = (short) world.cityResistNation(city);
+            cityCauses[city * 7 + 2] = (short) world.cities().governor(city);
+            cityCauses[city * 7 + 3] = (short) world.cities().resisters(city);
+            cityCauses[city * 7 + 4] = (short) world.cities().resistNation(city);
             // Войной с родиной недовольны те из чужих, кто иначе был бы доволен: рождённые довольными.
             int bornContent = Math.max(0, CityRules.workingCitizens(world, city) - (causes & 0xFFFF) - (causes >>> 16));
             cityCauses[city * 7 + 5] = (short) Math.min(bornContent, OccupationRules.aggrieved(world, city));
@@ -487,19 +487,19 @@ public final class MapSnapshot {
             tileWorker[tile] = (short) (world == null ? NONE : world.tileWorker(tile));
         }
         for (int city = 0; city < cities; city++) {
-            cityTile[city] = world.cityTile(city);
-            cityOwner[city] = (byte) world.cityOwner(city);
-            cityPopulation[city] = (short) world.cityPopulation(city);
+            cityTile[city] = world.cities().tile(city);
+            cityOwner[city] = (byte) world.cities().owner(city);
+            cityPopulation[city] = (short) world.cities().population(city);
             for (int player = 0; player < playerCount; player++) {
-                cityNationals[city * playerCount + player] = (short) world.cityNationals(city, player);
+                cityNationals[city * playerCount + player] = (short) world.cities().nationals(city, player);
             }
-            citySizeLevel[city] = (byte) (world.cityPopulation(city) <= world.rules().townMaxSize() ? 0
-                    : world.cityPopulation(city) <= world.rules().cityMaxSize() ? 1 : 2);
+            citySizeLevel[city] = (byte) (world.cities().population(city) <= world.rules().townMaxSize() ? 0
+                    : world.cities().population(city) <= world.rules().cityMaxSize() ? 1 : 2);
             cityYield[city * 3] = CityRules.cityFood(world, city);
             cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
             cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
             cityLuxury[city] = CityRules.cityLuxury(world, city);
-            cityContinent[city] = (short) world.continentOf(world.cityTile(city));
+            cityContinent[city] = (short) world.continentOf(world.cities().tile(city));
             long mood = MoodRules.mood(world, city);
             cityMood[city * 8] = (short) MoodRules.happy(mood);
             cityMood[city * 8 + 1] = (short) MoodRules.content(mood);
@@ -511,27 +511,27 @@ public final class MapSnapshot {
             cityMood[city * 8 + 7] = (short) ((MoodRules.disorder(world, city) ? 1 : 0)
                     | (TradeRules.connected(world, city) ? 4 : 0)
                     | (MoodRules.celebrating(world, city) ? 2 : 0));
-            playerLuxury[world.cityOwner(city) * 2 + 1] += cityLuxury[city];
+            playerLuxury[world.cities().owner(city) * 2 + 1] += cityLuxury[city];
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
-            cityCulture[city * 3] = world.cityCulture(city);
+            cityCulture[city * 3] = world.cities().culture(city);
             cityCulture[city * 3 + 1] = CityRules.borderLevel(world, city);
             cityCulture[city * 3 + 2] = CityRules.nextBorderCulture(world, city);
-            cityOrigin[city * 2] = world.cityFounder(city);
-            cityOrigin[city * 2 + 1] = world.cityFoundedTurn(city);
-            cityGrowth[city * 3] = world.cityFoodStock(city);
+            cityOrigin[city * 2] = world.cities().founder(city);
+            cityOrigin[city * 2 + 1] = world.cities().foundedTurn(city);
+            cityGrowth[city * 3] = world.cities().foodStock(city);
             cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
             cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
-            cityProduction[city * 3] = world.cityBuild(city);
-            cityProduction[city * 3 + 1] = world.cityShieldStock(city);
+            cityProduction[city * 3] = world.cities().build(city);
+            cityProduction[city * 3 + 1] = world.cities().shieldStock(city);
             cityProduction[city * 3 + 2] = CityRules.turnsToBuild(world, city);
-            cityWorks[city * 4] = world.cityConstruction(city);
+            cityWorks[city * 4] = world.cities().construction(city);
             cityWorks[city * 4 + 1] = CityRules.buildCost(world, city);
             cityWorks[city * 4 + 2] = BuildingRules.cultureGain(world, city);
             cityWorks[city * 4 + 3] = BuildingRules.maintenance(world, city);
-            playerMaintenance[world.cityOwner(city)] += cityWorks[city * 4 + 3];
+            playerMaintenance[world.cities().owner(city)] += cityWorks[city * 4 + 3];
             for (int building = 0; building < buildings.size(); building++) {
-                if (world.hasBuilding(city, building)) {
+                if (world.cities().hasBuilding(city, building)) {
                     Bits.set(cityBuildings, city * buildings.size() + building);
                 }
                 if (BuildingRules.canConstruct(world, city, building) == BuildingRules.Construct.OK) {
@@ -543,10 +543,10 @@ public final class MapSnapshot {
                     Bits.set(cityCanBuild, city * unitTypes.size() + type);
                 }
             }
-            int areaSize = CityRules.workArea(world, world.cityTile(city), area);
+            int areaSize = CityRules.workArea(world, world.cities().tile(city), area);
             System.arraycopy(area, 0, cityArea, city * CityRules.MAX_WORK_AREA, areaSize);
-            cityName[city] = world.cityName(city);
-            if (world.isCapital(city)) {
+            cityName[city] = world.cities().name(city);
+            if (world.cities().isCapital(city)) {
                 Bits.set(cityCapital, city);
             }
         }

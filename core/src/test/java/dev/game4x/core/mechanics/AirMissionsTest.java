@@ -243,7 +243,7 @@ public class AirMissionsTest {
         assertThat(sortie.shotDown).isFalse();
         assertThat(world.unitExists(second)).isTrue();
         assertThat(world.unitMoves(second)).isZero();
-        assertThat(world.cityPopulation(city)).isEqualTo(3);
+        assertThat(world.cities().population(city)).isEqualTo(3);
 
         // Не сработала — будто батареи нет: бомбы падают на город.
         AirRules.bomb(world, world.addUnit(BOMBER, 0, home), rival, dice(0, 99), sortie);

@@ -38,7 +38,7 @@ final class LandReach {
                     continue;
                 }
                 int city = world.cityAt(next);
-                if (city != World.NONE && world.cityOwner(city) != player) {
+                if (city != World.NONE && world.cities().owner(city) != player) {
                     continue;
                 }
                 steps[next] = steps[tile] + 1;

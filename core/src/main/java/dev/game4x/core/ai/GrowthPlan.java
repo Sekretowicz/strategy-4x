@@ -58,9 +58,9 @@ public final class GrowthPlan {
             return 1;
         }
         double payback = Math.max(1, fresh);
-        int population = world.cityPopulation(city);
-        int foodStock = world.cityFoodStock(city);
-        int shieldStock = world.cityShieldStock(city);
+        int population = world.cities().population(city);
+        int foodStock = world.cities().foodStock(city);
+        int shieldStock = world.cities().shieldStock(city);
         int best = 1;
         double bestValue = Double.NEGATIVE_INFINITY;
         for (int keep = 1; keep <= sizes; keep++) {
@@ -89,15 +89,15 @@ public final class GrowthPlan {
      */
     public static boolean ready(World world, int city, int unitType) {
         UnitDef def = world.unitTypes().get(unitType);
-        int turns = CityRules.turnsToBuild(def.cost(), world.cityShieldStock(city), CityRules.cityShields(world, city));
+        int turns = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
         if (turns < 0) {
             return false;
         }
-        int population = world.cityPopulation(city);
+        int population = world.cities().population(city);
         int surplus = CityRules.cityFoodSurplus(world, city);
         int box = CityRules.growthFood(world, city);
         // Рост за время постройки — по нынешнему излишку: грубо, но в ту сторону, что город не пересохнет.
-        long grown = surplus <= 0 || box <= 0 ? 0 : (world.cityFoodStock(city) + (long) surplus * turns) / box;
+        long grown = surplus <= 0 || box <= 0 ? 0 : (world.cities().foodStock(city) + (long) surplus * turns) / box;
         long expected = Math.min(population + grown, BuildingRules.maxPopulation(world, city));
         return expected >= keepSize(world, city, unitType) + def.populationCost();
     }
@@ -109,12 +109,12 @@ public final class GrowthPlan {
      * нынешнем излишке, гаснет. Без этого город каждый ход метался бы между юнитом и другой стройкой.
      */
     public static boolean underway(World world, int city, int unitType) {
-        if (world.cityConstruction(city) != World.NONE || world.cityBuild(city) != unitType) {
+        if (world.cities().construction(city) != World.NONE || world.cities().build(city) != unitType) {
             return false;
         }
         int need = Math.min(keepSize(world, city, unitType) + world.unitTypes().get(unitType).populationCost(),
                 BuildingRules.maxPopulation(world, city));
-        return world.cityPopulation(city) >= need || CityRules.cityFoodSurplus(world, city) > 0;
+        return world.cities().population(city) >= need || CityRules.cityFoodSurplus(world, city) > 0;
     }
 
     /**
@@ -192,9 +192,9 @@ public final class GrowthPlan {
      */
     private static int yields(World world, int city, int weights, int[] food, int[] shields) {
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
-        int owner = world.cityOwner(city);
-        int center = world.cityTile(city);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int owner = world.cities().owner(city);
+        int center = world.cities().tile(city);
         food[0] = CityRules.food(world, center);
         shields[0] = CityRules.shields(world, center);
         long taken = 0;

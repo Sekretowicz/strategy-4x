@@ -31,7 +31,7 @@ final class MilitaryLog implements MilitaryTrace {
     @Override
     public void planned(Campaign campaign) {
         System.out.printf("%s plans to take %s at %s (%s, need %d, muster %s)%n", who(campaign),
-                world.cityName(campaign.city()), at(campaign.targetTile()),
+                world.cities().name(campaign.city()), at(campaign.targetTile()),
                 campaign.overseas() ? "by sea, landing " + at(campaign.landing()) : "by land",
                 campaign.need(), at(campaign.muster()));
     }
@@ -104,7 +104,7 @@ final class MilitaryLog implements MilitaryTrace {
 
     @Override
     public void captured(Campaign campaign) {
-        System.out.printf("%s captures %s%n", who(campaign), world.cityName(campaign.city()));
+        System.out.printf("%s captures %s%n", who(campaign), world.cities().name(campaign.city()));
     }
 
     @Override

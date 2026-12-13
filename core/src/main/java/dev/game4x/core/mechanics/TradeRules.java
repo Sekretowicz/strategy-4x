@@ -56,7 +56,7 @@ public final class TradeRules {
      * сделкам и участвуют в торговле с другими игроками. Столица связана сама с собой; без столицы — никто.
      */
     public static boolean connected(World world, int city) {
-        int capital = DiplomacyRules.capital(world, world.cityOwner(city));
+        int capital = DiplomacyRules.capital(world, world.cities().owner(city));
         if (capital == World.NONE) {
             return false;
         }
@@ -138,9 +138,9 @@ public final class TradeRules {
         int tiles = world.map().grid().tileCount();
         int[] root = new int[tiles];
         Arrays.fill(root, World.NONE);
-        flood(world, player, other, world.cityTile(from), root, new int[tiles], depths(world.map()),
+        flood(world, player, other, world.cities().tile(from), root, new int[tiles], depths(world.map()),
                 waters(world, player) | waters(world, other), null, 0);
-        return root[world.cityTile(to)] != World.NONE;
+        return root[world.cities().tile(to)] != World.NONE;
     }
 
     /**
@@ -169,7 +169,7 @@ public final class TradeRules {
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int types = map.resourceTypes().size();
-        int cities = world.cityCount();
+        int cities = world.cities().count();
         int mark = world.cityAt(start);
         int head = 0;
         int tail = 0;
@@ -186,7 +186,7 @@ public final class TradeRules {
                     }
                     int port = world.cityAt(next);
                     if ((depth[map.groundIndex(next)] & waters) != 0 || port != World.NONE
-                            && side(world.cityOwner(port), player, other)
+                            && side(world.cities().owner(port), player, other)
                             && BuildingRules.hasTag(world, port, BuildingDef.TAG_WATER_TRADE)) {
                         root[next] = mark;
                         queue[tail++] = next;
@@ -200,7 +200,7 @@ public final class TradeRules {
                 resources[city * types + resource]++;
             }
             int here = world.cityAt(tile);
-            boolean mine = here != World.NONE && side(world.cityOwner(here), player, other);
+            boolean mine = here != World.NONE && side(world.cities().owner(here), player, other);
             // Из города стороны с гаванью сеть выходит на воду, какая открыта по науке.
             boolean harbor = mine && BuildingRules.hasTag(world, here, BuildingDef.TAG_WATER_TRADE);
             for (int d = 0; d < directions; d++) {
@@ -214,8 +214,8 @@ public final class TradeRules {
             // Из города стороны с аэропортом сеть шагает в другие такие города сторон.
             boolean air = mine && BuildingRules.hasTag(world, here, BuildingDef.TAG_AIR_TRADE);
             for (int far = 0; air && far < cities; far++) {
-                int there = world.cityTile(far);
-                if (side(world.cityOwner(far), player, other) && root[there] == World.NONE
+                int there = world.cities().tile(far);
+                if (side(world.cities().owner(far), player, other) && root[there] == World.NONE
                         && BuildingRules.hasTag(world, far, BuildingDef.TAG_AIR_TRADE)) {
                     root[there] = mark;
                     queue[tail++] = there;
@@ -235,7 +235,7 @@ public final class TradeRules {
         WorldMap map = world.map();
         GridTopology grid = map.grid();
         int types = map.resourceTypes().size();
-        int cities = world.cityCount();
+        int cities = world.cities().count();
         byte[] resources = new byte[cities * types];
         short[] luxuries = new short[Math.max(1, cities)];
         // Метка клетки — город, от которого до неё дошёл разлив; у каждого игрока свой разлив.
@@ -248,14 +248,14 @@ public final class TradeRules {
             boolean fresh = false;
             int waters = waters(world, player);
             for (int city = 0; city < cities; city++) {
-                if (world.cityOwner(city) != player) {
+                if (world.cities().owner(city) != player) {
                     continue;
                 }
                 if (!fresh) {
                     Arrays.fill(root, World.NONE);
                     fresh = true;
                 }
-                int start = world.cityTile(city);
+                int start = world.cities().tile(city);
                 if (root[start] != World.NONE) {
                     // Город в уже разлитой сети: ему достаётся то же, что её первому городу.
                     network[city] = root[start];
@@ -282,7 +282,7 @@ public final class TradeRules {
      * ({@link DealRules#endTurn}); до него ресурс идёт по подписанному.
      */
     private static void exchange(World world, byte[] resources, int[] network, int types) {
-        int cities = world.cityCount();
+        int cities = world.cities().count();
         for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
             if (!world.diplomacy().dealExists(deal)) {
                 continue;
@@ -299,10 +299,10 @@ public final class TradeRules {
                 int to = DiplomacyRules.capital(world, taker);
                 for (int city = 0; city < cities && from != World.NONE && to != World.NONE; city++) {
                     int index = city * types + resource;
-                    if (world.cityOwner(city) == taker && network[city] == network[to]
+                    if (world.cities().owner(city) == taker && network[city] == network[to]
                             && resources[index] < Byte.MAX_VALUE) {
                         resources[index]++;
-                    } else if (world.cityOwner(city) == giver && network[city] == network[from]
+                    } else if (world.cities().owner(city) == giver && network[city] == network[from]
                             && resources[index] > Byte.MIN_VALUE) {
                         resources[index]--;
                     }

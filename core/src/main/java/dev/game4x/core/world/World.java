@@ -62,6 +62,7 @@ public final class World {
 
     private final transient List<TechDef> techs;
     private final PlayerState roster;
+    private final CityState cities;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
     private final transient short[] unitTypeTech;
     /** Ресурсы, нужные типу юнита: номера в списке ресурсов карты. */
@@ -89,37 +90,8 @@ public final class World {
     /** Пресная вода — озёра: бит на клетку; от неё и от рек можно орошать. */
     private final transient long[] freshWater;
 
-    private int cityCount;
-    private int[] cityTile = new int[16];
-    private byte[] cityOwner = new byte[16];
-    private short[] cityPopulation = new short[16];
-    private String[] cityName = new String[16];
-    /** Столица ли город: бит на город. */
-    private long[] cityCapital = new long[1];
-    /** Еда, накопленная городом на рост. */
-    private int[] cityFoodStock = new int[16];
-    /** Щиты, накопленные городом на то, что он строит. */
-    private int[] cityShieldStock = new int[16];
-    /** Что город строит: номер типа юнита в {@link #unitTypes} или {@link #NONE}. */
-    private short[] cityBuild = new short[16];
-    /** Культура, накопленная городом при нынешнем владельце: по ней раздвигаются его границы. */
-    private int[] cityCulture = new int[16];
-    /**
-     * Культура, которую город накопил при каждом из прежних владельцев: на пару (город, игрок), строка
-     * города — {@code playerCount + 1} чисел. Вернёт город прежний владелец — вернётся и его культура.
-     */
-    private int[] cityPastCulture;
-    /**
-     * Жители города по национальностям: на пару (город, игрок) — сколько жителей родом из его державы;
-     * строка города — {@code playerCount + 1} чисел, их сумма равна населению. Захват города их не меняет.
-     */
-    private short[] cityNationals;
     /** Кто построил великое чудо — по номеру постройки; у прочих построек и у непостроенных — {@link #NONE}. */
     private final byte[] wonderBuilder;
-    /** Постройка, которую город строит вместо юнита: номер в {@link #buildings} или {@link #NONE}. */
-    private short[] cityConstruction = new short[16];
-    /** Постройки городов: бит на пару (город, постройка). */
-    private long[] cityBuildings;
 
     private final transient List<BuildingDef> buildings;
     /** По номеру постройки: нужная технология, устаревание, нужная постройка — номера или {@link #NONE}. */
@@ -160,20 +132,6 @@ public final class World {
     private int cityVersion;
     /** Колонии: клетка и владелец. */
     private final ColonyState colonies;
-    /** Наместник города: что он делает за игрока, биты {@link CityGovernor}; у игрока — для новых городов. */
-    private byte[] cityGovernor = new byte[16];
-    /** Сколько ходов город ещё помнит принудительный труд. */
-    private short[] cityResentment = new short[16];
-    /**
-     * Сопротивление в захваченном городе одним числом: младшие 8 бит — сколько жителей сопротивляется,
-     * следующие 8 — их держава плюс один (ноль — никакая), бит 16 — город взят в этом ходу и жители ещё
-     * не решили, сопротивляться ли.
-     */
-    private int[] cityUnrest = new int[16];
-    /** Последняя смена владельца силой: добыча плюс один; ноль — города не брали или он перешёл сам. */
-    private int[] cityLoot = new int[16];
-    /** У кого город взят силой; смысл имеет, пока {@code cityLoot} не ноль. */
-    private byte[] cityTakenFrom = new byte[16];
     /** Руины: разрушенные города по порядку разрушения — клетка, жертва, разрушитель, добыча, ход, как именно. */
     /**
      * Погибшие космические корабли по порядку: чей и кто его погубил ({@link #NONE} — никто, город пропал сам). По
@@ -196,9 +154,6 @@ public final class World {
     public static final int RUIN_RAZED = 1;
     /** Город пропал вместе со своей державой или оставлен владельцем. */
     public static final int RUIN_FALLEN = 2;
-    /** Кто основал город и на каком ходу: при захвате не меняются. */
-    private byte[] cityFounder = new byte[16];
-    private int[] cityFoundedTurn = new int[16];
     private final transient int[] tileBonusBuildings;
     private final transient byte[] tileBonus;
 
@@ -499,10 +454,7 @@ public final class World {
                 }
             }
         }
-        this.cityBuildings = Bits.create(Math.max(1, cityTile.length * count));
-        Arrays.fill(cityConstruction, (short) NONE);
-        this.cityPastCulture = new int[cityTile.length * (playerCount + 1)];
-        this.cityNationals = new short[cityTile.length * (playerCount + 1)];
+        this.cities = new CityState(playerCount, count);
         this.wonderBuilder = new byte[count];
         Arrays.fill(wonderBuilder, (byte) NONE);
     }
@@ -619,15 +571,11 @@ public final class World {
         return contentBoosters[building];
     }
 
-    public boolean hasBuilding(int city, int building) {
-        return Bits.get(cityBuildings, city * buildings.size() + building);
-    }
-
     /** Ставит постройку в город; великое чудо запоминает строителем нынешнего владельца города. */
     public void addBuilding(int city, int building) {
-        Bits.set(cityBuildings, city * buildings.size() + building);
+        cities.setBuilding(city, building, true);
         if (buildings.get(building).kind() == BuildingDef.Kind.WONDER) {
-            wonderBuilder[building] = cityOwner[city];
+            wonderBuilder[building] = (byte) cities.owner(city);
         }
         trade.markStale();
     }
@@ -638,21 +586,8 @@ public final class World {
     }
 
     public void removeBuilding(int city, int building) {
-        Bits.clear(cityBuildings, city * buildings.size() + building);
+        cities.setBuilding(city, building, false);
         trade.markStale();
-    }
-
-    /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE} (тогда он строит юнита). */
-    public int cityConstruction(int city) {
-        return cityConstruction[city];
-    }
-
-    /** Город берётся за постройку; юнита он при этом строить перестаёт. */
-    public void setCityConstruction(int city, int building) {
-        cityConstruction[city] = (short) building;
-        if (building != NONE) {
-            cityBuild[city] = (short) NONE;
-        }
     }
 
     public List<UnitDef> unitTypes() {
@@ -703,8 +638,8 @@ public final class World {
 
     /** Жив ли игрок: есть ли у него хотя бы город или юнит. Обходит все юниты — не для частых вызовов. */
     public boolean playerAlive(int player) {
-        for (int city = 0; city < cityCount; city++) {
-            if (cityOwner[city] == player) {
+        for (int city = 0; city < cities.count(); city++) {
+            if (cities.owner(city) == player) {
                 return true;
             }
         }
@@ -849,6 +784,11 @@ public final class World {
         return water.regionOf(tile);
     }
 
+    /** Города: данные по номеру города. */
+    public CityState cities() {
+        return cities;
+    }
+
     /** Игроки: цивилизация, казна, наука, известные технологии, кто ходит человеком. */
     public PlayerState players() {
         return roster;
@@ -883,60 +823,6 @@ public final class World {
     }
 
     // ---- Наместник и память о принуждении
-
-    /** Что наместник делает в городе за игрока: биты {@link CityGovernor}. */
-    public int cityGovernor(int city) {
-        return cityGovernor[city];
-    }
-
-    public void setCityGovernor(int city, int flags) {
-        cityGovernor[city] = (byte) flags;
-    }
-
-    /** Сколько ходов город ещё помнит принудительный труд; ноль — обиды нет. */
-    public int cityResentment(int city) {
-        return cityResentment[city];
-    }
-
-    public void setCityResentment(int city, int turns) {
-        cityResentment[city] = (short) Math.min(Short.MAX_VALUE, Math.max(0, turns));
-    }
-
-    /** Сколько жителей города сопротивляется новому владельцу: они не работают и не едят. */
-    public int cityResisters(int city) {
-        return cityUnrest[city] & 0xFF;
-    }
-
-    /** Держава сопротивляющихся жителей (прежний владелец города); {@link #NONE} — сопротивления нет и не ждут. */
-    public int cityResistNation(int city) {
-        return (cityUnrest[city] >>> 8 & 0xFF) - 1;
-    }
-
-    /** Нынешнему владельцу город достался силой, а не перешёл сам и не основан им. */
-    public boolean cityConquered(int city) {
-        return cityLoot[city] > 0;
-    }
-
-    /** Сколько золота взял из казны прежнего владельца тот, кто захватил город; ноль — города не брали. */
-    public int cityLoot(int city) {
-        return Math.max(0, cityLoot[city] - 1);
-    }
-
-    /** У кого нынешний владелец отнял город; {@link #NONE} — город не взят силой. */
-    public int cityTakenFrom(int city) {
-        return cityLoot[city] > 0 ? cityTakenFrom[city] : NONE;
-    }
-
-    /**
-     * Записывает, как город достался владельцу.
-     *
-     * @param loot добыча захватившего; {@link #NONE} — город перешёл сам, без боя
-     * @param from у кого город взят
-     */
-    public void setCityLoot(int city, int loot, int from) {
-        cityLoot[city] = loot < 0 ? 0 : loot + 1;
-        cityTakenFrom[city] = (byte) from;
-    }
 
     /**
      * Запоминает разрушенный город: руины остаются в мире насовсем, по порядку разрушения.
@@ -1028,33 +914,6 @@ public final class World {
         return ruinKind[ruin];
     }
 
-    /** Город взят в этом ходу: кто из жителей станет сопротивляться, решится в конце хода. */
-    public boolean cityUnsettled(int city) {
-        return (cityUnrest[city] & 1 << 16) != 0;
-    }
-
-    /**
-     * Записывает сопротивление в городе.
-     *
-     * @param nation    держава сопротивляющихся; {@link #NONE} — никакая
-     * @param resisters сколько жителей сопротивляется: не больше жителей этой державы в городе
-     * @param unsettled город только что взят, и сопротивление ещё не определено
-     */
-    public void setCityResistance(int city, int nation, int resisters, boolean unsettled) {
-        int most = nation == NONE ? 0 : Math.min(0xFF, cityNationals(city, nation));
-        cityUnrest[city] = Math.max(0, Math.min(most, resisters)) | (nation + 1) << 8 | (unsettled ? 1 << 16 : 0);
-    }
-
-    /** Игрок, основавший город: захват его не меняет. */
-    public int cityFounder(int city) {
-        return cityFounder[city];
-    }
-
-    /** Ход, на котором город основан; у городов сценария — ход его начала. */
-    public int cityFoundedTurn(int city) {
-        return cityFoundedTurn[city];
-    }
-
     /** Пресное ли озеро эта клетка. */
     public boolean freshWater(int tile) {
         return Bits.get(freshWater, tile);
@@ -1066,78 +925,6 @@ public final class World {
     }
 
     // ---- Города
-
-    public int cityCount() {
-        return cityCount;
-    }
-
-    public int cityTile(int city) {
-        return cityTile[city];
-    }
-
-    public int cityOwner(int city) {
-        return cityOwner[city];
-    }
-
-    public int cityPopulation(int city) {
-        return cityPopulation[city];
-    }
-
-    public String cityName(int city) {
-        return cityName[city];
-    }
-
-    public boolean isCapital(int city) {
-        return (cityCapital[city >>> 6] & 1L << city) != 0;
-    }
-
-    /** Еда, накопленная городом на рост. */
-    public int cityFoodStock(int city) {
-        return cityFoodStock[city];
-    }
-
-    public void setCityFoodStock(int city, int food) {
-        cityFoodStock[city] = food;
-    }
-
-    /** Щиты, накопленные городом на то, что он строит. */
-    public int cityShieldStock(int city) {
-        return cityShieldStock[city];
-    }
-
-    public void setCityShieldStock(int city, int shields) {
-        cityShieldStock[city] = shields;
-    }
-
-    /** Что город строит: номер типа юнита в {@link #unitTypes()} или {@link #NONE}. */
-    public int cityBuild(int city) {
-        return cityBuild[city];
-    }
-
-    /** Город берётся за юнита; постройку, если строил её, бросает. */
-    public void setCityBuild(int city, int unitType) {
-        cityBuild[city] = (short) unitType;
-        cityConstruction[city] = (short) NONE;
-    }
-
-    /** Культура, накопленная городом. */
-    public int cityCulture(int city) {
-        return cityCulture[city];
-    }
-
-    /** Меняет только число; границы по культуре раздвигает {@code CityRules.setCulture}. */
-    public void setCityCulture(int city, int culture) {
-        cityCulture[city] = culture;
-    }
-
-    /** Сколько культуры город накопил при этом игроке, когда тот им владел в последний раз; ноль — не владел. */
-    public int cityPastCulture(int city, int player) {
-        return cityPastCulture[city * (playerCount + 1) + player];
-    }
-
-    public void setCityPastCulture(int city, int player, int culture) {
-        cityPastCulture[city * (playerCount + 1) + player] = culture;
-    }
 
     // ---- Юниты
 
@@ -1529,8 +1316,8 @@ public final class World {
     /** Сколько городов у игрока. */
     public int cityCountOf(int player) {
         int count = 0;
-        for (int city = 0; city < cityCount; city++) {
-            count += cityOwner[city] == player ? 1 : 0;
+        for (int city = 0; city < cities.count(); city++) {
+            count += cities.owner(city) == player ? 1 : 0;
         }
         return count;
     }
@@ -1549,53 +1336,14 @@ public final class World {
         if (tileCity[tile] != NONE) {
             throw new IllegalStateException("Tile " + map.grid().posAt(tile) + " already has a city");
         }
-        if (cityCount == MAX_CITIES) {
+        if (cities.count() == MAX_CITIES) {
             throw new IllegalStateException("Too many cities");
         }
-        if (cityCount == cityTile.length) {
-            int size = cityCount * 2;
-            cityTile = Arrays.copyOf(cityTile, size);
-            cityOwner = Arrays.copyOf(cityOwner, size);
-            cityPopulation = Arrays.copyOf(cityPopulation, size);
-            cityName = Arrays.copyOf(cityName, size);
-            cityCapital = Arrays.copyOf(cityCapital, (size + 63) >>> 6);
-            cityFoodStock = Arrays.copyOf(cityFoodStock, size);
-            cityShieldStock = Arrays.copyOf(cityShieldStock, size);
-            cityBuild = Arrays.copyOf(cityBuild, size);
-            cityCulture = Arrays.copyOf(cityCulture, size);
-            cityConstruction = Arrays.copyOf(cityConstruction, size);
-            cityGovernor = Arrays.copyOf(cityGovernor, size);
-            cityResentment = Arrays.copyOf(cityResentment, size);
-            cityUnrest = Arrays.copyOf(cityUnrest, size);
-            cityLoot = Arrays.copyOf(cityLoot, size);
-            cityTakenFrom = Arrays.copyOf(cityTakenFrom, size);
-            cityFounder = Arrays.copyOf(cityFounder, size);
-            cityFoundedTurn = Arrays.copyOf(cityFoundedTurn, size);
-            cityPastCulture = Arrays.copyOf(cityPastCulture, size * (playerCount + 1));
-            cityNationals = Arrays.copyOf(cityNationals, size * (playerCount + 1));
-            cityBuildings = Arrays.copyOf(cityBuildings, (Math.max(1, size * buildings.size()) + 63) >>> 6);
-        }
-        int city = cityCount++;
+        cities.growIfFull();
+        int city = cities.open(tile, owner, population, name, capital, roster.playerGovernor(owner), turn());
         cityVersion++;
-        cityConstruction[city] = (short) NONE;
-        cityTile[city] = tile;
-        cityOwner[city] = (byte) owner;
-        cityPopulation[city] = (short) population;
-        Arrays.fill(cityNationals, city * (playerCount + 1), (city + 1) * (playerCount + 1), (short) 0);
-        cityNationals[city * (playerCount + 1) + owner] = (short) population;
-        cityName[city] = name;
-        cityBuild[city] = (short) NONE;
-        cityGovernor[city] = (byte) roster.playerGovernor(owner);
-        cityResentment[city] = 0;
-        cityUnrest[city] = 0;
-        cityLoot[city] = 0;
-        cityFounder[city] = (byte) owner;
-        cityFoundedTurn[city] = turn();
         trade.markStale();
         victory.markSeen(owner);
-        if (capital) {
-            cityCapital[city >>> 6] |= 1L << city;
-        }
         tileCity[tile] = (short) city;
         vision.look(owner, tile, visionRules.cityRadius(), false, 1);
         return city;
@@ -1608,12 +1356,10 @@ public final class World {
      */
     public void removeCity(int city) {
         cityVersion++;
-        int last = cityCount - 1;
-        int owners = playerCount + 1;
-        int count = buildings.size();
-        tileCity[cityTile[city]] = (short) NONE;
+        int last = cities.count() - 1;
+        tileCity[cities.tile(city)] = (short) NONE;
         // Обзор снимается, когда города уже нет: владелец запомнит пустую клетку.
-        vision.look(cityOwner[city], cityTile[city], visionRules.cityRadius(), false, -1);
+        vision.look(cities.owner(city), cities.tile(city), visionRules.cityRadius(), false, -1);
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
                 int owner = tileOwner[tile];
@@ -1628,33 +1374,8 @@ public final class World {
             }
         }
         if (city != last) {
-            cityTile[city] = cityTile[last];
-            cityOwner[city] = cityOwner[last];
-            cityPopulation[city] = cityPopulation[last];
-            cityName[city] = cityName[last];
-            setCapital(city, isCapital(last));
-            cityFoodStock[city] = cityFoodStock[last];
-            cityShieldStock[city] = cityShieldStock[last];
-            cityBuild[city] = cityBuild[last];
-            cityCulture[city] = cityCulture[last];
-            cityConstruction[city] = cityConstruction[last];
-            cityGovernor[city] = cityGovernor[last];
-            cityResentment[city] = cityResentment[last];
-            cityUnrest[city] = cityUnrest[last];
-            cityLoot[city] = cityLoot[last];
-            cityTakenFrom[city] = cityTakenFrom[last];
-            cityFounder[city] = cityFounder[last];
-            cityFoundedTurn[city] = cityFoundedTurn[last];
-            System.arraycopy(cityPastCulture, last * owners, cityPastCulture, city * owners, owners);
-            System.arraycopy(cityNationals, last * owners, cityNationals, city * owners, owners);
-            for (int building = 0; building < count; building++) {
-                if (Bits.get(cityBuildings, last * count + building)) {
-                    Bits.set(cityBuildings, city * count + building);
-                } else {
-                    Bits.clear(cityBuildings, city * count + building);
-                }
-            }
-            tileCity[cityTile[city]] = (short) city;
+            cities.moveRow(city, last);
+            tileCity[cities.tile(city)] = (short) city;
             for (int tile = 0; tile < tileBorderCity.length; tile++) {
                 if (tileBorderCity[tile] == last) {
                     tileBorderCity[tile] = (short) city;
@@ -1664,29 +1385,16 @@ public final class World {
                 }
             }
         }
-        // Освободившийся номер должен достаться следующему городу чистым.
-        setCapital(last, false);
-        cityName[last] = null;
-        cityFoodStock[last] = 0;
-        cityShieldStock[last] = 0;
-        cityUnrest[last] = 0;
-        cityLoot[last] = 0;
-        cityCulture[last] = 0;
-        Arrays.fill(cityPastCulture, last * owners, (last + 1) * owners, 0);
-        Arrays.fill(cityNationals, last * owners, (last + 1) * owners, (short) 0);
-        for (int building = 0; building < count; building++) {
-            Bits.clear(cityBuildings, last * count + building);
-        }
-        cityCount--;
+        cities.dropLast();
         trade.markStale();
     }
 
     /** Отдаёт клетку в территорию города (и его владельца). */
     public void claimTile(int tile, int city) {
         int previous = tileOwner[tile];
-        tileOwner[tile] = cityOwner[city];
-        if (previous != cityOwner[city]) {
-            vision.look(cityOwner[city], tile, visionRules.radius(), false, 1);
+        tileOwner[tile] = (byte) cities.owner(city);
+        if (previous != cities.owner(city)) {
+            vision.look(cities.owner(city), tile, visionRules.radius(), false, 1);
             vision.look(previous, tile, visionRules.radius(), false, -1);
         }
         tileBorderCity[tile] = (short) city;
@@ -1700,12 +1408,11 @@ public final class World {
 
     /** Передаёт город другому игроку вместе с клетками его территории. Столицей он быть перестаёт. */
     public void setCityOwner(int city, int owner) {
-        int previous = cityOwner[city];
-        cityOwner[city] = (byte) owner;
-        cityCapital[city >>> 6] &= ~(1L << city);
+        int previous = cities.owner(city);
+        cities.reassign(city, owner);
         trade.markStale();
         if (previous != owner) {
-            vision.look(owner, cityTile[city], visionRules.cityRadius(), false, 1);
+            vision.look(owner, cities.tile(city), visionRules.cityRadius(), false, 1);
         }
         for (int tile = 0; tile < tileBorderCity.length; tile++) {
             if (tileBorderCity[tile] == city) {
@@ -1718,75 +1425,8 @@ public final class World {
             }
         }
         if (previous != owner) {
-            vision.look(previous, cityTile[city], visionRules.cityRadius(), false, -1);
+            vision.look(previous, cities.tile(city), visionRules.cityRadius(), false, -1);
         }
-    }
-
-    public void setCapital(int city, boolean capital) {
-        if (capital) {
-            cityCapital[city >>> 6] |= 1L << city;
-        } else {
-            cityCapital[city >>> 6] &= ~(1L << city);
-        }
-    }
-
-    /**
-     * Меняет население города и вместе с ним счёт национальностей: новые жители — державы владельца,
-     * убывают сперва чужие (из самой многочисленной чужой национальности), потом свои.
-     */
-    public void setCityPopulation(int city, int population) {
-        while (cityPopulation[city] > population) {
-            removeCitizen(city);
-        }
-        if (population > cityPopulation[city]) {
-            addCitizens(city, cityOwner[city], population - cityPopulation[city]);
-        }
-    }
-
-    /**
-     * Город теряет жителя: сперва чужого (из самой многочисленной чужой национальности), потом своего.
-     *
-     * @return национальность ушедшего
-     */
-    public int removeCitizen(int city) {
-        int owners = playerCount + 1;
-        int row = city * owners;
-        int owner = cityOwner[city];
-        int from = owner;
-        if (cityResisters(city) > 0) {
-            // Сопротивляющиеся убывают первыми.
-            from = cityResistNation(city);
-            cityUnrest[city]--;
-        } else {
-            for (int player = 0; player < owners; player++) {
-                if (player != owner && cityNationals[row + player] > (from == owner ? 0 : cityNationals[row + from])) {
-                    from = player;
-                }
-            }
-        }
-        cityNationals[row + from]--;
-        cityPopulation[city]--;
-        return from;
-    }
-
-    /** В городе прибавляется жителей этой национальности. */
-    public void addCitizens(int city, int nation, int count) {
-        cityNationals[city * (playerCount + 1) + nation] += (short) count;
-        cityPopulation[city] += (short) count;
-    }
-
-    /** Чужой житель города становится своим: национальность меняется на державу владельца. */
-    public void assimilate(int city, int nation) {
-        int row = city * (playerCount + 1);
-        if (nation != cityOwner[city] && cityNationals[row + nation] > 0) {
-            cityNationals[row + nation]--;
-            cityNationals[row + cityOwner[city]]++;
-        }
-    }
-
-    /** Сколько жителей города родом из державы игрока. */
-    public int cityNationals(int city, int player) {
-        return cityNationals[city * (playerCount + 1) + player];
     }
 
     // ---- Отпечаток
@@ -1841,34 +1481,15 @@ public final class World {
                 hash = mix(hash, railroadTiles);
             }
             case PRINT_CITIES -> {
-                hash = mix(hash, cityCount);
+                hash = mix(hash, cities.count());
                 hash = mix(hash, cityVersion);
                 int count = buildings.size();
-                for (int city = 0; city < cityCount; city++) {
-                    hash = mix(hash, cityTile[city]);
-                    hash = mix(hash, (long) cityOwner[city] << 32 | cityPopulation[city] & 0xFFFF);
-                    hash = mix(hash, cityName[city] == null ? 0 : cityName[city].hashCode());
-                    hash = mix(hash, isCapital(city) ? 1 : 0);
-                    hash = mix(hash, cityFoodStock[city]);
-                    hash = mix(hash, cityShieldStock[city]);
-                    hash = mix(hash, (long) cityBuild[city] << 32 | cityConstruction[city] & 0xFFFF);
-                    hash = mix(hash, cityCulture[city]);
-                    hash = mix(hash, (long) cityGovernor[city] << 32 | cityResentment[city] & 0xFFFF);
-                    hash = mix(hash, cityUnrest[city]);
-                    hash = mix(hash, (long) cityLoot[city] << 8 | cityTakenFrom[city] & 0xFF);
-                    hash = mix(hash, (long) cityFoundedTurn[city] << 8 | cityFounder[city] & 0xFF);
+                for (int city = 0; city < cities.count(); city++) {
+                    hash = cities.mixCity(hash, city, owners);
                     hash = trade.mixLuxuries(hash, city);
-                    for (int player = 0; player < owners; player++) {
-                        hash = mix(hash, (long) cityPastCulture[city * owners + player] << 16
-                                | cityNationals[city * owners + player] & 0xFFFF);
-                    }
-                    long built = 0;
-                    for (int building = 0; building < count; building++) {
-                        built = Bits.get(cityBuildings, city * count + building) ? built * 31 + building + 1 : built;
-                    }
-                    hash = mix(hash, built);
+                    hash = cities.mixCityTail(hash, city, owners);
                 }
-                hash = trade.mixResources(hash, cityCount);
+                hash = trade.mixResources(hash, cities.count());
                 hash = trade.mixStale(hash);
                 for (int building = 0; building < count; building++) {
                     hash = mix(hash, wonderBuilder[building]);

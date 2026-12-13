@@ -202,7 +202,7 @@ class CitySitesTest {
         fixture.play(world, 12);
 
         assertThat(world.cityCountOf(0)).isEqualTo(2);
-        assertThat(world.cityTile(1)).isEqualTo(site);
+        assertThat(world.cities().tile(1)).isEqualTo(site);
     }
 
     @Test
@@ -218,7 +218,7 @@ class CitySitesTest {
         fixture.play(world, 12);
 
         assertThat(world.cityCountOf(0)).isEqualTo(3);
-        int distance = world.map().grid().distance(world.cityTile(1), world.cityTile(2));
+        int distance = world.map().grid().distance(world.cities().tile(1), world.cities().tile(2));
         assertThat(distance).isGreaterThanOrEqualTo(3);
     }
 

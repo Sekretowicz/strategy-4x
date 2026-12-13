@@ -172,8 +172,8 @@ final class Forces {
             if (power <= built || !attacker(def)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                     built = power;
                     break;
                 }
@@ -207,8 +207,8 @@ final class Forces {
             if (power <= best || !attacker(def)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
                     best = power;
                     break;
                 }
@@ -244,8 +244,8 @@ final class Forces {
                 continue;
             }
             boolean has = type < Long.SIZE ? (owned >>> type & 1) != 0 : owns(world, player, type);
-            for (int city = 0; !has && city < world.cityCount(); city++) {
-                has = world.cityOwner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK;
+            for (int city = 0; !has && city < world.cities().count(); city++) {
+                has = world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK;
             }
             if (has) {
                 best = type;
@@ -306,7 +306,7 @@ final class Forces {
     /** Цель достигнута: город на клетке цели теперь свой или разрушен. */
     static boolean done(World world, Campaign campaign) {
         int city = target(world, campaign);
-        return city == World.NONE || world.cityOwner(city) == campaign.player();
+        return city == World.NONE || world.cities().owner(city) == campaign.player();
     }
 
     /** Граничит ли клетка (или сама есть) с водоёмом этого номера. */

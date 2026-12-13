@@ -145,11 +145,11 @@ final class BarbarianHunt {
         int directions = grid.directions();
         int radius = world.rules().workRadius();
         Reach reach = null;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player || !barbarianNear(world, world.cityTile(city), radius)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player || !barbarianNear(world, world.cities().tile(city), radius)) {
                 continue;
             }
-            int home = world.cityTile(city);
+            int home = world.cities().tile(city);
             while (true) {
                 int best = World.NONE;
                 int bestTarget = GridTopology.NO_TILE;
@@ -286,9 +286,9 @@ final class BarbarianHunt {
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(camp);
         int muster = World.NONE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
-            if (world.cityOwner(city) == player && world.continentOf(tile) == continent
+        for (int city = 0; city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
+            if (world.cities().owner(city) == player && world.continentOf(tile) == continent
                     && (muster == World.NONE || grid.distance(tile, camp) < grid.distance(muster, camp))) {
                 muster = tile;
             }

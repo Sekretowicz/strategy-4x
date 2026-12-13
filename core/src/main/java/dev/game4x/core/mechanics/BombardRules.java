@@ -126,7 +126,7 @@ public final class BombardRules {
         }
         int city = world.cityAt(tile);
         if (city != World.NONE) {
-            return world.cityOwner(city) == player ? World.NONE : world.cityOwner(city);
+            return world.cities().owner(city) == player ? World.NONE : world.cities().owner(city);
         }
         int owner = world.tileOwner(tile);
         return owner != World.NONE && owner != player && world.tileImprovements(tile) != 0 ? owner : World.NONE;
@@ -268,11 +268,11 @@ public final class BombardRules {
                 if (city == World.NONE && world.unitOrder(victim) == UnitOrder.FORTIFY.ordinal()) {
                     UnitRules.wake(world, victim);
                 }
-            } else if (city != World.NONE && world.cityOwner(city) != owner) {
+            } else if (city != World.NONE && world.cities().owner(city) != owner) {
                 if (random.nextInt(2) == 0) {
-                    if (params.citizens() && world.cityPopulation(city) > 1
+                    if (params.citizens() && world.cities().population(city) > 1
                             && hits(strength, params.citizenDefense() * 100L, random)) {
-                        world.setCityPopulation(city, world.cityPopulation(city) - 1);
+                        world.cities().setPopulation(city, world.cities().population(city) - 1);
                         CityRules.assignWorkers(world, city);
                         citizens++;
                     }
@@ -322,14 +322,14 @@ public final class BombardRules {
     private static int randomBuilding(World world, int city, RandomGenerator random) {
         int count = 0;
         for (int building = 0; building < world.buildings().size(); building++) {
-            count += world.hasBuilding(city, building) ? 1 : 0;
+            count += world.cities().hasBuilding(city, building) ? 1 : 0;
         }
         if (count == 0) {
             return World.NONE;
         }
         int pick = random.nextInt(count);
         for (int building = 0; building < world.buildings().size(); building++) {
-            if (world.hasBuilding(city, building) && pick-- == 0) {
+            if (world.cities().hasBuilding(city, building) && pick-- == 0) {
                 BuildingDef def = world.buildings().get(building);
                 return def.tags().contains(BuildingDef.TAG_CAPITAL) || def.kind() == BuildingDef.Kind.WONDER
                         ? World.NONE : building;

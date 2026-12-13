@@ -234,7 +234,7 @@ class VisionRulesTest {
         assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
 
         world.setUnitTile(scout, at(30, 20));
-        world.setCityPopulation(city, 5);
+        world.cities().setPopulation(city, 5);
         world.setTileImprovements(at(21, 21), Job.MINE.addTo(world.tileImprovements(at(21, 21))));
 
         // Скрытый город — каким был; новая шахта — не видна.
@@ -330,10 +330,10 @@ class VisionRulesTest {
                 if (world.unitExists(unit)) {
                     world.removeUnit(unit);
                 }
-            } else if (action == 3 && world.cityCount() > 0) {
-                CityRules.capture(world, 0, 1 - world.cityOwner(0));
-            } else if (action == 4 && world.cityCount() > 0) {
-                CityRules.setCulture(world, 0, world.cityCulture(0) + 5);
+            } else if (action == 3 && world.cities().count() > 0) {
+                CityRules.capture(world, 0, 1 - world.cities().owner(0));
+            } else if (action == 4 && world.cities().count() > 0) {
+                CityRules.setCulture(world, 0, world.cities().culture(0) + 5);
             } else if (action == 5 && world.unitSlots() > 0) {
                 int unit = random.nextInt(world.unitSlots());
                 if (world.unitExists(unit)) {
@@ -350,7 +350,7 @@ class VisionRulesTest {
                     }
                 }
             }
-            if (step == 300 && world.cityCount() > 0) {
+            if (step == 300 && world.cities().count() > 0) {
                 CityRules.raze(world, city);
             }
             for (int player = 0; player < 2; player++) {

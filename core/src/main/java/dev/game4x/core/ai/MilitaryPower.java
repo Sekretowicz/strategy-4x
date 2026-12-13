@@ -93,8 +93,8 @@ public final class MilitaryPower {
             attack[world.unitOwner(unit)] += def.attack() * factor;
             defense[world.unitOwner(unit)] += def.defense() * factor;
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner >= world.playerCount() || bestBomber[owner] > 0) {
                 continue;
             }
@@ -147,8 +147,8 @@ public final class MilitaryPower {
             if (rival == player || bestBomber[rival] == 0 || !world.diplomacy().atWar(player, rival)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == rival && grid.distance(world.cityTile(city), tile) <= bestReach[rival]) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == rival && grid.distance(world.cities().tile(city), tile) <= bestReach[rival]) {
                     threat += bestBomber[rival];
                     break;
                 }
@@ -172,8 +172,8 @@ public final class MilitaryPower {
             if (rival == player || strike[rival] == 0 || reach == 0 || DiplomacyRules.lockedPeace(world, player, rival)) {
                 continue;
             }
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == rival && grid.distance(world.cityTile(city), tile) <= reach) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == rival && grid.distance(world.cities().tile(city), tile) <= reach) {
                     long sum = strike[rival] / 100;
                     menace += world.diplomacy().atWar(player, rival) ? sum : sum * peacePercent / 100;
                     break;
@@ -201,9 +201,9 @@ public final class MilitaryPower {
                 continue;
             }
             Arrays.fill(reached, false);
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (world.cityOwner(city) == rival) {
-                    area = spread(grid, threat, world.cityTile(city), bestReach[rival], bestBomber[rival], reached, area);
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (world.cities().owner(city) == rival) {
+                    area = spread(grid, threat, world.cities().tile(city), bestReach[rival], bestBomber[rival], reached, area);
                 }
             }
         }
@@ -410,18 +410,18 @@ public final class MilitaryPower {
     /** Есть ли у соперника город (у варваров — лагерь) на материке, где стоит город игрока. */
     private boolean neighbors(int player, int rival) {
         boolean barbarians = rival == world.barbarianPlayer();
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int continent = world.continentOf(world.cityTile(city));
+            int continent = world.continentOf(world.cities().tile(city));
             for (int camp = 0; barbarians && camp < world.barbarians().campCount(); camp++) {
                 if (world.continentOf(world.barbarians().campTile(camp)) == continent) {
                     return true;
                 }
             }
-            for (int other = 0; !barbarians && other < world.cityCount(); other++) {
-                if (world.cityOwner(other) == rival && world.continentOf(world.cityTile(other)) == continent) {
+            for (int other = 0; !barbarians && other < world.cities().count(); other++) {
+                if (world.cities().owner(other) == rival && world.continentOf(world.cities().tile(other)) == continent) {
                     return true;
                 }
             }

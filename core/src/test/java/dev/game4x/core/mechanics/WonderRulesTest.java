@@ -155,7 +155,7 @@ class WonderRulesTest {
         int city = CityRules.found(world, 0, at(6, 6), "Capital");
         world.addBuilding(city, ENGINE);
         BuildingRules.captured(world, city);
-        assertThat(world.hasBuilding(city, ENGINE)).isFalse();
+        assertThat(world.cities().hasBuilding(city, ENGINE)).isFalse();
     }
 
     /**
@@ -176,7 +176,7 @@ class WonderRulesTest {
         CityRules.capture(world, capital, 1);
 
         assertThat(BuildingRules.spaceshipBuilt(world, 0)).isZero();
-        assertThat(world.hasBuilding(second, CASING)).isFalse();
+        assertThat(world.cities().hasBuilding(second, CASING)).isFalse();
         assertThat(world.spaceshipLossCount()).isEqualTo(1);
         assertThat(world.spaceshipLossVictim(0)).isZero();
         assertThat(world.spaceshipLossBy(0)).isEqualTo(1);
@@ -235,9 +235,9 @@ class WonderRulesTest {
         World world = world(RULES);
         int city = CityRules.found(world, 0, at(6, 6), "Home");
         BuildingRules.complete(world, city, LONGEVITY);
-        world.setCityFoodStock(city, CityRules.growthFood(world, city));
+        world.cities().setFoodStock(city, CityRules.growthFood(world, city));
         CityRules.endTurn(world, city);
-        assertThat(world.cityPopulation(city)).isEqualTo(3);
+        assertThat(world.cities().population(city)).isEqualTo(3);
     }
 
     /** Теория эволюции сразу даёт две технологии: изучаемую и следующую. */

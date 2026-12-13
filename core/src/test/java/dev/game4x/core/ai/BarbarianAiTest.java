@@ -206,26 +206,26 @@ class BarbarianAiTest {
         // Каждый унёс пятую часть того, что было в казне, и исчез; город остался владельцу.
         assertThat(world.players().playerGold(0)).isEqualTo(64);
         assertThat(barbarians(world)).isEqualTo(1);
-        assertThat(world.cityOwner(city)).isZero();
-        assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(3);
+        assertThat(world.cities().owner(city)).isZero();
+        assertThat(world.cities().population(city)).isGreaterThanOrEqualTo(3);
     }
 
     @Test
     void sackTakesShieldsThenPeopleWhenThereIsNoGold() {
         World world = world(0, 0, 0);
         int city = CityRules.place(world, 0, at(26, 26), 2, "Town", false);
-        world.setCityShieldStock(city, 9);
+        world.cities().setShieldStock(city, 9);
         int barbarians = world.barbarianPlayer();
 
         assertThat(BarbarianRules.sack(world, world.addUnit(WARRIOR, barbarians, at(25, 25)), at(26, 26)))
                 .isEqualTo(BarbarianRules.Loot.PRODUCTION);
-        assertThat(world.cityShieldStock(city)).isZero();
+        assertThat(world.cities().shieldStock(city)).isZero();
         assertThat(BarbarianRules.sack(world, world.addUnit(WARRIOR, barbarians, at(25, 25)), at(26, 26)))
                 .isEqualTo(BarbarianRules.Loot.POPULATION);
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
+        assertThat(world.cities().population(city)).isEqualTo(1);
         assertThat(BarbarianRules.sack(world, world.addUnit(WARRIOR, barbarians, at(25, 25)), at(26, 26)))
                 .isEqualTo(BarbarianRules.Loot.NOTHING);
-        assertThat(world.cityPopulation(city)).isEqualTo(1);
+        assertThat(world.cities().population(city)).isEqualTo(1);
         assertThat(barbarians(world)).isZero();
 
         // В город с защитником не войти и его не ограбить; игрок грабить не умеет.
@@ -259,7 +259,7 @@ class BarbarianAiTest {
 
         assertThat(world.tileImprovements(at(22, 24))).isZero();
         assertThat(world.players().playerGold(0)).isEqualTo(100);
-        assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(3);
+        assertThat(world.cities().population(city)).isGreaterThanOrEqualTo(3);
         // Разорять больше нечего: набег кончился, оба ушли; в лагере остался сторож.
         assertThat(barbarians(world)).isEqualTo(1);
         assertThat(BarbarianRules.squad(world, at(20, 20))).isEqualTo(1);

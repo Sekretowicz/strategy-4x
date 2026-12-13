@@ -137,8 +137,8 @@ public final class WorkRules {
         if (needed.length == 0) {
             return true;
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) == player && supplied(world, city, needed)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) == player && supplied(world, city, needed)) {
                 return true;
             }
         }
@@ -309,10 +309,10 @@ public final class WorkRules {
     public static void endTurn(World world) {
         JobDef rail = world.rules().job(Job.RAILROAD);
         int railTech = rail == null ? World.NONE : world.techIndex(rail.requiresTech());
-        for (int city = 0; rail != null && city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
+        for (int city = 0; rail != null && city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
             if (!has(world, tile, Job.RAILROAD)
-                    && (railTech == World.NONE || world.players().knows(world.cityOwner(city), railTech))
+                    && (railTech == World.NONE || world.players().knows(world.cities().owner(city), railTech))
                     && supplied(world, city, world.jobResources(Job.RAILROAD))) {
                 world.setTileImprovements(tile, Job.RAILROAD.addTo(world.tileImprovements(tile)));
             }
@@ -376,7 +376,7 @@ public final class WorkRules {
         int shields = world.rules().job(job).shields();
         int city = shields > 0 ? nearestCity(world, tile, player) : World.NONE;
         if (city != World.NONE) {
-            world.setCityShieldStock(city, world.cityShieldStock(city) + shields);
+            world.cities().setShieldStock(city, world.cities().shieldStock(city) + shields);
         }
         world.events().coverCleared(tile, player, city, city == World.NONE ? 0 : shields);
     }
@@ -386,11 +386,11 @@ public final class WorkRules {
         GridTopology grid = world.map().grid();
         int best = World.NONE;
         int bestDistance = Integer.MAX_VALUE;
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player) {
                 continue;
             }
-            int distance = grid.distance(tile, world.cityTile(city));
+            int distance = grid.distance(tile, world.cities().tile(city));
             if (distance < bestDistance) {
                 best = city;
                 bestDistance = distance;

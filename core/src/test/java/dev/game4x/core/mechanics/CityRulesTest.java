@@ -80,10 +80,10 @@ class CityRulesTest {
         assertThat(CityRules.found(world, 0, at(20, 10), null)).isNotEqualTo(World.NONE);
         assertThat(CityRules.nextCityName(world, 0)).isEqualTo("New Lugdunum");
         assertThat(CityRules.found(world, 0, at(30, 10), null)).isNotEqualTo(World.NONE);
-        assertThat(world.cityName(2)).isEqualTo("New Lugdunum");
+        assertThat(world.cities().name(2)).isEqualTo("New Lugdunum");
         // Третий игрок той же цивилизации: «Roma» уже есть.
         assertThat(CityRules.found(world, 2, at(20, 30), null)).isNotEqualTo(World.NONE);
-        assertThat(world.cityName(3)).isEqualTo("New Roma");
+        assertThat(world.cities().name(3)).isEqualTo("New Roma");
         assertThat(CityRules.nextCityName(world, 2)).isEqualTo("New New Lugdunum");
     }
 
@@ -110,7 +110,7 @@ class CityRulesTest {
         assertThat(CityRules.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.OK);
         // Отказ ничего не меняет.
         assertThat(CityRules.found(world, 0, at(21, 21), "Second")).isEqualTo(World.NONE);
-        assertThat(world.cityCount()).isEqualTo(1);
+        assertThat(world.cities().count()).isEqualTo(1);
     }
 
     @Test
@@ -151,11 +151,11 @@ class CityRulesTest {
         int second = CityRules.found(world, 0, at(24, 20), "Second");
         int rival = CityRules.found(world, 1, at(22, 22), "Rival");
 
-        assertThat(world.isCapital(first)).isTrue();
-        assertThat(world.isCapital(second)).isFalse();
-        assertThat(world.isCapital(rival)).isTrue();
-        assertThat(world.cityName(second)).isEqualTo("Second");
-        assertThat(world.cityPopulation(first)).isEqualTo(1);
+        assertThat(world.cities().isCapital(first)).isTrue();
+        assertThat(world.cities().isCapital(second)).isFalse();
+        assertThat(world.cities().isCapital(rival)).isTrue();
+        assertThat(world.cities().name(second)).isEqualTo("Second");
+        assertThat(world.cities().population(first)).isEqualTo(1);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(first);
         assertThat(world.cityCountOf(0)).isEqualTo(2);
 
@@ -340,12 +340,12 @@ class CityRulesTest {
         assertThat(yields(world, at(30, 20))).containsExactly(2, 1, 2);
         assertThat(yields(world, at(30, 30))).containsExactly(2, 1, 1);
 
-        world.setCityPopulation(plain, 7);
+        world.cities().setPopulation(plain, 7);
         assertThat(yields(world, at(30, 30))).containsExactly(2, 2, 2);
-        world.setCityPopulation(plain, 13);
+        world.cities().setPopulation(plain, 13);
         assertThat(yields(world, at(30, 30))).containsExactly(2, 3, 3);
-        assertThat(world.isCapital(capital)).isTrue();
-        assertThat(world.isCapital(town)).isFalse();
+        assertThat(world.cities().isCapital(capital)).isTrue();
+        assertThat(world.cities().isCapital(town)).isFalse();
     }
 
     @Test
@@ -364,7 +364,7 @@ class CityRulesTest {
         assertThat(CityRules.cityCommerce(world, city)).isEqualTo(4);
         assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(4);
 
-        world.setCityPopulation(city, 3);
+        world.cities().setPopulation(city, 3);
         CityRules.assignWorkers(world, city);
         int worked = 0;
         for (int tile = 0; tile < grid.tileCount(); tile++) {
@@ -376,7 +376,7 @@ class CityRulesTest {
         assertThat(CityRules.cityFood(world, city)).isEqualTo(2 + 4 + 2 + 2);
 
         // Жителей больше, чем клеток в территории: лишним работать негде.
-        world.setCityPopulation(city, 12);
+        world.cities().setPopulation(city, 12);
         CityRules.assignWorkers(world, city);
         worked = 0;
         for (int tile = 0; tile < grid.tileCount(); tile++) {
@@ -390,8 +390,8 @@ class CityRulesTest {
         World world = world(RULES);
         int first = CityRules.found(world, 0, at(20, 20), "First");
         int second = CityRules.found(world, 0, at(22, 22), "Second");
-        world.setCityPopulation(first, 8);
-        world.setCityPopulation(second, 8);
+        world.cities().setPopulation(first, 8);
+        world.cities().setPopulation(second, 8);
         CityRules.assignWorkers(world, first);
         CityRules.assignWorkers(world, second);
 

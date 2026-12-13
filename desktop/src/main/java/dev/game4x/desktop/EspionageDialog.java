@@ -101,13 +101,13 @@ final class EspionageDialog {
             return;
         }
         int capital = DiplomacyRules.capital(world, player);
-        int[] list = new int[world.cityCount()];
+        int[] list = new int[world.cities().count()];
         int count = 0;
         if (capital != World.NONE) {
             list[count++] = capital;
         }
-        for (int each = 0; each < world.cityCount(); each++) {
-            if (world.cityOwner(each) == player && each != capital) {
+        for (int each = 0; each < world.cities().count(); each++) {
+            if (world.cities().owner(each) == player && each != capital) {
                 list[count++] = each;
             }
         }

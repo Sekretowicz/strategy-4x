@@ -142,16 +142,16 @@ class LocalBuildingsTest {
         assertThat(world.buildings()).isNotEmpty();
         int withBuildings = 0;
         int cultured = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             int count = 0;
             for (int building = 0; building < world.buildings().size(); building++) {
-                count += world.hasBuilding(city, building) ? 1 : 0;
+                count += world.cities().hasBuilding(city, building) ? 1 : 0;
             }
             withBuildings += count > 0 ? 1 : 0;
             cultured += BuildingRules.cultureGain(world, city) > 0 ? 1 : 0;
             // Столица и дворец — одно и то же.
             assertThat(BuildingRules.hasTag(world, city, BuildingDef.TAG_CAPITAL))
-                    .as(world.cityName(city)).isEqualTo(world.isCapital(city));
+                    .as(world.cities().name(city)).isEqualTo(world.cities().isCapital(city));
         }
         assertThat(withBuildings).isGreaterThan(10);
         assertThat(cultured).isGreaterThan(0);

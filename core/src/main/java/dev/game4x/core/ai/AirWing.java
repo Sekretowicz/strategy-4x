@@ -22,12 +22,12 @@ final class AirWing {
 
     /** Клетки чужих городов и кораблей тех, с кем игрок воюет. */
     private static int[] targets(World world, int player) {
-        int[] tiles = new int[world.cityCount() + world.unitSlots()];
+        int[] tiles = new int[world.cities().count() + world.unitSlots()];
         int count = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner != player && owner < world.playerCount() && DiplomacyRules.atWar(world, player, owner)) {
-                tiles[count++] = world.cityTile(city);
+                tiles[count++] = world.cities().tile(city);
             }
         }
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -42,10 +42,10 @@ final class AirWing {
 
     /** Свой город с сухопутным бойцом: только там самолёты не пропадут вместе с базой. */
     private static boolean held(World world, int player, int city) {
-        if (world.cityOwner(city) != player) {
+        if (world.cities().owner(city) != player) {
             return false;
         }
-        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
             if (UnitRole.garrison(world.unitDef(unit))) {
                 return true;
             }
@@ -135,8 +135,8 @@ final class AirWing {
             long bestScore = hereScore;
             int closest = World.NONE;
             int closestDistance = nearest(grid, targets, here);
-            for (int city = 0; city < world.cityCount(); city++) {
-                int tile = world.cityTile(city);
+            for (int city = 0; city < world.cities().count(); city++) {
+                int tile = world.cities().tile(city);
                 if (tile == here || !held(world, player, city) || grid.distance(here, tile) > def.rebase()) {
                     continue;
                 }
@@ -193,10 +193,10 @@ final class AirWing {
     /** Дежурные истребители — туда, где угроза на прикрытие больше, чем у них на базе. */
     private static void cover(World world, int player) {
         MilitaryPower forces = ProductionPlanner.Weights.DEFAULT.forces(world);
-        int cities = world.cityCount();
+        int cities = world.cities().count();
         long[] threat = new long[cities];
         for (int city = 0; city < cities; city++) {
-            threat[city] = world.cityOwner(city) == player ? forces.airThreat(player, world.cityTile(city)) : 0;
+            threat[city] = world.cities().owner(city) == player ? forces.airThreat(player, world.cities().tile(city)) : 0;
         }
         GridTopology grid = world.map().grid();
         for (int unit = 0; unit < world.unitSlots(); unit++) {
@@ -212,7 +212,7 @@ final class AirWing {
             int best = World.NONE;
             long bestNeed = need;
             for (int city = 0; city < cities; city++) {
-                int tile = world.cityTile(city);
+                int tile = world.cities().tile(city);
                 if (threat[city] == 0 || tile == here || !held(world, player, city)
                         || grid.distance(here, tile) > def.rebase()) {
                     continue;

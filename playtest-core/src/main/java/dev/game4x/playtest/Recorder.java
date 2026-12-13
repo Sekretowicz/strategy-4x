@@ -413,8 +413,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (!checkOracle) {
             return;
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != player || MoodRules.disorder(world, city)) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != player || MoodRules.disorder(world, city)) {
                 continue;
             }
             oracle.check(world, city);
@@ -431,9 +431,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     void turnPlayed() {
         boolean[] still = new boolean[cityTiles.length];
         MilitaryPower forces = null;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int tile = world.cityTile(city);
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int tile = world.cities().tile(city);
+            int owner = world.cities().owner(city);
             int old = -1;
             for (int i = 0; i < cityTiles.length; i++) {
                 old = cityTiles[i] == tile ? i : old;
@@ -441,7 +441,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             if (old < 0) {
                 // Основан за ход — тем, кто основал: город мог тут же перейти к другой державе (культурой), и
                 // владелец уже не тот (иначе у нового владельца settlers_lost уходил в минус).
-                int founder = world.cityFounder(city);
+                int founder = world.cities().founder(city);
                 count(founder, Metric.CITIES_FOUNDED);
                 lastCityTurn = turn;
                 if (founder < players) {
@@ -451,9 +451,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 if (founder != owner) {
                     count(owner, Metric.CITIES_TAKEN);
                     count(founder, Metric.CITIES_LOST);
-                    event("city_taken", "player", label(owner), "from", label(founder), "city", world.cityName(city),
-                            "how", world.cityConquered(city) ? "captured" : "defected", "population",
-                            world.cityPopulation(city), "garrison", 0, "sameTurn", true);
+                    event("city_taken", "player", label(owner), "from", label(founder), "city", world.cities().name(city),
+                            "how", world.cities().conquered(city) ? "captured" : "defected", "population",
+                            world.cities().population(city), "garrison", 0, "sameTurn", true);
                 }
             } else {
                 still[old] = true;
@@ -461,16 +461,16 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                     count(owner, Metric.CITIES_TAKEN);
                     count(cityOwners[old], Metric.CITIES_LOST);
                     event("city_taken", "player", label(owner), "from", label(cityOwners[old]), "city",
-                            world.cityName(city), "how", world.cityConquered(city) ? "captured" : "defected",
-                            "population", world.cityPopulation(city), "garrison", cityGarrison[old]);
+                            world.cities().name(city), "how", world.cities().conquered(city) ? "captured" : "defected",
+                            "population", world.cities().population(city), "garrison", cityGarrison[old]);
                 }
                 // Смена, а не достройка: достроенное забирает щиты из ящика, при смене они остаются.
                 if (cityOwners[old] == owner && cityProduction[old] != production(city) && cityStock[old] > 0
-                        && world.cityShieldStock(city) >= cityStock[old]) {
+                        && world.cities().shieldStock(city) >= cityStock[old]) {
                     count(owner, Metric.PRODUCTION_SWITCHES);
                 }
                 for (int building = 0; building < world.buildings().size(); building++) {
-                    if (world.hasBuilding(city, building) && !cityBuildings[old][building]) {
+                    if (world.cities().hasBuilding(city, building) && !cityBuildings[old][building]) {
                         count(owner, Metric.BUILDINGS_BUILT);
                         decision("built", owner, city, "building", world.buildings().get(building).id());
                     }
@@ -565,13 +565,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /** Что город строит одним числом: постройки — за типами юнитов; {@code World.NONE} — ничего. */
     private int production(int city) {
-        return world.cityConstruction(city) != World.NONE ? world.unitTypes().size() + world.cityConstruction(city)
-                : world.cityBuild(city);
+        return world.cities().construction(city) != World.NONE ? world.unitTypes().size() + world.cities().construction(city)
+                : world.cities().build(city);
     }
 
     private String productionName(int city) {
-        return world.cityConstruction(city) != World.NONE ? world.buildings().get(world.cityConstruction(city)).id()
-                : world.cityBuild(city) != World.NONE ? world.unitTypes().get(world.cityBuild(city)).id() : "-";
+        return world.cities().construction(city) != World.NONE ? world.buildings().get(world.cities().construction(city)).id()
+                : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "-";
     }
 
     int freeLand() {
@@ -584,7 +584,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /** Новый город: где, чем богата округа, далеко ли от своих. */
     private void founded(int city, int owner) {
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         int[] area = new int[64];
         int count = grid.area(tile, 2, area);
         int food = 0;
@@ -600,13 +600,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             resources += world.map().resourceAt(area[i]) != null ? 1 : 0;
         }
         int nearest = -1;
-        for (int other = 0; other < world.cityCount(); other++) {
-            if (other != city && world.cityOwner(other) == owner) {
-                int distance = grid.distance(tile, world.cityTile(other));
+        for (int other = 0; other < world.cities().count(); other++) {
+            if (other != city && world.cities().owner(other) == owner) {
+                int distance = grid.distance(tile, world.cities().tile(other));
                 nearest = nearest < 0 ? distance : Math.min(nearest, distance);
             }
         }
-        event("city_founded", "player", label(owner), "city", world.cityName(city), "x", grid.x(tile), "y",
+        event("city_founded", "player", label(owner), "city", world.cities().name(city), "x", grid.x(tile), "y",
                 grid.y(tile), "terrain", world.map().terrainAt(tile).id(), "areaTiles", count, "areaFood", food,
                 "areaShields", shields, "areaCommerce", commerce, "areaWater", water, "areaResources", resources,
                 "river", world.map().rivers().borders(tile), "nearestOwnCity", nearest);
@@ -672,9 +672,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
      * назвать лучшим другое ({@code plannerTop}) — тогда выбор сделан замыслом или в других обстоятельствах.
      */
     private void chose(int city, MilitaryPower forces) {
-        int owner = world.cityOwner(city);
-        boolean building = world.cityConstruction(city) != World.NONE;
-        int index = building ? world.cityConstruction(city) : world.cityBuild(city);
+        int owner = world.cities().owner(city);
+        boolean building = world.cities().construction(city) != World.NONE;
+        int index = building ? world.cities().construction(city) : world.cities().build(city);
         List<Object[]> options = new ArrayList<>();
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         ProductionPlanner.choose(world, city, new CitySites(world, owner), forces, weights,
@@ -686,7 +686,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         options.sort((a, b) -> Long.compare((long) b[3], (long) a[3]));
         Map<String, Object> entry = decision("production", owner, city, building ? "building" : "unit",
                 productionName(city));
-        entry.put("cityPopulation", world.cityPopulation(city));
+        entry.put("cityPopulation", world.cities().population(city));
         entry.put("cityShields", CityRules.cityShields(world, city));
         List<Map<String, Object>> alternatives = new ArrayList<>();
         for (int i = 0; i < options.size(); i++) {
@@ -725,7 +725,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     private void remember() {
-        int cities = world.cityCount();
+        int cities = world.cities().count();
         cityTiles = new int[cities];
         cityOwners = new int[cities];
         cityNames = new String[cities];
@@ -734,14 +734,14 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         cityGarrison = new int[cities];
         cityBuildings = new boolean[cities][world.buildings().size()];
         for (int city = 0; city < cities; city++) {
-            cityTiles[city] = world.cityTile(city);
-            cityOwners[city] = world.cityOwner(city);
-            cityNames[city] = world.cityName(city);
+            cityTiles[city] = world.cities().tile(city);
+            cityOwners[city] = world.cities().owner(city);
+            cityNames[city] = world.cities().name(city);
             cityProduction[city] = production(city);
-            cityStock[city] = world.cityShieldStock(city);
+            cityStock[city] = world.cities().shieldStock(city);
             cityGarrison[city] = OccupationRules.garrison(world, city);
             for (int building = 0; building < cityBuildings[city].length; building++) {
-                cityBuildings[city][building] = world.hasBuilding(city, building);
+                cityBuildings[city][building] = world.cities().hasBuilding(city, building);
             }
         }
         campTiles = new int[world.barbarians().campCount()];
@@ -801,8 +801,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         for (int player = 0; player < players; player++) {
             danger[player] = WorkerPlanner.danger(world, player, new Reach(grid));
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             if (owner >= players) {
                 continue;
             }
@@ -812,8 +812,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             int shields = CityRules.cityShields(world, city);
             int commerce = CityRules.cityCommerce(world, city);
             now[owner][Metric.CITIES.ordinal()]++;
-            now[owner][Metric.CITIZENS.ordinal()] += world.cityPopulation(city);
-            now[owner][Metric.CULTURE.ordinal()] += world.cityCulture(city);
+            now[owner][Metric.CITIZENS.ordinal()] += world.cities().population(city);
+            now[owner][Metric.CULTURE.ordinal()] += world.cities().culture(city);
             now[owner][Metric.DISORDER.ordinal()] += MoodRules.disorder(world, city) ? 1 : 0;
             now[owner][Metric.FOOD_SURPLUS.ordinal()] += surplus;
             now[owner][Metric.SHIELDS.ordinal()] += shields;
@@ -822,25 +822,25 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             now[owner][Metric.TAXES.ordinal()] += CityRules.cityTaxes(world, city);
             now[owner][Metric.STARVING.ordinal()] += surplus < 0 ? 1 : 0;
             now[owner][Metric.ENTERTAINERS.ordinal()] += MoodRules.entertainers(mood);
-            int areaCount = CityRules.workArea(world, world.cityTile(city), workArea);
+            int areaCount = CityRules.workArea(world, world.cities().tile(city), workArea);
             for (int i = 0; i < areaCount; i++) {
-                boolean worked = workArea[i] != world.cityTile(city) && world.tileWorker(workArea[i]) == city;
+                boolean worked = workArea[i] != world.cities().tile(city) && world.tileWorker(workArea[i]) == city;
                 now[owner][Metric.WORKED_TILES.ordinal()] += worked ? 1 : 0;
                 now[owner][Metric.DANGER_TILES.ordinal()] += worked && Bits.get(danger[owner], workArea[i]) ? 1 : 0;
             }
             now[owner][Metric.RAW_TILES.ordinal()] += WorkerNeed.rawWorked(world, city);
             for (int building = 0; building < world.buildings().size(); building++) {
-                now[owner][Metric.BUILDINGS.ordinal()] += world.hasBuilding(city, building) ? 1 : 0;
+                now[owner][Metric.BUILDINGS.ordinal()] += world.cities().hasBuilding(city, building) ? 1 : 0;
             }
             producing.get(owner).merge(productionName(city), 1, Integer::sum);
             for (int resource = 0; resource < resourceTypes; resource++) {
                 resourceCities[owner][resource] += TradeRules.has(world, city, resource) ? 1 : 0;
             }
-            List<Object[]> series = citySamples.computeIfAbsent(world.cityTile(city), tile -> new ArrayList<>());
+            List<Object[]> series = citySamples.computeIfAbsent(world.cities().tile(city), tile -> new ArrayList<>());
             while (series.size() < index) {
                 series.add(null);
             }
-            series.add(new Object[] {world.cityPopulation(city), surplus, shields, commerce, productionName(city)});
+            series.add(new Object[] {world.cities().population(city), surplus, shields, commerce, productionName(city)});
         }
         int free = 0;
         int sites = 0;
@@ -950,7 +950,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         global[Metric.Global.LAND.ordinal()] = land;
         global[Metric.Global.FREE_LAND.ordinal()] = free;
         global[Metric.Global.CITY_SITES.ordinal()] = sites;
-        global[Metric.Global.CITIES.ordinal()] = world.cityCount();
+        global[Metric.Global.CITIES.ordinal()] = world.cities().count();
         global[Metric.Global.RUINS.ordinal()] = world.ruinCount();
         global[Metric.Global.VIOLATIONS.ordinal()] = violations;
         sampleTurns.add(turn);
@@ -1098,26 +1098,26 @@ final class Recorder implements MilitaryTrace, WorldEvents {
      */
     void loaded() {
         int cities = cityTiles.length;
-        if (cities != world.cityCount()) {
+        if (cities != world.cities().count()) {
             throw new WorldSave.Mismatch("The saved record knows " + cities + " cities, the world has "
-                    + world.cityCount());
+                    + world.cities().count());
         }
-        cityOwners = cityOwners.length == cities ? cityOwners : each(cities, world::cityOwner);
+        cityOwners = cityOwners.length == cities ? cityOwners : each(cities, world.cities()::owner);
         cityProduction = cityProduction.length == cities ? cityProduction : each(cities, this::production);
-        cityStock = cityStock.length == cities ? cityStock : each(cities, world::cityShieldStock);
+        cityStock = cityStock.length == cities ? cityStock : each(cities, world.cities()::shieldStock);
         cityGarrison = cityGarrison.length == cities ? cityGarrison
                 : each(cities, city -> OccupationRules.garrison(world, city));
         if (cityNames.length != cities) {
             cityNames = new String[cities];
             for (int city = 0; city < cities; city++) {
-                cityNames[city] = world.cityName(city);
+                cityNames[city] = world.cities().name(city);
             }
         }
         if (cityBuildings.length != cities) {
             cityBuildings = new boolean[cities][world.buildings().size()];
             for (int city = 0; city < cities; city++) {
                 for (int building = 0; building < cityBuildings[city].length; building++) {
-                    cityBuildings[city][building] = world.hasBuilding(city, building);
+                    cityBuildings[city][building] = world.cities().hasBuilding(city, building);
                 }
             }
         }
@@ -1164,7 +1164,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         entry.put("turn", turn);
         entry.put("kind", kind);
         entry.put("player", label(owner));
-        entry.put("city", city == World.NONE ? "-" : world.cityName(city));
+        entry.put("city", city == World.NONE ? "-" : world.cities().name(city));
         entry.put(what, id);
         decisions.add(entry);
         return entry;
@@ -1208,10 +1208,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         built[owner][type]++;
         count(owner, Metric.UNITS_BUILT);
         int city = world.cityAt(world.unitTile(unit));
-        if (owner < players && city != World.NONE && world.cityOwner(city) == owner) {
+        if (owner < players && city != World.NONE && world.cities().owner(city) == owner) {
             // Юнит появляется раньше, чем город отдаёт за него жителей: это размер города до постройки.
             Map<String, Object> entry = decision("built", owner, city, "unit", world.unitTypes().get(type).id());
-            entry.put("cityPopulation", world.cityPopulation(city));
+            entry.put("cityPopulation", world.cities().population(city));
             entry.put("playerCities", world.cityCountOf(owner));
         }
     }
@@ -1363,7 +1363,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         int enemy = campaign.enemy();
         int city = world.cityAt(campaign.targetTile());
         event(type, "player", label(player), "against", label(enemy), "target",
-                city == World.NONE ? "-" : world.cityName(city), "overseas", campaign.overseas(), "need",
+                city == World.NONE ? "-" : world.cities().name(city), "overseas", campaign.overseas(), "need",
                 campaign.need(), "ownAttack", forces.attack(player) / MilitaryPower.SCALE,
                 "ownDefense", forces.defense(player) / MilitaryPower.SCALE, "enemyAttack",
                 enemy < players ? forces.attack(enemy) / MilitaryPower.SCALE : 0, "enemyDefense",

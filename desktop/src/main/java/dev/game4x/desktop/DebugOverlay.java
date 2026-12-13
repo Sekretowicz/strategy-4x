@@ -95,9 +95,9 @@ final class DebugOverlay {
         rowsCity = city;
         rowCount = 0;
         options = 0;
-        int owner = world.cityOwner(city);
-        int building = world.cityConstruction(city);
-        int unit = world.cityBuild(city);
+        int owner = world.cities().owner(city);
+        int building = world.cities().construction(city);
+        int unit = world.cities().build(city);
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
         ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, owner),
                 weights.forces(world), weights, (isBuilding, index, turns, terms, score) -> {
@@ -208,7 +208,7 @@ final class DebugOverlay {
             return;
         }
         evaluations(world, snapshot, activePlayer);
-        boolean cityShown = city != World.NONE && city < world.cityCount();
+        boolean cityShown = city != World.NONE && city < world.cities().count();
         if (cityShown) {
             rows(world, snapshot, city);
         }
@@ -309,23 +309,23 @@ final class DebugOverlay {
         }
 
         if (cityShown) {
-            int owner = world.cityOwner(city);
+            int owner = world.cities().owner(city);
             int cost = CityRules.buildCost(world, city);
-            int stock = world.cityShieldStock(city);
+            int stock = world.cities().shieldStock(city);
             ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
             long mood = MoodRules.mood(world, city);
             float top = cityTop - 8;
             font.setColor(Color.WHITE);
-            font.draw(batch, world.cityName(city) + " (" + snapshot.playerName(owner) + ", size "
-                    + world.cityPopulation(city) + "): production priorities", cityX + 10, top);
+            font.draw(batch, world.cities().name(city) + " (" + snapshot.playerName(owner) + ", size "
+                    + world.cities().population(city) + "): production priorities", cityX + 10, top);
             font.setColor(DIM);
             font.draw(batch, "food " + CityRules.cityFood(world, city) + "  shields " + CityRules.cityShields(world, city)
                     + "  commerce " + CityRules.cityCommerce(world, city) + "  stock " + stock + "/" + cost
                     + (MoodRules.disorder(world, city) ? "  DISORDER" : ""), cityX + 10, top - 18);
             font.draw(batch, "mood " + MoodRules.happy(mood) + "/" + MoodRules.content(mood) + "/"
                     + MoodRules.unhappy(mood) + "  enemy attack near " + MilitaryPower.attackNear(world, owner,
-                    world.cityTile(city), weights.threatRadius(), weights.peaceThreatPercent()) / MilitaryPower.SCALE
-                    + "  tile defense " + CombatRules.defensePower(world, world.cityTile(city)), cityX + 10, top - 36);
+                    world.cities().tile(city), weights.threatRadius(), weights.peaceThreatPercent()) / MilitaryPower.SCALE
+                    + "  tile defense " + CombatRules.defensePower(world, world.cities().tile(city)), cityX + 10, top - 36);
             font.setColor(ProductionPlanner.committed(world, city) ? Color.ORANGE : Color.WHITE);
             font.draw(batch, ProductionPlanner.committed(world, city)
                     ? "planner would pick " + chosen + ", but the build is over half done: kept"

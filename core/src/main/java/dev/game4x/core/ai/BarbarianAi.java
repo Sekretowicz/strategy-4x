@@ -165,9 +165,9 @@ public final class BarbarianAi {
         int target = World.NONE;
         long best = Long.MAX_VALUE;
         GridTopology grid = world.map().grid();
-        for (int city = 0; city < world.cityCount(); city++) {
-            int at = world.cityTile(city);
-            if (world.cityOwner(city) == world.barbarianPlayer() || grid.distance(tile, at) > params.raidRange()) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            int at = world.cities().tile(city);
+            if (world.cities().owner(city) == world.barbarianPlayer() || grid.distance(tile, at) > params.raidRange()) {
                 continue;
             }
             long score = (CombatRules.defensePower(world, at) + 1L)

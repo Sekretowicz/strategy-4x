@@ -79,7 +79,7 @@ class DiplomacyRulesTest {
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_TECH);
         world.players().learn(0, DiplomacyFixture.WRITING);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CAPITAL);
-        world.setCapital(1, true);
+        world.cities().setCapital(1, true);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_GOLD);
         world.players().setPlayerGold(0, 50);
         DiplomacyRules.declareWar(world, 0, 1);

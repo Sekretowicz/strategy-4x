@@ -184,8 +184,8 @@ public final class ResearchRules {
     /** Сколько колб за ход дают города игрока. */
     public static int science(World world, int player) {
         int sum = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            sum += world.cityOwner(city) == player ? CityRules.cityScience(world, city) : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            sum += world.cities().owner(city) == player ? CityRules.cityScience(world, city) : 0;
         }
         return sum;
     }
@@ -196,8 +196,8 @@ public final class ResearchRules {
      */
     public static int income(World world, int player) {
         int sum = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            sum += world.cityOwner(city) == player ? CityRules.cityTaxes(world, city) : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            sum += world.cities().owner(city) == player ? CityRules.cityTaxes(world, city) : 0;
         }
         return sum - maintenance(world, player) - GovernmentRules.unitSupport(world, player);
     }
@@ -205,8 +205,8 @@ public final class ResearchRules {
     /** Сколько золота за ход игрок платит за содержание построек во всех своих городах. */
     public static int maintenance(World world, int player) {
         int sum = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            sum += world.cityOwner(city) == player ? BuildingRules.maintenance(world, city) : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            sum += world.cities().owner(city) == player ? BuildingRules.maintenance(world, city) : 0;
         }
         return sum;
     }

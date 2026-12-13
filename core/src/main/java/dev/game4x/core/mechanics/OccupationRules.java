@@ -48,8 +48,8 @@ public final class OccupationRules {
     /** Общая культура державы: сумма по её городам. */
     public static long culture(World world, int player) {
         long sum = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            sum += world.cityOwner(city) == player ? world.cityCulture(city) : 0;
+        for (int city = 0; city < world.cities().count(); city++) {
+            sum += world.cities().owner(city) == player ? world.cities().culture(city) : 0;
         }
         return sum;
     }
@@ -59,9 +59,9 @@ public final class OccupationRules {
      * Сила юнита не важна; корабли, авиация, поселенцы и рабочие не считаются.
      */
     public static int garrison(World world, int city) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int count = 0;
-        for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
             UnitDef def = world.unitDef(unit);
             count += world.unitOwner(unit) == owner && world.unitLand(unit) && (def.attack() > 0 || def.defense() > 0)
                     ? 1 : 0;
@@ -77,11 +77,11 @@ public final class OccupationRules {
      */
     public static int resistChance(World world, int city, boolean keep) {
         OccupationParams params = params(world);
-        int nation = world.cityResistNation(city);
+        int nation = world.cities().resistNation(city);
         if (!params.resistance() || nation == World.NONE) {
             return 0;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int step = params.step(culture(world, owner), culture(world, nation));
         int chance = keep ? params.keep(step) : params.resist(step);
         int government = world.players().playerGovernment(owner);
@@ -100,12 +100,12 @@ public final class OccupationRules {
         if (!params(world).motherCountry()) {
             return 0;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int count = 0;
         for (int nation = 0; nation < world.playerCount(); nation++) {
             if (nation != owner && world.diplomacy().atWar(owner, nation)) {
-                count += world.cityNationals(city, nation)
-                        - (world.cityResistNation(city) == nation ? world.cityResisters(city) : 0);
+                count += world.cities().nationals(city, nation)
+                        - (world.cities().resistNation(city) == nation ? world.cities().resisters(city) : 0);
             }
         }
         return count;
@@ -118,15 +118,15 @@ public final class OccupationRules {
      * владелец, H — 2 при беспорядках и ½ при празднике, Cte / Cty — отношение общих культур держав.
      */
     public static long flipPressure(World world, int city, int rival) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         if (params(world).flipDistance() <= 0 || rival == owner || rival >= world.playerCount()
                 || !world.playerAlive(rival)) {
             return 0;
         }
-        int foreign = world.cityNationals(city, rival)
-                + (world.cityResistNation(city) == rival ? world.cityResisters(city) : 0);
+        int foreign = world.cities().nationals(city, rival)
+                + (world.cities().resistNation(city) == rival ? world.cities().resisters(city) : 0);
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             foreign += world.tileOwner(area[i]) == rival ? 1 : 0;
         }
@@ -135,7 +135,7 @@ public final class OccupationRules {
         }
         long theirs = culture(world, rival);
         long ours = Math.max(1, culture(world, owner));
-        int local = world.cityPastCulture(city, rival) > world.cityCulture(city) ? 2 : 1;
+        int local = world.cities().pastCulture(city, rival) > world.cities().culture(city) ? 2 : 1;
         // Настроение удваивает или делит давление пополам: считаем в половинах.
         int halves = MoodRules.disorder(world, city) ? 4 : MoodRules.celebrating(world, city) ? 1 : 2;
         return foreign * local * halves * theirs * PRESSURE_SCALE / (2 * ours);
@@ -148,16 +148,16 @@ public final class OccupationRules {
      */
     public static long flipDivisor(World world, int city, int rival) {
         OccupationParams params = params(world);
-        int ownCapital = DiplomacyRules.capital(world, world.cityOwner(city));
+        int ownCapital = DiplomacyRules.capital(world, world.cities().owner(city));
         int theirCapital = DiplomacyRules.capital(world, rival);
         long base = params.flipDistance();
         if (ownCapital == World.NONE || theirCapital == World.NONE) {
             return base;
         }
         GridTopology grid = world.map().grid();
-        int tile = world.cityTile(city);
-        long own = Math.max(1, grid.distance(tile, world.cityTile(ownCapital)));
-        long their = Math.max(1, grid.distance(tile, world.cityTile(theirCapital)));
+        int tile = world.cities().tile(city);
+        long own = Math.max(1, grid.distance(tile, world.cities().tile(ownCapital)));
+        long their = Math.max(1, grid.distance(tile, world.cities().tile(theirCapital)));
         long divisor = base * their / own;
         return Math.max(Math.max(1, base / params.flipSpread()), Math.min(base * params.flipSpread(), divisor));
     }
@@ -167,7 +167,7 @@ public final class OccupationRules {
      * переходит никогда.
      */
     public static int flipChance(World world, int city, int rival) {
-        if (world.isCapital(city)) {
+        if (world.cities().isCapital(city)) {
             return 0;
         }
         long pressure = flipPressure(world, city, rival) - (long) garrison(world, city) * PRESSURE_SCALE;
@@ -188,7 +188,7 @@ public final class OccupationRules {
 
     /** Гарнизон, при котором город не перейдёт ни к кому: наибольшее давление, округлённое вверх. */
     public static int safeGarrison(World world, int city) {
-        if (world.isCapital(city)) {
+        if (world.cities().isCapital(city)) {
             return 0;
         }
         long worst = 0;
@@ -203,7 +203,7 @@ public final class OccupationRules {
      * ({@link #safeGarrison}) пограничному городу обходится дорого, а малый риск терпим.
      */
     public static int garrisonFor(World world, int city, int maxChance) {
-        if (world.isCapital(city)) {
+        if (world.cities().isCapital(city)) {
             return 0;
         }
         long worst = 0;
@@ -227,7 +227,7 @@ public final class OccupationRules {
         if (!params.active() && world.rules().governments().isEmpty()) {
             return;
         }
-        for (int city = 0; city < world.cityCount(); city++) {
+        for (int city = 0; city < world.cities().count(); city++) {
             resist(world, city, params, random);
             assimilate(world, city, random);
             // Последним: переход меняет владельца города.
@@ -243,35 +243,35 @@ public final class OccupationRules {
      * @return сколько жителей сопротивляется
      */
     public static int settle(World world, int city, RandomGenerator random) {
-        int nation = world.cityResistNation(city);
-        if (nation == World.NONE || !world.cityUnsettled(city)) {
-            return world.cityResisters(city);
+        int nation = world.cities().resistNation(city);
+        if (nation == World.NONE || !world.cities().unsettled(city)) {
+            return world.cities().resisters(city);
         }
         int chance = resistChance(world, city, false);
         int resisters = 0;
-        for (int citizen = world.cityNationals(city, nation); citizen > 0; citizen--) {
+        for (int citizen = world.cities().nationals(city, nation); citizen > 0; citizen--) {
             resisters += random.nextInt(100) < chance ? 1 : 0;
         }
-        world.setCityResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
+        world.cities().setResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
         CityRules.assignWorkers(world, city);
         return resisters;
     }
 
     private static void resist(World world, int city, OccupationParams params, RandomGenerator random) {
-        int nation = world.cityResistNation(city);
+        int nation = world.cities().resistNation(city);
         if (nation == World.NONE) {
             return;
         }
-        if (world.cityUnsettled(city)) {
+        if (world.cities().unsettled(city)) {
             settle(world, city, random);
             return;
         }
-        int resisters = world.cityResisters(city);
+        int resisters = world.cities().resisters(city);
         int chance = resistChance(world, city, true);
         for (int tries = Math.min(resisters, garrison(world, city) * params.quelledPerUnit()); tries > 0; tries--) {
             resisters -= random.nextInt(100) < chance ? 0 : 1;
         }
-        world.setCityResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
+        world.cities().setResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
         CityRules.assignWorkers(world, city);
     }
 
@@ -287,7 +287,7 @@ public final class OccupationRules {
     }
 
     private static void assimilate(World world, int city, RandomGenerator random) {
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         int chance = assimilationChance(world, owner);
         if (chance <= 0) {
             return;
@@ -296,15 +296,15 @@ public final class OccupationRules {
         int from = World.NONE;
         int most = 0;
         for (int nation = 0; nation <= world.playerCount(); nation++) {
-            int count = nation == owner ? 0 : world.cityNationals(city, nation)
-                    - (world.cityResistNation(city) == nation ? world.cityResisters(city) : 0);
+            int count = nation == owner ? 0 : world.cities().nationals(city, nation)
+                    - (world.cities().resistNation(city) == nation ? world.cities().resisters(city) : 0);
             if (count > most) {
                 most = count;
                 from = nation;
             }
         }
         if (from != World.NONE && random.nextInt(100) < chance) {
-            world.assimilate(city, from);
+            world.cities().assimilate(city, from);
         }
     }
 

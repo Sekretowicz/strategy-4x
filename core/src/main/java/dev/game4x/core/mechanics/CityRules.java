@@ -138,8 +138,8 @@ public final class CityRules {
             }
         } else {
             int minDistance = world.rules().minCityDistance();
-            for (int city = 0; city < world.cityCount(); city++) {
-                if (grid.distance(tile, world.cityTile(city)) < minDistance) {
+            for (int city = 0; city < world.cities().count(); city++) {
+                if (grid.distance(tile, world.cities().tile(city)) < minDistance) {
                     return FoundCity.TOO_CLOSE;
                 }
             }
@@ -165,8 +165,8 @@ public final class CityRules {
             return;
         }
         int[] around = new int[(2 * minDistance - 1) * (2 * minDistance - 1)];
-        for (int city = 0; city < world.cityCount(); city++) {
-            int center = world.cityTile(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int center = world.cities().tile(city);
             int count = grid.area(center, minDistance - 1, around);
             for (int i = 0; i < count; i++) {
                 if (grid.distance(around[i], center) < minDistance) {
@@ -220,8 +220,8 @@ public final class CityRules {
 
     /** Носит ли это имя какой-нибудь город на карте. */
     private static boolean cityNamed(World world, String name) {
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (name.equals(world.cityName(city))) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (name.equals(world.cities().name(city))) {
                 return true;
             }
         }
@@ -243,7 +243,7 @@ public final class CityRules {
         }
         claimBorders(world, city, world.rules().borderRadius());
         assignWorkers(world, city);
-        world.setCityBuild(city, defaultProduction(world, city));
+        world.cities().setBuild(city, defaultProduction(world, city));
         return city;
     }
 
@@ -280,7 +280,7 @@ public final class CityRules {
 
     /** Сколько раз культура города раздвинула его границы: пороги — владельца города. */
     public static int borderLevel(World world, int city) {
-        return borderLevel(world.rules(), world.borderCulturePercent(world.cityOwner(city)), world.cityCulture(city));
+        return borderLevel(world.rules(), world.borderCulturePercent(world.cities().owner(city)), world.cities().culture(city));
     }
 
     /** На сколько шагов от города сейчас простираются его границы: начальный радиус плюс уровень культуры. */
@@ -304,7 +304,7 @@ public final class CityRules {
             threshold *= rules.borderFactor();
         }
         // Вверх: культура с дробным порогом раздвигает границы, только перейдя его.
-        threshold = (threshold * world.borderCulturePercent(world.cityOwner(city)) + 99) / 100;
+        threshold = (threshold * world.borderCulturePercent(world.cities().owner(city)) + 99) / 100;
         return (int) Math.min(threshold, Integer.MAX_VALUE);
     }
 
@@ -360,7 +360,7 @@ public final class CityRules {
      * @return сколько клеток город получил
      */
     public static int claimBorders(World world, int city, int radius) {
-        int center = world.cityTile(city);
+        int center = world.cities().tile(city);
         int[] around = new int[side(radius)];
         int count = borderArea(world, center, radius, around);
         int claimed = 0;
@@ -385,7 +385,7 @@ public final class CityRules {
      */
     public static void setCulture(World world, int city, int culture) {
         int before = borderRadius(world, city);
-        world.setCityCulture(city, Math.max(0, culture));
+        world.cities().setCulture(city, Math.max(0, culture));
         int after = borderRadius(world, city);
         // По шагу за раз: ближние клетки достаются раньше дальних.
         for (int radius = before + 1; radius <= after; radius++) {
@@ -431,7 +431,7 @@ public final class CityRules {
 
     /** Может ли город обрабатывать клетку: она в его рабочей округе и в территории его владельца, без города. */
     private static boolean canWork(World world, int city, int tile) {
-        return world.tileOwner(tile) == world.cityOwner(city)
+        return world.tileOwner(tile) == world.cities().owner(city)
                 && world.cityAt(tile) == World.NONE
                 && (world.tileWorker(tile) == World.NONE || world.tileWorker(tile) == city);
     }
@@ -443,7 +443,7 @@ public final class CityRules {
      * усмиряет город ({@link #keepOrder}).
      */
     public static void assignWorkers(World world, int city) {
-        int governor = world.cityGovernor(city);
+        int governor = world.cities().governor(city);
         assignWorkers(world, city, foodWeight(governor), shieldsWeight(governor), commerceWeight(governor));
         keepOrder(world, city);
     }
@@ -469,7 +469,7 @@ public final class CityRules {
      * @return изменилась ли расстановка
      */
     public static boolean keepOrder(World world, int city) {
-        int governor = world.cityGovernor(city);
+        int governor = world.cities().governor(city);
         if ((governor & CityGovernor.MOODS) == 0 || !world.rules().mood().active()) {
             return false;
         }
@@ -481,7 +481,7 @@ public final class CityRules {
         }
         boolean changed = false;
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         for (int idle = citizens(world, city) - workingCitizens(world, city); idle > 0; idle--) {
             int best = bestFreeTile(world, city, area, count, food, shields, commerce);
             if (best == GridTopology.NO_TILE) {
@@ -506,7 +506,7 @@ public final class CityRules {
      */
     public static int calm(World world, int city, int foodWeight, int shieldsWeight, int commerceWeight) {
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         int removed = 0;
         while (MoodRules.disorder(world, city)) {
             int worst = GridTopology.NO_TILE;
@@ -554,7 +554,7 @@ public final class CityRules {
      */
     public static void assignWorkers(World world, int city, int foodWeight, int shieldsWeight, int commerceWeight) {
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             if (world.tileWorker(area[i]) == city) {
                 world.setTileWorker(area[i], World.NONE);
@@ -583,7 +583,7 @@ public final class CityRules {
 
     /** Насколько клетка хороша для жителя этого города: урожай с прибавками построек, взвешенный. */
     private static int score(World world, int city, int tile) {
-        int governor = world.cityGovernor(city);
+        int governor = world.cities().governor(city);
         return score(world, city, tile, foodWeight(governor), shieldsWeight(governor), commerceWeight(governor));
     }
 
@@ -595,13 +595,13 @@ public final class CityRules {
 
     /** Жители, которыми город распоряжается: все, кроме сопротивляющихся новому владельцу. */
     public static int citizens(World world, int city) {
-        return world.cityPopulation(city) - world.cityResisters(city);
+        return world.cities().population(city) - world.cities().resisters(city);
     }
 
     /** Сколько жителей города сейчас обрабатывают клетки. */
     public static int workingCitizens(World world, int city) {
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         int working = 0;
         for (int i = 0; i < count; i++) {
             working += world.tileWorker(area[i]) == city ? 1 : 0;
@@ -622,7 +622,7 @@ public final class CityRules {
             return true;
         }
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         boolean inArea = false;
         for (int i = 0; i < count; i++) {
             inArea |= area[i] == tile;
@@ -653,7 +653,7 @@ public final class CityRules {
      * городов.
      */
     public static void capture(World world, int city, int newOwner) {
-        if (world.rules().mood().occupation().active() && world.cityPopulation(city) <= 1) {
+        if (world.rules().mood().occupation().active() && world.cities().population(city) <= 1) {
             destroy(world, city, newOwner);
             return;
         }
@@ -665,12 +665,12 @@ public final class CityRules {
      * казны, а в мире остаются руины ({@link World#addRuin}). Действует в правилах с последствиями захвата.
      */
     private static void destroy(World world, int city, int newOwner) {
-        int oldOwner = world.cityOwner(city);
-        int population = world.cityPopulation(city);
+        int oldOwner = world.cities().owner(city);
+        int population = world.cities().population(city);
         int gold = plunder(world, city);
         world.players().setPlayerGold(oldOwner, world.players().playerGold(oldOwner) - gold);
         world.players().setPlayerGold(newOwner, world.players().playerGold(newOwner) + gold);
-        world.addRuin(world.cityTile(city), world.cityName(city), oldOwner, newOwner, gold, World.RUIN_DESTROYED);
+        world.addRuin(world.cities().tile(city), world.cities().name(city), oldOwner, newOwner, gold, World.RUIN_DESTROYED);
         WarRules.cityRazed(world, newOwner, oldOwner);
         BuildingRules.cityLost(world, city, newOwner);
         erase(world, city);
@@ -683,10 +683,10 @@ public final class CityRules {
      * уходит в его столицу (нет столицы — пропадает). Жители не сопротивляются, очков победы за город никто не получает.
      */
     public static void cede(World world, int city, int newOwner) {
-        int tile = world.cityTile(city);
-        int oldOwner = world.cityOwner(city);
+        int tile = world.cities().tile(city);
+        int oldOwner = world.cities().owner(city);
         int capital = DiplomacyRules.capital(world, oldOwner);
-        int home = capital == World.NONE || capital == city ? World.NONE : world.cityTile(capital);
+        int home = capital == World.NONE || capital == city ? World.NONE : world.cities().tile(capital);
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.firstUnitAt(tile)) {
             if (home == World.NONE || world.unitOwner(unit) != oldOwner) {
                 world.removeUnit(unit);
@@ -710,9 +710,9 @@ public final class CityRules {
                 citizen = citizen == 0 ? each : Math.min(citizen, each);
             }
         }
-        long worth = (long) world.cityPopulation(city) * (citizen == 0 ? 10 : citizen);
+        long worth = (long) world.cities().population(city) * (citizen == 0 ? 10 : citizen);
         for (int building = 0; building < world.buildings().size(); building++) {
-            worth += world.hasBuilding(city, building) ? Math.max(0, world.buildings().get(building).cost()) : 0;
+            worth += world.cities().hasBuilding(city, building) ? Math.max(0, world.buildings().get(building).cost()) : 0;
         }
         return worth;
     }
@@ -724,14 +724,14 @@ public final class CityRules {
      * иначе перешедший город стоял пустым и его брали первым же шагом (решение пользователя от 2026-11-14).
      */
     public static void defect(World world, int city, int newOwner) {
-        int tile = world.cityTile(city);
+        int tile = world.cities().tile(city);
         for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.firstUnitAt(tile)) {
             world.removeUnit(unit);
         }
         transfer(world, city, newOwner, false);
         int defender = bestDefender(world, city);
         if (defender != World.NONE) {
-            world.addUnit(defender, newOwner, world.cityTile(city));
+            world.addUnit(defender, newOwner, world.cities().tile(city));
         }
     }
 
@@ -744,42 +744,42 @@ public final class CityRules {
         if (!world.rules().mood().occupation().active()) {
             return 0;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         long citizens = 0;
-        for (int other = 0; other < world.cityCount(); other++) {
-            citizens += world.cityOwner(other) == owner ? world.cityPopulation(other) : 0;
+        for (int other = 0; other < world.cities().count(); other++) {
+            citizens += world.cities().owner(other) == owner ? world.cities().population(other) : 0;
         }
-        return (int) ((long) world.players().playerGold(owner) * world.cityPopulation(city) / (citizens + 1));
+        return (int) ((long) world.players().playerGold(owner) * world.cities().population(city) / (citizens + 1));
     }
 
     private static void transfer(World world, int city, int newOwner, boolean conquest) {
-        int oldOwner = world.cityOwner(city);
-        world.setCityLoot(city, World.NONE, World.NONE);
+        int oldOwner = world.cities().owner(city);
+        world.cities().setLoot(city, World.NONE, World.NONE);
         if (conquest) {
             int gold = plunder(world, city);
             world.players().setPlayerGold(oldOwner, world.players().playerGold(oldOwner) - gold);
             world.players().setPlayerGold(newOwner, world.players().playerGold(newOwner) + gold);
-            world.setCityLoot(city, gold, oldOwner);
+            world.cities().setLoot(city, gold, oldOwner);
             WarRules.cityCaptured(world, newOwner, oldOwner);
         }
-        int population = world.cityPopulation(city);
-        boolean wasCapital = world.isCapital(city);
+        int population = world.cities().population(city);
+        boolean wasCapital = world.cities().isCapital(city);
         // Культура — своя у каждого владельца: прежний уносит память о своей, новый начинает с того, что
         // накопил здесь сам, когда владел городом раньше (никогда не владел — с нуля). Границы, как и при
         // любой потере культуры, не сжимаются.
-        world.setCityPastCulture(city, oldOwner, world.cityCulture(city));
-        world.setCityCulture(city, 0);
+        world.cities().setPastCulture(city, oldOwner, world.cities().culture(city));
+        world.cities().setCulture(city, 0);
         BuildingRules.cityLost(world, city, newOwner);
         world.setCityOwner(city, newOwner);
         // Прежнее сопротивление кончилось вместе с прежним владельцем; кто станет сопротивляться новому,
         // решится в конце хода (OccupationRules.endTurn) — там есть генератор случайных чисел.
         boolean resists = conquest && world.rules().mood().occupation().resistance()
-                && world.cityNationals(city, oldOwner) > 0;
-        world.setCityResistance(city, resists ? oldOwner : World.NONE, 0, resists);
-        setCulture(world, city, world.cityPastCulture(city, newOwner));
+                && world.cities().nationals(city, oldOwner) > 0;
+        world.cities().setResistance(city, resists ? oldOwner : World.NONE, 0, resists);
+        setCulture(world, city, world.cities().pastCulture(city, newOwner));
         BuildingRules.captured(world, city);
-        world.setCityShieldStock(city, 0);
-        world.setCityBuild(city, defaultProduction(world, city));
+        world.cities().setShieldStock(city, 0);
+        world.cities().setBuild(city, defaultProduction(world, city));
         // Соседние города прежнего владельца теряют клетки, ушедшие вместе с городом.
         int tiles = world.map().grid().tileCount();
         for (int tile = 0; tile < tiles; tile++) {
@@ -790,8 +790,8 @@ public final class CityRules {
             }
         }
         assignWorkers(world, city);
-        for (int other = 0; wasCapital && other < world.cityCount(); other++) {
-            if (world.cityOwner(other) == oldOwner) {
+        for (int other = 0; wasCapital && other < world.cities().count(); other++) {
+            if (world.cities().owner(other) == oldOwner) {
                 BuildingRules.makeCapital(world, other);
                 break;
             }
@@ -809,24 +809,24 @@ public final class CityRules {
      * ({@link World#RUIN_RAZED}), прочий — пропал сам ({@link World#RUIN_FALLEN}).
      */
     public static void raze(World world, int city) {
-        int owner = world.cityOwner(city);
-        if (world.cityConquered(city)) {
-            world.addRuin(world.cityTile(city), world.cityName(city), world.cityTakenFrom(city), owner,
-                    world.cityLoot(city), World.RUIN_RAZED);
+        int owner = world.cities().owner(city);
+        if (world.cities().conquered(city)) {
+            world.addRuin(world.cities().tile(city), world.cities().name(city), world.cities().takenFrom(city), owner,
+                    world.cities().loot(city), World.RUIN_RAZED);
         } else {
-            world.addRuin(world.cityTile(city), world.cityName(city), owner, World.NONE, 0, World.RUIN_FALLEN);
+            world.addRuin(world.cities().tile(city), world.cities().name(city), owner, World.NONE, 0, World.RUIN_FALLEN);
         }
         // Взятый город программы прежнего владельца уже не держит: она ушла при взятии.
-        BuildingRules.cityLost(world, city, world.cityConquered(city) ? owner : World.NONE);
+        BuildingRules.cityLost(world, city, world.cities().conquered(city) ? owner : World.NONE);
         erase(world, city);
     }
 
     private static void erase(World world, int city) {
-        int owner = world.cityOwner(city);
-        boolean wasCapital = world.isCapital(city);
+        int owner = world.cities().owner(city);
+        boolean wasCapital = world.cities().isCapital(city);
         // Жители других городов, работавшие в его границах: клетки станут ничьими, и они останутся без дела.
-        int last = world.cityCount() - 1;
-        int[] displaced = new int[world.cityCount()];
+        int last = world.cities().count() - 1;
+        int[] displaced = new int[world.cities().count()];
         for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
             int worker = world.tileWorker(tile);
             if (world.tileBorderCity(tile) == city && worker != World.NONE && worker != city) {
@@ -835,7 +835,7 @@ public final class CityRules {
         }
         displaced[city] = displaced[last];
         world.removeCity(city);
-        for (int other = 0; other < world.cityCount(); other++) {
+        for (int other = 0; other < world.cities().count(); other++) {
             for (int radius = 1, reach = borderRadius(world, other); radius <= reach; radius++) {
                 claimBorders(world, other, radius);
             }
@@ -843,8 +843,8 @@ public final class CityRules {
                 placeIdleCitizen(world, other);
             }
         }
-        for (int other = 0; wasCapital && other < world.cityCount(); other++) {
-            if (world.cityOwner(other) == owner) {
+        for (int other = 0; wasCapital && other < world.cities().count(); other++) {
+            if (world.cities().owner(other) == owner) {
                 BuildingRules.makeCapital(world, other);
                 break;
             }
@@ -887,7 +887,7 @@ public final class CityRules {
 
     /** Может ли город строить тип, не глядя на устаревание: технология, ресурсы, цивилизация, берег. */
     static Build canBuildIgnoringUpgrades(World world, int city, int unitType) {
-        if (city < 0 || city >= world.cityCount()) {
+        if (city < 0 || city >= world.cities().count()) {
             return Build.NO_CITY;
         }
         if (unitType < 0 || unitType >= world.unitTypes().size()) {
@@ -897,7 +897,7 @@ public final class CityRules {
         if (def.cost() <= 0 || !def.tags().contains(UnitRules.TAG_BUILDABLE)) {
             return Build.NOT_BUILDABLE;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         CivDef civ = world.players().playerCiv(owner);
         if (civ != null && !def.civs().isEmpty() && !def.civs().contains(civ.id())) {
             return Build.OTHER_CIV;
@@ -906,7 +906,7 @@ public final class CityRules {
         if (tech != World.NONE && !world.players().knows(owner, tech)) {
             return Build.NO_TECH;
         }
-        if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cityTile(city))) {
+        if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cities().tile(city))) {
             return Build.NEEDS_COAST;
         }
         // Как в Civ3: нужен каждый ресурс, и дойти он должен до самого города. Без него тип не строится, а
@@ -942,7 +942,7 @@ public final class CityRules {
         if (canBuild(world, city, unitType) != Build.OK) {
             return false;
         }
-        world.setCityBuild(city, unitType);
+        world.cities().setBuild(city, unitType);
         return true;
     }
 
@@ -998,16 +998,16 @@ public final class CityRules {
      */
     public static int turnsToBuild(World world, int city) {
         int cost = buildCost(world, city);
-        return cost < 0 ? -1 : turnsToBuild(cost, world.cityShieldStock(city), cityShields(world, city));
+        return cost < 0 ? -1 : turnsToBuild(cost, world.cities().shieldStock(city), cityShields(world, city));
     }
 
     /** Цена того, что город строит, — постройки или юнита; -1 — он ничего не строит. */
     public static int buildCost(World world, int city) {
-        int construction = world.cityConstruction(city);
+        int construction = world.cities().construction(city);
         if (construction != World.NONE) {
             return BuildingRules.cost(world, city, construction);
         }
-        int build = world.cityBuild(city);
+        int build = world.cities().build(city);
         return build == World.NONE ? -1 : world.unitTypes().get(build).cost();
     }
 
@@ -1035,8 +1035,8 @@ public final class CityRules {
     public static void endTurn(World world, int city) {
         // За ход могло измениться многое (ушёл гарнизон, перерезали дорогу): наместник наводит порядок.
         keepOrder(world, city);
-        if (world.cityResentment(city) > 0) {
-            world.setCityResentment(city, world.cityResentment(city) - 1);
+        if (world.cities().resentment(city) > 0) {
+            world.cities().setResentment(city, world.cities().resentment(city) - 1);
         }
         // Настроение и щиты — какими были к концу хода: рост города в этот ход их уже не меняет.
         boolean disorder = MoodRules.disorder(world, city);
@@ -1045,7 +1045,7 @@ public final class CityRules {
         endTurnProduction(world, city, shields);
         int culture = BuildingRules.cultureGain(world, city);
         if (culture > 0) {
-            setCulture(world, city, world.cityCulture(city) + culture);
+            setCulture(world, city, world.cities().culture(city) + culture);
         }
         // Построенный юнит или постройка могли успокоить город: наместник возвращает жителей на клетки.
         keepOrder(world, city);
@@ -1056,30 +1056,30 @@ public final class CityRules {
      * Постройку, которую строить больше нельзя (чудо достроил другой), город бросает, щиты остаются.
      */
     private static void endTurnConstruction(World world, int city, int shields) {
-        int construction = world.cityConstruction(city);
-        int stock = world.cityShieldStock(city) + shields;
+        int construction = world.cities().construction(city);
+        int stock = world.cities().shieldStock(city) + shields;
         int perGold = BuildingRules.shieldsPerGold(world, construction);
         if (perGold > 0) {
             // «Богатство» не достраивается: щиты уходят в казну, остаток ждёт следующего хода.
-            int owner = world.cityOwner(city);
+            int owner = world.cities().owner(city);
             world.players().setPlayerGold(owner, world.players().playerGold(owner) + stock / perGold);
-            world.setCityShieldStock(city, stock % perGold);
+            world.cities().setShieldStock(city, stock % perGold);
             return;
         }
         boolean allowed = BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK;
         int cost = BuildingRules.cost(world, city, construction);
         if (allowed && stock < cost) {
-            world.setCityShieldStock(city, stock);
+            world.cities().setShieldStock(city, stock);
             return;
         }
         if (allowed) {
             BuildingRules.complete(world, city, construction);
-            VictoryRules.wonderBuilt(world, world.cityOwner(city), construction);
+            VictoryRules.wonderBuilt(world, world.cities().owner(city), construction);
             stock -= cost;
         }
-        world.setCityBuild(city, defaultProduction(world, city));
+        world.cities().setBuild(city, defaultProduction(world, city));
         int next = buildCost(world, city);
-        world.setCityShieldStock(city, next < 0 ? stock : Math.min(stock, next));
+        world.cities().setShieldStock(city, next < 0 ? stock : Math.min(stock, next));
     }
 
     /**
@@ -1088,23 +1088,23 @@ public final class CityRules {
      * Civ3, не пропадает, а переходит на следующего юнита — но не больше его цены.
      */
     private static void endTurnProduction(World world, int city, int shields) {
-        if (world.cityConstruction(city) != World.NONE) {
+        if (world.cities().construction(city) != World.NONE) {
             endTurnConstruction(world, city, shields);
             return;
         }
-        int build = world.cityBuild(city);
+        int build = world.cities().build(city);
         if (build != World.NONE && canBuildIgnoringUpgrades(world, city, build) == Build.NEEDS_RESOURCE) {
             // Ресурс пропал, пока юнит строился: как в Civ3, город берётся за то, что ему доступно; щиты остаются.
             build = defaultProduction(world, city);
-            world.setCityBuild(city, build);
+            world.cities().setBuild(city, build);
         }
         if (build == World.NONE) {
             return;
         }
         UnitDef def = world.unitTypes().get(build);
-        int stock = world.cityShieldStock(city) + shields;
-        if (stock >= def.cost() && world.cityPopulation(city) > def.populationCost()) {
-            int unit = world.addUnit(build, world.cityOwner(city), world.cityTile(city));
+        int stock = world.cities().shieldStock(city) + shields;
+        if (stock >= def.cost() && world.cities().population(city) > def.populationCost()) {
+            int unit = world.addUnit(build, world.cities().owner(city), world.cities().tile(city));
             // Казармы и им подобные выпускают юнита опытнее обычного.
             int level = BuildingRules.unitLevel(world, city, build);
             if (level != world.unitLevel(unit)) {
@@ -1114,28 +1114,28 @@ public final class CityRules {
             stock -= def.cost();
             if (def.populationCost() > 0) {
                 // Юнит той национальности, что и ушедший в него житель; уходят сперва чужие.
-                world.setUnitNation(unit, world.removeCitizen(city));
-                world.setCityPopulation(city, world.cityPopulation(city) - (def.populationCost() - 1));
+                world.setUnitNation(unit, world.cities().removeCitizen(city));
+                world.cities().setPopulation(city, world.cities().population(city) - (def.populationCost() - 1));
                 assignWorkers(world, city);
             }
         }
-        world.setCityShieldStock(city, Math.min(stock, def.cost()));
+        world.cities().setShieldStock(city, Math.min(stock, def.cost()));
     }
 
     private static void endTurnFood(World world, int city, boolean disorder) {
         int surplus = cityFoodSurplus(world, city);
-        int stock = world.cityFoodStock(city) + (disorder ? Math.min(0, surplus) : surplus);
-        if (stock >= growthFood(world, city) && world.cityPopulation(city) >= BuildingRules.maxPopulation(world, city)) {
+        int stock = world.cities().foodStock(city) + (disorder ? Math.min(0, surplus) : surplus);
+        if (stock >= growthFood(world, city) && world.cities().population(city) >= BuildingRules.maxPopulation(world, city)) {
             // Расти некуда (нет акведука или больницы): запас остаётся полным.
-            world.setCityFoodStock(city, growthFood(world, city));
+            world.cities().setFoodStock(city, growthFood(world, city));
         } else if (stock >= growthFood(world, city)) {
             // Чудо вроде долголетия прибавляет за рост больше одного жителя, но не сверх предела размера.
-            int grown = 1 + BuildingRules.empireFlat(world, world.cityOwner(city), Stat.GROWTH_CITIZENS);
-            world.setCityPopulation(city, Math.min(world.cityPopulation(city) + grown,
-                    Math.max(world.cityPopulation(city) + 1, BuildingRules.maxPopulation(world, city))));
+            int grown = 1 + BuildingRules.empireFlat(world, world.cities().owner(city), Stat.GROWTH_CITIZENS);
+            world.cities().setPopulation(city, Math.min(world.cities().population(city) + grown,
+                    Math.max(world.cities().population(city) + 1, BuildingRules.maxPopulation(world, city))));
             // Амбар оставляет городу часть запаса — долю нового порога роста.
             int kept = Math.min(100, BuildingRules.percent(world, city, Stat.FOOD_KEPT));
-            world.setCityFoodStock(city, growthFood(world, city) * kept / 100);
+            world.cities().setFoodStock(city, growthFood(world, city) * kept / 100);
             // Новый житель сам встаёт на лучшую свободную клетку; остальных не трогаем — разве что
             // наместнику придётся усмирять выросший город.
             for (int i = 0; i < grown; i++) {
@@ -1143,13 +1143,13 @@ public final class CityRules {
             }
             keepOrder(world, city);
         } else if (stock < 0) {
-            world.setCityFoodStock(city, 0);
-            if (world.cityPopulation(city) > 1) {
-                world.setCityPopulation(city, world.cityPopulation(city) - 1);
+            world.cities().setFoodStock(city, 0);
+            if (world.cities().population(city) > 1) {
+                world.cities().setPopulation(city, world.cities().population(city) - 1);
                 assignWorkers(world, city);
             }
         } else {
-            world.setCityFoodStock(city, stock);
+            world.cities().setFoodStock(city, stock);
         }
     }
 
@@ -1159,7 +1159,7 @@ public final class CityRules {
             return;
         }
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         int best = GridTopology.NO_TILE;
         int bestScore = -1;
         for (int i = 0; i < count; i++) {
@@ -1187,7 +1187,7 @@ public final class CityRules {
     public static int hurryCitizens(World world, int city) {
         int perCitizen = world.rules().mood().hurryShields();
         int cost = buildCost(world, city);
-        int missing = cost - world.cityShieldStock(city);
+        int missing = cost - world.cities().shieldStock(city);
         return perCitizen <= 0 || cost < 0 || missing <= 0 ? 0 : (missing + perCitizen - 1) / perCitizen;
     }
 
@@ -1198,9 +1198,9 @@ public final class CityRules {
     public static int hurryGold(World world, int city) {
         int perShield = world.rules().mood().hurryGold();
         int cost = buildCost(world, city);
-        int missing = cost - world.cityShieldStock(city);
+        int missing = cost - world.cities().shieldStock(city);
         return perShield <= 0 || cost < 0 || missing <= 0 ? 0
-                : missing * perShield * (world.cityShieldStock(city) == 0 ? 2 : 1);
+                : missing * perShield * (world.cities().shieldStock(city) == 0 ? 2 : 1);
     }
 
     /**
@@ -1210,16 +1210,16 @@ public final class CityRules {
      * тоже.
      */
     public static Hurry canHurry(World world, int city) {
-        if (city < 0 || city >= world.cityCount()) {
+        if (city < 0 || city >= world.cities().count()) {
             return Hurry.NO_CITY;
         }
-        GovernmentDef.Hurry method = GovernmentRules.hurry(world, world.cityOwner(city));
+        GovernmentDef.Hurry method = GovernmentRules.hurry(world, world.cities().owner(city));
         MoodParams numbers = world.rules().mood();
         if (method == GovernmentDef.Hurry.NONE || method == GovernmentDef.Hurry.LABOR && numbers.hurryShields() <= 0
                 || method == GovernmentDef.Hurry.GOLD && numbers.hurryGold() <= 0) {
             return Hurry.UNAVAILABLE;
         }
-        int construction = world.cityConstruction(city);
+        int construction = world.cities().construction(city);
         if (buildCost(world, city) < 0) {
             return Hurry.NOTHING;
         }
@@ -1230,16 +1230,16 @@ public final class CityRules {
         if (MoodRules.disorder(world, city)) {
             return Hurry.DISORDER;
         }
-        if (world.cityResisters(city) > 0) {
+        if (world.cities().resisters(city) > 0) {
             return Hurry.RESISTANCE;
         }
-        if (world.cityShieldStock(city) + cityShields(world, city) >= buildCost(world, city)) {
+        if (world.cities().shieldStock(city) + cityShields(world, city) >= buildCost(world, city)) {
             return Hurry.NOT_NECESSARY;
         }
         if (method == GovernmentDef.Hurry.GOLD) {
-            return hurryGold(world, city) > world.players().playerGold(world.cityOwner(city)) ? Hurry.NO_GOLD : Hurry.OK;
+            return hurryGold(world, city) > world.players().playerGold(world.cities().owner(city)) ? Hurry.NO_GOLD : Hurry.OK;
         }
-        return hurryCitizens(world, city) * 2 > world.cityPopulation(city) ? Hurry.TOO_MANY : Hurry.OK;
+        return hurryCitizens(world, city) * 2 > world.cities().population(city) ? Hurry.TOO_MANY : Hurry.OK;
     }
 
     /**
@@ -1255,17 +1255,17 @@ public final class CityRules {
         if (verdict != Hurry.OK) {
             return verdict;
         }
-        int owner = world.cityOwner(city);
+        int owner = world.cities().owner(city);
         if (GovernmentRules.hurry(world, owner) == GovernmentDef.Hurry.GOLD) {
             world.players().setPlayerGold(owner, world.players().playerGold(owner) - hurryGold(world, city));
-            world.setCityShieldStock(city, buildCost(world, city));
+            world.cities().setShieldStock(city, buildCost(world, city));
             return Hurry.OK;
         }
         int citizens = hurryCitizens(world, city);
-        world.setCityShieldStock(city, buildCost(world, city));
-        world.setCityPopulation(city, world.cityPopulation(city) - citizens);
-        world.setCityResentment(city,
-                world.cityResentment(city) + citizens * world.rules().mood().resentmentTurns());
+        world.cities().setShieldStock(city, buildCost(world, city));
+        world.cities().setPopulation(city, world.cities().population(city) - citizens);
+        world.cities().setResentment(city,
+                world.cities().resentment(city) + citizens * world.rules().mood().resentmentTurns());
         assignWorkers(world, city);
         return Hurry.OK;
     }
@@ -1283,7 +1283,7 @@ public final class CityRules {
     /** Насколько центр города крупнее посёлка: 0 — посёлок, 1 — город, 2 — мегаполис. */
     public static int sizeLevel(World world, int city) {
         GameRules rules = world.rules();
-        int population = world.cityPopulation(city);
+        int population = world.cities().population(city);
         return population <= rules.townMaxSize() ? 0 : population <= rules.cityMaxSize() ? 1 : 2;
     }
 
@@ -1342,7 +1342,7 @@ public final class CityRules {
         int city = world.cityAt(tile);
         if (city != World.NONE) {
             int regular = rules.cityCenterCommerce() + sizeLevel(world, city) + bonus;
-            return world.isCapital(city) ? Math.max(regular, rules.capitalCommerce()) : regular;
+            return world.cities().isCapital(city) ? Math.max(regular, rules.capitalCommerce()) : regular;
         }
         return yieldTerrain(map, tile).commerce() + bonus
                 + (Job.ROAD.in(improvements) ? WorkRules.bonus(world, tile, Job.ROAD) : 0);
@@ -1373,12 +1373,12 @@ public final class CityRules {
 
     /** Торговля города, отданная науке, до прибавок построек. */
     private static int scienceShare(World world, int city) {
-        return cityCommerce(world, city) * world.players().playerScienceRate(world.cityOwner(city)) / 100;
+        return cityCommerce(world, city) * world.players().playerScienceRate(world.cities().owner(city)) / 100;
     }
 
     /** Доля торговли на развлечения — от торговли, какой она была бы без беспорядков: по ней и судят о настроении. */
     private static int luxuryShare(World world, int city) {
-        return cityYield(world, city, 2) * world.players().playerLuxuryRate(world.cityOwner(city)) / 100;
+        return cityYield(world, city, 2) * world.players().playerLuxuryRate(world.cities().owner(city)) / 100;
     }
 
     /**
@@ -1407,11 +1407,11 @@ public final class CityRules {
 
     private static int cityYield(World world, int city, int kind) {
         int[] area = new int[MAX_WORK_AREA];
-        int count = workArea(world, world.cityTile(city), area);
+        int count = workArea(world, world.cities().tile(city), area);
         int sum = 0;
         for (int i = 0; i < count; i++) {
             int tile = area[i];
-            if (tile == world.cityTile(city) || world.tileWorker(tile) == city) {
+            if (tile == world.cities().tile(city) || world.tileWorker(tile) == city) {
                 sum += kind == 0 ? food(world, tile) : kind == 1 ? shields(world, tile) : commerce(world, tile);
             }
             if (world.tileWorker(tile) == city) {

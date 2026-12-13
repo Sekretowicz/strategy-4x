@@ -217,8 +217,8 @@ public final class VictoryRules {
             }
         }
         // С конца: место снесённого города занимает последний, уже просмотренный.
-        for (int city = world.cityCount() - 1; city >= 0; city--) {
-            if (world.cityOwner(city) == player) {
+        for (int city = world.cities().count() - 1; city >= 0; city--) {
+            if (world.cities().owner(city) == player) {
                 CityRules.raze(world, city);
             }
         }
@@ -278,13 +278,13 @@ public final class VictoryRules {
         int[] bestCity = new int[players + 1];
         int[] faces = new int[players + 1];
         int worldPopulation = 0;
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
             long mood = MoodRules.mood(world, city);
-            population[owner] += world.cityPopulation(city);
-            worldPopulation += world.cityPopulation(city);
-            culture[owner] += world.cityCulture(city);
-            bestCity[owner] = Math.max(bestCity[owner], world.cityCulture(city));
+            population[owner] += world.cities().population(city);
+            worldPopulation += world.cities().population(city);
+            culture[owner] += world.cities().culture(city);
+            bestCity[owner] = Math.max(bestCity[owner], world.cities().culture(city));
             faces[owner] += 2 * MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.entertainers(mood);
         }
         for (int player = 0; player < players; player++) {

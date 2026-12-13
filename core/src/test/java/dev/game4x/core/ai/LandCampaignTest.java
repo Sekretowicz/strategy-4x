@@ -209,12 +209,12 @@ class LandCampaignTest {
         }
         assertThat(assault).isPositive();
         // В каждом городе игрока 0 остался хотя бы один боец без приказа похода.
-        for (int city = 0; city < world.cityCount(); city++) {
-            if (world.cityOwner(city) != 0) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            if (world.cities().owner(city) != 0) {
                 continue;
             }
             int home = 0;
-            for (int unit = world.firstUnitAt(world.cityTile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+            for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
                 home += world.unitOrder(unit) != UnitOrder.ASSAULT.ordinal() ? 1 : 0;
             }
             assertThat(home).isPositive();
@@ -231,7 +231,7 @@ class LandCampaignTest {
         assertThat(log.launched).isPositive();
         assertThat(log.attacks).isPositive();
         assertThat(log.captured).isEqualTo(1);
-        assertThat(world.cityOwner(world.cityAt(fixture.at(24, 10)))).isZero();
+        assertThat(world.cities().owner(world.cityAt(fixture.at(24, 10)))).isZero();
         // Город был у игрока 1 единственным: он выбыл, и война с ним кончилась вместе с ним (VictoryRules.defeat).
         assertThat(world.victory().playerDefeated(1)).isTrue();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
@@ -450,6 +450,6 @@ class LandCampaignTest {
         World world = world();
         fixture.play(world, 10);
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
-        assertThat(world.cityOwner(world.cityAt(fixture.at(24, 10)))).isEqualTo(1);
+        assertThat(world.cities().owner(world.cityAt(fixture.at(24, 10)))).isEqualTo(1);
     }
 }

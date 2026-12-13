@@ -69,7 +69,7 @@ class WorkerPlannerTest {
         // весам выгодна: иначе, когда город снова начнёт расти, рабочие вернут орошение, и так без конца.
         World world = fixture.world();
         int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        world.setCityPopulation(city, BuildingRules.maxPopulation(world, city));
+        world.cities().setPopulation(city, BuildingRules.maxPopulation(world, city));
         int tile = fixture.at(21, 21);
         world.setTileImprovements(tile, Job.IRRIGATION.code());
         CityRules.assignWorkers(world, city);
@@ -104,18 +104,18 @@ class WorkerPlannerTest {
         World world = fixture.world();
         int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cityTile(city), area);
+        int count = CityRules.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.IRRIGATION.addTo(Job.ROAD.addTo(0)));
         }
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WORKER, 0, fixture.at(22, 20));
-        int population = world.cityPopulation(city);
+        int population = world.cities().population(city);
 
         fixture.play(world, 2);
 
         assertThat(world.unitCountOf(0)).isZero();
-        assertThat(world.cityPopulation(city)).isGreaterThanOrEqualTo(population + 2);
+        assertThat(world.cities().population(city)).isGreaterThanOrEqualTo(population + 2);
     }
 
     @Test

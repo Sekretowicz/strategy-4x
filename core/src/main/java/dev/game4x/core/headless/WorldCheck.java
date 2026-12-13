@@ -70,24 +70,24 @@ public final class WorldCheck {
                 if (owner != World.NONE && owner != world.unitOwner(unit)) {
                     report.violation("mixed-owners-on-tile", at(world, tile) + ": " + civ(world, owner) + " and "
                             + civ(world, world.unitOwner(unit))
-                            + (world.cityAt(tile) != World.NONE ? " in " + world.cityName(world.cityAt(tile)) : ""));
+                            + (world.cityAt(tile) != World.NONE ? " in " + world.cities().name(world.cityAt(tile)) : ""));
                 }
                 owner = world.unitOwner(unit);
             }
             int city = world.cityAt(tile);
-            if (city != World.NONE && owner != World.NONE && owner != world.cityOwner(city)) {
-                report.violation("foreign-unit-in-city", world.cityName(city) + " of "
-                        + civ(world, world.cityOwner(city)) + ": " + civ(world, owner));
+            if (city != World.NONE && owner != World.NONE && owner != world.cities().owner(city)) {
+                report.violation("foreign-unit-in-city", world.cities().name(city) + " of "
+                        + civ(world, world.cities().owner(city)) + ": " + civ(world, owner));
             }
             int tileOwner = world.tileOwner(tile);
             int border = world.tileBorderCity(tile);
             if ((tileOwner == World.NONE) != (border == World.NONE)
-                    || border != World.NONE && world.cityOwner(border) != tileOwner) {
+                    || border != World.NONE && world.cities().owner(border) != tileOwner) {
                 report.violation("border-mismatch", at(world, tile));
             }
             int worker = world.tileWorker(tile);
-            if (worker != World.NONE && world.cityOwner(worker) != tileOwner) {
-                report.violation("worked-tile-outside-borders", at(world, tile) + " by " + world.cityName(worker));
+            if (worker != World.NONE && world.cities().owner(worker) != tileOwner) {
+                report.violation("worked-tile-outside-borders", at(world, tile) + " by " + world.cities().name(worker));
             }
             if (world.colonies().at(tile) != World.NONE && tileOwner != World.NONE) {
                 report.violation("colony-inside-borders", at(world, tile));
@@ -153,25 +153,25 @@ public final class WorldCheck {
 
     private static void checkCities(World world, Report report) {
         int players = world.playerCount();
-        for (int city = 0; city < world.cityCount(); city++) {
-            int owner = world.cityOwner(city);
-            int population = world.cityPopulation(city);
-            if (world.victory().playerDefeated(owner) || world.cityAt(world.cityTile(city)) != city
-                    || world.tileOwner(world.cityTile(city)) != owner || population < 1
-                    || world.cityFoodStock(city) < 0 || world.cityShieldStock(city) < 0) {
+        for (int city = 0; city < world.cities().count(); city++) {
+            int owner = world.cities().owner(city);
+            int population = world.cities().population(city);
+            if (world.victory().playerDefeated(owner) || world.cityAt(world.cities().tile(city)) != city
+                    || world.tileOwner(world.cities().tile(city)) != owner || population < 1
+                    || world.cities().foodStock(city) < 0 || world.cities().shieldStock(city) < 0) {
                 report.violation("city-broken", name(world, city));
             }
             long mood = MoodRules.mood(world, city);
-            int citizens = population - world.cityResisters(city);
+            int citizens = population - world.cities().resisters(city);
             if (MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood) + MoodRules.entertainers(mood)
                     != citizens || CityRules.workingCitizens(world, city) + MoodRules.entertainers(mood) != citizens
-                    || world.cityResisters(city) > 0 && world.cityNationals(city, world.cityResistNation(city))
-                    < world.cityResisters(city)) {
+                    || world.cities().resisters(city) > 0 && world.cities().nationals(city, world.cities().resistNation(city))
+                    < world.cities().resisters(city)) {
                 report.violation("citizens-mismatch", name(world, city));
             }
             int nationals = 0;
             for (int player = 0; player < players; player++) {
-                nationals += world.cityNationals(city, player);
+                nationals += world.cities().nationals(city, player);
             }
             if (nationals != population) {
                 report.violation("nationals-mismatch", name(world, city) + " " + nationals + " of " + population);
@@ -180,7 +180,7 @@ public final class WorldCheck {
     }
 
     private static String name(World world, int city) {
-        return world.cityName(city) + "(" + civ(world, world.cityOwner(city)) + ")";
+        return world.cities().name(city) + "(" + civ(world, world.cities().owner(city)) + ")";
     }
 
     private static void checkPlayers(World world, Report report) {

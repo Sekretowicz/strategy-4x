@@ -218,8 +218,8 @@ public final class VisionState {
                 unitSight(unit, world.unitOwner(unit), world.unitTile(unit), 1);
             }
         }
-        for (int city = 0; city < world.cityCount(); city++) {
-            look(world.cityOwner(city), world.cityTile(city), params.cityRadius(), false, 1);
+        for (int city = 0; city < world.cities().count(); city++) {
+            look(world.cities().owner(city), world.cities().tile(city), params.cityRadius(), false, 1);
         }
         for (int tile = 0; tile < tiles; tile++) {
             look(world.tileOwner(tile), tile, params.radius(), false, 1);
@@ -303,7 +303,7 @@ public final class VisionState {
         forgetCity(player, tile);
         int city = world.cityAt(tile);
         if (city != NONE) {
-            addCityMemory(player, tile, world.cityOwner(city), world.cityPopulation(city), world.cityName(city));
+            addCityMemory(player, tile, world.cities().owner(city), world.cities().population(city), world.cities().name(city));
         }
     }
 
