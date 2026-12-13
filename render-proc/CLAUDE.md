@@ -7,7 +7,7 @@
 - `ProcSprites` — атлас из `ProcArt`, рисует город, маркер юнита, значок ресурса, эмодзи.
 - `ProcTerrainRenderer` — плитки, реки, дороги, надстройки по снимку; проекцию спрашивает у `Projection`.
 - Нижняя панель (рамки, кнопки команд, циклов и меню, мини-карта) рисуется `ProcRender` через общий `PlainConsolePainter` из `render-common` по раскладке Civ3 из `gui.ConsoleScreen`; значки команд — `ProcCommandIcons` (код эмодзи по номеру команды). Прежние `ProcCommandBar`, `ProcMinimap`, `ProcAdvisorButton` заменены ею.
-- `ProcCityScreen` — две панели города по краям (ширины — `LEFT_WIDTH`, `RIGHT_WIDTH`), карта между ними открыта: её размечает хозяин;
+- Экран города рисует `ProcRender` через `PlainCityPainter` (`render-common`) по общей раскладке Civ3 из `gui.CityScreen`: рамка полосами вокруг прозрачного окна на карту, плашка городов слева, значки квадратами с буквой, ряды и ящики квадратами.
 - Экраны советников рисует `ProcRender` через `PlainAdvisorPainter` (`render-common`) по общей раскладке Civ3 из `gui.AdvisorScreen`: головы-закладки квадратами с буквой, реплика в рамке, значки буквами, ползунки линиями; свой экран технологий — рамки на местах из .biq, цвет по состоянию.
   (`setTechPositions`, экран 1024×768 сжат под окно; без них — столбцы по цепочке требований), эпохи — закладки
   внизу, колесо и стрелки). Переговоры — общий экран `gui.DiplomacyScreen` по раскладке Civ3: своя графика рисует его кодом (`PlainDialogPainter` из `render-common`), игру ведёт `desktop/DiplomacyDialog`; прежние `ProcDiplomacyScreen` и `DiplomacyPort` удалены.
