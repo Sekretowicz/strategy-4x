@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.RgbaImage;
 import dev.game4x.assets.proc.ProcArt;
+import dev.game4x.assets.proc.ProcBuildingIcons;
 import dev.game4x.assets.proc.ProcEmoji;
 
 import java.nio.ByteBuffer;
@@ -33,12 +34,18 @@ public final class ProcSprites implements Disposable, dev.game4x.rendercommon.Fa
     private final Map<String, TextureRegion> unitIcons = new HashMap<>();
     private final Map<String, TextureRegion> resourceIcons = new HashMap<>();
 
+    private static final String BUILDING_PREFIX = "bld:";
+
     private ProcSprites(Texture texture) {
         this.texture = texture;
     }
 
     public static ProcSprites create() {
         Map<String, RgbaImage> images = ProcArt.buildAll();
+        // Значки построек и чудес рисуются крупно (64 px): в списках их сжимает мипмап-фильтр.
+        for (String id : ProcBuildingIcons.IDS) {
+            images.put(BUILDING_PREFIX + id, ProcBuildingIcons.icon(id));
+        }
         List<Map.Entry<String, RgbaImage>> order = new ArrayList<>(images.entrySet());
         order.sort((a, b) -> Integer.compare(b.getValue().height(), a.getValue().height()));
         // Полки: слева направо, строка высотой с самую высокую картинку в ней.
@@ -123,6 +130,11 @@ public final class ProcSprites implements Disposable, dev.game4x.rendercommon.Fa
 
     public TextureRegion region(String name) {
         return regions.get(name);
+    }
+
+    /** Значок постройки или чуда по id; для постройки, которой нет в наборе, — {@code null}. */
+    public TextureRegion buildingIcon(String id) {
+        return regions.get(BUILDING_PREFIX + id);
     }
 
     /** Значок типа юнита (эмодзи) по id. */

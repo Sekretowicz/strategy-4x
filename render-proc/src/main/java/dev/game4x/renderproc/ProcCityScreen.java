@@ -310,10 +310,14 @@ public final class ProcCityScreen {
             if (by < y0 + 60) {
                 break;
             }
-            if (house != null) {
-                batch.draw(house, bx, by - 14, 14, 14);
+            TextureRegion built = sprites.buildingIcon(map.buildings().get(i).id());
+            if (built == null) {
+                built = house;
             }
-            small.draw(batch, map.buildings().get(i).name(), bx + 18, by, 130, Align.left, false);
+            if (built != null) {
+                batch.draw(built, bx, by - 16, 18, 18);
+            }
+            small.draw(batch, map.buildings().get(i).name(), bx + 22, by, 126, Align.left, false);
             if (++column == 3) {
                 column = 0;
                 line++;
@@ -326,10 +330,13 @@ public final class ProcCityScreen {
             small.setColor(Color.WHITE);
             int units = map.unitTypes().size();
             TextureRegion icon = item < units ? sprites.unitIcon(map.unitTypes().get(item).id())
-                    : sprites.emoji("1f3db");
+                    : sprites.buildingIcon(map.buildings().get(item - units).id());
+            if (icon == null && item >= units) {
+                icon = sprites.emoji("1f3db");
+            }
             float ry = rowTop(height, row);
             if (icon != null) {
-                batch.draw(icon, listX(width) + 4, ry + 2, 18, 18);
+                batch.draw(icon, listX(width) + 3, ry, 21, 21);
             }
             small.draw(batch, itemName(map, item), listX(width) + 28, ry + 17, 150, Align.left, false);
             small.draw(batch, productionCostOf(map, city, item) + "", listX(width) + 180, ry + 17, 54, Align.right,
