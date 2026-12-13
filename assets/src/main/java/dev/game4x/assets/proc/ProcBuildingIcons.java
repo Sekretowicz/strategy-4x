@@ -88,7 +88,7 @@ public final class ProcBuildingIcons {
         double k = (double) n / SIZE;
         g.scale(k, k);
         Cat cat = category(id);
-        plate(g, cat, isWonder(id));
+        plate(g, cat, isGreatWonder(id), isSmallWonder(id));
         g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         glyph(g, id);
         g.dispose();
@@ -124,7 +124,7 @@ public final class ProcBuildingIcons {
 
     // ---------------------------------------------------------------- плашка
 
-    private static void plate(Graphics2D g, Cat cat, boolean wonder) {
+    private static void plate(Graphics2D g, Cat cat, boolean wonder, boolean small) {
         RoundRectangle2D body = new RoundRectangle2D.Float(2, 2, 60, 60, 14, 14);
         g.setPaint(new GradientPaint(0, 2, cat.top, 0, 62, cat.bottom));
         g.fill(body);
@@ -140,6 +140,16 @@ public final class ProcBuildingIcons {
             g.draw(new RoundRectangle2D.Float(4.2f, 4.2f, 55.6f, 55.6f, 11, 11));
             g.setPaint(new Color(255, 236, 160, 200));
             g.fill(star(55, 9, 3.6f));
+        } else if (small) {
+            // Малое чудо: серебряная кайма и ромбик — отличие от золотой каймы и звезды великих чудес.
+            g.setStroke(new BasicStroke(1.6f));
+            g.setPaint(new Color(0xD5DEE8));
+            g.draw(new RoundRectangle2D.Float(4.2f, 4.2f, 55.6f, 55.6f, 11, 11));
+            g.setPaint(new Color(0xF2F6FA));
+            g.fill(poly(55, 4.6, 59.4, 9, 55, 13.4, 50.6, 9));
+            g.setPaint(DARK);
+            g.setStroke(new BasicStroke(0.7f));
+            g.draw(poly(55, 4.6, 59.4, 9, 55, 13.4, 50.6, 9));
         }
     }
 
@@ -169,9 +179,16 @@ public final class ProcBuildingIcons {
         };
     }
 
-    /** Великие чудеса (золотая кайма) и малые: дворцы и штабы — без неё. */
-    private static boolean isWonder(String id) {
-        for (String w : WONDERS) {
+    private static boolean isGreatWonder(String id) {
+        return contains(GREAT_WONDERS, id);
+    }
+
+    private static boolean isSmallWonder(String id) {
+        return contains(SMALL_WONDERS, id);
+    }
+
+    private static boolean contains(String[] list, String id) {
+        for (String w : list) {
             if (w.equals(id)) {
                 return true;
             }
@@ -619,11 +636,23 @@ public final class ProcBuildingIcons {
                 fill(g, rect(18, 52, 28, 2), CREAM);
             }
             case "smith_s_trading_company" -> {
-                ship(g, 28, 34, 13, CREAM);
-                wave(g, 4, 60, 52, 1.8, WATER, 3);
-                coin(g, 48, 20, 8);
-                line(g, 48, 15, 48, 25, 1.2, new Color(0xA8741A));
-                coin(g, 44, 28, 0.01);
+                // Обмен: две встречные стрелки над мешком с золотом.
+                o(g, poly(12, 14, 12, 10, 14, 10, 14, 7, 22, 12, 14, 17, 14, 14), CREAM);
+                o(g, poly(52, 22, 52, 18, 50, 18, 50, 15, 42, 20, 50, 25, 50, 22), CREAM);
+                line(g, 14, 12, 40, 12, 2.4, CREAM);
+                line(g, 24, 20, 50, 20, 2.4, CREAM);
+                Path2D.Double sack = new Path2D.Double();
+                sack.moveTo(26, 30);
+                sack.curveTo(10, 38, 8, 56, 32, 57);
+                sack.curveTo(56, 56, 54, 38, 38, 30);
+                sack.closePath();
+                o(g, sack, new Color(0xB98B4E));
+                o(g, poly(26, 30, 38, 30, 41, 25, 35, 28, 32, 24, 29, 28, 23, 25), new Color(0xB98B4E));
+                line(g, 25, 31, 39, 31, 2, BROWN);
+                coin(g, 32, 45, 8);
+                line(g, 32, 40, 32, 50, 1.4, new Color(0xA8741A));
+                line(g, 29, 42, 35, 42, 1.4, new Color(0xA8741A));
+                line(g, 29, 48, 35, 48, 1.4, new Color(0xA8741A));
             }
             case "universal_suffrage" -> {
                 o(g, rect(14, 34, 36, 20), BROWN);
@@ -1296,15 +1325,22 @@ public final class ProcBuildingIcons {
 
     // ---------------------------------------------------------------- состав
 
-    /** Великие чудеса (золотая кайма). */
-    private static final String[] WONDERS = {
+    /** Великие чудеса (Kind.WONDER в {@code conquests.biq}): золотая кайма и звезда. */
+    private static final String[] GREAT_WONDERS = {
             "the_pyramids", "the_hanging_gardens", "the_colossus", "the_great_lighthouse", "the_great_library",
             "the_oracle", "the_great_wall", "sun_tzu_s_art_of_war", "sistine_chapel", "magellan_s_voyage",
             "copernicus_observatory", "shakespeare_s_theater", "leonardo_s_workshop", "js_bach_s_cathedral",
             "newton_s_university", "smith_s_trading_company", "universal_suffrage", "hoover_dam",
             "theory_of_evolution", "the_united_nations", "the_manhattan_project", "cure_for_cancer", "longevity",
             "seti_program", "the_internet", "the_temple_of_artemis", "the_statue_of_zeus",
-            "the_mausoleum_of_mausollos", "heroic_epic", "the_pentagon", "apollo_program"
+            "the_mausoleum_of_mausollos", "knights_templar"
+    };
+
+    /** Малые чудеса (Kind.SMALL_WONDER): серебряная кайма и ромбик. */
+    private static final String[] SMALL_WONDERS = {
+            "heroic_epic", "iron_works", "forbidden_palace", "military_academy", "the_pentagon", "wall_street",
+            "apollo_program", "strategic_missile_defense", "intelligence_agency", "battlefield_medicine",
+            "secret_police_hq"
     };
 
     /** Все id, для которых есть рисунок, в порядке {@code conquests.biq}. */
