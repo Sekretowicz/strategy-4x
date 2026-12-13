@@ -66,26 +66,39 @@ public final class ProcBuildingIcons {
         return all;
     }
 
-    /** Значок постройки по id; неизвестному — нейтральный. Картинка {@link #SIZE}×{@link #SIZE}. */
+    /** Значок постройки по id в базовом размере {@link #SIZE}. */
     public static RgbaImage icon(String id) {
-        int n = SIZE * SUPER;
+        return icon(id, SIZE);
+    }
+
+    /**
+     * Значок постройки по id, нарисованный сразу в нужном размере (не растянутый из маленького): рисунок задан
+     * на сетке 64×64 и масштабируется вместе с толщиной линий. Неизвестному id — нейтральный значок.
+     * Меньше 24 px мелкие детали сливаются — для таких размеров лучше брать крупнее и сжимать при показе.
+     */
+    public static RgbaImage icon(String id, int size) {
+        if (size < 8 || size > 1024) {
+            throw new IllegalArgumentException("size " + size);
+        }
+        int n = size * SUPER;
         BufferedImage big = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = big.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.scale(SUPER, SUPER);
+        double k = (double) n / SIZE;
+        g.scale(k, k);
         Cat cat = category(id);
         plate(g, cat, isWonder(id));
         g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         glyph(g, id);
         g.dispose();
-        return downscale(big);
+        return downscale(big, size);
     }
 
-    private static RgbaImage downscale(BufferedImage big) {
-        int[] out = new int[SIZE * SIZE];
-        for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
+    private static RgbaImage downscale(BufferedImage big, int size) {
+        int[] out = new int[size * size];
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
                 int a = 0;
                 int r = 0;
                 int gr = 0;
@@ -103,10 +116,10 @@ public final class ProcBuildingIcons {
                 if (a == 0) {
                     continue;
                 }
-                out[y * SIZE + x] = ((a / (SUPER * SUPER)) << 24) | ((r / a) << 16) | ((gr / a) << 8) | (b / a);
+                out[y * size + x] = ((a / (SUPER * SUPER)) << 24) | ((r / a) << 16) | ((gr / a) << 8) | (b / a);
             }
         }
-        return new RgbaImage(SIZE, SIZE, out);
+        return new RgbaImage(size, size, out);
     }
 
     // ---------------------------------------------------------------- плашка

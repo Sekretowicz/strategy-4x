@@ -30,4 +30,14 @@ class ProcBuildingIconsTest {
     void drawingIsDeterministic() {
         assertThat(ProcBuildingIcons.icon("the_pyramids").argb()).isEqualTo(ProcBuildingIcons.icon("the_pyramids").argb());
     }
+
+    @Test
+    void iconIsDrawnAtRequestedSize() {
+        RgbaImage big = ProcBuildingIcons.icon("the_pyramids", 192);
+        assertThat(big.width()).isEqualTo(192);
+        assertThat(big.argb()).hasSize(192 * 192);
+        // Центр плашки плотный, угол холста пуст.
+        assertThat(big.argb()[96 * 192 + 96] >>> 24).isEqualTo(255);
+        assertThat(big.argb()[0] >>> 24).isZero();
+    }
 }

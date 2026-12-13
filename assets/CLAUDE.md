@@ -9,7 +9,7 @@
   юнитов (`Civ3Flic` — FLC на 8 направлений, отдельным листом одежда под цвет игрока), описание
   юнита (`Civ3UnitArt` — INI: ролик и звук на действие), звуковые сценарии (`Civ3Amb`).
 - `assets.proc` — собственная графика без Civ3: `ProcArt` рисует кодом (Java2D) плитки рельефа, надстройки, реки, берег,
-  дома города, маркеры юнитов (`buildAll()` — словарь имя → `RgbaImage`, тест `ProcArtTest`); `ProcBuildingIcons` — значки всех 83 построек и чудес `conquests.biq` 64×64 (`icon(id)`, `IDS`; плашка цвета категории, у великих чудес золотая кайма; id как у `Civ3Buildings`); `ProcEmoji` — запечённые
+  дома города, маркеры юнитов (`buildAll()` — словарь имя → `RgbaImage`, тест `ProcArtTest`); `ProcBuildingIcons` — значки всех 83 построек и чудес `conquests.biq` 64×64 (`icon(id)` и `icon(id, size)` — рисуется сразу в нужном размере 8–1024 px, не растягивается; `IDS`; плашка цвета категории, у великих чудес золотая кайма; id как у `Civ3Buildings`); `ProcEmoji` — запечённые
   эмодзи Twemoji из `src/main/resources/proc/emoji` и подбор значка по id юнита и ресурса. Подробности — `desktop/CLAUDE.md`.
 - `Civ3Diplomacy` — `Text/diplomacy.txt`: реплики переговоров. Запись — `#ИМЯ`, строки `#civ`, `#power`,
   `#mood`, `#random` и реплики блоками: на цивилизацию (номер записи RACE, нулевой блок общий), на
