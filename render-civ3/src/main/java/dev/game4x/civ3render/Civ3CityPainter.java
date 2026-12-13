@@ -53,6 +53,10 @@ final class Civ3CityPainter implements Disposable {
     private final Optional<Texture> arrows;
     private final Optional<Texture> icons;
     private final Optional<Texture> paper;
+    private final Optional<Texture> productButton;
+    private final Optional<Texture> governButton;
+    private final Optional<Texture> hurryButton;
+    private final Optional<Texture> luxuryIcons;
     private CitizenHeads heads;
     private BuildingIcons buildingIcons;
     private Civ3UnitRenderer units;
@@ -73,6 +77,10 @@ final class Civ3CityPainter implements Disposable {
         arrows = load(civ3, "Art/city screen/cityMgmtButtons.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
         paper = load(civ3, "Art/PopUpandMenuBackground.pcx");
+        productButton = load(civ3, "Art/city screen/ProdButton.pcx");
+        governButton = load(civ3, "Art/city screen/govern.pcx");
+        hurryButton = load(civ3, "Art/city screen/HurryButton.pcx");
+        luxuryIcons = load(civ3, "Art/city screen/luxuryicons_small.pcx");
     }
 
     private static Optional<Texture> load(Optional<Civ3Install> civ3, String path) {
@@ -262,6 +270,45 @@ final class Civ3CityPainter implements Disposable {
                             height - bounds.bottom(), bounds.height());
                 }
             }
+            case LUXURY_ICON -> luxuryIcons.ifPresent(texture -> {
+                int cell = picture.id();
+                if ((cell + 1) * 22 <= texture.getWidth()) {
+                    batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), cell * 22 + 1, 1,
+                            20, 20, false, false);
+                }
+            });
+            case STANDING_UNIT -> {
+                if (units != null && !units.drawStanding(batch, picture.key(), picture.owner(),
+                        bounds.x() + bounds.width() / 2, height - (bounds.y() + 24), playerColor.apply(picture.owner()))) {
+                    units.drawIcon(batch, font, picture.key(), bounds.x(), height - bounds.bottom(), bounds.height(),
+                            playerColor.apply(picture.owner()));
+                }
+            }
+            case BUILDING_LARGE -> {
+                if (buildingIcons != null && heads != null && !buildingIcons.drawLarge(batch, picture.key(), picture.era(),
+                        heads.culture(picture.owner()), bounds.x(), height - bounds.bottom(), bounds.width() / 50f)) {
+                    buildingIcons.draw(batch, picture.key(), picture.era(), heads.culture(picture.owner()), bounds.x() + 9,
+                            height - (bounds.y() + 36), 32);
+                }
+            }
+            case LED -> {
+                if (units != null) {
+                    units.drawLedState(batch, picture.id(), bounds.x(), height - bounds.bottom(), bounds.width() / 2);
+                }
+            }
+            case HEALTH_BAR -> {
+                batch.end();
+                float step = Math.min(5, 20f / Math.max(1, picture.index()));
+                float h = picture.index() * step + 1;
+                float bottom = height - bounds.bottom();
+                fill(bounds.x(), bottom, 4, h, new Color(0, 0, 0, 0.8f), width, height);
+                Color c = picture.id() * 3 > picture.index() * 2 ? new Color(0.2f, 0.85f, 0.2f, 1)
+                        : picture.id() * 3 > picture.index() ? new Color(0.95f, 0.85f, 0.15f, 1) : new Color(0.9f, 0.2f, 0.15f, 1);
+                for (int point = 0; point < picture.id(); point++) {
+                    fill(bounds.x() + 1, bottom + 1 + point * step, 2, step - 1, c, width, height);
+                }
+                batch.begin();
+            }
             default -> {
             }
         }
@@ -273,7 +320,16 @@ final class Civ3CityPainter implements Disposable {
         project(width, height);
         batch.begin();
         batch.setColor(Color.WHITE);
-        if (button.kind() == ButtonKind.CITY_CLOSE) {
+        if (button.kind() == ButtonKind.CITY_PRODUCTION) {
+            int state = button.highlighted() ? 2 : button.hovered() ? 1 : 0;
+            productButton.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                    bounds.height(), state * 116, 0, 116, 95, false, false));
+        } else if (button.kind() == ButtonKind.CITY_ACTION) {
+            Optional<Texture> sheet = button.command() == 0 ? governButton : hurryButton;
+            int state = button.hovered() ? 1 : 0;
+            sheet.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                    bounds.height(), 1 + state * 29, 0, 28, 28, false, false));
+        } else if (button.kind() == ButtonKind.CITY_CLOSE) {
             int state = button.hovered() && button.pressed() ? 2 : button.hovered() ? 1 : 0;
             close.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
                     bounds.height(), state * 37, 45, 37, 44, false, false));
@@ -311,5 +367,9 @@ final class Civ3CityPainter implements Disposable {
         arrows.ifPresent(Texture::dispose);
         icons.ifPresent(Texture::dispose);
         paper.ifPresent(Texture::dispose);
+        productButton.ifPresent(Texture::dispose);
+        governButton.ifPresent(Texture::dispose);
+        hurryButton.ifPresent(Texture::dispose);
+        luxuryIcons.ifPresent(Texture::dispose);
     }
 }

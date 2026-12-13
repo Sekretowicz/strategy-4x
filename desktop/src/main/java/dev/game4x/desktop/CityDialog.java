@@ -1,6 +1,8 @@
 package dev.game4x.desktop;
 
 import dev.game4x.core.view.MapSnapshot;
+import dev.game4x.civ3render.CitizenHeads;
+import dev.game4x.core.data.ResourceDef;
 import dev.game4x.gui.CityScreen;
 import dev.game4x.rendercommon.UnitNames;
 import java.util.ArrayList;
@@ -14,7 +16,20 @@ import java.util.Locale;
  * {@code gui}; решения игрока (закрыть, перейти к другому городу, производство) исполняет оболочка по его действиям.
  */
 final class CityDialog {
+    private static final String[] HINTS = {"Happy citizen", "Content citizen", "Unhappy citizen", "Entertainer",
+            "Resisting citizen"};
+    private static final int BOX_ROWS = 10;
     private final CityScreen screen = new CityScreen();
+    private java.util.Map<String, Integer> resourceIcons = java.util.Map.of();
+
+    void setResourceIcons(java.util.Map<String, Integer> icons) {
+        resourceIcons = icons;
+    }
+
+    /** Открыт ли список производства: подсвечивает кнопку производства. */
+    void setProductionOpen(boolean open) {
+        screen.setProductionOpen(open);
+    }
 
     CityScreen screen() {
         return screen;
@@ -76,6 +91,100 @@ final class CityDialog {
                         + (researchTurns < 0 ? "  (never)" : "  (" + turns(researchTurns) + ")"), cards, city);
     }
 
+    private CityScreen.Body body(MapSnapshot map, int city) {
+        int owner = map.cityOwner(city);
+        int population = map.cityPopulation(city);
+        int food = map.cityFood(city);
+        int surplus = map.cityFoodSurplus(city);
+        int foodStock = map.cityFoodStock(city);
+        int foodBox = map.cityGrowthFood(city);
+        int shields = map.cityShields(city);
+        int commerce = map.cityCommerce(city);
+        int build = map.cityBuild(city);
+        int construction = map.cityConstruction(city);
+        int cost = Math.max(0, map.cityBuildCost(city));
+        int culture = map.cityCulture(city);
+        int nextBorder = map.cityNextBorderCulture(city);
+        int cultureGain = map.cityCultureGain(city);
+        List<CityScreen.Strategic> strategic = new ArrayList<>();
+        for (int resource = 0; resource < map.resourceTypes().size() && strategic.size() < 9; resource++) {
+            if (map.resourceTypes().get(resource).kind() == ResourceDef.Kind.STRATEGIC && map.cityHasResource(city, resource)) {
+                Integer icon = resourceIcons.get(map.resourceTypes().get(resource).id());
+                strategic.add(new CityScreen.Strategic(icon == null ? -1 : icon, map.resourceTypes().get(resource).name(),
+                        map.cityResourceCount(city, resource)));
+            }
+        }
+        List<CityScreen.Citizen> citizens = new ArrayList<>();
+        for (int citizen = 0; citizen < population; citizen++) {
+            citizens.add(new CityScreen.Citizen(map.citizenNation(city, citizen), CitizenHeads.mood(map, city, citizen),
+                    CitizenHeads.gapsBefore(map, city, citizen)));
+        }
+        List<CityScreen.Improvement> improvements = new ArrayList<>();
+        for (int building = 0; building < map.buildings().size(); building++) {
+            if (map.cityHasBuilding(city, building)) {
+                var def = map.buildings().get(building);
+                improvements.add(new CityScreen.Improvement(def.id(), def.name(), def.maintenance(), def.culture(), def.happy()));
+            }
+        }
+        int luxuryFaces = map.cityLuxuryFaces(city);
+        int kinds = 0;
+        for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+            kinds += map.resourceTypes().get(resource).kind() == ResourceDef.Kind.LUXURY && map.cityHasResource(city, resource) ? 1 : 0;
+        }
+        boolean market = luxuryFaces > kinds;
+        List<CityScreen.Luxury> luxuries = new ArrayList<>();
+        int cell = 0;
+        for (int resource = 0; resource < map.resourceTypes().size(); resource++) {
+            if (map.resourceTypes().get(resource).kind() != ResourceDef.Kind.LUXURY) {
+                continue;
+            }
+            int at = cell++;
+            if (map.cityHasResource(city, resource)) {
+                // С рынком каждая следующая пара видов даёт на лицо больше.
+                luxuries.add(new CityScreen.Luxury(at, map.resourceTypes().get(resource).name(),
+                        map.cityResourceCount(city, resource), market ? luxuries.size() / 2 + 1 : 1));
+            }
+        }
+        CityScreen.Product product;
+        int left = map.cityBuildTurns(city);
+        if (construction != MapSnapshot.NONE) {
+            product = new CityScreen.Product(2, map.buildings().get(construction).id(), map.buildings().get(construction).name(),
+                    left < 0 ? "No shields" : "Complete in " + turns(left), map.cityShieldStock(city), cost);
+        } else if (build == MapSnapshot.NONE) {
+            product = new CityScreen.Product(0, "", "", "Nothing to build", 0, 0);
+        } else {
+            String id = map.unitTypes().get(build).id();
+            boolean waits = left == 1 && map.unitTypes().get(build).populationCost() >= population;
+            product = new CityScreen.Product(1, id, UnitNames.display(id),
+                    left < 0 ? "No shields" : waits ? "Needs citizens" : "Complete in " + turns(left),
+                    map.cityShieldStock(city), cost);
+        }
+        List<CityScreen.Soldier> garrison = new ArrayList<>();
+        for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && garrison.size() < 13;
+                unit = map.nextUnit(unit)) {
+            int moves = map.unitMoves(unit);
+            int led = moves <= 0 ? 2 : moves < map.unitDef(unit).moves() * map.moveScale() ? 1 : 0;
+            garrison.add(new CityScreen.Soldier(map.unitDef(unit).id(), map.unitHitPoints(unit), map.unitMaxHitPoints(unit), led));
+        }
+        int science = map.cityScience(city);
+        int taxes = map.cityTaxes(city);
+        int rate = map.playerScienceRate(owner);
+        int luxuryRate = map.playerLuxuryRate(owner);
+        int luxury = map.cityLuxury(city);
+        String growth = surplus > 0 ? "Growth in " + turns((foodBox - foodStock + surplus - 1) / surplus)
+                : surplus < 0 ? "Starvation!" : "No growth";
+        String mood = map.cityDisorder(city) ? "CIVIL DISORDER" : map.cityCelebrating(city) ? "WE LOVE THE KING DAY" : "";
+        return new CityScreen.Body(strategic, cultureGain + " per turn",
+                nextBorder > 0 && cultureGain > 0 ? "Expand in " + turns((nextBorder - culture + cultureGain - 1) / cultureGain) : "",
+                nextBorder > 0 ? Math.min(1f, culture / (float) nextBorder) : -1,
+                "Total: " + culture + (nextBorder > 0 ? "/" + nextBorder : ""), owner, map.playerEra(owner), citizens, mood,
+                improvements, luxuries, market, "PRODUCTION   " + shields + " per turn", shields, product,
+                "FOOD   " + food + " per turn", Math.min(food, food - surplus), surplus, growth, surplus < 0, foodStock, foodBox,
+                "COMMERCE   " + commerce + " per turn", taxes, science, luxury,
+                taxes + " (" + (100 - rate - luxuryRate) + "%)", science + " (" + rate + "%)", luxury + " (" + luxuryRate + "%)",
+                garrison);
+    }
+
     private void refresh(MapSnapshot map, int city) {
         int owner = map.cityOwner(city);
         int founder = map.cityFounder(city);
@@ -89,7 +198,10 @@ final class CityDialog {
                 String.format(Locale.ROOT, "POP %,d", CityScreen.population(population)),
                 government != MapSnapshot.NONE && government < map.governments().size()
                         ? map.governments().get(government).name().toUpperCase(Locale.ROOT) : "",
-                "TURN " + map.turn(), siblings(map, city) > 1, plaque(map, city)));
+                "TURN " + map.turn(), siblings(map, city) > 1, plaque(map, city), body(map, city)));
+        screen.setCitizenHint(citizen -> HINTS[Math.max(0, Math.min(HINTS.length - 1, citizen.mood() == CitizenHeads.HAPPY ? 0
+                : citizen.mood() == CitizenHeads.CONTENT ? 1 : citizen.mood() == CitizenHeads.UNHAPPY ? 2
+                : citizen.mood() == CitizenHeads.ENTERTAINER ? 3 : 4))] + " (" + map.playerName(citizen.nation()) + ")");
         screen.open();
     }
 

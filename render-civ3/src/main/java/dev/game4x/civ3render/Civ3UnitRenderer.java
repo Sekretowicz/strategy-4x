@@ -88,6 +88,12 @@ public final class Civ3UnitRenderer implements Disposable {
      * Огонёк движения юнита: левый нижний угол в координатах текущей проекции, {@code scale} — во
      * сколько раз крупнее родного размера.
      */
+    /** Огонёк движения по состоянию: 0 не ходил, 1 ходил, но очки остались, 2 очков нет. */
+    public void drawLedState(SpriteBatch batch, int state, float x, float y, float size) {
+        int led = state <= 0 ? LED_FRESH : state == 1 ? LED_MOVED : LED_SPENT;
+        leds.ifPresent(sheet -> batch.draw(sheet, x, y, size, size, 1 + led * LED_PITCH, 1, LED_SIZE, LED_SIZE, false, false));
+    }
+
     public void drawLed(SpriteBatch batch, MapSnapshot map, int unit, float x, float y, float scale) {
         int moves = map.unitMoves(unit);
         int led = moves <= 0 ? LED_SPENT : moves < map.unitDef(unit).moves() * map.moveScale() ? LED_MOVED : LED_FRESH;

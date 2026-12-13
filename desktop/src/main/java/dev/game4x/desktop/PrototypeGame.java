@@ -1835,6 +1835,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         espionage.close();
         advisors.close();
         advisors.setResourceIcons(resourceIcons);
+        newCity.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
         world = shown;
         activePlayer = 0;

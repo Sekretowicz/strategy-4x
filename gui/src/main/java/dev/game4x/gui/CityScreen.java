@@ -30,7 +30,61 @@ public final class CityScreen {
 
     /** Всё, что показывает шапка; пустая строка — не показывать. */
     public record View(String name, String founded, String gold, String population, String government, String turn,
-                       boolean siblings, Plaque plaque) {
+                       boolean siblings, Plaque plaque, Body body) {
+    }
+
+    /** Житель: нация, настроение, промежутков перед ним. */
+    public record Citizen(int nation, int mood, int gapsBefore) {
+    }
+
+    /** Стратегический ресурс в шапке: клетка листа, название и число источников в сети. */
+    public record Strategic(int icon, String name, int count) {
+    }
+
+    /** Постройка в списке слева: значки содержания, культуры и довольных. */
+    public record Improvement(String id, String name, int upkeep, int culture, int happy) {
+    }
+
+    /** Вид роскоши: клетка листа значков, название, число источников и лиц. */
+    public record Luxury(int cell, String name, int count, int faces) {
+    }
+
+    /** Юнит гарнизона: тип, здоровье и огонёк движения (0 не ходил, 1 ходил, 2 очков нет). */
+    public record Soldier(String type, int hp, int maxHp, int led) {
+    }
+
+    /**
+     * Что строится: {@code kind} 0 ничего, 1 юнит, 2 постройка; {@code stock} и {@code cost} — щиты в ящике.
+     *
+     * @param status «Complete in N turns» и подобное под кнопкой
+     */
+    public record Product(int kind, String id, String name, String status, int stock, int cost) {
+    }
+
+    /**
+     * Середина и боковые панели: шапки, ящики, ряды значков, жители, гарнизон.
+     *
+     * @param cultureFraction доля культуры от порога расширения или -1, когда порога нет
+     * @param mood            «CIVIL DISORDER», праздник или пусто
+     */
+    public record Body(List<Strategic> strategic, String cultureGain, String cultureExpand, float cultureFraction,
+                       String cultureTotal, int owner, int era, List<Citizen> citizens, String mood,
+                       List<Improvement> improvements, List<Luxury> luxuries, boolean market, String productionText,
+                       int shields, Product product, String foodText, int eaten, int surplus, String growth,
+                       boolean starving, int foodStock, int foodBox, String commerceText, int taxes, int science,
+                       int luxury, String taxText, String scienceText, String luxuryText, List<Soldier> garrison) {
+        public Body {
+            strategic = List.copyOf(strategic);
+            citizens = List.copyOf(citizens);
+            improvements = List.copyOf(improvements);
+            luxuries = List.copyOf(luxuries);
+            garrison = List.copyOf(garrison);
+        }
+
+        public static Body empty() {
+            return new Body(List.of(), "", "", -1, "", 0, 0, List.of(), "", List.of(), List.of(), false, "", 0,
+                    new Product(0, "", "", "", 0, 0), "", 0, 0, "", false, 0, 0, "", 0, 0, 0, "", "", "", List.of());
+        }
     }
 
     /** Карточка города в плашке: имя, размер, четыре числа, производство. */
@@ -49,7 +103,8 @@ public final class CityScreen {
     }
 
     private boolean open;
-    private View view = new View("", "", "", "", "", "", false, new Plaque("", "", "", "", List.of(), -1));
+    private View view = new View("", "", "", "", "", "", false, new Plaque("", "", "", "", List.of(), -1),
+            Body.empty());
     private int listScroll;
     private float scale = 1;
     private float screenH = HEIGHT;
@@ -211,6 +266,230 @@ public final class CityScreen {
         }
     }
 
+    // ---- Середина и боковые панели
+
+    private static final int HEAD = 50;
+    private static final int HEADS_Y = 432;
+    private static final int HEAD_GAP = 14;
+    private static final int IMPROVEMENTS_Y = 530;
+    private static final int IMPROVEMENT_ROW = 32;
+    public static final int IMPROVEMENT_ROWS = 7;
+    private int improvementScroll;
+
+    private static float headStep(int population) {
+        return Math.min(HEAD - 5, (WIDTH - 2f * HEAD - 3 * HEAD_GAP) / Math.max(1, population));
+    }
+
+    private float headX(int citizen) {
+        List<Citizen> citizens = view.body().citizens();
+        int population = citizens.size();
+        float step = headStep(population);
+        float width = HEAD + step * (population - 1) + HEAD_GAP * (population == 0 ? 0 : citizens.get(population - 1).gapsBefore());
+        return (WIDTH - width) / 2 + citizen * step + HEAD_GAP * citizens.get(citizen).gapsBefore();
+    }
+
+    private int citizenAt(int mouseX, int mouseY) {
+        float top = screenY(HEADS_Y);
+        if (mouseY < top || mouseY >= top + HEAD * scale) {
+            return -1;
+        }
+        // Головы стоят внахлёст, правая поверх левой: ищем справа.
+        for (int citizen = view.body().citizens().size() - 1; citizen >= 0; citizen--) {
+            float left = (frameX + headX(citizen)) * scale;
+            if (mouseX >= left && mouseX < left + HEAD * scale) {
+                return citizen;
+            }
+        }
+        return -1;
+    }
+
+    /** Колесо мыши над списком построек листает его. */
+    public void scrollImprovements(int amount, int mouseX, int mouseY) {
+        if (mouseX < (frameX + 160) * scale && mouseY >= screenY(IMPROVEMENTS_Y)) {
+            improvementScroll = Math.max(0, Math.min(Math.max(0, view.body().improvements().size() - IMPROVEMENT_ROWS),
+                    improvementScroll + amount));
+        }
+    }
+
+    private Label small(String text, TextAlign align, float x, float y, float width, Tone tone) {
+        return label(TextRole.CITY, align, text, r(x, y, width, 14), tone);
+    }
+
+    private IconRow row(CityIcon icon, int count, boolean fromRight, float x, float y, float width, float height, float step) {
+        IconRow row = new IconRow(icon, count, fromRight, step);
+        row.setBounds(r(x, y, width, height));
+        return row;
+    }
+
+    private void addBody(Window window, int mouseX, int mouseY) {
+        Body body = view.body();
+        window.add(small("STRATEGIC RESOURCES", TextAlign.LEFT, 17, 9, 270, Tone.NORMAL));
+        for (int i = 0; i < body.strategic().size() && i < 9; i++) {
+            Strategic resource = body.strategic().get(i);
+            float left = 6 + i * 36;
+            Picture icon = new Picture(PictureKind.RESOURCE, resource.icon(), "", -1, 0, 0, 0);
+            icon.setBounds(r(left, 20, 50, 50));
+            window.add(icon);
+            window.add(small(String.valueOf(resource.count()), TextAlign.CENTER, left, 66, 50, Tone.NORMAL));
+        }
+        window.add(small("CULTURE", TextAlign.LEFT, 713, 9, 60, Tone.NORMAL));
+        window.add(small(body.cultureGain(), TextAlign.LEFT, 773, 9, 100, Tone.NORMAL));
+        if (body.cultureFraction() >= 0) {
+            ProgressBar bar = new ProgressBar(body.cultureFraction());
+            bar.setBounds(r(719, 37, 107, 16));
+            window.add(bar);
+        }
+        if (!body.cultureExpand().isEmpty()) {
+            window.add(small(body.cultureExpand(), TextAlign.CENTER, 719, 39, 107, Tone.NORMAL));
+        }
+        window.add(small(body.cultureTotal(), TextAlign.LEFT, 720, 61, 110, Tone.NORMAL));
+        // Головы жителей внизу окна с картой; над ними — беспорядки или праздник.
+        for (int i = 0; i < body.citizens().size(); i++) {
+            Citizen citizen = body.citizens().get(i);
+            Picture head = Picture.citizen(citizen.nation(), body.era(), i, citizen.mood());
+            head.setBounds(r(headX(i), HEADS_Y, HEAD, HEAD));
+            window.add(head);
+        }
+        if (!body.mood().isEmpty()) {
+            window.add(small(body.mood(), TextAlign.CENTER, 0, 420, WIDTH, body.mood().startsWith("CIVIL") ? Tone.ALERT : Tone.NORMAL));
+        }
+        // Низ слева: постройки (колесо листает) и роскошь.
+        window.add(small("IMPROVEMENTS", TextAlign.LEFT, 11, 515, 140, Tone.NORMAL));
+        int shown = Math.min(IMPROVEMENT_ROWS, Math.max(0, body.improvements().size() - improvementScroll));
+        for (int i = 0; i < shown; i++) {
+            Improvement building = body.improvements().get(improvementScroll + i);
+            float top = IMPROVEMENTS_Y + i * IMPROVEMENT_ROW;
+            Picture icon = Picture.building(building.id(), body.owner(), body.era());
+            icon.setBounds(r(3, top, IMPROVEMENT_ROW, IMPROVEMENT_ROW));
+            window.add(icon);
+            window.add(small(building.name(), TextAlign.LEFT, 38, top + 1, 106, Tone.NORMAL));
+            window.add(row(CityIcon.UPKEEP, building.upkeep(), false, 38, top + 16, 50, 15, 17));
+            window.add(row(CityIcon.NOTE, building.culture(), false, 90, top + 15, 34, 16, 16));
+            window.add(row(CityIcon.HAPPY_FACE, building.happy(), false, 90 + (building.culture() > 0 ? 36 : 0), top + 16,
+                    54 - (building.culture() > 0 ? 36 : 0), 15, 15));
+        }
+        if (body.improvements().isEmpty()) {
+            window.add(small("none", TextAlign.LEFT, 11, IMPROVEMENTS_Y + 6, 140, Tone.FAINT));
+        }
+        if (body.improvements().size() > IMPROVEMENT_ROWS) {
+            float track = IMPROVEMENT_ROWS * IMPROVEMENT_ROW;
+            float thumb = track * IMPROVEMENT_ROWS / body.improvements().size();
+            float offset = track * improvementScroll / body.improvements().size();
+            ScrollBar bar = new ScrollBar(offset / track, thumb / track, 0);
+            bar.setBounds(r(146, IMPROVEMENTS_Y, 6, track));
+            window.add(bar);
+        }
+        window.add(small("LUXURIES", TextAlign.LEFT, 162, 515, 115, Tone.NORMAL));
+        float luxuryY = 533;
+        int listed = 0;
+        for (Luxury kind : body.luxuries()) {
+            if (luxuryY > 690) {
+                break;
+            }
+            Picture icon = new Picture(PictureKind.LUXURY_ICON, kind.cell(), kind.name(), -1, 0, 0, 0);
+            icon.setBounds(r(178, luxuryY, 20, 20));
+            window.add(icon);
+            window.add(small("(" + kind.count() + ")", TextAlign.LEFT, 158, luxuryY + 4, 20, Tone.NORMAL));
+            window.add(row(CityIcon.HAPPY_FACE, kind.faces(), false, 214, luxuryY + 3, 62, 15, 15));
+            luxuryY += 22;
+            listed++;
+        }
+        if (listed == 0) {
+            window.add(small("none", TextAlign.LEFT, 166, luxuryY, 110, Tone.FAINT));
+        }
+        window.add(small("POLLUTION", TextAlign.LEFT, 162, 719, 115, Tone.NORMAL));
+        // Производство, еда, торговля.
+        window.add(small(body.productionText(), TextAlign.LEFT, 294, 513, 300, Tone.NORMAL));
+        window.add(row(CityIcon.SHIELD, body.shields(), true, 290, 527, 542, 18, 28));
+        for (int action = 0; action < 2; action++) {
+            Button button = new Button(ButtonKind.CITY_ACTION);
+            button.setCommand(action);
+            button.setBounds(r(action == 0 ? 835 : 860, 520, 28, 28));
+            button.setState(button.bounds().right() > 0 && mouseX >= button.bounds().x() && mouseX < button.bounds().right()
+                    && mouseY >= button.bounds().y() && mouseY < button.bounds().bottom(), false);
+            window.add(button);
+        }
+        window.add(small(body.foodText(), TextAlign.LEFT, 294, 560, 300, Tone.NORMAL));
+        window.add(row(CityIcon.FOOD, body.eaten(), false, 290, 573, 210, 17, 19));
+        window.add(row(CityIcon.FOOD, Math.max(0, body.surplus()), true, 510, 573, 258, 17, 30));
+        window.add(small(body.growth(), TextAlign.CENTER, 776, 560, 124, body.starving() ? Tone.ALERT : Tone.NORMAL));
+        IconBox foodBox = new IconBox(CityIcon.FOOD, CityIcon.EMPTY_FOOD, body.foodStock(), body.foodBox());
+        foodBox.setBounds(r(800, 580, 72, 176));
+        window.add(foodBox);
+        window.add(small(body.commerceText(), TextAlign.LEFT, 294, 615, 300, Tone.NORMAL));
+        window.add(row(CityIcon.COMMERCE, body.taxes(), true, 292, 626, 388, 20, 14));
+        window.add(row(CityIcon.COMMERCE, body.science(), true, 292, 657, 388, 20, 14));
+        window.add(row(CityIcon.COMMERCE, body.luxury(), true, 292, 688, 388, 20, 14));
+        window.add(small(body.taxText(), TextAlign.LEFT, 722, 630, 80, Tone.NORMAL));
+        window.add(small(body.scienceText(), TextAlign.LEFT, 722, 661, 80, Tone.NORMAL));
+        window.add(small(body.luxuryText(), TextAlign.LEFT, 722, 693, 80, Tone.NORMAL));
+        window.add(icon(CityIcon.FLASK, r(694, 655, 24, 24)));
+        window.add(icon(CityIcon.FACE, r(697, 691, 16, 16)));
+        window.add(icon(CityIcon.COMMERCE, r(690, 624, 22, 22)));
+        // Гарнизон: юниты одним рядом, у каждого огонёк и полоска здоровья.
+        window.add(small("GARRISON", TextAlign.LEFT, 305, 719, 120, Tone.NORMAL));
+        for (int i = 0; i < body.garrison().size() && i < 13; i++) {
+            Soldier soldier = body.garrison().get(i);
+            float left = 295 + i * 38;
+            Picture unit = Picture.unit(soldier.type(), body.owner());
+            unit.setBounds(r(left + 5, 734, 32, 32));
+            window.add(unit);
+            float barH = soldier.maxHp() <= 0 ? 0 : soldier.maxHp() * Math.min(5, 20f / soldier.maxHp());
+            Picture led = Picture.of(PictureKind.LED, soldier.led(), "", -1, 0, 0);
+            led.setBounds(r(left, 734 + 31 - barH - 1 - 12, 12, 12));
+            window.add(led);
+            if (soldier.maxHp() > 0) {
+                Picture health = Picture.of(PictureKind.HEALTH_BAR, soldier.hp(), "", -1, 0, soldier.maxHp());
+                health.setBounds(r(left + 1, 734 + 31 - 20, 4, 21));
+                window.add(health);
+            }
+        }
+        // Справа: кнопка производства и ящик щитов под ней.
+        Product product = body.product();
+        Button production = new Button(ButtonKind.CITY_PRODUCTION);
+        production.setBounds(r(904, 512, 116, 95));
+        production.setHighlighted(productionOpen);
+        production.setState(mouseX >= production.bounds().x() && mouseX < production.bounds().right()
+                && mouseY >= production.bounds().y() && mouseY < production.bounds().bottom(), false);
+        window.add(production);
+        if (product.kind() == 1) {
+            Picture standing = Picture.of(PictureKind.STANDING_UNIT, 0, product.id(), body.owner(), 0, 0);
+            standing.setBounds(r(904 + 8 + (116 - 8 - 32) / 2f, 532, 32, 32));
+            window.add(standing);
+        } else if (product.kind() == 2) {
+            Picture large = Picture.of(PictureKind.BUILDING_LARGE, 0, product.id(), body.owner(), body.era(), 0);
+            large.setBounds(r(904 + 8 + (116 - 8 - 50) / 2f, 528, 50, 40));
+            window.add(large);
+        }
+        window.add(small(product.kind() == 0 ? "Nothing" : product.name(), TextAlign.CENTER, 904 + 8, product.kind() == 0 ? 548 : 574,
+                116 - 8, product.kind() == 0 ? Tone.FAINT : Tone.NORMAL));
+        window.add(small(product.status(), TextAlign.CENTER, 900, 611, 124, product.kind() == 0 ? Tone.FAINT : Tone.NORMAL));
+        if (product.kind() != 0) {
+            IconBox shieldBox = new IconBox(CityIcon.SHIELD, CityIcon.EMPTY_SHIELD, product.stock(), product.cost());
+            shieldBox.setBounds(r(905, 628, 110, 132));
+            window.add(shieldBox);
+        }
+        int hoverCitizen = citizenAt(mouseX, mouseY);
+        if (hoverCitizen >= 0 && hoverCitizen < body.citizens().size()) {
+            Tooltip hint = new Tooltip(citizenHint.apply(body.citizens().get(hoverCitizen)));
+            hint.setBounds(r(headX(hoverCitizen) + HEAD / 2f - 70, HEADS_Y + 2, 140, 14));
+            window.add(hint);
+        }
+    }
+
+    private boolean productionOpen;
+    private java.util.function.Function<Citizen, String> citizenHint = citizen -> "";
+
+    /** Подпись над головой жителя («Unhappy citizen (Japan)») собирает контроллер. */
+    public void setCitizenHint(java.util.function.Function<Citizen, String> citizenHint) {
+        this.citizenHint = citizenHint;
+    }
+
+    /** Открыт ли список производства: кнопка производства нажата. */
+    public void setProductionOpen(boolean productionOpen) {
+        this.productionOpen = productionOpen;
+    }
+
     private static Picture icon(CityIcon icon, Rect bounds) {
         Picture picture = Picture.cityIcon(icon);
         picture.setBounds(bounds);
@@ -302,6 +581,24 @@ public final class CityScreen {
             }
             return actions;
         }
+        if (input.leftJustDown()) {
+            Rect production = r(904, 512, 116, 95);
+            if (inside(production, input.mouseX(), input.mouseY())) {
+                actions.add(new UiAction.CityChooser());
+                return actions;
+            }
+            for (int action = 0; action < 2; action++) {
+                if (inside(r(action == 0 ? 835 : 860, 520, 28, 28), input.mouseX(), input.mouseY())) {
+                    actions.add(new UiAction.CityActionPressed(action));
+                    return actions;
+                }
+            }
+            int citizen = citizenAt(input.mouseX(), input.mouseY());
+            if (citizen >= 0) {
+                actions.add(new UiAction.CityCitizen(citizen));
+                return actions;
+            }
+        }
         if (input.leftJustDown() && view.siblings()) {
             for (int arrow = 0; arrow < ARROW_X.length; arrow++) {
                 if (inside(r(ARROW_X[arrow], ARROW_Y, ARROW_W, ARROW_H), input.mouseX(), input.mouseY())) {
@@ -342,6 +639,7 @@ public final class CityScreen {
             }
         }
         addPlaque(window, mouseX, mouseYDown);
+        addBody(window, mouseX, mouseYDown);
         window.add(label(TextRole.CITY_TITLE, TextAlign.CENTER, view.name(), r(303, 6, 407, 24), Tone.NORMAL));
         window.add(label(TextRole.CITY, TextAlign.CENTER, view.founded(), r(410, 33, 200, 14), Tone.FAINT));
         window.add(label(TextRole.CITY, TextAlign.LEFT, view.gold(), r(425, 48, 95, 14), Tone.NORMAL));
