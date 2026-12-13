@@ -138,4 +138,12 @@ public sealed interface UiAction {
     /** Внешний советник: двойной щелчок по правителю — начать переговоры с {@code player}. */
     record AdvisorTalk(int player) implements UiAction {
     }
+
+    /** Экран города: крестик или Esc. */
+    record CityClose() implements UiAction {
+    }
+
+    /** Экран города: перейти к соседнему городу владельца ({@code step} -1 или 1). */
+    record CityStep(int step) implements UiAction {
+    }
 }

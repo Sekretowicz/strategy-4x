@@ -18,6 +18,7 @@ import dev.game4x.gui.Picture;
 import dev.game4x.gui.RowKind;
 import dev.game4x.gui.Slider;
 import dev.game4x.rendercommon.PlainAdvisorPainter;
+import dev.game4x.rendercommon.PlainCityPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -77,6 +78,8 @@ public final class Civ3Render implements Render, Disposable {
     private final PlainConsolePainter plainConsole;
     private final Civ3DiplomacyPainter diplomacy;
     private final PlainDialogPainter plainDialog;
+    private final Civ3CityPainter city;
+    private final PlainCityPainter plainCity;
     private final Civ3AdvisorPainter advisors;
     private final PlainAdvisorPainter plainAdvisors;
     private final Civ3EspionagePainter espionage;
@@ -108,6 +111,8 @@ public final class Civ3Render implements Render, Disposable {
         this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
         this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
         this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
+        this.city = new Civ3CityPainter(civ3, batch, shapes, font, smallFont);
+        this.plainCity = new PlainCityPainter(batch, shapes, font, smallFont);
         this.advisors = new Civ3AdvisorPainter(civ3, batch, shapes, font, smallFont);
         this.plainAdvisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
         advisors.setPlain(plainAdvisors);
@@ -154,6 +159,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.CITY) {
+            if (city.hasSheets()) {
+                city.window(window, width, height);
+            } else {
+                plainCity.window(window, width, height);
+            }
+            return;
+        }
         if (window.kind() == WindowKind.ADVISOR) {
             if (advisors.hasSheets()) {
                 advisors.window(window, width, height);
@@ -249,6 +262,13 @@ public final class Civ3Render implements Render, Disposable {
                 }
             }
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case CITY, CITY_TITLE -> {
+                if (city.hasSheets()) {
+                    city.label(label, width, height);
+                } else {
+                    plainCity.label(label, width, height);
+                }
+            }
             case ADVISOR, ADVISOR_BIG -> {
                 if (advisors.hasSheets()) {
                     advisors.label(label, width, height);
@@ -291,6 +311,14 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.CITY_CLOSE || button.kind() == ButtonKind.CITY_STEP) {
+            if (city.hasSheets()) {
+                city.button(button, width, height);
+            } else {
+                plainCity.button(button, width, height);
+            }
             return;
         }
         if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT
@@ -557,6 +585,7 @@ public final class Civ3Render implements Render, Disposable {
         diplomacy.dispose();
         espionage.dispose();
         advisors.dispose();
+        city.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }

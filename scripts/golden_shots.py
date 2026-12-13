@@ -27,6 +27,7 @@ STATES = {
     "map": SETTLE,
     "map-city": {**SETTLE, "found": "2,32", "build": "warrior"},
     "city-screen": {**SETTLE, "found": "2,32", "keys": "C"},
+    "city2-frame": {**SETTLE, "found": "2,32", "keys": "C", "newcity": "on"},
     "advisor-domestic": {**ANCIENT, "advisor": "domestic"},
     "advisor-trade": {**ANCIENT, "advisor": "trade"},
     "advisor-military": {**ANCIENT, "advisor": "military"},

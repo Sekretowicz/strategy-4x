@@ -232,6 +232,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3ImprovementRenderer improvements;
     private Civ3FogRenderer fog;
     private AdvisorDialog advisors;
+    /** Новый экран города на общем слое gui (переходное: заменит прежний, когда будут готовы все части). */
+    private final CityDialog newCity = new CityDialog();
+    private static final boolean NEW_CITY = "on".equals(System.getProperty("s4x.newcity"));
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
     /** Переговоры: игру ведёт контроллер, раскладку и ввод — общий слой {@code gui}, рисует выбранный рендер. */
@@ -2220,7 +2223,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открыт ли собственный экран города (режим без листов Civ3). */
     private boolean procCityOpen() {
-        return procCity != null && openCity != World.NONE && !cityScreen.available() && !advisors.isOpen();
+        return !NEW_CITY && procCity != null && openCity != World.NONE && !cityScreen.available() && !advisors.isOpen();
     }
 
     /** Ввод при собственном экране города: строка списка меняет производство, кнопки — остальное. */
@@ -2296,7 +2299,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открыт ли полноэкранный экран города (а не просто подсветка округи на карте). */
     private boolean cityScreenOpen() {
-        return openCity != World.NONE && cityScreen.available();
+        return openCity != World.NONE && (NEW_CITY || cityScreen.available());
     }
 
     /**
@@ -2306,6 +2309,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void frameCity() {
         int wanted = cityScreenOpen() || procCityOpen() ? openCity : World.NONE;
         cityScreen.layout(uiW(), uiH());
+        newCity.screen().layout(uiW(), uiH());
         if (wanted == World.NONE) {
             cityScreen.closeChooser();
         }
@@ -2333,8 +2337,10 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             camera.zoom = 1;
             camera.position.set(
-                    iso.worldX(grid.x(tile), grid.y(tile)) - (cityScreen.windowCenterX() - uiW() / 2f),
-                    iso.worldY(grid.x(tile), grid.y(tile)) - (cityScreen.windowCenterY() - uiH() / 2f),
+                    iso.worldX(grid.x(tile), grid.y(tile)) - ((NEW_CITY ? newCity.screen().windowCenterX()
+                            : cityScreen.windowCenterX()) - uiW() / 2f),
+                    iso.worldY(grid.x(tile), grid.y(tile)) - ((NEW_CITY ? uiH() - newCity.screen().windowCenterY()
+                            : cityScreen.windowCenterY()) - uiH() / 2f),
                     0);
         }
         framedCity = wanted;
@@ -2983,6 +2989,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (fullCity) {
             // Экран города закрывает всё, кроме окна с картой округи; панель и кнопки под ним не нужны.
+            if (NEW_CITY) {
+                render.begin(uiW(), uiH());
+                newCity.paint(render, uiW(), uiH(), forcedMouse == null ? uiMX() : forcedMouse[0],
+                        forcedMouse == null ? uiMY() : forcedMouse[1], map, openCity);
+                render.end();
+                finishFrame();
+                return;
+            }
             cityScreen.draw(shapes, batch, uiW(), uiH(), map, openCity, units,
                     PLAYER_COLORS[map.cityOwner(openCity) % PLAYER_COLORS.length],
                     closeHovered && closePressed ? 2 : closeHovered ? 1 : 0, productionHovered, chooserHovered,
@@ -3871,6 +3885,26 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void handleCityScreenInput() {
         hovered = null;
         path = new int[0];
+        if (NEW_CITY) {
+            for (dev.game4x.gui.UiAction action : newCity.update(frameInput(), uiW(), uiH(), map, openCity)) {
+                switch (action) {
+                    case dev.game4x.gui.UiAction.CityClose close -> {
+                        sounds.ui(SoundPlayer.CANCEL);
+                        openCity = World.NONE;
+                    }
+                    case dev.game4x.gui.UiAction.CityStep step -> {
+                        sounds.ui(SoundPlayer.CLICK);
+                        openCity = CityScreen.neighborCity(map, openCity, step.step());
+                    }
+                    default -> {
+                    }
+                }
+                if (openCity == World.NONE) {
+                    return;
+                }
+            }
+            return;
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             // Esc сначала закрывает список производства, потом сам экран.
             if (cityScreen.chooserOpen()) {

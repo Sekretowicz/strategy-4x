@@ -15,6 +15,7 @@ import dev.game4x.gui.Picture;
 import dev.game4x.gui.RowKind;
 import dev.game4x.gui.Slider;
 import dev.game4x.rendercommon.PlainAdvisorPainter;
+import dev.game4x.rendercommon.PlainCityPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -76,6 +77,7 @@ public final class ProcRender implements Render {
     private final PlainDialogPainter dialog;
     private final PlainEspionagePainter espionage;
     private final PlainAdvisorPainter advisors;
+    private final PlainCityPainter city;
     private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
@@ -95,6 +97,7 @@ public final class ProcRender implements Render {
         this.dialog = new PlainDialogPainter(batch, shapes, font);
         this.espionage = new PlainEspionagePainter(batch, shapes, font);
         this.advisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
+        this.city = new PlainCityPainter(batch, shapes, font, smallFont);
         this.console = new PlainConsolePainter(batch, shapes, font, smallFont, command -> {
             String code = ProcCommandIcons.code(command);
             return code == null ? null : sprites.emoji(code);
@@ -125,6 +128,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.CITY) {
+            city.window(window, width, height);
+            return;
+        }
         if (window.kind() == WindowKind.ADVISOR) {
             advisors.window(window, width, height);
             return;
@@ -219,6 +226,7 @@ public final class ProcRender implements Render {
         switch (label.role()) {
             case CONSOLE -> console.infoLine(label, width, height);
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case CITY, CITY_TITLE -> city.label(label, width, height);
             case ADVISOR, ADVISOR_BIG -> advisors.label(label, width, height);
             case SCREEN_TITLE, SCREEN_HEADING, SCREEN_TEXT, SCREEN_NAME, SCREEN_ROW, SCREEN_STATUS ->
                     espionage.label(label, width, height);
@@ -249,6 +257,10 @@ public final class ProcRender implements Render {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.CITY_CLOSE || button.kind() == ButtonKind.CITY_STEP) {
+            city.button(button, width, height);
             return;
         }
         if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT
