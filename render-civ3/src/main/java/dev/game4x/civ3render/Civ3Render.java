@@ -13,6 +13,11 @@ import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Advisor;
+import dev.game4x.gui.AdvisorFace;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.RowKind;
+import dev.game4x.gui.Slider;
+import dev.game4x.rendercommon.PlainAdvisorPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -72,6 +77,8 @@ public final class Civ3Render implements Render, Disposable {
     private final PlainConsolePainter plainConsole;
     private final Civ3DiplomacyPainter diplomacy;
     private final PlainDialogPainter plainDialog;
+    private final Civ3AdvisorPainter advisors;
+    private final PlainAdvisorPainter plainAdvisors;
     private final Civ3EspionagePainter espionage;
     private final PlainEspionagePainter plainEspionage;
     private MinimapImage minimapImage;
@@ -101,6 +108,8 @@ public final class Civ3Render implements Render, Disposable {
         this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
         this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
         this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
+        this.advisors = new Civ3AdvisorPainter(civ3, batch, shapes, font, smallFont);
+        this.plainAdvisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
         this.espionage = new Civ3EspionagePainter(civ3, batch, font);
         this.plainEspionage = new PlainEspionagePainter(batch, shapes, font);
         this.plainDialog = new PlainDialogPainter(batch, shapes, font);
@@ -143,6 +152,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.ADVISOR) {
+            if (advisors.hasSheets()) {
+                advisors.window(window, width, height);
+            } else {
+                plainAdvisors.window(window, width, height);
+            }
+            return;
+        }
         if (window.kind() == WindowKind.ESPIONAGE) {
             if (espionage.hasSheets()) {
                 espionage.window(window, width, height);
@@ -230,6 +247,13 @@ public final class Civ3Render implements Render, Disposable {
                 }
             }
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case ADVISOR, ADVISOR_BIG -> {
+                if (advisors.hasSheets()) {
+                    advisors.label(label, width, height);
+                } else {
+                    plainAdvisors.label(label, width, height);
+                }
+            }
             case SCREEN_TITLE, SCREEN_HEADING, SCREEN_TEXT, SCREEN_NAME, SCREEN_ROW, SCREEN_STATUS -> {
                 if (espionage.hasSheets()) {
                     espionage.label(label, width, height);
@@ -265,6 +289,14 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT) {
+            if (advisors.hasSheets()) {
+                advisors.button(button, width, height);
+            } else {
+                plainAdvisors.button(button, width, height);
+            }
             return;
         }
         if (button.kind() == ButtonKind.EXIT_OK || button.kind() == ButtonKind.EXIT_CANCEL) {
@@ -356,6 +388,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.LINE) {
+            if (advisors.hasSheets()) {
+                advisors.row(row, width, height);
+            } else {
+                plainAdvisors.row(row, width, height);
+            }
+            return;
+        }
         if (espionage.hasSheets()) {
             espionage.row(row, width, height);
         } else {
@@ -376,6 +416,38 @@ public final class Civ3Render implements Render, Disposable {
     public void setCivColor(java.util.function.IntFunction<Color> civColor) {
         espionage.setCivColor(civColor);
         plainEspionage.setCivColor(civColor);
+    }
+
+    @Override
+    public void paint(Picture picture) {
+        if (advisors.hasSheets()) {
+            advisors.picture(picture, width, height);
+        } else {
+            plainAdvisors.picture(picture, width, height);
+        }
+    }
+
+    @Override
+    public void paint(Slider slider) {
+        if (advisors.hasSheets()) {
+            advisors.slider(slider, width, height);
+        } else {
+            plainAdvisors.slider(slider, width, height);
+        }
+    }
+
+    @Override
+    public void paint(AdvisorFace face) {
+        if (advisors.hasSheets()) {
+            advisors.face(face, width, height);
+        } else {
+            plainAdvisors.face(face, width, height);
+        }
+    }
+
+    /** Жители и значки юнитов в списках советников. */
+    public void bindAdvisors(CitizenHeads heads, Civ3UnitRenderer units, java.util.function.IntFunction<Color> playerColor) {
+        advisors.bind(heads, units, playerColor);
     }
 
     @Override
@@ -434,6 +506,7 @@ public final class Civ3Render implements Render, Disposable {
         console.dispose();
         diplomacy.dispose();
         espionage.dispose();
+        advisors.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }

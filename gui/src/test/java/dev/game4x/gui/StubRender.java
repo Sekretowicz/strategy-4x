@@ -18,6 +18,9 @@ class StubRender implements Render {
     @Override public void paint(Advisor advisor) { }
     @Override public void paint(Icon icon) { }
     @Override public void paint(Row row) { }
+    @Override public void paint(Picture picture) { }
+    @Override public void paint(Slider slider) { }
+    @Override public void paint(AdvisorFace face) { }
     @Override public void paint(Checkbox checkbox) { }
     @Override public float textWidth(TextRole role, String text) { return text.length() * 6; }
     @Override public float lineHeight(TextRole role) { return 12; }

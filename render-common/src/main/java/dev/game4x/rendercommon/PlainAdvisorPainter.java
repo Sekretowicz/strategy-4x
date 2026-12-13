@@ -1,0 +1,190 @@
+package dev.game4x.rendercommon;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Align;
+import dev.game4x.gui.AdvisorFace;
+import dev.game4x.gui.Button;
+import dev.game4x.gui.ButtonKind;
+import dev.game4x.gui.Label;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.Rect;
+import dev.game4x.gui.Row;
+import dev.game4x.gui.Slider;
+import dev.game4x.gui.TextAlign;
+import dev.game4x.gui.TextRole;
+import dev.game4x.gui.Tone;
+import dev.game4x.gui.Window;
+
+import java.util.function.IntFunction;
+
+/**
+ * Экраны советников кодом, без листов: тёмное окно, головы-закладки квадратами с номером, голова советника квадратом с
+ * репликой, значки буквами, ползунки линиями. Раскладку даёт общий слой {@code gui} (Civ3). Им рисует собственный рендер, а
+ * рендер Civ3 — когда в установке нет листов советников (правило 9).
+ */
+public final class PlainAdvisorPainter {
+    private static final Color BACK = new Color(0.06f, 0.08f, 0.12f, 1f);
+    private static final Color PANEL = new Color(0.12f, 0.16f, 0.22f, 1f);
+    private static final Color EDGE = new Color(0.45f, 0.55f, 0.7f, 1f);
+    private static final Color HOVER = new Color(0.30f, 0.38f, 0.50f, 0.6f);
+    private static final Color TAB_ON = new Color(0.20f, 0.42f, 0.60f, 1f);
+    private static final String[] LETTERS = {"D", "T", "M", "F", "C", "S"};
+    private static final String[] CITY_LETTERS = {"S", ":)", "$", "#", "F", "-#", "-$", "-F", "U", "$$"};
+
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+    private final BitmapFont font;
+    private final BitmapFont smallFont;
+    private IntFunction<Color> playerColor = player -> Color.GRAY;
+
+    public PlainAdvisorPainter(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, BitmapFont smallFont) {
+        this.batch = batch;
+        this.shapes = shapes;
+        this.font = font;
+        this.smallFont = smallFont;
+    }
+
+    public void setPlayerColor(IntFunction<Color> playerColor) {
+        this.playerColor = playerColor;
+    }
+
+    private void begin2d(int width, int height) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shapes.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    private void fill(Rect bounds, Color color, int height, boolean edge) {
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        if (edge) {
+            shapes.setColor(EDGE);
+            shapes.rect(bounds.x() - 1, height - bounds.bottom() - 1, bounds.width() + 2, bounds.height() + 2);
+        }
+        shapes.setColor(color);
+        shapes.rect(bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height());
+        shapes.end();
+    }
+
+    public void window(Window window, int width, int height) {
+        begin2d(width, height);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(Color.BLACK);
+        shapes.rect(0, 0, width, height);
+        shapes.end();
+        fill(window.bounds(), BACK, height, false);
+    }
+
+    private void text(BitmapFont used, String value, Rect bounds, int align, Color color, int height) {
+        batch.begin();
+        used.setColor(color);
+        used.draw(batch, value, bounds.x(), height - bounds.y(), 0, value.length(), bounds.width(), align, false, "...");
+        used.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    public void button(Button button, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = button.bounds();
+        if (button.kind() == ButtonKind.ADVISOR_TAB) {
+            fill(bounds, button.highlighted() ? TAB_ON : button.hovered() ? HOVER : PANEL, height, true);
+            text(font, LETTERS[Math.max(0, Math.min(5, button.command()))], new Rect(bounds.x(), bounds.y() + bounds.height() / 2 - 8,
+                    bounds.width(), 20), Align.center, Color.WHITE, height);
+        } else {
+            fill(bounds, button.hovered() ? HOVER : PANEL, height, true);
+            text(font, "X", new Rect(bounds.x(), bounds.y() + 6, bounds.width(), 20), Align.center, Color.WHITE, height);
+        }
+    }
+
+    public void face(AdvisorFace face, int width, int height) {
+        begin2d(width, height);
+        Rect head = face.bounds();
+        fill(head, PANEL, height, true);
+        String[] moods = {":)", ":|", ":(", ":O"};
+        text(font, moods[Math.max(0, Math.min(3, face.mood()))], new Rect(head.x(), head.y() + head.height() / 2 - 10,
+                head.width(), 24), Align.center, Color.WHITE, height);
+        fill(face.speech(), PANEL, height, true);
+        Rect box = face.speech();
+        batch.begin();
+        smallFont.setColor(Color.WHITE);
+        smallFont.draw(batch, face.remark(), box.x() + 10, height - (box.y() + 10), box.width() - 20, Align.left, true);
+        smallFont.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    private static Color ink(Tone tone) {
+        return switch (tone) {
+            case BLACK -> Color.WHITE;
+            case GOOD -> new Color(0.5f, 0.9f, 0.5f, 1);
+            case BAD -> new Color(1f, 0.55f, 0.4f, 1);
+            case FAINT -> new Color(0.5f, 0.55f, 0.62f, 1);
+            case LINK -> new Color(0.55f, 0.75f, 1f, 1);
+            case PURPLE -> new Color(0.85f, 0.6f, 0.95f, 1);
+            case GOLD -> new Color(1f, 0.85f, 0.4f, 1);
+            case ALERT -> new Color(1f, 0.35f, 0.3f, 1);
+            case TECH -> new Color(0.6f, 0.7f, 1f, 1);
+            case QUEUE -> new Color(0.3f, 0.9f, 1f, 1);
+            case ORANGE -> new Color(1f, 0.6f, 0.2f, 1);
+            default -> new Color(0.82f, 0.86f, 0.92f, 1);
+        };
+    }
+
+    public void label(Label label, int width, int height) {
+        begin2d(width, height);
+        boolean title = label.role() == TextRole.SCREEN_TITLE;
+        BitmapFont used = label.role() == TextRole.ADVISOR ? smallFont : font;
+        int align = label.align() == TextAlign.CENTER ? Align.center : label.align() == TextAlign.RIGHT ? Align.right
+                : Align.left;
+        text(used, label.text(), label.bounds(), align, title ? new Color(1f, 0.85f, 0.4f, 1) : ink(label.tone()), height);
+    }
+
+    public void row(Row row, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = row.bounds();
+        fill(bounds, row.hovered() ? HOVER : new Color(0.09f, 0.12f, 0.17f, 1f), height, false);
+    }
+
+    public void picture(Picture picture, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = picture.bounds();
+        Color color = switch (picture.kind()) {
+            case UNIT_ICON -> playerColor.apply(picture.owner());
+            case CITIZEN -> new Color(0.85f, 0.7f, 0.55f, 1f);
+            default -> EDGE;
+        };
+        float side = Math.min(bounds.width(), bounds.height()) * (picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? 1f : 0.7f);
+        Rect at = new Rect(bounds.x(), bounds.y() + bounds.height() - side, side, side);
+        fill(at, picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? PANEL : color, height, false);
+        String letters = switch (picture.kind()) {
+            case CITY_ICON -> CITY_LETTERS[Math.max(0, Math.min(CITY_LETTERS.length - 1, picture.id()))];
+            case UNIT_ICON -> picture.key().isEmpty() ? "" : picture.key().substring(0, 1).toUpperCase();
+            default -> "";
+        };
+        if (!letters.isEmpty()) {
+            text(smallFont, letters, new Rect(at.x(), at.y() + side / 2 - 8, side, 16), Align.center, Color.WHITE, height);
+        }
+    }
+
+    public void slider(Slider slider, int width, int height) {
+        begin2d(width, height);
+        Rect bounds = slider.bounds();
+        float y = height - (bounds.y() + 17);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(EDGE);
+        shapes.rect(bounds.x(), y - 1, bounds.width(), 2);
+        shapes.setColor(slider.science() ? new Color(0.5f, 0.9f, 1f, 1f) : new Color(1f, 0.85f, 0.4f, 1f));
+        float knob = bounds.x() + bounds.width() * slider.percent() / 100f;
+        shapes.rect(knob - 5, y - 8, 10, 16);
+        shapes.end();
+        text(smallFont, "-", new Rect(bounds.x() - 10, bounds.y() + 24, 10, 16), Align.center,
+                slider.sign() < 0 ? Color.WHITE : ink(Tone.FAINT), height);
+        text(smallFont, "+", new Rect(bounds.x() + bounds.width() + 2, bounds.y() + 22, 12, 16), Align.center,
+                slider.sign() > 0 ? Color.WHITE : ink(Tone.FAINT), height);
+    }
+}

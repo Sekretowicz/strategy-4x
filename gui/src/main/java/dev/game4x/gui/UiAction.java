@@ -98,4 +98,24 @@ public sealed interface UiAction {
     /** Согласие или крестик внизу справа: закрыть экран. */
     record EspionageClose() implements UiAction {
     }
+
+    /** Крестик или Esc на экране советника. */
+    record AdvisorClose() implements UiAction {
+    }
+
+    /** Голова слева: открыть этого советника ({@code advisor} — 0..5). */
+    record AdvisorOpen(int advisor) implements UiAction {
+    }
+
+    /** Внутренний советник: щелчок по городу в списке ({@code city} — номер в мире). */
+    record AdvisorCity(int city) implements UiAction {
+    }
+
+    /** Внутренний советник: щелчок по строке «Government» — революция. */
+    record AdvisorGovernment() implements UiAction {
+    }
+
+    /** Внутренний советник: ползунок {@code science} поставлен на {@code percent}; {@code drag} — ручку тянут мышью. */
+    record AdvisorRate(boolean science, int percent) implements UiAction {
+    }
 }

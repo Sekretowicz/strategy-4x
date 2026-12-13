@@ -45,6 +45,12 @@ public interface Render {
 
     void paint(Checkbox checkbox);
 
+    void paint(Picture picture);
+
+    void paint(Slider slider);
+
+    void paint(AdvisorFace face);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
 

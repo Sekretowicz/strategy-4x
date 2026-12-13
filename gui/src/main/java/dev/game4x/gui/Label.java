@@ -8,6 +8,7 @@ public final class Label extends Widget {
     private boolean wrap;
     private boolean dimmed;
     private boolean highlighted;
+    private Tone tone = Tone.NORMAL;
 
     public Label(TextRole role, TextAlign align, String text) {
         this.role = role;
@@ -52,6 +53,15 @@ public final class Label extends Widget {
 
     public void setHighlighted(boolean highlighted) {
         this.highlighted = highlighted;
+    }
+
+    /** Цвет чернил на экране советника. */
+    public Tone tone() {
+        return tone;
+    }
+
+    public void setTone(Tone tone) {
+        this.tone = tone;
     }
 
     public void setText(String text) {

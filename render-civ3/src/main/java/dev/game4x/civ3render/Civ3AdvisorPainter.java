@@ -1,0 +1,314 @@
+package dev.game4x.civ3render;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.Disposable;
+import dev.game4x.assets.civ3.Civ3Install;
+import dev.game4x.gui.AdvisorFace;
+import dev.game4x.gui.AdvisorScreen;
+import dev.game4x.gui.Button;
+import dev.game4x.gui.ButtonKind;
+import dev.game4x.gui.Label;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.Rect;
+import dev.game4x.gui.Row;
+import dev.game4x.gui.Slider;
+import dev.game4x.gui.TextAlign;
+import dev.game4x.gui.TextRole;
+import dev.game4x.gui.Tone;
+import dev.game4x.gui.Window;
+
+import java.util.Optional;
+import java.util.function.IntFunction;
+
+/**
+ * Экраны советников на листах оригинала ({@code Art/Advisors}, {@code Art/SmallHeads}, {@code CityIcons}): фон, головы-закладки,
+ * голова с репликой, значки, ползунки и цвета чернил. Раскладку и ввод ведёт общий слой {@code gui}.
+ */
+final class Civ3AdvisorPainter implements Disposable {
+    private static final String[] BACKGROUNDS = {"domestic", "trade", "military", "foreign", "culture"};
+    private static final String[] SCIENCE = {"science_ancient", "science_middle", "science_industrial", "science_modern"};
+    private static final String[] PORTRAITS = {"DOMESTIC", "TRADE", "MILITARY", "FOREIGN", "CULTURE", "SCIENCE"};
+    private static final int TAB_SIZE = 56;
+    private static final int PORTRAIT_CELL = 150;
+    private static final int PORTRAIT_TOP = 40;
+    private static final int PORTRAIT_SHOWN = 108;
+    private static final int PORTRAIT_SKIP = 2;
+    private static final int CLOSE_W = 28;
+    private static final int CLOSE_H = 34;
+    /** Вырезки значков в листе {@code CityIcons.pcx} по {@code CityIcon}: x, y, ширина, высота. */
+    private static final int[][] CITY_ICONS = {{39, 3, 16, 28}, {382, 9, 13, 15}, {66, 4, 25, 24}, {132, 9, 16, 18},
+            {192, 8, 20, 19}, {163, 9, 16, 18}, {97, 4, 25, 24}, {221, 10, 22, 16}, {536, 10, 15, 15}, {746, 3, 29, 27}};
+    private static final int SIGN_W = 11;
+    private static final int MINUS_H = 5;
+    private static final int PLUS_H = 12;
+    private static final Color INK = new Color(0.25f, 0.17f, 0.08f, 1);
+    private static final Color FAINT_INK = new Color(0.45f, 0.36f, 0.24f, 1);
+    private static final Color HOT_INK = new Color(0.60f, 0.12f, 0.05f, 1);
+    private static final Color GREEN_INK = new Color(0.10f, 0.45f, 0.10f, 1);
+    private static final Color BLUE_INK = new Color(0.10f, 0.20f, 0.60f, 1);
+    private static final Color PURPLE_INK = new Color(0.55f, 0.10f, 0.55f, 1);
+    private static final Color GOLD_INK = new Color(0.50f, 0.42f, 0.05f, 1);
+    private static final Color TECH_INK = new Color(0.06f, 0.12f, 0.40f, 1);
+    private static final Color QUEUE_INK = new Color(0.00f, 0.66f, 0.84f, 1);
+    private static final Color LINK_INK = new Color(0.10f, 0.45f, 0.75f, 1);
+    private static final Color ORANGE_INK = new Color(0.90f, 0.40f, 0.10f, 1);
+    private static final Color ROW_HOVER = new Color(0.80f, 0.66f, 0.38f, 0.45f);
+
+    private final Optional<Texture>[] backgrounds;
+    private final Optional<Texture>[] scienceBackgrounds;
+    private final Optional<Texture> exit;
+    private final Optional<Texture> tabs;
+    private final Optional<Texture> speech;
+    private final Optional<Texture> icons;
+    private final Optional<Texture> signs;
+    private final Optional<Texture>[] portraits;
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+    private final BitmapFont font;
+    private final BitmapFont smallFont;
+    private CitizenHeads heads;
+    private Civ3UnitRenderer units;
+    private IntFunction<Color> playerColor = player -> Color.GRAY;
+
+    @SuppressWarnings("unchecked")
+    Civ3AdvisorPainter(Optional<Civ3Install> civ3, SpriteBatch batch, ShapeRenderer shapes, BitmapFont font,
+                       BitmapFont smallFont) {
+        this.batch = batch;
+        this.shapes = shapes;
+        this.font = font;
+        this.smallFont = smallFont;
+        backgrounds = new Optional[BACKGROUNDS.length];
+        for (int i = 0; i < BACKGROUNDS.length; i++) {
+            backgrounds[i] = load(civ3, "Art/Advisors/" + BACKGROUNDS[i] + ".pcx");
+        }
+        scienceBackgrounds = new Optional[SCIENCE.length];
+        for (int i = 0; i < SCIENCE.length; i++) {
+            scienceBackgrounds[i] = load(civ3, "Art/Advisors/" + SCIENCE[i] + ".pcx");
+        }
+        exit = load(civ3, "Art/Advisors/advisor_EXIT.pcx");
+        tabs = load(civ3, "Art/SmallHeads/advisor_tab.pcx");
+        speech = load(civ3, "Art/Advisors/dialogbox.pcx");
+        icons = load(civ3, "Art/city screen/CityIcons.pcx");
+        signs = load(civ3, "Art/Advisors/domestic_plusminus.pcx");
+        portraits = new Optional[PORTRAITS.length];
+        for (int i = 0; i < PORTRAITS.length; i++) {
+            portraits[i] = load(civ3, "Art/SmallHeads/popup" + PORTRAITS[i] + ".pcx");
+        }
+    }
+
+    private static Optional<Texture> load(Optional<Civ3Install> civ3, String path) {
+        return civ3.flatMap(install -> install.art(path)).map(Civ3TerrainRenderer::toTexture);
+    }
+
+    void bind(CitizenHeads heads, Civ3UnitRenderer units, IntFunction<Color> playerColor) {
+        this.heads = heads;
+        this.units = units;
+        this.playerColor = playerColor;
+    }
+
+    /** Есть ли фоны советников; без них экран рисуется запасным видом кодом. */
+    boolean hasSheets() {
+        return backgrounds[0].isPresent();
+    }
+
+    private void project(int width, int height) {
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    private void fill(float x, float y, float w, float h, Color color, int width, int height) {
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shapes.updateMatrices();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(color);
+        shapes.rect(x, y, w, h);
+        shapes.end();
+    }
+
+    void window(Window window, int width, int height) {
+        Rect bounds = window.bounds();
+        Optional<Texture> background = window.variant() == AdvisorScreen.SCIENCE
+                ? scienceBackgrounds[Math.max(0, Math.min(SCIENCE.length - 1, window.variant2()))]
+                        .or(() -> scienceBackgrounds[0])
+                : backgrounds[Math.min(window.variant(), BACKGROUNDS.length - 1)];
+        project(width, height);
+        // Экран советника закрывает всё: под ним чёрное.
+        fill(0, 0, width, height, Color.BLACK, width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        background.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                bounds.height()));
+        batch.end();
+    }
+
+    void button(Button button, int width, int height) {
+        Rect bounds = button.bounds();
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        if (button.kind() == ButtonKind.ADVISOR_TAB) {
+            int row = button.command();
+            int state = button.highlighted() ? 2 : button.hovered() ? 1 : 0;
+            tabs.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                    bounds.height(), state * TAB_SIZE, row * TAB_SIZE, TAB_SIZE, TAB_SIZE, false, false));
+        } else {
+            int state = button.hovered() ? 1 : 0;
+            exit.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), bounds.width(),
+                    bounds.height(), state * CLOSE_W, 0, CLOSE_W, CLOSE_H, false, false));
+        }
+        batch.end();
+    }
+
+    void face(AdvisorFace face, int width, int height) {
+        Rect head = face.bounds();
+        Rect box = face.speech();
+        float s = box.width() / 207f;
+        int row = Math.min(3, face.era());
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        portraits[face.advisor()].ifPresent(texture -> batch.draw(texture, head.x(), height - head.bottom(), head.width(),
+                head.height(), face.mood() * PORTRAIT_CELL, PORTRAIT_TOP + row * PORTRAIT_CELL + PORTRAIT_SKIP,
+                PORTRAIT_CELL, PORTRAIT_SHOWN, false, false));
+        speech.ifPresent(texture -> batch.draw(texture, box.x(), height - box.bottom(), box.width(), box.height()));
+        smallFont.setColor(Color.BLACK);
+        smallFont.draw(batch, face.remark(), box.x() + 12 * s, height - (box.y() + 12 * s), box.width() - 24 * s,
+                Align.left, true);
+        smallFont.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    private static Color ink(Tone tone) {
+        return switch (tone) {
+            case BLACK -> Color.BLACK;
+            case GOOD -> GREEN_INK;
+            case BAD -> HOT_INK;
+            case FAINT -> FAINT_INK;
+            case LINK -> BLUE_INK;
+            case PURPLE -> PURPLE_INK;
+            case GOLD -> GOLD_INK;
+            case ALERT -> Color.RED;
+            case TECH -> TECH_INK;
+            case QUEUE -> QUEUE_INK;
+            case ORANGE -> ORANGE_INK;
+            default -> INK;
+        };
+    }
+
+    void label(Label label, int width, int height) {
+        Rect bounds = label.bounds();
+        boolean title = label.role() == TextRole.SCREEN_TITLE;
+        BitmapFont used = label.role() == TextRole.ADVISOR ? smallFont : font;
+        int align = label.align() == TextAlign.CENTER ? Align.center : label.align() == TextAlign.RIGHT ? Align.right
+                : Align.left;
+        String text = label.text();
+        if (title) {
+            // Заголовок вразрядку, как в оригинале.
+            StringBuilder spaced = new StringBuilder();
+            for (char letter : text.toCharArray()) {
+                spaced.append(letter).append(letter == ' ' ? "   " : "  ");
+            }
+            text = spaced.toString().trim();
+        }
+        project(width, height);
+        batch.begin();
+        float scale = used.getData().scaleX;
+        used.getData().setScale(title ? scale * 1.5f : scale);
+        used.setColor(title ? INK : ink(label.tone()));
+        used.draw(batch, text, bounds.x(), height - bounds.y(), 0, text.length(), bounds.width(), align, false, "...");
+        used.setColor(Color.WHITE);
+        used.getData().setScale(scale);
+        batch.end();
+    }
+
+    /** Строка списка: фон листа уже с линейками, под курсором — лёгкая подсветка. */
+    void row(Row row, int width, int height) {
+        if (!row.hovered()) {
+            return;
+        }
+        Rect bounds = row.bounds();
+        fill(bounds.x(), height - bounds.bottom(), bounds.width(), bounds.height(), ROW_HOVER, width, height);
+    }
+
+    private void cityIcon(int[] source, Rect bounds, int height) {
+        float h = bounds.height();
+        float w = h * source[2] / source[3];
+        icons.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(), w, h, source[0], source[1],
+                source[2], source[3], false, false));
+    }
+
+    void picture(Picture picture, int width, int height) {
+        Rect bounds = picture.bounds();
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        switch (picture.kind()) {
+            case CITY_ICON -> cityIcon(CITY_ICONS[picture.id()], bounds, height);
+            case CITIZEN -> {
+                if (heads != null && heads.available()) {
+                    heads.draw(batch, picture.id(), picture.era(), picture.index(), picture.mood(), bounds.x(),
+                            height - bounds.bottom(), bounds.height());
+                }
+            }
+            case UNIT_ICON -> {
+                if (units != null) {
+                    units.drawIcon(batch, font, picture.key(), bounds.x(), height - bounds.bottom(), bounds.height(),
+                            playerColor.apply(picture.owner()));
+                }
+            }
+            default -> {
+            }
+        }
+        batch.end();
+    }
+
+    void slider(Slider slider, int width, int height) {
+        Rect bounds = slider.bounds();
+        float s = bounds.width() / 190f;
+        float knob = bounds.x() + bounds.width() * slider.percent() / 100f;
+        project(width, height);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        int[] source = CITY_ICONS[slider.science() ? 0 : 1];
+        float h = (slider.science() ? 26 : 16) * s;
+        Rect at = new Rect(knob - 7 * s, bounds.y() + (slider.science() ? 0 : 9 * s), h * source[2] / source[3], h);
+        cityIcon(source, at, height);
+        // «−» и «+» между дорожками; под курсором — второе состояние.
+        signs.ifPresent(texture -> {
+            float x = bounds.x() - 3 * s;
+            float minusTop = bounds.y() + (slider.science() ? 15 : 29) * s;
+            float plusTop = bounds.y() + (slider.science() ? 11 : 25) * s;
+            batch.draw(texture, x, height - (minusTop + MINUS_H * s), SIGN_W * s, MINUS_H * s,
+                    1 + (slider.sign() < 0 ? 12 : 0), 2, SIGN_W, MINUS_H, false, false);
+            batch.draw(texture, bounds.x() + 169 * s, height - (plusTop + PLUS_H * s), SIGN_W * s, PLUS_H * s,
+                    1 + (slider.sign() > 0 ? 12 : 0), 9, SIGN_W, PLUS_H, false, false);
+        });
+        batch.end();
+    }
+
+    @Override
+    public void dispose() {
+        for (Optional<Texture> texture : backgrounds) {
+            texture.ifPresent(Texture::dispose);
+        }
+        for (Optional<Texture> texture : scienceBackgrounds) {
+            texture.ifPresent(Texture::dispose);
+        }
+        for (Optional<Texture> texture : portraits) {
+            texture.ifPresent(Texture::dispose);
+        }
+        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs)) {
+            texture.ifPresent(Texture::dispose);
+        }
+    }
+}

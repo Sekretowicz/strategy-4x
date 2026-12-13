@@ -10,6 +10,11 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.gui.Advisor;
+import dev.game4x.gui.AdvisorFace;
+import dev.game4x.gui.Picture;
+import dev.game4x.gui.RowKind;
+import dev.game4x.gui.Slider;
+import dev.game4x.rendercommon.PlainAdvisorPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -70,6 +75,7 @@ public final class ProcRender implements Render {
     private final PlainConsolePainter console;
     private final PlainDialogPainter dialog;
     private final PlainEspionagePainter espionage;
+    private final PlainAdvisorPainter advisors;
     private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
     private final GlyphLayout layout = new GlyphLayout();
@@ -88,6 +94,7 @@ public final class ProcRender implements Render {
         this.plain = new PlainPainter(batch, shapes, font, smallFont);
         this.dialog = new PlainDialogPainter(batch, shapes, font);
         this.espionage = new PlainEspionagePainter(batch, shapes, font);
+        this.advisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
         this.console = new PlainConsolePainter(batch, shapes, font, smallFont, command -> {
             String code = ProcCommandIcons.code(command);
             return code == null ? null : sprites.emoji(code);
@@ -118,6 +125,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.ADVISOR) {
+            advisors.window(window, width, height);
+            return;
+        }
         if (window.kind() == WindowKind.ESPIONAGE) {
             espionage.window(window, width, height);
             return;
@@ -208,6 +219,7 @@ public final class ProcRender implements Render {
         switch (label.role()) {
             case CONSOLE -> console.infoLine(label, width, height);
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case ADVISOR, ADVISOR_BIG -> advisors.label(label, width, height);
             case SCREEN_TITLE, SCREEN_HEADING, SCREEN_TEXT, SCREEN_NAME, SCREEN_ROW, SCREEN_STATUS ->
                     espionage.label(label, width, height);
             case DIALOG_SPEECH, DIALOG_CHOICE, DIALOG_LINK, DIALOG_HEADING, DIALOG_NOTE, DIALOG_ROW, DIALOG_ADVICE ->
@@ -237,6 +249,10 @@ public final class ProcRender implements Render {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.ADVISOR_TAB || button.kind() == ButtonKind.ADVISOR_EXIT) {
+            advisors.button(button, width, height);
             return;
         }
         if (button.kind() == ButtonKind.EXIT_OK || button.kind() == ButtonKind.EXIT_CANCEL) {
@@ -299,6 +315,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.LINE) {
+            advisors.row(row, width, height);
+            return;
+        }
         espionage.row(row, width, height);
     }
 
@@ -310,6 +330,22 @@ public final class ProcRender implements Render {
     /** Цвет значка державы в списке шпионажа. */
     public void setCivColor(java.util.function.IntFunction<Color> civColor) {
         espionage.setCivColor(civColor);
+        advisors.setPlayerColor(civColor);
+    }
+
+    @Override
+    public void paint(Picture picture) {
+        advisors.picture(picture, width, height);
+    }
+
+    @Override
+    public void paint(Slider slider) {
+        advisors.slider(slider, width, height);
+    }
+
+    @Override
+    public void paint(AdvisorFace face) {
+        advisors.face(face, width, height);
     }
 
     @Override

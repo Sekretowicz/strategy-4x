@@ -236,6 +236,9 @@ public final class PrototypeGame extends ApplicationAdapter {
     private Civ3ImprovementRenderer improvements;
     private Civ3FogRenderer fog;
     private AdvisorScreen advisors;
+    /** Новые экраны советников на общем слое gui (переходное: заменят прежние, когда готовы все шесть страниц). */
+    private final AdvisorDialog newAdvisors = new AdvisorDialog();
+    private static final boolean NEW_ADVISORS = "on".equals(System.getProperty("s4x.newadvisors"));
     /** Портреты правителей и экран переговоров с другим игроком (щелчок по правителю у внешнего советника). */
     private LeaderArt leaderArt;
     /** Переговоры: игру ведёт контроллер, раскладку и ввод — общий слой {@code gui}, рисует выбранный рендер. */
@@ -981,6 +984,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
                 if (espionage.isOpen()) {
                     espionage.scroll((int) Math.signum(amountY), uiMX(), uiW(), uiH());
+                    return true;
+                }
+                if (newAdvisors.isOpen()) {
+                    newAdvisors.scroll((int) Math.signum(amountY), uiMX(), uiW(), uiH());
                     return true;
                 }
                 if (advisors.kind() != AdvisorScreen.NONE) {
@@ -1894,6 +1901,13 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
+        if (NEW_ADVISORS && advisor == AdvisorScreen.DOMESTIC && world.playerCount() > 0) {
+            sounds.ui(SoundPlayer.CLICK);
+            openCity = World.NONE;
+            hud.closeList();
+            newAdvisors.open(advisor);
+            return;
+        }
         if (!advisors.available() && procAdvisors != null && world.playerCount() > 0 && advisor >= 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
@@ -1909,6 +1923,57 @@ public final class PrototypeGame extends ApplicationAdapter {
         openCity = World.NONE;
         hud.closeList();
         advisors.open(advisor, map, activePlayer);
+    }
+
+    /** Ввод на новых экранах советников: страницы разбирает общий слой, оболочка исполняет решения. */
+    private void handleNewAdvisorInput() {
+        hovered = null;
+        path = new int[0];
+        for (int advisor = 0; advisor < 6; advisor++) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.F1 + advisor)) {
+                openAdvisor(advisor);
+            }
+        }
+        if (leftJustDown) {
+            sounds.ui(SoundPlayer.CLICK);
+        }
+        for (dev.game4x.gui.UiAction action : newAdvisors.update(frameInput(), uiW(), uiH(), map, activePlayer)) {
+            switch (action) {
+                case dev.game4x.gui.UiAction.AdvisorClose close -> {
+                    sounds.ui(SoundPlayer.CANCEL);
+                    newAdvisors.close();
+                }
+                case dev.game4x.gui.UiAction.AdvisorOpen open -> {
+                    newAdvisors.close();
+                    openAdvisor(open.advisor());
+                }
+                case dev.game4x.gui.UiAction.AdvisorGovernment government -> startRevolution();
+                case dev.game4x.gui.UiAction.AdvisorCity city -> {
+                    sounds.ui(SoundPlayer.CITY);
+                    newAdvisors.close();
+                    selectedUnit = World.NONE;
+                    openCity = city.city();
+                    lookAt(grid.posAt(world.cityTile(city.city())));
+                }
+                case dev.game4x.gui.UiAction.AdvisorRate rate -> {
+                    int current = rate.science() ? world.playerScienceRate(activePlayer)
+                            : world.playerLuxuryRate(activePlayer);
+                    if (rate.percent() != current) {
+                        if (rate.science()) {
+                            ResearchRules.setScienceRate(world, activePlayer, rate.percent());
+                        } else {
+                            ResearchRules.setLuxuryRate(world, activePlayer, rate.percent());
+                        }
+                        refresh();
+                    }
+                }
+                default -> {
+                }
+            }
+            if (!newAdvisors.isOpen()) {
+                return;
+            }
+        }
     }
 
     /** Ввод при открытом экране советника: F1–F6 меняют советника, Esc закрывает, щелчки — по самому экрану. */
@@ -3103,6 +3168,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
             }
         }
+        if (newAdvisors.isOpen()) {
+            newAdvisors.paint(render, uiW(), uiH(), forcedMouse == null ? uiMX() : forcedMouse[0],
+                    forcedMouse == null ? uiMY() : forcedMouse[1], map, activePlayer);
+            finishFrame();
+            return;
+        }
         if (advisors.kind() != AdvisorScreen.NONE) {
             // Экран советника закрывает всё.
             advisors.draw(shapes, batch, uiW(), uiH(), map, activePlayer,
@@ -3378,6 +3449,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (espionage.isOpen()) {
             handleEspionageInput();
+            return;
+        }
+        if (newAdvisors.isOpen()) {
+            handleNewAdvisorInput();
             return;
         }
         if (advisors.kind() != AdvisorScreen.NONE) {

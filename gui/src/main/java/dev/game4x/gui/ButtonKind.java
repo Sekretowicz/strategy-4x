@@ -23,5 +23,9 @@ public enum ButtonKind {
     /** Согласие внизу справа в окне-экране (галочка оригинала). */
     EXIT_OK,
     /** Крестик внизу справа в окне-экране. */
-    EXIT_CANCEL
+    EXIT_CANCEL,
+    /** Голова советника в столбике слева: номер — {@link Button#command()}; выбранная — {@link Button#highlighted()}. */
+    ADVISOR_TAB,
+    /** Кнопка выхода экрана советника (лист {@code advisor_EXIT}). */
+    ADVISOR_EXIT
 }
