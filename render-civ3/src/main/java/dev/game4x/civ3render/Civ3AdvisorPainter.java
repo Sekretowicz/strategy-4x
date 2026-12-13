@@ -68,6 +68,8 @@ final class Civ3AdvisorPainter implements Disposable {
     private final Optional<Texture> speech;
     private final Optional<Texture> icons;
     private final Optional<Texture> signs;
+    private final Optional<Texture> meter;
+    private final Optional<Texture> arrow;
     private final Optional<Texture>[] portraits;
     private final SpriteBatch batch;
     private final ShapeRenderer shapes;
@@ -97,6 +99,8 @@ final class Civ3AdvisorPainter implements Disposable {
         speech = load(civ3, "Art/Advisors/dialogbox.pcx");
         icons = load(civ3, "Art/city screen/CityIcons.pcx");
         signs = load(civ3, "Art/Advisors/domestic_plusminus.pcx");
+        meter = load(civ3, "Art/Advisors/cultureometer.pcx");
+        arrow = load(civ3, "Art/Advisors/arrowdot.pcx");
         portraits = new Optional[PORTRAITS.length];
         for (int i = 0; i < PORTRAITS.length; i++) {
             portraits[i] = load(civ3, "Art/SmallHeads/popup" + PORTRAITS[i] + ".pcx");
@@ -266,6 +270,10 @@ final class Civ3AdvisorPainter implements Disposable {
                             playerColor.apply(picture.owner()));
                 }
             }
+            case METER -> meter.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
+                    bounds.width(), bounds.height(), 1, 1, 73, 13, false, false));
+            case ARROW_DOT -> arrow.ifPresent(texture -> batch.draw(texture, bounds.x(), height - bounds.bottom(),
+                    bounds.width(), bounds.height(), 1, 1, 50, 13, false, false));
             default -> {
             }
         }
@@ -307,7 +315,7 @@ final class Civ3AdvisorPainter implements Disposable {
         for (Optional<Texture> texture : portraits) {
             texture.ifPresent(Texture::dispose);
         }
-        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs)) {
+        for (Optional<Texture> texture : java.util.Arrays.asList(exit, tabs, speech, icons, signs, meter, arrow)) {
             texture.ifPresent(Texture::dispose);
         }
     }

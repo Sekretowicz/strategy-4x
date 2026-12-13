@@ -1,8 +1,10 @@
 package dev.game4x.desktop;
 
 import dev.game4x.civ3render.CitizenHeads;
+import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.gui.AdvisorScreen;
+import dev.game4x.gui.CulturePage;
 import dev.game4x.gui.DomesticPage;
 import dev.game4x.gui.FrameInput;
 import dev.game4x.gui.Render;
@@ -25,9 +27,11 @@ final class AdvisorDialog {
 
     private final AdvisorScreen screen = new AdvisorScreen();
     private final DomesticPage domestic = new DomesticPage();
+    private final CulturePage culture = new CulturePage();
 
     AdvisorDialog() {
         screen.setPage(AdvisorScreen.DOMESTIC, domestic);
+        screen.setPage(AdvisorScreen.CULTURE, culture);
     }
 
     boolean isOpen() {
@@ -68,6 +72,20 @@ final class AdvisorDialog {
             remark = cities == 0 ? "We have no cities yet. Let us found one."
                     : starving > 0 ? starving + (starving == 1 ? " of our cities is" : " of our cities are") + " starving!"
                     : "Our cities are doing well.";
+        }
+        if (screen.kind() == AdvisorScreen.CULTURE) {
+            culture.setView(cultureView(map, player));
+            int gain = 0;
+            int total = 0;
+            for (int city = 0; city < map.cityCount(); city++) {
+                if (map.cityOwner(city) == player) {
+                    gain += map.cityCultureGain(city);
+                    total += map.cityCulture(city);
+                }
+            }
+            remark = gain > 0 ? "Our culture grows by " + gain + " every turn."
+                    : total == 0 ? "Our people have no culture to boast of yet. Build temples and libraries!"
+                    : "Our culture is known, but nothing adds to it: we have no temples or libraries.";
         }
         screen.setFace(new AdvisorScreen.Face(mood, era, remark));
     }
@@ -125,6 +143,43 @@ final class AdvisorDialog {
                 "Expenses: " + (map.playerScience(player) + luxury), "Treasury: " + map.playerGold(player) + " Gold",
                 "Net Gain:+" + map.playerIncome(player), map.playerScienceRate(player), map.playerLuxuryRate(player),
                 researchText, research == MapSnapshot.NONE, governmentText, government == MapSnapshot.NONE, cities);
+    }
+
+    /** Сколько культуры за ход дают городу его чудеса, великие и малые. */
+    private static int wonderCulture(MapSnapshot map, int city) {
+        int sum = 0;
+        for (int building = 0; building < map.buildings().size(); building++) {
+            var def = map.buildings().get(building);
+            if (def.kind() != BuildingDef.Kind.IMPROVEMENT && map.cityHasBuilding(city, building)) {
+                sum += def.culture();
+            }
+        }
+        return sum;
+    }
+
+    private CulturePage.View cultureView(MapSnapshot map, int player) {
+        List<CulturePage.City> cities = new ArrayList<>();
+        int total = 0;
+        for (int city = 0; city < map.cityCount(); city++) {
+            if (map.cityOwner(city) != player) {
+                continue;
+            }
+            total += map.cityCulture(city);
+            List<CulturePage.Building> buildings = new ArrayList<>();
+            for (int building = 0; building < map.buildings().size(); building++) {
+                if (map.cityHasBuilding(city, building)) {
+                    var def = map.buildings().get(building);
+                    buildings.add(new CulturePage.Building(def.name(), def.culture() > 0 ? "+" + def.culture() : "",
+                            def.kind() != BuildingDef.Kind.IMPROVEMENT));
+                }
+            }
+            int wonders = wonderCulture(map, city);
+            cities.add(new CulturePage.City(city, map.cityName(city), map.cityCulture(city),
+                    map.cityBorderLevel(city) + 1, map.cityCultureGain(city), map.cityCultureGain(city) - wonders,
+                    wonders, buildings));
+        }
+        // Летосчисления в игре нет: вместо даты — номер хода.
+        return new CulturePage.View(String.valueOf(total), "Current Date: Turn " + map.turn(), cities);
     }
 
     List<UiAction> update(FrameInput input, int screenWidth, int screenHeight, MapSnapshot map, int player) {

@@ -13,5 +13,9 @@ public enum PictureKind {
     /** Значок цивилопедии по ключу записи ({@link Picture#key()}), {@code id} — вариант. */
     PEDIA,
     /** Значок технологии по id ({@link Picture#key()}). */
-    TECH
+    TECH,
+    /** Пустая шкала культуры из листа {@code cultureometer}. */
+    METER,
+    /** Стрелка от выбранного города к его странице ({@code arrowdot}). */
+    ARROW_DOT
 }

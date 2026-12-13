@@ -1901,7 +1901,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает экран советника активного игрока, если есть его графика и есть игроки. */
     private void openAdvisor(int advisor) {
-        if (NEW_ADVISORS && advisor == AdvisorScreen.DOMESTIC && world.playerCount() > 0) {
+        if (NEW_ADVISORS && (advisor == AdvisorScreen.DOMESTIC || advisor == AdvisorScreen.CULTURE) && world.playerCount() > 0) {
             sounds.ui(SoundPlayer.CLICK);
             openCity = World.NONE;
             hud.closeList();

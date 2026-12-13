@@ -29,6 +29,7 @@ STATES = {
     "city-screen": {**SETTLE, "found": "2,32", "keys": "C"},
     "advisor-domestic": {**ANCIENT, "advisor": "domestic"},
     "advisor2-domestic": {**ANCIENT, "advisor": "domestic", "newadvisors": "on"},
+    "advisor2-culture": {**ANCIENT, "advisor": "culture", "newadvisors": "on"},
     "advisor-trade": {**ANCIENT, "advisor": "trade"},
     "advisor-military": {**ANCIENT, "advisor": "military"},
     "advisor-foreign": {**ANCIENT, "advisor": "foreign"},

@@ -24,6 +24,10 @@ public final class Picture extends Widget {
         return new Picture(PictureKind.CITY_ICON, icon.ordinal(), "", -1, 0, 0, 0);
     }
 
+    public static Picture of(PictureKind kind) {
+        return new Picture(kind, 0, "", -1, 0, 0, 0);
+    }
+
     public static Picture unit(String typeId, int owner) {
         return new Picture(PictureKind.UNIT_ICON, 0, typeId, owner, 0, 0, 0);
     }

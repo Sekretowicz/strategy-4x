@@ -118,4 +118,8 @@ public sealed interface UiAction {
     /** Внутренний советник: ползунок {@code science} поставлен на {@code percent}; {@code drag} — ручку тянут мышью. */
     record AdvisorRate(boolean science, int percent) implements UiAction {
     }
+
+    /** Культурный советник: щелчок по строке города — показать справа его страницу. */
+    record AdvisorPick(int city) implements UiAction {
+    }
 }

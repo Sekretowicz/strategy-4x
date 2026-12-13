@@ -158,6 +158,14 @@ public final class PlainAdvisorPainter {
             case CITIZEN -> new Color(0.85f, 0.7f, 0.55f, 1f);
             default -> EDGE;
         };
+        if (picture.kind() == dev.game4x.gui.PictureKind.METER) {
+            fill(bounds, new Color(0.04f, 0.06f, 0.09f, 1f), height, true);
+            return;
+        }
+        if (picture.kind() == dev.game4x.gui.PictureKind.ARROW_DOT) {
+            fill(new Rect(bounds.x(), bounds.y() + 5, bounds.width(), 3), EDGE, height, false);
+            return;
+        }
         float side = Math.min(bounds.width(), bounds.height()) * (picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? 1f : 0.7f);
         Rect at = new Rect(bounds.x(), bounds.y() + bounds.height() - side, side, side);
         fill(at, picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON ? PANEL : color, height, false);
