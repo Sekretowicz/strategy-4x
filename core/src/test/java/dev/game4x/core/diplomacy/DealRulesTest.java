@@ -54,7 +54,7 @@ class DealRulesTest {
         assertThat(world.playerGold(0)).isEqualTo(1300);
         assertThat(world.playerGold(1)).isEqualTo(700);
         // Разовые пункты не хранятся.
-        assertThat(world.dealSlots()).isZero();
+        assertThat(world.diplomacy().dealSlots()).isZero();
     }
 
     @Test
@@ -165,13 +165,13 @@ class DealRulesTest {
         DealRules.endTurn(world);
         assertThat(world.playerGold(0)).isEqualTo(5);
         assertThat(world.playerGold(1)).isEqualTo(20);
-        assertThat(world.dealExists(deal)).isTrue();
+        assertThat(world.diplomacy().dealExists(deal)).isTrue();
 
         DealRules.endTurn(world);
 
-        assertThat(world.dealExists(deal)).isFalse();
+        assertThat(world.diplomacy().dealExists(deal)).isFalse();
         assertThat(world.playerGold(0)).isEqualTo(5);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 
     @Test
@@ -183,8 +183,8 @@ class DealRulesTest {
 
         assertThat(DealRules.cancel(world, early, 2)).isEqualTo(DealRules.Cancel.NOT_PARTY);
         assertThat(DealRules.cancel(world, early, 1)).isEqualTo(DealRules.Cancel.OK);
-        assertThat(world.brokeDeal(1, 0)).isTrue();
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(1, 0)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
         assertThat(DealRules.cancel(world, early, 1)).isEqualTo(DealRules.Cancel.NO_DEAL);
 
         DealRules.sign(world, 0, 2, items);
@@ -196,7 +196,7 @@ class DealRulesTest {
         }
         assertThat(DealRules.turnsLeft(world, late)).isZero();
         assertThat(DealRules.cancel(world, late, 0)).isEqualTo(DealRules.Cancel.OK);
-        assertThat(world.brokeDeal(0, 2)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 2)).isFalse();
     }
 
     @Test
@@ -243,7 +243,7 @@ class DealRulesTest {
         // Ровно 20 выплат, и сделки нет; никто её не срывал.
         assertThat(world.playerGold(1)).isEqualTo(gold + 100);
         assertThat(DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 
     @Test
@@ -268,7 +268,7 @@ class DealRulesTest {
         turns(world, 21);
 
         assertThat(DealRules.find(world, 0, 1, Kind.PEACE, DealRules.NO_ARG)).isEqualTo(World.NONE);
-        assertThat(world.atWar(0, 1)).isFalse();
+        assertThat(world.diplomacy().atWar(0, 1)).isFalse();
     }
 
     @Test
@@ -294,7 +294,7 @@ class DealRulesTest {
 
         assertThat(DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isEqualTo(World.NONE);
         assertThat(DealRules.find(world, 0, 2, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isNotEqualTo(World.NONE);
-        assertThat(world.brokeDeal(0, 1)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isTrue();
     }
 
     @Test
@@ -306,15 +306,15 @@ class DealRulesTest {
         CityRules.place(partial, 0, fixture.at(8, 8), 1, "A", true);
         CityRules.place(partial, 1, fixture.at(30, 8), 1, "B", true);
         CityRules.place(partial, 2, fixture.at(8, 30), 1, "C", true);
-        partial.setContact(0, 1);
-        partial.setContact(0, 2);
+        partial.diplomacy().setContact(0, 1);
+        partial.diplomacy().setContact(0, 2);
 
         assertThat(DealRules.canOffer(world, 0, 1, contact)).isEqualTo(Offer.ALREADY);
         assertThat(DealRules.canOffer(partial, 0, 1, contact)).isEqualTo(Offer.NO_TECH);
         partial.learn(0, DiplomacyFixture.PRINTING);
         partial.learn(1, DiplomacyFixture.PRINTING);
         assertThat(DealRules.canOffer(partial, 0, 1, contact)).isEqualTo(Offer.NO_EMBASSY);
-        partial.setEmbassy(1, 0);
+        partial.diplomacy().setEmbassy(1, 0);
         assertThat(DealRules.canOffer(partial, 0, 1, DealRules.item(Kind.CONTACT, 0, 1, 0)))
                 .isEqualTo(Offer.BAD_TARGET);
         assertThat(DealRules.canOffer(partial, 1, 0, DealRules.item(Kind.CONTACT, 1, 2, 0)))
@@ -323,7 +323,7 @@ class DealRulesTest {
         assertThat(DealRules.sign(partial, 0, 1, new long[] {contact})).isEqualTo(Offer.OK);
 
         assertThat(DiplomacyRules.hasContact(partial, 1, 2)).isTrue();
-        assertThat(partial.dealSlots()).isZero();
+        assertThat(partial.diplomacy().dealSlots()).isZero();
     }
 
     @Test

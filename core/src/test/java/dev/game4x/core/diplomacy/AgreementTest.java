@@ -24,7 +24,7 @@ class AgreementTest {
             world.learn(player, DiplomacyFixture.MAP_MAKING);
             for (int other = 0; other < 4; other++) {
                 if (other != player) {
-                    world.setEmbassy(player, other);
+                    world.diplomacy().setEmbassy(player, other);
                 }
             }
         }
@@ -42,7 +42,7 @@ class AgreementTest {
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.NO_TECH);
         world.learn(1, DiplomacyFixture.MAP_MAKING);
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.NO_EMBASSY);
-        world.setEmbassy(1, 0);
+        world.diplomacy().setEmbassy(1, 0);
         assertThat(DealRules.canOffer(world, 0, 1, passage)).isEqualTo(Offer.OK);
         assertThat(DealRules.canOffer(world, 0, 1, protection)).isEqualTo(Offer.NO_TECH);
         // Письменность у всех: союз доступен.
@@ -76,7 +76,7 @@ class AgreementTest {
         DiplomacyRules.declareWar(world, 1, 0);
 
         assertThat(DealRules.find(world, 0, 1, Kind.PEACE, DealRules.NO_ARG)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(1, 0)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(1, 0)).isTrue();
     }
 
     @Test
@@ -91,7 +91,7 @@ class AgreementTest {
         assertThat(DiplomacyRules.atWar(world, 2, 0)).isTrue();
         // Партнёр не виноват в порванных этим сделках с напавшим.
         assertThat(DealRules.find(world, 0, 2, Kind.GOLD_PER_TURN, DealRules.NO_ARG)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(2, 0)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(2, 0)).isFalse();
         // Объявление партнёра дальше по цепочке не идёт.
         assertThat(DiplomacyRules.atWar(world, 3, 0)).isFalse();
         assertThat(DiplomacyRules.atWar(world, 3, 2)).isFalse();
@@ -145,7 +145,7 @@ class AgreementTest {
         assertThat(DealRules.sign(world, 2, 1, new long[] {DealRules.item(Kind.PEACE, 2)})).isEqualTo(Offer.OK);
 
         assertThat(DealRules.find(world, 0, 1, Kind.ALLIANCE, 2)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(1, 0)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(1, 0)).isTrue();
         assertThat(DiplomacyRules.atWar(world, 0, 2)).isTrue();
     }
 
@@ -160,6 +160,6 @@ class AgreementTest {
         DiplomacyRules.makePeace(world, 0, 2);
 
         assertThat(DealRules.find(world, 0, 1, Kind.ALLIANCE, 2)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 }

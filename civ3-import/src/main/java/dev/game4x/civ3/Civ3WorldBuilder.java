@@ -159,8 +159,8 @@ final class Civ3WorldBuilder {
             if (startsWithEmbassies(record)) {
                 for (int other = 0; other < count; other++) {
                     if (other != player) {
-                        world.setContact(player, other);
-                        world.setEmbassy(player, other);
+                        world.diplomacy().setContact(player, other);
+                        world.diplomacy().setEmbassy(player, other);
                     }
                 }
             }
@@ -321,7 +321,7 @@ final class Civ3WorldBuilder {
                     } else {
                         DiplomacyRules.allyForever(world, player, other);
                     }
-                    world.setContact(player, other);
+                    world.diplomacy().setContact(player, other);
                 }
             }
         }

@@ -255,8 +255,8 @@ public final class DealAi {
     private static long commonEnemyCities(World world, int ai, int other) {
         long cities = 0;
         for (int enemy = 0; enemy < world.playerCount(); enemy++) {
-            if (enemy != ai && enemy != other && world.playerAlive(enemy) && world.atWar(ai, enemy)
-                    && world.atWar(other, enemy)) {
+            if (enemy != ai && enemy != other && world.playerAlive(enemy) && world.diplomacy().atWar(ai, enemy)
+                    && world.diplomacy().atWar(other, enemy)) {
                 cities += world.cityCountOf(enemy);
             }
         }
@@ -394,7 +394,7 @@ public final class DealAi {
     /** Подписал ли ИИ мир с {@code other} в этот ход. */
     private static boolean peaceThisTurn(World world, int ai, int other) {
         int deal = DealRules.find(world, ai, other, Kind.PEACE, DealRules.NO_ARG);
-        return deal != World.NONE && world.dealSigned(deal) == world.turn();
+        return deal != World.NONE && world.diplomacy().dealSigned(deal) == world.turn();
     }
 
     /** Связан ли ИИ союзом против {@code enemy}, не отслужившим срок. */
@@ -703,9 +703,9 @@ public final class DealAi {
     /** Доход игрока за ход без того, что он уже платит по сделкам; не меньше нуля. */
     private static long spareIncome(World world, int player) {
         long income = ResearchRules.income(world, player);
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && DealRules.party(world, deal, player)) {
-                for (long item : world.dealItems(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && DealRules.party(world, deal, player)) {
+                for (long item : world.diplomacy().dealItems(deal)) {
                     income -= DealRules.kind(item) == Kind.GOLD_PER_TURN && DealRules.giver(item) == player
                             ? DealRules.amount(item) : 0;
                 }
@@ -777,10 +777,10 @@ public final class DealAi {
             if (world.playerHuman(other)) {
                 continue;
             }
-            if (world.atWar(ai, other) && proposes(ai, other, random)) {
+            if (world.diplomacy().atWar(ai, other) && proposes(ai, other, random)) {
                 agree(world, ai, other, new long[] {DealRules.item(Kind.PEACE, ai)});
             }
-            if (!world.atWar(ai, other) && rolled(world, ai, other, random)) {
+            if (!world.diplomacy().atWar(ai, other) && rolled(world, ai, other, random)) {
                 trade(world, ai, other);
             }
         }
@@ -817,10 +817,10 @@ public final class DealAi {
      * ценам. С человеком — так же.
      */
     private static void reviewDeals(World world, int ai) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && DealRules.party(world, deal, ai) && DealRules.turnsLeft(world, deal) == 0) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && DealRules.party(world, deal, ai) && DealRules.turnsLeft(world, deal) == 0) {
                 int other = DealRules.partner(world, deal, ai);
-                if (losing(world, ai, other, world.dealItems(deal))) {
+                if (losing(world, ai, other, world.diplomacy().dealItems(deal))) {
                     DealRules.cancel(world, deal, ai);
                 }
             }
@@ -867,14 +867,14 @@ public final class DealAi {
         int[] invited = new int[world.playerCount()];
         double[] willing = new double[world.playerCount()];
         for (int enemy = 0; enemy < world.playerCount(); enemy++) {
-            if (!world.atWar(ai, enemy) || !world.playerAlive(enemy)) {
+            if (!world.diplomacy().atWar(ai, enemy) || !world.playerAlive(enemy)) {
                 continue;
             }
             long item = DealRules.item(Kind.ALLIANCE, ai, enemy, 0);
             int count = 0;
             for (int other = 0; other < world.playerCount(); other++) {
                 if (other != ai && other != enemy && !world.playerHuman(other) && world.playerAlive(other)
-                        && !world.atWar(ai, other) && !world.atWar(other, enemy)
+                        && !world.diplomacy().atWar(ai, other) && !world.diplomacy().atWar(other, enemy)
                         && DealRules.canOffer(world, ai, other, item) == Offer.OK) {
                     // Вставка по убыванию желания; равные остаются в порядке номеров.
                     double want = WarDecision.willingness(world, other, enemy, power);
@@ -889,7 +889,7 @@ public final class DealAi {
             }
             for (int i = 0; i < count; i++) {
                 // Предыдущий союз мог изменить расклад: вступивший уже воюет с врагом.
-                if (!world.atWar(invited[i], enemy)
+                if (!world.diplomacy().atWar(invited[i], enemy)
                         && DealRules.canOffer(world, ai, invited[i], item) == Offer.OK) {
                     agree(world, ai, invited[i], new long[] {item});
                 }
@@ -1011,7 +1011,7 @@ public final class DealAi {
         long[] deal = !mayApproach(world, ai, human) || !rolled(world, ai, human, random) ? new long[0]
                 : offerTo(world, ai, human);
         if (deal.length > 0) {
-            world.setProposal(ai, human, print(deal));
+            world.diplomacy().setProposal(ai, human, print(deal));
         }
         return deal;
     }
@@ -1023,8 +1023,8 @@ public final class DealAi {
      */
     private static boolean repeated(World world, int ai, int human, long[] deal) {
         int turns = world.rules().diplomacy().bargain().repeatTurns();
-        return turns > 0 && world.proposalPrint(ai, human) == print(deal)
-                && world.turn() - world.proposalTurn(ai, human) < turns;
+        return turns > 0 && world.diplomacy().proposalPrint(ai, human) == print(deal)
+                && world.turn() - world.diplomacy().proposalTurn(ai, human) < turns;
     }
 
     /** Отпечаток сделки, не зависящий от порядка пунктов; не ноль. */
@@ -1050,7 +1050,7 @@ public final class DealAi {
         if (!mayApproach(world, ai, human)) {
             return new long[0];
         }
-        if (world.atWar(ai, human)) {
+        if (world.diplomacy().atWar(ai, human)) {
             long[] peace = {DealRules.item(Kind.PEACE, ai)};
             if (DealRules.canOffer(world, ai, human, peace[0]) != Offer.OK) {
                 return new long[0];

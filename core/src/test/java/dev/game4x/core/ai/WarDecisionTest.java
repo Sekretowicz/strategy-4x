@@ -36,7 +36,7 @@ class WarDecisionTest {
                 fixture.buildings);
         CityRules.place(world, 0, fixture.at(10, 10), 1, "Home", true);
         CityRules.place(world, 1, fixture.at(30, 10), 1, "Neighbour", true);
-        world.setContact(0, 1);
+        world.diplomacy().setContact(0, 1);
         return world;
     }
 
@@ -47,7 +47,7 @@ class WarDecisionTest {
             world.learn(player, DiplomacyFixture.NATIONALISM);
             for (int other = 0; other < fixture.players; other++) {
                 if (other != player) {
-                    world.setEmbassy(player, other);
+                    world.diplomacy().setEmbassy(player, other);
                 }
             }
         }
@@ -257,7 +257,7 @@ class WarDecisionTest {
 
         // Новая война начинает свой счёт заново, а история остаётся.
         DiplomacyRules.declareWar(world, 0, 1);
-        assertThat(world.warCaptures(1, 0)).isZero();
+        assertThat(world.diplomacy().warCaptures(1, 0)).isZero();
         assertThat(WarRules.capturesEver(world, 1, 0)).isEqualTo(2);
         assertThat(WarRules.warsEver(world, 1, 0)).isEqualTo(2);
     }
@@ -292,7 +292,7 @@ class WarDecisionTest {
         WarRules.cityCaptured(world, 1, 0);
         WarRules.cityRazed(world, 1, 0);
         for (int i = 0; i < 8; i++) {
-            world.addWarKill(1, 0);
+            world.diplomacy().addWarKill(1, 0);
         }
         DiplomacyRules.makePeace(world, 1, 0);
         for (int turn = 0; turn < 500; turn++) {
@@ -378,8 +378,8 @@ class WarDecisionTest {
         DiplomacyFixture fixture = new DiplomacyFixture();
         fixture.players = 3;
         World world = fixture.acquainted();
-        world.setEmbassy(0, 1);
-        world.setEmbassy(1, 0);
+        world.diplomacy().setEmbassy(0, 1);
+        world.diplomacy().setEmbassy(1, 0);
         WarFactor.Situation situation = new WarFactor.Situation(world, 0, WarDecision.Weights.DEFAULT);
         assertThat(StandardWarFactor.COMRADES.appeal(situation, 1)).isEqualTo(1.0);
 
@@ -387,7 +387,7 @@ class WarDecisionTest {
         DiplomacyRules.declareWar(world, 0, 2);
         assertThat(DealRules.sign(world, 0, 1, new long[] {DealRules.item(DealRules.Kind.ALLIANCE, 1, 2, 0)}))
                 .isEqualTo(DealRules.Offer.OK);
-        assertThat(world.atWar(1, 2)).isTrue();
+        assertThat(world.diplomacy().atWar(1, 2)).isTrue();
         DiplomacyRules.makePeace(world, 0, 2);
         DiplomacyRules.makePeace(world, 1, 2);
         for (int turn = 0; turn < 500; turn++) {
@@ -407,8 +407,8 @@ class WarDecisionTest {
         DiplomacyFixture fixture = new DiplomacyFixture();
         fixture.players = 3;
         World world = fixture.acquainted();
-        world.setEmbassy(0, 1);
-        world.setEmbassy(1, 0);
+        world.diplomacy().setEmbassy(0, 1);
+        world.diplomacy().setEmbassy(1, 0);
         world.setPlayerGold(0, 100);
         world.setPlayerGold(1, 100);
         WarFactor.Situation situation = new WarFactor.Situation(world, 0, WarDecision.Weights.DEFAULT);

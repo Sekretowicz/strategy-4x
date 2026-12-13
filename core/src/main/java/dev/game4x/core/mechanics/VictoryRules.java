@@ -226,8 +226,8 @@ public final class VictoryRules {
         // (DiplomacyRules.atWar), и ИИ не начинал бы новых войн и не вступал в союзы — добивший соседа терял
         // войну навсегда (standard3 v4: 232 державы из 800, медиана — 193 хода до конца партии).
         for (int other = 0; other < world.playerCount(); other++) {
-            if (other != player && world.atWar(player, other)) {
-                world.setWar(player, other, false);
+            if (other != player && world.diplomacy().atWar(player, other)) {
+                world.diplomacy().setWar(player, other, false);
             }
         }
     }

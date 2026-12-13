@@ -69,7 +69,7 @@ class AutoplayBenchmarkTest {
         if ("on".equals(System.getProperty("s4x.benchWar"))) {
             for (int player = 0; player < world.playerCount(); player++) {
                 for (int other = player + 1; other < world.playerCount(); other++) {
-                    world.setWar(player, other, true);
+                    world.diplomacy().setWar(player, other, true);
                 }
             }
         }

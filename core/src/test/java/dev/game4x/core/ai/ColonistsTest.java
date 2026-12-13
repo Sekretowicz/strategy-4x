@@ -142,7 +142,7 @@ class ColonistsTest {
         calm.seaSafety(Colonists.safety(world, 0, ProductionPlanner.Weights.DEFAULT.forces(world)));
         assertThat(calm.overseas(port, 3, GridTopology.NO_TILE)).isNotEqualTo(GridTopology.NO_TILE);
 
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         int safety = Colonists.safety(world, 0, ProductionPlanner.Weights.DEFAULT.forces(world));
         assertThat(safety).isLessThan(50);
         CitySites war = new CitySites(world, 0);

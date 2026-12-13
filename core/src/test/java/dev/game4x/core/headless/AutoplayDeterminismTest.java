@@ -111,7 +111,7 @@ class AutoplayDeterminismTest {
         assertThat(changed(before, parts(world))).containsExactly("units");
 
         before = parts(world);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         assertThat(changed(before, parts(world))).containsExactly("relations");
     }
 

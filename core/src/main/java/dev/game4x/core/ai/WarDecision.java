@@ -225,7 +225,7 @@ public final class WarDecision {
                 long strength = power.strength(other);
                 theirs += neighbours(world, player, other) ? strength : strength * weights.overseasPercent() / 100;
             } else if (allies && other != player && other != target && world.playerAlive(other)
-                    && world.atWar(other, target)) {
+                    && world.diplomacy().atWar(other, target)) {
                 mine += power.strength(other);
             }
         }
@@ -394,7 +394,7 @@ public final class WarDecision {
     private static boolean candidate(World world, int player, int target) {
         return target != player && target < world.playerCount() && world.playerAlive(target)
                 && world.cityCountOf(target) > 0 && DiplomacyRules.hasContact(world, player, target)
-                && !world.atWar(player, target)
+                && !world.diplomacy().atWar(player, target)
                 && DiplomacyRules.canDeclareWar(world, player, target) == DiplomacyRules.War.OK;
     }
 

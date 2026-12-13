@@ -280,13 +280,13 @@ public final class MapSnapshot {
             for (int other = 0; other < playerCount; other++) {
                 if (other != player) {
                     relations[player * playerCount + other] = (byte) (
-                            (world.hasContact(player, other) ? REL_CONTACT : 0)
-                            | (world.atWar(player, other) ? REL_WAR : 0)
-                            | (world.hasEmbassy(player, other) ? REL_EMBASSY : 0)
+                            (world.diplomacy().hasContact(player, other) ? REL_CONTACT : 0)
+                            | (world.diplomacy().atWar(player, other) ? REL_WAR : 0)
+                            | (world.diplomacy().hasEmbassy(player, other) ? REL_EMBASSY : 0)
                             | (DiplomacyRules.rightOfPassage(world, player, other) ? REL_PASSAGE : 0)
                             | (DiplomacyRules.mutualProtection(world, player, other) ? REL_PROTECTION : 0)
-                            | (world.brokeDeal(player, other) ? REL_BROKE : 0)
-                            | (world.relationLocked(player, other) ? REL_LOCKED : 0));
+                            | (world.diplomacy().brokeDeal(player, other) ? REL_BROKE : 0)
+                            | (world.diplomacy().relationLocked(player, other) ? REL_LOCKED : 0));
                     attitude[player * playerCount + other] = (short) AttitudeRules.attitude(world, player, other);
                     attitudeLevel[player * playerCount + other] =
                             (byte) AttitudeRules.level(world, player, other).ordinal();
@@ -294,8 +294,8 @@ public final class MapSnapshot {
             }
         }
         int deals = 0;
-        for (int deal = 0; world != null && deal < world.dealSlots(); deal++) {
-            deals += world.dealExists(deal) ? 1 : 0;
+        for (int deal = 0; world != null && deal < world.diplomacy().dealSlots(); deal++) {
+            deals += world.diplomacy().dealExists(deal) ? 1 : 0;
         }
         this.dealFirst = new byte[deals];
         this.dealSecond = new byte[deals];
@@ -303,12 +303,12 @@ public final class MapSnapshot {
         this.dealItems = new long[deals][];
         this.dealNumber = new int[deals];
         for (int deal = 0, n = 0; n < deals; deal++) {
-            if (world.dealExists(deal)) {
+            if (world.diplomacy().dealExists(deal)) {
                 dealNumber[n] = deal;
-                dealFirst[n] = (byte) world.dealFirst(deal);
-                dealSecond[n] = (byte) world.dealSecond(deal);
+                dealFirst[n] = (byte) world.diplomacy().dealFirst(deal);
+                dealSecond[n] = (byte) world.diplomacy().dealSecond(deal);
                 dealTurnsLeft[n] = (short) DealRules.turnsLeft(world, deal);
-                dealItems[n++] = world.dealItems(deal).clone();
+                dealItems[n++] = world.diplomacy().dealItems(deal).clone();
             }
         }
         this.turn = world == null ? 0 : world.turn();

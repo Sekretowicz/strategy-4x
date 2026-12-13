@@ -64,7 +64,7 @@ class ArmyRestraintTest {
     @Test
     void warLetsTheArmyCompeteAgain() {
         World world = world();
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
 
         assertThat(ProductionPlanner.army(world, 0)).isEqualTo(ProductionPlanner.Army.FREE);
         assertThat(army(world, choose(world))).as("choice %s", choose(world)).isTrue();

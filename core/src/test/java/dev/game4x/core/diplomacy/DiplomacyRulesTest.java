@@ -75,7 +75,7 @@ class DiplomacyRulesTest {
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, world.barbarianPlayer()))
                 .isEqualTo(DiplomacyRules.Embassy.BARBARIANS);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CONTACT);
-        world.setContact(0, 1);
+        world.diplomacy().setContact(0, 1);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_TECH);
         world.learn(0, DiplomacyFixture.WRITING);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.NO_CAPITAL);
@@ -89,8 +89,8 @@ class DiplomacyRulesTest {
         assertThat(DiplomacyRules.establishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.OK);
 
         assertThat(world.playerGold(0)).isEqualTo(20);
-        assertThat(world.hasEmbassy(0, 1)).isTrue();
-        assertThat(world.hasEmbassy(1, 0)).isFalse();
+        assertThat(world.diplomacy().hasEmbassy(0, 1)).isTrue();
+        assertThat(world.diplomacy().hasEmbassy(1, 0)).isFalse();
         assertThat(DiplomacyRules.embassyBetween(world, 1, 0)).isTrue();
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 1)).isEqualTo(DiplomacyRules.Embassy.ALREADY);
     }
@@ -125,12 +125,12 @@ class DiplomacyRulesTest {
         int stranger = world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(20, 20));
         int own = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 10));
         int barbarian = world.addUnit(DiplomacyFixture.WARRIOR, world.barbarianPlayer(), fixture.at(30, 30));
-        assertThat(world.hasContact(0, 1)).isFalse();
+        assertThat(world.diplomacy().hasContact(0, 1)).isFalse();
 
         assertThat(DiplomacyRules.contact(world, 0, own)).isEqualTo(World.NONE);
         assertThat(DiplomacyRules.contact(world, 0, barbarian)).isEqualTo(World.NONE);
         assertThat(DiplomacyRules.contact(world, 0, stranger)).isEqualTo(1);
-        assertThat(world.hasContact(0, 1)).isTrue();
-        assertThat(world.hasContact(0, 2)).isFalse();
+        assertThat(world.diplomacy().hasContact(0, 1)).isTrue();
+        assertThat(world.diplomacy().hasContact(0, 2)).isFalse();
     }
 }

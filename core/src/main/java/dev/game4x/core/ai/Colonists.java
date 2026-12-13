@@ -70,7 +70,7 @@ final class Colonists {
     static int safety(World world, int player, MilitaryPower forces) {
         long enemies = 0;
         for (int rival = 0; rival < world.playerCount() + 1; rival++) {
-            if (rival != player && world.atWar(player, rival)) {
+            if (rival != player && world.diplomacy().atWar(player, rival)) {
                 enemies += forces.navy(rival);
             }
         }

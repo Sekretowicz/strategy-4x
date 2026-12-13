@@ -283,17 +283,17 @@ public final class TradeRules {
      */
     private static void exchange(World world, byte[] resources, int[] network, int types) {
         int cities = world.cityCount();
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (!world.dealExists(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (!world.diplomacy().dealExists(deal)) {
                 continue;
             }
-            int first = world.dealFirst(deal);
-            for (long item : world.dealItems(deal)) {
+            int first = world.diplomacy().dealFirst(deal);
+            for (long item : world.diplomacy().dealItems(deal)) {
                 if (DealRules.kind(item) != DealRules.Kind.RESOURCE) {
                     continue;
                 }
                 int giver = DealRules.giver(item);
-                int taker = giver == first ? world.dealSecond(deal) : first;
+                int taker = giver == first ? world.diplomacy().dealSecond(deal) : first;
                 int resource = DealRules.arg(item);
                 int from = DiplomacyRules.capital(world, giver);
                 int to = DiplomacyRules.capital(world, taker);

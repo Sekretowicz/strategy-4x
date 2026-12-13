@@ -79,7 +79,7 @@ public final class CoastGuard implements Fleet {
     private static boolean exposed(World world, int player, int tile) {
         for (int city = 0; city < world.cityCount(); city++) {
             int owner = world.cityOwner(city);
-            if (owner != player && owner < world.playerCount() && world.atWar(player, owner)
+            if (owner != player && owner < world.playerCount() && world.diplomacy().atWar(player, owner)
                     && Forces.sharesWater(world, tile, world.cityTile(city))) {
                 return true;
             }

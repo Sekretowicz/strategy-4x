@@ -138,7 +138,7 @@ public final class EspionageRules {
 
     /** Внедрён ли у {@code host} шпион игрока. */
     public static boolean hasSpy(World world, int player, int host) {
-        return world.hasSpy(player, host);
+        return world.diplomacy().hasSpy(player, host);
     }
 
     /** Нужен ли миссии город цели (а не держава целиком). */
@@ -192,7 +192,7 @@ public final class EspionageRules {
             return Mission.NO_DIPLOMACY;
         }
         MissionDef def = world.rules().diplomacy().missions().get(mission);
-        if (!world.hasContact(player, target)) {
+        if (!world.diplomacy().hasContact(player, target)) {
             return Mission.NO_CONTACT;
         }
         if (spy ? !def.spies() : !def.diplomats()) {
@@ -206,10 +206,10 @@ public final class EspionageRules {
         }
         boolean embassy = def.id().equals(MISSION_EMBASSY);
         if (embassy) {
-            if (world.hasEmbassy(player, target)) {
+            if (world.diplomacy().hasEmbassy(player, target)) {
                 return Mission.ALREADY;
             }
-        } else if (!spy && !world.hasEmbassy(player, target)) {
+        } else if (!spy && !world.diplomacy().hasEmbassy(player, target)) {
             return Mission.NO_EMBASSY;
         }
         boolean plant = def.id().equals(MISSION_PLANT_SPY);
@@ -227,7 +227,7 @@ public final class EspionageRules {
         if (!implemented(def)) {
             return Mission.NOT_IMPLEMENTED;
         }
-        if (plant && world.spyBarred(player, target)) {
+        if (plant && world.diplomacy().spyBarred(player, target)) {
             return Mission.BARRED;
         }
         return !needsCity(def) && DiplomacyRules.capital(world, target) == World.NONE ? Mission.NO_CAPITAL
@@ -341,7 +341,7 @@ public final class EspionageRules {
         world.setPlayerGold(player, world.playerGold(player) - cost(world, player, target, mission, city, risk));
         switch (def.id()) {
             case MISSION_EMBASSY -> {
-                world.setEmbassy(player, target);
+                world.diplomacy().setEmbassy(player, target);
                 return result(Outcome.SUCCESS, World.NONE);
             }
             case MISSION_INVESTIGATE_CITY -> {
@@ -349,10 +349,10 @@ public final class EspionageRules {
             }
             case MISSION_PLANT_SPY -> {
                 if (roll(random, params.plantPercent())) {
-                    world.setSpy(player, target, true);
+                    world.diplomacy().setSpy(player, target, true);
                     return result(Outcome.SUCCESS, World.NONE);
                 }
-                world.setSpyBarred(player, target, true);
+                world.diplomacy().setSpyBarred(player, target, true);
                 AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.CAUGHT_SPYING);
                 return result(Outcome.CAUGHT, World.NONE);
             }
@@ -367,12 +367,12 @@ public final class EspionageRules {
         if (!roll(random, params.escapePercent(spy, risk))) {
             AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.CAUGHT_SPYING);
             if (spy) {
-                world.setSpy(player, target, false);
+                world.diplomacy().setSpy(player, target, false);
             }
             return result(Outcome.CAUGHT, World.NONE);
         }
         boolean expose = def.id().equals(MISSION_EXPOSE_SPY);
-        if (expose && !world.hasSpy(target, player) || !roll(random, params.successPercent())) {
+        if (expose && !world.diplomacy().hasSpy(target, player) || !roll(random, params.successPercent())) {
             return result(Outcome.FAILED, World.NONE);
         }
         int tech = World.NONE;
@@ -382,7 +382,7 @@ public final class EspionageRules {
         } else if (def.id().equals(MISSION_STEAL_MAP)) {
             VisionRules.giveMap(world, target, player, false);
         } else if (expose) {
-            world.setSpy(target, player, false);
+            world.diplomacy().setSpy(target, player, false);
         }
         return result(Outcome.SUCCESS, tech);
     }
@@ -435,8 +435,8 @@ public final class EspionageRules {
         }
         for (int player = 0; player < world.playerCount(); player++) {
             for (int host = 0; host < world.playerCount(); host++) {
-                if (world.spyBarred(player, host) && random.nextInt(oneIn) == 0) {
-                    world.setSpyBarred(player, host, false);
+                if (world.diplomacy().spyBarred(player, host) && random.nextInt(oneIn) == 0) {
+                    world.diplomacy().setSpyBarred(player, host, false);
                 }
             }
         }

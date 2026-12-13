@@ -44,7 +44,7 @@ class DealAiTest {
         for (int player = 0; player < world.playerCount(); player++) {
             for (int host = 0; host < world.playerCount(); host++) {
                 if (player != host) {
-                    world.setEmbassy(player, host);
+                    world.diplomacy().setEmbassy(player, host);
                 }
             }
         }
@@ -165,7 +165,7 @@ class DealAiTest {
         // И с человеком так же: вино стоит 30, а 1 золотой за ход — 20; поставщик отменяет сделку без срыва.
         DealAi.negotiate(world, 0);
         assertThat(DealRules.find(world, 0, 1, Kind.RESOURCE, DiplomacyFixture.WINE)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 
     @Test
@@ -202,8 +202,8 @@ class DealAiTest {
         assertThat(DealAi.rivalryPercent(world, 0, 1)).isEqualTo(100);
         assertThat(DealAi.judge(world, 0, 1, new long[] {tech, gold(1, 900)})).isEqualTo(Verdict.NEVER);
 
-        world.setWar(0, 2, true);
-        world.setWar(1, 2, true);
+        world.diplomacy().setWar(0, 2, true);
+        world.diplomacy().setWar(1, 2, true);
 
         // По городу у ИИ и у общего врага: половина цены, монополии нет.
         assertThat(DealAi.rivalryPercent(world, 0, 1)).isEqualTo(50);
@@ -346,7 +346,7 @@ class DealAiTest {
         world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 8));
         DiplomacyRules.declareWar(world, 0, 1);
         for (int i = 0; i < 8; i++) {
-            world.addWarKill(0, 1);
+            world.diplomacy().addWarKill(0, 1);
         }
         for (int turn = 0; turn < 50; turn++) {
             world.advanceTurn();
@@ -372,7 +372,7 @@ class DealAiTest {
         world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 8));
         DiplomacyRules.declareWar(world, 0, 1);
         for (int i = 0; i < 8; i++) {
-            world.addWarKill(0, 1);
+            world.diplomacy().addWarKill(0, 1);
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
         long fresh = WarScore.peaceGain(world, 0, 1, power);
@@ -386,7 +386,7 @@ class DealAiTest {
         assertThat(WarScore.peaceGain(world, 0, 1, power)).isPositive();
 
         // Взятый город — перемена: часы заново, и выигрывающий снова просит за мир плату.
-        world.addWarCapture(0, 1);
+        world.diplomacy().addWarCapture(0, 1);
         assertThat(WarRules.stalled(world, 1, 0)).isZero();
         assertThat(WarScore.peaceGain(world, 0, 1, power)).isEqualTo(fresh);
     }
@@ -402,7 +402,7 @@ class DealAiTest {
         DiplomacyRules.declareWar(world, 0, 1);
         // Сильный бьёт юниты бедного, но городов не берёт: на кону много, затишья нет.
         for (int i = 0; i < 30; i++) {
-            world.addWarKill(0, 1);
+            world.diplomacy().addWarKill(0, 1);
         }
         MilitaryPower power = new MilitaryPower(world, 100, 100);
         assertThat(WarScore.peaceGain(world, 0, 1, power)).isNegative();
@@ -424,8 +424,8 @@ class DealAiTest {
 
         // Равные потери: перевеса нет, но каждой стороне мир дороже — тем больше, чем больше она потеряла.
         for (int i = 0; i < 10; i++) {
-            world.addWarKill(0, 1);
-            world.addWarKill(1, 0);
+            world.diplomacy().addWarKill(0, 1);
+            world.diplomacy().addWarKill(1, 0);
         }
         assertThat(WarScore.peaceGain(world, 0, 1, power)).isGreaterThan(fresh);
     }
@@ -440,7 +440,7 @@ class DealAiTest {
         DiplomacyRules.declareWar(world, 1, 0);
         dev.game4x.core.mechanics.CityRules.capture(world, taken, 1);
         for (int i = 0; i < 12; i++) {
-            world.addWarKill(0, 1);
+            world.diplomacy().addWarKill(0, 1);
         }
         world.setPlayerGold(1, 0);
         for (int turn = 0; turn < 5; turn++) {
@@ -799,8 +799,8 @@ class DealAiTest {
                     "City" + player, true);
             world.setPlayerGold(player, 1000);
             for (int other = 0; other < player; other++) {
-                world.setContact(player, other);
-                world.setEmbassy(player, other);
+                world.diplomacy().setContact(player, other);
+                world.diplomacy().setEmbassy(player, other);
             }
         }
         DiplomacyRules.declareWar(world, 0, 1);

@@ -144,7 +144,7 @@ public final class MilitaryPower {
             }
         }
         for (int rival = 0; rival < world.playerCount(); rival++) {
-            if (rival == player || bestBomber[rival] == 0 || !world.atWar(player, rival)) {
+            if (rival == player || bestBomber[rival] == 0 || !world.diplomacy().atWar(player, rival)) {
                 continue;
             }
             for (int city = 0; city < world.cityCount(); city++) {
@@ -175,7 +175,7 @@ public final class MilitaryPower {
             for (int city = 0; city < world.cityCount(); city++) {
                 if (world.cityOwner(city) == rival && grid.distance(world.cityTile(city), tile) <= reach) {
                     long sum = strike[rival] / 100;
-                    menace += world.atWar(player, rival) ? sum : sum * peacePercent / 100;
+                    menace += world.diplomacy().atWar(player, rival) ? sum : sum * peacePercent / 100;
                     break;
                 }
             }
@@ -197,7 +197,7 @@ public final class MilitaryPower {
         }
         boolean[] reached = new boolean[grid.tileCount()];
         for (int rival = 0; rival < world.playerCount(); rival++) {
-            if (rival == player || bestBomber[rival] == 0 || !world.atWar(player, rival)) {
+            if (rival == player || bestBomber[rival] == 0 || !world.diplomacy().atWar(player, rival)) {
                 continue;
             }
             Arrays.fill(reached, false);
@@ -335,7 +335,7 @@ public final class MilitaryPower {
         long worst = 0;
         for (int rival = 0; rival < navy.length; rival++) {
             if (rival != player && !DiplomacyRules.lockedPeace(world, player, rival)) {
-                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] * warPercent / 100
+                worst = Math.max(worst, world.diplomacy().atWar(player, rival) ? navy[rival] * warPercent / 100
                         : navy[rival] * peacePercent / 100);
             }
         }
@@ -352,7 +352,7 @@ public final class MilitaryPower {
         long worst = 0;
         for (int rival = 0; rival < navy.length; rival++) {
             if (rival != player && !DiplomacyRules.lockedPeace(world, player, rival)) {
-                worst = Math.max(worst, world.atWar(player, rival) ? navy[rival] : navy[rival] * peacePercent / 100);
+                worst = Math.max(worst, world.diplomacy().atWar(player, rival) ? navy[rival] : navy[rival] * peacePercent / 100);
             }
         }
         return worst;
@@ -401,7 +401,7 @@ public final class MilitaryPower {
                 continue;
             }
             long weighed = neighbors(player, rival) ? power[rival] : power[rival] * overseasPercent / 100;
-            worst = Math.max(worst, world.atWar(player, rival) ? weighed * warPercent / 100
+            worst = Math.max(worst, world.diplomacy().atWar(player, rival) ? weighed * warPercent / 100
                     : weighed * peacePercent / 100);
         }
         return worst;

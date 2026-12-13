@@ -189,7 +189,7 @@ public final class DealRules {
             return Offer.BAD_ITEM;
         }
         Kind kind = kind(item);
-        boolean war = world.atWar(giver, taker);
+        boolean war = world.diplomacy().atWar(giver, taker);
         // В войну — только мир и то, что идёт к нему платой: сделка без мира не подписывается (canSign).
         if (war && kind != Kind.PEACE && kind != Kind.GOLD && kind != Kind.GOLD_PER_TURN && kind != Kind.TECH
                 && kind != Kind.WORKER && kind != Kind.RESOURCE && kind != Kind.CITY) {
@@ -197,7 +197,7 @@ public final class DealRules {
         }
         int arg = arg(item);
         return switch (kind) {
-            case PEACE -> !war ? Offer.NOT_AT_WAR : world.relationLocked(giver, taker) ? Offer.LOCKED : Offer.OK;
+            case PEACE -> !war ? Offer.NOT_AT_WAR : world.diplomacy().relationLocked(giver, taker) ? Offer.LOCKED : Offer.OK;
             case ROP -> canOfferPact(world, giver, taker, Kind.ROP, TechDef.TAG_PASSAGE);
             case MPP -> canOfferPact(world, giver, taker, Kind.MPP, TechDef.TAG_PROTECTION);
             case ALLIANCE -> canOfferAlliance(world, giver, taker, arg);
@@ -228,7 +228,7 @@ public final class DealRules {
         if (!world.rules().diplomacy().active()) {
             return Offer.NO_DIPLOMACY;
         }
-        return world.hasContact(giver, taker) ? Offer.OK : Offer.NO_CONTACT;
+        return world.diplomacy().hasContact(giver, taker) ? Offer.OK : Offer.NO_CONTACT;
     }
 
     private static boolean player(World world, int player) {
@@ -246,10 +246,10 @@ public final class DealRules {
     }
 
     private static Offer canOfferContact(World world, int giver, int taker, int target) {
-        if (!target(world, giver, taker, target) || !world.hasContact(giver, target)) {
+        if (!target(world, giver, taker, target) || !world.diplomacy().hasContact(giver, target)) {
             return Offer.BAD_TARGET;
         }
-        if (world.hasContact(taker, target)) {
+        if (world.diplomacy().hasContact(taker, target)) {
             return Offer.ALREADY;
         }
         if (!bothKnow(world, giver, taker, TechDef.TAG_CONTACT_TRADE)) {
@@ -307,8 +307,8 @@ public final class DealRules {
      * одного из двоих мир зафиксирован сценарием.
      */
     private static Offer canOfferAlliance(World world, int giver, int taker, int target) {
-        if (!target(world, giver, taker, target) || !world.hasContact(giver, target)
-                || !world.hasContact(taker, target) || joint(world, giver, target, Kind.MPP, NO_ARG)
+        if (!target(world, giver, taker, target) || !world.diplomacy().hasContact(giver, target)
+                || !world.diplomacy().hasContact(taker, target) || joint(world, giver, target, Kind.MPP, NO_ARG)
                 || joint(world, taker, target, Kind.MPP, NO_ARG)
                 || DiplomacyRules.lockedPeace(world, giver, target)
                 || DiplomacyRules.lockedPeace(world, taker, target)) {
@@ -324,8 +324,8 @@ public final class DealRules {
     }
 
     private static Offer canOfferEmbargo(World world, int giver, int taker, int target) {
-        if (!target(world, giver, taker, target) || !world.hasContact(giver, target)
-                || !world.hasContact(taker, target)) {
+        if (!target(world, giver, taker, target) || !world.diplomacy().hasContact(giver, target)
+                || !world.diplomacy().hasContact(taker, target)) {
             return Offer.BAD_TARGET;
         }
         if (joint(world, giver, taker, Kind.EMBARGO, target)) {
@@ -344,9 +344,9 @@ public final class DealRules {
 
     /** Объявил ли игрок (вместе с кем-то) эмбарго цели: тогда ресурсами он с ней не торгует. */
     public static boolean embargoed(World world, int player, int target) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player)) {
-                for (long item : world.dealItems(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player)) {
+                for (long item : world.diplomacy().dealItems(deal)) {
                     if (kind(item) == Kind.EMBARGO && arg(item) == target) {
                         return true;
                     }
@@ -359,9 +359,9 @@ public final class DealRules {
     /** Сколько источников ресурса игрок получает по действующим сделкам. */
     public static int received(World world, int player, int resource) {
         int count = 0;
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player)) {
-                for (long item : world.dealItems(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player)) {
+                for (long item : world.diplomacy().dealItems(deal)) {
                     count += kind(item) == Kind.RESOURCE && arg(item) == resource && giver(item) != player ? 1 : 0;
                 }
             }
@@ -482,7 +482,7 @@ public final class DealRules {
         if (firstGold > world.playerGold(first) || secondGold > world.playerGold(second)) {
             return Offer.NO_GOLD;
         }
-        return world.atWar(first, second) && !peace ? Offer.AT_WAR : Offer.OK;
+        return world.diplomacy().atWar(first, second) && !peace ? Offer.AT_WAR : Offer.OK;
     }
 
     /** Один ли это пункт: тот же вид и аргумент, а у неравноправных — ещё и тот же дающий. */
@@ -516,19 +516,19 @@ public final class DealRules {
                         ResearchRules.researchNext(world, taker);
                     }
                 }
-                case CONTACT -> world.setContact(taker, arg(item));
+                case CONTACT -> world.diplomacy().setContact(taker, arg(item));
                 case WORKER -> giveUnit(world, arg(item), taker);
                 case CITY -> CityRules.cede(world, arg(item), taker);
                 case PEACE -> {
-                    world.setWar(first, second, false);
+                    world.diplomacy().setWar(first, second, false);
                     peaceMade(world, first, second);
-                    world.addPeaceRecord(first, second);
+                    world.diplomacy().addPeaceRecord(first, second);
                 }
                 case ALLIANCE -> {
                     // Кто из союзников ещё в мире с целью, объявляет ей войну.
                     DiplomacyRules.declareWar(world, first, arg(item));
                     DiplomacyRules.declareWar(world, second, arg(item));
-                    world.addAllianceRecord(first, second);
+                    world.diplomacy().addAllianceRecord(first, second);
                 }
                 case EMBARGO -> {
                     // Идущие сделки с ресурсами между сторонами и целью отменяют стороны, подписавшие эмбарго.
@@ -543,7 +543,7 @@ public final class DealRules {
             }
         }
         if (count > 0) {
-            world.addDeal(first, second, Arrays.copyOf(lasting, count));
+            world.diplomacy().addDeal(first, second, Arrays.copyOf(lasting, count));
         }
         for (long item : items) {
             if (kind(item) == Kind.PEACE) {
@@ -552,7 +552,7 @@ public final class DealRules {
             }
         }
         if (exchange(items, first, second)) {
-            world.addTradeRecord(first, second);
+            world.diplomacy().addTradeRecord(first, second);
         }
         AttitudeRules.dealSigned(world, first, second, items);
         world.events().dealSigned(first, second, items.clone());
@@ -592,11 +592,11 @@ public final class DealRules {
      */
     static void peaceMade(World world, int player, int other) {
         WarRules.ended(world, player, other);
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (!world.dealExists(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (!world.diplomacy().dealExists(deal)) {
                 continue;
             }
-            for (long item : world.dealItems(deal)) {
+            for (long item : world.diplomacy().dealItems(deal)) {
                 if (kind(item) != Kind.ALLIANCE) {
                     continue;
                 }
@@ -630,9 +630,9 @@ public final class DealRules {
 
     /** Игрок отменяет свои сделки с ресурсами с другим; раньше срока — срыв. */
     private static void endResourceDeals(World world, int player, int other) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
-                for (long item : world.dealItems(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
+                for (long item : world.diplomacy().dealItems(deal)) {
                     if (kind(item) == Kind.RESOURCE) {
                         end(world, deal, player);
                         break;
@@ -660,17 +660,17 @@ public final class DealRules {
 
     /** Сколько ходов сделка ещё обязательна; ноль — её можно отменить мирно. */
     public static int turnsLeft(World world, int deal) {
-        return Math.max(0, world.dealSigned(deal) + world.rules().diplomacy().dealTurns() - world.turn());
+        return Math.max(0, world.diplomacy().dealSigned(deal) + world.rules().diplomacy().dealTurns() - world.turn());
     }
 
     /** Другая сторона сделки. */
     public static int partner(World world, int deal, int player) {
-        return world.dealFirst(deal) == player ? world.dealSecond(deal) : world.dealFirst(deal);
+        return world.diplomacy().dealFirst(deal) == player ? world.diplomacy().dealSecond(deal) : world.diplomacy().dealFirst(deal);
     }
 
     /** Сторона ли игрок сделки. */
     public static boolean party(World world, int deal, int player) {
-        return world.dealFirst(deal) == player || world.dealSecond(deal) == player;
+        return world.diplomacy().dealFirst(deal) == player || world.diplomacy().dealSecond(deal) == player;
     }
 
     /**
@@ -679,9 +679,9 @@ public final class DealRules {
      * @param arg аргумент пункта; {@link #NO_ARG} — у пунктов без аргумента
      */
     public static int find(World world, int player, int other, Kind kind, int arg) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
-                for (long item : world.dealItems(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
+                for (long item : world.diplomacy().dealItems(deal)) {
                     if (kind(item) == kind && arg(item) == arg) {
                         return deal;
                     }
@@ -694,8 +694,8 @@ public final class DealRules {
     /** Сколько сделок, не отслуживших срок, связывают двоих: столько сорвёт война между ними. */
     public static int boundDeals(World world, int player, int other) {
         int count = 0;
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player) && party(world, deal, other)
                     && turnsLeft(world, deal) > 0) {
                 count++;
             }
@@ -705,8 +705,8 @@ public final class DealRules {
 
     /** Связаны ли двое сделкой, не отслужившей срок: отмена или война её сорвут. */
     public static boolean bound(World world, int player, int other) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player) && party(world, deal, other)
                     && turnsLeft(world, deal) > 0) {
                 return true;
             }
@@ -715,7 +715,7 @@ public final class DealRules {
     }
 
     public static Cancel canCancel(World world, int deal, int by) {
-        if (!world.dealExists(deal)) {
+        if (!world.diplomacy().dealExists(deal)) {
             return Cancel.NO_DEAL;
         }
         return party(world, deal, by) ? Cancel.OK : Cancel.NOT_PARTY;
@@ -741,8 +741,8 @@ public final class DealRules {
         if (broken) {
             AttitudeRules.offend(world, partner(world, deal, by), by, AttitudeParams.Grievance.BROKEN_DEAL);
         }
-        world.events().dealEnded(world.dealFirst(deal), world.dealSecond(deal), by, broken);
-        world.removeDeal(deal);
+        world.events().dealEnded(world.diplomacy().dealFirst(deal), world.diplomacy().dealSecond(deal), by, broken);
+        world.diplomacy().removeDeal(deal);
     }
 
     /**
@@ -750,8 +750,8 @@ public final class DealRules {
      * срок); {@link World#NONE} — никто.
      */
     public static void endAll(World world, int player, int other, int by) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (world.dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (world.diplomacy().dealExists(deal) && party(world, deal, player) && party(world, deal, other)) {
                 end(world, deal, by);
             }
         }
@@ -764,20 +764,20 @@ public final class DealRules {
      * чьей-либо вины.
      */
     public static void endTurn(World world) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (!world.dealExists(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (!world.diplomacy().dealExists(deal)) {
                 continue;
             }
             if (!holds(world, deal) || expired(world, deal)) {
-                world.events().dealEnded(world.dealFirst(deal), world.dealSecond(deal), World.NONE, false);
-                world.removeDeal(deal);
+                world.events().dealEnded(world.diplomacy().dealFirst(deal), world.diplomacy().dealSecond(deal), World.NONE, false);
+                world.diplomacy().removeDeal(deal);
                 continue;
             }
-            int first = world.dealFirst(deal);
-            for (long item : world.dealItems(deal)) {
+            int first = world.diplomacy().dealFirst(deal);
+            for (long item : world.diplomacy().dealItems(deal)) {
                 if (kind(item) == Kind.GOLD_PER_TURN) {
                     int giver = giver(item);
-                    pay(world, giver, giver == first ? world.dealSecond(deal) : first, amount(item));
+                    pay(world, giver, giver == first ? world.diplomacy().dealSecond(deal) : first, amount(item));
                 }
             }
         }
@@ -792,10 +792,10 @@ public final class DealRules {
         if (turnsLeft(world, deal) > 0) {
             return false;
         }
-        int first = world.dealFirst(deal);
+        int first = world.diplomacy().dealFirst(deal);
         boolean firstGives = false;
         boolean secondGives = false;
-        for (long item : world.dealItems(deal)) {
+        for (long item : world.diplomacy().dealItems(deal)) {
             Kind kind = kind(item);
             if (kind == Kind.PEACE) {
                 continue;
@@ -811,14 +811,14 @@ public final class DealRules {
      * ресурс хватает своих источников, и, если в ней есть ресурсы, столицы связаны торговым путём.
      */
     private static boolean holds(World world, int deal) {
-        int first = world.dealFirst(deal);
-        int second = world.dealSecond(deal);
+        int first = world.diplomacy().dealFirst(deal);
+        int second = world.diplomacy().dealSecond(deal);
         if (!world.playerAlive(first) || !world.playerAlive(second)) {
             return false;
         }
         long firstPays = 0;
         long secondPays = 0;
-        for (long item : world.dealItems(deal)) {
+        for (long item : world.diplomacy().dealItems(deal)) {
             if (kind(item) == Kind.GOLD_PER_TURN) {
                 if (giver(item) == first) {
                     firstPays += amount(item);
@@ -831,7 +831,7 @@ public final class DealRules {
             return false;
         }
         boolean resources = false;
-        for (long item : world.dealItems(deal)) {
+        for (long item : world.diplomacy().dealItems(deal)) {
             if (kind(item) == Kind.RESOURCE) {
                 resources = true;
                 // Отдавший должен по-прежнему иметь свои источники на все отданные.

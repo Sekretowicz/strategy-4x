@@ -80,7 +80,7 @@ public final class DiplomacyRules {
         if (player >= world.playerCount() || other >= world.playerCount()) {
             return false;
         }
-        return world.hasContact(player, other);
+        return world.diplomacy().hasContact(player, other);
     }
 
     /**
@@ -159,8 +159,8 @@ public final class DiplomacyRules {
 
     private static void meet(World world, int player, int other) {
         if (other != World.NONE && other != player && other < world.playerCount()
-                && !world.hasContact(player, other)) {
-            world.setContact(player, other);
+                && !world.diplomacy().hasContact(player, other)) {
+            world.diplomacy().setContact(player, other);
         }
     }
 
@@ -193,7 +193,7 @@ public final class DiplomacyRules {
 
     /** Есть ли у одной из сторон посольство у другой: этого довольно для соглашений и торговли контактами. */
     public static boolean embassyBetween(World world, int player, int other) {
-        return world.hasEmbassy(player, other) || world.hasEmbassy(other, player);
+        return world.diplomacy().hasEmbassy(player, other) || world.diplomacy().hasEmbassy(other, player);
     }
 
     /** Может ли игрок учредить посольство в столице другого за обычную цену ({@code DiplomacyParams.embassyCost}). */
@@ -215,13 +215,13 @@ public final class DiplomacyRules {
         if (!world.rules().diplomacy().active()) {
             return Embassy.NO_DIPLOMACY;
         }
-        if (world.hasEmbassy(player, host)) {
+        if (world.diplomacy().hasEmbassy(player, host)) {
             return Embassy.ALREADY;
         }
-        if (!world.hasContact(player, host)) {
+        if (!world.diplomacy().hasContact(player, host)) {
             return Embassy.NO_CONTACT;
         }
-        if (world.atWar(player, host)) {
+        if (world.diplomacy().atWar(player, host)) {
             return Embassy.AT_WAR;
         }
         if (!knowsTag(world, player, TechDef.TAG_EMBASSY)) {
@@ -243,7 +243,7 @@ public final class DiplomacyRules {
         Embassy verdict = canEstablishEmbassy(world, player, host);
         if (verdict == Embassy.OK) {
             world.setPlayerGold(player, world.playerGold(player) - world.rules().diplomacy().embassyCost());
-            world.setEmbassy(player, host);
+            world.diplomacy().setEmbassy(player, host);
         }
         return verdict;
     }
@@ -255,13 +255,13 @@ public final class DiplomacyRules {
         if (player == other) {
             return false;
         }
-        return player == world.barbarianPlayer() || other == world.barbarianPlayer() || world.atWar(player, other);
+        return player == world.barbarianPlayer() || other == world.barbarianPlayer() || world.diplomacy().atWar(player, other);
     }
 
     /** Воюет ли игрок хоть с одним другим игроком; варвары не в счёт. */
     public static boolean atWar(World world, int player) {
         for (int other = 0; other < world.playerCount(); other++) {
-            if (world.atWar(player, other)) {
+            if (world.diplomacy().atWar(player, other)) {
                 return true;
             }
         }
@@ -278,10 +278,10 @@ public final class DiplomacyRules {
         if (player == world.barbarianPlayer() || target == world.barbarianPlayer()) {
             return War.BARBARIANS;
         }
-        if (world.atWar(player, target)) {
+        if (world.diplomacy().atWar(player, target)) {
             return War.ALREADY_AT_WAR;
         }
-        if (world.relationLocked(player, target)) {
+        if (world.diplomacy().relationLocked(player, target)) {
             return War.LOCKED;
         }
         return world.playerAlive(player) && world.playerAlive(target) ? War.OK : War.DEAD;
@@ -298,7 +298,7 @@ public final class DiplomacyRules {
     public static War declareWar(World world, int player, int target) {
         War verdict = canDeclareWar(world, player, target);
         if (verdict == War.OK) {
-            world.setWar(player, target, true);
+            world.diplomacy().setWar(player, target, true);
             WarRules.begin(world, player, target);
             AttitudeRules.offend(world, target, player, AttitudeParams.Grievance.WAR);
             // Напавший теряет расположение жертвы, накопленное сделками и подарками.
@@ -308,7 +308,7 @@ public final class DiplomacyRules {
             // их объявления не идут, и вины за порванные этим сделки ни на ком нет.
             for (int partner = 0; partner < world.playerCount(); partner++) {
                 if (defends(world, partner, player, target)) {
-                    world.setWar(partner, player, true);
+                    world.diplomacy().setWar(partner, player, true);
                     WarRules.begin(world, partner, player);
                     DealRules.endAll(world, partner, player, World.NONE);
                 }
@@ -324,7 +324,7 @@ public final class DiplomacyRules {
      */
     public static boolean defends(World world, int partner, int aggressor, int victim) {
         return partner != aggressor && partner != victim && partner < world.playerCount()
-                && !world.atWar(partner, aggressor) && !world.relationLocked(partner, aggressor)
+                && !world.diplomacy().atWar(partner, aggressor) && !world.diplomacy().relationLocked(partner, aggressor)
                 && DealRules.find(world, partner, victim, DealRules.Kind.MPP, DealRules.NO_ARG) != World.NONE;
     }
 
@@ -338,10 +338,10 @@ public final class DiplomacyRules {
         if (player == world.barbarianPlayer() || target == world.barbarianPlayer()) {
             return Peace.BARBARIANS;
         }
-        if (!world.atWar(player, target)) {
+        if (!world.diplomacy().atWar(player, target)) {
             return Peace.ALREADY_AT_PEACE;
         }
-        return world.relationLocked(player, target) ? Peace.LOCKED : Peace.OK;
+        return world.diplomacy().relationLocked(player, target) ? Peace.LOCKED : Peace.OK;
     }
 
     /**
@@ -354,7 +354,7 @@ public final class DiplomacyRules {
     public static Peace makePeace(World world, int player, int target) {
         Peace verdict = canMakePeace(world, player, target);
         if (verdict == Peace.OK) {
-            world.setWar(player, target, false);
+            world.diplomacy().setWar(player, target, false);
             DealRules.peaceMade(world, player, target);
         }
         return verdict;
@@ -366,12 +366,12 @@ public final class DiplomacyRules {
      * и торг идут как обычно; союз сценария — {@link #allyForever}.
      */
     public static void lock(World world, int player, int other, boolean war) {
-        if (war && !world.atWar(player, other)) {
-            world.setWar(player, other, true);
+        if (war && !world.diplomacy().atWar(player, other)) {
+            world.diplomacy().setWar(player, other, true);
             WarRules.begin(world, player, other);
         }
-        world.setWar(player, other, war);
-        world.lockRelation(player, other);
+        world.diplomacy().setWar(player, other, war);
+        world.diplomacy().lockRelation(player, other);
     }
 
     /**
@@ -380,18 +380,18 @@ public final class DiplomacyRules {
      */
     public static void allyForever(World world, int player, int other) {
         lock(world, player, other, false);
-        world.setScenarioAllies(player, other);
+        world.diplomacy().setScenarioAllies(player, other);
     }
 
     /** Союзники ли игроки по сценарию ({@link #allyForever}): мир их зафиксирован, и они союзники. */
     public static boolean scenarioAllies(World world, int player, int other) {
-        return lockedPeace(world, player, other) && world.scenarioAllied(player, other);
+        return lockedPeace(world, player, other) && world.diplomacy().scenarioAllied(player, other);
     }
 
     /** Мир между двумя задан навсегда: напасть друг на друга и занять город друг друга они не могут. */
     public static boolean lockedPeace(World world, int player, int other) {
         return player != other && player < world.playerCount() && other < world.playerCount()
-                && world.relationLocked(player, other) && !world.atWar(player, other);
+                && world.diplomacy().relationLocked(player, other) && !world.diplomacy().atWar(player, other);
     }
 
     /**

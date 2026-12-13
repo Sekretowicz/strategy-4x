@@ -513,10 +513,10 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             for (int other = player + 1; other < players; other++) {
                 // Войну с выбывшим снимает само выбывание (VictoryRules.defeat): это не мир, её конец — событие defeated.
                 boolean out = world.victory().playerDefeated(player) || world.victory().playerDefeated(other);
-                if (war[player][other] != world.atWar(player, other) && !(out && !world.atWar(player, other))) {
+                if (war[player][other] != world.diplomacy().atWar(player, other) && !(out && !world.diplomacy().atWar(player, other))) {
                     // freeSites — мест под город, которые у игрока ещё есть по мерке решения о войне ИИ; агрессор — на
                     // кого жертва в обиде за войну (AttitudeRules), «-» — не узнать (обид в правилах нет, союз).
-                    boolean war = world.atWar(player, other);
+                    boolean war = world.diplomacy().atWar(player, other);
                     event(war ? "war" : "peace", "player", label(player), "with",
                             label(other), "freeLandPercent", freeLand() * 100 / Math.max(1, land),
                             "playerFreeSites", freeSites(player), "withFreeSites", freeSites(other),
@@ -753,7 +753,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 knew[player][tech] = world.knows(player, tech);
             }
             for (int other = 0; other < players; other++) {
-                war[player][other] = other != player && world.atWar(player, other);
+                war[player][other] = other != player && world.diplomacy().atWar(player, other);
             }
             defeated[player] = world.victory().playerDefeated(player);
         }
@@ -889,15 +889,15 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 now[owner][Metric.WORKERS_IN_CITY.ordinal()] += at != World.NONE ? 1 : 0;
             }
         }
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (!world.dealExists(deal)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (!world.diplomacy().dealExists(deal)) {
                 continue;
             }
             int resources = 0;
-            for (long item : world.dealItems(deal)) {
+            for (long item : world.diplomacy().dealItems(deal)) {
                 resources += DealRules.kind(item) == DealRules.Kind.RESOURCE ? 1 : 0;
             }
-            for (int side : new int[] {world.dealFirst(deal), world.dealSecond(deal)}) {
+            for (int side : new int[] {world.diplomacy().dealFirst(deal), world.diplomacy().dealSecond(deal)}) {
                 if (side >= 0 && side < players) {
                     now[side][Metric.DEALS.ordinal()]++;
                     now[side][Metric.RESOURCE_DEALS.ordinal()] += resources;
@@ -931,7 +931,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 now[player][Metric.TECHS.ordinal()] += world.knows(player, tech) ? 1 : 0;
             }
             for (int other = 0; other < players; other++) {
-                now[player][Metric.WARS.ordinal()] += other != player && world.atWar(player, other) ? 1 : 0;
+                now[player][Metric.WARS.ordinal()] += other != player && world.diplomacy().atWar(player, other) ? 1 : 0;
             }
             for (int metric = Metric.FIRST_COUNTER.ordinal(); metric < Metric.values().length; metric++) {
                 now[player][metric] = counters[player][metric];
@@ -1193,7 +1193,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (broken) {
             count(by, Metric.DEALS_BROKEN);
             event("deal_broken", "player", label(by), "with", label(by == first ? second : first),
-                    "atWar", world.atWar(first, second));
+                    "atWar", world.diplomacy().atWar(first, second));
         }
     }
 
@@ -1368,7 +1368,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 "ownDefense", forces.defense(player) / MilitaryPower.SCALE, "enemyAttack",
                 enemy < players ? forces.attack(enemy) / MilitaryPower.SCALE : 0, "enemyDefense",
                 enemy < players ? forces.defense(enemy) / MilitaryPower.SCALE : 0, "atWar",
-                enemy < players && world.atWar(player, enemy), "freeLandPercent",
+                enemy < players && world.diplomacy().atWar(player, enemy), "freeLandPercent",
                 freeLand() * 100 / Math.max(1, land));
     }
 

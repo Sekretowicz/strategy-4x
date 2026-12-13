@@ -25,7 +25,7 @@ class AttitudeRulesTest {
             world.learn(player, DiplomacyFixture.MAP_MAKING);
             for (int other = 0; other < 4; other++) {
                 if (other != player) {
-                    world.setEmbassy(player, other);
+                    world.diplomacy().setEmbassy(player, other);
                 }
             }
         }
@@ -70,7 +70,7 @@ class AttitudeRulesTest {
         // Война и срыв сделки до срока: 8 + 4.
         assertThat(AttitudeRules.attitude(world, 1, 0)).isEqualTo(-12);
         assertThat(AttitudeRules.level(world, 1, 0)).isEqualTo(Level.FURIOUS);
-        assertThat(world.brokeDeal(0, 1)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isTrue();
     }
 
     @Test
@@ -105,13 +105,13 @@ class AttitudeRulesTest {
         DealRules.sign(world, 0, 1, new long[] {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 1)});
         DealRules.cancel(world, DealRules.find(world, 0, 1, Kind.GOLD_PER_TURN, DealRules.NO_ARG), 0);
 
-        assertThat(world.brokeDeal(0, 1)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isTrue();
         assertThat(AttitudeRules.attitude(world, 1, 0)).isEqualTo(-4);
         turns(world, 19);
-        assertThat(world.brokeDeal(0, 1)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isTrue();
         assertThat(AttitudeRules.attitude(world, 1, 0)).isZero();
         turns(world, 1);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
 
         for (int time = 0; time < 5; time++) {
             AttitudeRules.offend(world, 1, 0, Grievance.BROKEN_DEAL);
@@ -119,9 +119,9 @@ class AttitudeRulesTest {
         assertThat(AttitudeRules.attitude(world, 1, 0)).isEqualTo(-12);
         // Повтор продлевает обиду: предел в три случая сходит за три срока.
         turns(world, 59);
-        assertThat(world.brokeDeal(0, 1)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isTrue();
         turns(world, 1);
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
     }
 
     @Test
@@ -130,10 +130,10 @@ class AttitudeRulesTest {
 
         AttitudeRules.offend(world, 1, 0, Grievance.CAUGHT_SPYING);
 
-        assertThat(world.caughtSpying(0, 1)).isTrue();
-        assertThat(world.caughtSpying(1, 0)).isFalse();
+        assertThat(world.diplomacy().caughtSpying(0, 1)).isTrue();
+        assertThat(world.diplomacy().caughtSpying(1, 0)).isFalse();
         turns(world, 20);
-        assertThat(world.caughtSpying(0, 1)).isFalse();
+        assertThat(world.diplomacy().caughtSpying(0, 1)).isFalse();
     }
 
     @Test

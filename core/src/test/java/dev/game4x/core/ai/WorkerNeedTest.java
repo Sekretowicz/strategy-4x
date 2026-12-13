@@ -187,7 +187,7 @@ class WorkerNeedTest {
     void enemyArmyMakesWorkRiskyWhileOwnTroopsCanStrikeBack() {
         World world = world(3);
         world.addUnit(WORKER, 0, home);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         // Лучник соседа у округи: клетку рядом с ним он возьмёт за ход, но копейщик из города отобьёт рабочего.
         world.addUnit(ARCHER, 1, fixture.at(13, 31));
         int tile = fixture.at(12, 30);

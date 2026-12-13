@@ -67,7 +67,7 @@ class NavalAirTest {
         CityRules.place(world, 0, port, 3, null, true);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, port));
         CityRules.place(world, 1, target, 2, null, true);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         return world;
     }
 
@@ -277,7 +277,7 @@ class NavalAirTest {
     @Test
     void neighbourBombersInReachCallForFightersBeforeTheWar() {
         World world = world();
-        world.setWar(0, 1, false);
+        world.diplomacy().setWar(0, 1, false);
         int city = world.cityAt(port);
         long calm = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
         // У соседа город в радиусе его бомбардировщиков от нашего и бомбардировщики в нём: истребитель нужен заранее, а
@@ -287,7 +287,7 @@ class NavalAirTest {
         world.addUnit(BOMBER, 1, base);
         world.addUnit(BOMBER, 1, base);
         long peace = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         long war = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);
         assertThat(peace).isGreaterThan(calm);
         assertThat(war).isGreaterThan(peace);
@@ -340,7 +340,7 @@ class NavalAirTest {
     @Test
     void bomberBoardsTheWaitingCarrierEvenWithNothingToStrike() {
         World world = world();
-        world.setWar(0, 1, false);
+        world.diplomacy().setWar(0, 1, false);
         int city = world.cityAt(port);
         int carrier = world.addUnit(CARRIER, 0, port);
         long empty = term(world, city, BOMBER, ProductionPlanner.Term.CARRIER);

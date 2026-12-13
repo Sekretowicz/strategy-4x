@@ -118,7 +118,7 @@ final class DiplomacyDialog {
         screen.open(me, other);
         screen.setTableLabel(this::tableLabel);
         chance = new Random(world.turn() * 31L + with);
-        reply = speak(world.atWar(me, other) ? "AIWARGREETINGS" : "AIPEACEGREETINGS", "Greetings.");
+        reply = speak(world.diplomacy().atWar(me, other) ? "AIWARGREETINGS" : "AIPEACEGREETINGS", "Greetings.");
     }
 
     /**
@@ -185,7 +185,7 @@ final class DiplomacyDialog {
         values.put(Civ3Diplomacy.ITEMS, items);
         values.put(Civ3Diplomacy.OFFERED, named(other));
         // Отношения к игроку в ядре нет: в мире — средний блок реплик, в войну — враждебный; сила — средняя.
-        int mood = world.atWar(me, other) ? Civ3Diplomacy.HOSTILE : Civ3Diplomacy.NEUTRAL;
+        int mood = world.diplomacy().atWar(me, other) ? Civ3Diplomacy.HOSTILE : Civ3Diplomacy.NEUTRAL;
         int civ = other < civNumbers.length ? civNumbers[other] : 0;
         String text = texts.section(section).flatMap(found -> found.line(civ, Civ3Diplomacy.NEUTRAL, mood, variant)
                 .map(chosen -> Civ3Diplomacy.fill(found, chosen, values))).filter(said -> !said.isBlank())
@@ -239,7 +239,7 @@ final class DiplomacyDialog {
     /** Сразу за стол торга: как первый ответ в разговоре. */
     void openTable() {
         if (screen.isOpen()) {
-            say(world.atWar(me, other) ? SAY_PEACE : SAY_DEAL);
+            say(world.diplomacy().atWar(me, other) ? SAY_PEACE : SAY_DEAL);
         }
     }
 
@@ -437,7 +437,7 @@ final class DiplomacyDialog {
         List<Answer> list = new ArrayList<>();
         Mode mode = screen.mode();
         if (mode == Mode.TALK) {
-            if (world.atWar(me, other)) {
+            if (world.diplomacy().atWar(me, other)) {
                 if (DealRules.canOffer(world, me, other, DealRules.item(Kind.PEACE, me)) == DealRules.Offer.OK) {
                     list.add(new Answer(SAY_PEACE, line("USERPEACETREATY", 0, "", "We would like to discuss peace...")));
                 }
@@ -469,7 +469,7 @@ final class DiplomacyDialog {
     }
 
     private void say(int meaning) {
-        boolean war = world.atWar(me, other);
+        boolean war = world.diplomacy().atWar(me, other);
         switch (meaning) {
             case SAY_DEAL, SAY_PEACE -> {
                 screen.setMode(Mode.TABLE);
@@ -524,7 +524,7 @@ final class DiplomacyDialog {
         long[] items = screen.deal();
         DealAi.Verdict verdict = DealAi.judge(world, other, me, items);
         asked.asked(other, items, "accept", verdict.name().toLowerCase(Locale.ROOT), new long[0]);
-        boolean peace = world.atWar(me, other);
+        boolean peace = world.diplomacy().atWar(me, other);
         if (verdict == DealAi.Verdict.ACCEPT && DealRules.sign(world, me, other, items) == DealRules.Offer.OK) {
             screen.clearDeal();
             reply = speak(peace ? "AIACCEPTPEACE" : "AIWILLACCEPT", "We accept.");
@@ -552,8 +552,8 @@ final class DiplomacyDialog {
             };
         }
         String name = playerName(other);
-        return world.atWar(me, other) ? "We are at war with " + name + "."
-                : world.hasEmbassy(me, other) ? "We are at peace with " + name + " and have an embassy there."
+        return world.diplomacy().atWar(me, other) ? "We are at war with " + name + "."
+                : world.diplomacy().hasEmbassy(me, other) ? "We are at peace with " + name + " and have an embassy there."
                 : "We are at peace with " + name + ". We have no embassy there.";
     }
 
@@ -573,10 +573,10 @@ final class DiplomacyDialog {
     private void renegotiate(int number) {
         popups.show(Popup.text("Shall we end this agreement with " + playerName(other) + " and renegotiate it?")
                 .advisor(Popup.FOREIGN, Popup.HAPPY).cancellable(), (closed, ok) -> {
-            if (!ok || screen.mode() != Mode.ACTIVE || !world.dealExists(number)) {
+            if (!ok || screen.mode() != Mode.ACTIVE || !world.diplomacy().dealExists(number)) {
                 return;
             }
-            long[] items = world.dealItems(number).clone();
+            long[] items = world.diplomacy().dealItems(number).clone();
             if (DealRules.cancel(world, number, me) != DealRules.Cancel.OK) {
                 return;
             }
@@ -656,12 +656,12 @@ final class DiplomacyDialog {
     private List<DiplomacyScreen.ActiveRow> activeRows() {
         List<DiplomacyScreen.ActiveRow> rows = new ArrayList<>();
         int[] used = new int[2];
-        for (int number = 0; number < world.dealSlots(); number++) {
-            if (!world.dealExists(number) || !DealRules.party(world, number, me)
+        for (int number = 0; number < world.diplomacy().dealSlots(); number++) {
+            if (!world.diplomacy().dealExists(number) || !DealRules.party(world, number, me)
                     || !DealRules.party(world, number, other)) {
                 continue;
             }
-            for (long item : world.dealItems(number)) {
+            for (long item : world.diplomacy().dealItems(number)) {
                 for (int side = 0; side < 2; side++) {
                     if ((DealRules.kind(item).mutual() || DealRules.giver(item) == giverOf(side)) && used[side] < ACTIVE_FITS
                             && rows.size() < ACTIVE_ROWS) {

@@ -103,7 +103,7 @@ public final class OccupationRules {
         int owner = world.cityOwner(city);
         int count = 0;
         for (int nation = 0; nation < world.playerCount(); nation++) {
-            if (nation != owner && world.atWar(owner, nation)) {
+            if (nation != owner && world.diplomacy().atWar(owner, nation)) {
                 count += world.cityNationals(city, nation)
                         - (world.cityResistNation(city) == nation ? world.cityResisters(city) : 0);
             }

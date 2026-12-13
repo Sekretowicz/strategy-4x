@@ -27,32 +27,32 @@ public final class WarRules {
 
     /** Началась война пары: счёт с нуля, клетки сторон на начало, ещё одна война в истории. */
     static void begin(World world, int player, int other) {
-        world.startWarRecord(player, other, tiles(world, player), tiles(world, other));
+        world.diplomacy().startWarRecord(player, other, tiles(world, player), tiles(world, other));
     }
 
     /** Пара помирилась (мир сделкой или без неё): ход мира — в историю. Зовёт {@code DealRules.peaceMade}. */
     static void ended(World world, int player, int other) {
-        world.endWarRecord(player, other);
+        world.diplomacy().endWarRecord(player, other);
     }
 
     /** Сколько войн было у пары за партию, включая идущую. */
     public static int warsEver(World world, int player, int other) {
-        return world.warsEver(player, other);
+        return world.diplomacy().warsEver(player, other);
     }
 
     /** Ход последнего мира пары; ноль — после войны мира ещё не было (или войн не было вовсе). */
     public static int peaceTurn(World world, int player, int other) {
-        return world.warPeaceTurn(player, other);
+        return world.diplomacy().warPeaceTurn(player, other);
     }
 
     /** Сколько городов {@code other} взял силой {@code player} за все войны партии. */
     public static int capturesEver(World world, int player, int other) {
-        return world.warCapturesEver(player, other);
+        return world.diplomacy().warCapturesEver(player, other);
     }
 
     /** Сколько городов {@code other} разрушил {@code player} за все войны партии. */
     public static int razedEver(World world, int player, int other) {
-        return world.warRazedEver(player, other);
+        return world.diplomacy().warRazedEver(player, other);
     }
 
     /**
@@ -60,12 +60,12 @@ public final class WarRules {
      * новой войной не сбрасывается.
      */
     public static int alliancesEver(World world, int player, int other) {
-        return world.alliancesEver(player, other);
+        return world.diplomacy().alliancesEver(player, other);
     }
 
     /** Сколько раз пара подписывала мир за партию ({@code DealRules}, пункт мира). */
     public static int peacesEver(World world, int player, int other) {
-        return world.peacesEver(player, other);
+        return world.diplomacy().peacesEver(player, other);
     }
 
     /**
@@ -73,12 +73,12 @@ public final class WarRules {
      * союз — не обмен.
      */
     public static int tradesEver(World world, int player, int other) {
-        return world.tradesEver(player, other);
+        return world.diplomacy().tradesEver(player, other);
     }
 
     /** Сколько сухопутных юнитов {@code other} убил {@code player} за все войны партии. */
     public static int killsEver(World world, int player, int other) {
-        return world.warKillsEver(player, other);
+        return world.diplomacy().warKillsEver(player, other);
     }
 
     /** Сколько городов, взятых силой у {@code victim}, сейчас у {@code holder} — за любую войну. */
@@ -100,33 +100,33 @@ public final class WarRules {
         UnitDef def = world.unitTypes().get(type);
         if (counted(world, victor, loser) && !def.tags().contains(UnitRules.TAG_SEA)
                 && !def.tags().contains(UnitRules.TAG_AIR)) {
-            world.addWarKill(victor, loser);
+            world.diplomacy().addWarKill(victor, loser);
         }
     }
 
     /** {@code taker} взял силой город {@code victim}. */
     public static void cityCaptured(World world, int taker, int victim) {
         if (counted(world, taker, victim)) {
-            world.addWarCapture(taker, victim);
+            world.diplomacy().addWarCapture(taker, victim);
         }
     }
 
     /** {@code razer} разрушил город {@code victim}: в счёт войны и вечной обидой жертвы. */
     public static void cityRazed(World world, int razer, int victim) {
         if (counted(world, razer, victim)) {
-            world.addWarRazed(razer, victim);
+            world.diplomacy().addWarRazed(razer, victim);
         }
         AttitudeRules.offend(world, victim, razer, Grievance.RAZED_CITY);
     }
 
     private static boolean counted(World world, int player, int other) {
         return player >= 0 && other >= 0 && player < world.playerCount() && other < world.playerCount()
-                && player != other && world.atWar(player, other);
+                && player != other && world.diplomacy().atWar(player, other);
     }
 
     /** Сколько ходов идёт война пары; не воюют — ноль. */
     public static int turns(World world, int player, int other) {
-        return world.atWar(player, other) ? Math.max(0, world.turn() - world.warSince(player, other)) : 0;
+        return world.diplomacy().atWar(player, other) ? Math.max(0, world.turn() - world.diplomacy().warSince(player, other)) : 0;
     }
 
     /**
@@ -134,18 +134,18 @@ public final class WarRules {
      * войны или с последнего такого города). Не воюют — ноль.
      */
     public static int stalled(World world, int player, int other) {
-        int since = Math.max(world.warSince(player, other), world.warChangeTurn(player, other));
-        return world.atWar(player, other) ? Math.max(0, world.turn() - since) : 0;
+        int since = Math.max(world.diplomacy().warSince(player, other), world.diplomacy().warChangeTurn(player, other));
+        return world.diplomacy().atWar(player, other) ? Math.max(0, world.turn() - since) : 0;
     }
 
     /** Сколько сухопутных юнитов {@code other} убил {@code player} за эту войну. */
     public static int kills(World world, int player, int other) {
-        return world.warKills(player, other);
+        return world.diplomacy().warKills(player, other);
     }
 
     /** На сколько клеток выросли границы {@code player} с начала войны с {@code other}; сжались — меньше нуля. */
     public static int tilesGained(World world, int player, int other) {
-        return tiles(world, player) - world.warTilesAtStart(player, other);
+        return tiles(world, player) - world.diplomacy().warTilesAtStart(player, other);
     }
 
     /**
@@ -153,12 +153,12 @@ public final class WarRules {
      * него сейчас городов, отнятых у {@code other} силой.
      */
     public static int citiesHeld(World world, int player, int other) {
-        return Math.min(citiesTakenHeld(world, player, other), world.warCaptures(player, other));
+        return Math.min(citiesTakenHeld(world, player, other), world.diplomacy().warCaptures(player, other));
     }
 
     /** Сколько городов {@code other} разрушил {@code player} за эту войну. */
     public static int razed(World world, int player, int other) {
-        return world.warRazed(player, other);
+        return world.diplomacy().warRazed(player, other);
     }
 
     /**
@@ -191,7 +191,7 @@ public final class WarRules {
     public static int allies(World world, int player, int other) {
         int count = 0;
         for (int ally = 0; ally < world.playerCount(); ally++) {
-            count += ally != player && ally != other && world.atWar(ally, other)
+            count += ally != player && ally != other && world.diplomacy().atWar(ally, other)
                     && DiplomacyRules.allied(world, player, ally, other) ? 1 : 0;
         }
         return count;

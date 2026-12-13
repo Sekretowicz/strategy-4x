@@ -836,10 +836,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         // предложением, как в начале хода (DealAi.offerTo — без расписания предложений).
         Integer warWith = Integer.getInteger("s4x.war");
         if (warWith != null) {
-            world.setContact(activePlayer, warWith);
+            world.diplomacy().setContact(activePlayer, warWith);
             dev.game4x.core.diplomacy.DiplomacyRules.declareWar(world, activePlayer, warWith);
             for (int i = Integer.getInteger("s4x.warkills", 0); i > 0; i--) {
-                world.addWarKill(activePlayer, warWith);
+                world.diplomacy().addWarKill(activePlayer, warWith);
             }
             refresh();
         }
@@ -2003,7 +2003,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int[] known = new int[world.playerCount()];
         int count = 0;
         for (int other = 0; other < world.playerCount(); other++) {
-            if (other != activePlayer && other != world.barbarianPlayer() && world.hasContact(activePlayer, other)
+            if (other != activePlayer && other != world.barbarianPlayer() && world.diplomacy().hasContact(activePlayer, other)
                     && (world.cityCountOf(other) > 0 || world.unitCountOf(other) > 0)) {
                 known[count++] = other;
             }
@@ -2023,7 +2023,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         String[] labels = new String[known.length];
         for (int i = 0; i < known.length; i++) {
-            labels[i] = map.playerName(known[i]) + (world.atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
+            labels[i] = map.playerName(known[i]) + (world.diplomacy().atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
         }
         Popup pick = script.popup("PICKWHOM").map(found -> PopupScripts.of(found))
                 .orElse(Popup.titled("Pick the civilization...").width(400));
@@ -2068,9 +2068,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (target < 0 || target >= world.playerCount() || target == activePlayer) {
             return;
         }
-        world.setContact(activePlayer, target);
-        world.setEmbassy(activePlayer, target);
-        world.setSpy(activePlayer, target, true);
+        world.diplomacy().setContact(activePlayer, target);
+        world.diplomacy().setEmbassy(activePlayer, target);
+        world.diplomacy().setSpy(activePlayer, target, true);
         world.setPlayerGold(activePlayer, Math.max(world.playerGold(activePlayer), 5000));
         int capital = DiplomacyRules.capital(world, activePlayer);
         for (int building = 0; building < world.buildings().size() && capital != World.NONE; building++) {
@@ -4814,7 +4814,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private long warsOf(int player) {
         long wars = 0;
         for (int other = 0; other < world.playerCount() && other < Long.SIZE; other++) {
-            wars |= other != player && world.atWar(player, other) ? 1L << other : 0;
+            wars |= other != player && world.diplomacy().atWar(player, other) ? 1L << other : 0;
         }
         return wars;
     }

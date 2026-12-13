@@ -413,7 +413,7 @@ public final class ResearchRules {
             }
             int knowers = 0;
             for (int other = 0; other < world.playerCount() && knowers < 2; other++) {
-                knowers += other != player && VictoryRules.inGame(world, other) && world.hasContact(player, other)
+                knowers += other != player && VictoryRules.inGame(world, other) && world.diplomacy().hasContact(player, other)
                         && world.knows(other, tech) ? 1 : 0;
             }
             if (knowers >= 2) {

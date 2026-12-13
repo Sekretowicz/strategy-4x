@@ -362,7 +362,7 @@ class PlaytestRunTest {
         PlaytestRun human = PlaytestRun.start(spec, 1, biq, 0);
         World world = human.world();
         world.setEvents(human.events());
-        world.setContact(0, 1);
+        world.diplomacy().setContact(0, 1);
         int tech = 0;
         while (!ResearchRules.canResearch(world, 1, tech) || world.knows(0, tech)) {
             tech++;

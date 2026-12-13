@@ -213,7 +213,7 @@ class OccupationRulesTest {
         OccupationRules.endTurn(world, never());
         long peace = MoodRules.mood(world, city);
 
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         long war = MoodRules.mood(world, city);
 
         // Двое рождаются довольными; на войне с родиной недовольны и они.

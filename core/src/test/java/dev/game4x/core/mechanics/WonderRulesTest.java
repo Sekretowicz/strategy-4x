@@ -265,11 +265,11 @@ class WonderRulesTest {
         BuildingRules.complete(world, city, LIBRARY);
         world.learn(1, EDUCATION);
         world.learn(2, EDUCATION);
-        world.setContact(0, 1);
+        world.diplomacy().setContact(0, 1);
         ResearchRules.endTurn(world, 0);
         assertThat(world.knows(0, EDUCATION)).isFalse();
 
-        world.setContact(0, 2);
+        world.diplomacy().setContact(0, 2);
         ResearchRules.endTurn(world, 0);
         assertThat(world.knows(0, EDUCATION)).isTrue();
     }

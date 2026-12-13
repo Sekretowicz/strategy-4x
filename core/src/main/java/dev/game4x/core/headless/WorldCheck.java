@@ -188,8 +188,8 @@ public final class WorldCheck {
         for (int player = 0; player < players; player++) {
             for (int other = player + 1; other < players; other++) {
                 // Зафиксированный сценарием мир не должен нарушаться.
-                if (world.relationLocked(player, other) != world.relationLocked(other, player)
-                        || world.atWar(player, other) != world.atWar(other, player)) {
+                if (world.diplomacy().relationLocked(player, other) != world.diplomacy().relationLocked(other, player)
+                        || world.diplomacy().atWar(player, other) != world.diplomacy().atWar(other, player)) {
                     report.violation("asymmetric-relation", civ(world, player) + "/" + civ(world, other));
                 }
             }

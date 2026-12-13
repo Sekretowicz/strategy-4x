@@ -187,7 +187,7 @@ class LandCampaignTest {
     void plannerDoesNotBreakDealsWithinTheirTerm() {
         fixture.diplomacy = new DiplomacyParams(20, 0, 100, 20, 30, 150, 200, 100, 150, 50, 50, 60, 75, 40);
         World world = world();
-        world.addDeal(0, 1, new long[] {DealRules.item(DealRules.Kind.ROP, 0)});
+        world.diplomacy().addDeal(0, 1, new long[] {DealRules.item(DealRules.Kind.ROP, 0)});
 
         assertThat(new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0)).isNull();
         for (int turn = 0; turn < 20; turn++) {

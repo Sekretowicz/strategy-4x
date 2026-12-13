@@ -96,7 +96,7 @@ class BarbarianHuntTest {
     void noHuntDuringAWar() {
         Log log = new Log();
         World world = world(log);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
 
         fixture.play(world, 6, new SplittableRandom(3), log);
 
@@ -111,7 +111,7 @@ class BarbarianHuntTest {
     void campAtTheBordersIsHuntedEvenDuringAWar() {
         Log log = new Log();
         World world = world(log);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         // Второй лагерь — у самых границ: угроза своей земле, на него идут и в войну.
         int near = fixture.at(15, 31);
         world.barbarians().addCamp(near);
@@ -128,7 +128,7 @@ class BarbarianHuntTest {
     void cityStrikesBarbariansAtItsWalls() {
         Log log = new Log();
         World world = world(log);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         // Варвар вплотную к городу: вылазка не ждёт ни мира, ни похода.
         int raider = world.addUnit(WARRIOR, world.barbarianPlayer(), fixture.at(11, 31));
 
@@ -149,7 +149,7 @@ class BarbarianHuntTest {
 
         Log idle = new Log();
         World world = world(idle);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         assertThat(world.map().grid().distance(home, raiderTile)).isEqualTo(2)
                 .isLessThanOrEqualTo(world.rules().workRadius());
         int raider = world.addUnit(WARRIOR, world.barbarianPlayer(), raiderTile);
@@ -159,7 +159,7 @@ class BarbarianHuntTest {
 
         Log log = new Log();
         World roads = world(log);
-        roads.setWar(0, 1, true);
+        roads.diplomacy().setWar(0, 1, true);
         roads.setTileImprovements(home, Job.ROAD.addTo(roads.tileImprovements(home)));
         roads.setTileImprovements(near, Job.ROAD.addTo(0));
         int target = roads.addUnit(WARRIOR, roads.barbarianPlayer(), raiderTile);

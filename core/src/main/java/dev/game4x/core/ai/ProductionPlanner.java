@@ -705,7 +705,7 @@ public final class ProductionPlanner {
     /** Сдерживать ли армию игрока сейчас ({@link Army}). */
     static Army army(World world, int player) {
         for (int other = 0; other < world.playerCount(); other++) {
-            if (other != player && world.playerAlive(other) && world.atWar(player, other)) {
+            if (other != player && world.playerAlive(other) && world.diplomacy().atWar(player, other)) {
                 return Army.FREE;
             }
         }

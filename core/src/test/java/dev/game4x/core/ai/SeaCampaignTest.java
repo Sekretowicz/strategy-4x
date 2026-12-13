@@ -410,7 +410,7 @@ class SeaCampaignTest {
         CoastGuard guard = new CoastGuard(MilitaryAi.Weights.DEFAULT);
         assertThat(guard.wanted(world, 0)).isZero();
 
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         // У игрока 0 один город у общей с врагом воды — порт: одного корабля хватает.
         assertThat(guard.wanted(world, 0)).isEqualTo(1);
         assertThat(MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE).patrols()).isEqualTo(1);
@@ -423,7 +423,7 @@ class SeaCampaignTest {
         // Трирема на трирему — около половины шансов: меньше обычного порога (attackPermille), но у своего берега
         // корабль бьют (DEFEND_PERMILLE), а вдали — нет.
         World world = world();
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         world.addUnit(TRIREME, 0, fixture.at(20, 10));
         world.addUnit(TRIREME, 1, fixture.at(22, 12));
         LandCampaignTest.Log log = new LandCampaignTest.Log();
@@ -432,7 +432,7 @@ class SeaCampaignTest {
         assertThat(log.hunts).isEqualTo(1);
 
         World far = world();
-        far.setWar(0, 1, true);
+        far.diplomacy().setWar(0, 1, true);
         far.addUnit(TRIREME, 0, fixture.at(26, 10));
         far.addUnit(TRIREME, 1, fixture.at(28, 12));
         LandCampaignTest.Log quiet = new LandCampaignTest.Log();
@@ -444,7 +444,7 @@ class SeaCampaignTest {
     @Test
     void patrolSinksLoadedTransportFirst() {
         World world = world();
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         int hunter = world.addUnit(TRIREME, 0, fixture.at(24, 10));
         // Пустая галера ближе, гружёная каравелла чуть дальше.
         int galley = world.addUnit(GALLEY, 1, fixture.at(26, 12));
@@ -479,7 +479,7 @@ class SeaCampaignTest {
     @Test
     void idleFrigateSailsToBombardTheEnemyCoast() {
         World world = world();
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         int frigate = world.addUnit(FRIGATE, 0, port);
         dev.game4x.core.path.Pathfinder pathfinder = new dev.game4x.core.path.Pathfinder(fixture.grid);
         for (int turn = 0; turn < 4; turn++) {
@@ -510,7 +510,7 @@ class SeaCampaignTest {
     @Test
     void fleetNeedFadesWithSurplusButNeverVanishes() {
         World world = world();
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         world.addUnit(TRIREME, 1, fixture.at(26, 10));
         int city = world.cityAt(port);
         long none = fleetTerm(world, city);
@@ -531,7 +531,7 @@ class SeaCampaignTest {
         world.addUnit(TRIREME, 1, fixture.at(26, 10));
         int city = world.cityAt(port);
         long peace = fleetTerm(world, city);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         long war = fleetTerm(world, city);
         // Флот того, с кем мир, — малая доля: корабль строят, когда больше нечего, а не наперегонки с соседями
         // (standard3, seed 1–40: ~1200 боевых кораблей на партию, по 0,1–0,4 атаки на корабль).

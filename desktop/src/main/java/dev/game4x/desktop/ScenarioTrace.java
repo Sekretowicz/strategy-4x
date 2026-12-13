@@ -424,7 +424,7 @@ public final class ScenarioTrace {
         boolean[] now = new boolean[players * players];
         for (int player = 0; player < players; player++) {
             for (int other = 0; other < players; other++) {
-                now[player * players + other] = world.atWar(player, other);
+                now[player * players + other] = world.diplomacy().atWar(player, other);
             }
         }
         return now;
@@ -516,7 +516,7 @@ public final class ScenarioTrace {
                     reasons.merge(key, 1, Integer::sum);
                 }
                 out.printf("%s -> %s: war=%s embassy=%s linked=%s %s%n", civ(giver), civ(taker),
-                        world.atWar(giver, taker),
+                        world.diplomacy().atWar(giver, taker),
                         dev.game4x.core.diplomacy.DiplomacyRules.embassyBetween(world, giver, taker),
                         dev.game4x.core.mechanics.TradeRules.linked(world, giver, taker), reasons);
             }
@@ -985,7 +985,7 @@ public final class ScenarioTrace {
             }
             StringBuilder wars = new StringBuilder();
             for (int other = 0; other < players; other++) {
-                if (other != player && world.atWar(player, other) && world.playerAlive(other)) {
+                if (other != player && world.diplomacy().atWar(player, other) && world.playerAlive(other)) {
                     wars.append(' ').append(civ(other));
                 }
             }
@@ -1037,7 +1037,7 @@ public final class ScenarioTrace {
                 int other = world.tileOwner(around[i]);
                 if (other != World.NONE && other != owner) {
                     border = Math.min(border, grid.distance(tile, around[i]));
-                    war = world.atWar(owner, other) ? Math.min(war, grid.distance(tile, around[i])) : war;
+                    war = world.diplomacy().atWar(owner, other) ? Math.min(war, grid.distance(tile, around[i])) : war;
                 }
             }
             int building = world.cityConstruction(city);

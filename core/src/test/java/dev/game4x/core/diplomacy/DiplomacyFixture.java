@@ -134,7 +134,7 @@ public final class DiplomacyFixture {
             world.setPlayerGold(player, 1000);
             world.learn(player, WRITING);
             for (int other = 0; other < player; other++) {
-                world.setContact(player, other);
+                world.diplomacy().setContact(player, other);
             }
         }
         return world;

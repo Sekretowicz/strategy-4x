@@ -77,7 +77,7 @@ public final class WarScore {
     static long side(World world, int player, int enemy, MilitaryPower power) {
         long sum = power.strength(player);
         for (int ally = 0; ally < world.playerCount(); ally++) {
-            if (ally != player && ally != enemy && world.atWar(ally, enemy)
+            if (ally != player && ally != enemy && world.diplomacy().atWar(ally, enemy)
                     && DiplomacyRules.allied(world, player, ally, enemy)) {
                 sum += power.strength(ally);
             }

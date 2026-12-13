@@ -51,8 +51,8 @@ public final class AttitudeRules {
         if (grudge.points() == 0) {
             return;
         }
-        int now = world.grievance(kind.ordinal(), holder, offender);
-        world.setGrievance(kind.ordinal(), holder, offender, Math.min(grudge.max() * SCALE, now + grudge.points() * SCALE));
+        int now = world.diplomacy().grievance(kind.ordinal(), holder, offender);
+        world.diplomacy().setGrievance(kind.ordinal(), holder, offender, Math.min(grudge.max() * SCALE, now + grudge.points() * SCALE));
     }
 
     /** Обида {@code holder} на {@code offender} вида {@code kind} в сотых очка. */
@@ -61,7 +61,7 @@ public final class AttitudeRules {
                 || offender >= world.playerCount()) {
             return 0;
         }
-        return world.grievance(kind.ordinal(), holder, offender);
+        return world.diplomacy().grievance(kind.ordinal(), holder, offender);
     }
 
     /**
@@ -87,7 +87,7 @@ public final class AttitudeRules {
                 || subject >= world.playerCount()) {
             return 0;
         }
-        return world.favor(kind.ordinal(), holder, subject);
+        return world.diplomacy().favor(kind.ordinal(), holder, subject);
     }
 
     /** Всё расположение {@code holder} к {@code subject} в сотых очка, не выше предела {@link Goodwill#max}. */
@@ -105,11 +105,11 @@ public final class AttitudeRules {
 
     /** Берёт ли {@code holder} у {@code giver} хотя бы один ресурс по действующей сделке. */
     private static boolean receivesResource(World world, int holder, int giver) {
-        for (int deal = 0; deal < world.dealSlots(); deal++) {
-            if (!world.dealExists(deal) || !DealRules.party(world, deal, holder) || !DealRules.party(world, deal, giver)) {
+        for (int deal = 0; deal < world.diplomacy().dealSlots(); deal++) {
+            if (!world.diplomacy().dealExists(deal) || !DealRules.party(world, deal, holder) || !DealRules.party(world, deal, giver)) {
                 continue;
             }
-            for (long item : world.dealItems(deal)) {
+            for (long item : world.diplomacy().dealItems(deal)) {
                 if (DealRules.kind(item) == DealRules.Kind.RESOURCE && DealRules.giver(item) == giver) {
                     return true;
                 }
@@ -150,7 +150,7 @@ public final class AttitudeRules {
             return;
         }
         for (Favor kind : Favor.values()) {
-            world.setFavor(kind.ordinal(), holder, subject, 0);
+            world.diplomacy().setFavor(kind.ordinal(), holder, subject, 0);
         }
     }
 
@@ -158,8 +158,8 @@ public final class AttitudeRules {
         if (trade.points() == 0 || holder >= world.playerCount() || subject >= world.playerCount()) {
             return;
         }
-        int now = world.favor(Favor.TRADE.ordinal(), holder, subject);
-        world.setFavor(Favor.TRADE.ordinal(), holder, subject,
+        int now = world.diplomacy().favor(Favor.TRADE.ordinal(), holder, subject);
+        world.diplomacy().setFavor(Favor.TRADE.ordinal(), holder, subject,
                 Math.min(trade.max() * SCALE, now + trade.points() * SCALE));
     }
 
@@ -176,8 +176,8 @@ public final class AttitudeRules {
                 default -> nominal;
             };
         }
-        long now = world.favor(Favor.GIFT.ordinal(), holder, giver);
-        world.setFavor(Favor.GIFT.ordinal(), holder, giver,
+        long now = world.diplomacy().favor(Favor.GIFT.ordinal(), holder, giver);
+        world.diplomacy().setFavor(Favor.GIFT.ordinal(), holder, giver,
                 (int) Math.min((long) gift.max() * SCALE, now + worth * SCALE / gift.gold()));
     }
 
@@ -217,13 +217,13 @@ public final class AttitudeRules {
         int giftStep = Math.max(1, (goodwill.gift().max() * SCALE + goodwill.gift().turns() - 1) / goodwill.gift().turns());
         for (int holder = 0; holder < players; holder++) {
             for (int subject = 0; subject < players; subject++) {
-                int trade = world.favor(Favor.TRADE.ordinal(), holder, subject);
+                int trade = world.diplomacy().favor(Favor.TRADE.ordinal(), holder, subject);
                 if (trade > 0) {
-                    world.setFavor(Favor.TRADE.ordinal(), holder, subject, trade - tradeStep);
+                    world.diplomacy().setFavor(Favor.TRADE.ordinal(), holder, subject, trade - tradeStep);
                 }
-                int gift = world.favor(Favor.GIFT.ordinal(), holder, subject);
+                int gift = world.diplomacy().favor(Favor.GIFT.ordinal(), holder, subject);
                 if (gift > 0) {
-                    world.setFavor(Favor.GIFT.ordinal(), holder, subject, gift - giftStep);
+                    world.diplomacy().setFavor(Favor.GIFT.ordinal(), holder, subject, gift - giftStep);
                 }
             }
         }
@@ -235,9 +235,9 @@ public final class AttitudeRules {
             int step = Math.max(1, (grudge.points() * SCALE + grudge.turns() - 1) / grudge.turns());
             for (int holder = 0; holder < players; holder++) {
                 for (int offender = 0; offender < players; offender++) {
-                    int now = world.grievance(kind.ordinal(), holder, offender);
-                    if (now > 0 && !(kind == Grievance.WAR && world.atWar(holder, offender))) {
-                        world.setGrievance(kind.ordinal(), holder, offender, now - step);
+                    int now = world.diplomacy().grievance(kind.ordinal(), holder, offender);
+                    if (now > 0 && !(kind == Grievance.WAR && world.diplomacy().atWar(holder, offender))) {
+                        world.diplomacy().setGrievance(kind.ordinal(), holder, offender, now - step);
                     }
                 }
             }
@@ -260,7 +260,7 @@ public final class AttitudeRules {
         }
         long scale = (long) world.rules().diplomacy().peaceWorth() * Math.max(1, world.cityCountOf(proposer));
         long cut = now * relief / 100 * scale / Math.max(1, scale + Math.max(0, tribute));
-        world.setGrievance(Grievance.WAR.ordinal(), proposer, acceptor, (int) (now - cut));
+        world.diplomacy().setGrievance(Grievance.WAR.ordinal(), proposer, acceptor, (int) (now - cut));
     }
 
     private static final Grievance[] GRIEVANCES = Grievance.values();

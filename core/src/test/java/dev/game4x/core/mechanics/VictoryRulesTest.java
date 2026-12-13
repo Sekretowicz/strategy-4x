@@ -88,7 +88,7 @@ class VictoryRulesTest {
         assertThat(world.unitExists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
         // Война с выбывшим кончилась: добивший свободен для новой войны и союза.
-        assertThat(world.atWar(0, 1)).isFalse();
+        assertThat(world.diplomacy().atWar(0, 1)).isFalse();
         assertThat(DiplomacyRules.atWar(world, 0)).isFalse();
     }
 

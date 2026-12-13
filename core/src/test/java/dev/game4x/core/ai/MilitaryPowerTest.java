@@ -79,7 +79,7 @@ class MilitaryPowerTest {
         long one = dev.game4x.core.mechanics.CombatRules.attackPower(world, archer);
         // Рядом и на том же материке; с кем мир — вполовину, враг — целиком; далеко — не в счёт.
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one / 2);
-        world.setWar(0, 1, true);
+        world.diplomacy().setWar(0, 1, true);
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one);
         assertThat(MilitaryPower.attackNear(world, 0, fixture.at(10, 40), 6, 50)).isZero();
 

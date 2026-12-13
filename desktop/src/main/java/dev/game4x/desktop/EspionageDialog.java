@@ -65,7 +65,7 @@ final class EspionageDialog {
         int[] known = new int[world.playerCount()];
         int count = 0;
         for (int other = 0; other < world.playerCount(); other++) {
-            if (other != player && other != world.barbarianPlayer() && world.hasContact(player, other)
+            if (other != player && other != world.barbarianPlayer() && world.diplomacy().hasContact(player, other)
                     && (world.cityCountOf(other) > 0 || world.unitCountOf(other) > 0)) {
                 known[count++] = other;
             }
@@ -247,7 +247,7 @@ final class EspionageDialog {
         List<EspionageScreen.Civ> civs = new ArrayList<>();
         int selected = -1;
         for (int i = 0; i < targets.length; i++) {
-            civs.add(new EspionageScreen.Civ(targets[i], map.playerName(targets[i]), world.hasEmbassy(me, targets[i]),
+            civs.add(new EspionageScreen.Civ(targets[i], map.playerName(targets[i]), world.diplomacy().hasEmbassy(me, targets[i]),
                     EspionageRules.hasSpy(world, me, targets[i])));
             if (targets[i] == target) {
                 selected = i;

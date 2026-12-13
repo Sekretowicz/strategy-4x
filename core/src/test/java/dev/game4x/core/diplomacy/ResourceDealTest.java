@@ -108,8 +108,8 @@ class ResourceDealTest {
         world.setTileImprovements(fixture.at(20, 8), 0);
         DealRules.endTurn(world);
 
-        assertThat(world.dealExists(deal)).isFalse();
-        assertThat(world.brokeDeal(0, 1)).isFalse();
+        assertThat(world.diplomacy().dealExists(deal)).isFalse();
+        assertThat(world.diplomacy().brokeDeal(0, 1)).isFalse();
         assertThat(TradeRules.has(world, capital(world, 0), DiplomacyFixture.WINE)).isTrue();
         assertThat(TradeRules.has(world, capital(world, 1), DiplomacyFixture.WINE)).isFalse();
     }
@@ -124,7 +124,7 @@ class ResourceDealTest {
         world.setTileImprovements(fixture.at(10, 8), 0);
         DealRules.endTurn(world);
 
-        assertThat(world.dealExists(deal)).isFalse();
+        assertThat(world.diplomacy().dealExists(deal)).isFalse();
     }
 
     @Test
@@ -143,14 +143,14 @@ class ResourceDealTest {
         long embargo = DealRules.item(Kind.EMBARGO, 1, 2, 0);
 
         assertThat(DealRules.canOffer(world, 1, 0, embargo)).isEqualTo(Offer.NO_EMBASSY);
-        world.setEmbassy(0, 1);
+        world.diplomacy().setEmbassy(0, 1);
         assertThat(DealRules.canOffer(world, 1, 0, DealRules.item(Kind.EMBARGO, 1, 0, 0)))
                 .isEqualTo(Offer.BAD_TARGET);
         assertThat(DealRules.sign(world, 1, 0, new long[] {embargo})).isEqualTo(Offer.OK);
 
         // Сделка с вином отменена первым до срока — это срыв.
         assertThat(DealRules.find(world, 0, 2, Kind.RESOURCE, DiplomacyFixture.WINE)).isEqualTo(World.NONE);
-        assertThat(world.brokeDeal(0, 2)).isTrue();
+        assertThat(world.diplomacy().brokeDeal(0, 2)).isTrue();
         assertThat(DealRules.embargoed(world, 0, 2)).isTrue();
         assertThat(DealRules.canOffer(world, 0, 2, wine)).isEqualTo(Offer.EMBARGO);
         assertThat(DealRules.canOffer(world, 2, 1, DealRules.item(Kind.GOLD, 2, DealRules.NO_ARG, 5)))

@@ -347,8 +347,8 @@ class LocalInstallTest {
                 if (player == other) {
                     continue;
                 }
-                assertThat(world.relationLocked(player, other)).isTrue();
-                assertThat(world.atWar(player, other)).isEqualTo(player == japan || other == japan);
+                assertThat(world.diplomacy().relationLocked(player, other)).isTrue();
+                assertThat(world.diplomacy().atWar(player, other)).isEqualTo(player == japan || other == japan);
             }
         }
         assertThat(DiplomacyRules.canMakePeace(world, japan, japan == 0 ? 1 : 0))
@@ -367,18 +367,18 @@ class LocalInstallTest {
             russia = name.equals("Russia") ? player : russia;
             denmark = name.equals("Denmark") ? player : denmark;
         }
-        assertThat(europe.atWar(france, britain)).isTrue();
+        assertThat(europe.diplomacy().atWar(france, britain)).isTrue();
         assertThat(DiplomacyRules.canMakePeace(europe, france, britain)).isEqualTo(DiplomacyRules.Peace.LOCKED);
         assertThat(DiplomacyRules.canDeclareWar(europe, france, denmark)).isEqualTo(DiplomacyRules.War.LOCKED);
-        assertThat(europe.atWar(france, russia)).isFalse();
+        assertThat(europe.diplomacy().atWar(france, russia)).isFalse();
         assertThat(DiplomacyRules.canDeclareWar(europe, france, russia)).isEqualTo(DiplomacyRules.War.OK);
 
         // Флаг «Starts with Embassies» стоит у всех держав сценария: посольства и знакомство с начала.
-        assertThat(europe.hasEmbassy(france, russia)).isTrue();
-        assertThat(europe.hasEmbassy(russia, denmark)).isTrue();
-        assertThat(europe.hasContact(russia, denmark)).isTrue();
+        assertThat(europe.diplomacy().hasEmbassy(france, russia)).isTrue();
+        assertThat(europe.diplomacy().hasEmbassy(russia, denmark)).isTrue();
+        assertThat(europe.diplomacy().hasContact(russia, denmark)).isTrue();
         World mesopotamia = Civ3Scenario.load(conquests().resolve("Conquests/1 Mesopotamia.biq")).world();
-        assertThat(mesopotamia.hasEmbassy(0, 1)).isFalse();
+        assertThat(mesopotamia.diplomacy().hasEmbassy(0, 1)).isFalse();
     }
 
     @Test
