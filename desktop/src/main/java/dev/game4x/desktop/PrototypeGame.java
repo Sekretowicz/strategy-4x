@@ -18,7 +18,6 @@ import dev.game4x.civ3render.CityLabels;
 import dev.game4x.civ3render.BuildingIcons;
 import dev.game4x.civ3render.Civ3CityRenderer;
 import dev.game4x.civ3render.LeaderArt;
-import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.civ3render.Civ3UnitRenderer;
 import dev.game4x.civ3render.Civ3Render;
 import dev.game4x.civ3render.UnitAnimator;
@@ -244,7 +243,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private boolean proposalPending;
     /** Всплывающие окна поверх любого экрана и их описания из {@code Text/script.txt} оригинала. */
-    private PopupWindow popups;
+    private PopupDialog popups;
     private Civ3Script script;
     /** Лица жителей; заодно помнит культурную группу каждого игрока — по ней же выглядят города. */
     private CitizenHeads citizenHeads;
@@ -411,7 +410,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Сцену, которая игрока не задевает, он видит, только если её клетка в окне и в его обзоре.
         animator.setScreen(tile -> scripted || onScreen(tile)
                 && (viewer() == MapSnapshot.NONE || world.visible(activePlayer, tile)));
-        popups = new PopupWindow(civ3, panel.font(), sounds);
+        popups = new PopupDialog(sounds);
         advisors.setTradeDesk(this::tradeGoods);
         diplomacy = new DiplomacyDialog(popups, this::refresh,
                 dev.game4x.assets.civ3.Civ3Diplomacy.read(civ3.map(Civ3Install::searchRoots).orElse(java.util.List.of())),
@@ -1137,7 +1136,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int citizens = gold ? CityRules.hurryGold(world, city) : CityRules.hurryCitizens(world, city);
-        PopupWindow.Answer answer = (closed, ok) -> {
+        PopupDialog.Answer answer = (closed, ok) -> {
             if (ok && closed.item() == 0 && CityRules.hurry(world, city) == CityRules.Hurry.OK) {
                 refresh();
                 openCity = city;
@@ -1178,7 +1177,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         String old = GovernmentRules.of(world, activePlayer).name();
-        PopupWindow.Answer answer = (closed, ok) -> {
+        PopupDialog.Answer answer = (closed, ok) -> {
             if (!ok || closed.item() != 0 || GovernmentRules.revolt(world, activePlayer) != GovernmentRules.Revolt.OK) {
                 return;
             }
@@ -1319,7 +1318,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * @param args подстановки по номерам: {@code $CITY1} — {@code args[1]}
      * @return {@code false}, если такой записи нет (нет и окна)
      */
-    private boolean showScriptPopup(String name, PopupWindow.Answer answer, String... args) {
+    private boolean showScriptPopup(String name, PopupDialog.Answer answer, String... args) {
         Optional<Civ3Script.Popup> found = script.popup(name);
         found.ifPresent(popup -> popups.show(PopupScripts.of(popup, args), answer));
         return found.isPresent();
@@ -1331,7 +1330,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * строкой сообщений.
      */
     private void showSamplePopup(String name, String[] args) {
-        PopupWindow.Answer report = (closed, ok) -> panel.showNote("Popup " + name + ": " + (ok ? "ok" : "cancelled")
+        PopupDialog.Answer report = (closed, ok) -> panel.showNote("Popup " + name + ": " + (ok ? "ok" : "cancelled")
                 + (closed.items.isEmpty() ? "" : ", item " + closed.item()));
         if (name.equals("governor")) {
             String[] yesNo = {"No", "Yes"};
@@ -3073,8 +3072,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (popups.isOpen()) {
             // Всплывающее окно забирает весь ввод, какой бы экран под ним ни был.
-            popups.update(uiMX(), uiMY(), uiW(), uiH(),
-                    leftJustDown, leftReleased);
+            // Клавиши вверх и вниз перебирают пункты окна.
+            popups.step((Gdx.input.isKeyJustPressed(Input.Keys.DOWN) ? 1 : 0) - (Gdx.input.isKeyJustPressed(Input.Keys.UP) ? 1 : 0));
+            popups.update(frameInput(), uiW(), uiH(), render, world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
             return;
         }
         if (animator.busy()) {
@@ -4485,7 +4485,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             String name = world.cityName(city);
             int loot = world.cityLoot(city);
             refresh();
-            PopupWindow.Answer answer = (closed, ok) -> {
+            PopupDialog.Answer answer = (closed, ok) -> {
                 int taken = world.cityAt(tile);
                 if (taken == World.NONE || world.cityOwner(taken) != activePlayer) {
                     return;
@@ -4919,7 +4919,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     panel.showNote(name + (world.cityConquered(city) ? " was captured by " : " went over to ") + nation);
                 }
             } else if (owner == activePlayer && !world.cityConquered(city)) {
-                PopupWindow.Answer answer = (closed, ok) -> {
+                PopupDialog.Answer answer = (closed, ok) -> {
                     int ours = world.cityAt(tile);
                     if (ok && closed.item() == 1 && ours != World.NONE && world.cityOwner(ours) == activePlayer
                             && before < world.playerCount() && !world.playerDefeated(before)) {
@@ -5639,8 +5639,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         debug.drawPanels(shapes, batch, panel.font(), uiW(), uiH(), world, map,
                 activePlayer, openCity != World.NONE ? openCity : debugTile < 0 ? World.NONE : world.cityAt(debugTile),
                 debugTile, animator.busy());
-        popups.draw(shapes, batch, uiW(), uiH(),
-                world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
+        render.begin(uiW(), uiH());
+        popups.paint(render, uiW(), uiH(), world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
+        render.end();
         saveScreenshotIfRequested();
     }
 
@@ -5677,7 +5678,6 @@ public final class PrototypeGame extends ApplicationAdapter {
         improvements.dispose();
         fog.dispose();
         leaderArt.dispose();
-        popups.dispose();
         citizenHeads.dispose();
         sounds.dispose();
         cityView.dispose();

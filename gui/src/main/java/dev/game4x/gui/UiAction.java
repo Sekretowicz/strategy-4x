@@ -170,4 +170,8 @@ public sealed interface UiAction {
     /** Экран города: в списке выбрана строка {@code item} (номер как в {@code MapSnapshot}: юниты, затем постройки) для {@code city}. */
     record CityBuild(int city, int item) implements UiAction {
     }
+
+    /** Всплывающее окно: закрыто; {@code ok} — согласие (круг, Enter), а не отказ (крестик, Esc). */
+    record PopupClose(boolean ok) implements UiAction {
+    }
 }

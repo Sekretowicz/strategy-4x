@@ -19,6 +19,7 @@ import dev.game4x.gui.RowKind;
 import dev.game4x.gui.Slider;
 import dev.game4x.rendercommon.PlainAdvisorPainter;
 import dev.game4x.rendercommon.PlainCityPainter;
+import dev.game4x.rendercommon.PlainPopupPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -79,6 +80,9 @@ public final class Civ3Render implements Render, Disposable {
     private final Civ3DiplomacyPainter diplomacy;
     private final PlainDialogPainter plainDialog;
     private boolean cityActive;
+    private boolean popupActive;
+    private final Civ3PopupPainter popup;
+    private final PlainPopupPainter plainPopup;
     private final Civ3CityPainter city;
     private final PlainCityPainter plainCity;
     private final Civ3AdvisorPainter advisors;
@@ -112,6 +116,8 @@ public final class Civ3Render implements Render, Disposable {
         this.console = new Civ3ConsolePainter(civ3, batch, shapes, font);
         this.plainConsole = new PlainConsolePainter(batch, shapes, font, smallFont, null);
         this.diplomacy = new Civ3DiplomacyPainter(civ3, batch, shapes, font);
+        this.popup = new Civ3PopupPainter(civ3, batch, shapes, font);
+        this.plainPopup = new PlainPopupPainter(batch, shapes, font);
         this.city = new Civ3CityPainter(civ3, batch, shapes, font, smallFont);
         this.plainCity = new PlainCityPainter(batch, shapes, font, smallFont);
         this.advisors = new Civ3AdvisorPainter(civ3, batch, shapes, font, smallFont);
@@ -160,6 +166,15 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Window window) {
+        popupActive = window.kind() == WindowKind.POPUP;
+        if (popupActive) {
+            if (popup.hasSheets()) {
+                popup.window(window, width, height);
+            } else {
+                plainPopup.window(window, width, height);
+            }
+            return;
+        }
         cityActive = window.kind() == WindowKind.CITY;
         if (window.kind() == WindowKind.CITY) {
             if (city.hasSheets()) {
@@ -264,6 +279,13 @@ public final class Civ3Render implements Render, Disposable {
                 }
             }
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case POPUP, POPUP_TITLE -> {
+                if (popup.hasSheets()) {
+                    popup.label(label, width, height);
+                } else {
+                    plainPopup.label(label, width, height);
+                }
+            }
             case CITY, CITY_TITLE -> {
                 if (city.hasSheets()) {
                     city.label(label, width, height);
@@ -313,6 +335,14 @@ public final class Civ3Render implements Render, Disposable {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.POPUP_OK || button.kind() == ButtonKind.POPUP_CANCEL) {
+            if (popup.hasSheets()) {
+                popup.button(button, width, height);
+            } else {
+                plainPopup.button(button, width, height);
+            }
             return;
         }
         if (button.kind() == ButtonKind.CITY_CLOSE || button.kind() == ButtonKind.CITY_STEP) {
@@ -421,6 +451,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.OPTION_BOX || row.kind() == RowKind.OPTION) {
+            if (popup.hasSheets()) {
+                popup.row(row, width, height);
+            } else {
+                plainPopup.row(row, width, height);
+            }
+            return;
+        }
         if (row.kind() == RowKind.CHOOSER_ROW) {
             if (city.hasSheets()) {
                 city.chooserRow(row, width, height);
@@ -479,6 +517,14 @@ public final class Civ3Render implements Render, Disposable {
 
     @Override
     public void paint(Picture picture) {
+        if (picture.kind() == dev.game4x.gui.PictureKind.POPUP_PORTRAIT) {
+            if (popup.hasSheets()) {
+                popup.portrait(picture, width, height);
+            } else {
+                plainPopup.portrait(picture, width, height);
+            }
+            return;
+        }
         if (picture.kind() == dev.game4x.gui.PictureKind.CITY_PLAQUE || picture.kind() == dev.game4x.gui.PictureKind.BUILDING_ICON
                 || picture.kind() == dev.game4x.gui.PictureKind.CHOOSER_PANEL
                 || (cityActive && picture.kind() == dev.game4x.gui.PictureKind.CITY_ICON)
@@ -558,6 +604,47 @@ public final class Civ3Render implements Render, Disposable {
         } else {
             plainCity.progress(bar, width, height);
         }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Toggle toggle) {
+        if (popup.hasSheets()) {
+            popup.toggle(toggle, width, height);
+        } else {
+            plainPopup.toggle(toggle, width, height);
+        }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Combo combo) {
+        if (popup.hasSheets()) {
+            popup.combo(combo, width, height);
+        } else {
+            plainPopup.combo(combo, width, height);
+        }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Field field) {
+        if (popup.hasSheets()) {
+            popup.field(field, width, height);
+        } else {
+            plainPopup.field(field, width, height);
+        }
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.TrackSlider slider) {
+        if (popup.hasSheets()) {
+            popup.slider(slider, width, height);
+        } else {
+            plainPopup.slider(slider, width, height);
+        }
+    }
+
+    @Override
+    public float paragraphHeight(TextRole role, String text, float wrapWidth) {
+        return popup.paragraphHeight(text, wrapWidth);
     }
 
     @Override
@@ -653,6 +740,7 @@ public final class Civ3Render implements Render, Disposable {
         espionage.dispose();
         advisors.dispose();
         city.dispose();
+        popup.dispose();
         tileInfoSheet.ifPresent(Texture::dispose);
         buttons.ifPresent(Texture::dispose);
     }

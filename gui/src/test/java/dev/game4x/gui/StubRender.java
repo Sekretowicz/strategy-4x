@@ -29,6 +29,11 @@ class StubRender implements Render {
     @Override public void paint(IconRow row) { }
     @Override public void paint(IconBox box) { }
     @Override public void paint(ProgressBar bar) { }
+    @Override public void paint(Toggle toggle) { }
+    @Override public void paint(Combo combo) { }
+    @Override public void paint(Field field) { }
+    @Override public void paint(TrackSlider slider) { }
+    @Override public float paragraphHeight(TextRole role, String text, float width) { return 14; }
     @Override public void paint(Checkbox checkbox) { }
     @Override public float textWidth(TextRole role, String text) { return text.length() * 6; }
     @Override public float lineHeight(TextRole role) { return 12; }

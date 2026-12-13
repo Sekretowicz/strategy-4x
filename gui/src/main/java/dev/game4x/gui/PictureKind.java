@@ -41,5 +41,7 @@ public enum PictureKind {
     /** Полоска здоровья юнита гарнизона: {@code id} — осталось, {@code index} — всего. */
     HEALTH_BAR,
     /** Подложка списка «что строить» ({@code ProductionQueueBox}). */
-    CHOOSER_PANEL
+    CHOOSER_PANEL,
+    /** Голова советника у всплывающего окна: {@code id} — советник, {@code mood}, {@code era}. */
+    POPUP_PORTRAIT
 }

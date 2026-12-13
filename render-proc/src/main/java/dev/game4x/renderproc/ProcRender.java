@@ -16,6 +16,7 @@ import dev.game4x.gui.RowKind;
 import dev.game4x.gui.Slider;
 import dev.game4x.rendercommon.PlainAdvisorPainter;
 import dev.game4x.rendercommon.PlainCityPainter;
+import dev.game4x.rendercommon.PlainPopupPainter;
 import dev.game4x.gui.Button;
 import dev.game4x.gui.Checkbox;
 import dev.game4x.gui.Row;
@@ -78,6 +79,7 @@ public final class ProcRender implements Render {
     private final PlainEspionagePainter espionage;
     private final PlainAdvisorPainter advisors;
     private boolean cityActive;
+    private final PlainPopupPainter popup;
     private final PlainCityPainter city;
     private MinimapImage minimapImage;
     private final PreviewViewport preview = new PreviewViewport();
@@ -98,6 +100,7 @@ public final class ProcRender implements Render {
         this.dialog = new PlainDialogPainter(batch, shapes, font);
         this.espionage = new PlainEspionagePainter(batch, shapes, font);
         this.advisors = new PlainAdvisorPainter(batch, shapes, font, smallFont);
+        this.popup = new PlainPopupPainter(batch, shapes, font);
         this.city = new PlainCityPainter(batch, shapes, font, smallFont);
         advisors.icons().setSources(sprites::emoji, sprites::unitIcon);
         city.icons().setSources(sprites::emoji, sprites::unitIcon);
@@ -131,6 +134,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Window window) {
+        if (window.kind() == WindowKind.POPUP) {
+            popup.window(window, width, height);
+            return;
+        }
         cityActive = window.kind() == WindowKind.CITY;
         if (window.kind() == WindowKind.CITY) {
             city.window(window, width, height);
@@ -230,6 +237,7 @@ public final class ProcRender implements Render {
         switch (label.role()) {
             case CONSOLE -> console.infoLine(label, width, height);
             case TOOLTIP -> plain.tooltip(label, width, height);
+            case POPUP, POPUP_TITLE -> popup.label(label, width, height);
             case CITY, CITY_TITLE -> city.label(label, width, height);
             case ADVISOR, ADVISOR_BIG -> advisors.label(label, width, height);
             case SCREEN_TITLE, SCREEN_HEADING, SCREEN_TEXT, SCREEN_NAME, SCREEN_ROW, SCREEN_STATUS ->
@@ -261,6 +269,10 @@ public final class ProcRender implements Render {
     public void paint(Button button) {
         if (button.kind() == ButtonKind.TOOLBAR) {
             plain.toolbarButton(button, width, height);
+            return;
+        }
+        if (button.kind() == ButtonKind.POPUP_OK || button.kind() == ButtonKind.POPUP_CANCEL) {
+            popup.button(button, width, height);
             return;
         }
         if (button.kind() == ButtonKind.CITY_CLOSE || button.kind() == ButtonKind.CITY_STEP) {
@@ -332,6 +344,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Row row) {
+        if (row.kind() == RowKind.OPTION_BOX || row.kind() == RowKind.OPTION) {
+            popup.row(row, width, height);
+            return;
+        }
         if (row.kind() == RowKind.CHOOSER_ROW) {
             city.chooserRow(row, width, height);
             return;
@@ -365,6 +381,10 @@ public final class ProcRender implements Render {
 
     @Override
     public void paint(Picture picture) {
+        if (picture.kind() == dev.game4x.gui.PictureKind.POPUP_PORTRAIT) {
+            popup.portrait(picture, width, height);
+            return;
+        }
         if (cityActive) {
             city.picture(picture, width, height);
             return;
@@ -400,6 +420,31 @@ public final class ProcRender implements Render {
     @Override
     public void paint(dev.game4x.gui.ProgressBar bar) {
         city.progress(bar, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Toggle toggle) {
+        popup.toggle(toggle, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Combo combo) {
+        popup.combo(combo, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.Field field) {
+        popup.field(field, width, height);
+    }
+
+    @Override
+    public void paint(dev.game4x.gui.TrackSlider slider) {
+        popup.slider(slider, width, height);
+    }
+
+    @Override
+    public float paragraphHeight(TextRole role, String text, float wrapWidth) {
+        return popup.paragraphHeight(text, wrapWidth);
     }
 
     @Override

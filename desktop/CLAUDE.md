@@ -15,7 +15,7 @@
 - `desktop-advisors.md` — `gui.AdvisorScreen` и страницы `gui.*Page` (+ `AdvisorDialog` в `desktop`), `LeaderArt`: шесть советников;
 - `desktop-diplomacy.md` — `gui.DiplomacyScreen` (+ `DiplomacyDialog` в `desktop`), `gui.EspionageScreen` (+ `EspionageDialog`): переговоры, стол торга, реплики из `diplomacy.txt`,
   кнопки D и E на правой панели, экран шпионажа;
-- `desktop-popups.md` — `Popup`, `PopupWindow`: окна оригинала из `script.txt`.
+- `desktop-popups.md` — `gui.Popup`, `gui.PopupScreen` (+ `PopupDialog`): окна оригинала из `script.txt`.
 
 Проверка по кадру (`-Ds4x.screenshot` и все параметры состояния) — скилл `/render-check`.
 Классы из списка выше живут в `render-civ3` (пакет `civ3render`). Другие: `IsoProjection` (в `render-common`, единственное место изометрии), `GeneratorPanel`, `GeneratedMap`,

@@ -37,5 +37,9 @@ public enum ButtonKind {
     /** Большая кнопка производства справа ({@link Button#highlighted()} — список открыт). */
     CITY_PRODUCTION,
     /** Кнопки на стрелке производства: наместник ({@code command} 0) и ускорение (1). */
-    CITY_ACTION
+    CITY_ACTION,
+    /** Круг согласия внизу всплывающего окна. */
+    POPUP_OK,
+    /** Крестик отказа внизу всплывающего окна. */
+    POPUP_CANCEL
 }

@@ -3,7 +3,6 @@ package dev.game4x.desktop;
 import com.badlogic.gdx.graphics.Color;
 import dev.game4x.assets.civ3.Civ3Diplomacy;
 import dev.game4x.gui.Popup;
-import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.core.ai.DealAi;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.diplomacy.DealRules;
@@ -69,7 +68,7 @@ final class DiplomacyDialog {
     }
 
     private final DiplomacyScreen screen = new DiplomacyScreen();
-    private final PopupWindow popups;
+    private final PopupDialog popups;
     /** Зовётся, когда переговоры изменили мир: клиент берёт новый снимок. */
     private final Runnable changed;
     /** Включён ли отладочный слой: тогда в шапке рядом с ярлыком отношения — его очки. */
@@ -87,7 +86,7 @@ final class DiplomacyDialog {
     private int other;
     private String reply = "";
 
-    DiplomacyDialog(PopupWindow popups, Runnable changed, Civ3Diplomacy texts, BooleanSupplier debug) {
+    DiplomacyDialog(PopupDialog popups, Runnable changed, Civ3Diplomacy texts, BooleanSupplier debug) {
         this.popups = popups;
         this.changed = changed;
         this.texts = texts;

@@ -137,6 +137,8 @@ Civ3 проверяет пользователь.
 
 **2.4h Значки своей графики — СДЕЛАНО.** `render-common.PlainIcons` сопоставляет значки листа города, закладки советников, юниты, ресурсы, постройки и технологии с запечёнными эмодзи (`ProcEmoji`); рисуют `PlainAdvisorPainter` и `PlainCityPainter`, без картинки — буква. Недостающие эмодзи (улыбка, нота, постройки и ресурсы по видам) — через `scripts/bake-emoji.mjs` по мере надобности.
 
+**2.4i Всплывающие окна — СДЕЛАНО.** `gui.Popup` (описание), `gui.PopupScreen` (раскладка, ввод, виджеты `Toggle`, `Combo`, `Field`, `TrackSlider`), `desktop.PopupDialog` (очередь и ответы), `desktop.PopupScripts` (окна из `script.txt`), `Civ3PopupPainter` и `PlainPopupPainter`; `civ3render.PopupWindow` удалён.
+
 **2.5 Уборка.** Из `PrototypeGame` уходят `handleProc*`, поля `proc*`, ветвление; `DiplomacyPort` удаляется.
 
 Риск: крупнейший по объёму (около 25 экранов и слоёв). Gate: кадры совпадают, ввод проверен вручную.

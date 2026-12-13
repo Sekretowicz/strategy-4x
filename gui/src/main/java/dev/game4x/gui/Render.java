@@ -67,8 +67,19 @@ public interface Render {
 
     void paint(ProgressBar bar);
 
+    void paint(Toggle toggle);
+
+    void paint(Combo combo);
+
+    void paint(Field field);
+
+    void paint(TrackSlider slider);
+
     /** Ширина строки в точках экрана: раскладка может подгонять размеры под текст. */
     float textWidth(TextRole role, String text);
+
+    /** Высота абзаца, перенесённого по ширине {@code width}, с запасом под спуски строки. */
+    float paragraphHeight(TextRole role, String text, float width);
 
     /** Высота строки в точках экрана. */
     float lineHeight(TextRole role);
