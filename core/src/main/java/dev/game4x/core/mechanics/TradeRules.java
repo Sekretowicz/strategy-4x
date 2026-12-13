@@ -39,7 +39,7 @@ public final class TradeRules {
     /** Дошёл ли ресурс (номер в списке ресурсов карты) до города. */
     public static boolean has(World world, int city, int resource) {
         refresh(world);
-        return world.cityResource(city, resource);
+        return world.trade().cityResource(city, resource);
     }
 
     /**
@@ -48,7 +48,7 @@ public final class TradeRules {
      */
     public static int sources(World world, int city, int resource) {
         refresh(world);
-        return world.cityResourceCount(city, resource);
+        return world.trade().cityResourceCount(city, resource);
     }
 
     /**
@@ -61,13 +61,13 @@ public final class TradeRules {
             return false;
         }
         refresh(world);
-        return world.cityNetwork(city) == world.cityNetwork(capital);
+        return world.trade().cityNetwork(city) == world.trade().cityNetwork(capital);
     }
 
     /** Сколько видов роскоши дошло до города. */
     public static int luxuries(World world, int city) {
         refresh(world);
-        return world.cityLuxuries(city);
+        return world.trade().cityLuxuries(city);
     }
 
     /**
@@ -153,7 +153,7 @@ public final class TradeRules {
             return 0;
         }
         refresh(world);
-        return world.cityResourceBalance(capital, resource) - DealRules.received(world, player, resource);
+        return world.trade().cityResourceBalance(capital, resource) - DealRules.received(world, player, resource);
     }
 
     /**
@@ -229,7 +229,7 @@ public final class TradeRules {
     }
 
     private static void refresh(World world) {
-        if (!world.tradeStale()) {
+        if (!world.trade().stale()) {
             return;
         }
         WorldMap map = world.map();
@@ -273,7 +273,7 @@ public final class TradeRules {
                         && map.resourceTypes().get(resource).kind() == ResourceDef.Kind.LUXURY ? 1 : 0;
             }
         }
-        world.setTrade(resources, luxuries, network);
+        world.trade().set(resources, luxuries, network);
     }
 
     /**

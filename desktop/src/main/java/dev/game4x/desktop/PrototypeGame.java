@@ -4869,7 +4869,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 PopupDialog.Answer answer = (closed, ok) -> {
                     int ours = world.cityAt(tile);
                     if (ok && closed.item() == 1 && ours != World.NONE && world.cityOwner(ours) == activePlayer
-                            && before < world.playerCount() && !world.playerDefeated(before)) {
+                            && before < world.playerCount() && !world.victory().playerDefeated(before)) {
                         // «Rebuff the rebels»: город остаётся у прежнего владельца.
                         CityRules.defect(world, ours, before);
                         refresh();
@@ -5159,11 +5159,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         int shipsBefore = world.spaceshipLossCount();
         long defeated = 0;
         for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
-            defeated |= world.playerDefeated(player) ? 1L << player : 0;
+            defeated |= world.victory().playerDefeated(player) ? 1L << player : 0;
         }
         long defeatedBefore = defeated;
         long warsBefore = warsOf(activePlayer);
-        boolean decided = world.winner() != World.NONE;
+        boolean decided = world.victory().winner() != World.NONE;
         // Клетки городов, которые праздновали и до конца хода: о празднике сообщается, когда он начался.
         long[] celebrated = dev.game4x.core.util.Bits.create(grid.tileCount());
         for (int other = 0; other < world.cityCount(); other++) {
@@ -5319,19 +5319,19 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void reportVictory(long defeatedBefore, boolean decided) {
         for (int player = 0; player < world.playerCount() && player < Long.SIZE; player++) {
-            if (world.playerDefeated(player) && (defeatedBefore >>> player & 1) == 0) {
+            if (world.victory().playerDefeated(player) && (defeatedBefore >>> player & 1) == 0) {
                 popups.show(player == activePlayer
                         ? Popup.text("Our civilization has been destroyed.").title("We are disgraced!")
                         : Popup.text("The " + map.playerName(player) + " have been destroyed.")
                                 .advisor(Popup.MILITARY, Popup.HAPPY));
             }
         }
-        if (decided || world.winner() == World.NONE) {
+        if (decided || world.victory().winner() == World.NONE) {
             return;
         }
         dev.game4x.core.mechanics.VictoryRules.Win win = map.win();
         boolean timeUp = win == dev.game4x.core.mechanics.VictoryRules.Win.TIME;
-        String who = map.playerName(world.winner());
+        String who = map.playerName(world.victory().winner());
         if (map.playerWon(activePlayer)) {
             popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.playerName(activePlayer) + "!"
                     : "Congratulations " + map.playerName(activePlayer) + "!  You have achieved " + winName(win) + ".")

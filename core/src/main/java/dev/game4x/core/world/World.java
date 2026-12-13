@@ -246,17 +246,8 @@ public final class World {
     private byte[] dealSecond = new byte[4];
     private int[] dealSigned = new int[4];
     private long[][] dealItems = new long[4][];
-    /**
-     * Что дошло до города по торговой сети: число источников на пару (город, ресурс) и число видов
-     * роскоши на город.
-     * Считают правила ({@code TradeRules}), здесь это только хранится; устаревает, когда меняются дороги,
-     * границы, города или колонии.
-     */
-    private byte[] cityResources = new byte[0];
-    private short[] cityLuxuries = new short[16];
-    /** Торговая сеть города по последнему пересчёту: номер города, с которого начался её разлив. */
-    private int[] cityNetworks = new int[0];
-    private boolean tradeStale = true;
+    /** Торговая сеть: что дошло до каждого города. */
+    private final TradeState trade;
     /** Сколько раз менялся список городов: растёт, когда город появляется или стирается. */
     private int cityVersion;
     /** Колонии: клетка и владелец; номер колонии непостоянен. */
@@ -435,6 +426,7 @@ public final class World {
         }
         // Своя копия карты: рабочие снимают с неё покров, а исходная годится для другой партии.
         this.map = map.ownCopy();
+        this.trade = new TradeState(map.resourceTypes().size());
         this.rules = rules;
         this.unitTypes = List.copyOf(unitTypes);
         this.playerCount = playerCount;
@@ -833,7 +825,7 @@ public final class World {
         if (buildings.get(building).kind() == BuildingDef.Kind.WONDER) {
             wonderBuilder[building] = cityOwner[city];
         }
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Кто построил великое чудо; {@link #NONE} — его не строили или это не великое чудо. */
@@ -843,7 +835,7 @@ public final class World {
 
     public void removeBuilding(int city, int building) {
         Bits.clear(cityBuildings, city * buildings.size() + building);
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Постройка, которую город строит: номер в {@link #buildings()} или {@link #NONE} (тогда он строит юнита). */
@@ -1107,7 +1099,7 @@ public final class World {
     /** Игрок узнаёт технологию. */
     public void learn(int player, int tech) {
         Bits.set(playerTechs, player * techs.size() + tech);
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Технология, нужная типу юнита: номер в {@link #techs()} или {@link #NONE}. */
@@ -1184,7 +1176,7 @@ public final class World {
         railroadTiles += (Job.RAILROAD.in(improvements) ? 1 : 0)
                 - (Job.RAILROAD.in(tileImprovements[tile] & 0xFFFF) ? 1 : 0);
         tileImprovements[tile] = (short) improvements;
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Есть ли в мире хоть одна клетка с железной дорогой: шаг по ней ничего не стоит. */
@@ -1595,7 +1587,7 @@ public final class World {
         dealSecond[deal] = (byte) second;
         dealSigned[deal] = turn;
         dealItems[deal] = items.clone();
-        tradeStale = true;
+        trade.markStale();
         return deal;
     }
 
@@ -1604,7 +1596,7 @@ public final class World {
         dealFirst[deal] = (byte) NONE;
         dealSecond[deal] = (byte) NONE;
         dealItems[deal] = null;
-        tradeStale = true;
+        trade.markStale();
     }
 
     // ---- Торговая сеть: хранилище для TradeRules
@@ -1618,51 +1610,9 @@ public final class World {
         return cityVersion;
     }
 
-    public boolean tradeStale() {
-        return tradeStale;
-    }
-
-    /**
-     * Записывает пересчитанную торговую сеть.
-     *
-     * @param resources источников ресурса в сети города: {@code [city * число видов ресурсов + ресурс]};
-     *                  с обменом между игроками может быть меньше нуля
-     * @param luxuries  сколько видов роскоши дошло до каждого города
-     * @param networks  сеть каждого города: номер города, с которого начался её разлив
-     */
-    public void setTrade(byte[] resources, short[] luxuries, int[] networks) {
-        cityResources = resources;
-        cityLuxuries = luxuries;
-        cityNetworks = networks;
-        tradeStale = false;
-    }
-
-    /** Дошёл ли ресурс до города, по последнему пересчёту. */
-    public boolean cityResource(int city, int resource) {
-        return cityResources[city * map.resourceTypes().size() + resource] > 0;
-    }
-
-    /** Сколько источников ресурса в торговой сети города, по последнему пересчёту. */
-    public int cityResourceCount(int city, int resource) {
-        return Math.max(0, cityResources[city * map.resourceTypes().size() + resource]);
-    }
-
-    /**
-     * То же с учётом обмена без нижней границы: свои источники плюс полученные минус отданные. Меньше
-     * нуля — отдано больше, чем есть.
-     */
-    public int cityResourceBalance(int city, int resource) {
-        return cityResources[city * map.resourceTypes().size() + resource];
-    }
-
-    /** Торговая сеть города, по последнему пересчёту: у городов одной сети номер одинаков. */
-    public int cityNetwork(int city) {
-        return cityNetworks[city];
-    }
-
-    /** Сколько видов роскоши дошло до города, по последнему пересчёту. */
-    public int cityLuxuries(int city) {
-        return cityLuxuries[city];
+    /** Торговая сеть: что дошло до каждого города, по последнему пересчёту. */
+    public TradeState trade() {
+        return trade;
     }
 
     // ---- Колонии
@@ -1698,7 +1648,7 @@ public final class World {
         }
         colonyTile[colonyCount] = tile;
         colonyOwner[colonyCount] = (byte) owner;
-        tradeStale = true;
+        trade.markStale();
         return colonyCount++;
     }
 
@@ -1707,7 +1657,7 @@ public final class World {
         colonyCount--;
         colonyTile[colony] = colonyTile[colonyCount];
         colonyOwner[colony] = colonyOwner[colonyCount];
-        tradeStale = true;
+        trade.markStale();
     }
 
     // ---- Наместник и память о принуждении
@@ -2428,7 +2378,7 @@ public final class World {
         cityLoot[city] = 0;
         cityFounder[city] = (byte) owner;
         cityFoundedTurn[city] = turn();
-        tradeStale = true;
+        trade.markStale();
         victory.markSeen(owner);
         if (capital) {
             cityCapital[city >>> 6] |= 1L << city;
@@ -2515,7 +2465,7 @@ public final class World {
             Bits.clear(cityBuildings, last * count + building);
         }
         cityCount--;
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Отдаёт клетку в территорию города (и его владельца). */
@@ -2527,7 +2477,7 @@ public final class World {
             look(previous, tile, vision.radius(), false, -1);
         }
         tileBorderCity[tile] = (short) city;
-        tradeStale = true;
+        trade.markStale();
     }
 
     /** Отмечает, какой город обрабатывает клетку; {@link #NONE} — никакой. */
@@ -2540,7 +2490,7 @@ public final class World {
         int previous = cityOwner[city];
         cityOwner[city] = (byte) owner;
         cityCapital[city >>> 6] &= ~(1L << city);
-        tradeStale = true;
+        trade.markStale();
         if (previous != owner) {
             look(owner, cityTile[city], vision.cityRadius(), false, 1);
         }
@@ -2706,7 +2656,7 @@ public final class World {
                     hash = mix(hash, cityUnrest[city]);
                     hash = mix(hash, (long) cityLoot[city] << 8 | cityTakenFrom[city] & 0xFF);
                     hash = mix(hash, (long) cityFoundedTurn[city] << 8 | cityFounder[city] & 0xFF);
-                    hash = mix(hash, cityLuxuries.length > city ? cityLuxuries[city] : 0);
+                    hash = trade.mixLuxuries(hash, city);
                     for (int player = 0; player < owners; player++) {
                         hash = mix(hash, (long) cityPastCulture[city * owners + player] << 16
                                 | cityNationals[city * owners + player] & 0xFFFF);
@@ -2717,11 +2667,8 @@ public final class World {
                     }
                     hash = mix(hash, built);
                 }
-                int resources = Math.min(cityResources.length, cityCount * map.resourceTypes().size());
-                for (int i = 0; i < resources; i++) {
-                    hash = mix(hash, cityResources[i]);
-                }
-                hash = mix(hash, tradeStale ? 1 : 0);
+                hash = trade.mixResources(hash, cityCount);
+                hash = trade.mixStale(hash);
                 for (int building = 0; building < count; building++) {
                     hash = mix(hash, wonderBuilder[building]);
                 }

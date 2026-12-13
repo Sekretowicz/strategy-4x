@@ -257,7 +257,7 @@ public final class ScenarioTrace {
         boolean decided = false;
         String stage = "start";
         try {
-            for (int turn = 0; turn < turns && (overtime || world.winner() == World.NONE); turn++) {
+            for (int turn = 0; turn < turns && (overtime || world.victory().winner() == World.NONE); turn++) {
                 long started = System.nanoTime();
                 long[] before = units();
                 for (int player = 0; player < players; player++) {
@@ -321,9 +321,9 @@ public final class ScenarioTrace {
                         stuckFor[unit] = 0;
                     }
                 }
-                if (!decided && world.winner() != World.NONE) {
+                if (!decided && world.victory().winner() != World.NONE) {
                     decided = true;
-                    out.printf("turn %d: %s wins (%s)%n", world.turn(), civ(world.winner()), VictoryRules.win(world));
+                    out.printf("turn %d: %s wins (%s)%n", world.turn(), civ(world.victory().winner()), VictoryRules.win(world));
                 }
                 if ((turn + 1) % report == 0) {
                     table();
@@ -413,7 +413,7 @@ public final class ScenarioTrace {
         System.arraycopy(alliances, 0, allied, 0, players);
         System.arraycopy(techsGot, 0, metric(metrics, "techs_got"), 0, players);
         System.arraycopy(resourcesGot, 0, metric(metrics, "resources_got"), 0, players);
-        int winner = world.winner();
+        int winner = world.victory().winner();
         return new Outcome(winner == World.NONE ? "none" : civ(winner),
                 winner == World.NONE ? "-" : String.valueOf(VictoryRules.win(world)), world.turn(), print, civs, metrics);
     }

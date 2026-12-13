@@ -285,7 +285,7 @@ final class DebugOverlay {
             font.setColor(player == activePlayer ? Color.WHITE : DIM);
             StringBuilder wars = new StringBuilder();
             for (int other = 0; other < world.playerCount(); other++) {
-                if (other != player && !world.playerDefeated(other) && DiplomacyRules.atWar(world, player, other)) {
+                if (other != player && !world.victory().playerDefeated(other) && DiplomacyRules.atWar(world, player, other)) {
                     wars.append(wars.length() == 0 ? "" : ", ").append(snapshot.playerName(other));
                 }
             }

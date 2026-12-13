@@ -382,7 +382,7 @@ public final class PlaytestRun {
         played++;
         WorldCheck.check(world, recorder::violation);
         recorder.turnPlayed();
-        boolean won = world.winner() != World.NONE;
+        boolean won = world.victory().winner() != World.NONE;
         boolean settled = spec.untilSettled() != null && recorder.lastCityTurn > 0
                 && played - recorder.lastCityTurn >= spec.untilSettled() && !recorder.settlersLeft();
         boolean claimed = spec.untilClaimed() != null
@@ -518,8 +518,8 @@ public final class PlaytestRun {
         if (crash != null) {
             result.set("crash", crash);
         }
-        if (world.winner() != World.NONE) {
-            result.put("winner", recorder.label(world.winner()));
+        if (world.victory().winner() != World.NONE) {
+            result.put("winner", recorder.label(world.victory().winner()));
             // Вид победы: господство, завоевание, культура, очки, время или космос (VictoryRules.Win).
             result.put("win", dev.game4x.core.mechanics.VictoryRules.win(world).name().toLowerCase(java.util.Locale.ROOT));
         }

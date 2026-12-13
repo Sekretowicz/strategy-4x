@@ -512,7 +512,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
             for (int other = player + 1; other < players; other++) {
                 // Войну с выбывшим снимает само выбывание (VictoryRules.defeat): это не мир, её конец — событие defeated.
-                boolean out = world.playerDefeated(player) || world.playerDefeated(other);
+                boolean out = world.victory().playerDefeated(player) || world.victory().playerDefeated(other);
                 if (war[player][other] != world.atWar(player, other) && !(out && !world.atWar(player, other))) {
                     // freeSites — мест под город, которые у игрока ещё есть по мерке решения о войне ИИ; агрессор — на
                     // кого жертва в обиде за войну (AttitudeRules), «-» — не узнать (обид в правилах нет, союз).
@@ -523,7 +523,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                             "aggressor", !war ? "-" : aggressor(player, other));
                 }
             }
-            if (!defeated[player] && world.playerDefeated(player)) {
+            if (!defeated[player] && world.victory().playerDefeated(player)) {
                 event("defeated", "player", label(player));
             }
         }
@@ -755,7 +755,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             for (int other = 0; other < players; other++) {
                 war[player][other] = other != player && world.atWar(player, other);
             }
-            defeated[player] = world.playerDefeated(player);
+            defeated[player] = world.victory().playerDefeated(player);
         }
     }
 
