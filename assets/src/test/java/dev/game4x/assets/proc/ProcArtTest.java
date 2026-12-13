@@ -75,7 +75,7 @@ class ProcArtTest {
         assertThat(ProcEmoji.forUnit("catapult")).isEqualTo("1f4a3");
         assertThat(ProcEmoji.forUnit("longbowman")).isEqualTo("1f3f9");
         assertThat(ProcEmoji.forUnit("settler")).isEqualTo("26fa");
-        assertThat(ProcEmoji.forUnit("mech_infantry")).isEqualTo("2699");
+        assertThat(ProcEmoji.forUnit("mech_infantry")).isEqualTo("1f69b");
         assertThat(ProcEmoji.forUnit("something_unknown")).isEqualTo("2694");
         assertThat(ProcEmoji.forResource("whales", "Whales")).isEqualTo("1f40b");
         assertThat(ProcEmoji.forResource("wines", "Wines")).isEqualTo("1f347");
@@ -89,6 +89,33 @@ class ProcArtTest {
         for (String id : new String[] {"settler", "worker", "archer", "horseman", "galley", "fighter", "icbm", "army"}) {
             assertThat(ProcEmoji.CODES).contains(ProcEmoji.forUnit(id));
         }
+    }
+
+    @Test
+    void everyConquestsUnitHasItsOwnBakedIcon() {
+        String[] ids = {"settler", "worker", "scout", "explorer", "marine", "modern_paratrooper", "warrior", "archer",
+                "spearman", "swordsman", "chariot", "horseman", "pikeman", "longbowman", "musketman", "knight",
+                "rifleman", "cavalry", "infantry", "tank", "mech_infantry", "modern_armor", "catapult", "cannon",
+                "artillery", "radar_artillery", "cruise_missile", "tactical_nuke", "icbm", "galley", "caravel",
+                "frigate", "galleon", "ironclad", "transport", "carrier", "submarine", "destroyer", "battleship",
+                "aegis_cruiser", "nuclear_submarine", "fighter", "bomber", "helicopter", "jet_fighter",
+                "stealth_fighter", "stealth_bomber", "leader", "army", "jaguar_warrior", "bowman", "hoplite", "impi",
+                "legionary", "immortals", "war_chariot", "rider", "mounted_warrior", "musketeer", "samurai",
+                "war_elephant", "cossack", "panzer", "man_o_war", "f_15", "privateer", "keshik", "conquistador",
+                "berserk", "sipahi", "gallic_swordsman", "ansar_warrior", "numidian_mercenary", "hwach_a",
+                "medieval_infantry", "guerilla", "princess", "lincoln", "cleopatra", "joan_d_arc", "enkidu_warrior",
+                "three_man_chariot", "swiss_mercenary", "carrack", "trebuchet", "smoke_jaguar", "chasqui_scout",
+                "javelin_thrower", "dromon", "cruiser", "crusader", "ancient_cavalry", "curragh", "paratrooper",
+                "tow_infantry", "flak", "mobile_sam"};
+        java.util.Set<String> distinct = new java.util.TreeSet<>();
+        for (String id : ids) {
+            String code = ProcEmoji.forUnit(id);
+            assertThat(ProcEmoji.CODES).as(id).contains(code);
+            assertThat(ProcEmoji.load(code)).as(id).isNotNull();
+            distinct.add(code);
+        }
+        assertThat(distinct.size()).isGreaterThanOrEqualTo(65);
+        assertThat(ProcEmoji.forUnit("knight")).isNotEqualTo(ProcEmoji.forUnit("tank"));
     }
 
     private static int alpha(RgbaImage image, int x, int y) {
