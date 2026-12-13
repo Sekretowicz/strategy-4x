@@ -1,6 +1,4 @@
-package dev.game4x.civ3render;
-
-import dev.game4x.assets.civ3.Civ3Script;
+package dev.game4x.gui;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +19,6 @@ import java.util.List;
  *         .tab("Production")
  *         .row("Build Wonders").choice(0, "Never", "Sometimes", "Often")
  *         .checkbox("Default Setting for New Cities", false);
- * // Окно из Text/script.txt оригинала
- * Popup.of(script.popup("HURRY_CANNOT").orElseThrow(), "Intelligence Agency");
  * </pre>
  *
  * <p>В строке формы бывают ещё поле ввода ({@code .field("text", 24)}) и ползунок ({@code .slider(10, 50)}).
@@ -47,10 +43,7 @@ public final class Popup {
     /** Ширина окна, когда она не задана: такова реплика советника в оригинале. */
     public static final int DEFAULT_WIDTH = 374;
     /**
-     * Во сколько раз окно шире числа {@code #xs} из {@code script.txt}. Снято с одного окна
-     * ({@code #xs 400} — 648 точек при экране 1024×768), так что это догадка.
      */
-    private static final float SCRIPT_WIDTH_FACTOR = 1.62f;
     private static final String[] ADVISOR_TITLES = {"Domestic Advisor", "Trade Advisor", "Military Advisor",
             "Foreign Advisor", "Cultural Advisor", "Science Advisor"};
 
@@ -66,12 +59,12 @@ public final class Popup {
      * ({@code selected} от 0 до {@code max}).
      */
     public static final class Cell {
-         final int kind;
-         final String label;
-         final String[] options;
-         final int max;
-         int selected;
-         String text;
+        public final int kind;
+        public final String label;
+        public final String[] options;
+        public final int max;
+        public int selected;
+        public String text;
 
          private Cell(int kind, String label, String[] options, int selected, String text, int max) {
             this.kind = kind;
@@ -85,9 +78,9 @@ public final class Popup {
 
     /** Строка формы: подпись слева и ячейки за ней; принадлежит закладке {@code tab}. */
     public static final class Row {
-         final int tab;
-         final String label;
-        final List<Cell> cells = new ArrayList<>();
+        public final int tab;
+        public final String label;
+        public final List<Cell> cells = new ArrayList<>();
 
          private Row(int tab, String label) {
             this.tab = tab;
@@ -116,7 +109,7 @@ public final class Popup {
     /** Поля ввода и ползунки — так же, по порядку добавления: {@link #field(int)}, {@link #slider(int)}. */
     public final List<Cell> fields = new ArrayList<>();
     public final List<Cell> sliders = new ArrayList<>();
-    private final List<Integer> itemIds = new ArrayList<>();
+    public final List<Integer> itemIds = new ArrayList<>();
     private long checkedMask;
     /** Выбранный пункт (номер в {@link #items}) и открытая закладка. */
     public int activeItem;
@@ -137,36 +130,6 @@ public final class Popup {
     /** Окно с заголовком и без текста: форма. */
     public static Popup titled(String title) {
         return new Popup().title(title);
-    }
-
-    /**
-     * Окно из {@code Text/script.txt}.
-     *
-     * @param args подстановки по номерам: {@code $CITY1} — {@code args[1]}
-     */
-    public static Popup of(Civ3Script.Popup script, String... args) {
-        Popup popup = new Popup();
-        for (String line : script.text()) {
-            popup.text.add(Civ3Script.plain(Civ3Script.fill(line, args)));
-        }
-        for (int i = 0; i < script.items().size(); i++) {
-            popup.items.add(Civ3Script.plain(Civ3Script.fill(script.items().get(i), args)));
-            popup.itemIds.add(script.itemIds().get(i));
-        }
-        popup.activeItem = Math.max(0, Math.min(script.items().size() - 1, script.active()));
-        popup.centered = script.centered();
-        if (script.width() > 0) {
-            popup.width = Math.round(script.width() * SCRIPT_WIDTH_FACTOR);
-        }
-        int advisor = List.of("domestic", "trade", "military", "foreign", "cultural", "science")
-                .indexOf(script.advisor());
-        if (advisor >= 0) {
-            popup.advisor(advisor, Math.max(0, List.of("happy", "angry", "sad", "surprised").indexOf(script.mood())));
-        }
-        if (!script.caption().isEmpty()) {
-            popup.title = Civ3Script.plain(Civ3Script.fill(script.caption(), args));
-        }
-        return popup;
     }
 
     public Popup title(String value) {

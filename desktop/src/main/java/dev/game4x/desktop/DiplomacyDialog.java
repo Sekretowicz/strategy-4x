@@ -2,7 +2,7 @@ package dev.game4x.desktop;
 
 import com.badlogic.gdx.graphics.Color;
 import dev.game4x.assets.civ3.Civ3Diplomacy;
-import dev.game4x.civ3render.Popup;
+import dev.game4x.gui.Popup;
 import dev.game4x.civ3render.PopupWindow;
 import dev.game4x.core.ai.DealAi;
 import dev.game4x.core.data.ResourceDef;

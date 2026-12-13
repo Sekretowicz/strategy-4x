@@ -2,7 +2,7 @@ package dev.game4x.desktop;
 
 import dev.game4x.rendercommon.MinimapImage;
 import dev.game4x.rendercommon.UnitNames;
-import dev.game4x.civ3render.Popup;
+import dev.game4x.gui.Popup;
 import dev.game4x.civ3render.CitizenHeads;
 import dev.game4x.civ3render.Civ3UnitSprites;
 import dev.game4x.civ3render.Civ3OverlayRenderer;
@@ -1149,7 +1149,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             Civ3Script.Popup asked = found.get();
             List<String> text = asked.text().stream().map(line -> line.replace("$NUM0", Integer.toString(citizens)))
                     .toList();
-            popups.show(Popup.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
+            popups.show(PopupScripts.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
                     asked.width(), text, asked.items(), asked.itemIds(), asked.active(), asked.centered()), what),
                     answer);
         } else {
@@ -1256,7 +1256,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Строку со списком ($DROPLINK0) окно ставит само — под текстом.
             Civ3Script.Popup asked = found.get();
             List<String> text = asked.text().stream().filter(line -> !line.contains("$DROPLINK")).toList();
-            popup = Popup.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
+            popup = PopupScripts.of(new Civ3Script.Popup(asked.name(), asked.advisor(), asked.mood(), asked.caption(),
                     asked.width(), text, asked.items(), asked.itemIds(), asked.active(), asked.centered()),
                     "RULER_TITLE0=" + rulerTitle(), "WISEMEN1=" + wisemen(), "LINK0=" + learnedName);
         } else {
@@ -1321,7 +1321,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private boolean showScriptPopup(String name, PopupWindow.Answer answer, String... args) {
         Optional<Civ3Script.Popup> found = script.popup(name);
-        found.ifPresent(popup -> popups.show(Popup.of(popup, args), answer));
+        found.ifPresent(popup -> popups.show(PopupScripts.of(popup, args), answer));
         return found.isPresent();
     }
 
@@ -2021,7 +2021,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (int i = 0; i < known.length; i++) {
             labels[i] = map.playerName(known[i]) + (world.atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
         }
-        Popup pick = script.popup("PICKWHOM").map(found -> Popup.of(found))
+        Popup pick = script.popup("PICKWHOM").map(found -> PopupScripts.of(found))
                 .orElse(Popup.titled("Pick the civilization...").width(400));
         pickingCiv = true;
         popups.show(pick.items(labels).cancellable(), (closed, ok) -> {
