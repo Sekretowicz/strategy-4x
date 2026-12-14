@@ -7,10 +7,10 @@
 
 ```
 pip install pillow
-python3 scripts/procart/cities.py <каталог> [seed]    # -> city_euro/asia/mide/meso/afri.png
+python3 scripts/procart/cities.py <каталог> [seed]    # -> city_euro/asia/mide/meso/afri/medi.png
 ```
 
-Набор: 5 стилей (`euro`, `asia`, `mide`, `meso`, `afri`) × 4 эпохи (Ancient, Medieval, Industrial, Modern) ×
+Набор: 6 стилей (`euro`, `asia`, `mide`, `meso`, `afri`, `medi`) × 4 эпохи (Ancient, Medieval, Industrial, Modern) ×
 3 размера (Small city, City, Metropolis). Лист на стиль: строки — эпохи, столбцы — размеры; превью — в `preview/`.
 
 Правишь вид — правь оба: Python (быстро смотреть листом) и `CityArt` (то, что видно в игре).

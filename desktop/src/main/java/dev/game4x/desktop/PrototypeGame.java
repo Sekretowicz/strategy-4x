@@ -173,11 +173,11 @@ public final class PrototypeGame extends ApplicationAdapter {
     private static final Color[] PLAYER_COLORS = new Color[32];
     /**
      * Стиль собственных городов по культурной группе Civ3 (американская, европейская, средиземноморская, ближневосточная,
-     * азиатская): американская — мезоамериканский, европейская и средиземноморская — европейский, ближневосточная —
-     * ближневосточный, азиатская — восточноазиатский. Африканский стиль ({@code ProcArt.CITY_AFRI}) отдельной группы
+     * азиатская): американская — мезоамериканский, европейская — европейский, средиземноморская — средиземноморский,
+     * ближневосточная — ближневосточный, азиатская — восточноазиатский. Африканский стиль ({@code ProcArt.CITY_AFRI}) отдельной группы
      * в Civ3 не имеет и ждёт своей культуры в данных.
      */
-    private static final int[] PROC_STYLE_OF_GROUP = {ProcArt.CITY_MESO, ProcArt.CITY_EURO, ProcArt.CITY_EURO,
+    private static final int[] PROC_STYLE_OF_GROUP = {ProcArt.CITY_MESO, ProcArt.CITY_EURO, ProcArt.CITY_MEDI,
             ProcArt.CITY_MIDE, ProcArt.CITY_ASIA};
     private int[] procCityStyles = new int[0];
 

@@ -1,6 +1,6 @@
 """Прототип генератора изометрических спрайтов городов (PIL, без ассетов Civ3).
 
-5 культур x 4 эпохи x 3 размера. Запуск: python3 cities.py <каталог> [seed] -> city_<культура>.png.
+6 стилей x 4 эпохи x 3 размера. Запуск: python3 cities.py <каталог> [seed] -> city_<культура>.png.
 Не подключён к игре: см. README.md.
 """
 import os, random, math, sys, zlib
@@ -128,6 +128,10 @@ def dome(sc, cx, cy, r, z0, col, hmul=1.0):
     # highlight
     sc.d.ellipse([(ox - rxs * .35) * SS, (oy - hd * .75) * SS, (ox - rxs * .1) * SS, (oy - hd * .55) * SS], fill=(255, 255, 255, 70))
 
+def colonnade(sc, x, y, w, z, h, n, col):
+    for i in range(n):
+        box(sc, x + i * (w - .09) / (n - 1), y, .09, .09, h, z, col)
+
 def spire(sc, cx, cy, z, h, col, w=0.06):
     pyramid(sc, cx - w, cy - w, 2 * w, 2 * w, z, h, col)
 
@@ -153,6 +157,8 @@ PAL = {
 }
 PAL['afri'] = dict(wall=(200, 144, 98), wall2=(176, 122, 82), roof=(150, 100, 70), roof2=(120, 132, 144), stone=(188, 136, 96), thatch=(208, 178, 100),
               mud=(192, 136, 92), brick=(180, 112, 78), slate=(128, 138, 150), wood=(98, 68, 44), ground=(178, 170, 92), paving=(208, 178, 130), accent=(238, 228, 204))
+PAL['medi'] = dict(wall=(238, 234, 224), wall2=(214, 200, 176), roof=(196, 98, 62), roof2=(170, 80, 52), stone=(206, 200, 188), thatch=(196, 170, 100),
+              mud=(205, 178, 130), brick=(190, 110, 80), slate=(160, 150, 140), wood=(120, 84, 52), ground=(150, 160, 90), paving=(200, 190, 170), accent=(40, 110, 170))
 PASTELS = [(236, 190, 160), (240, 214, 150), (190, 214, 196), (226, 170, 170), (220, 224, 200)]
 
 # ---------------------------------------------------------------- buildings
@@ -170,6 +176,8 @@ def house(sc, cul, era, x, y, w, d, h, r):
         elif cul == 'mide':
             box(sc, x, y, w, d, h * .8, 0, P['mud'], win=((60, 40, 30), 1, 1))
             if r.random() < .4: box(sc, x + w * .1, y + d * .1, w * .35, d * .35, h * .4, h * .8, P['mud'])
+        elif cul == 'medi':
+            box(sc, x, y, w, d, h * .8, 0, P['mud'], win=((60, 40, 30), 1, 1)); hip(sc, x, y, w, d, h * .8, h * .25, P['roof2'], .06)
         else:
             box(sc, x, y, w, d, h * .6, 0, P['mud']); gable(sc, x, y, w, d, h * .6, h * .55, P['thatch'], P['mud'], r.choice('xy'), .1)
     elif era == 1:
@@ -182,6 +190,9 @@ def house(sc, cul, era, x, y, w, d, h, r):
         elif cul == 'mide':
             box(sc, x, y, w, d, h, 0, P['wall'], win=((50, 80, 90), 1, 2))
             if r.random() < .35: dome(sc, cx, cy, min(w, d) * .3, h, P['roof'])
+        elif cul == 'medi':
+            box(sc, x, y, w, d, h, 0, P['wall'], win=(P['accent'], 1, 2))
+            gable(sc, x, y, w, d, h, h * .38, P['roof'], P['wall'], r.choice('xy'), .07)
         else:
             box(sc, x, y, w, d, h * .8, 0, P['wall'], win=((60, 50, 40), 1, 2))
             hip(sc, x, y, w, d, h * .8, h * .5, P['roof'], .08)
@@ -198,6 +209,10 @@ def house(sc, cul, era, x, y, w, d, h, r):
         elif cul == 'mide':
             box(sc, x, y, w, d, h, 0, P['wall'], win=(P['accent'], max(1, int(h // 11)), 2))
             box(sc, x - .03, y - .03, w + .06, d + .06, 2.5, h, P['wall2'])
+        elif cul == 'medi':
+            col = r.choice(PASTELS)
+            box(sc, x, y, w, d, h, 0, col, win=(P['accent'], max(1, int(h // 11)), 2))
+            gable(sc, x, y, w, d, h, h * .3, P['roof'], col, r.choice('xy'), .07)
         else:
             col = r.choice(PASTELS)
             box(sc, x, y, w, d, h, 0, col, win=(P['stone'], max(1, int(h // 11)), 2))
@@ -261,6 +276,31 @@ def landmark(sc, cul, era, size, x=3.1, y=3.1, s=1.8):
             dome(sc, cx, cy, s * .4, 22, P['roof2'], 1.0)
             for mx, my in ((x - .1, y - .1), (x + s, y + s), (x + s, y - .1)):
                 cyl(sc, mx + .1, my + .1, .12, 0, 62, P['wall']); cone(sc, mx + .1, my + .1, .16, 62, 16, P['roof2'])
+    elif cul == 'medi':
+        if era == 0:   # temple: steps, columns, pediment
+            box(sc, x, y + .1, s * 1.1, s * .8, 3, 0, P['wall2'])
+            colonnade(sc, x + .12, y + .15, s * 1.1 - .24, 3, 18, 6, P['stone'])
+            box(sc, x + .25, y + .3, s * 1.1 - .5, s * .4, 18, 3, P['wall'])
+            colonnade(sc, x + .12, y + .1 + s * .8 - .14, s * 1.1 - .24, 3, 18, 6, P['stone'])
+            box(sc, x + .05, y + .1, s * 1.1 - .1, s * .8, 3, 21, P['wall2'])
+            gable(sc, x + .05, y + .1, s * 1.1 - .1, s * .8, 24, 9, P['roof'], P['wall'], 'y', .04)
+        elif era == 1:  # amphitheatre
+            rr = s * .6; hh = 20 * k
+            cyl(sc, cx, cy, rr, 0, hh, P['stone'])
+            for tier in range(2):
+                z0 = 3 + tier * 8.5
+                for i in range(12):
+                    a = -math.pi / 4 + (i + .5) * math.pi / 12
+                    a1, a2 = a - math.pi / 12 * .3, a + math.pi / 12 * .3
+                    sc.poly([(cx + rr * math.cos(a1), cy + rr * math.sin(a1), z0), (cx + rr * math.cos(a2), cy + rr * math.sin(a2), z0),
+                             (cx + rr * math.cos(a2), cy + rr * math.sin(a2), z0 + 6), (cx + rr * math.cos(a1), cy + rr * math.sin(a1), z0 + 6)], (86, 70, 58), 0.8)
+            sc.poly(ellipse_pts(cx, cy, hh, rr * .72, 0, math.pi * 2, 24), (222, 200, 150))
+        else:           # neoclassical hall with colonnade, dome and a chimney
+            box(sc, x, y + .2, s * 1.2, s * .8, 22, 0, P['stone'], win=((60, 80, 110), 2, 5))
+            colonnade(sc, x + .1, y + .2 + s * .8, s * 1.2 - .2, 0, 22, 5, P['wall'])
+            gable(sc, x, y + .2, s * 1.2, s * .8, 22, 9, P['roof'], P['wall'], 'y')
+            dome(sc, x + s * .6, y + .2 + s * .35, .3, 31, (110, 170, 150), .9)
+            cyl(sc, x + s * 1.35, y + .3, .14, 0, 52, P['brick']); smoke(sc, x + s * 1.35, y + .3, 54, None)
     else:  # meso
         if era == 0:
             z = 0
@@ -331,6 +371,7 @@ def modern_house(sc, cul, x, y, w, d, h, r):
         elif cul == 'asia': pagoda_roof(sc, x, y, w, d, hh, hh * .45, P['roof'], .14)
         elif cul == 'meso': hip(sc, x, y, w, d, hh, hh * .3, P['roof'], .06)
         elif cul == 'afri': gable(sc, x, y, w, d, hh, hh * .3, P['roof2'], col, r.choice('xy'), .08)
+        elif cul == 'medi': hip(sc, x, y, w, d, hh, hh * .28, P['roof'], .08)
         else: box(sc, x - .03, y - .03, w + .06, d + .06, 2.5, hh, P['wall2'])
     else:                    # glass / concrete tower
         glass = r.choice(GLASS)
@@ -364,6 +405,9 @@ def modern_landmark(sc, cul, size, x, y, s):
         for t in range(2):
             w2 = bw * (1 - .3 * t); box(sc, cx - w2 / 2, cy - w2 / 2, w2, w2, 8, z, P['stone']); z += 8
         pyramid(sc, cx - bw * .2, cy - bw * .2, bw * .4, bw * .4, z, 12, P['accent'], .04)
+    elif cul == 'medi':
+        box(sc, cx - bw * .45, cy - bw * .45, bw * .9, bw * .9, 6, z, P['wall'])
+        dome(sc, cx, cy, bw * .4, z + 6, (110, 170, 150), .9)
     else:
         for ix in (-1, 1):
             for iy in (-1, 1):
@@ -377,7 +421,7 @@ def wall_line(sc, cul, era, x0, y0, x1, y1, gate=None):
     horiz = abs(y1 - y0) < 1e-6
     h = 15 if era == 0 else 19
     t = .16
-    if era == 0:   # palisade
+    if era == 0 and cul != 'medi':   # palisade (Mediterranean: stone wall even in the ancient era)
         n = int(abs((x1 - x0) + (y1 - y0)) / .2)
         for i in range(n):
             f = i / n
@@ -404,6 +448,8 @@ def tower(sc, cul, x, y):
         box(sc, x - .28, y - .28, .56, .56, 24, 0, P['stone']); pagoda_roof(sc, x - .28, y - .28, .56, .56, 24, 14, P['roof'], .18)
     elif cul == 'mide':
         cyl(sc, x, y, .3, 0, 28, P['stone']); dome(sc, x, y, .3, 28, P['roof2'], .8)
+    elif cul == 'medi':
+        box(sc, x - .28, y - .28, .56, .56, 26, 0, P['stone']); hip(sc, x - .28, y - .28, .56, .56, 26, 10, P['roof2'], .06)
     else:
         box(sc, x - .28, y - .28, .56, .56, 22, 0, P['stone']); pyramid(sc, x - .28, y - .28, .56, .56, 22, 10, P['thatch'], .08)
 
@@ -412,6 +458,14 @@ def tree(sc, x, y, cul):
         xs, ys = sc.P(x, y, 0); xs /= SS; ys /= SS
         sc.d.polygon([((xs - 3) * SS, ys * SS), ((xs + 3) * SS, ys * SS), ((xs + 1.5) * SS, (ys - 13) * SS), ((xs - 1.5) * SS, (ys - 13) * SS)], fill=(110, 84, 60, 255))
         sc.d.ellipse([(xs - 11) * SS, (ys - 22) * SS, (xs + 11) * SS, (ys - 11) * SS], fill=(120, 140, 62, 255), outline=(70, 90, 40, 255))
+        return
+    if cul == 'medi':   # cypress and olive
+        xs, ys = sc.P(x, y, 0); xs /= SS; ys /= SS
+        cypress = (int(x * 10) + int(y * 10)) % 2 == 0
+        col = (46, 96, 58) if cypress else (128, 150, 96)
+        sc.d.rectangle([(xs - 1) * SS, (ys - 6) * SS, (xs + 1) * SS, ys * SS], fill=(90, 62, 40, 255))
+        box_ = [(xs - 4) * SS, (ys - 30) * SS, (xs + 4) * SS, (ys - 4) * SS] if cypress else [(xs - 8) * SS, (ys - 17) * SS, (xs + 8) * SS, (ys - 5) * SS]
+        sc.d.ellipse(box_, fill=col + (255,), outline=shade(col, .6) + (255,))
         return
     xs, ys = sc.P(x, y, 0); xs /= SS; ys /= SS
     pal = (60, 120, 60) if cul != 'mide' else (110, 140, 70)
@@ -498,7 +552,7 @@ def city(cul, era, size, seed=1):
     out = sc.img.resize((CW, CH), Image.LANCZOS)
     return out
 
-NAMES = {'euro': 'European', 'asia': 'East Asian', 'mide': 'Middle Eastern', 'meso': 'Mesoamerican', 'afri': 'African'}
+NAMES = {'euro': 'European', 'asia': 'East Asian', 'mide': 'Middle Eastern', 'meso': 'Mesoamerican', 'afri': 'African', 'medi': 'Mediterranean'}
 ERAS = ['Ancient', 'Medieval', 'Industrial', 'Modern']
 SIZES = ['Small city', 'City', 'Metropolis']
 

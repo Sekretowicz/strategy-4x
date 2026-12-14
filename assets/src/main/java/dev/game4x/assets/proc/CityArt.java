@@ -26,7 +26,7 @@ import java.util.Random;
 final class CityArt {
 
     /** Стили: номера совпадают с {@link ProcArt#CITY_EURO} и далее. */
-    static final int STYLES = 5;
+    static final int STYLES = 6;
     static final int ERAS = 4;
     static final int LEVELS = 3;
 
@@ -41,6 +41,7 @@ final class CityArt {
     private static final int MIDE = 2;
     private static final int MESO = 3;
     private static final int AFRI = 4;
+    private static final int MEDI = 5;
 
     private static final double U = 16;
     private static final double N = 8;
@@ -80,7 +81,9 @@ final class CityArt {
             pal(200, 194, 172, 176, 170, 150, 170, 90, 60, 190, 160, 70, 184, 180, 160, 190, 160, 80,
                     190, 150, 100, 200, 120, 90, 150, 90, 70, 100, 70, 40, 172, 166, 140, 40, 150, 120),
             pal(200, 144, 98, 176, 122, 82, 150, 100, 70, 120, 132, 144, 188, 136, 96, 208, 178, 100,
-                    192, 136, 92, 180, 112, 78, 128, 138, 150, 98, 68, 44, 208, 178, 130, 238, 228, 204)};
+                    192, 136, 92, 180, 112, 78, 128, 138, 150, 98, 68, 44, 208, 178, 130, 238, 228, 204),
+            pal(238, 234, 224, 214, 200, 176, 196, 98, 62, 170, 80, 52, 206, 200, 188, 196, 170, 100,
+                    205, 178, 130, 190, 110, 80, 160, 150, 140, 120, 84, 52, 200, 190, 170, 40, 110, 170)};
 
     private record Win(Color color, int rows, int cols) {
     }
@@ -351,6 +354,13 @@ final class CityArt {
         g.fill(new Ellipse2D.Double(ox - rxs * .35, oy - hd * .75, rxs * .25, hd * .2));
     }
 
+    /** Ряд из {@code n} колонн вдоль x на отрезке [x, x + w] при y. */
+    private void colonnade(double x, double y, double w, double z, double h, int n, Color col) {
+        for (int i = 0; i < n; i++) {
+            box(x + i * (w - .09) / (n - 1), y, .09, .09, h, z, col);
+        }
+    }
+
     private void spire(double cx, double cy, double z, double h, Color col, double w) {
         pyramid(cx - w, cy - w, 2 * w, 2 * w, z, h, col);
     }
@@ -382,6 +392,19 @@ final class CityArt {
             g.setColor(rgb(70, 90, 40));
             g.setStroke(OUTLINE);
             g.draw(new Ellipse2D.Double(xs - 11, ys - 22, 22, 11));
+            return;
+        }
+        if (style == MEDI) {                         // кипарисы и оливы
+            boolean cypress = ((int) (x * 10) + (int) (y * 10)) % 2 == 0;
+            g.setColor(rgb(90, 62, 40));
+            g.fill(new java.awt.geom.Rectangle2D.Double(xs - 1, ys - 6, 2, 6));
+            Ellipse2D.Double crown = cypress ? new Ellipse2D.Double(xs - 4, ys - 30, 8, 26)
+                    : new Ellipse2D.Double(xs - 8, ys - 17, 16, 12);
+            g.setColor(cypress ? rgb(46, 96, 58) : rgb(128, 150, 96));
+            g.fill(crown);
+            g.setColor(shade(cypress ? rgb(46, 96, 58) : rgb(128, 150, 96), .6));
+            g.setStroke(OUTLINE);
+            g.draw(crown);
             return;
         }
         Color leaf = style != MIDE ? rgb(60, 120, 60) : rgb(110, 140, 70);
@@ -429,6 +452,10 @@ final class CityArt {
                         box(x + w * .1, y + d * .1, w * .35, d * .35, h * .4, h * .8, p.mud);
                     }
                 }
+                case MEDI -> {
+                    box(x, y, w, d, h * .8, 0, p.mud, win(rgb(60, 40, 30), 1, 1));
+                    hip(x, y, w, d, h * .8, h * .25, p.roof2, .06);
+                }
                 default -> {
                     box(x, y, w, d, h * .6, 0, p.mud);
                     gable(x, y, w, d, h * .6, h * .55, p.thatch, p.mud, r.nextBoolean(), .1);
@@ -449,6 +476,10 @@ final class CityArt {
                     if (r.nextDouble() < .35) {
                         dome(cx, cy, Math.min(w, d) * .3, h, p.roof, 1.0);
                     }
+                }
+                case MEDI -> {
+                    box(x, y, w, d, h, 0, p.wall, win(p.accent, 1, 2));
+                    gable(x, y, w, d, h, h * .38, p.roof, p.wall, r.nextBoolean(), .07);
                 }
                 default -> {
                     box(x, y, w, d, h * .8, 0, p.wall, win(rgb(60, 50, 40), 1, 2));
@@ -471,6 +502,11 @@ final class CityArt {
                 case MIDE -> {
                     box(x, y, w, d, h, 0, p.wall, win(p.accent, rows, 2));
                     box(x - .03, y - .03, w + .06, d + .06, 2.5, h, p.wall2);
+                }
+                case MEDI -> {
+                    Color col = PASTELS[r.nextInt(PASTELS.length)];
+                    box(x, y, w, d, h, 0, col, win(p.accent, rows, 2));
+                    gable(x, y, w, d, h, h * .3, p.roof, col, r.nextBoolean(), .07);
                 }
                 default -> {
                     Color col = PASTELS[r.nextInt(PASTELS.length)];
@@ -511,6 +547,7 @@ final class CityArt {
                 case ASIA -> pagodaRoof(x, y, w, d, hh, hh * .45, p.roof, .14);
                 case MESO -> hip(x, y, w, d, hh, hh * .3, p.roof, .06);
                 case AFRI -> gable(x, y, w, d, hh, hh * .3, p.roof2, col, r.nextBoolean(), .08);
+                case MEDI -> hip(x, y, w, d, hh, hh * .28, p.roof, .08);
                 default -> box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, p.wall2);
             }
         } else {                                     // башня из стекла и бетона
@@ -617,6 +654,40 @@ final class CityArt {
                     }
                 }
             }
+            case MEDI -> {
+                if (era == 0) {              // храм: ступени, колонны, фронтон
+                    box(x, y + .1, s * 1.1, s * .8, 3, 0, p.wall2);
+                    colonnade(x + .12, y + .15, s * 1.1 - .24, 3, 18, 6, p.stone);
+                    box(x + .25, y + .3, s * 1.1 - .5, s * .4, 18, 3, p.wall);
+                    colonnade(x + .12, y + .1 + s * .8 - .14, s * 1.1 - .24, 3, 18, 6, p.stone);
+                    box(x + .05, y + .1, s * 1.1 - .1, s * .8, 3, 21, p.wall2);
+                    gable(x + .05, y + .1, s * 1.1 - .1, s * .8, 24, 9, p.roof, p.wall, false, .04);
+                } else if (era == 1) {       // амфитеатр
+                    double rr = s * .6;
+                    double hh = 20 * k;
+                    cyl(cx, cy, rr, 0, hh, p.stone);
+                    for (int tier = 0; tier < 2; tier++) {
+                        double z0 = 3 + tier * 8.5;
+                        for (int i = 0; i < 12; i++) {
+                            double a = -Math.PI / 4 + (i + .5) * Math.PI / 12;
+                            double a1 = a - Math.PI / 12 * .3;
+                            double a2 = a + Math.PI / 12 * .3;
+                            poly(rgb(86, 70, 58), 0.8, cx + rr * Math.cos(a1), cy + rr * Math.sin(a1), z0,
+                                    cx + rr * Math.cos(a2), cy + rr * Math.sin(a2), z0,
+                                    cx + rr * Math.cos(a2), cy + rr * Math.sin(a2), z0 + 6,
+                                    cx + rr * Math.cos(a1), cy + rr * Math.sin(a1), z0 + 6);
+                        }
+                    }
+                    face(rgb(222, 200, 150), ellipsePts(cx, cy, hh, rr * .72, 0, Math.PI * 2, 24));
+                } else {                     // неоклассический зал с колоннадой, куполом и заводской трубой
+                    box(x, y + .2, s * 1.2, s * .8, 22, 0, p.stone, win(rgb(60, 80, 110), 2, 5));
+                    colonnade(x + .1, y + .2 + s * .8, s * 1.2 - .2, 0, 22, 5, p.wall);
+                    gable(x, y + .2, s * 1.2, s * .8, 22, 9, p.roof, p.wall, false);
+                    dome(x + s * .6, y + .2 + s * .35, .3, 31, rgb(110, 170, 150), .9);
+                    cyl(x + s * 1.35, y + .3, .14, 0, 52, p.brick);
+                    smoke(x + s * 1.35, y + .3, 54, 4);
+                }
+            }
             default -> {                     // MESO
                 if (era == 0) {
                     double z = 0;
@@ -719,6 +790,10 @@ final class CityArt {
                 }
                 pyramid(cx - bw * .2, cy - bw * .2, bw * .4, bw * .4, z, 12, p.accent, .04);
             }
+            case MEDI -> {
+                box(cx - bw * .45, cy - bw * .45, bw * .9, bw * .9, 6, z, p.wall);
+                dome(cx, cy, bw * .4, z + 6, rgb(110, 170, 150), .9);
+            }
             default -> {
                 for (int ix = -1; ix <= 1; ix += 2) {
                     for (int iy = -1; iy <= 1; iy += 2) {
@@ -738,7 +813,7 @@ final class CityArt {
         boolean horiz = Math.abs(y1 - y0) < 1e-6;
         double h = era == 0 ? 15 : 19;
         double t = .16;
-        if (era == 0) {                              // частокол
+        if (era == 0 && style != MEDI) {             // частокол (у средиземноморцев и в древности каменная стена)
             int n = (int) (Math.abs((x1 - x0) + (y1 - y0)) / .2);
             for (int i = 0; i < n; i++) {
                 double f = (double) i / n;
@@ -782,6 +857,10 @@ final class CityArt {
             case MIDE -> {
                 cyl(x, y, .3, 0, 28, p.stone);
                 dome(x, y, .3, 28, p.roof2, .8);
+            }
+            case MEDI -> {
+                box(x - .28, y - .28, .56, .56, 26, 0, p.stone);
+                hip(x - .28, y - .28, .56, .56, 26, 10, p.roof2, .06);
             }
             default -> {
                 box(x - .28, y - .28, .56, .56, 22, 0, p.stone);
