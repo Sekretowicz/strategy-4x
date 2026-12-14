@@ -25,27 +25,27 @@ class DiplomacySnapshotTest {
 
         MapSnapshot snapshot = MapSnapshot.of(world);
 
-        assertThat(snapshot.hasContact(0, 1)).isTrue();
-        assertThat(snapshot.hasEmbassy(0, 1)).isTrue();
-        assertThat(snapshot.hasEmbassy(1, 0)).isFalse();
-        assertThat(snapshot.rightOfPassage(1, 0)).isTrue();
-        assertThat(snapshot.mutualProtection(0, 1)).isFalse();
-        assertThat(snapshot.atWar(0, 2)).isTrue();
-        assertThat(snapshot.atWar(0, 1)).isFalse();
-        assertThat(snapshot.allied(1, 0, 2)).isTrue();
-        assertThat(snapshot.dealCount()).isEqualTo(2);
-        assertThat(snapshot.dealFirst(0)).isZero();
-        assertThat(snapshot.dealSecond(0)).isEqualTo(1);
-        assertThat(snapshot.dealTurnsLeft(0)).isEqualTo(19);
-        assertThat(snapshot.dealItemCount(0)).isEqualTo(2);
-        assertThat(DealRules.kind(snapshot.dealItem(0, 1))).isEqualTo(Kind.GOLD_PER_TURN);
-        assertThat(snapshot.dealNumber(1)).isEqualTo(DealRules.find(world, 0, 1, Kind.ALLIANCE, 2));
+        assertThat(snapshot.diplomacy().hasContact(0, 1)).isTrue();
+        assertThat(snapshot.diplomacy().hasEmbassy(0, 1)).isTrue();
+        assertThat(snapshot.diplomacy().hasEmbassy(1, 0)).isFalse();
+        assertThat(snapshot.diplomacy().rightOfPassage(1, 0)).isTrue();
+        assertThat(snapshot.diplomacy().mutualProtection(0, 1)).isFalse();
+        assertThat(snapshot.diplomacy().atWar(0, 2)).isTrue();
+        assertThat(snapshot.diplomacy().atWar(0, 1)).isFalse();
+        assertThat(snapshot.diplomacy().allied(1, 0, 2)).isTrue();
+        assertThat(snapshot.diplomacy().dealCount()).isEqualTo(2);
+        assertThat(snapshot.diplomacy().dealFirst(0)).isZero();
+        assertThat(snapshot.diplomacy().dealSecond(0)).isEqualTo(1);
+        assertThat(snapshot.diplomacy().dealTurnsLeft(0)).isEqualTo(19);
+        assertThat(snapshot.diplomacy().dealItemCount(0)).isEqualTo(2);
+        assertThat(DealRules.kind(snapshot.diplomacy().dealItem(0, 1))).isEqualTo(Kind.GOLD_PER_TURN);
+        assertThat(snapshot.diplomacy().dealNumber(1)).isEqualTo(DealRules.find(world, 0, 1, Kind.ALLIANCE, 2));
 
         // Снимок — копия: отмена в мире его не меняет.
-        DealRules.cancel(world, snapshot.dealNumber(0), 1);
-        assertThat(snapshot.dealCount()).isEqualTo(2);
-        assertThat(MapSnapshot.of(world).dealCount()).isEqualTo(1);
-        assertThat(MapSnapshot.of(world).brokeDeal(1, 0)).isTrue();
+        DealRules.cancel(world, snapshot.diplomacy().dealNumber(0), 1);
+        assertThat(snapshot.diplomacy().dealCount()).isEqualTo(2);
+        assertThat(MapSnapshot.of(world).diplomacy().dealCount()).isEqualTo(1);
+        assertThat(MapSnapshot.of(world).diplomacy().brokeDeal(1, 0)).isTrue();
     }
 
     @Test
@@ -55,9 +55,9 @@ class DiplomacySnapshotTest {
 
         MapSnapshot snapshot = MapSnapshot.of(world);
 
-        assertThat(snapshot.relationLocked(0, 1)).isTrue();
-        assertThat(snapshot.relationLocked(1, 0)).isTrue();
-        assertThat(snapshot.atWar(1, 0)).isTrue();
-        assertThat(snapshot.relationLocked(0, 2)).isFalse();
+        assertThat(snapshot.diplomacy().relationLocked(0, 1)).isTrue();
+        assertThat(snapshot.diplomacy().relationLocked(1, 0)).isTrue();
+        assertThat(snapshot.diplomacy().atWar(1, 0)).isTrue();
+        assertThat(snapshot.diplomacy().relationLocked(0, 2)).isFalse();
     }
 }

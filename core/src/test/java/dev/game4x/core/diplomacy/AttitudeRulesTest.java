@@ -168,10 +168,10 @@ class AttitudeRulesTest {
 
         MapSnapshot snapshot = MapSnapshot.of(world);
 
-        assertThat(snapshot.attitude(1, 0)).isEqualTo(-8);
-        assertThat(snapshot.attitudeLevel(1, 0)).isEqualTo(Level.ANNOYED);
-        assertThat(snapshot.attitude(0, 1)).isZero();
-        assertThat(snapshot.attitudeLevel(0, 0)).isEqualTo(Level.CAUTIOUS);
+        assertThat(snapshot.diplomacy().attitude(1, 0)).isEqualTo(-8);
+        assertThat(snapshot.diplomacy().attitudeLevel(1, 0)).isEqualTo(Level.ANNOYED);
+        assertThat(snapshot.diplomacy().attitude(0, 1)).isZero();
+        assertThat(snapshot.diplomacy().attitudeLevel(0, 0)).isEqualTo(Level.CAUTIOUS);
     }
 
     @Test

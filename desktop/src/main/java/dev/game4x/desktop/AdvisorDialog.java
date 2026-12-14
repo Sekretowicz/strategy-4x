@@ -128,7 +128,7 @@ final class AdvisorDialog {
             // Путь и товары спрашиваются у ядра один раз, когда советника открывают.
             tradeGoods = new int[map.playerCount()][];
             for (int other = 0; other < tradeGoods.length; other++) {
-                tradeGoods[other] = other == player || !map.hasContact(player, other) ? null : tradeDesk.apply(other);
+                tradeGoods[other] = other == player || !map.diplomacy().hasContact(player, other) ? null : tradeDesk.apply(other);
             }
         }
         if (advisor == AdvisorScreen.FOREIGN) {
@@ -250,9 +250,9 @@ final class AdvisorDialog {
             int wars = 0;
             String enemy = "";
             for (int other = 0; other < map.playerCount(); other++) {
-                if (other != player && map.hasContact(player, other) && !map.playerDefeated(other)) {
+                if (other != player && map.diplomacy().hasContact(player, other) && !map.playerDefeated(other)) {
                     known++;
-                    if (map.atWar(player, other)) {
+                    if (map.diplomacy().atWar(player, other)) {
                         wars++;
                         enemy = map.playerName(other);
                     }
@@ -359,15 +359,15 @@ final class AdvisorDialog {
         // Ввоз и вывоз — ресурсы действующих сделок игрока.
         List<TradePage.Good> imports = new ArrayList<>();
         List<TradePage.Good> exports = new ArrayList<>();
-        for (int deal = 0; deal < map.dealCount(); deal++) {
-            if (map.dealFirst(deal) != player && map.dealSecond(deal) != player) {
+        for (int deal = 0; deal < map.diplomacy().dealCount(); deal++) {
+            if (map.diplomacy().dealFirst(deal) != player && map.diplomacy().dealSecond(deal) != player) {
                 continue;
             }
-            for (int i = 0; i < map.dealItemCount(deal); i++) {
-                long item = map.dealItem(deal, i);
+            for (int i = 0; i < map.diplomacy().dealItemCount(deal); i++) {
+                long item = map.diplomacy().dealItem(deal, i);
                 if (DealRules.kind(item) == DealRules.Kind.RESOURCE) {
                     ResourceDef resource = map.resourceTypes().get(DealRules.arg(item));
-                    int partner = map.dealFirst(deal) == player ? map.dealSecond(deal) : map.dealFirst(deal);
+                    int partner = map.diplomacy().dealFirst(deal) == player ? map.diplomacy().dealSecond(deal) : map.diplomacy().dealFirst(deal);
                     TradePage.Good good = new TradePage.Good(icon(map, DealRules.arg(item)),
                             "Fine " + resource.name() + " (" + map.playerName(partner) + ")");
                     (DealRules.giver(item) == player ? exports : imports).add(good);
@@ -408,7 +408,7 @@ final class AdvisorDialog {
             }
             for (int other = 0; other < map.playerCount(); other++) {
                 int[] goods = other < tradeGoods.length ? tradeGoods[other] : null;
-                if (other == player || !map.hasContact(player, other) || map.playerDefeated(other)
+                if (other == player || !map.diplomacy().hasContact(player, other) || map.playerDefeated(other)
                         || (goods != null) != (pass == 0)) {
                     continue;
                 }
@@ -477,11 +477,11 @@ final class AdvisorDialog {
 
     /** Есть ли у двоих действующая сделка с пунктом этого вида; {@code target} — третья сторона пункта или NONE. */
     private static boolean dealt(MapSnapshot map, int a, int b, DealRules.Kind kind, int target) {
-        for (int deal = 0; deal < map.dealCount(); deal++) {
-            if (map.dealFirst(deal) == a && map.dealSecond(deal) == b
-                    || map.dealFirst(deal) == b && map.dealSecond(deal) == a) {
-                for (int i = 0; i < map.dealItemCount(deal); i++) {
-                    long item = map.dealItem(deal, i);
+        for (int deal = 0; deal < map.diplomacy().dealCount(); deal++) {
+            if (map.diplomacy().dealFirst(deal) == a && map.diplomacy().dealSecond(deal) == b
+                    || map.diplomacy().dealFirst(deal) == b && map.diplomacy().dealSecond(deal) == a) {
+                for (int i = 0; i < map.diplomacy().dealItemCount(deal); i++) {
+                    long item = map.diplomacy().dealItem(deal, i);
                     if (DealRules.kind(item) == kind && (target == MapSnapshot.NONE || DealRules.arg(item) == target)) {
                         return true;
                     }
@@ -499,7 +499,7 @@ final class AdvisorDialog {
         int slot = 1;
         int hidden = 0;
         for (int other = 0; other < map.playerCount(); other++) {
-            if (other == player || !map.hasContact(player, other) || map.playerDefeated(other)) {
+            if (other == player || !map.diplomacy().hasContact(player, other) || map.playerDefeated(other)) {
                 continue;
             }
             if (slot < ForeignPage.SLOTS) {
@@ -511,7 +511,7 @@ final class AdvisorDialog {
         List<ForeignPage.Head> heads = new ArrayList<>();
         for (int i = 0; i < slot; i++) {
             int who = seats[i];
-            int mood = who == player ? LeaderArt.HAPPY : map.atWar(player, who) ? LeaderArt.ANGRY : LeaderArt.NEUTRAL;
+            int mood = who == player ? LeaderArt.HAPPY : map.diplomacy().atWar(player, who) ? LeaderArt.ANGRY : LeaderArt.NEUTRAL;
             heads.add(new ForeignPage.Head(who, leaders.label(map, who), mood, map.playerEra(who)));
         }
         int[][][] links = new int[2][ForeignPage.SLOTS][ForeignPage.SLOTS];
@@ -536,20 +536,20 @@ final class AdvisorDialog {
                 }
                 int pa = seats[a];
                 int pb = seats[b];
-                boolean war = map.atWar(pa, pb);
+                boolean war = map.diplomacy().atWar(pa, pb);
                 int treaties = 0;
                 treaties |= war ? 1 << ForeignPage.WAR : 0;
-                treaties |= !war && map.hasContact(pa, pb) ? 1 << ForeignPage.PEACE : 0;
-                treaties |= map.mutualProtection(pa, pb) ? 1 << ForeignPage.PROTECTION : 0;
-                treaties |= map.rightOfPassage(pa, pb) ? 1 << ForeignPage.PASSAGE : 0;
-                treaties |= map.relationLocked(pa, pb) && !war ? 1 << ForeignPage.LOCKED : 0;
+                treaties |= !war && map.diplomacy().hasContact(pa, pb) ? 1 << ForeignPage.PEACE : 0;
+                treaties |= map.diplomacy().mutualProtection(pa, pb) ? 1 << ForeignPage.PROTECTION : 0;
+                treaties |= map.diplomacy().rightOfPassage(pa, pb) ? 1 << ForeignPage.PASSAGE : 0;
+                treaties |= map.diplomacy().relationLocked(pa, pb) && !war ? 1 << ForeignPage.LOCKED : 0;
                 treaties |= dealt(map, pa, pb, joint[0], MapSnapshot.NONE) ? 1 << paired[0] : 0;
                 // Торгуют — идёт сделка с ресурсом или золотом за ход; могли бы — знакомы и не воюют.
                 boolean active = dealt(map, pa, pb, DealRules.Kind.RESOURCE, MapSnapshot.NONE)
                         || dealt(map, pa, pb, DealRules.Kind.GOLD_PER_TURN, MapSnapshot.NONE);
                 int trades = 0;
                 trades |= active ? 1 << ForeignPage.ACTIVE : 0;
-                trades |= !active && !war && map.hasContact(pa, pb) ? 1 << ForeignPage.POTENTIAL : 0;
+                trades |= !active && !war && map.diplomacy().hasContact(pa, pb) ? 1 << ForeignPage.POTENTIAL : 0;
                 trades |= dealt(map, pa, pb, joint[1], MapSnapshot.NONE) ? 1 << paired[1] : 0;
                 links[0][a][b] = treaties;
                 links[1][a][b] = trades;

@@ -332,10 +332,10 @@ final class DiplomacyDialog {
      * отношения игроку не показываются; в отладке они рядом с ярлыком — «China (Annoyed, -8)».
      */
     private String title(MapSnapshot map) {
-        String level = map.attitudeLevel(other, me).name();
+        String level = map.diplomacy().attitudeLevel(other, me).name();
         String label = level.charAt(0) + level.substring(1).toLowerCase(Locale.ROOT);
         if (debug.getAsBoolean()) {
-            int points = map.attitude(other, me);
+            int points = map.diplomacy().attitude(other, me);
             label += ", " + (points > 0 ? "+" : "") + points;
         }
         return playerName(other) + " (" + label + ")";
