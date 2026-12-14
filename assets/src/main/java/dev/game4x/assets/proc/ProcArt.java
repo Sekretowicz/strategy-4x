@@ -80,6 +80,9 @@ public final class ProcArt {
         all.put("marker:body", markerBody());
         all.put("marker:ring", markerRing());
         all.put("badge", badge());
+        for (String id : ProcUnitArt.ids()) {
+            all.put("unit:" + id, ProcUnitArt.icon(id));
+        }
         for (String code : ProcEmoji.CODES) {
             RgbaImage image = ProcEmoji.load(code);
             if (image != null) {

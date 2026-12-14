@@ -125,9 +125,12 @@ public final class ProcSprites implements Disposable, dev.game4x.rendercommon.Fa
         return regions.get(name);
     }
 
-    /** Значок типа юнита (эмодзи) по id. */
+    /** Значок типа юнита по id: нарисованный кодом ({@code ProcUnitArt}), для незнакомого id — эмодзи. */
     public TextureRegion unitIcon(String id) {
-        return unitIcons.computeIfAbsent(id, key -> regions.get("em:" + ProcEmoji.forUnit(key)));
+        return unitIcons.computeIfAbsent(id, key -> {
+            TextureRegion drawn = regions.get("unit:" + key);
+            return drawn != null ? drawn : regions.get("em:" + ProcEmoji.forUnit(key));
+        });
     }
 
     public TextureRegion resourceIcon(String id, String name) {

@@ -71,6 +71,29 @@ class ProcArtTest {
     }
 
     @Test
+    void drawnUnitIconsAreVisibleAndDistinct() {
+        java.util.Set<Integer> fingerprints = new java.util.HashSet<>();
+        for (String id : ProcUnitArt.ids()) {
+            RgbaImage image = ProcUnitArt.icon(id);
+            int visible = 0;
+            for (int argb : image.argb()) {
+                if (argb >>> 24 > 128) {
+                    visible++;
+                }
+            }
+            assertThat(visible).as(id).isGreaterThan(400);
+            assertThat(java.util.Arrays.equals(image.argb(), ProcUnitArt.icon(id).argb())).as(id).isTrue();
+            fingerprints.add(java.util.Arrays.hashCode(image.argb()));
+        }
+        // у tactical_nuke и nuke один значок (сценарии называют ядерную бомбу по-разному)
+        assertThat(fingerprints).hasSize(ProcUnitArt.ids().length - 1);
+        assertThat(ALL).containsKey("unit:tank").containsKey("unit:cleopatra");
+        for (String id : new String[] {"settler", "worker", "archer", "horseman", "galley", "fighter", "icbm", "army"}) {
+            assertThat(ProcUnitArt.has(id)).as(id).isTrue();
+        }
+    }
+
+    @Test
     void iconsAreChosenByName() {
         assertThat(ProcEmoji.forUnit("catapult")).isEqualTo("1f4a3");
         assertThat(ProcEmoji.forUnit("longbowman")).isEqualTo("1f3f9");
