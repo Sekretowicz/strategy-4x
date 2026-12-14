@@ -140,15 +140,23 @@ public final class ProcSprites implements Disposable, dev.game4x.rendercommon.Fa
 
     // ---------------------------------------------------------------- рисование
 
-    /** Дома города на клетке с центром ({@code cx}, {@code cy}); ободок и флаг красятся в цвет игрока. */
+    /**
+     * Дома города на клетке с центром ({@code cx}, {@code cy}); ободок и флаг красятся в цвет игрока. Спрайт города вдвое
+     * крупнее клетки ({@link ProcArt#CITY_SCALE}) и показывается уменьшенным: мелкие детали остаются при mip-фильтрации.
+     */
     @Override
-    public void drawCity(SpriteBatch batch, int sizeLevel, Color owner, float cx, float cy) {
+    public void drawCity(SpriteBatch batch, int sizeLevel, int era, int style, Color owner, float cx, float cy) {
         float left = cx - ProcArt.SPRITE / 2f;
         float bottom = cy - (ProcArt.SPRITE - ProcArt.ANCHOR_Y);
         batch.setColor(owner);
         batch.draw(regions.get("city:ring"), left, bottom);
         batch.setColor(Color.WHITE);
-        batch.draw(regions.get("city:" + Math.max(0, Math.min(2, sizeLevel))), left, bottom);
+        String key = "city:" + Math.max(0, Math.min(ProcArt.CITY_STYLES - 1, style)) + ":" + Math.max(0, Math.min(3, era))
+                + ":" + Math.max(0, Math.min(2, sizeLevel));
+        TextureRegion houses = regions.get(key);
+        float width = houses.getRegionWidth() / (float) ProcArt.CITY_SCALE;
+        float height = houses.getRegionHeight() / (float) ProcArt.CITY_SCALE;
+        batch.draw(houses, cx - width / 2, cy - (height - ProcArt.ANCHOR_Y), width, height);
         batch.setColor(owner);
         batch.draw(regions.get("city:flag"), left, bottom);
         batch.setColor(Color.WHITE);

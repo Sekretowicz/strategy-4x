@@ -44,7 +44,6 @@ public final class Civ3CityRenderer implements Disposable {
     /** Листы городов по культурной группе: американская, европейская, средиземноморская, ближневосточная, азиатская. */
     private static final String[] SHEETS = {"rAMER", "rEURO", "rROMAN", "rMIDEAST", "rASIAN"};
     private static final int ERAS = 4;
-
     private final Optional<Texture>[] textures;
     private final CitizenHeads cultures;
     private final Optional<RgbaImage> borderSheet;
@@ -59,6 +58,8 @@ public final class Civ3CityRenderer implements Disposable {
 
     /** Собственная графика проекта: рисует города, когда листов Civ3 нет. */
     private FallbackPainter proc;
+    /** Стиль застройки для собственной графики по игроку; его выбирает клиент, здесь это просто число. */
+    private int[] procStyles = new int[0];
     private MapSnapshot map;
     /** Чьими глазами рисуется карта: под туманом — запомненные города и границы; {@link MapSnapshot#NONE} — всё как есть. */
     private int viewer = MapSnapshot.NONE;
@@ -258,6 +259,11 @@ public final class Civ3CityRenderer implements Disposable {
         this.proc = proc;
     }
 
+    /** Стиль застройки каждого игрока для {@link FallbackPainter#drawCity}; у игрока вне списка — нулевой. */
+    public void setProcStyles(int[] styles) {
+        procStyles = styles;
+    }
+
     public void drawCities(SpriteBatch batch, float dx, float dy) {
         for (int city = 0; city < map.cityCount(); city++) {
             if (map.visible(viewer, map.cityTile(city))) {
@@ -277,7 +283,8 @@ public final class Civ3CityRenderer implements Disposable {
         Optional<Texture> texture = textures[cultures.culture(owner)].or(() -> textures[1]);
         if (texture.isEmpty()) {
             if (proc != null) {
-                proc.drawCity(batch, sizeLevel, playerColors[owner % playerColors.length],
+                proc.drawCity(batch, sizeLevel, Math.max(0, Math.min(ERAS - 1, map.playerEra(owner))),
+                        owner >= 0 && owner < procStyles.length ? procStyles[owner] : 0, playerColors[owner % playerColors.length],
                         iso.worldX(grid.x(tile), grid.y(tile)) + dx, iso.worldY(grid.x(tile), grid.y(tile)) + dy);
             }
             return;

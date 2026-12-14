@@ -46,6 +46,15 @@ public final class ProcArt {
     public static final int MARKER_DISC_R = 15;
     public static final int BADGE = 32;
     public static final int VARIANTS = 3;
+    /** Стили городов (культуры): европейский, восточноазиатский, ближневосточный, мезоамериканский, африканский. */
+    public static final int CITY_EURO = 0;
+    public static final int CITY_ASIA = 1;
+    public static final int CITY_MIDE = 2;
+    public static final int CITY_MESO = 3;
+    public static final int CITY_AFRI = 4;
+    public static final int CITY_STYLES = CityArt.STYLES;
+    /** Холст города вдвое крупнее клетки; во сколько раз его уменьшают при показе. */
+    public static final int CITY_SCALE = 2;
 
     private ProcArt() {
     }
@@ -68,8 +77,12 @@ public final class ProcArt {
             all.put("o:snow:" + v, mountains(v, true));
             all.put("o:marsh:" + v, marsh(v));
         }
-        for (int level = 0; level < 3; level++) {
-            all.put("city:" + level, city(level));
+        for (int style = 0; style < CityArt.STYLES; style++) {
+            for (int era = 0; era < CityArt.ERAS; era++) {
+                for (int level = 0; level < CityArt.LEVELS; level++) {
+                    all.put("city:" + style + ":" + era + ":" + level, city(style, era, level));
+                }
+            }
         }
         all.put("city:ring", cityRing());
         all.put("city:flag", flag());
@@ -527,116 +540,13 @@ public final class ProcArt {
 
     // ---------------------------------------------------------------- город
 
-    /** Дома города: размер 0 — посёлок, 1 — город, 2 — большой город. Крыши терракотовые, игрок — флагом и ободком. */
-    public static RgbaImage city(int level) {
-        BufferedImage im = image(SPRITE, SPRITE);
-        Graphics2D g = graphics(im);
-        // Площадка под застройку.
-        g.setColor(new Color(0, 0, 0, 40));
-        g.fill(diamond(66, ANCHOR_Y + 2, 56, 28));
-        g.setPaint(new GradientPaint(0, ANCHOR_Y - 28, new Color(196, 176, 130), 0, ANCHOR_Y + 28,
-                new Color(166, 146, 104)));
-        g.fill(diamond(64, ANCHOR_Y, 54, 27));
-        Color[] roofs = {new Color(190, 86, 62), new Color(176, 98, 60), new Color(160, 72, 58), new Color(204, 120, 70)};
-        double[][] houses;
-        double[][] towers;
-        if (level == 0) {
-            houses = new double[][] {{-0.40, -0.05, 0.30, 0.28, 17}, {0.12, 0.18, 0.30, 0.30, 15}, {0.22, -0.40, 0.26, 0.24, 13}};
-            towers = new double[0][];
-        } else if (level == 1) {
-            houses = new double[][] {{-0.62, 0.0, 0.28, 0.26, 17}, {-0.20, -0.52, 0.28, 0.26, 16}, {0.34, -0.50, 0.28, 0.26, 15},
-                    {-0.30, 0.34, 0.30, 0.28, 18}, {0.24, 0.28, 0.30, 0.30, 16}, {0.62, 0.0, 0.24, 0.24, 14}};
-            towers = new double[][] {{-0.1, -0.04, 0.20, 0.20, 36}};
-        } else {
-            houses = new double[][] {{-0.74, 0.0, 0.26, 0.24, 18}, {-0.40, -0.58, 0.26, 0.24, 17}, {0.08, -0.74, 0.26, 0.24, 16},
-                    {0.56, -0.50, 0.26, 0.24, 17}, {-0.52, 0.42, 0.28, 0.26, 20}, {0.0, 0.62, 0.28, 0.26, 18},
-                    {0.58, 0.30, 0.28, 0.26, 19}, {0.76, -0.06, 0.22, 0.22, 15}, {-0.30, 0.0, 0.26, 0.24, 24}};
-            towers = new double[][] {{0.16, -0.12, 0.24, 0.24, 50}, {-0.60, -0.28, 0.18, 0.18, 34}};
-        }
-        // Сзади вперёд: по сумме u + v.
-        java.util.List<double[]> all = new java.util.ArrayList<>();
-        for (double[] h : houses) {
-            all.add(new double[] {h[0], h[1], h[2], h[3], h[4], 0});
-        }
-        for (double[] t : towers) {
-            all.add(new double[] {t[0], t[1], t[2], t[3], t[4], 1});
-        }
-        all.sort((p, q) -> Double.compare(p[0] + p[1], q[0] + q[1]));
-        int index = 0;
-        for (double[] b : all) {
-            if (b[5] == 0) {
-                house(g, b[0], b[1], b[2], b[3], (float) b[4], roofs[index % roofs.length]);
-            } else {
-                tower(g, b[0], b[1], b[2], b[3], (float) b[4]);
-            }
-            index++;
-        }
-        g.dispose();
-        return rgba(im);
-    }
-
-    private static Point2D.Float p(double u, double v, double z) {
-        return new Point2D.Float((float) (64 + (u - v) * 32), (float) (ANCHOR_Y + (u + v) * 16 - z));
-    }
-
-    private static Path2D poly(Point2D.Float... points) {
-        Path2D path = new Path2D.Float();
-        path.moveTo(points[0].x, points[0].y);
-        for (int i = 1; i < points.length; i++) {
-            path.lineTo(points[i].x, points[i].y);
-        }
-        path.closePath();
-        return path;
-    }
-
-    private static void fillOutlined(Graphics2D g, Path2D shape, Color fill) {
-        g.setColor(fill);
-        g.fill(shape);
-        g.setColor(new Color(50, 30, 20, 90));
-        g.setStroke(new BasicStroke(0.9f));
-        g.draw(shape);
-    }
-
-    private static void house(Graphics2D g, double cu, double cv, double du, double dv, float h, Color roof) {
-        du *= 1.3;
-        dv *= 1.3;
-        h *= 1.25f;
-        double u0 = cu - du / 2;
-        double u1 = cu + du / 2;
-        double v0 = cv - dv / 2;
-        double v1 = cv + dv / 2;
-        double um = cu;
-        float rise = h * 0.55f;
-        // Стена, смотрящая вдоль v (левая нижняя) с фронтоном, и стена вдоль u (правая нижняя).
-        fillOutlined(g, poly(p(u0, v1, 0), p(u1, v1, 0), p(u1, v1, h), p(um, v1, h + rise), p(u0, v1, h)),
-                new Color(240, 226, 198));
-        fillOutlined(g, poly(p(u1, v0, 0), p(u1, v1, 0), p(u1, v1, h), p(u1, v0, h)), new Color(204, 188, 158));
-        fillOutlined(g, poly(p(u0, v0, h), p(u0, v1, h), p(um, v1, h + rise), p(um, v0, h + rise)), scale(roof, 1.12f));
-        fillOutlined(g, poly(p(u1, v0, h), p(u1, v1, h), p(um, v1, h + rise), p(um, v0, h + rise)), scale(roof, 0.78f));
-        // Окошко и дверь на фронтоне.
-        g.setColor(new Color(70, 50, 36, 190));
-        g.fill(poly(p(um - du * 0.1, v1, 2), p(um + du * 0.1, v1, 2), p(um + du * 0.1, v1, h * 0.55), p(um - du * 0.1, v1, h * 0.55)));
-    }
-
-    private static void tower(Graphics2D g, double cu, double cv, double du, double dv, float h) {
-        du *= 1.25;
-        dv *= 1.25;
-        h *= 1.2f;
-        double u0 = cu - du / 2;
-        double u1 = cu + du / 2;
-        double v0 = cv - dv / 2;
-        double v1 = cv + dv / 2;
-        fillOutlined(g, poly(p(u0, v1, 0), p(u1, v1, 0), p(u1, v1, h), p(u0, v1, h)), new Color(224, 218, 206));
-        fillOutlined(g, poly(p(u1, v0, 0), p(u1, v1, 0), p(u1, v1, h), p(u1, v0, h)), new Color(180, 174, 164));
-        float rise = h * 0.45f;
-        Point2D.Float apex = p(cu, cv, h + rise);
-        Color roof = new Color(150, 66, 56);
-        fillOutlined(g, poly(p(u0, v0, h), p(u0, v1, h), apex), scale(roof, 1.1f));
-        fillOutlined(g, poly(p(u0, v1, h), p(u1, v1, h), apex), scale(roof, 1.0f));
-        fillOutlined(g, poly(p(u1, v0, h), p(u1, v1, h), apex), scale(roof, 0.74f));
-        g.setColor(new Color(60, 44, 36, 200));
-        g.fill(poly(p(cu - du * 0.12, v1, h * 0.55), p(cu + du * 0.12, v1, h * 0.55), p(cu + du * 0.12, v1, h * 0.8),
-                p(cu - du * 0.12, v1, h * 0.8)));
+    /**
+     * Дома города стиля {@code style} ({@link #CITY_EURO}..{@link #CITY_AFRI}), эпохи {@code era} (0..3) и размера
+     * {@code level} (0 — малый город, 1 — город, 2 — мегаполис). Холст {@link CityArt#W}×{@link CityArt#H} вдвое крупнее
+     * {@link #SPRITE}: рисуют его в половину размера; центр ромба клетки — в ({@code W / 2}, {@link CityArt#ANCHOR}).
+     */
+    public static RgbaImage city(int style, int era, int level) {
+        return CityArt.build(style, era, level);
     }
 
     /** Белый ободок площадки города: красится в цвет игрока. */

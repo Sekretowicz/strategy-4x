@@ -59,6 +59,7 @@ import dev.game4x.core.data.CityGovernor;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.rules.GovernmentRules;
 import dev.game4x.assets.civ3.Civ3UnitArt;
+import dev.game4x.assets.proc.ProcArt;
 import dev.game4x.civ3.Civ3Scenario;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.Job;
@@ -170,6 +171,15 @@ public final class PrototypeGame extends ApplicationAdapter {
     };
     /** Цвет каждого игрока по его номеру; содержимое меняется при смене карты, сам массив — нет. */
     private static final Color[] PLAYER_COLORS = new Color[32];
+    /**
+     * Стиль собственных городов по культурной группе Civ3 (американская, европейская, средиземноморская, ближневосточная,
+     * азиатская): американская — мезоамериканский, европейская и средиземноморская — европейский, ближневосточная —
+     * ближневосточный, азиатская — восточноазиатский. Африканский стиль ({@code ProcArt.CITY_AFRI}) отдельной группы
+     * в Civ3 не имеет и ждёт своей культуры в данных.
+     */
+    private static final int[] PROC_STYLE_OF_GROUP = {ProcArt.CITY_MESO, ProcArt.CITY_EURO, ProcArt.CITY_EURO,
+            ProcArt.CITY_MIDE, ProcArt.CITY_ASIA};
+    private int[] procCityStyles = new int[0];
 
     static {
         for (int player = 0; player < PLAYER_COLORS.length; player++) {
@@ -1821,6 +1831,10 @@ public final class PrototypeGame extends ApplicationAdapter {
                     : civCultures.getOrDefault(shown.playerCiv(player).id(), 1);
         }
         citizenHeads.setPlayerCultures(cultures);
+        procCityStyles = new int[cultures.length];
+        for (int player = 0; player < cultures.length; player++) {
+            procCityStyles[player] = PROC_STYLE_OF_GROUP[Math.max(0, Math.min(PROC_STYLE_OF_GROUP.length - 1, cultures[player]))];
+        }
         citizenHeads.setPlayerColors(palettes);
         String[] leaderKeys = new String[shown.playerCount()];
         String[] leaderTitles = new String[shown.playerCount()];
@@ -1860,6 +1874,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         cities = new Civ3CityRenderer(civ3, iso, map, PLAYER_COLORS, citizenHeads);
         cities.setProc(proc);
+        cities.setProcStyles(procCityStyles);
         cities.update(map, viewer());
         units.setViewer(viewer());
         pathfinder = new Pathfinder(grid);
