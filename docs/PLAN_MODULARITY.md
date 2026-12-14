@@ -167,12 +167,23 @@ Gate: тесты импортёра (`Civ3RulesetTest`, `WondersImportTest`) б�
 
 ## Фаза 5. Разделение `World` (L)
 
-Отдельные классы состояния в `core.world`: `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState, UnitState`, `DiplomacyState`, `TradeState`, `BarbarianState`, `ColonyState`,
-`VisionState, PlayerState, CityState, UnitState`, затем игроки и технологии, `GovernorState`, и в конце `Cities`, `Units`. `World` держит их финальными полями
-(`world.diplomacy()`), без делегирующих методов — иначе остаётся божественный API. Соответствующие `*Rules` принимают
-своё состояние.
+Отдельные классы состояния в `core.world`: `VictoryState`, `TradeState`, `BarbarianState`, `ColonyState`, `DiplomacyState`,
+`VisionState`, `PlayerState` (казна, ставки, исследования, технологии, правительство, поручения наместника, кто ходит
+человеком), `CityState` (массивы по номеру города), `UnitState` (массивы по номеру юнита, стопки по клеткам, свободные номера).
+`World` держит их финальными полями (`world.diplomacy()`, `world.players()`, `world.cities()`, `world.units()`...), без
+делегирующих методов — иначе остаётся божественный API. `World` ведёт то, что связывает состояния: заводит и стирает
+города и юнитов (клетки, обзор, торговля, победа), передаёт владельца, снимает покров, считает отпечаток.
 
-**Состояние:** `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState, UnitState` выделен (`world.victory()`: очки, счёт, короли, точки победы, победитель; короли и «был в партии» считает мир через package-private хуки); `WorldSave` обходит вложенные состояния (поля с приставкой «состояние.»); вызовы правились по ошибкам компиляции (скрипт по `file:line:col`), отпечатки и тесты те же. Дальше — по списку ниже.
+**Состояние: сделано.** `World` с 3000 строк до 1220. `WorldSave` обходит вложенные состояния (поля с приставкой «состояние.»);
+вызовы правились по ошибкам компиляции (скрипт по `file:line:col`), отпечатки и тесты те же, `AutoplayBenchmarkTest` не
+медленнее (игроки ≈42 мс/ход при 50 до разделения; отпечаток `f4a9d91f3d1ae60a` тот же). Сохранение `playtest/saves/settled4-1.save`
+снято заново: имена полей в нём стали вложенными.
+
+**Не сделано, решено оставить:** цикл пакетов `diplomacy<->mechanics` (в `ArchitectureTest.PACKAGE_CYCLES`). Он держится
+на объявлении войны: удар и захват города в `mechanics` зовут `DiplomacyRules.provoke`, а война рвёт сделки (`DealRules`),
+которые читают торговлю и исследования из `mechanics`. Разорвать можно только обратным вызовом или переносом `DealRules`,
+`AttitudeRules`, `EspionageRules` выше `mechanics` вместе с половиной `DiplomacyRules`; выгоды мало, а решение «дипломатия — свой
+пакет, они зовут друг друга» уже записано в `diplomacy/CLAUDE.md`. Новые циклы храповик не пустит.
 
 Порядок: Victory → Trade → Barbarians, Colonies → Diplomacy (после Фазы 1) → Vision → игроки/технологии → города и юниты.
 Один коммит на состояние: правка вызовов, `./check.cmd`, отпечатки равны исходным.
