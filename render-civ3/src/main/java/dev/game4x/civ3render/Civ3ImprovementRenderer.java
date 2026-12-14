@@ -165,8 +165,8 @@ public final class Civ3ImprovementRenderer implements Disposable {
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
             victory.ifPresent(t -> add(left, bottom, t, 0, 0));
         }
-        for (int camp = 0; camp < map.campCount(); camp++) {
-            int tile = map.campTile(camp);
+        for (int camp = 0; camp < map.units().campCount(); camp++) {
+            int tile = map.units().campTile(camp);
             if (!map.sight().visible(viewer, tile)) {
                 continue;
             }

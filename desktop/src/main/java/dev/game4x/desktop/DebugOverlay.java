@@ -157,23 +157,23 @@ final class DebugOverlay {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glLineWidth(2);
         shapes.begin(ShapeRenderer.ShapeType.Line);
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit)) {
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            if (!map.units().unitExists(unit)) {
                 continue;
             }
-            UnitOrder order = map.unitOrder(unit);
-            int goal = map.unitGoal(unit);
+            UnitOrder order = map.units().unitOrder(unit);
+            int goal = map.units().unitGoal(unit);
             if (goal == MapSnapshot.NONE || goal < 0 || goal >= grid.tileCount() || order == UnitOrder.NONE
                     || order == UnitOrder.FORTIFY || order == UnitOrder.SENTRY || order == UnitOrder.INTERCEPT) {
                 continue;
             }
-            Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
+            Color owner = playerColors[map.units().unitOwner(unit) % playerColors.length];
             switch (order) {
                 case ASSAULT, RAID, HUNT -> shapes.setColor(1f, 0.15f, 0.1f, 0.9f);
                 case FERRY, ESCORT -> shapes.setColor(0.2f, 0.9f, 1f, 0.9f);
                 default -> shapes.setColor(owner.r, owner.g, owner.b, 0.9f);
             }
-            int tile = map.unitTile(unit);
+            int tile = map.units().unitTile(unit);
             float x = iso.worldX(grid.x(tile), grid.y(tile));
             float y = iso.worldY(grid.x(tile), grid.y(tile));
             // Короткой дорогой: на замкнутой карте цель бывает «через край».

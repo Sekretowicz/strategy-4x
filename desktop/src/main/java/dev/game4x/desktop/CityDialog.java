@@ -91,7 +91,7 @@ final class CityDialog {
                 building = map.buildings().get(construction).id();
                 title = map.buildings().get(construction).name();
             } else if (build != MapSnapshot.NONE) {
-                unit = map.unitTypes().get(build).id();
+                unit = map.units().unitTypes().get(build).id();
                 title = UnitNames.display(unit);
             }
             int turns = map.cityBuildTurns(other);
@@ -116,7 +116,7 @@ final class CityDialog {
         if (city < 0 || city >= map.cityCount()) {
             return list;
         }
-        int units = map.unitTypes().size();
+        int units = map.units().unitTypes().size();
         int construction = map.cityConstruction(city);
         int current = construction == MapSnapshot.NONE ? map.cityBuild(city) : units + construction;
         for (int item = 0; item < units + map.buildings().size(); item++) {
@@ -130,7 +130,7 @@ final class CityDialog {
                 list.add(new CityScreen.ChooserEntry(item, "", def.id(), def.name(), "", turns < 0 ? "-" : turns(turns),
                         item == current, false));
             } else {
-                var def = map.unitTypes().get(item);
+                var def = map.units().unitTypes().get(item);
                 int left = map.cityBuildTurns(city, item);
                 list.add(new CityScreen.ChooserEntry(item, def.id(), "", UnitNames.display(def.id()),
                         def.attack() + "." + def.defense() + "." + def.moves(), left < 0 ? "-" : turns(left), item == current,
@@ -202,18 +202,18 @@ final class CityDialog {
         } else if (build == MapSnapshot.NONE) {
             product = new CityScreen.Product(0, "", "", "Nothing to build", 0, 0);
         } else {
-            String id = map.unitTypes().get(build).id();
-            boolean waits = left == 1 && map.unitTypes().get(build).populationCost() >= population;
+            String id = map.units().unitTypes().get(build).id();
+            boolean waits = left == 1 && map.units().unitTypes().get(build).populationCost() >= population;
             product = new CityScreen.Product(1, id, UnitNames.display(id),
                     left < 0 ? "No shields" : waits ? "Needs citizens" : "Complete in " + turns(left),
                     map.cityShieldStock(city), cost);
         }
         List<CityScreen.Soldier> garrison = new ArrayList<>();
-        for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && garrison.size() < 13;
-                unit = map.nextUnit(unit)) {
-            int moves = map.unitMoves(unit);
-            int led = moves <= 0 ? 2 : moves < map.unitDef(unit).moves() * map.moveScale() ? 1 : 0;
-            garrison.add(new CityScreen.Soldier(map.unitDef(unit).id(), map.unitHitPoints(unit), map.unitMaxHitPoints(unit), led));
+        for (int unit = map.units().firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE && garrison.size() < 13;
+                unit = map.units().nextUnit(unit)) {
+            int moves = map.units().unitMoves(unit);
+            int led = moves <= 0 ? 2 : moves < map.units().unitDef(unit).moves() * map.units().moveScale() ? 1 : 0;
+            garrison.add(new CityScreen.Soldier(map.units().unitDef(unit).id(), map.units().unitHitPoints(unit), map.units().unitMaxHitPoints(unit), led));
         }
         int science = map.cityScience(city);
         int taxes = map.cityTaxes(city);

@@ -254,7 +254,7 @@ class WorkRulesTest {
 
         UnitRules.endTurn(world);
         assertThat(world.units().moves(warrior)).isEqualTo(3);
-        assertThat(MapSnapshot.of(world).moveScale()).isEqualTo(3);
+        assertThat(MapSnapshot.of(world).units().moveScale()).isEqualTo(3);
     }
 
     @Test

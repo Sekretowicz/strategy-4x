@@ -150,7 +150,7 @@ public final class CityLabels implements Disposable {
         }
         int turns = map.cityBuildTurns(city);
         String name = construction != MapSnapshot.NONE ? map.buildings().get(construction).name()
-                : UnitNames.display(map.unitTypes().get(build).id());
+                : UnitNames.display(map.units().unitTypes().get(build).id());
         return name + " : " + (turns < 0 ? "-" : turns);
     }
 

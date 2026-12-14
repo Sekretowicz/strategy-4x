@@ -231,8 +231,8 @@ final class AdvisorDialog {
         if (screen.kind() == AdvisorScreen.MILITARY) {
             military.setView(militaryView(map, player));
             int units = 0;
-            for (int unit = 0; unit < map.unitSlots(); unit++) {
-                units += map.unitExists(unit) && map.unitOwner(unit) == player && map.unitDef(unit).attack() > 0 ? 1 : 0;
+            for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+                units += map.units().unitExists(unit) && map.units().unitOwner(unit) == player && map.units().unitDef(unit).attack() > 0 ? 1 : 0;
             }
             // Сравнение с армией выбранной цивилизации; разница меньше трети считается равенством.
             int ours = armyStrength(map, player);
@@ -311,7 +311,7 @@ final class AdvisorDialog {
             if (map.cityConstruction(city) != MapSnapshot.NONE) {
                 title = map.buildings().get(map.cityConstruction(city)).name();
             } else if (build != MapSnapshot.NONE) {
-                unit = map.unitTypes().get(build).id();
+                unit = map.units().unitTypes().get(build).id();
                 title = UnitNames.display(unit);
             }
             cities.add(new DomesticPage.City(city, map.cityName(city), map.cityDisorder(city), surplus < 0, values,
@@ -430,9 +430,9 @@ final class AdvisorDialog {
     /** Что технология откроет игроку: юниты, положенные его цивилизации, затем постройки и чудеса (не больше шести). */
     private List<SciencePage.Unlock> unlocks(MapSnapshot map, int player, TechDef def) {
         List<SciencePage.Unlock> list = new ArrayList<>();
-        for (int type = 0; type < map.unitTypes().size() && list.size() < 6; type++) {
-            if (def.id().equals(map.unitTypes().get(type).requiresTech()) && map.players().playerUnitAvailable(player, type)) {
-                String id = map.unitTypes().get(type).id();
+        for (int type = 0; type < map.units().unitTypes().size() && list.size() < 6; type++) {
+            if (def.id().equals(map.units().unitTypes().get(type).requiresTech()) && map.players().playerUnitAvailable(player, type)) {
+                String id = map.units().unitTypes().get(type).id();
                 list.add(new SciencePage.Unlock(unitPediaKeys.get(id), id));
             }
         }
@@ -571,9 +571,9 @@ final class AdvisorDialog {
     /** Грубая сила армии для реплики советника: сумма атаки и защиты всех юнитов. */
     private static int armyStrength(MapSnapshot map, int owner) {
         int strength = 0;
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (map.unitExists(unit) && map.unitOwner(unit) == owner) {
-                strength += map.unitDef(unit).attack() + map.unitDef(unit).defense();
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            if (map.units().unitExists(unit) && map.units().unitOwner(unit) == owner) {
+                strength += map.units().unitDef(unit).attack() + map.units().unitDef(unit).defense();
             }
         }
         return strength;
@@ -581,8 +581,8 @@ final class AdvisorDialog {
 
     private static MilitaryPage.Unit armyUnit(MapSnapshot map, int unit) {
         var grid = map.grid();
-        int tile = map.unitTile(unit);
-        return new MilitaryPage.Unit(unit, map.unitDef(unit).id(), map.unitOwner(unit),
+        int tile = map.units().unitTile(unit);
+        return new MilitaryPage.Unit(unit, map.units().unitDef(unit).id(), map.units().unitOwner(unit),
                 (grid.x(tile) + 0.5f) / grid.width(), 1 - (grid.y(tile) + 0.5f) / grid.height());
     }
 
@@ -592,20 +592,20 @@ final class AdvisorDialog {
         }
         List<MilitaryPage.Unit> all = new ArrayList<>();
         List<List<MilitaryPage.Unit>> byType = new ArrayList<>();
-        for (int type = 0; type < map.unitTypes().size(); type++) {
+        for (int type = 0; type < map.units().unitTypes().size(); type++) {
             byType.add(new ArrayList<>());
         }
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (map.unitExists(unit) && map.unitOwner(unit) == owner) {
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            if (map.units().unitExists(unit) && map.units().unitOwner(unit) == owner) {
                 MilitaryPage.Unit entry = armyUnit(map, unit);
                 all.add(entry);
-                byType.get(map.unitTypeIndex(unit)).add(entry);
+                byType.get(map.units().unitTypeIndex(unit)).add(entry);
             }
         }
         List<MilitaryPage.TypeLine> types = new ArrayList<>();
         for (int type = 0; type < byType.size(); type++) {
             if (!byType.get(type).isEmpty()) {
-                String id = map.unitTypes().get(type).id();
+                String id = map.units().unitTypes().get(type).id();
                 types.add(new MilitaryPage.TypeLine(id, UnitNames.display(id), byType.get(type)));
             }
         }
@@ -615,16 +615,16 @@ final class AdvisorDialog {
                 continue;
             }
             List<MilitaryPage.Unit> garrison = new ArrayList<>();
-            for (int unit = map.firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE; unit = map.nextUnit(unit)) {
+            for (int unit = map.units().firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE; unit = map.units().nextUnit(unit)) {
                 garrison.add(armyUnit(map, unit));
             }
             // Справа — военный юнит, который город строит, и через сколько ходов достроит.
             int build = map.cityBuild(city);
             int turns = map.cityBuildTurns(city);
             boolean military = build != MapSnapshot.NONE
-                    && (map.unitTypes().get(build).attack() > 0 || map.unitTypes().get(build).defense() > 0);
+                    && (map.units().unitTypes().get(build).attack() > 0 || map.units().unitTypes().get(build).defense() > 0);
             cities.add(new MilitaryPage.CityLine(city, map.cityName(city), garrison,
-                    military ? map.unitTypes().get(build).id() : "", owner,
+                    military ? map.units().unitTypes().get(build).id() : "", owner,
                     military ? (turns < 0 ? "never" : turns + (turns == 1 ? " turn" : " turns")) : ""));
         }
         return new MilitaryPage.Side(owner, cities, types, all);
@@ -632,8 +632,8 @@ final class AdvisorDialog {
 
     private MilitaryPage.View militaryView(MapSnapshot map, int player) {
         int total = 0;
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            total += map.unitExists(unit) && map.unitOwner(unit) == player ? 1 : 0;
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            total += map.units().unitExists(unit) && map.units().unitOwner(unit) == player ? 1 : 0;
         }
         List<String> counters = List.of("Total Units", Integer.toString(total), "Allowed Units", "no limit",
                 "Army Support Cost", "0 gold/turn");

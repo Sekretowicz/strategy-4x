@@ -70,8 +70,8 @@ class ExperienceTest {
         assertThat(world.units().maxHitPoints(unit)).isEqualTo(2);
 
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.unitMaxHitPoints(unit)).isEqualTo(2);
-        assertThat(snapshot.unitLevelName(unit)).isEqualTo("Conscript");
+        assertThat(snapshot.units().unitMaxHitPoints(unit)).isEqualTo(2);
+        assertThat(snapshot.units().unitLevelName(unit)).isEqualTo("Conscript");
     }
 
     @Test
@@ -229,7 +229,7 @@ class ExperienceTest {
         CombatRules.attack(plain, horseman, at(21, 21), new SplittableRandom(5), rounds);
         assertThat(rounds.retreated()).isEqualTo(Rounds.NOBODY);
         assertThat(rounds.promoted()).isFalse();
-        assertThat(MapSnapshot.of(plain).unitLevelName(plain.units().firstAt(at(21, 21)) == World.NONE
+        assertThat(MapSnapshot.of(plain).units().unitLevelName(plain.units().firstAt(at(21, 21)) == World.NONE
                 ? horseman : plain.units().firstAt(at(21, 21)))).isEmpty();
     }
 }

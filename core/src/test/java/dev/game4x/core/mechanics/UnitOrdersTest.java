@@ -77,7 +77,7 @@ class UnitOrdersTest {
         assertThat(UnitRules.fortify(world, warrior)).isTrue();
         assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.FORTIFY.ordinal());
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 21), warrior)).isEqualTo(10 + 25);
-        assertThat(MapSnapshot.of(world).unitOrder(warrior)).isEqualTo(UnitOrder.FORTIFY);
+        assertThat(MapSnapshot.of(world).units().unitOrder(warrior)).isEqualTo(UnitOrder.FORTIFY);
         // Укрепившегося «следующий юнит» не предлагает, и приказ переживает конец хода.
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(other);
         UnitRules.endTurn(world, pathfinder, scratch);
@@ -135,7 +135,7 @@ class UnitOrdersTest {
         assertThat(UnitRules.goTo(world, warrior, goal, pathfinder, scratch)).isEqualTo(1);
         assertThat(world.units().tile(warrior)).isEqualTo(at(22, 20));
         assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
-        assertThat(MapSnapshot.of(world).unitGoal(warrior)).isEqualTo(goal);
+        assertThat(MapSnapshot.of(world).units().unitGoal(warrior)).isEqualTo(goal);
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(World.NONE);
 
         UnitRules.endTurn(world, pathfinder, scratch);

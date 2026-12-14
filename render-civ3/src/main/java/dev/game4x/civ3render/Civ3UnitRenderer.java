@@ -95,8 +95,8 @@ public final class Civ3UnitRenderer implements Disposable {
     }
 
     public void drawLed(SpriteBatch batch, MapSnapshot map, int unit, float x, float y, float scale) {
-        int moves = map.unitMoves(unit);
-        int led = moves <= 0 ? LED_SPENT : moves < map.unitDef(unit).moves() * map.moveScale() ? LED_MOVED : LED_FRESH;
+        int moves = map.units().unitMoves(unit);
+        int led = moves <= 0 ? LED_SPENT : moves < map.units().unitDef(unit).moves() * map.units().moveScale() ? LED_MOVED : LED_FRESH;
         leds.ifPresent(sheet -> batch.draw(sheet, x, y, LED_SIZE * scale, LED_SIZE * scale, 1 + led * LED_PITCH, 1,
                 LED_SIZE, LED_SIZE, false, false));
     }
@@ -114,12 +114,12 @@ public final class Civ3UnitRenderer implements Disposable {
         if (animator.clears(tile) || !map.sight().visible(viewer, tile)) {
             return MapSnapshot.NONE;
         }
-        if (map.unitExists(selected) && map.unitTile(selected) == tile && !animator.hides(selected)) {
+        if (map.units().unitExists(selected) && map.units().unitTile(selected) == tile && !animator.hides(selected)) {
             return selected;
         }
-        int unit = map.firstUnitAt(tile);
+        int unit = map.units().firstUnitAt(tile);
         while (unit != MapSnapshot.NONE && animator.hides(unit)) {
-            unit = map.nextUnit(unit);
+            unit = map.units().nextUnit(unit);
         }
         return unit;
     }
@@ -144,11 +144,11 @@ public final class Civ3UnitRenderer implements Disposable {
     public void drawBases(ShapeRenderer shapes, OrthographicCamera camera, MapSnapshot map, Color[] playerColors,
                    int selected, float blink, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected, animator) != unit) {
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            if (!map.units().unitExists(unit) || shownUnit(map, map.units().unitTile(unit), selected, animator) != unit) {
                 continue;
             }
-            int tile = map.unitTile(unit);
+            int tile = map.units().unitTile(unit);
             float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
             float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
             if (!visible(camera, cx, cy)) {
@@ -159,16 +159,16 @@ public final class Civ3UnitRenderer implements Disposable {
                 shapes.ellipse(cx - BASE_W / 2 - 5, cy - BASE_H / 2 - 9, BASE_W + 10, BASE_H + 6);
             }
             // Спрайту подставка не нужна: владельца видно по одежде, как в оригинале.
-            if (proc == null && sprites.clip(sprites.look(map.unitDef(unit).id(), map.unitOwner(unit)), Civ3UnitArt.DEFAULT) == null) {
-                Color owner = playerColors[map.unitOwner(unit) % playerColors.length];
+            if (proc == null && sprites.clip(sprites.look(map.units().unitDef(unit).id(), map.units().unitOwner(unit)), Civ3UnitArt.DEFAULT) == null) {
+                Color owner = playerColors[map.units().unitOwner(unit) % playerColors.length];
                 shapes.setColor(0, 0, 0, 0.55f);
                 shapes.ellipse(cx - BASE_W / 2 - 1, cy - BASE_H / 2 - 7, BASE_W + 2, BASE_H + 2);
                 // Юнит, который в этом ходу уже сходил, стоит на потускневшей подставке.
-                float light = map.unitMoves(unit) > 0 ? 1f : 0.55f;
+                float light = map.units().unitMoves(unit) > 0 ? 1f : 0.55f;
                 shapes.setColor(owner.r * light, owner.g * light, owner.b * light, 1);
                 shapes.ellipse(cx - BASE_W / 2, cy - BASE_H / 2 - 6, BASE_W, BASE_H);
             }
-            drawHealth(shapes, cx, cy, map.unitHitPoints(unit), map.unitMaxHitPoints(unit));
+            drawHealth(shapes, cx, cy, map.units().unitHitPoints(unit), map.units().unitMaxHitPoints(unit));
         }
     }
 
@@ -208,22 +208,22 @@ public final class Civ3UnitRenderer implements Disposable {
     public void drawIcons(SpriteBatch batch, BitmapFont font, OrthographicCamera camera, MapSnapshot map,
                    Color[] playerColors, int selected, float seconds, float dx, float dy, UnitAnimator animator) {
         GridTopology grid = map.grid();
-        for (int unit = 0; unit < map.unitSlots(); unit++) {
-            if (!map.unitExists(unit) || shownUnit(map, map.unitTile(unit), selected, animator) != unit) {
+        for (int unit = 0; unit < map.units().unitSlots(); unit++) {
+            if (!map.units().unitExists(unit) || shownUnit(map, map.units().unitTile(unit), selected, animator) != unit) {
                 continue;
             }
-            int tile = map.unitTile(unit);
+            int tile = map.units().unitTile(unit);
             float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
             float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
             if (!visible(camera, cx, cy)) {
                 continue;
             }
-            Integer icon = icons.get(map.unitDef(unit).id());
+            Integer icon = icons.get(map.units().unitDef(unit).id());
             // Облик зависит от эпохи владельца: у рабочих и поселенцев новой эпохи свои ролики.
-            String id = sprites.look(map.unitDef(unit).id(), map.unitOwner(unit));
+            String id = sprites.look(map.units().unitDef(unit).id(), map.units().unitOwner(unit));
             Civ3UnitSprites.Clip clip = sprites.clip(id, Civ3UnitArt.DEFAULT);
             // Рабочий за работой машет инструментом; остальные стоят, выбранный — переминается.
-            Job job = map.unitJob(unit);
+            Job job = map.units().unitJob(unit);
             Civ3UnitSprites.Clip working = job == null || clip == null ? null : sprites.clip(id, switch (job) {
                 case ROAD, RAILROAD -> Civ3UnitArt.ROAD;
                 case MINE -> Civ3UnitArt.MINE;
@@ -233,32 +233,32 @@ public final class Civ3UnitRenderer implements Disposable {
             case CLEAR_WETLANDS -> Civ3UnitArt.JUNGLE;
             });
             // Укрепившийся замер в последнем кадре своего ролика «укрепиться».
-            Civ3UnitSprites.Clip fortified = clip == null || map.unitOrder(unit) != UnitOrder.FORTIFY ? null
+            Civ3UnitSprites.Clip fortified = clip == null || map.units().unitOrder(unit) != UnitOrder.FORTIFY ? null
                     : sprites.clip(id, Civ3UnitArt.FORTIFY);
             if (working != null) {
                 sprites.draw(batch, working, animator.facing(unit), seconds, true, cx, cy,
-                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+                        playerColors[map.units().unitOwner(unit) % playerColors.length], 1);
             } else if (fortified != null) {
                 sprites.draw(batch, fortified, animator.facing(unit), 1000, false, cx, cy,
-                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+                        playerColors[map.units().unitOwner(unit) % playerColors.length], 1);
             } else if (clip != null) {
                 sprites.draw(batch, clip, animator.facing(unit), unit == selected ? seconds : 0, true, cx, cy,
-                        playerColors[map.unitOwner(unit) % playerColors.length], 1);
+                        playerColors[map.units().unitOwner(unit) % playerColors.length], 1);
             } else if (texture.isPresent() && icon != null && icon >= 0
                     && (icon / COLUMNS + 1) * PITCH <= texture.get().getHeight()) {
                  drawSheetIcon(batch, icon, cx - DRAWN / 2, cy - 10, DRAWN,
-                        playerColors[map.unitOwner(unit) % playerColors.length]);
+                        playerColors[map.units().unitOwner(unit) % playerColors.length]);
             } else if (proc != null) {
-                proc.drawUnit(batch, map.unitDef(unit).id(), playerColors[map.unitOwner(unit) % playerColors.length],
-                        map.unitMoves(unit) <= 0, cx, cy + (map.cityAt(tile) != MapSnapshot.NONE ? 20 : 0));
+                proc.drawUnit(batch, map.units().unitDef(unit).id(), playerColors[map.units().unitOwner(unit) % playerColors.length],
+                        map.units().unitMoves(unit) <= 0, cx, cy + (map.cityAt(tile) != MapSnapshot.NONE ? 20 : 0));
             } else {
                 font.setColor(Color.WHITE);
                 font.draw(batch, id.substring(0, 1).toUpperCase(), cx - 4, cy + 6);
             }
             // Огонёк движения — над полоской здоровья (см. drawHealth).
-            drawLed(batch, map, unit, cx - BASE_W / 2 - 8, cy - 2 + map.unitMaxHitPoints(unit) * HP_STEP + 1, 1);
+            drawLed(batch, map, unit, cx - BASE_W / 2 - 8, cy - 2 + map.units().unitMaxHitPoints(unit) * HP_STEP + 1, 1);
             int stack = 0;
-            for (int other = map.firstUnitAt(tile); other != MapSnapshot.NONE; other = map.nextUnit(other)) {
+            for (int other = map.units().firstUnitAt(tile); other != MapSnapshot.NONE; other = map.units().nextUnit(other)) {
                 stack += animator.hides(other) ? 0 : 1;
             }
             if (stack > 1) {

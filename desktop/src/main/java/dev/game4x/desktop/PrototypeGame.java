@@ -2589,7 +2589,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             for (float dx : shiftsX) {
                 for (int player = 0; player < map.startCount(); player++) {
                     if (map.cityAt(map.startTile(player)) != MapSnapshot.NONE
-                            || map.firstUnitAt(map.startTile(player)) != MapSnapshot.NONE
+                            || map.units().firstUnitAt(map.startTile(player)) != MapSnapshot.NONE
                             || !map.sight().explored(viewer(), map.startTile(player))) {
                         continue; // на старте уже стоит город или кто-то из юнитов
                     }
@@ -2642,9 +2642,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         for (float dy : shiftsY) {
             for (float dx : shiftsX) {
                 if (!fullCity) {
-                    if (mode == ClickMode.PLAY && map.unitExists(selectedUnit) && !animator.hides(selectedUnit)) {
+                    if (mode == ClickMode.PLAY && map.units().unitExists(selectedUnit) && !animator.hides(selectedUnit)) {
                         // Курсор оригинала под выбранным юнитом: овал с бегущими по кругу стрелками.
-                        int tile = map.unitTile(selectedUnit);
+                        int tile = map.units().unitTile(selectedUnit);
                         pathOverlay.drawCursor(batch, iso.worldX(grid.x(tile), grid.y(tile)) + dx,
                                 iso.worldY(grid.x(tile), grid.y(tile)) + dy, time);
                     }
@@ -2727,7 +2727,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             batch.end();
         }
 
-        if (targeting != TARGET_NONE && path.length > 1 && map.unitExists(selectedUnit)) {
+        if (targeting != TARGET_NONE && path.length > 1 && map.units().unitExists(selectedUnit)) {
             // Игрок указывает цель приказа: тонкая красная линия пути и овал с числом ходов на цели.
             int turns = UnitRules.turnsToReach(world, selectedUnit, path);
             float[] ends = new float[shiftsX.length * shiftsY.length * 2];
@@ -3354,12 +3354,12 @@ public final class PrototypeGame extends ApplicationAdapter {
      * уровень, здоровье, имя, атака.защита.скорость.
      */
     private String contactMenuLine(int unit) {
-        var def = map.unitDef(unit);
+        var def = map.units().unitDef(unit);
         boolean combat = def.attack() > 0 || def.defense() > 0;
-        String level = map.unitLevelName(unit);
-        return "Contact " + map.players().playerName(map.unitOwner(unit)) + ","
+        String level = map.units().unitLevelName(unit);
+        return "Contact " + map.players().playerName(map.units().unitOwner(unit)) + ","
                 + (combat && !level.isEmpty() ? " " + level : "")
-                + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
+                + (combat ? " (" + map.units().unitHitPoints(unit) + "/" + map.units().unitMaxHitPoints(unit) + ")" : "")
                 + " " + UnitNames.display(def.id())
                 + " (" + def.attack() + "." + def.defense() + "." + def.moves() + ")";
     }
@@ -3370,22 +3370,22 @@ public final class PrototypeGame extends ApplicationAdapter {
      * нет; стоящего по приказу (укрепился, часовой) строка «будит».
      */
     private String unitMenuLine(int unit) {
-        var def = map.unitDef(unit);
-        UnitOrder order = map.unitOrder(unit);
+        var def = map.units().unitDef(unit);
+        UnitOrder order = map.units().unitOrder(unit);
         boolean combat = def.attack() > 0 || def.defense() > 0;
-        String level = map.unitLevelName(unit);
-        int used = Math.max(0, def.moves() * map.moveScale() - map.unitMoves(unit));
+        String level = map.units().unitLevelName(unit);
+        int used = Math.max(0, def.moves() * map.units().moveScale() - map.units().unitMoves(unit));
         return (order == UnitOrder.FORTIFY || order == UnitOrder.SENTRY ? "Wake" : "Activate")
                 + (combat && !level.isEmpty() ? " " + level : "")
-                + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
+                + (combat ? " (" + map.units().unitHitPoints(unit) + "/" + map.units().unitMaxHitPoints(unit) + ")" : "")
                 + " " + UnitNames.display(def.id()) + foreignNation(unit)
                 + " (" + def.attack() + "." + def.defense() + "." + moves(used) + "/" + def.moves() + ")";
     }
 
     /** Приписка к имени чужого по национальности юнита — « (Japan)»; у своего пусто. */
     private String foreignNation(int unit) {
-        int nation = map.unitNation(unit);
-        return nation != map.unitOwner(unit) && nation >= 0 && nation < map.playerCount()
+        int nation = map.units().unitNation(unit);
+        return nation != map.units().unitOwner(unit) && nation >= 0 && nation < map.playerCount()
                 ? " (" + map.players().playerName(nation) + ")" : "";
     }
 
@@ -3393,8 +3393,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void openContextMenu(int tile, int x, int yDown) {
         contextMenu.clear();
         int own = 0;
-        for (int unit = map.firstUnitAt(tile); unit != MapSnapshot.NONE; unit = map.nextUnit(unit)) {
-            if (map.unitOwner(unit) == activePlayer) {
+        for (int unit = map.units().firstUnitAt(tile); unit != MapSnapshot.NONE; unit = map.units().nextUnit(unit)) {
+            if (map.units().unitOwner(unit) == activePlayer) {
                 contextMenu.add(unitMenuLine(unit), MENU_ACTIVATE, unit);
                 own++;
             }
@@ -4028,9 +4028,9 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Что юнит делает по постоянному приказу, строкой для панели сведений; {@code null} — приказа нет. */
     private String orderName(int unit) {
-        int goal = map.unitGoal(unit);
+        int goal = map.units().unitGoal(unit);
         String where = goal == MapSnapshot.NONE ? "" : " (" + grid.x(goal) + ", " + grid.y(goal) + ")";
-        return switch (map.unitOrder(unit)) {
+        return switch (map.units().unitOrder(unit)) {
             case FORTIFY -> "Fortified (+" + world.rules().fortifyDefensePercent() + "% defence)";
             case SENTRY -> "On sentry";
             case GO_TO -> "Going to" + where;
@@ -4049,7 +4049,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Очки движения для показа: в мире они мелкие, игроку — целые с дробью («1», «2/3», «1 1/3»). */
     private String moves(int small) {
-        int scale = map.moveScale();
+        int scale = map.units().moveScale();
         int whole = small / scale;
         int rest = small % scale;
         return rest == 0 ? Integer.toString(whole) : (whole > 0 ? whole + " " : "") + rest + "/" + scale;
@@ -4059,24 +4059,24 @@ public final class PrototypeGame extends ApplicationAdapter {
     private String[] infoLines(String tile) {
         boolean russian = panel.isRussian();
         java.util.List<String> lines = new java.util.ArrayList<>();
-        if (mode == ClickMode.PLAY && map.unitExists(selectedUnit)) {
-            var def = map.unitDef(selectedUnit);
+        if (mode == ClickMode.PLAY && map.units().unitExists(selectedUnit)) {
+            var def = map.units().unitDef(selectedUnit);
             // У гражданского юнита нет ни здоровья, ни уровня опыта, который бы что-то значил.
-            boolean combat = map.unitMaxHitPoints(selectedUnit) > 0;
-            String level = combat ? map.unitLevelName(selectedUnit) : "";
+            boolean combat = map.units().unitMaxHitPoints(selectedUnit) > 0;
+            String level = combat ? map.units().unitLevelName(selectedUnit) : "";
             lines.add((level.isEmpty() ? "" : level + " ") + UnitNames.display(def.id())
                     + foreignNation(selectedUnit) + "  "
                     + def.attack() + "." + def.defense() + "." + def.moves());
-            lines.add("Moves " + moves(map.unitMoves(selectedUnit)) + "/" + def.moves() + (combat ? "   HP "
-                    + map.unitHitPoints(selectedUnit) + "/" + map.unitMaxHitPoints(selectedUnit) : ""));
+            lines.add("Moves " + moves(map.units().unitMoves(selectedUnit)) + "/" + def.moves() + (combat ? "   HP "
+                    + map.units().unitHitPoints(selectedUnit) + "/" + map.units().unitMaxHitPoints(selectedUnit) : ""));
             // Над соседним врагом — шансы нападения, иначе рельеф под юнитом.
             double chance = hovered == null ? -1 : CombatRules.winChance(world, selectedUnit, grid.indexOf(hovered));
-            Job job = map.unitJob(selectedUnit);
+            Job job = map.units().unitJob(selectedUnit);
             String order = orderName(selectedUnit);
             lines.add(chance >= 0 ? "Attack: " + Math.round(100 * chance) + "% to win"
-                    : job != null ? jobName(job) + " (" + WorkRules.turnsLeft(world, map.unitTile(selectedUnit), job) + ")"
+                    : job != null ? jobName(job) + " (" + WorkRules.turnsLeft(world, map.units().unitTile(selectedUnit), job) + ")"
                     : order != null ? order
-                    : map.terrainAt(map.unitTile(selectedUnit)).name());
+                    : map.terrainAt(map.units().unitTile(selectedUnit)).name());
             if (job != null && order != null) {
                 lines.add(order);
             }
@@ -5529,13 +5529,13 @@ public final class PrototypeGame extends ApplicationAdapter {
      * ему цель «Go to», — клетка под курсором; {@link World#NONE}, если квадрата нет.
      */
     private int foundingSquareTile() {
-        if (mode != ClickMode.PLAY || openCity != World.NONE || !map.unitExists(selectedUnit)
+        if (mode != ClickMode.PLAY || openCity != World.NONE || !map.units().unitExists(selectedUnit)
                 || animator.hides(selectedUnit)
                 || !world.units().def(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
             return World.NONE;
         }
         if (targeting == TARGET_NONE) {
-            return map.unitTile(selectedUnit);
+            return map.units().unitTile(selectedUnit);
         }
         return targeting == TARGET_GOTO && hovered != null ? grid.indexOf(hovered) : World.NONE;
     }

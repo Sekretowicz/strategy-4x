@@ -86,7 +86,7 @@ class TransportRulesTest {
         assertThat(world.units().moves(warrior)).isZero();
         assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.SENTRY.ordinal());
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(galley);
-        assertThat(MapSnapshot.of(world).unitCarrier(warrior)).isEqualTo(galley);
+        assertThat(MapSnapshot.of(world).units().unitCarrier(warrior)).isEqualTo(galley);
     }
 
     @Test
