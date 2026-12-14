@@ -60,7 +60,7 @@ desktop  ──►  core  ◄──  civ3-import
 | `world` | Состояние мира: неизменяемая `WorldMap` (рельеф, реки, ресурсы) и изменяемый `World` (города и территория параллельными массивами). Юниты и игроки — в плане. |
 | `mechanics` | Механики, меняющие мир и считающие по нему: `CityRules` (основание города, территория, рабочие клетки, урожай). |
 | `diplomacy` | Отношения игроков и сделки: `DiplomacyRules` (война и мир, знакомство, посольства), `DealRules` (стол торга: пункты, подписание, действующие сделки). Свой пакет, а не часть `rules`; состояние — в `World`. |
-| `view` | Граница ядра для клиентов: `MapSnapshot`. |
+| `view` | Граница ядра для клиентов: `MapSnapshot` (карта, территория, ход) и его модели `CitiesView`, `UnitsView`, `PlayersView`, `DiplomacyView`, `SightView`, `VictoryView` (`snapshot.cities()`, `.units()`, `.players()`, `.diplomacy()`, `.sight()`, `.outcome()`). |
 | `mapgen` | Генератор карты: `MapGenerator`, параметры `MapGenParams`. Фазы: `LandShaper` (суша и вода, последовательно), `TerrainPainter` (рельеф клеток, параллельно), `RiverCarver`, `ResourcePlacer`, `StartPlacer`. `Regions` — связные области и расстояния. |
 | `turn` (план) | Приказы, фазы хода, применение изменений. |
 | `script` (план) | Шина событий и мост в Lua. |
