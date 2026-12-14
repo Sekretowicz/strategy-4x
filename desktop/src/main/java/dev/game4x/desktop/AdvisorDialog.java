@@ -144,11 +144,11 @@ final class AdvisorDialog {
         }
         if (advisor == AdvisorScreen.SCIENCE && player < map.playerCount()) {
             // Научный встаёт на эпоху технологии, которую игрок изучает или может изучать.
-            int tech = map.playerResearch(player);
-            for (int other = 0; tech == MapSnapshot.NONE && other < map.techs().size(); other++) {
-                tech = map.playerCanResearch(player, other) ? other : tech;
+            int tech = map.players().playerResearch(player);
+            for (int other = 0; tech == MapSnapshot.NONE && other < map.players().techs().size(); other++) {
+                tech = map.players().playerCanResearch(player, other) ? other : tech;
             }
-            science.setEra(tech == MapSnapshot.NONE ? 0 : map.techs().get(tech).era());
+            science.setEra(tech == MapSnapshot.NONE ? 0 : map.players().techs().get(tech).era());
         }
         screen.open(advisor);
     }
@@ -162,7 +162,7 @@ final class AdvisorDialog {
     }
 
     private void refresh(MapSnapshot map, int player) {
-        int era = Math.min(ERAS - 1, map.playerEra(player));
+        int era = Math.min(ERAS - 1, map.players().playerEra(player));
         int mood = HAPPY;
         String remark = "";
         if (screen.kind() == AdvisorScreen.DOMESTIC) {
@@ -205,28 +205,28 @@ final class AdvisorDialog {
         }
         if (screen.kind() == AdvisorScreen.SCIENCE) {
             science.setView(scienceView(map, player));
-            int research = map.playerResearch(player);
+            int research = map.players().playerResearch(player);
             int hover = science.hoverTech();
             mood = research == MapSnapshot.NONE ? SURPRISED : HAPPY;
-            boolean asked = hover != MapSnapshot.NONE && hover != research && map.playerCanResearch(player, hover);
-            int turns = asked ? map.techTurns(player, hover) : map.playerResearchTurns(player);
+            boolean asked = hover != MapSnapshot.NONE && hover != research && map.players().playerCanResearch(player, hover);
+            int turns = asked ? map.players().techTurns(player, hover) : map.players().playerResearchTurns(player);
             String span = turns + (turns == 1 ? " turn." : " turns.");
             // Цель — последняя в очереди исследований.
             int goal = MapSnapshot.NONE;
             int queued = 0;
-            for (int tech = 0; tech < map.techs().size(); tech++) {
-                int place = map.techQueuePlace(player, tech);
+            for (int tech = 0; tech < map.players().techs().size(); tech++) {
+                int place = map.players().techQueuePlace(player, tech);
                 goal = place > queued ? tech : goal;
                 queued = Math.max(queued, place);
             }
-            boolean closed = hover != MapSnapshot.NONE && !asked && hover != research && !map.playerKnows(player, hover);
-            remark = asked ? map.techs().get(hover).name() + " would take our wise men " + span
-                    : closed ? map.techs().get(hover).name() + " needs other advances first. Shall we make it our goal?"
+            boolean closed = hover != MapSnapshot.NONE && !asked && hover != research && !map.players().playerKnows(player, hover);
+            remark = asked ? map.players().techs().get(hover).name() + " would take our wise men " + span
+                    : closed ? map.players().techs().get(hover).name() + " needs other advances first. Shall we make it our goal?"
                     : research == MapSnapshot.NONE ? "Our wise men await your orders. What shall we study?"
-                    : map.techs().get(research).name() + " will be ours in " + span + " We have "
-                    + map.playerBeakers(player) + " of " + map.techCost(research) + " beakers and add "
-                    + map.playerScience(player) + " a turn."
-                    + (goal == MapSnapshot.NONE ? "" : " Then " + queued + " more toward " + map.techs().get(goal).name() + ".");
+                    : map.players().techs().get(research).name() + " will be ours in " + span + " We have "
+                    + map.players().playerBeakers(player) + " of " + map.players().techCost(research) + " beakers and add "
+                    + map.players().playerScience(player) + " a turn."
+                    + (goal == MapSnapshot.NONE ? "" : " Then " + queued + " more toward " + map.players().techs().get(goal).name() + ".");
         }
         if (screen.kind() == AdvisorScreen.MILITARY) {
             military.setView(militaryView(map, player));
@@ -254,7 +254,7 @@ final class AdvisorDialog {
                     known++;
                     if (map.diplomacy().atWar(player, other)) {
                         wars++;
-                        enemy = map.playerName(other);
+                        enemy = map.players().playerName(other);
                     }
                 }
             }
@@ -273,21 +273,21 @@ final class AdvisorDialog {
     }
 
     private DomesticPage.View domesticView(MapSnapshot map, int player) {
-        int income = map.playerIncome(player) + map.playerScience(player);
-        int luxury = map.playerLuxury(player);
+        int income = map.players().playerIncome(player) + map.players().playerScience(player);
+        int luxury = map.players().playerLuxury(player);
         // Как в оригинале: доход — вся торговля городов, наука — первая из трат.
         List<String> sources = List.of("From cities: +" + income, "From taxmen: +0", "From other civs: +0",
                 "From interest: +0");
-        List<String> costs = List.of("-" + map.playerScience(player) + ": Science", "-" + luxury + ": Entertainment",
+        List<String> costs = List.of("-" + map.players().playerScience(player) + ": Science", "-" + luxury + ": Entertainment",
                 "-0: Corruption", "-0: Maintenance", "-0: Unit costs", "-0: To other civs");
-        int research = map.playerResearch(player);
+        int research = map.players().playerResearch(player);
         // Под ползунком науки — изучаемая технология и срок при нынешней доле.
         String researchText = research == MapSnapshot.NONE ? "No research"
-                : map.techs().get(research).name() + " " + turns(map.playerResearchTurns(player));
-        int government = map.playerGovernment(player);
-        int anarchy = map.playerAnarchy(player);
+                : map.players().techs().get(research).name() + " " + turns(map.players().playerResearchTurns(player));
+        int government = map.players().playerGovernment(player);
+        int anarchy = map.players().playerAnarchy(player);
         String governmentText = government == MapSnapshot.NONE ? "none in these rules"
-                : map.governments().get(government).name() + (anarchy > 0 ? " (" + anarchy + " more turns)" : "");
+                : map.players().governments().get(government).name() + (anarchy > 0 ? " (" + anarchy + " more turns)" : "");
         List<DomesticPage.City> cities = new ArrayList<>();
         for (int city = 0; city < map.cityCount(); city++) {
             if (map.cityOwner(city) != player) {
@@ -315,11 +315,11 @@ final class AdvisorDialog {
                 title = UnitNames.display(unit);
             }
             cities.add(new DomesticPage.City(city, map.cityName(city), map.cityDisorder(city), surplus < 0, values,
-                    map.playerEra(player), citizens, title, unit, player, turns(turns)));
+                    map.players().playerEra(player), citizens, title, unit, player, turns(turns)));
         }
         return new DomesticPage.View(sources, "Income: " + income, costs,
-                "Expenses: " + (map.playerScience(player) + luxury), "Treasury: " + map.playerGold(player) + " Gold",
-                "Net Gain:+" + map.playerIncome(player), map.playerScienceRate(player), map.playerLuxuryRate(player),
+                "Expenses: " + (map.players().playerScience(player) + luxury), "Treasury: " + map.players().playerGold(player) + " Gold",
+                "Net Gain:+" + map.players().playerIncome(player), map.players().playerScienceRate(player), map.players().playerLuxuryRate(player),
                 researchText, research == MapSnapshot.NONE, governmentText, government == MapSnapshot.NONE, cities);
     }
 
@@ -369,7 +369,7 @@ final class AdvisorDialog {
                     ResourceDef resource = map.resourceTypes().get(DealRules.arg(item));
                     int partner = map.diplomacy().dealFirst(deal) == player ? map.diplomacy().dealSecond(deal) : map.diplomacy().dealFirst(deal);
                     TradePage.Good good = new TradePage.Good(icon(map, DealRules.arg(item)),
-                            "Fine " + resource.name() + " (" + map.playerName(partner) + ")");
+                            "Fine " + resource.name() + " (" + map.players().playerName(partner) + ")");
                     (DealRules.giver(item) == player ? exports : imports).add(good);
                 }
             }
@@ -416,14 +416,14 @@ final class AdvisorDialog {
                 for (int i = 0; goods != null && i < goods.length; i++) {
                     sold.add(new TradePage.Good(icon(map, goods[i]), map.resourceTypes().get(goods[i]).name()));
                 }
-                partners.add(new TradePage.Partner(map.playerName(other), false, sold));
+                partners.add(new TradePage.Partner(map.players().playerName(other), false, sold));
             }
         }
         // Заголовок «Cannot Trade With» без игроков под ним не нужен.
         if (!partners.isEmpty() && partners.get(partners.size() - 1).header()) {
             partners.remove(partners.size() - 1);
         }
-        return new TradePage.View(map.playerName(player) + " - Trade Agreements", local, imports, exports, trading,
+        return new TradePage.View(map.players().playerName(player) + " - Trade Agreements", local, imports, exports, trading,
                 unconnected, partners);
     }
 
@@ -431,7 +431,7 @@ final class AdvisorDialog {
     private List<SciencePage.Unlock> unlocks(MapSnapshot map, int player, TechDef def) {
         List<SciencePage.Unlock> list = new ArrayList<>();
         for (int type = 0; type < map.unitTypes().size() && list.size() < 6; type++) {
-            if (def.id().equals(map.unitTypes().get(type).requiresTech()) && map.playerUnitAvailable(player, type)) {
+            if (def.id().equals(map.unitTypes().get(type).requiresTech()) && map.players().playerUnitAvailable(player, type)) {
                 String id = map.unitTypes().get(type).id();
                 list.add(new SciencePage.Unlock(unitPediaKeys.get(id), id));
             }
@@ -445,34 +445,34 @@ final class AdvisorDialog {
     }
 
     private SciencePage.View scienceView(MapSnapshot map, int player) {
-        int research = map.playerResearch(player);
+        int research = map.players().playerResearch(player);
         boolean queue = false;
-        for (int tech = 0; tech < map.techs().size() && !queue; tech++) {
-            queue = map.techQueuePlace(player, tech) > 0;
+        for (int tech = 0; tech < map.players().techs().size() && !queue; tech++) {
+            queue = map.players().techQueuePlace(player, tech) > 0;
         }
         List<SciencePage.Tech> techs = new ArrayList<>();
-        for (int tech = 0; tech < map.techs().size(); tech++) {
-            TechDef def = map.techs().get(tech);
+        for (int tech = 0; tech < map.players().techs().size(); tech++) {
+            TechDef def = map.players().techs().get(tech);
             int[] at = techPositions.get(def.id());
             if (at == null) {
                 continue;
             }
-            boolean possible = map.playerCanResearch(player, tech);
-            int place = map.techQueuePlace(player, tech);
+            boolean possible = map.players().playerCanResearch(player, tech);
+            int place = map.players().techQueuePlace(player, tech);
             // Столбцы листа: известна, изучается (и стоит в очереди), можно изучать, пока закрыта.
-            int state = map.playerKnows(player, tech) ? 0 : tech == research || place > 0 ? 1 : possible ? 2 : 3;
+            int state = map.players().playerKnows(player, tech) ? 0 : tech == research || place > 0 ? 1 : possible ? 2 : 3;
             // Как в оригинале: при очереди перед названием — место, изучаемая первая.
             String name = !queue ? def.name() : tech == research ? "1." + def.name()
                     : place > 0 ? (place + 1) + "." + def.name() : def.name();
             // У открытой для изучения — срок в скобках.
             if (possible) {
-                int turns = map.techTurns(player, tech);
+                int turns = map.players().techTurns(player, tech);
                 name += " (" + turns + (turns == 1 ? " turn)" : " turns)");
             }
             techs.add(new SciencePage.Tech(tech, def.id(), Math.max(0, Math.min(3, def.era())), at[0], at[1], name, state,
                     def.optional(), unlocks(map, player, def)));
         }
-        return new SciencePage.View(techs, player, Math.min(ERAS - 1, map.playerEra(player)));
+        return new SciencePage.View(techs, player, Math.min(ERAS - 1, map.players().playerEra(player)));
     }
 
     /** Есть ли у двоих действующая сделка с пунктом этого вида; {@code target} — третья сторона пункта или NONE. */
@@ -512,7 +512,7 @@ final class AdvisorDialog {
         for (int i = 0; i < slot; i++) {
             int who = seats[i];
             int mood = who == player ? LeaderArt.HAPPY : map.diplomacy().atWar(player, who) ? LeaderArt.ANGRY : LeaderArt.NEUTRAL;
-            heads.add(new ForeignPage.Head(who, leaders.label(map, who), mood, map.playerEra(who)));
+            heads.add(new ForeignPage.Head(who, leaders.label(map, who), mood, map.players().playerEra(who)));
         }
         int[][][] links = new int[2][ForeignPage.SLOTS][ForeignPage.SLOTS];
         boolean[][][] against = new boolean[2][ForeignPage.SLOTS][ForeignPage.SLOTS];
@@ -640,14 +640,14 @@ final class AdvisorDialog {
         List<MilitaryPage.Civ> civs = new ArrayList<>();
         for (int other = 0; other < map.playerCount(); other++) {
             if (other != player) {
-                civs.add(new MilitaryPage.Civ(other, map.playerName(other)));
+                civs.add(new MilitaryPage.Civ(other, map.players().playerName(other)));
             }
         }
         // Дипломатии нет: все чужие — враги, как и у внешнего советника.
-        return new MilitaryPage.View("The Army of " + map.playerName(player),
-                rival == MapSnapshot.NONE ? "No other civilizations" : "The Army of " + map.playerName(rival), counters,
+        return new MilitaryPage.View("The Army of " + map.players().playerName(player),
+                rival == MapSnapshot.NONE ? "No other civilizations" : "The Army of " + map.players().playerName(rival), counters,
                 militarySide(map, player), militarySide(map, rival), rival != MapSnapshot.NONE, civs,
-                rival == MapSnapshot.NONE ? "" : map.playerName(rival));
+                rival == MapSnapshot.NONE ? "" : map.players().playerName(rival));
     }
 
     /** Сколько культуры за ход дают городу его чудеса, великие и малые. */

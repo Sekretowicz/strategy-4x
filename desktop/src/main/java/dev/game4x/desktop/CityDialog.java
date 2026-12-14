@@ -96,16 +96,16 @@ final class CityDialog {
             }
             int turns = map.cityBuildTurns(other);
             cards.add(new CityScreen.Card(other, map.cityName(other), "size " + map.cityPopulation(other), values,
-                    surplus < 0, title, turns < 0 ? "never" : turns(turns), unit, building, owner, map.playerEra(owner)));
+                    surplus < 0, title, turns < 0 ? "never" : turns(turns), unit, building, owner, map.players().playerEra(owner)));
         }
-        int income = map.playerIncome(owner);
-        int research = map.playerResearch(owner);
-        int researchTurns = map.playerResearchTurns(owner);
-        return new CityScreen.Plaque(map.playerName(owner).toUpperCase(java.util.Locale.ROOT) + ":  " + count
+        int income = map.players().playerIncome(owner);
+        int research = map.players().playerResearch(owner);
+        int researchTurns = map.players().playerResearchTurns(owner);
+        return new CityScreen.Plaque(map.players().playerName(owner).toUpperCase(java.util.Locale.ROOT) + ":  " + count
                 + (count == 1 ? " city" : " cities"),
-                map.playerGold(owner) + " gold  (" + (income < 0 ? "" : "+") + income + " per turn)",
+                map.players().playerGold(owner) + " gold  (" + (income < 0 ? "" : "+") + income + " per turn)",
                 "Culture " + culture + "  (+" + cultureGain + " per turn)",
-                research == MapSnapshot.NONE ? "No research" : map.techs().get(research).name()
+                research == MapSnapshot.NONE ? "No research" : map.players().techs().get(research).name()
                         + (researchTurns < 0 ? "  (never)" : "  (" + turns(researchTurns) + ")"), cards, city);
     }
 
@@ -217,8 +217,8 @@ final class CityDialog {
         }
         int science = map.cityScience(city);
         int taxes = map.cityTaxes(city);
-        int rate = map.playerScienceRate(owner);
-        int luxuryRate = map.playerLuxuryRate(owner);
+        int rate = map.players().playerScienceRate(owner);
+        int luxuryRate = map.players().playerLuxuryRate(owner);
         int luxury = map.cityLuxury(city);
         String growth = surplus > 0 ? "Growth in " + turns((foodBox - foodStock + surplus - 1) / surplus)
                 : surplus < 0 ? "Starvation!" : "No growth";
@@ -226,7 +226,7 @@ final class CityDialog {
         return new CityScreen.Body(strategic, cultureGain + " per turn",
                 nextBorder > 0 && cultureGain > 0 ? "Expand in " + turns((nextBorder - culture + cultureGain - 1) / cultureGain) : "",
                 nextBorder > 0 ? Math.min(1f, culture / (float) nextBorder) : -1,
-                "Total: " + culture + (nextBorder > 0 ? "/" + nextBorder : ""), owner, map.playerEra(owner), citizens, mood,
+                "Total: " + culture + (nextBorder > 0 ? "/" + nextBorder : ""), owner, map.players().playerEra(owner), citizens, mood,
                 improvements, luxuries, market, "PRODUCTION   " + shields + " per turn", shields, product,
                 "FOOD   " + food + " per turn", Math.min(food, food - surplus), surplus, growth, surplus < 0, foodStock, foodBox,
                 "COMMERCE   " + commerce + " per turn", taxes, science, luxury,
@@ -239,20 +239,20 @@ final class CityDialog {
         int owner = map.cityOwner(city);
         int founder = map.cityFounder(city);
         int population = map.cityPopulation(city);
-        int government = map.playerGovernment(owner);
+        int government = map.players().playerGovernment(owner);
         // Календаря в игре нет — вместо дат номера ходов; основатель назван, только если город с тех пор сменил владельца.
         screen.setView(new CityScreen.View(map.cityName(city),
                 "Founded: Turn " + map.cityFoundedTurn(city)
-                        + (founder != owner && founder < map.playerCount() ? " by " + map.playerName(founder) : ""),
-                String.format(Locale.ROOT, "%,d GOLD", map.playerGold(owner)),
+                        + (founder != owner && founder < map.playerCount() ? " by " + map.players().playerName(founder) : ""),
+                String.format(Locale.ROOT, "%,d GOLD", map.players().playerGold(owner)),
                 String.format(Locale.ROOT, "POP %,d", CityScreen.population(population)),
-                government != MapSnapshot.NONE && government < map.governments().size()
-                        ? map.governments().get(government).name().toUpperCase(Locale.ROOT) : "",
+                government != MapSnapshot.NONE && government < map.players().governments().size()
+                        ? map.players().governments().get(government).name().toUpperCase(Locale.ROOT) : "",
                 "TURN " + map.turn(), siblings(map, city) > 1, plaque(map, city), body(map, city),
-                chooser(map), map.cityOwner(city), map.playerEra(map.cityOwner(city))));
+                chooser(map), map.cityOwner(city), map.players().playerEra(map.cityOwner(city))));
         screen.setCitizenHint(citizen -> HINTS[Math.max(0, Math.min(HINTS.length - 1, citizen.mood() == CitizenHeads.HAPPY ? 0
                 : citizen.mood() == CitizenHeads.CONTENT ? 1 : citizen.mood() == CitizenHeads.UNHAPPY ? 2
-                : citizen.mood() == CitizenHeads.ENTERTAINER ? 3 : 4))] + " (" + map.playerName(citizen.nation()) + ")");
+                : citizen.mood() == CitizenHeads.ENTERTAINER ? 3 : 4))] + " (" + map.players().playerName(citizen.nation()) + ")");
         screen.open();
     }
 

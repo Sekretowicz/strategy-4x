@@ -290,7 +290,7 @@ class BuildingRulesTest {
         assertThat(CityRules.cityShields(world, city)).isEqualTo(3);
         assertThat(ResearchRules.maintenance(world, 0)).isEqualTo(5);
         assertThat(ResearchRules.income(world, 0)).isEqualTo(-2);
-        assertThat(MapSnapshot.of(world).playerMaintenance(0)).isEqualTo(5);
+        assertThat(MapSnapshot.of(world).players().playerMaintenance(0)).isEqualTo(5);
 
         // Два процента по 50 складываются: 2 колбы × 200%.
         world.addBuilding(city, UNIVERSITY);

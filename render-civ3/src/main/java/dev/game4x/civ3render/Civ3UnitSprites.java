@@ -113,7 +113,7 @@ public final class Civ3UnitSprites implements Disposable {
             playerEra = new int[map.playerCount()];
         }
         for (int player = 0; player < playerEra.length; player++) {
-            playerEra[player] = map.playerEra(player);
+            playerEra[player] = map.players().playerEra(player);
         }
     }
 

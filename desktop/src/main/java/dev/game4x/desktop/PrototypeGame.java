@@ -923,7 +923,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String askResearch = System.getProperty("s4x.askresearch");
         if ("advanced".equals(askResearch)) {
             int known = World.NONE;
-            for (int tech = map.techs().size() - 1; tech >= 0; tech--) {
+            for (int tech = map.players().techs().size() - 1; tech >= 0; tech--) {
                 known = world.players().knows(activePlayer, tech) ? tech : known;
             }
             if (known != World.NONE) {
@@ -1225,7 +1225,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private List<List<String>> eraResearchers = List.of();
 
     private String wisemen() {
-        int era = map.playerEra(activePlayer);
+        int era = map.players().playerEra(activePlayer);
         List<String> names = era < eraResearchers.size() ? eraResearchers.get(era) : List.of();
         return names.isEmpty() ? "scholars" : names.get(world.turn() % names.size());
     }
@@ -1241,11 +1241,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         List<Integer> offered = new ArrayList<>();
         int suggested = ResearchRules.defaultResearch(world, activePlayer);
         int selected = 0;
-        for (int tech = 0; tech < map.techs().size(); tech++) {
-            if (map.playerCanResearch(activePlayer, tech)) {
+        for (int tech = 0; tech < map.players().techs().size(); tech++) {
+            if (map.players().playerCanResearch(activePlayer, tech)) {
                 selected = tech == suggested ? offered.size() : selected;
-                int turns = map.techTurns(activePlayer, tech);
-                labels.add(map.techs().get(tech).name() + " (" + turns + (turns == 1 ? " turn)" : " turns)"));
+                int turns = map.players().techTurns(activePlayer, tech);
+                labels.add(map.players().techs().get(tech).name() + " (" + turns + (turns == 1 ? " turn)" : " turns)"));
                 offered.add(tech);
             }
         }
@@ -1253,7 +1253,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         boolean first = learned == World.NONE;
-        String learnedName = first ? "" : map.techs().get(learned).name();
+        String learnedName = first ? "" : map.players().techs().get(learned).name();
         Optional<Civ3Script.Popup> found = script.popup(first ? "TECH_FIRST" : "TECH_ADVANCED");
         Popup popup;
         if (found.isPresent()) {
@@ -2023,7 +2023,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         String[] labels = new String[known.length];
         for (int i = 0; i < known.length; i++) {
-            labels[i] = map.playerName(known[i]) + (world.diplomacy().atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
+            labels[i] = map.players().playerName(known[i]) + (world.diplomacy().atWar(activePlayer, known[i]) ? " (at War)" : " (at Peace)");
         }
         Popup pick = script.popup("PICKWHOM").map(found -> PopupScripts.of(found))
                 .orElse(Popup.titled("Pick the civilization...").width(400));
@@ -2092,10 +2092,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         EspionageRules.Outcome outcome = EspionageRules.outcome(result);
         int capital = DiplomacyRules.capital(world, target);
         String theirs = city != World.NONE ? world.cities().name(city) : capital != World.NONE ? world.cities().name(capital) : "";
-        String noun = civWord(target, 0, map.playerName(target));
+        String noun = civWord(target, 0, map.players().playerName(target));
         String title = civWord(target, 1, "");
         String leader = world.players().playerCiv(target) == null || world.players().playerCiv(target).leader().isEmpty()
-                ? map.playerName(target) : world.players().playerCiv(target).leader();
+                ? map.players().playerName(target) : world.players().playerCiv(target).leader();
         switch (id) {
             case EspionageRules.MISSION_EMBASSY -> {
                 if (capital == World.NONE) {
@@ -2104,7 +2104,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 int size = world.cities().population(capital);
                 String kind = size <= world.rules().townMaxSize() ? "town"
                         : size <= world.rules().cityMaxSize() ? "city" : "metropolis";
-                String adjective = world.players().playerCiv(target) == null ? map.playerName(target)
+                String adjective = world.players().playerCiv(target) == null ? map.players().playerName(target)
                         : world.players().playerCiv(target).adjective();
                 missionReport("ESPIONAGE_MISSION_ESTABLISH_EMBASSY_SUCCESS", Popup.HAPPY,
                         "We have established an embassy in " + theirs + ".", "TITLE0=" + rulerTitle(),
@@ -3021,7 +3021,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // Всплывающее окно забирает весь ввод, какой бы экран под ним ни был.
             // Клавиши вверх и вниз перебирают пункты окна.
             popups.step((Gdx.input.isKeyJustPressed(Input.Keys.DOWN) ? 1 : 0) - (Gdx.input.isKeyJustPressed(Input.Keys.UP) ? 1 : 0));
-            popups.update(frameInput(), uiW(), uiH(), render, world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
+            popups.update(frameInput(), uiW(), uiH(), render, world.playerCount() == 0 ? 0 : map.players().playerEra(activePlayer));
             return;
         }
         if (animator.busy()) {
@@ -3357,7 +3357,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         var def = map.unitDef(unit);
         boolean combat = def.attack() > 0 || def.defense() > 0;
         String level = map.unitLevelName(unit);
-        return "Contact " + map.playerName(map.unitOwner(unit)) + ","
+        return "Contact " + map.players().playerName(map.unitOwner(unit)) + ","
                 + (combat && !level.isEmpty() ? " " + level : "")
                 + (combat ? " (" + map.unitHitPoints(unit) + "/" + map.unitMaxHitPoints(unit) + ")" : "")
                 + " " + UnitNames.display(def.id())
@@ -3386,7 +3386,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private String foreignNation(int unit) {
         int nation = map.unitNation(unit);
         return nation != map.unitOwner(unit) && nation >= 0 && nation < map.playerCount()
-                ? " (" + map.playerName(nation) + ")" : "";
+                ? " (" + map.players().playerName(nation) + ")" : "";
     }
 
     /** Собирает и показывает меню клетки: свои юниты на ней, «укрепить всех», команды своего города. */
@@ -4096,8 +4096,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
         }
         // Что изучается и сколько ходов осталось — всегда, если строк юнита не четыре.
-        if (world.playerCount() > 0 && !map.techs().isEmpty() && lines.size() < 4) {
-            lines.add(map.playerResearch(activePlayer) == MapSnapshot.NONE ? "Research: nothing"
+        if (world.playerCount() > 0 && !map.players().techs().isEmpty() && lines.size() < 4) {
+            lines.add(map.players().playerResearch(activePlayer) == MapSnapshot.NONE ? "Research: nothing"
                     : "Research: " + researchLabel());
         }
         boolean points = map.victory().has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
@@ -4108,9 +4108,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             lines.add("");
         }
         lines.add(world.playerCount() == 0 ? "turn " + world.turn()
-                : map.playerName(activePlayer) + "  ·  turn " + world.turn()
+                : map.players().playerName(activePlayer) + "  ·  turn " + world.turn()
                         + (map.outcome().turnsLeft() >= 0 ? "/" + map.victory().turnLimit() : "") + "  ·  "
-                        + map.playerGold(activePlayer) + " gold (+" + map.playerIncome(activePlayer) + ")");
+                        + map.players().playerGold(activePlayer) + " gold (+" + map.players().playerIncome(activePlayer) + ")");
         return lines.toArray(new String[0]);
     }
 
@@ -4138,7 +4138,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 ru ? "Игра" : "Play",
                 ru ? "Основать город" : "Found city",
                 (ru ? "Юнит: " : "Unit: ") + placing,
-                world.playerCount() == 0 ? "-" : map.playerName(activePlayer),
+                world.playerCount() == 0 ? "-" : map.players().playerName(activePlayer),
                 researchLabel(),
                 turnReady ? "All moved: End turn " + world.turn() : (ru ? "Конец хода " : "End turn ") + world.turn());
         return new HudScreen.Model(labels, mode.ordinal(), new float[] {player.r, player.g, player.b}, turnReady,
@@ -4192,7 +4192,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         java.util.List<String> items = new java.util.ArrayList<>();
         float[][] colors = new float[world.playerCount()][];
         for (int player = 0; player < colors.length; player++) {
-            items.add(map.playerName(player));
+            items.add(map.players().playerName(player));
             Color color = PLAYER_COLORS[player % PLAYER_COLORS.length];
             colors[player] = new float[] {color.r, color.g, color.b};
         }
@@ -4203,12 +4203,12 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Подпись кнопки науки: что изучает активный игрок и через сколько ходов изучит. */
     private String researchLabel() {
-        if (world.playerCount() == 0 || map.techs().isEmpty()) {
+        if (world.playerCount() == 0 || map.players().techs().isEmpty()) {
             return "No science";
         }
-        int tech = map.playerResearch(activePlayer);
-        return tech == MapSnapshot.NONE ? "Research..." : map.techs().get(tech).name() + " ("
-                + map.playerResearchTurns(activePlayer) + ")";
+        int tech = map.players().playerResearch(activePlayer);
+        return tech == MapSnapshot.NONE ? "Research..." : map.players().techs().get(tech).name() + " ("
+                + map.players().playerResearchTurns(activePlayer) + ")";
     }
 
     /** Список технологий, открытых активному игроку для изучения, с числом ходов на каждую. */
@@ -4217,15 +4217,15 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         java.util.List<String> items = new java.util.ArrayList<>();
-        int[] techs = new int[map.techs().size()];
+        int[] techs = new int[map.players().techs().size()];
         int current = -1;
         for (int tech = 0; tech < techs.length; tech++) {
-            if (!map.playerCanResearch(activePlayer, tech)) {
+            if (!map.players().playerCanResearch(activePlayer, tech)) {
                 continue;
             }
-            current = tech == map.playerResearch(activePlayer) ? items.size() : current;
+            current = tech == map.players().playerResearch(activePlayer) ? items.size() : current;
             techs[items.size()] = tech;
-            items.add(map.techs().get(tech).name() + " (" + map.techTurns(activePlayer, tech) + ")");
+            items.add(map.players().techs().get(tech).name() + " (" + map.players().techTurns(activePlayer, tech) + ")");
         }
         researchMenuTechs = techs;
         if (items.isEmpty()) {
@@ -4757,7 +4757,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             } else if (world.ruinVictim(ruin) == activePlayer && by != World.NONE && by != activePlayer) {
                 shown = showScriptPopup(world.ruinKind(ruin) == World.RUIN_RAZED ? "THEY_RAZE_CITY_GOLD"
                                 : "THEY_DESTROY_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
-                        "CITY1=" + name, "CIVNOUN2=" + civWord(by, 0, map.playerName(by)), "NUM0=" + loot);
+                        "CITY1=" + name, "CIVNOUN2=" + civWord(by, 0, map.players().playerName(by)), "NUM0=" + loot);
             }
             if (!shown) {
                 panel.showNote(name + " is destroyed");
@@ -4774,13 +4774,13 @@ public final class PrototypeGame extends ApplicationAdapter {
             int victim = world.spaceshipLossVictim(loss);
             int by = world.spaceshipLossBy(loss);
             if (by == activePlayer && victim != activePlayer) {
-                String adjective = civWord(victim, 2, map.playerName(victim));
+                String adjective = civWord(victim, 2, map.players().playerName(victim));
                 if (!showScriptPopup("DESTROYEDSPACESHIP", (closed, ok) -> { }, "CIVADJ0=" + adjective)) {
                     popups.show(Popup.text("We have destroyed the " + adjective + " spaceship!")
                             .advisor(Popup.SCIENCE, Popup.HAPPY));
                 }
             } else if (victim == activePlayer && by != World.NONE && by != activePlayer) {
-                String nation = civWord(by, 0, map.playerName(by));
+                String nation = civWord(by, 0, map.players().playerName(by));
                 if (!showScriptPopup("LOSTSPACESHIP", (closed, ok) -> { }, "CIVNOUN0=" + nation)) {
                     popups.show(Popup.text("The " + nation + " have destroyed our spaceship!")
                             .advisor(Popup.SCIENCE, Popup.ANGRY));
@@ -4831,7 +4831,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if ((started >>> other & 1) == 0) {
                 continue;
             }
-            String nation = civWord(other, 0, map.playerName(other));
+            String nation = civWord(other, 0, map.players().playerName(other));
             if (!showScriptPopup("SUMMARY_THEY_DECLARE_WAR_ON_US", (closed, ok) -> { }, "CIVNOUN0=" + nation)) {
                 popups.show(Popup.text("The " + nation + " declared war on us!").advisor(Popup.FOREIGN, Popup.ANGRY));
             }
@@ -4856,7 +4856,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             int owner = world.cities().owner(city);
             String name = world.cities().name(city);
             if (before == activePlayer) {
-                String nation = civWord(owner, 0, map.playerName(owner));
+                String nation = civWord(owner, 0, map.players().playerName(owner));
                 boolean shown = world.cities().conquered(city)
                         ? showScriptPopup("THEY_CAPTURE_CITY_GOLD", (closed, ok) -> { }, "RULER_TITLE0=" + rulerTitle(),
                                 "CITY1=" + name, "CIVNOUN2=" + nation, "NUM0=" + world.cities().loot(city))
@@ -5322,7 +5322,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (world.victory().playerDefeated(player) && (defeatedBefore >>> player & 1) == 0) {
                 popups.show(player == activePlayer
                         ? Popup.text("Our civilization has been destroyed.").title("We are disgraced!")
-                        : Popup.text("The " + map.playerName(player) + " have been destroyed.")
+                        : Popup.text("The " + map.players().playerName(player) + " have been destroyed.")
                                 .advisor(Popup.MILITARY, Popup.HAPPY));
             }
         }
@@ -5331,10 +5331,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         dev.game4x.core.mechanics.VictoryRules.Win win = map.outcome().win();
         boolean timeUp = win == dev.game4x.core.mechanics.VictoryRules.Win.TIME;
-        String who = map.playerName(world.victory().winner());
+        String who = map.players().playerName(world.victory().winner());
         if (map.outcome().playerWon(activePlayer)) {
-            popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.playerName(activePlayer) + "!"
-                    : "Congratulations " + map.playerName(activePlayer) + "!  You have achieved " + winName(win) + ".")
+            popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.players().playerName(activePlayer) + "!"
+                    : "Congratulations " + map.players().playerName(activePlayer) + "!  You have achieved " + winName(win) + ".")
                     .title(timeUp ? "Congratulations!" : "You Win!!"));
         } else {
             popups.show(Popup.text(timeUp ? "Time has run out. " + who + " is the victor."
@@ -5382,7 +5382,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean space = victory.has(dev.game4x.core.data.VictoryParams.Mode.SPACE_RACE) && map.outcome().spaceshipNeeded() > 0;
         for (int player = 0; player < world.playerCount(); player++) {
             if (map.outcome().playerInGame(player) || map.outcome().playerDefeated(player)) {
-                lines.add(map.playerName(player) + ": " + (map.outcome().playerDefeated(player) ? "destroyed"
+                lines.add(map.players().playerName(player) + ": " + (map.outcome().playerDefeated(player) ? "destroyed"
                         : map.outcome().playerWon(player) ? "victorious"
                         : points ? map.outcome().playerPoints(player) + " victory points" : "score " + map.outcome().playerScore(player))
                         + (space ? ", spaceship " + map.outcome().playerSpaceship(player) + "/" + map.outcome().spaceshipNeeded() : ""));
@@ -5587,7 +5587,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 activePlayer, openCity != World.NONE ? openCity : debugTile < 0 ? World.NONE : world.cityAt(debugTile),
                 debugTile, animator.busy());
         render.begin(uiW(), uiH());
-        popups.paint(render, uiW(), uiH(), world.playerCount() == 0 ? 0 : map.playerEra(activePlayer));
+        popups.paint(render, uiW(), uiH(), world.playerCount() == 0 ? 0 : map.players().playerEra(activePlayer));
         render.end();
         saveScreenshotIfRequested();
     }

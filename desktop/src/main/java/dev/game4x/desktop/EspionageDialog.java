@@ -247,7 +247,7 @@ final class EspionageDialog {
         List<EspionageScreen.Civ> civs = new ArrayList<>();
         int selected = -1;
         for (int i = 0; i < targets.length; i++) {
-            civs.add(new EspionageScreen.Civ(targets[i], map.playerName(targets[i]), world.diplomacy().hasEmbassy(me, targets[i]),
+            civs.add(new EspionageScreen.Civ(targets[i], map.players().playerName(targets[i]), world.diplomacy().hasEmbassy(me, targets[i]),
                     EspionageRules.hasSpy(world, me, targets[i])));
             if (targets[i] == target) {
                 selected = i;
@@ -283,7 +283,7 @@ final class EspionageDialog {
             riskLabels.add(RISKS[level] + (price >= 0 ? " (" + price + " Gold)" : ""));
         }
         return new EspionageScreen.View(civs, selected, spy, typeOpen(false), typeOpen(true), shown,
-                map.playerName(me) + " - Assets", world.players().playerGold(me) + " Gold", assets, cityNames, selectedCity,
+                map.players().playerName(me) + " - Assets", world.players().playerGold(me) + " Gold", assets, cityNames, selectedCity,
                 "Operational Costs" + (single >= 0 ? ": " + single + " Gold" : ""), risky, risk, riskLabels, ready(),
                 mission >= 0, status);
     }

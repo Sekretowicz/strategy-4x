@@ -256,7 +256,7 @@ class MoodRulesTest {
         assertThat(world.units().exists(worker)).isFalse();
         assertThat(world.colonies().at(at(20, 26))).isNotEqualTo(World.NONE);
         assertThat(world.colonies().owner(world.colonies().at(at(20, 26)))).isZero();
-        assertThat(MapSnapshot.of(world).colonyCount()).isEqualTo(1);
+        assertThat(MapSnapshot.of(world).players().colonyCount()).isEqualTo(1);
         // Без дороги от колонии до города ресурс не доходит.
         assertThat(TradeRules.luxuries(world, city)).isZero();
         road(world, at(20, 22));

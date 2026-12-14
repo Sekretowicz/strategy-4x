@@ -136,7 +136,7 @@ public final class Civ3ImprovementRenderer implements Disposable {
                 } else if (pass == 2 && map.sight().knowsImprovement(viewer, tile, Job.AIRFIELD)) {
                     // Современная полоса — с четвёртой эпохи владельца земли; на ничьей клетке — индустриальная.
                     int owner = map.sight().knownOwner(viewer, tile);
-                    int modern = owner != MapSnapshot.NONE && map.playerEra(owner) >= 3 ? W : 0;
+                    int modern = owner != MapSnapshot.NONE && map.players().playerEra(owner) >= 3 ? W : 0;
                     airfields.ifPresent(t -> add(left, bottom, t, modern, 0));
                 } else if (pass == 2 && map.sight().knowsImprovement(viewer, tile, Job.FORTRESS)) {
                     // Крепость заслоняет шахту: на одной клетке рисуется что-то одно.
@@ -146,14 +146,14 @@ public final class Civ3ImprovementRenderer implements Disposable {
                 }
             }
         }
-        for (int colony = 0; colony < map.colonyCount(); colony++) {
-            int tile = map.colonyTile(colony);
+        for (int colony = 0; colony < map.players().colonyCount(); colony++) {
+            int tile = map.players().colonyTile(colony);
             if (!map.sight().explored(viewer, tile)) {
                 continue;
             }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
             float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
-            int era = Math.max(0, Math.min(3, map.playerEra(map.colonyOwner(colony))));
+            int era = Math.max(0, Math.min(3, map.players().playerEra(map.players().colonyOwner(colony))));
             buildings.ifPresent(t -> add(left, bottom, t, COLONY_X, era * H));
         }
         for (int location = 0; location < map.outcome().victoryLocationCount(); location++) {

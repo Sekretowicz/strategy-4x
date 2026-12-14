@@ -82,7 +82,7 @@ class ResearchRulesTest {
         assertThat(world.cities().name(veii)).isEqualTo("Veii");
         assertThat(world.cities().name(third)).isEqualTo("Rome 2");
         assertThat(world.cities().name(thebes)).isEqualTo("Thebes");
-        assertThat(MapSnapshot.of(world).playerName(1)).isEqualTo("Egypt");
+        assertThat(MapSnapshot.of(world).players().playerName(1)).isEqualTo("Egypt");
     }
 
     @Test
@@ -152,8 +152,8 @@ class ResearchRulesTest {
         assertThat(CityRules.cityLuxury(world, city)).isEqualTo(1);
         assertThat(CityRules.cityTaxes(world, city)).isEqualTo(1);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.playerLuxuryRate(0)).isEqualTo(30);
-        assertThat(snapshot.playerLuxury(0)).isEqualTo(1);
+        assertThat(snapshot.players().playerLuxuryRate(0)).isEqualTo(30);
+        assertThat(snapshot.players().playerLuxury(0)).isEqualTo(1);
         assertThat(snapshot.cityLuxury(city)).isEqualTo(1);
     }
 
@@ -224,8 +224,8 @@ class ResearchRulesTest {
         // Доступность типа игроку от технологии не зависит: по ней экран науки показывает, что она откроет.
         assertThat(CityRules.availableTo(world, 0, LEGIONARY)).isTrue();
         assertThat(CityRules.availableTo(world, 1, LEGIONARY)).isFalse();
-        assertThat(MapSnapshot.of(world).playerUnitAvailable(0, LEGIONARY)).isTrue();
-        assertThat(MapSnapshot.of(world).playerUnitAvailable(1, LEGIONARY)).isFalse();
+        assertThat(MapSnapshot.of(world).players().playerUnitAvailable(0, LEGIONARY)).isTrue();
+        assertThat(MapSnapshot.of(world).players().playerUnitAvailable(1, LEGIONARY)).isFalse();
 
         world.players().learn(0, IRON);
         assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
@@ -244,8 +244,8 @@ class ResearchRulesTest {
         assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
         world.players().learn(0, FEUDALISM);
         assertThat(ResearchRules.era(world, 0)).isEqualTo(1);
-        assertThat(MapSnapshot.of(world).playerEra(0)).isEqualTo(1);
-        assertThat(MapSnapshot.of(world).playerEra(1)).isZero();
+        assertThat(MapSnapshot.of(world).players().playerEra(0)).isEqualTo(1);
+        assertThat(MapSnapshot.of(world).players().playerEra(1)).isZero();
     }
 
     @Test
@@ -262,9 +262,9 @@ class ResearchRulesTest {
         assertThat(world.players().playerResearch(egypt)).isEqualTo(BRONZE);
         assertThat(world.players().researchQueueLength(egypt)).isEqualTo(2);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.techQueuePlace(egypt, IRON)).isEqualTo(1);
-        assertThat(snapshot.techQueuePlace(egypt, FEUDALISM)).isEqualTo(2);
-        assertThat(snapshot.techQueuePlace(egypt, BRONZE)).isZero();
+        assertThat(snapshot.players().techQueuePlace(egypt, IRON)).isEqualTo(1);
+        assertThat(snapshot.players().techQueuePlace(egypt, FEUDALISM)).isEqualTo(2);
+        assertThat(snapshot.players().techQueuePlace(egypt, BRONZE)).isZero();
 
         // Без городов науки нет: бронза придёт через шесть ходов, и сразу за ней — железо.
         for (int turn = 0; turn < 6; turn++) {
@@ -314,14 +314,14 @@ class ResearchRulesTest {
 
         MapSnapshot snapshot = MapSnapshot.of(world);
 
-        assertThat(snapshot.playerResearch(0)).isEqualTo(IRON);
-        assertThat(snapshot.playerResearchTurns(0)).isEqualTo(4);
-        assertThat(snapshot.playerScience(0)).isEqualTo(3);
-        assertThat(snapshot.playerIncome(0)).isEqualTo(3);
-        assertThat(snapshot.playerKnows(0, BRONZE)).isTrue();
-        assertThat(snapshot.playerCanResearch(0, POTTERY)).isTrue();
-        assertThat(snapshot.playerCanResearch(0, FEUDALISM)).isFalse();
-        assertThat(snapshot.techTurns(0, POTTERY)).isEqualTo(2);
+        assertThat(snapshot.players().playerResearch(0)).isEqualTo(IRON);
+        assertThat(snapshot.players().playerResearchTurns(0)).isEqualTo(4);
+        assertThat(snapshot.players().playerScience(0)).isEqualTo(3);
+        assertThat(snapshot.players().playerIncome(0)).isEqualTo(3);
+        assertThat(snapshot.players().playerKnows(0, BRONZE)).isTrue();
+        assertThat(snapshot.players().playerCanResearch(0, POTTERY)).isTrue();
+        assertThat(snapshot.players().playerCanResearch(0, FEUDALISM)).isFalse();
+        assertThat(snapshot.players().techTurns(0, POTTERY)).isEqualTo(2);
         assertThat(snapshot.cityScience(0)).isEqualTo(3);
         assertThat(snapshot.cityTaxes(0)).isEqualTo(3);
     }

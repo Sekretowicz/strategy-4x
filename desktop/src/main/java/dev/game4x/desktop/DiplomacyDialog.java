@@ -641,7 +641,7 @@ final class DiplomacyDialog {
             }
         }
         screen.setView(new DiplomacyScreen.View(title(map), reply, advice(), leaderName(), playerName(other),
-                new float[] {tint.r, tint.g, tint.b}, Math.min(3, map.playerEra(me)), other,
+                new float[] {tint.r, tint.g, tint.b}, Math.min(3, map.players().playerEra(me)), other,
                 "This deal may be canceled peacefully after " + world.rules().diplomacy().dealTurns() + " turns.",
                 answers(), activeRows(), headings));
         render.begin(screenWidth, screenHeight);

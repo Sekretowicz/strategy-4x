@@ -282,7 +282,7 @@ public final class Civ3CityRenderer implements Disposable {
             }
             return;
         }
-        int era = Math.max(0, Math.min(ERAS - 1, map.playerEra(owner)));
+        int era = Math.max(0, Math.min(ERAS - 1, map.players().playerEra(owner)));
         batch.draw(texture.get(), iso.worldX(grid.x(tile), grid.y(tile)) - CELL_W / 2f + dx,
                 iso.worldY(grid.x(tile), grid.y(tile)) - CELL_H / 2f + dy, CELL_W, CELL_H,
                 sizeLevel * CELL_W, era * CELL_H, CELL_W, CELL_H, false, false);

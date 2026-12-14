@@ -270,7 +270,7 @@ class GovernmentAndTradeTest {
             GovernmentRules.endTurn(world, 0);
         }
         assertThat(GovernmentRules.awaitsChoice(world, 0)).isTrue();
-        assertThat(MapSnapshot.of(world).playerGovernment(0)).isEqualTo(ANARCHY);
+        assertThat(MapSnapshot.of(world).players().playerGovernment(0)).isEqualTo(ANARCHY);
         // Анархию не выбирают; выбранная форма принята сразу.
         assertThat(GovernmentRules.adopt(world, 0, ANARCHY)).isFalse();
         assertThat(GovernmentRules.adopt(world, 0, REPUBLIC)).isTrue();

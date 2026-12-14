@@ -72,7 +72,6 @@ public final class MapSnapshot {
     private final int[] cityProduction;
     /** Какие типы юнитов город может строить: бит на пару (город, тип). */
     private final long[] cityCanBuild;
-    private final long[] playerUnitTypes;
     /** Рабочая округа каждого города: по {@link CityRules#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
     private final int[] cityArea;
     /** Урожай каждой клетки: три байта — еда, щиты, торговля. */
@@ -81,22 +80,6 @@ public final class MapSnapshot {
     private final long[] cityCapital;
     private final int playerCount;
     private final int turn;
-    private final List<TechDef> techs;
-    private final String[] playerName;
-    private final String[] playerLeader;
-    /** По шесть чисел на игрока: казна, доход, наука за ход, доля науки, изучаемая технология, ходов до неё. */
-    private final int[] playerState;
-    /** По два бита на пару (игрок, технология): известна; можно изучать. */
-    private final long[] playerTechs;
-    /** Ходов до технологии, начни игрок изучать её сейчас: по числу на пару (игрок, технология). */
-    private final short[] techTurns;
-    /** Место технологии в очереди исследований игрока, с единицы; 0 — не в очереди. */
-    private final short[] techQueue;
-    private final int[] techCosts;
-    private final int[] playerBeakers;
-    private final byte[] playerEra;
-    /** По два числа на игрока: доля развлечений и сколько торговли на них уходит за ход. */
-    private final int[] playerLuxury;
     private final int[] cityLuxury;
     /** Материк клетки каждого города: по нему клиент говорит, какого пути городу не хватает до столицы. */
     private final short[] cityContinent;
@@ -109,11 +92,6 @@ public final class MapSnapshot {
     private final byte[] cityResources;
     /** По три числа на город: недовольные теснотой, недовольные принудительным трудом, поручения наместнику. */
     private final short[] cityCauses;
-    /** По два числа на колонию: клетка и владелец. */
-    private final int[] colonies;
-    private final List<GovernmentDef> governments;
-    /** По два числа на игрока: форма правления (номер в {@link #governments()} или {@link #NONE}) и ходы анархии. */
-    private final byte[] playerGovernment;
     /** По два числа на город: колбы и золото за ход. */
     private final int[] cityMoney;
     /** По три числа на город: культура, сколько раз она раздвинула границы, порог следующего расширения. */
@@ -131,7 +109,6 @@ public final class MapSnapshot {
     private final int[] cityWorks;
     /** Цена построек для игрока со скидками его цивилизации: [игрок * построек + постройка]. */
     private final int[] playerBuildingCost;
-    private final int[] playerMaintenance;
     private final List<UnitDef> unitTypes;
     /** Копии данных юнитов по номеру юнита; тип {@link #NONE} — номер свободен. */
     private final short[] unitType;
@@ -152,6 +129,7 @@ public final class MapSnapshot {
     private final VictoryParams victory;
     private final VictoryView outcome;
     private final SightView sight;
+    private final PlayersView players;
 
     private MapSnapshot(WorldMap map, World world) {
         this.map = map;
@@ -167,59 +145,8 @@ public final class MapSnapshot {
         this.outcome = VictoryView.of(world, playerCount);
         this.diplomacy = DiplomacyView.of(world, playerCount);
         this.turn = world == null ? 0 : world.turn();
-        this.techs = world == null ? List.of() : world.techs();
-        this.playerName = new String[playerCount];
-        this.playerLeader = new String[playerCount];
-        this.playerState = new int[playerCount * 6];
-        this.playerTechs = Bits.create(Math.max(1, playerCount * techs.size() * 2));
-        this.techTurns = new short[playerCount * techs.size()];
-        this.techQueue = new short[playerCount * techs.size()];
-        this.techCosts = new int[techs.size()];
-        this.playerBeakers = new int[playerCount];
-        this.playerEra = new byte[playerCount];
-        this.playerLuxury = new int[playerCount * 2];
-        for (int tech = 0; tech < techs.size(); tech++) {
-            techCosts[tech] = ResearchRules.cost(world, tech);
-        }
-        for (int player = 0; player < playerCount; player++) {
-            playerName[player] = world.players().playerCiv(player) == null ? "Player " + (player + 1)
-                    : world.players().playerCiv(player).name();
-            playerLeader[player] = world.players().playerCiv(player) == null ? "" : world.players().playerCiv(player).leader();
-            int research = world.players().playerResearch(player);
-            playerBeakers[player] = world.players().playerBeakers(player);
-            playerEra[player] = (byte) ResearchRules.era(world, player);
-            playerLuxury[player * 2] = world.players().playerLuxuryRate(player);
-            playerState[player * 6] = world.players().playerGold(player);
-            playerState[player * 6 + 1] = ResearchRules.income(world, player);
-            playerState[player * 6 + 2] = ResearchRules.science(world, player);
-            playerState[player * 6 + 3] = world.players().playerScienceRate(player);
-            playerState[player * 6 + 4] = research;
-            playerState[player * 6 + 5] = research == NONE ? 0 : ResearchRules.turnsLeft(world, player, research);
-            for (int i = 0, place = 0; i < world.players().researchQueueLength(player); i++) {
-                int tech = world.players().researchQueued(player, i);
-                if (!world.players().knows(player, tech)) {
-                    techQueue[player * techs.size() + tech] = (short) ++place;
-                }
-            }
-            for (int tech = 0; tech < techs.size(); tech++) {
-                int at = (player * techs.size() + tech) * 2;
-                if (world.players().knows(player, tech)) {
-                    Bits.set(playerTechs, at);
-                } else if (ResearchRules.canResearch(world, player, tech)) {
-                    Bits.set(playerTechs, at + 1);
-                    techTurns[player * techs.size() + tech] = (short) ResearchRules.turnsLeft(world, player, tech);
-                }
-            }
-        }
         this.unitTypes = world == null ? List.of() : world.unitTypes();
-        this.playerUnitTypes = Bits.create(Math.max(1, playerCount * unitTypes.size()));
-        for (int player = 0; player < playerCount; player++) {
-            for (int type = 0; type < unitTypes.size(); type++) {
-                if (CityRules.availableTo(world, player, type)) {
-                    Bits.set(playerUnitTypes, player * unitTypes.size() + type);
-                }
-            }
-        }
+        this.players = PlayersView.of(world, playerCount, unitTypes);
         int units = world == null ? 0 : world.units().slots();
         this.unitType = new short[units];
         this.unitOwner = new byte[units];
@@ -296,17 +223,6 @@ public final class MapSnapshot {
             cityCauses[city * 7 + 6] = (short) Math.min(1000,
                     OccupationRules.flipRisk(world, city) / (OccupationRules.CHANCE_SCALE / 1000));
         }
-        this.governments = world == null ? List.of() : world.rules().governments();
-        this.playerGovernment = new byte[playerCount * 2];
-        for (int player = 0; player < playerCount; player++) {
-            playerGovernment[player * 2] = (byte) world.players().playerGovernment(player);
-            playerGovernment[player * 2 + 1] = (byte) world.players().playerAnarchy(player);
-        }
-        this.colonies = new int[world == null ? 0 : world.colonies().count() * 2];
-        for (int colony = 0; colony * 2 < colonies.length; colony++) {
-            colonies[colony * 2] = world.colonies().tile(colony);
-            colonies[colony * 2 + 1] = world.colonies().owner(colony);
-        }
         this.cityCulture = new int[cities * 3];
         this.cityOrigin = new int[cities * 2];
         this.buildings = world == null ? List.of() : world.buildings();
@@ -317,7 +233,6 @@ public final class MapSnapshot {
         for (int i = 0; i < playerBuildingCost.length; i++) {
             playerBuildingCost[i] = world.buildingCost(i / buildings.size(), i % buildings.size());
         }
-        this.playerMaintenance = new int[playerCount];
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
         this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
@@ -367,7 +282,7 @@ public final class MapSnapshot {
             cityMood[city * 8 + 7] = (short) ((MoodRules.disorder(world, city) ? 1 : 0)
                     | (TradeRules.connected(world, city) ? 4 : 0)
                     | (MoodRules.celebrating(world, city) ? 2 : 0));
-            playerLuxury[world.cities().owner(city) * 2 + 1] += cityLuxury[city];
+            players.addLuxury(world.cities().owner(city), cityLuxury[city]);
             cityMoney[city * 2] = CityRules.cityScience(world, city);
             cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
             cityCulture[city * 3] = world.cities().culture(city);
@@ -385,7 +300,7 @@ public final class MapSnapshot {
             cityWorks[city * 4 + 1] = CityRules.buildCost(world, city);
             cityWorks[city * 4 + 2] = BuildingRules.cultureGain(world, city);
             cityWorks[city * 4 + 3] = BuildingRules.maintenance(world, city);
-            playerMaintenance[world.cities().owner(city)] += cityWorks[city * 4 + 3];
+            players.addMaintenance(world.cities().owner(city), cityWorks[city * 4 + 3]);
             for (int building = 0; building < buildings.size(); building++) {
                 if (world.cities().hasBuilding(city, building)) {
                     Bits.set(cityBuildings, city * buildings.size() + building);
@@ -555,6 +470,11 @@ public final class MapSnapshot {
     /** Корабль, на борту которого юнит, или {@link #NONE}: груз стоит на клетке корабля, в его стопке. */
     public int unitCarrier(int unit) {
         return unitCarrier[unit];
+    }
+
+    /** Игроки: казна, наука, технологии, правительство, колонии. */
+    public PlayersView players() {
+        return players;
     }
 
     /** Туман войны: что игрок разведал, видит и помнит. */
@@ -748,43 +668,6 @@ public final class MapSnapshot {
         return cityCauses[city * 7 + 6];
     }
 
-    /** Формы правления партии. */
-    public List<GovernmentDef> governments() {
-        return governments;
-    }
-
-    /** Форма правления игрока: номер в {@link #governments()} или {@link #NONE}. */
-    public int playerGovernment(int player) {
-        return playerGovernment[player * 2];
-    }
-
-    /** Сколько ходов анархии осталось игроку. */
-    public int playerAnarchy(int player) {
-        return playerGovernment[player * 2 + 1];
-    }
-
-    public int colonyCount() {
-        return colonies.length / 2;
-    }
-
-    public int colonyTile(int colony) {
-        return colonies[colony * 2];
-    }
-
-    public int colonyOwner(int colony) {
-        return colonies[colony * 2 + 1];
-    }
-
-    /** Доля торговли игрока, идущая на развлечения, в процентах. */
-    public int playerLuxuryRate(int player) {
-        return playerLuxury[player * 2];
-    }
-
-    /** Сколько торговли игрока уходит на развлечения за ход. */
-    public int playerLuxury(int player) {
-        return playerLuxury[player * 2 + 1];
-    }
-
     /** Колбы города за ход. */
     public int cityScience(int city) {
         return cityMoney[city * 2];
@@ -818,85 +701,6 @@ public final class MapSnapshot {
     /** Ход, на котором город основан. */
     public int cityFoundedTurn(int city) {
         return cityOrigin[city * 2 + 1];
-    }
-
-    public List<TechDef> techs() {
-        return techs;
-    }
-
-    /** Название цивилизации игрока; у безымянного — «Player N». */
-    public String playerName(int player) {
-        return playerName[player];
-    }
-
-    /** Эпоха игрока, с нуля: по ней выглядят его города и жители. */
-    public int playerEra(int player) {
-        return playerEra[player];
-    }
-
-    /** Имя правителя цивилизации игрока; пустая строка у безымянного игрока. */
-    public String playerLeader(int player) {
-        return playerLeader[player];
-    }
-
-    /** Сколько колб стоит технология. */
-    public int techCost(int tech) {
-        return techCosts[tech];
-    }
-
-    /** Колбы, накопленные игроком на изучаемую технологию. */
-    public int playerBeakers(int player) {
-        return playerBeakers[player];
-    }
-
-    public int playerGold(int player) {
-        return playerState[player * 6];
-    }
-
-    /** Золото в казну за ход: налоги всех городов игрока за вычетом содержания построек. */
-    public int playerIncome(int player) {
-        return playerState[player * 6 + 1];
-    }
-
-    /** Колбы за ход со всех городов игрока. */
-    public int playerScience(int player) {
-        return playerState[player * 6 + 2];
-    }
-
-    /** Доля торговли игрока, идущая в науку, в процентах. */
-    public int playerScienceRate(int player) {
-        return playerState[player * 6 + 3];
-    }
-
-    /** Технология, которую игрок изучает: номер в {@link #techs()} или {@link #NONE}. */
-    public int playerResearch(int player) {
-        return playerState[player * 6 + 4];
-    }
-
-    /** Через сколько ходов игрок доучит то, что изучает; 0 — ничего не изучает. */
-    public int playerResearchTurns(int player) {
-        return playerState[player * 6 + 5];
-    }
-
-    public boolean playerKnows(int player, int tech) {
-        return Bits.get(playerTechs, (player * techs.size() + tech) * 2);
-    }
-
-    /** Может ли игрок сейчас изучать технологию. */
-    public boolean playerCanResearch(int player, int tech) {
-        return Bits.get(playerTechs, (player * techs.size() + tech) * 2 + 1);
-    }
-
-    /**
-     * Место технологии в очереди исследований игрока: 1 — следующая после изучаемой; 0 — не в очереди.
-     */
-    public int techQueuePlace(int player, int tech) {
-        return techQueue[player * techs.size() + tech];
-    }
-
-    /** Через сколько ходов игрок изучил бы технологию, которую может изучать. */
-    public int techTurns(int player, int tech) {
-        return techTurns[player * techs.size() + tech];
     }
 
     /** Еда, накопленная городом на рост. */
@@ -968,11 +772,6 @@ public final class MapSnapshot {
         return cityWorks[city * 4 + 3];
     }
 
-    /** Сколько золота за ход игрок платит за содержание построек; из {@link #playerIncome} оно уже вычтено. */
-    public int playerMaintenance(int player) {
-        return playerMaintenance[player];
-    }
-
     /** Щиты, накопленные городом на то, что он строит. */
     public int cityShieldStock(int city) {
         return cityProduction[city * 3 + 1];
@@ -986,11 +785,6 @@ public final class MapSnapshot {
     /** Через сколько ходов город построил бы юнита такого типа, начни он сейчас; -1 — никогда. */
     public int cityBuildTurns(int city, int unitType) {
         return CityRules.turnsToBuild(unitTypes.get(unitType).cost(), cityShieldStock(city), cityShields(city));
-    }
-
-    /** Положен ли тип юнита игроку: строится в городах и доступен его цивилизации; технология не учтена. */
-    public boolean playerUnitAvailable(int player, int unitType) {
-        return Bits.get(playerUnitTypes, player * unitTypes.size() + unitType);
     }
 
     /** Может ли город строить юнита такого типа. */

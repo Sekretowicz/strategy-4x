@@ -286,10 +286,10 @@ final class DebugOverlay {
             StringBuilder wars = new StringBuilder();
             for (int other = 0; other < world.playerCount(); other++) {
                 if (other != player && !world.victory().playerDefeated(other) && DiplomacyRules.atWar(world, player, other)) {
-                    wars.append(wars.length() == 0 ? "" : ", ").append(snapshot.playerName(other));
+                    wars.append(wars.length() == 0 ? "" : ", ").append(snapshot.players().playerName(other));
                 }
             }
-            String[] cells = {snapshot.playerName(player), Integer.toString(world.cityCountOf(player)),
+            String[] cells = {snapshot.players().playerName(player), Integer.toString(world.cityCountOf(player)),
                     Integer.toString(count), Integer.toString(world.players().playerGold(player)),
                     Integer.toString(world.players().playerScienceRate(player)),
                     Long.toString(forces.attack(player) / MilitaryPower.SCALE),
@@ -316,7 +316,7 @@ final class DebugOverlay {
             long mood = MoodRules.mood(world, city);
             float top = cityTop - 8;
             font.setColor(Color.WHITE);
-            font.draw(batch, world.cities().name(city) + " (" + snapshot.playerName(owner) + ", size "
+            font.draw(batch, world.cities().name(city) + " (" + snapshot.players().playerName(owner) + ", size "
                     + world.cities().population(city) + "): production priorities", cityX + 10, top);
             font.setColor(DIM);
             font.draw(batch, "food " + CityRules.cityFood(world, city) + "  shields " + CityRules.cityShields(world, city)

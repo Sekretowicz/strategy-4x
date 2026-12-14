@@ -72,12 +72,12 @@ public final class LeaderArt implements Disposable {
 
     /** Как правителя называют на экранах дипломатии: «Queen Wilhelmina of Netherlands». */
     public String label(MapSnapshot map, int player) {
-        String leader = map.playerLeader(player);
+        String leader = map.players().playerLeader(player);
         if (leader.isEmpty()) {
-            return map.playerName(player);
+            return map.players().playerName(player);
         }
         String title = player < titles.length ? titles[player] : "";
-        return (title.isEmpty() ? "" : title + " ") + leader + " of " + map.playerName(player);
+        return (title.isEmpty() ? "" : title + " ") + leader + " of " + map.players().playerName(player);
     }
 
     /**
