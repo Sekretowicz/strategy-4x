@@ -80,7 +80,7 @@ class AirRulesTest {
         UnitRules.endTurn(world);
 
         assertThat(WorkRules.has(world, at(20, 10), Job.AIRFIELD)).isTrue();
-        assertThat(world.unitExists(worker)).isFalse();
+        assertThat(world.units().exists(worker)).isFalse();
         assertThat(AirRules.base(world, 0, at(20, 10))).isTrue();
         assertThat(AirRules.base(world, 1, at(20, 10))).isTrue();
     }
@@ -120,8 +120,8 @@ class AirRulesTest {
         assertThat(AirRules.canRebase(world, fighter, at(40, 10))).isEqualTo(AirRules.Rebase.TOO_FAR);
         assertThat(AirRules.rebase(world, fighter, at(20, 10))).isEqualTo(AirRules.Rebase.OK);
 
-        assertThat(world.unitTile(fighter)).isEqualTo(at(20, 10));
-        assertThat(world.firstUnitAt(at(20, 10))).isEqualTo(fighter);
+        assertThat(world.units().tile(fighter)).isEqualTo(at(20, 10));
+        assertThat(world.units().firstAt(at(20, 10))).isEqualTo(fighter);
         // За ход — один перелёт.
         assertThat(AirRules.canRebase(world, fighter, at(10, 10))).isEqualTo(AirRules.Rebase.NO_MOVES);
         assertThat(AirRules.canRebase(world, world.addUnit(WARRIOR, 0, at(10, 10)), at(20, 10)))
@@ -154,18 +154,18 @@ class AirRulesTest {
         assertThat(AirRules.canRebase(world, fighter, at(30, 14))).isEqualTo(AirRules.Rebase.NO_BASE);
         assertThat(AirRules.canRebase(world, fighter, at(30, 12))).isEqualTo(AirRules.Rebase.NO_BASE);
         assertThat(AirRules.rebase(world, fighter, at(30, 10))).isEqualTo(AirRules.Rebase.OK);
-        assertThat(world.unitCarrier(fighter)).isEqualTo(carrier);
+        assertThat(world.units().carrier(fighter)).isEqualTo(carrier);
         assertThat(UnitRules.canStand(world, fighter, at(30, 10))).isEqualTo(UnitRules.Move.OK);
         // Палуба на один самолёт занята.
         assertThat(AirRules.canRebase(world, second, at(30, 10))).isEqualTo(AirRules.Rebase.NO_BASE);
 
         assertThat(UnitRules.move(world, carrier, at(31, 11))).isEqualTo(UnitRules.Move.OK);
-        assertThat(world.unitTile(fighter)).isEqualTo(at(31, 11));
+        assertThat(world.units().tile(fighter)).isEqualTo(at(31, 11));
 
         // Со следующего хода самолёт улетает с палубы на базу и освобождает место.
         UnitRules.endTurn(world);
         assertThat(AirRules.rebase(world, fighter, at(10, 10))).isEqualTo(AirRules.Rebase.OK);
-        assertThat(world.unitCarrier(fighter)).isEqualTo(World.NONE);
+        assertThat(world.units().carrier(fighter)).isEqualTo(World.NONE);
         assertThat(TransportRules.hangarSpace(world, carrier)).isEqualTo(1);
     }
 
@@ -190,6 +190,6 @@ class AirRulesTest {
 
         world.removeUnit(carrier);
 
-        assertThat(world.unitExists(fighter)).isFalse();
+        assertThat(world.units().exists(fighter)).isFalse();
     }
 }

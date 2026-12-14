@@ -117,8 +117,8 @@ public final class DiplomacyRules {
 
     /** Владелец юнитов на клетке или {@link World#NONE}, если их нет. */
     private static int stackOwner(World world, int tile) {
-        int first = world.firstUnitAt(tile);
-        return first == World.NONE ? World.NONE : world.unitOwner(first);
+        int first = world.units().firstAt(tile);
+        return first == World.NONE ? World.NONE : world.units().owner(first);
     }
 
     /** Знакомит игрока со всеми, кто есть на клетке: её владельцем и хозяином юнитов на ней. */
@@ -135,12 +135,12 @@ public final class DiplomacyRules {
      * виден игроку, хозяин — не он и не варвары. Знакомство для этого не нужно — его даёт {@link #contact}.
      */
     public static boolean canContact(World world, int player, int unit) {
-        if (!world.unitExists(unit) || player < 0 || player >= world.playerCount()) {
+        if (!world.units().exists(unit) || player < 0 || player >= world.playerCount()) {
             return false;
         }
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         return owner != player && owner >= 0 && owner < world.playerCount()
-                && world.vision().visible(player, world.unitTile(unit));
+                && world.vision().visible(player, world.units().tile(unit));
     }
 
     /**
@@ -152,7 +152,7 @@ public final class DiplomacyRules {
         if (!canContact(world, player, unit)) {
             return World.NONE;
         }
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         meet(world, player, owner);
         return owner;
     }

@@ -149,7 +149,7 @@ public final class BarbarianRules {
     /** Сколько ещё юнитов варваров может появиться до предела. */
     public static int room(World world) {
         int max = maxUnits(world);
-        return max == Integer.MAX_VALUE ? max : max - world.unitCountOf(world.barbarianPlayer());
+        return max == Integer.MAX_VALUE ? max : max - world.units().countOf(world.barbarianPlayer());
     }
 
     /** Сколько кораблей варваров может быть в мире разом: доля от числа игроков партии. */
@@ -160,9 +160,9 @@ public final class BarbarianRules {
     /** Сколько кораблей варваров сейчас в мире. */
     public static int ships(World world) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            count += world.unitExists(unit) && world.unitOwner(unit) == world.barbarianPlayer()
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_SEA) ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            count += world.units().exists(unit) && world.units().owner(unit) == world.barbarianPlayer()
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_SEA) ? 1 : 0;
         }
         return count;
     }
@@ -281,8 +281,8 @@ public final class BarbarianRules {
     /** Сколько юнитов варваров стоит в лагере, считая сторожа. */
     public static int squad(World world, int tile) {
         int count = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            count += world.unitOwner(unit) == world.barbarianPlayer() ? 1 : 0;
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+            count += world.units().owner(unit) == world.barbarianPlayer() ? 1 : 0;
         }
         return count;
     }
@@ -293,15 +293,15 @@ public final class BarbarianRules {
 
     /** Может ли варвар ограбить город на соседней клетке: в городе не должно быть юнитов. */
     public static boolean canSack(World world, int unit, int tile) {
-        if (!world.unitExists(unit) || world.unitOwner(unit) != world.barbarianPlayer()
-                || world.unitMoves(unit) <= 0 || world.map().grid().distance(world.unitTile(unit), tile) != 1) {
+        if (!world.units().exists(unit) || world.units().owner(unit) != world.barbarianPlayer()
+                || world.units().moves(unit) <= 0 || world.map().grid().distance(world.units().tile(unit), tile) != 1) {
             return false;
         }
         int city = world.cityAt(tile);
         return city != World.NONE && world.cities().owner(city) != world.barbarianPlayer()
-                && world.firstUnitAt(tile) == World.NONE && world.unitDef(unit).attack() > 0
-                && !world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)
-                && !world.unitDef(unit).tags().contains(UnitRules.TAG_AIR);
+                && world.units().firstAt(tile) == World.NONE && world.units().def(unit).attack() > 0
+                && !world.units().def(unit).tags().contains(UnitRules.TAG_SEA)
+                && !world.units().def(unit).tags().contains(UnitRules.TAG_AIR);
     }
 
     /**
@@ -380,8 +380,8 @@ public final class BarbarianRules {
 
     /** Стоит ли на клетке юнит кого-то из игроков. */
     private static boolean strangerAt(World world, int tile) {
-        int first = world.firstUnitAt(tile);
-        return first != World.NONE && world.unitOwner(first) != world.barbarianPlayer();
+        int first = world.units().firstAt(tile);
+        return first != World.NONE && world.units().owner(first) != world.barbarianPlayer();
     }
 
     /**
@@ -443,8 +443,8 @@ public final class BarbarianRules {
      * @return разорён ли лагерь
      */
     static boolean disperse(World world, int unit) {
-        int camp = world.barbarians().campAt(world.unitTile(unit));
-        int owner = world.unitOwner(unit);
+        int camp = world.barbarians().campAt(world.units().tile(unit));
+        int owner = world.units().owner(unit);
         if (camp == World.NONE || owner == world.barbarianPlayer()) {
             return false;
         }

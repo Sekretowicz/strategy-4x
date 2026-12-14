@@ -152,7 +152,7 @@ class DiseaseRulesTest {
         World world = world(SURE);
         int resting = world.addUnit(WARRIOR, 0, at(20, 20));
         int walking = world.addUnit(WARRIOR, 0, at(24, 20));
-        world.setUnitMoves(walking, 0);
+        world.units().setMoves(walking, 0);
         CityRules.place(world, 0, at(30, 20), 1, "Ur", true);
         int garrison = world.addUnit(WARRIOR, 0, at(30, 20));
         // Невоенный юнит не болеет, даже простояв ход на джунглях.
@@ -160,10 +160,10 @@ class DiseaseRulesTest {
 
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
-        assertThat(world.unitExists(resting)).isFalse();
-        assertThat(world.unitExists(walking)).isTrue();
-        assertThat(world.unitExists(garrison)).isTrue();
-        assertThat(world.unitExists(idleWorker)).isTrue();
+        assertThat(world.units().exists(resting)).isFalse();
+        assertThat(world.units().exists(walking)).isTrue();
+        assertThat(world.units().exists(garrison)).isTrue();
+        assertThat(world.units().exists(idleWorker)).isTrue();
         assertThat(events).containsExactly("unit " + resting);
     }
 
@@ -178,7 +178,7 @@ class DiseaseRulesTest {
         DiseaseRules.endTurn(world, new Fixed(0));
 
         assertThat(world.cities().population(city)).isEqualTo(4);
-        assertThat(world.unitExists(unit)).isTrue();
+        assertThat(world.units().exists(unit)).isTrue();
     }
 
     /** Генератор, у которого каждый бросок — одно и то же число. */

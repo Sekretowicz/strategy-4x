@@ -100,11 +100,11 @@ class UnitUpgradeTest {
 
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.OK);
 
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(SPEARMAN);
+        assertThat(world.units().type(unit)).isEqualTo(SPEARMAN);
         assertThat(world.players().playerGold(0)).isEqualTo(70);
-        assertThat(world.unitMoves(unit)).isZero();
-        assertThat(world.unitHitPoints(unit)).isEqualTo(4);
-        assertThat(world.unitOrder(unit)).isEqualTo(UnitOrder.FORTIFY.ordinal());
+        assertThat(world.units().moves(unit)).isZero();
+        assertThat(world.units().hitPoints(unit)).isEqualTo(4);
+        assertThat(world.units().order(unit)).isEqualTo(UnitOrder.FORTIFY.ordinal());
         // Ход потрачен: второй раз — только на следующем ходу (и улучшаться пока не во что).
         assertThat(UnitRules.canUpgrade(world, unit)).isEqualTo(Upgrade.NOT_OBSOLETE);
     }
@@ -122,7 +122,7 @@ class UnitUpgradeTest {
         assertThat(UnitRules.upgradeTarget(world, unit)).isEqualTo(PIKEMAN);
         assertThat(UnitRules.upgradeCost(world, unit, PIKEMAN)).isEqualTo(60);
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.OK);
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(PIKEMAN);
+        assertThat(world.units().type(unit)).isEqualTo(PIKEMAN);
         assertThat(world.players().playerGold(0)).isEqualTo(40);
     }
 
@@ -140,10 +140,10 @@ class UnitUpgradeTest {
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.NO_GOLD);
         assertThat(UnitRules.canUpgrade(world, settler)).isEqualTo(Upgrade.CANNOT);
         world.players().setPlayerGold(0, 30);
-        world.setUnitMoves(unit, 0);
+        world.units().setMoves(unit, 0);
         assertThat(UnitRules.upgrade(world, unit)).isEqualTo(Upgrade.NO_MOVES);
 
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(WARRIOR);
+        assertThat(world.units().type(unit)).isEqualTo(WARRIOR);
         assertThat(world.players().playerGold(0)).isEqualTo(30);
     }
 
@@ -168,11 +168,11 @@ class UnitUpgradeTest {
         world.players().learn(0, BRONZE);
         world.players().setPlayerGold(0, 100);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        world.setUnitHitPoints(unit, 1);
+        world.units().setHitPoints(unit, 1);
 
         UnitRules.upgrade(world, unit);
 
-        assertThat(world.unitHitPoints(unit)).isEqualTo(2);
+        assertThat(world.units().hitPoints(unit)).isEqualTo(2);
     }
 
     @Test
@@ -200,7 +200,7 @@ class UnitUpgradeTest {
         assertThat(UnitRules.canUpgrade(world, galley)).isEqualTo(Upgrade.NO_FACILITY);
         world.addBuilding(port, HARBOR);
         assertThat(UnitRules.upgrade(world, galley)).isEqualTo(Upgrade.OK);
-        assertThat(world.unitTypeIndex(galley)).isEqualTo(CARAVEL);
+        assertThat(world.units().type(galley)).isEqualTo(CARAVEL);
         assertThat(world.players().playerGold(0)).isEqualTo(70);
     }
 }

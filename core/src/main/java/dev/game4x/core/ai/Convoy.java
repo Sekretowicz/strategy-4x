@@ -47,16 +47,16 @@ public final class Convoy implements Commander {
         int target = campaign.targetTile();
         int port = campaign.muster();
         SharedPaths paths = new SharedPaths();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitTile(unit) == port) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().tile(unit) == port) {
                 continue;
             }
             boolean troop = Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
-                    && world.unitOrderJob(unit) == Forces.GATHERING && world.unitCarrier(unit) == World.NONE
-                    && world.continentOf(world.unitTile(unit)) == world.continentOf(port);
-            boolean ship = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.cargoCount(unit) == 0
+                    && world.units().orderJob(unit) == Forces.GATHERING && world.units().carrier(unit) == World.NONE
+                    && world.continentOf(world.units().tile(unit)) == world.continentOf(port);
+            boolean ship = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.units().cargoCount(unit) == 0
                     || Forces.member(world, player, unit, UnitOrder.ESCORT, target)
-                    && world.unitOrderJob(unit) == Forces.GATHERING;
+                    && world.units().orderJob(unit) == Forces.GATHERING;
             if (troop || ship) {
                 paths.moveToward(world, unit, port, pathfinder, scratch);
             }
@@ -64,9 +64,9 @@ public final class Convoy implements Commander {
     }
 
     private static boolean anyLoaded(World world, Campaign campaign) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, campaign.player(), unit, UnitOrder.FERRY, campaign.targetTile())
-                    && world.cargoCount(unit) > 0) {
+                    && world.units().cargoCount(unit) > 0) {
                 return true;
             }
         }
@@ -79,18 +79,18 @@ public final class Convoy implements Commander {
         int target = campaign.targetTile();
         int port = campaign.muster();
         // Кто едет: сначала нападающие посильнее, потом прикрытие; сколько поместится на транспорты в порту.
-        int[] troops = new int[world.unitSlots()];
+        int[] troops = new int[world.units().slots()];
         int count = 0;
         int places = 0;
         boolean alone = true;
         int escorts = 0;
-        for (int unit = world.firstUnitAt(port); unit != World.NONE; unit = world.nextUnit(unit)) {
-            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target) && world.unitCarrier(unit) == World.NONE) {
+        for (int unit = world.units().firstAt(port); unit != World.NONE; unit = world.units().next(unit)) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target) && world.units().carrier(unit) == World.NONE) {
                 troops[count++] = unit;
-            } else if (Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.unitMoves(unit) > 0) {
+            } else if (Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.units().moves(unit) > 0) {
                 places += TransportRules.freeSpace(world, unit);
-                alone &= Forces.selfEscorting(world.unitDef(unit));
-            } else if (Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.unitMoves(unit) > 0) {
+                alone &= Forces.selfEscorting(world.units().def(unit));
+            } else if (Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.units().moves(unit) > 0) {
                 escorts++;
             }
         }
@@ -101,12 +101,12 @@ public final class Convoy implements Commander {
         long power = 0;
         int going = Math.min(count, places);
         for (int i = 0; i < going; i++) {
-            power += Forces.attacker(world.unitDef(troops[i])) ? CombatRules.attackPower(world, troops[i]) : 0;
+            power += Forces.attacker(world.units().def(troops[i])) ? CombatRules.attackPower(world, troops[i]) : 0;
         }
         // Следующая волна идёт на подмогу первой: её сила считается вместе с теми, кто уже в пути и на берегу.
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target) && Forces.attacker(world.unitDef(unit))
-                    && (world.unitCarrier(unit) != World.NONE || world.unitOrderJob(unit) == Forces.UNDER_WAY)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target) && Forces.attacker(world.units().def(unit))
+                    && (world.units().carrier(unit) != World.NONE || world.units().orderJob(unit) == Forces.UNDER_WAY)) {
                 power += CombatRules.attackPower(world, unit);
             }
         }
@@ -115,8 +115,8 @@ public final class Convoy implements Commander {
             return;
         }
         for (int i = 0; i < going; i++) {
-            for (int ship = world.firstUnitAt(port); ship != World.NONE; ship = world.nextUnit(ship)) {
-                if (Forces.member(world, player, ship, UnitOrder.FERRY, target) && world.unitMoves(ship) > 0
+            for (int ship = world.units().firstAt(port); ship != World.NONE; ship = world.units().next(ship)) {
+                if (Forces.member(world, player, ship, UnitOrder.FERRY, target) && world.units().moves(ship) > 0
                         && TransportRules.board(world, troops[i], ship) == TransportRules.Board.OK) {
                     break;
                 }
@@ -124,13 +124,13 @@ public final class Convoy implements Commander {
         }
         int loaded = 0;
         boolean selfEscorting = true;
-        for (int unit = world.firstUnitAt(port); unit != World.NONE; unit = world.nextUnit(unit)) {
-            boolean ferry = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.cargoCount(unit) > 0;
-            if (ferry || Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.unitMoves(unit) > 0) {
-                world.setUnitOrder(unit, world.unitOrder(unit), target, Forces.UNDER_WAY);
+        for (int unit = world.units().firstAt(port); unit != World.NONE; unit = world.units().next(unit)) {
+            boolean ferry = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.units().cargoCount(unit) > 0;
+            if (ferry || Forces.member(world, player, unit, UnitOrder.ESCORT, target) && world.units().moves(unit) > 0) {
+                world.units().setOrder(unit, world.units().order(unit), target, Forces.UNDER_WAY);
             }
             loaded += ferry ? 1 : 0;
-            selfEscorting &= !ferry || Forces.selfEscorting(world.unitDef(unit));
+            selfEscorting &= !ferry || Forces.selfEscorting(world.units().def(unit));
         }
         DiplomacyRules.declareWar(world, player, campaign.enemy());
         trace.launched(campaign, going);
@@ -152,7 +152,7 @@ public final class Convoy implements Commander {
     }
 
     private static long weight(World world, int unit) {
-        return Forces.attacker(world.unitDef(unit)) ? 1 + CombatRules.attackPower(world, unit) : 0;
+        return Forces.attacker(world.units().def(unit)) ? 1 + CombatRules.attackPower(world, unit) : 0;
     }
 
     /** Конвои идут к воде у места высадки: все корабли клетки — шаг в шаг. */
@@ -160,25 +160,25 @@ public final class Convoy implements Commander {
                              MilitaryTrace trace) {
         int player = campaign.player();
         int target = campaign.targetTile();
-        int[] ships = new int[world.unitSlots()];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!Forces.member(world, player, unit, UnitOrder.FERRY, target) || world.cargoCount(unit) == 0
-                    || leaderOf(world, campaign, world.unitTile(unit)) != unit) {
+        int[] ships = new int[world.units().slots()];
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!Forces.member(world, player, unit, UnitOrder.FERRY, target) || world.units().cargoCount(unit) == 0
+                    || leaderOf(world, campaign, world.units().tile(unit)) != unit) {
                 continue;
             }
-            int tile = world.unitTile(unit);
+            int tile = world.units().tile(unit);
             int count = 0;
             int escorts = 0;
             boolean selfEscorting = true;
-            for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+            for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
                 boolean ferry = Forces.member(world, player, other, UnitOrder.FERRY, target)
-                        && world.cargoCount(other) > 0;
+                        && world.units().cargoCount(other) > 0;
                 boolean escort = Forces.member(world, player, other, UnitOrder.ESCORT, target)
-                        && world.unitOrderJob(other) == Forces.UNDER_WAY;
+                        && world.units().orderJob(other) == Forces.UNDER_WAY;
                 if (ferry || escort) {
                     ships[count++] = other;
                     escorts += escort ? 1 : 0;
-                    selfEscorting &= !ferry || Forces.selfEscorting(world.unitDef(other));
+                    selfEscorting &= !ferry || Forces.selfEscorting(world.units().def(other));
                 }
             }
             if (!arrived(world, campaign, tile)) {
@@ -201,7 +201,7 @@ public final class Convoy implements Commander {
             }
             for (int i = 0; i < count; i++) {
                 if (Forces.member(world, player, ships[i], UnitOrder.FERRY, target)) {
-                    trace.sailed(campaign, ships[i], world.cargoCount(ships[i]), escorts,
+                    trace.sailed(campaign, ships[i], world.units().cargoCount(ships[i]), escorts,
                             escorts == 0 && !selfEscorting);
                 }
             }
@@ -210,13 +210,13 @@ public final class Convoy implements Commander {
 
     /** Первый по номеру гружёный транспорт замысла на клетке: он ведёт конвой. */
     private static int leaderOf(World world, Campaign campaign, int tile) {
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (Forces.member(world, campaign.player(), unit, UnitOrder.FERRY, campaign.targetTile())
-                    && world.cargoCount(unit) > 0) {
+                    && world.units().cargoCount(unit) > 0) {
                 int leader = unit;
-                for (int other = world.nextUnit(unit); other != World.NONE; other = world.nextUnit(other)) {
+                for (int other = world.units().next(unit); other != World.NONE; other = world.units().next(other)) {
                     if (other < leader && Forces.member(world, campaign.player(), other, UnitOrder.FERRY,
-                            campaign.targetTile()) && world.cargoCount(other) > 0) {
+                            campaign.targetTile()) && world.units().cargoCount(other) > 0) {
                         leader = other;
                     }
                 }
@@ -240,9 +240,9 @@ public final class Convoy implements Commander {
         if (grid.distance(tile, target) != 1) {
             return false;
         }
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            if (world.unitCarrier(unit) != World.NONE && world.unitOwner(unit) == campaign.player()
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+            if (world.units().carrier(unit) != World.NONE && world.units().owner(unit) == campaign.player()
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
                 return true;
             }
         }
@@ -264,16 +264,16 @@ public final class Convoy implements Commander {
         int player = campaign.player();
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
-        for (int ship = 0; ship < world.unitSlots(); ship++) {
-            if (!Forces.member(world, player, ship, UnitOrder.FERRY, target) || world.cargoCount(ship) == 0
-                    || !arrived(world, campaign, world.unitTile(ship))) {
+        for (int ship = 0; ship < world.units().slots(); ship++) {
+            if (!Forces.member(world, player, ship, UnitOrder.FERRY, target) || world.units().cargoCount(ship) == 0
+                    || !arrived(world, campaign, world.units().tile(ship))) {
                 continue;
             }
-            int tile = world.unitTile(ship);
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; ) {
-                int next = world.nextUnit(unit);
-                if (world.unitCarrier(unit) == ship && world.unitMoves(unit) > 0) {
-                    UnitDef def = world.unitDef(unit);
+            int tile = world.units().tile(ship);
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; ) {
+                int next = world.units().next(unit);
+                if (world.units().carrier(unit) == ship && world.units().moves(unit) > 0) {
+                    UnitDef def = world.units().def(unit);
                     double chance = def.tags().contains(UnitRules.TAG_AMPHIBIOUS) && grid.distance(tile, target) == 1
                             ? CombatRules.winChance(world, unit, target) : -1;
                     if (chance * 1000 >= weights.wearPermille() && (chance * 1000 >= weights.attackPermille()
@@ -290,10 +290,10 @@ public final class Convoy implements Commander {
                 }
                 unit = next;
             }
-            if (world.cargoCount(ship) == 0) {
+            if (world.units().cargoCount(ship) == 0) {
                 UnitRules.wake(world, ship);
                 if (!anyLoadedAt(world, campaign, tile)) {
-                    for (int escort = world.firstUnitAt(tile); escort != World.NONE; escort = world.nextUnit(escort)) {
+                    for (int escort = world.units().firstAt(tile); escort != World.NONE; escort = world.units().next(escort)) {
                         if (Forces.member(world, player, escort, UnitOrder.ESCORT, target)) {
                             UnitRules.wake(world, escort);
                         }
@@ -306,9 +306,9 @@ public final class Convoy implements Commander {
     /** Хватает ли у бойцов на борту перевеса, чтобы бить и с шансом пониже. */
     private boolean ahead(World world, Campaign campaign, int tile) {
         long power = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (Forces.member(world, campaign.player(), unit, UnitOrder.ASSAULT, campaign.targetTile())
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
                 power += CombatRules.attackPower(world, unit);
             }
         }
@@ -316,9 +316,9 @@ public final class Convoy implements Commander {
     }
 
     private static boolean anyLoadedAt(World world, Campaign campaign, int tile) {
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (Forces.member(world, campaign.player(), unit, UnitOrder.FERRY, campaign.targetTile())
-                    && world.cargoCount(unit) > 0) {
+                    && world.units().cargoCount(unit) > 0) {
                 return true;
             }
         }
@@ -334,7 +334,7 @@ public final class Convoy implements Commander {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int from = world.unitTile(unit);
+        int from = world.units().tile(unit);
         int target = campaign.targetTile();
         int best = World.NONE;
         int bestScore = Integer.MIN_VALUE;

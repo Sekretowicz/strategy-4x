@@ -64,15 +64,15 @@ final class Garrison {
 
     /** Годится ли юнит в гарнизон: сухопутный, с атакой или защитой. */
     static boolean soldier(World world, int unit) {
-        UnitDef def = world.unitDef(unit);
-        return world.unitLand(unit) && (def.attack() > 0 || def.defense() > 0);
+        UnitDef def = world.units().def(unit);
+        return world.units().land(unit) && (def.attack() > 0 || def.defense() > 0);
     }
 
     /** Сколько бойцов владельца стоит в городе и никуда не собирается: без приказа идти или воевать. */
     static int standing(World world, int city) {
         int owner = world.cities().owner(city);
         int count = 0;
-        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
             count += Forces.free(world, owner, unit) && soldier(world, unit) ? 1 : 0;
         }
         return count;
@@ -96,9 +96,9 @@ final class Garrison {
             }
             int tile = world.cities().tile(city);
             int missing = wanted(world, city, cap) - standing(world, city);
-            for (int unit = 0; unit < world.unitSlots() && missing > 0; unit++) {
-                missing -= world.unitExists(unit) && world.unitOwner(unit) == player
-                        && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal() && world.unitGoal(unit) == tile
+            for (int unit = 0; unit < world.units().slots() && missing > 0; unit++) {
+                missing -= world.units().exists(unit) && world.units().owner(unit) == player
+                        && world.units().order(unit) == UnitOrder.GO_TO.ordinal() && world.units().goal(unit) == tile
                         && soldier(world, unit) ? 1 : 0;
             }
             if (missing <= 0) {
@@ -107,16 +107,16 @@ final class Garrison {
             LandReach reach = new LandReach(world, player, tile);
             for (; missing > 0; missing--) {
                 int best = World.NONE;
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
+                for (int unit = 0; unit < world.units().slots(); unit++) {
                     if (!Forces.free(world, player, unit) || !soldier(world, unit)) {
                         continue;
                     }
-                    int at = world.unitTile(unit);
+                    int at = world.units().tile(unit);
                     int home = world.cityAt(at);
                     if (at == tile || !reach.covers(at) || home != World.NONE && !spare(world, home, cap)) {
                         continue;
                     }
-                    if (best == World.NONE || grid.distance(at, tile) < grid.distance(world.unitTile(best), tile)) {
+                    if (best == World.NONE || grid.distance(at, tile) < grid.distance(world.units().tile(best), tile)) {
                         best = unit;
                     }
                 }

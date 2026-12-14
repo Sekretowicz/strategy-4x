@@ -89,8 +89,8 @@ public final class TransportRules {
 
     /** Сколько ещё таких юнитов, как этот, возьмёт корабль; ноль — не возит таких или полон. */
     public static int room(World world, int ship, int unit) {
-        UnitDef def = world.unitDef(ship);
-        return accepts(def, world.unitDef(unit)) ? Math.max(0, def.capacity() - world.cargoCount(ship)) : 0;
+        UnitDef def = world.units().def(ship);
+        return accepts(def, world.units().def(unit)) ? Math.max(0, def.capacity() - world.units().cargoCount(ship)) : 0;
     }
 
     /** Авианосец ли это: корабль, чья вместимость — для самолётов. */
@@ -100,8 +100,8 @@ public final class TransportRules {
 
     /** Сколько ещё самолётов возьмёт авианосец; у прочих ноль. */
     public static int hangarSpace(World world, int ship) {
-        UnitDef def = world.unitDef(ship);
-        return isCarrier(def) ? Math.max(0, def.capacity() - world.cargoCount(ship)) : 0;
+        UnitDef def = world.units().def(ship);
+        return isCarrier(def) ? Math.max(0, def.capacity() - world.units().cargoCount(ship)) : 0;
     }
 
     /**
@@ -111,12 +111,12 @@ public final class TransportRules {
      * @return номер корабля или {@link World#NONE}
      */
     public static int carrierFor(World world, int unit, int tile) {
-        if (!world.unitAir(unit)) {
+        if (!world.units().air(unit)) {
             return World.NONE;
         }
-        int owner = world.unitOwner(unit);
-        for (int ship = world.firstUnitAt(tile); ship != World.NONE; ship = world.nextUnit(ship)) {
-            if (ship != world.unitCarrier(unit) && world.unitOwner(ship) == owner && hangarSpace(world, ship) > 0) {
+        int owner = world.units().owner(unit);
+        for (int ship = world.units().firstAt(tile); ship != World.NONE; ship = world.units().next(ship)) {
+            if (ship != world.units().carrier(unit) && world.units().owner(ship) == owner && hangarSpace(world, ship) > 0) {
                 return ship;
             }
         }
@@ -125,18 +125,18 @@ public final class TransportRules {
 
     /** Сколько ещё юнитов возьмёт корабль; у не-транспорта ноль. */
     public static int freeSpace(World world, int ship) {
-        UnitDef def = world.unitDef(ship);
-        return isTransport(def) ? Math.max(0, def.capacity() - world.cargoCount(ship)) : 0;
+        UnitDef def = world.units().def(ship);
+        return isTransport(def) ? Math.max(0, def.capacity() - world.units().cargoCount(ship)) : 0;
     }
 
     /** На борту ли юнит. */
     public static boolean aboard(World world, int unit) {
-        return world.unitCarrier(unit) != World.NONE;
+        return world.units().carrier(unit) != World.NONE;
     }
 
     /** На борту ли юнит и при этом в море, а не в порту: с борта он нападает и ходит иначе. */
     public static boolean atSea(World world, int unit) {
-        return aboard(world, unit) && world.map().isWater(world.unitTile(unit));
+        return aboard(world, unit) && world.map().isWater(world.units().tile(unit));
     }
 
     /**
@@ -147,12 +147,12 @@ public final class TransportRules {
      * @return номер корабля или {@link World#NONE}
      */
     public static int transportFor(World world, int unit, int tile) {
-        int owner = world.unitOwner(unit);
-        if (!world.unitLand(unit) || owner == world.barbarianPlayer()) {
+        int owner = world.units().owner(unit);
+        if (!world.units().land(unit) || owner == world.barbarianPlayer()) {
             return World.NONE;
         }
-        for (int ship = world.firstUnitAt(tile); ship != World.NONE; ship = world.nextUnit(ship)) {
-            if (ship != world.unitCarrier(unit) && world.unitOwner(ship) == owner && room(world, ship, unit) > 0) {
+        for (int ship = world.units().firstAt(tile); ship != World.NONE; ship = world.units().next(ship)) {
+            if (ship != world.units().carrier(unit) && world.units().owner(ship) == owner && room(world, ship, unit) > 0) {
                 return ship;
             }
         }
@@ -161,22 +161,22 @@ public final class TransportRules {
 
     /** Может ли юнит сесть на корабль, стоящий с ним в одном городе. */
     public static Board canBoard(World world, int unit, int ship) {
-        if (!world.unitExists(unit) || !world.unitExists(ship)) {
+        if (!world.units().exists(unit) || !world.units().exists(ship)) {
             return Board.NO_UNIT;
         }
-        if (!accepts(world.unitDef(ship), world.unitDef(unit))) {
+        if (!accepts(world.units().def(ship), world.units().def(unit))) {
             return Board.CANNOT;
         }
-        if (world.unitOwner(unit) != world.unitOwner(ship)) {
+        if (world.units().owner(unit) != world.units().owner(ship)) {
             return Board.FOREIGN;
         }
-        if (world.unitTile(unit) != world.unitTile(ship)) {
+        if (world.units().tile(unit) != world.units().tile(ship)) {
             return Board.NOT_HERE;
         }
-        if (world.unitCarrier(unit) == ship) {
+        if (world.units().carrier(unit) == ship) {
             return Board.ALREADY;
         }
-        if (world.cityAt(world.unitTile(unit)) == World.NONE) {
+        if (world.cityAt(world.units().tile(unit)) == World.NONE) {
             return Board.NOT_IN_PORT;
         }
         return room(world, ship, unit) > 0 ? Board.OK : Board.FULL;
@@ -190,20 +190,20 @@ public final class TransportRules {
     public static Board board(World world, int unit, int ship) {
         Board verdict = canBoard(world, unit, ship);
         if (verdict == Board.OK) {
-            world.setUnitCarrier(unit, ship);
+            world.units().setCarrier(unit, ship);
         }
         return verdict;
     }
 
     /** Может ли юнит сойти с корабля, не сходя с места: только в порту. */
     public static Board canUnload(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Board.NO_UNIT;
         }
         if (!aboard(world, unit)) {
             return Board.ALREADY;
         }
-        return world.cityAt(world.unitTile(unit)) == World.NONE ? Board.NOT_IN_PORT : Board.OK;
+        return world.cityAt(world.units().tile(unit)) == World.NONE ? Board.NOT_IN_PORT : Board.OK;
     }
 
     /**
@@ -214,7 +214,7 @@ public final class TransportRules {
     public static Board unload(World world, int unit) {
         Board verdict = canUnload(world, unit);
         if (verdict == Board.OK) {
-            world.setUnitCarrier(unit, World.NONE);
+            world.units().setCarrier(unit, World.NONE);
         }
         return verdict;
     }
@@ -225,28 +225,28 @@ public final class TransportRules {
      * Правил шага не проверяет: это дело того, кто зовёт ({@link UnitRules#move}, бой).
      */
     public static void relocate(World world, int unit, int tile) {
-        int from = world.unitTile(unit);
-        if (from != tile && world.unitDef(unit).capacity() > 0 && world.unitSea(unit)) {
+        int from = world.units().tile(unit);
+        if (from != tile && world.units().def(unit).capacity() > 0 && world.units().sea(unit)) {
             // Груз — по стопке старой клетки; номера запоминаются заранее, потому что стопка меняется.
-            int other = world.firstUnitAt(from);
+            int other = world.units().firstAt(from);
             while (other != World.NONE) {
-                int next = world.nextUnit(other);
-                if (world.unitCarrier(other) == unit) {
+                int next = world.units().next(other);
+                if (world.units().carrier(other) == unit) {
                     world.setUnitTile(other, tile);
                 }
                 other = next;
             }
         }
-        if (world.unitAir(unit)) {
+        if (world.units().air(unit)) {
             // Самолёт садится на базу, а где её нет — на свой авианосец с местом.
             if (from != tile) {
-                int deck = AirRules.base(world, world.unitOwner(unit), tile) ? World.NONE : carrierFor(world, unit, tile);
+                int deck = AirRules.base(world, world.units().owner(unit), tile) ? World.NONE : carrierFor(world, unit, tile);
                 world.setUnitTile(unit, tile);
-                world.setUnitCarrier(unit, deck);
+                world.units().setCarrier(unit, deck);
             }
             return;
         }
-        if (!isLand(world.unitDef(unit))) {
+        if (!isLand(world.units().def(unit))) {
             world.setUnitTile(unit, tile);
             return;
         }
@@ -254,14 +254,14 @@ public final class TransportRules {
         boolean embarked = ship != World.NONE;
         world.setUnitTile(unit, tile);
         if (embarked) {
-            world.setUnitCarrier(unit, ship);
+            world.units().setCarrier(unit, ship);
         } else if (from != tile) {
-            world.setUnitCarrier(unit, World.NONE);
+            world.units().setCarrier(unit, World.NONE);
         }
         // Севший без приказа ждёт, пока его довезут; идущий к цели продолжает свой путь.
-        if (embarked && world.unitOrder(unit) == UnitOrder.NONE.ordinal()) {
-            world.setUnitJob(unit, 0);
-            world.setUnitOrder(unit, UnitOrder.SENTRY.ordinal(), World.NONE, 0);
+        if (embarked && world.units().order(unit) == UnitOrder.NONE.ordinal()) {
+            world.units().setJob(unit, 0);
+            world.units().setOrder(unit, UnitOrder.SENTRY.ordinal(), World.NONE, 0);
         }
     }
 }

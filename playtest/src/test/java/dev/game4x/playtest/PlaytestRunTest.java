@@ -264,8 +264,8 @@ class PlaytestRunTest {
         World world = run.world();
         world.setEvents(run.events());
         int settler = World.NONE;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            settler = world.unitExists(unit) && world.unitOwner(unit) == 0 ? unit : settler;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            settler = world.units().exists(unit) && world.units().owner(unit) == 0 ? unit : settler;
         }
         int city = dev.game4x.core.mechanics.UnitRules.foundCity(world, settler, null);
         assertThat(city).isNotEqualTo(World.NONE);

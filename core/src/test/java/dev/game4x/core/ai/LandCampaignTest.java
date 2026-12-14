@@ -201,10 +201,10 @@ class LandCampaignTest {
         World world = world();
         MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
         int assault = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal()) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().order(unit) == UnitOrder.ASSAULT.ordinal()) {
                 assault++;
-                assertThat(world.unitGoal(unit)).isEqualTo(fixture.at(24, 10));
+                assertThat(world.units().goal(unit)).isEqualTo(fixture.at(24, 10));
             }
         }
         assertThat(assault).isPositive();
@@ -214,8 +214,8 @@ class LandCampaignTest {
                 continue;
             }
             int home = 0;
-            for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
-                home += world.unitOrder(unit) != UnitOrder.ASSAULT.ordinal() ? 1 : 0;
+            for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
+                home += world.units().order(unit) != UnitOrder.ASSAULT.ordinal() ? 1 : 0;
             }
             assertThat(home).isPositive();
         }
@@ -366,7 +366,7 @@ class LandCampaignTest {
         // Появился рыцарь, который может: он идёт в группу.
         int fighter = world.addUnit(knight, 0, fixture.at(14, 10));
         recruiter.recruit(world, campaign);
-        assertThat(world.unitGoal(fighter)).isEqualTo(target);
+        assertThat(world.units().goal(fighter)).isEqualTo(target);
         assertThat(Forces.groupWears(world, 0, target, wear)).isTrue();
     }
 
@@ -425,14 +425,14 @@ class LandCampaignTest {
         MilitaryAi ai = MilitaryAi.DEFAULT;
         Pathfinder pathfinder = new Pathfinder(world.map().grid());
         Pathfinder.Scratch scratch = pathfinder.newScratch();
-        for (int turn = 0; turn < 12 && world.unitExists(group) && world.unitTile(group) != fixture.at(22, 10); turn++) {
+        for (int turn = 0; turn < 12 && world.units().exists(group) && world.units().tile(group) != fixture.at(22, 10); turn++) {
             ai.command(world, 0, pathfinder, scratch, new SplittableRandom(1), MilitaryTrace.NONE);
             UnitRules.endTurn(world, pathfinder, scratch);
-            if (world.unitOrder(group) != UnitOrder.ASSAULT.ordinal()) {
+            if (world.units().order(group) != UnitOrder.ASSAULT.ordinal()) {
                 break;
             }
         }
-        assertThat(world.map().grid().x(world.unitTile(group))).isGreaterThan(wall + 1);
+        assertThat(world.map().grid().x(world.units().tile(group))).isGreaterThan(wall + 1);
     }
 
     @Test

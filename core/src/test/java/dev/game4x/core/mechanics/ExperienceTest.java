@@ -60,14 +60,14 @@ class ExperienceTest {
         World world = world(LEVELS);
         int unit = world.addUnit(WARRIOR, 0, at(20, 20));
 
-        assertThat(world.unitLevel(unit)).isEqualTo(1);
-        assertThat(world.unitMaxHitPoints(unit)).isEqualTo(3);
-        assertThat(world.unitHitPoints(unit)).isEqualTo(3);
+        assertThat(world.units().level(unit)).isEqualTo(1);
+        assertThat(world.units().maxHitPoints(unit)).isEqualTo(3);
+        assertThat(world.units().hitPoints(unit)).isEqualTo(3);
 
-        world.setUnitLevel(unit, 3);
-        assertThat(world.unitMaxHitPoints(unit)).isEqualTo(5);
-        world.setUnitLevel(unit, 0);
-        assertThat(world.unitMaxHitPoints(unit)).isEqualTo(2);
+        world.units().setLevel(unit, 3);
+        assertThat(world.units().maxHitPoints(unit)).isEqualTo(5);
+        world.units().setLevel(unit, 0);
+        assertThat(world.units().maxHitPoints(unit)).isEqualTo(2);
 
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.unitMaxHitPoints(unit)).isEqualTo(2);
@@ -78,11 +78,11 @@ class ExperienceTest {
     void woundedVeteranHealsToItsOwnFullHealth() {
         World world = world(LEVELS);
         int unit = world.addUnit(WARRIOR, 0, at(20, 20));
-        world.setUnitLevel(unit, 2);
+        world.units().setLevel(unit, 2);
 
         UnitRules.endTurn(world);
 
-        assertThat(world.unitHitPoints(unit)).isEqualTo(4);
+        assertThat(world.units().hitPoints(unit)).isEqualTo(4);
     }
 
     @Test
@@ -98,12 +98,12 @@ class ExperienceTest {
 
             if (rounds.promoted()) {
                 promoted++;
-                assertThat(world.unitLevel(attacker)).isEqualTo(2);
-                assertThat(world.unitMaxHitPoints(attacker)).isEqualTo(4);
+                assertThat(world.units().level(attacker)).isEqualTo(2);
+                assertThat(world.units().maxHitPoints(attacker)).isEqualTo(4);
                 // Очко здоровья прибавляется вместе с уровнем.
-                assertThat(world.unitHitPoints(attacker)).isEqualTo(4);
+                assertThat(world.units().hitPoints(attacker)).isEqualTo(4);
             } else {
-                assertThat(world.unitLevel(attacker)).isEqualTo(1);
+                assertThat(world.units().level(attacker)).isEqualTo(1);
             }
         }
         // Обычный юнит поднимается в четверти побед.
@@ -114,17 +114,17 @@ class ExperienceTest {
     void eliteHasNowhereToRise() {
         World world = world(LEVELS);
         int attacker = world.addUnit(SWORDSMAN, 0, at(20, 20));
-        world.setUnitLevel(attacker, 3);
+        world.units().setLevel(attacker, 3);
         world.addUnit(WORKER, 1, at(21, 21));
 
         for (long seed = 0; seed < 20; seed++) {
             world.addUnit(WORKER, 1, at(21, 21));
-            world.setUnitMoves(attacker, 1);
+            world.units().setMoves(attacker, 1);
             world.setUnitTile(attacker, at(20, 20));
             CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(seed));
         }
 
-        assertThat(world.unitLevel(attacker)).isEqualTo(3);
+        assertThat(world.units().level(attacker)).isEqualTo(3);
     }
 
     @Test
@@ -132,15 +132,15 @@ class ExperienceTest {
         for (long seed = 0; seed < 200; seed++) {
             World world = world(LEVELS);
             int barbarian = world.addUnit(SWORDSMAN, world.barbarianPlayer(), at(20, 20));
-            assertThat(world.unitLevel(barbarian)).isZero();
-            assertThat(world.unitHitPoints(barbarian)).isEqualTo(2);
+            assertThat(world.units().level(barbarian)).isZero();
+            assertThat(world.units().hitPoints(barbarian)).isEqualTo(2);
             world.addUnit(WORKER, 1, at(21, 21));
             Rounds rounds = new Rounds();
 
             CombatRules.attack(world, barbarian, at(21, 21), new SplittableRandom(seed), rounds);
 
             assertThat(rounds.promoted()).isFalse();
-            assertThat(world.unitLevel(barbarian)).isZero();
+            assertThat(world.units().level(barbarian)).isZero();
         }
     }
 
@@ -154,9 +154,9 @@ class ExperienceTest {
 
             CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(seed), rounds);
 
-            if (world.unitExists(barbarian)) {
+            if (world.units().exists(barbarian)) {
                 assertThat(rounds.promoted()).isFalse();
-                assertThat(world.unitLevel(barbarian)).isZero();
+                assertThat(world.units().level(barbarian)).isZero();
             }
         }
     }
@@ -175,13 +175,13 @@ class ExperienceTest {
 
             if (rounds.retreated() == Rounds.ATTACKER) {
                 retreats++;
-                assertThat(world.unitExists(horseman)).isTrue();
-                assertThat(world.unitExists(defender)).isTrue();
-                assertThat(world.unitHitPoints(horseman)).isEqualTo(1);
-                assertThat(world.unitTile(horseman)).isEqualTo(at(20, 20));
-                assertThat(world.unitMoves(horseman)).isEqualTo(1);
+                assertThat(world.units().exists(horseman)).isTrue();
+                assertThat(world.units().exists(defender)).isTrue();
+                assertThat(world.units().hitPoints(horseman)).isEqualTo(1);
+                assertThat(world.units().tile(horseman)).isEqualTo(at(20, 20));
+                assertThat(world.units().moves(horseman)).isEqualTo(1);
                 assertThat(rounds.promoted()).isFalse();
-            } else if (!world.unitExists(horseman)) {
+            } else if (!world.units().exists(horseman)) {
                 deaths++;
             }
         }
@@ -203,10 +203,10 @@ class ExperienceTest {
 
             if (rounds.retreated() == Rounds.DEFENDER) {
                 retreats++;
-                assertThat(world.unitTile(horseman)).isEqualTo(at(22, 22));
-                assertThat(world.unitHitPoints(horseman)).isEqualTo(1);
+                assertThat(world.units().tile(horseman)).isEqualTo(at(22, 22));
+                assertThat(world.units().hitPoints(horseman)).isEqualTo(1);
                 // Клетка опустела — нападающий занял её.
-                assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
+                assertThat(world.units().tile(attacker)).isEqualTo(at(21, 21));
             }
         }
         assertThat(retreats).isGreaterThan(50);
@@ -229,7 +229,7 @@ class ExperienceTest {
         CombatRules.attack(plain, horseman, at(21, 21), new SplittableRandom(5), rounds);
         assertThat(rounds.retreated()).isEqualTo(Rounds.NOBODY);
         assertThat(rounds.promoted()).isFalse();
-        assertThat(MapSnapshot.of(plain).unitLevelName(plain.firstUnitAt(at(21, 21)) == World.NONE
-                ? horseman : plain.firstUnitAt(at(21, 21)))).isEmpty();
+        assertThat(MapSnapshot.of(plain).unitLevelName(plain.units().firstAt(at(21, 21)) == World.NONE
+                ? horseman : plain.units().firstAt(at(21, 21)))).isEmpty();
     }
 }

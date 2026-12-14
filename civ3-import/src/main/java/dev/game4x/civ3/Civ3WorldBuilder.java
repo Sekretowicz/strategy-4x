@@ -201,12 +201,12 @@ final class Civ3WorldBuilder {
         }
         // Самолёты сценария в море стоят на авианосцах: кто на чьей палубе, в файле не записано — садятся
         // по порядку на свои авианосцы той же клетки.
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitAir(unit)
-                    && !AirRules.base(world, world.unitOwner(unit), world.unitTile(unit))) {
-                int deck = TransportRules.carrierFor(world, unit, world.unitTile(unit));
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().air(unit)
+                    && !AirRules.base(world, world.units().owner(unit), world.units().tile(unit))) {
+                int deck = TransportRules.carrierFor(world, unit, world.units().tile(unit));
                 if (deck != World.NONE) {
-                    world.setUnitCarrier(unit, deck);
+                    world.units().setCarrier(unit, deck);
                 }
             }
         }

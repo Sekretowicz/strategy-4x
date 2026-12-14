@@ -118,7 +118,7 @@ class BombardRulesTest {
         World world = world();
         int gun = world.addUnit(ARTILLERY, 0, at(14, 10));
         int target = world.addUnit(SPEARMAN, 1, at(16, 10));
-        world.setUnitOrder(target, UnitOrder.FORTIFY.ordinal(), World.NONE, 0);
+        world.units().setOrder(target, UnitOrder.FORTIFY.ordinal(), World.NONE, 0);
         BombardRules.Result result = new BombardRules.Result();
 
         // Сила 12 против защиты 2: шанс выстрела 12 / 14.
@@ -128,19 +128,19 @@ class BombardRulesTest {
         assertThat(result.shots).isEqualTo(2);
         assertThat(result.unitHits).isEqualTo(2);
         assertThat(result.unitsKilled).isZero();
-        assertThat(world.unitHitPoints(target)).isEqualTo(1);
+        assertThat(world.units().hitPoints(target)).isEqualTo(1);
         // Стрелок цел, стоит на месте и в этом ходу больше не стреляет; раненый в поле выбит из укрытия.
-        assertThat(world.unitTile(gun)).isEqualTo(at(14, 10));
-        assertThat(world.unitOrder(target)).isEqualTo(UnitOrder.NONE.ordinal());
+        assertThat(world.units().tile(gun)).isEqualTo(at(14, 10));
+        assertThat(world.units().order(target)).isEqualTo(UnitOrder.NONE.ordinal());
         assertThat(BombardRules.canBombard(world, gun, at(16, 10))).isEqualTo(Bombard.NO_MOVES);
 
         // Со следующего хода добивать нечем: юнит с одним очком обычному обстрелу не цель, улучшений нет.
         UnitRules.endTurn(world);
-        world.setUnitHitPoints(target, 1);
+        world.units().setHitPoints(target, 1);
         assertThat(BombardRules.hitPermille(world, gun, at(16, 10))).isEqualTo(-1);
         BombardRules.bombard(world, gun, at(16, 10), hit(), result);
         assertThat(result.hit()).isFalse();
-        assertThat(world.unitExists(target)).isTrue();
+        assertThat(world.units().exists(target)).isTrue();
     }
 
     @Test
@@ -153,8 +153,8 @@ class BombardRulesTest {
         BombardRules.bombard(world, gun, at(16, 10), miss(), result);
 
         assertThat(result.hit()).isFalse();
-        assertThat(world.unitHitPoints(target)).isEqualTo(3);
-        assertThat(world.unitMoves(gun)).isZero();
+        assertThat(world.units().hitPoints(target)).isEqualTo(3);
+        assertThat(world.units().moves(gun)).isZero();
     }
 
     @Test
@@ -190,8 +190,8 @@ class BombardRulesTest {
         assertThat(result.shots).isEqualTo(3);
         assertThat(result.unitsKilled).isEqualTo(1);
         assertThat(result.spent).isTrue();
-        assertThat(world.unitExists(target)).isFalse();
-        assertThat(world.unitExists(missile)).isFalse();
+        assertThat(world.units().exists(target)).isFalse();
+        assertThat(world.units().exists(missile)).isFalse();
         // Город остался за хозяином: обстрел клеток не занимает.
         assertThat(world.cities().owner(world.cityAt(at(20, 10)))).isEqualTo(1);
     }
@@ -280,13 +280,13 @@ class BombardRulesTest {
         assertThat(UnitRules.move(world, submarine, at(28, 10))).isEqualTo(UnitRules.Move.OK);
         assertThat(UnitRules.move(world, galley, at(28, 10))).isEqualTo(UnitRules.Move.OK);
         int frigate = world.addUnit(FRIGATE, 1, at(32, 10));
-        assertThat(world.unitTile(tactical)).isEqualTo(at(28, 10));
+        assertThat(world.units().tile(tactical)).isEqualTo(at(28, 10));
 
         // В море с борта стреляет только тактическая ракета.
         assertThat(BombardRules.canBombard(world, cruise, at(32, 10))).isEqualTo(Bombard.FROM_SHIP);
         assertThat(BombardRules.bombard(world, tactical, at(32, 10), hit(), null)).isEqualTo(Bombard.OK);
-        assertThat(world.unitHitPoints(frigate)).isEqualTo(2);
-        assertThat(world.unitExists(tactical)).isFalse();
-        assertThat(world.cargoCount(submarine)).isZero();
+        assertThat(world.units().hitPoints(frigate)).isEqualTo(2);
+        assertThat(world.units().exists(tactical)).isFalse();
+        assertThat(world.units().cargoCount(submarine)).isZero();
     }
 }

@@ -78,8 +78,8 @@ class ArmyRestraintTest {
         assertThat(ProductionPlanner.army(world, 0)).isEqualTo(ProductionPlanner.Army.FREE);
 
         World bare = world();
-        for (int unit = 0; unit < bare.unitSlots(); unit++) {
-            if (bare.unitExists(unit) && bare.unitOwner(unit) == 0) {
+        for (int unit = 0; unit < bare.units().slots(); unit++) {
+            if (bare.units().exists(unit) && bare.units().owner(unit) == 0) {
                 bare.removeUnit(unit);
             }
         }

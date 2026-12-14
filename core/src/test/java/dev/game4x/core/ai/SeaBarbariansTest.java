@@ -125,15 +125,15 @@ class SeaBarbariansTest {
 
         BarbarianRules.endTurn(world, random);
         assertThat(BarbarianRules.ships(world)).isEqualTo(1);
-        assertThat(world.firstUnitAt(pond)).isEqualTo(World.NONE);
+        assertThat(world.units().firstAt(pond)).isEqualTo(World.NONE);
         for (int n = 0; n < 6; n++) {
             turn(world, random);
         }
         assertThat(BarbarianRules.ships(world)).isEqualTo(2).isEqualTo(BarbarianRules.maxShips(world));
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)) {
-                assertThat(world.unitDef(unit).id()).isEqualTo("galley");
-                assertThat(world.map().isWater(world.unitTile(unit))).isTrue();
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().def(unit).tags().contains(UnitRules.TAG_SEA)) {
+                assertThat(world.units().def(unit).id()).isEqualTo("galley");
+                assertThat(world.map().isWater(world.units().tile(unit))).isTrue();
             }
         }
     }
@@ -155,12 +155,12 @@ class SeaBarbariansTest {
         int hunter = world.addUnit(FRIGATE, world.barbarianPlayer(), at(24, 20));
         int boat = world.addUnit(BOAT, 0, at(32, 20));
 
-        for (int n = 0; n < 4 && world.unitExists(boat); n++) {
+        for (int n = 0; n < 4 && world.units().exists(boat); n++) {
             turn(world, random);
         }
 
-        assertThat(world.unitExists(boat)).isFalse();
-        assertThat(world.unitExists(hunter)).isTrue();
+        assertThat(world.units().exists(boat)).isFalse();
+        assertThat(world.units().exists(hunter)).isTrue();
     }
 
     @Test
@@ -173,11 +173,11 @@ class SeaBarbariansTest {
 
         for (int n = 0; n < 10; n++) {
             turn(world, random);
-            assertThat(world.map().isWater(world.unitTile(galley))).isTrue();
+            assertThat(world.map().isWater(world.units().tile(galley))).isTrue();
         }
 
-        assertThat(world.unitExists(galley)).isTrue();
-        assertThat(world.unitHitPoints(liner)).isEqualTo(3);
+        assertThat(world.units().exists(galley)).isTrue();
+        assertThat(world.units().hitPoints(liner)).isEqualTo(3);
     }
 
     @Test
@@ -192,8 +192,8 @@ class SeaBarbariansTest {
             for (int n = 0; n < 20; n++) {
                 turn(world, random);
             }
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                prints[run] = prints[run] * 31 + (world.unitExists(unit) ? world.unitTile(unit) + 1 : 0);
+            for (int unit = 0; unit < world.units().slots(); unit++) {
+                prints[run] = prints[run] * 31 + (world.units().exists(unit) ? world.units().tile(unit) + 1 : 0);
             }
         }
         assertThat(prints[0]).isEqualTo(prints[1]);

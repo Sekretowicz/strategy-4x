@@ -325,25 +325,25 @@ class VisionRulesTest {
             int tile = random.nextInt(grid.tileCount());
             if (action < 2 && !world.map().isWater(tile)) {
                 world.addUnit(random.nextInt(UNITS.size()), random.nextInt(2), tile);
-            } else if (action == 2 && world.unitSlots() > 0) {
-                int unit = random.nextInt(world.unitSlots());
-                if (world.unitExists(unit)) {
+            } else if (action == 2 && world.units().slots() > 0) {
+                int unit = random.nextInt(world.units().slots());
+                if (world.units().exists(unit)) {
                     world.removeUnit(unit);
                 }
             } else if (action == 3 && world.cities().count() > 0) {
                 CityRules.capture(world, 0, 1 - world.cities().owner(0));
             } else if (action == 4 && world.cities().count() > 0) {
                 CityRules.setCulture(world, 0, world.cities().culture(0) + 5);
-            } else if (action == 5 && world.unitSlots() > 0) {
-                int unit = random.nextInt(world.unitSlots());
-                if (world.unitExists(unit)) {
-                    world.setUnitOwner(unit, 1 - world.unitOwner(unit));
+            } else if (action == 5 && world.units().slots() > 0) {
+                int unit = random.nextInt(world.units().slots());
+                if (world.units().exists(unit)) {
+                    world.setUnitOwner(unit, 1 - world.units().owner(unit));
                 }
             } else {
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
-                    if (world.unitExists(unit)) {
+                for (int unit = 0; unit < world.units().slots(); unit++) {
+                    if (world.units().exists(unit)) {
                         int[] table = grid.neighborTable();
-                        int next = table[world.unitTile(unit) * grid.directions() + random.nextInt(grid.directions())];
+                        int next = table[world.units().tile(unit) * grid.directions() + random.nextInt(grid.directions())];
                         if (next != DiamondGrid.NO_TILE && !world.map().isWater(next)) {
                             world.setUnitTile(unit, next);
                         }

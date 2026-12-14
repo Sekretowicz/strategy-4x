@@ -55,15 +55,15 @@ public final class DiseaseRules {
                 world.events().diseaseStruck(city);
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || !stoodStill(world, unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || !stoodStill(world, unit)) {
                 continue;
             }
-            int tile = world.unitTile(unit);
+            int tile = world.units().tile(unit);
             if (world.cityAt(tile) != World.NONE) {
                 continue;
             }
-            long strength = strength(world, tile, cured[world.unitOwner(unit)]);
+            long strength = strength(world, tile, cured[world.units().owner(unit)]);
             if (strength > 0 && strikes(random, params.chancePerMille() * strength * params.unitPercent())) {
                 world.events().unitDiseased(unit);
                 world.removeUnit(unit);
@@ -111,8 +111,8 @@ public final class DiseaseRules {
      * поселенцы) не болеют — иначе гибли бы рабочие, расчищающие джунгли.
      */
     private static boolean stoodStill(World world, int unit) {
-        UnitDef def = world.unitDef(unit);
-        return (def.attack() > 0 || def.defense() > 0) && world.unitMoves(unit) >= UnitRules.fullMoves(world, unit);
+        UnitDef def = world.units().def(unit);
+        return (def.attack() > 0 || def.defense() > 0) && world.units().moves(unit) >= UnitRules.fullMoves(world, unit);
     }
 
     private static boolean strikes(RandomGenerator random, long chance) {

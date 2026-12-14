@@ -256,8 +256,8 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     void turnStarting() {
         goneCount = 0;
         siteScores = new int[players][];
-        if (proposedSite.length < world.unitSlots()) {
-            int slots = world.unitSlots();
+        if (proposedSite.length < world.units().slots()) {
+            int slots = world.units().slots();
             proposedSite = java.util.Arrays.copyOf(proposedSite, slots);
             proposedFrom = java.util.Arrays.copyOf(proposedFrom, slots);
             proposedTurn = java.util.Arrays.copyOf(proposedTurn, slots);
@@ -266,11 +266,11 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         }
         // Новым поселенцам — место, как его выбрал бы AiPlayer: с местами, обещанными другим, по порядку номеров.
         CitySites[] sites = new CitySites[players];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!settler(unit)) {
                 continue;
             }
-            int owner = world.unitOwner(unit);
+            int owner = world.units().owner(unit);
             if (siteScores[owner] == null) {
                 CitySites fair = CitySites.unreserved(world, owner);
                 int[] scores = new int[grid.tileCount()];
@@ -295,7 +295,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                         : score - turnCost * Reach.turns(world, unit, reach.cost(tiles[i]));
             }
             proposedSite[unit] = best;
-            proposedFrom[unit] = world.unitTile(unit);
+            proposedFrom[unit] = world.units().tile(unit);
             proposedTurn[unit] = turn;
             proposedTiles[unit] = tiles;
             proposedValues[unit] = values;
@@ -312,7 +312,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         WorkerPlanner works = new WorkerPlanner(world, human, WorkerPlanner.danger(world, human, reach, risk), risk,
                 pathfinder, scratch);
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             count += idleWorker(unit) ? 1 : 0;
         }
         workers = new int[count];
@@ -320,7 +320,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         workerTaskTile = new int[count];
         workerTaskJob = new int[count];
         int next = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!idleWorker(unit)) {
                 continue;
             }
@@ -329,7 +329,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 works.reserve(task.tile());
             }
             workers[next] = unit;
-            workerFrom[next] = world.unitTile(unit);
+            workerFrom[next] = world.units().tile(unit);
             workerTaskTile[next] = task == null ? GridTopology.NO_TILE : task.tile();
             workerTaskJob[next] = task == null ? 0 : task.job().stored();
             next++;
@@ -337,45 +337,45 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     private boolean settler(int unit) {
-        return world.unitExists(unit) && world.unitOwner(unit) < players
-                && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY);
+        return world.units().exists(unit) && world.units().owner(unit) < players
+                && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY);
     }
 
     /** Рабочий человека без приказа и без работы: такому ИИ сам выбрал бы дело. */
     private boolean idleWorker(int unit) {
-        return world.unitExists(unit) && world.unitOwner(unit) == human && WorkerPlanner.isWorker(world, unit)
-                && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                && world.unitOrder(unit) == UnitOrder.NONE.ordinal() && world.unitJob(unit) == 0;
+        return world.units().exists(unit) && world.units().owner(unit) == human && WorkerPlanner.isWorker(world, unit)
+                && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                && world.units().order(unit) == UnitOrder.NONE.ordinal() && world.units().job(unit) == 0;
     }
 
     /** Чем за ход занялись свободные рабочие человека — рядом с тем, что им предлагал ИИ. */
     private void worked() {
         for (int i = 0; i < workers.length; i++) {
             int unit = workers[i];
-            if (!world.unitExists(unit) || world.unitOwner(unit) != human) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != human) {
                 continue;
             }
-            int tile = world.unitTile(unit);
-            int order = world.unitOrder(unit);
+            int tile = world.units().tile(unit);
+            int order = world.units().order(unit);
             String did;
             int at = tile;
             int job = 0;
-            if (world.unitJob(unit) != 0) {
-                job = world.unitJob(unit);
+            if (world.units().job(unit) != 0) {
+                job = world.units().job(unit);
                 did = name(Job.of(job));
-            } else if (world.unitOrderJob(unit) != 0) {
-                job = world.unitOrderJob(unit);
-                at = world.unitGoal(unit);
+            } else if (world.units().orderJob(unit) != 0) {
+                job = world.units().orderJob(unit);
+                at = world.units().goal(unit);
                 did = name(Job.of(job)) + "_to";
             } else if (order == UnitOrder.GO_TO.ordinal()) {
-                at = world.unitGoal(unit);
+                at = world.units().goal(unit);
                 did = "go_to";
             } else if (order != UnitOrder.NONE.ordinal()) {
                 did = UnitOrder.values()[order].name().toLowerCase(java.util.Locale.ROOT);
             } else {
                 did = tile == workerFrom[i] ? "idle" : "moved";
             }
-            Map<String, Object> entry = decision("work", human, World.NONE, "unit", world.unitDef(unit).id());
+            Map<String, Object> entry = decision("work", human, World.NONE, "unit", world.units().def(unit).id());
             entry.put("x", grid.x(workerFrom[i]));
             entry.put("y", grid.y(workerFrom[i]));
             entry.put("did", did);
@@ -872,19 +872,19 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 now[world.colonies().owner(colony)][Metric.COLONIES.ordinal()]++;
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) >= players) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) >= players) {
                 continue;
             }
-            int owner = world.unitOwner(unit);
-            int type = world.unitTypeIndex(unit);
+            int owner = world.units().owner(unit);
+            int type = world.units().type(unit);
             now[owner][Metric.UNITS.ordinal()]++;
             now[owner][kind[type].ordinal()]++;
-            now[owner][Metric.ON_CAMPAIGN.ordinal()] += world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal() ? 1 : 0;
-            now[owner][Metric.ON_HUNT.ordinal()] += world.unitOrder(unit) == UnitOrder.HUNT.ordinal() ? 1 : 0;
+            now[owner][Metric.ON_CAMPAIGN.ordinal()] += world.units().order(unit) == UnitOrder.ASSAULT.ordinal() ? 1 : 0;
+            now[owner][Metric.ON_HUNT.ordinal()] += world.units().order(unit) == UnitOrder.HUNT.ordinal() ? 1 : 0;
             byType[owner][type]++;
-            if (kind[type] == Metric.WORKERS && world.unitJob(unit) == 0) {
-                int at = world.cityAt(world.unitTile(unit));
+            if (kind[type] == Metric.WORKERS && world.units().job(unit) == 0) {
+                int at = world.cityAt(world.units().tile(unit));
                 now[owner][Metric.WORKERS_IDLE.ordinal()]++;
                 now[owner][Metric.WORKERS_IN_CITY.ordinal()] += at != World.NONE ? 1 : 0;
             }
@@ -940,7 +940,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         int[] global = new int[Metric.Global.values().length];
         int barbarian = world.barbarianPlayer();
         global[Metric.Global.CAMPS.ordinal()] = world.barbarians().campCount();
-        global[Metric.Global.BARBARIANS.ordinal()] = world.unitCountOf(barbarian);
+        global[Metric.Global.BARBARIANS.ordinal()] = world.units().countOf(barbarian);
         for (int type = 0; type < world.unitTypes().size(); type++) {
             global[Metric.Global.BARBARIANS_SPAWNED.ordinal()] += built[barbarian][type];
             global[Metric.Global.BARBARIANS_GONE.ordinal()] += gone[barbarian][type];
@@ -965,9 +965,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     /** Есть ли у кого-нибудь из игроков поселенец. */
     boolean settlersLeft() {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) < players
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) < players
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                 return true;
             }
         }
@@ -1199,15 +1199,15 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     @Override
     public void unitAdded(int unit) {
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         if (unit < proposedTiles.length) {
             proposedTiles[unit] = null;
             proposedValues[unit] = null;
         }
-        int type = world.unitTypeIndex(unit);
+        int type = world.units().type(unit);
         built[owner][type]++;
         count(owner, Metric.UNITS_BUILT);
-        int city = world.cityAt(world.unitTile(unit));
+        int city = world.cityAt(world.units().tile(unit));
         if (owner < players && city != World.NONE && world.cities().owner(city) == owner) {
             // Юнит появляется раньше, чем город отдаёт за него жителей: это размер города до постройки.
             Map<String, Object> entry = decision("built", owner, city, "unit", world.unitTypes().get(type).id());
@@ -1218,7 +1218,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     @Override
     public void unitRemoved(int unit) {
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         if (unit < proposedTiles.length && proposedTiles[unit] != null) {
             // Предложение уходит с поселенцем: номер юнита может достаться новому.
             if (goneCount == goneTile.length) {
@@ -1232,7 +1232,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
                 goneValues = java.util.Arrays.copyOf(goneValues, size);
             }
             goneOwner[goneCount] = owner;
-            goneTile[goneCount] = world.unitTile(unit);
+            goneTile[goneCount] = world.units().tile(unit);
             goneSite[goneCount] = proposedSite[unit];
             goneFrom[goneCount] = proposedFrom[unit];
             goneTurn[goneCount] = proposedTurn[unit];
@@ -1242,13 +1242,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             proposedTiles[unit] = null;
             proposedValues[unit] = null;
         }
-        gone[owner][world.unitTypeIndex(unit)]++;
+        gone[owner][world.units().type(unit)]++;
         count(owner, Metric.UNITS_GONE);
         if (owner < players) {
             // Куда делся юнит, видно по месту: в своём городе — влился или распущен, в поле — погиб, основал
             // город или ушёл в колонию (события city_founded и бои — рядом по ходу).
-            int tile = world.unitTile(unit);
-            Map<String, Object> entry = decision("gone", owner, world.cityAt(tile), "unit", world.unitDef(unit).id());
+            int tile = world.units().tile(unit);
+            Map<String, Object> entry = decision("gone", owner, world.cityAt(tile), "unit", world.units().def(unit).id());
             entry.put("x", grid.x(tile));
             entry.put("y", grid.y(tile));
         }
@@ -1257,7 +1257,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     @Override
     public void unitOwnerChanged(int unit, int from, int to) {
         count(from, Metric.UNITS_CAPTURED);
-        event("unit_captured", "player", label(to), "from", label(from), "unit", world.unitDef(unit).id());
+        event("unit_captured", "player", label(to), "from", label(from), "unit", world.units().def(unit).id());
     }
 
     // ---- Трасса военного ИИ
@@ -1347,7 +1347,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         if (player >= 0 && player < owners) {
             counters[player][Metric.COLONISTS_SAILED.ordinal()] += settlers;
         }
-        event("colonists_sailed", "player", label(player), "ship", world.unitDef(ship).id(), "settlers", settlers,
+        event("colonists_sailed", "player", label(player), "ship", world.units().def(ship).id(), "settlers", settlers,
                 "x", grid.x(site), "y", grid.y(site));
     }
 

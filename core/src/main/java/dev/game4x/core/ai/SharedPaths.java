@@ -31,7 +31,7 @@ final class SharedPaths {
      * @param target цель, к которой путь искали: клетка или иной ключ, понятный вызывающему (у варваров — город)
      */
     int[] known(World world, int unit, int target) {
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         int sort = kind(world, unit);
         for (int i = 0; i < count; i++) {
             if (from[i] == tile && goal[i] == target && kind[i] == sort) {
@@ -43,7 +43,7 @@ final class SharedPaths {
 
     /** Запоминает путь, найденный из клетки юнита к цели, и возвращает его же. */
     int[] remember(World world, int unit, int target, int[] found) {
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         int sort = kind(world, unit);
         if (count == from.length) {
             from = java.util.Arrays.copyOf(from, count * 2);
@@ -60,7 +60,7 @@ final class SharedPaths {
 
     /** Юнит идёт к цели по общему пути, пока хватает хода. @return сколько шагов сделано */
     int moveToward(World world, int unit, int target, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (!world.unitExists(unit) || world.unitTile(unit) == target) {
+        if (!world.units().exists(unit) || world.units().tile(unit) == target) {
             return 0;
         }
         int[] found = path(world, unit, target, pathfinder, scratch);
@@ -69,8 +69,8 @@ final class SharedPaths {
 
     /** Род юнита для поиска пути: от него зависит, куда он может встать. */
     private static int kind(World world, int unit) {
-        int sort = world.unitOwner(unit) << 4;
-        sort |= world.unitAir(unit) ? 1 : world.unitSea(unit) ? 2 : 0;
-        return sort | (world.unitDef(unit).attack() > 0 ? 4 : 0);
+        int sort = world.units().owner(unit) << 4;
+        sort |= world.units().air(unit) ? 1 : world.units().sea(unit) ? 2 : 0;
+        return sort | (world.units().def(unit).attack() > 0 ? 4 : 0);
     }
 }

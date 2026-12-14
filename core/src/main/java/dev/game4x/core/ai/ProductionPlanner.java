@@ -288,19 +288,19 @@ public final class ProductionPlanner {
         int workers = 0;
         int defenders = 0;
         boolean waiting = false;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != owner) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                 settlers++;
                 // Поселенец, который стоит в городе, ждёт провожатого.
-                waiting |= world.unitTile(unit) == tile;
+                waiting |= world.units().tile(unit) == tile;
             } else if (WorkerPlanner.isWorker(world, unit)) {
                 workers++;
             } else {
-                defenders += world.unitTile(unit) == tile && UnitRole.garrison(def) ? 1 : 0;
+                defenders += world.units().tile(unit) == tile && UnitRole.garrison(def) ? 1 : 0;
             }
         }
         // Что для замысла уже строят другие города.
@@ -446,8 +446,8 @@ public final class ProductionPlanner {
                 : (100 * planes + weights.armyFloorPercent() * decks) / (planes + decks) * airPressure / 100;
         // Пустые палубы своих авианосцев в этом порту: самолёт отсюда сядет на них сразу, а без него авианосец не выйдет.
         int emptyDecks = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            emptyDecks += world.unitOwner(unit) == owner ? TransportRules.hangarSpace(world, unit) : 0;
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+            emptyDecks += world.units().owner(unit) == owner ? TransportRules.hangarSpace(world, unit) : 0;
         }
 
         // Нужный гарнизон, в сотых бойца: для обороны и для порядка — тех же бойцов хватает на оба дела.
@@ -728,8 +728,8 @@ public final class ProductionPlanner {
                 continue;
             }
             int soldiers = 0;
-            for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
-                soldiers += world.unitOwner(unit) == player && Garrison.soldier(world, unit) ? 1 : 0;
+            for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
+                soldiers += world.units().owner(unit) == player && Garrison.soldier(world, unit) ? 1 : 0;
             }
             if (soldiers < Garrison.wanted(world, city, cap)) {
                 return false;

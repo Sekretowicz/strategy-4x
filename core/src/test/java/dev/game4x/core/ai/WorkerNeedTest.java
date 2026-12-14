@@ -158,13 +158,13 @@ class WorkerNeedTest {
         world.addUnit(WARRIOR, world.barbarianPlayer(), fixture.at(20, 30));
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
         Reach reach = new Reach(fixture.grid);
-        assertThat(Bits.get(WorkerPlanner.danger(world, 0, reach), world.unitTile(worker))).isTrue();
+        assertThat(Bits.get(WorkerPlanner.danger(world, 0, reach), world.units().tile(worker))).isTrue();
 
         AiPlayer.playTurn(world, 0, pathfinder, pathfinder.newScratch(), reach);
 
-        int tile = world.unitTile(worker);
+        int tile = world.units().tile(worker);
         assertThat(tile == home || !Bits.get(WorkerPlanner.danger(world, 0, reach), tile)).isTrue();
-        assertThat(world.unitOrder(worker)).isNotEqualTo(UnitOrder.GO_TO.ordinal());
+        assertThat(world.units().order(worker)).isNotEqualTo(UnitOrder.GO_TO.ordinal());
     }
 
     @Test
@@ -200,9 +200,9 @@ class WorkerNeedTest {
         assertThat(risk[tile]).isBetween(1, 99);
 
         // Отбить некому — клетка под запретом, как у варвара.
-        for (int unit = world.firstUnitAt(home), next; unit != World.NONE; unit = next) {
-            next = world.nextUnit(unit);
-            if (world.unitTypeIndex(unit) == SPEARMAN) {
+        for (int unit = world.units().firstAt(home), next; unit != World.NONE; unit = next) {
+            next = world.units().next(unit);
+            if (world.units().type(unit) == SPEARMAN) {
                 world.removeUnit(unit);
             }
         }

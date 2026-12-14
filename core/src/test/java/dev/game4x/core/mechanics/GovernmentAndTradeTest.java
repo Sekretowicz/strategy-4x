@@ -340,7 +340,7 @@ class GovernmentAndTradeTest {
                     Arrays.asList(new CivDef[2]), BUILDINGS);
             int city = CityRules.found(world, 0, at(20, 20), "Town");
             int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
-            world.setUnitMoves(worker, world.moveScale());
+            world.units().setMoves(worker, world.moveScale());
 
             WorkerPlanner.Task task = new WorkerPlanner(world, 0, pathfinder, scratch).choose(worker, reach);
 
@@ -355,7 +355,7 @@ class GovernmentAndTradeTest {
         World world = world();
         int city = CityRules.found(world, 0, at(20, 20), "Town");
         int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
-        world.setUnitMoves(worker, world.moveScale());
+        world.units().setMoves(worker, world.moveScale());
 
         // Колония на мехах вне границ ценнее дороги к вину, но обе работы в списке.
         WorkerPlanner planner = new WorkerPlanner(world, 0, pathfinder, scratch);
@@ -385,7 +385,7 @@ class GovernmentAndTradeTest {
         road(again, at(20, 22));
         road(again, at(20, 24));
         int idle = again.addUnit(WORKER, 0, at(20, 20));
-        again.setUnitMoves(idle, again.moveScale());
+        again.units().setMoves(idle, again.moveScale());
         WorkerPlanner.Task next = new WorkerPlanner(again, 0, pathfinder, scratch).choose(idle, reach);
         assertThat(next == null || next.job() != Job.COLONY).isTrue();
     }

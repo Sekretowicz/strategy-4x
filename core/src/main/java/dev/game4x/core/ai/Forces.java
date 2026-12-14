@@ -58,30 +58,30 @@ final class Forces {
 
     /** Юнит игрока ничем не занят: без работы, вне корабля, приказ — разве что стоять. */
     static boolean free(World world, int player, int unit) {
-        if (!world.unitExists(unit) || world.unitOwner(unit) != player || world.unitJob(unit) != 0
-                || world.unitCarrier(unit) != World.NONE) {
+        if (!world.units().exists(unit) || world.units().owner(unit) != player || world.units().job(unit) != 0
+                || world.units().carrier(unit) != World.NONE) {
             return false;
         }
-        int order = world.unitOrder(unit);
+        int order = world.units().order(unit);
         return order == UnitOrder.NONE.ordinal() || order == UnitOrder.FORTIFY.ordinal()
                 || order == UnitOrder.SENTRY.ordinal();
     }
 
     /** Состоит ли юнит в замысле с этой клеткой-целью и этим приказом. */
     static boolean member(World world, int player, int unit, UnitOrder order, int targetTile) {
-        return world.unitExists(unit) && world.unitOwner(unit) == player && world.unitOrder(unit) == order.ordinal()
-                && world.unitGoal(unit) == targetTile;
+        return world.units().exists(unit) && world.units().owner(unit) == player && world.units().order(unit) == order.ordinal()
+                && world.units().goal(unit) == targetTile;
     }
 
     /** Отдаёт юниту приказ замысла. */
     static void enlist(World world, int unit, UnitOrder order, int targetTile, int stage) {
-        world.setUnitJob(unit, 0);
-        world.setUnitOrder(unit, order.ordinal(), targetTile, stage);
+        world.units().setJob(unit, 0);
+        world.units().setOrder(unit, order.ordinal(), targetTile, stage);
     }
 
     /** Все юниты замысла снова свободны. */
     static void release(World world, int player, int targetTile) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (member(world, player, unit, UnitOrder.ASSAULT, targetTile)
                     || member(world, player, unit, UnitOrder.FERRY, targetTile)
                     || member(world, player, unit, UnitOrder.ESCORT, targetTile)) {
@@ -98,8 +98,8 @@ final class Forces {
     /** Сумма атаки нападающих с этим приказом и этой целью. */
     static long power(World world, int player, UnitOrder order, int targetTile) {
         long power = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (member(world, player, unit, order, targetTile) && attacker(world.unitDef(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (member(world, player, unit, order, targetTile) && attacker(world.units().def(unit))) {
                 power += CombatRules.attackPower(world, unit);
             }
         }
@@ -148,9 +148,9 @@ final class Forces {
 
     /** Есть ли в группе с этой целью нападающий, который может измотать защитников ({@link #wears}). */
     static boolean groupWears(World world, int player, int targetTile, int wearPermille) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (member(world, player, unit, UnitOrder.ASSAULT, targetTile) && attacker(world.unitDef(unit))
-                    && wears(world, world.unitDef(unit), targetTile, wearPermille)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (member(world, player, unit, UnitOrder.ASSAULT, targetTile) && attacker(world.units().def(unit))
+                    && wears(world, world.units().def(unit), targetTile, wearPermille)) {
                 return true;
             }
         }
@@ -179,10 +179,10 @@ final class Forces {
                 }
             }
         }
-        long[] own = new long[world.unitSlots()];
+        long[] own = new long[world.units().slots()];
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && attacker(world.unitDef(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && attacker(world.units().def(unit))) {
                 own[count++] = CombatRules.attackPower(world, unit);
             }
         }
@@ -214,8 +214,8 @@ final class Forces {
                 }
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && attacker(world.unitDef(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && attacker(world.units().def(unit))) {
                 best = Math.max(best, CombatRules.attackPower(world, unit));
             }
         }
@@ -232,9 +232,9 @@ final class Forces {
         int best = World.NONE;
         long bestPower = 0;
         long owned = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTypeIndex(unit) < Long.SIZE) {
-                owned |= 1L << world.unitTypeIndex(unit);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().type(unit) < Long.SIZE) {
+                owned |= 1L << world.units().type(unit);
             }
         }
         for (int type = 0; type < world.unitTypes().size(); type++) {
@@ -256,8 +256,8 @@ final class Forces {
     }
 
     private static boolean owns(World world, int player, int type) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTypeIndex(unit) == type) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().type(unit) == type) {
                 return true;
             }
         }
@@ -275,21 +275,21 @@ final class Forces {
             return;
         }
         int defender = CombatRules.defender(world, unit, tile);
-        int attackerType = world.unitTypeIndex(unit);
-        int attackerOwner = world.unitOwner(unit);
-        int from = world.unitTile(unit);
-        int attackerHp = world.unitHitPoints(unit);
-        int attackerFullHp = world.unitMaxHitPoints(unit);
-        int defenderType = world.unitTypeIndex(defender);
-        int defenderOwner = world.unitOwner(defender);
-        int defenderHp = world.unitHitPoints(defender);
-        int defenderFullHp = world.unitMaxHitPoints(defender);
+        int attackerType = world.units().type(unit);
+        int attackerOwner = world.units().owner(unit);
+        int from = world.units().tile(unit);
+        int attackerHp = world.units().hitPoints(unit);
+        int attackerFullHp = world.units().maxHitPoints(unit);
+        int defenderType = world.units().type(defender);
+        int defenderOwner = world.units().owner(defender);
+        int defenderHp = world.units().hitPoints(defender);
+        int defenderFullHp = world.units().maxHitPoints(defender);
         CombatRules.attack(world, unit, tile, random, rounds);
         if (rounds.count() > 0) {
-            boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
+            boolean won = world.units().exists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
             trace.battle(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
                     defenderOwner, tile, defenderHp, defenderFullHp, rounds, won,
-                    won && world.unitTile(unit) == tile);
+                    won && world.units().tile(unit) == tile);
         }
     }
 
@@ -362,7 +362,7 @@ final class Forces {
 
     /** Стоит ли на клетке чей-то юнит, кроме юнитов игрока. */
     static boolean foreign(World world, int player, int tile) {
-        int first = world.firstUnitAt(tile);
-        return first != World.NONE && world.unitOwner(first) != player;
+        int first = world.units().firstAt(tile);
+        return first != World.NONE && world.units().owner(first) != player;
     }
 }

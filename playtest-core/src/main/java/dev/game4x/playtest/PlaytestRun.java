@@ -1021,7 +1021,7 @@ public final class PlaytestRun {
         for (int camp = 0; camp < world.barbarians().campCount(); camp++) {
             int tile = world.barbarians().campTile(camp);
             int guards = 0;
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
                 guards++;
             }
             ObjectNode node = camps.addObject();
@@ -1031,16 +1031,16 @@ public final class PlaytestRun {
             node.put("terrain", world.map().terrainAt(tile).id());
         }
         ArrayNode settlers = result.putArray("settlersLeft");
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) < recorder.players
-                    && world.unitDef(unit).tags().contains(dev.game4x.core.mechanics.UnitRules.TAG_FOUNDS_CITY)) {
-                int tile = world.unitTile(unit);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) < recorder.players
+                    && world.units().def(unit).tags().contains(dev.game4x.core.mechanics.UnitRules.TAG_FOUNDS_CITY)) {
+                int tile = world.units().tile(unit);
                 ObjectNode node = settlers.addObject();
-                node.put("player", recorder.label(world.unitOwner(unit)));
+                node.put("player", recorder.label(world.units().owner(unit)));
                 node.put("x", grid.x(tile));
                 node.put("y", grid.y(tile));
                 node.put("in", world.cityAt(tile) == World.NONE ? "field" : world.cities().name(world.cityAt(tile)));
-                node.put("order", dev.game4x.core.data.UnitOrder.values()[world.unitOrder(unit)].name());
+                node.put("order", dev.game4x.core.data.UnitOrder.values()[world.units().order(unit)].name());
             }
         }
         ArrayNode ruins = result.putArray("ruins");

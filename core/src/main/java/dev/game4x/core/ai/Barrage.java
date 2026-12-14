@@ -56,10 +56,10 @@ final class Barrage {
 
     /** Есть ли у тех, с кем игрок воюет, чем бомбить: тогда истребителям есть кого перехватывать. */
     private static boolean threatened(World world, int player) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) != player && world.unitAir(unit)
-                    && AirRules.bomber(world.unitDef(unit))
-                    && DiplomacyRules.atWar(world, player, world.unitOwner(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) != player && world.units().air(unit)
+                    && AirRules.bomber(world.units().def(unit))
+                    && DiplomacyRules.atWar(world, player, world.units().owner(unit))) {
                 return true;
             }
         }
@@ -69,8 +69,8 @@ final class Barrage {
     /** Дежурить ли этому истребителю: он чётный по порядку среди истребителей игрока на своей клетке. */
     private static boolean onDuty(World world, int player, int fighter) {
         int place = 0;
-        for (int unit = world.firstUnitAt(world.unitTile(fighter)); unit != fighter; unit = world.nextUnit(unit)) {
-            if (world.unitOwner(unit) == player && AirRules.fighter(world.unitDef(unit))) {
+        for (int unit = world.units().firstAt(world.units().tile(fighter)); unit != fighter; unit = world.units().next(unit)) {
+            if (world.units().owner(unit) == player && AirRules.fighter(world.units().def(unit))) {
                 place++;
             }
         }
@@ -80,11 +80,11 @@ final class Barrage {
     /** Клетки-цели походов игрока: не больше длины {@code goals}; возвращает их число. */
     private static int goals(World world, int player, int[] goals) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots() && count < goals.length; unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal()
-                    && !contains(goals, count, world.unitGoal(unit))) {
-                goals[count++] = world.unitGoal(unit);
+        for (int unit = 0; unit < world.units().slots() && count < goals.length; unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().order(unit) == UnitOrder.ASSAULT.ordinal()
+                    && !contains(goals, count, world.units().goal(unit))) {
+                goals[count++] = world.units().goal(unit);
             }
         }
         return count;
@@ -112,12 +112,12 @@ final class Barrage {
     /** Ценность лучшего корабля на клетке: цена на здоровье — кого проще добить; ноль — кораблей нет. */
     private static long shipValue(World world, int tile) {
         long best = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            UnitDef def = world.unitDef(unit);
-            if (world.unitCarrier(unit) == World.NONE && world.unitSea(unit)) {
-                boolean prime = TransportRules.isCarrier(def) || world.cargoCount(unit) > 0;
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+            UnitDef def = world.units().def(unit);
+            if (world.units().carrier(unit) == World.NONE && world.units().sea(unit)) {
+                boolean prime = TransportRules.isCarrier(def) || world.units().cargoCount(unit) > 0;
                 best = Math.max(best, 1 + (prime ? PRIME_SHIP : 1) * (long) def.cost()
-                        / Math.max(1, world.unitHitPoints(unit)));
+                        / Math.max(1, world.units().hitPoints(unit)));
             }
         }
         return best;
@@ -126,7 +126,7 @@ final class Barrage {
     /** Сколько самолётов игрока с ходом ещё могут долететь до клетки. */
     private static int wing(World world, int player, int tile, boolean threatened) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             count += striker(world, player, unit, threatened)
                     && AirRules.canBomb(world, unit, tile) == BombardRules.Bombard.OK ? 1 : 0;
         }
@@ -135,16 +135,16 @@ final class Barrage {
 
     /** Полетит ли самолёт бомбить, а не дежурить. */
     private static boolean striker(World world, int player, int unit, boolean threatened) {
-        return world.unitExists(unit) && world.unitOwner(unit) == player && world.unitAir(unit)
-                && AirRules.bomber(world.unitDef(unit))
-                && !(AirRules.fighter(world.unitDef(unit)) && threatened && onDuty(world, player, unit));
+        return world.units().exists(unit) && world.units().owner(unit) == player && world.units().air(unit)
+                && AirRules.bomber(world.units().def(unit))
+                && !(AirRules.fighter(world.units().def(unit)) && threatened && onDuty(world, player, unit));
     }
 
     /** Ход авиации игрока: кому дежурить, кому и куда бомбить, кому перелететь. */
     static void fly(World world, int player, RandomGenerator random, MilitaryTrace trace) {
         boolean planes = false;
-        for (int unit = 0; unit < world.unitSlots() && !planes; unit++) {
-            planes = world.unitExists(unit) && world.unitOwner(unit) == player && world.unitAir(unit);
+        for (int unit = 0; unit < world.units().slots() && !planes; unit++) {
+            planes = world.units().exists(unit) && world.units().owner(unit) == player && world.units().air(unit);
         }
         if (!planes) {
             return;
@@ -153,19 +153,19 @@ final class Barrage {
         int goalCount = goals(world, player, goals);
         boolean threatened = threatened(world, player);
         int strikers = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             strikers += striker(world, player, unit, threatened) ? 1 : 0;
         }
         int[] opened = new int[strikers];
         int openedCount = 0;
         int[] area = null;
         AirRules.Sortie sortie = new AirRules.Sortie();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player || !world.unitAir(unit)
-                    || world.unitMoves(unit) <= 0) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player || !world.units().air(unit)
+                    || world.units().moves(unit) <= 0) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             boolean fighter = AirRules.fighter(def);
             if (fighter && threatened && onDuty(world, player, unit)) {
                 if (!AirRules.patrolling(world, unit)) {
@@ -181,7 +181,7 @@ final class Barrage {
                 if (area == null || area.length < side * side) {
                     area = new int[side * side];
                 }
-                int count = world.map().grid().area(world.unitTile(unit), range, area);
+                int count = world.map().grid().area(world.units().tile(unit), range, area);
                 for (int i = 0; i < count; i++) {
                     int tile = area[i];
                     int owner = BombardRules.targetOwner(world, player, tile);
@@ -205,17 +205,17 @@ final class Barrage {
                     opened[openedCount++] = best;
                 }
             }
-            int type = world.unitTypeIndex(unit);
-            int base = world.unitTile(unit);
-            int fullHp = world.unitMaxHitPoints(unit);
+            int type = world.units().type(unit);
+            int base = world.units().tile(unit);
+            int fullHp = world.units().maxHitPoints(unit);
             // Кто перехватит, известно до вылета; после боя погибшего в мире уже нет.
             int guard = best == World.NONE ? World.NONE : AirRules.interceptor(world, player, best);
-            int guardType = guard == World.NONE ? World.NONE : world.unitTypeIndex(guard);
-            int guardOwner = guard == World.NONE ? World.NONE : world.unitOwner(guard);
-            int guardFullHp = guard == World.NONE ? 0 : world.unitMaxHitPoints(guard);
+            int guardType = guard == World.NONE ? World.NONE : world.units().type(guard);
+            int guardOwner = guard == World.NONE ? World.NONE : world.units().owner(guard);
+            int guardFullHp = guard == World.NONE ? 0 : world.units().maxHitPoints(guard);
             if (best != World.NONE
                     && AirRules.bomb(world, unit, best, random, sortie) == BombardRules.Bombard.OK) {
-                trace.sortie(unit, type, player, base, best, fullHp, sortie, world.unitExists(unit), guardType,
+                trace.sortie(unit, type, player, base, best, fullHp, sortie, world.units().exists(unit), guardType,
                         guardOwner, guardFullHp);
                 trace.bombed(player, type, best, sortie.stopped, sortie.shotDown, sortie.interceptorLost,
                         sortie.strike.unitHits, sortie.strike.unitsKilled);
@@ -231,13 +231,13 @@ final class Barrage {
      * оборона клетки будет слабеть от хода к ходу.
      */
     static boolean supports(World world, int player, int tile) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             int reach = BombardRules.shooter(def) ? def.bombardRange() : AirRules.bomber(def) ? def.range() : 0;
-            if (reach > 0 && world.map().grid().distance(world.unitTile(unit), tile) <= reach
+            if (reach > 0 && world.map().grid().distance(world.units().tile(unit), tile) <= reach
                     && BombardRules.victim(world, def, tile) != World.NONE) {
                 return true;
             }
@@ -253,22 +253,22 @@ final class Barrage {
         int[] goals = new int[8];
         int goalCount = ships ? goals(world, player, goals) : 0;
         BombardRules.Result result = new BombardRules.Result();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player || world.unitMoves(unit) <= 0
-                    || world.unitSea(unit) != ships) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player || world.units().moves(unit) <= 0
+                    || world.units().sea(unit) != ships) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             if (!BombardRules.shooter(def)) {
                 continue;
             }
-            int type = world.unitTypeIndex(unit);
+            int type = world.units().type(unit);
             int range = def.bombardRange();
             int side = 2 * range + 1;
             if (area == null || area.length < side * side) {
                 area = new int[side * side];
             }
-            int count = world.map().grid().area(world.unitTile(unit), range, area);
+            int count = world.map().grid().area(world.units().tile(unit), range, area);
             int best = World.NONE;
             long bestScore = 0;
             boolean oneShot = def.tags().contains(BombardRules.TAG_ONE_SHOT);
@@ -295,17 +295,17 @@ final class Barrage {
                     best = tile;
                 }
             }
-            int from = world.unitTile(unit);
-            int order = world.unitOrder(unit);
-            int goal = world.unitGoal(unit);
-            int stage = world.unitOrderJob(unit);
+            int from = world.units().tile(unit);
+            int order = world.units().order(unit);
+            int goal = world.units().goal(unit);
+            int stage = world.units().orderJob(unit);
             if (best != World.NONE
                     && BombardRules.bombard(world, unit, best, random, result) == BombardRules.Bombard.OK) {
                 // Выстрел будит стрелка, а приказ замысла или похода — его место в отряде: возвращаем.
-                if (world.unitExists(unit) && (order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.HUNT.ordinal())) {
-                    world.setUnitOrder(unit, order, goal, stage);
+                if (world.units().exists(unit) && (order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.HUNT.ordinal())) {
+                    world.units().setOrder(unit, order, goal, stage);
                 }
-                trace.volley(unit, type, player, from, best, world.unitExists(unit));
+                trace.volley(unit, type, player, from, best, world.units().exists(unit));
                 trace.bombarded(player, type, best, result.unitHits, result.unitsKilled);
             }
         }

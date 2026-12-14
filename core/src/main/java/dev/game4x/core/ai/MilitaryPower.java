@@ -66,32 +66,32 @@ public final class MilitaryPower {
         bestBomber = new int[world.playerCount() + 1];
         bestReach = new int[world.playerCount() + 1];
         strikeReach = new int[world.playerCount() + 1];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit)) {
                 continue;
             }
-            if (world.unitSea(unit)) {
-                if (Forces.warship(world.unitDef(unit))) {
-                    navy[world.unitOwner(unit)] += naval(world.unitDef(unit)) * factor(world, unit);
+            if (world.units().sea(unit)) {
+                if (Forces.warship(world.units().def(unit))) {
+                    navy[world.units().owner(unit)] += naval(world.units().def(unit)) * factor(world, unit);
                 }
-                decks[world.unitOwner(unit)] += TransportRules.isCarrier(world.unitDef(unit))
-                        ? world.unitDef(unit).capacity() : 0;
+                decks[world.units().owner(unit)] += TransportRules.isCarrier(world.units().def(unit))
+                        ? world.units().def(unit).capacity() : 0;
                 continue;
             }
-            if (world.unitAir(unit)) {
-                planes[world.unitOwner(unit)]++;
-                strike[world.unitOwner(unit)] += AirRules.bomber(world.unitDef(unit))
-                        ? bomb(world.unitDef(unit)) * factor(world, unit) : 0;
-                if (AirRules.bomber(world.unitDef(unit))) {
-                    strikeReach[world.unitOwner(unit)] = Math.max(strikeReach[world.unitOwner(unit)],
-                            world.unitDef(unit).range());
+            if (world.units().air(unit)) {
+                planes[world.units().owner(unit)]++;
+                strike[world.units().owner(unit)] += AirRules.bomber(world.units().def(unit))
+                        ? bomb(world.units().def(unit)) * factor(world, unit) : 0;
+                if (AirRules.bomber(world.units().def(unit))) {
+                    strikeReach[world.units().owner(unit)] = Math.max(strikeReach[world.units().owner(unit)],
+                            world.units().def(unit).range());
                 }
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             long factor = factor(world, unit);
-            attack[world.unitOwner(unit)] += def.attack() * factor;
-            defense[world.unitOwner(unit)] += def.defense() * factor;
+            attack[world.units().owner(unit)] += def.attack() * factor;
+            defense[world.units().owner(unit)] += def.defense() * factor;
         }
         for (int city = 0; city < world.cities().count(); city++) {
             int owner = world.cities().owner(city);
@@ -136,11 +136,11 @@ public final class MilitaryPower {
     public long airThreat(int player, int tile) {
         GridTopology grid = world.map().grid();
         long threat = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitAir(unit) && world.unitOwner(unit) != player
-                    && AirRules.bomber(world.unitDef(unit)) && DiplomacyRules.atWar(world, player, world.unitOwner(unit))
-                    && grid.distance(world.unitTile(unit), tile) <= world.unitDef(unit).range()) {
-                threat += bomb(world.unitDef(unit));
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().air(unit) && world.units().owner(unit) != player
+                    && AirRules.bomber(world.units().def(unit)) && DiplomacyRules.atWar(world, player, world.units().owner(unit))
+                    && grid.distance(world.units().tile(unit), tile) <= world.units().def(unit).range()) {
+                threat += bomb(world.units().def(unit));
             }
         }
         for (int rival = 0; rival < world.playerCount(); rival++) {
@@ -188,10 +188,10 @@ public final class MilitaryPower {
         GridTopology grid = world.map().grid();
         long[] threat = new long[grid.tileCount()];
         int[] area = new int[0];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitAir(unit) && world.unitOwner(unit) != player
-                    && AirRules.bomber(world.unitDef(unit)) && DiplomacyRules.atWar(world, player, world.unitOwner(unit))) {
-                area = spread(grid, threat, world.unitTile(unit), world.unitDef(unit).range(), bomb(world.unitDef(unit)),
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().air(unit) && world.units().owner(unit) != player
+                    && AirRules.bomber(world.units().def(unit)) && DiplomacyRules.atWar(world, player, world.units().owner(unit))) {
+                area = spread(grid, threat, world.units().tile(unit), world.units().def(unit).range(), bomb(world.units().def(unit)),
                         null, area);
             }
         }
@@ -218,11 +218,11 @@ public final class MilitaryPower {
         GridTopology grid = world.map().grid();
         long[] cover = new long[grid.tileCount()];
         int[] area = new int[0];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && AirRules.fighter(world.unitDef(unit))
-                    && world.unitCarrier(unit) == World.NONE) {
-                area = spread(grid, cover, world.unitTile(unit), AirRules.interceptRange(world.unitDef(unit)),
-                        world.unitDef(unit).attack(), null, area);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && AirRules.fighter(world.units().def(unit))
+                    && world.units().carrier(unit) == World.NONE) {
+                area = spread(grid, cover, world.units().tile(unit), AirRules.interceptRange(world.units().def(unit)),
+                        world.units().def(unit).attack(), null, area);
             }
         }
         return cover;
@@ -255,10 +255,10 @@ public final class MilitaryPower {
     public static long airCover(World world, int player, int tile) {
         GridTopology grid = world.map().grid();
         long cover = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && AirRules.fighter(world.unitDef(unit))
-                    && grid.distance(world.unitTile(unit), tile) <= AirRules.interceptRange(world.unitDef(unit))) {
-                cover += world.unitDef(unit).attack();
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && AirRules.fighter(world.units().def(unit))
+                    && grid.distance(world.units().tile(unit), tile) <= AirRules.interceptRange(world.units().def(unit))) {
+                cover += world.units().def(unit).attack();
             }
         }
         return cover;
@@ -266,8 +266,8 @@ public final class MilitaryPower {
 
     /** Множитель опыта и скорости юнита, в сотых; у гражданского — ноль. */
     public static long factor(World world, int unit) {
-        int full = world.unitMaxHitPoints(unit);
-        return full <= 0 ? 0 : factor(world, world.unitDef(unit), full);
+        int full = world.units().maxHitPoints(unit);
+        return full <= 0 ? 0 : factor(world, world.units().def(unit), full);
     }
 
     /** Множитель только что построенного юнита этого типа (опыт стартовый), в сотых. */
@@ -294,20 +294,20 @@ public final class MilitaryPower {
         GridTopology grid = world.map().grid();
         int continent = world.continentOf(tile);
         long power = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) == player
-                    || DiplomacyRules.lockedPeace(world, player, world.unitOwner(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) == player
+                    || DiplomacyRules.lockedPeace(world, player, world.units().owner(unit))) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            int at = world.unitTile(unit);
+            UnitDef def = world.units().def(unit);
+            int at = world.units().tile(unit);
             if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
                     || grid.distance(tile, at) > radius
-                    || world.unitCarrier(unit) == World.NONE && world.continentOf(at) != continent) {
+                    || world.units().carrier(unit) == World.NONE && world.continentOf(at) != continent) {
                 continue;
             }
             long attack = CombatRules.attackPower(world, unit);
-            power += DiplomacyRules.atWar(world, player, world.unitOwner(unit)) ? attack : attack * peacePercent / 100;
+            power += DiplomacyRules.atWar(world, player, world.units().owner(unit)) ? attack : attack * peacePercent / 100;
         }
         return power;
     }

@@ -130,17 +130,17 @@ public final class CitySites {
             }
         }
         // Поселенцы, которые уже идут основывать город, своё место держат.
-        for (int unit = 0; holdGoals && unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                    && canFound(world.unitGoal(unit))) {
-                reserve(world.unitGoal(unit));
+        for (int unit = 0; holdGoals && unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().order(unit) == UnitOrder.GO_TO.ordinal()
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && canFound(world.units().goal(unit))) {
+                reserve(world.units().goal(unit));
             }
             // И транспорты, везущие поселенцев за море ({@link Colonists}), — место, куда плывут.
-            if (holdGoals && world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitOrder(unit) == UnitOrder.COLONIZE.ordinal() && canFound(world.unitGoal(unit))) {
-                reserve(world.unitGoal(unit));
+            if (holdGoals && world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().order(unit) == UnitOrder.COLONIZE.ordinal() && canFound(world.units().goal(unit))) {
+                reserve(world.units().goal(unit));
             }
         }
     }
@@ -310,7 +310,7 @@ public final class CitySites {
      *         в пределах поиска нет места, которое стоит города
      */
     public int best(int unit, Reach reach) {
-        int full = world.unitDef(unit).moves() * world.moveScale();
+        int full = world.units().def(unit).moves() * world.moveScale();
         boolean homeless = world.cityCountOf(player) == 0;
         // Державе, у которой были города и не осталось ни одного, любой город лучше никакого: нижней оценки места
         // для неё нет, и место она ищет дальше обычного — по всему, куда дойдёт. Иначе поселенец последней державы
@@ -470,8 +470,8 @@ public final class CitySites {
     public boolean canFerry() {
         if (canFerry == 0) {
             canFerry = 2;
-            for (int unit = 0; unit < world.unitSlots() && canFerry == 2; unit++) {
-                if (world.unitExists(unit) && world.unitOwner(unit) == player && Forces.transport(world.unitDef(unit))) {
+            for (int unit = 0; unit < world.units().slots() && canFerry == 2; unit++) {
+                if (world.units().exists(unit) && world.units().owner(unit) == player && Forces.transport(world.units().def(unit))) {
                     canFerry = 1;
                 }
             }

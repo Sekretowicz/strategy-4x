@@ -387,19 +387,19 @@ class LocalInstallTest {
 
         int units = 0;
         int aboard = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit)) {
                 continue;
             }
             units++;
             // Корабли стоят на воде или в портах, самолёты — на базах и авианосцах, остальные — на суше; так же
             // считают наши правила.
-            if (world.unitAir(unit) && world.map().isWater(world.unitTile(unit))) {
+            if (world.units().air(unit) && world.map().isWater(world.units().tile(unit))) {
                 aboard++;
-                assertThat(world.unitDef(world.unitCarrier(unit)).tags()).contains(TransportRules.TAG_CARRIES_AIR);
+                assertThat(world.units().def(world.units().carrier(unit)).tags()).contains(TransportRules.TAG_CARRIES_AIR);
             }
-            assertThat(UnitRules.canStand(world, unit, world.unitTile(unit)))
-                    .as("%s at %s", world.unitDef(unit).id(), world.map().grid().posAt(world.unitTile(unit)))
+            assertThat(UnitRules.canStand(world, unit, world.units().tile(unit)))
+                    .as("%s at %s", world.units().def(unit).id(), world.map().grid().posAt(world.units().tile(unit)))
                     .isEqualTo(UnitRules.Move.OK);
         }
         assertThat(units).isGreaterThan(50);

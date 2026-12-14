@@ -345,8 +345,8 @@ public final class ResearchRules {
                 break;
             }
             int worst = World.NONE;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
+                if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                     continue;
                 }
                 if (worst == World.NONE || cheaperToLose(world, unit, worst)) {
@@ -364,13 +364,13 @@ public final class ResearchRules {
 
     /** Распустить ли {@code unit} раньше, чем {@code other}: без груза, дешевле, новее. */
     private static boolean cheaperToLose(World world, int unit, int other) {
-        boolean loaded = world.cargoCount(unit) > 0;
-        boolean otherLoaded = world.cargoCount(other) > 0;
+        boolean loaded = world.units().cargoCount(unit) > 0;
+        boolean otherLoaded = world.units().cargoCount(other) > 0;
         if (loaded != otherLoaded) {
             return !loaded;
         }
-        int cost = world.unitDef(unit).cost();
-        int otherCost = world.unitDef(other).cost();
+        int cost = world.units().def(unit).cost();
+        int otherCost = world.units().def(other).cost();
         return cost < otherCost || cost == otherCost && unit > other;
     }
 

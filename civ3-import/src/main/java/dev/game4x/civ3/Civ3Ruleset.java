@@ -262,8 +262,8 @@ public final class Civ3Ruleset {
                         + (civ == null ? "null" : civ.id()) + " is not from " + FILE);
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitDef(unit) != units.get(world.unitTypeIndex(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().def(unit) != units.get(world.units().type(unit))) {
                 throw new IllegalStateException("Unit " + unit + " type is not from " + FILE);
             }
         }

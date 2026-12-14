@@ -86,8 +86,8 @@ class BarbarianHuntTest {
         assertThat(log.cleared).isPositive();
         // Город без гарнизона не остался: копейщики в поход не ходят.
         int guards = 0;
-        for (int unit = world.firstUnitAt(home); unit != World.NONE; unit = world.nextUnit(unit)) {
-            guards += world.unitTypeIndex(unit) == SPEARMAN ? 1 : 0;
+        for (int unit = world.units().firstAt(home); unit != World.NONE; unit = world.units().next(unit)) {
+            guards += world.units().type(unit) == SPEARMAN ? 1 : 0;
         }
         assertThat(guards).isEqualTo(2);
     }
@@ -102,8 +102,8 @@ class BarbarianHuntTest {
 
         assertThat(log.planned).isZero();
         assertThat(world.barbarians().campAt(camp)).isNotEqualTo(World.NONE);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            assertThat(world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.HUNT.ordinal()).isFalse();
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            assertThat(world.units().exists(unit) && world.units().order(unit) == UnitOrder.HUNT.ordinal()).isFalse();
         }
     }
 
@@ -135,7 +135,7 @@ class BarbarianHuntTest {
         fixture.play(world, 1, new SplittableRandom(3), log);
 
         assertThat(log.barbarianBattles).isPositive();
-        assertThat(world.unitExists(raider) && world.unitHitPoints(raider) == world.unitMaxHitPoints(raider)).isFalse();
+        assertThat(world.units().exists(raider) && world.units().hitPoints(raider) == world.units().maxHitPoints(raider)).isFalse();
     }
 
     /**
@@ -155,7 +155,7 @@ class BarbarianHuntTest {
         int raider = world.addUnit(WARRIOR, world.barbarianPlayer(), raiderTile);
         fixture.play(world, 1, new SplittableRandom(3), idle);
         assertThat(idle.barbarianBattles).isZero();
-        assertThat(world.unitHitPoints(raider)).isEqualTo(world.unitMaxHitPoints(raider));
+        assertThat(world.units().hitPoints(raider)).isEqualTo(world.units().maxHitPoints(raider));
 
         Log log = new Log();
         World roads = world(log);
@@ -165,6 +165,6 @@ class BarbarianHuntTest {
         int target = roads.addUnit(WARRIOR, roads.barbarianPlayer(), raiderTile);
         fixture.play(roads, 1, new SplittableRandom(3), log);
         assertThat(log.barbarianBattles).isPositive();
-        assertThat(roads.unitExists(target) && roads.unitHitPoints(target) == roads.unitMaxHitPoints(target)).isFalse();
+        assertThat(roads.units().exists(target) && roads.units().hitPoints(target) == roads.units().maxHitPoints(target)).isFalse();
     }
 }

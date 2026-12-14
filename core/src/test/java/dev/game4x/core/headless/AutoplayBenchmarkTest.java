@@ -57,7 +57,7 @@ class AutoplayBenchmarkTest {
                     if (!world.map().isWater(next) && !world.map().impassable(next) && world.cityAt(next) == World.NONE
                             && world.continentOf(next) == world.continentOf(tile)
                             && (world.tileOwner(next) == World.NONE || world.tileOwner(next) == player)
-                            && (world.firstUnitAt(next) == World.NONE || world.unitOwner(world.firstUnitAt(next)) == player)) {
+                            && (world.units().firstAt(next) == World.NONE || world.units().owner(world.units().firstAt(next)) == player)) {
                         tile = next;
                         break;
                     }
@@ -105,8 +105,8 @@ class AutoplayBenchmarkTest {
     /** Сколько юнитов у владельца; {@link World#NONE} — у всех. */
     private static int units(World world, int owner) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            count += world.unitExists(unit) && (owner == World.NONE || world.unitOwner(unit) == owner) ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            count += world.units().exists(unit) && (owner == World.NONE || world.units().owner(unit) == owner) ? 1 : 0;
         }
         return count;
     }

@@ -95,19 +95,19 @@ public final class CombatRules {
 
     /** Может ли юнит прямо сейчас напасть на клетку. */
     public static Attack canAttack(World world, int unit, int tile) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Attack.NO_UNIT;
         }
-        if (world.map().grid().distance(world.unitTile(unit), tile) != 1) {
+        if (world.map().grid().distance(world.units().tile(unit), tile) != 1) {
             return Attack.NOT_ADJACENT;
         }
-        if (!hasEnemy(world, world.unitOwner(unit), tile)) {
+        if (!hasEnemy(world, world.units().owner(unit), tile)) {
             return Attack.NO_ENEMY;
         }
-        if (DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.unitOwner(world.firstUnitAt(tile)))) {
+        if (DiplomacyRules.lockedPeace(world, world.units().owner(unit), world.units().owner(world.units().firstAt(tile)))) {
             return Attack.ALLY;
         }
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)) {
             return Attack.CANNOT_ATTACK;
         }
@@ -117,7 +117,7 @@ public final class CombatRules {
         if (TransportRules.atSea(world, unit) && !def.tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
             return Attack.FROM_SHIP;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Attack.NO_MOVES;
         }
         return Attack.OK;
@@ -138,13 +138,13 @@ public final class CombatRules {
      * все), среди стоящих там есть рабочий, а нападает сухопутный юнит игрока. Варвары пленных не берут.
      */
     private static boolean capturing(World world, int unit, int defender) {
-        UnitDef def = world.unitDef(unit);
-        if (world.unitDef(defender).defense() > 0 || world.unitOwner(unit) == world.barbarianPlayer()
+        UnitDef def = world.units().def(unit);
+        if (world.units().def(defender).defense() > 0 || world.units().owner(unit) == world.barbarianPlayer()
                 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
             return false;
         }
-        for (int other = world.firstUnitAt(world.unitTile(defender)); other != World.NONE; other = world.nextUnit(other)) {
-            if (capturable(world.unitDef(other)) && !TransportRules.atSea(world, other)) {
+        for (int other = world.units().firstAt(world.units().tile(defender)); other != World.NONE; other = world.units().next(other)) {
+            if (capturable(world.units().def(other)) && !TransportRules.atSea(world, other)) {
                 return true;
             }
         }
@@ -158,27 +158,27 @@ public final class CombatRules {
      * @return сколько юнитов взято в плен
      */
     private static int capture(World world, int unit, int tile) {
-        int owner = world.unitOwner(unit);
-        int loser = world.unitOwner(world.firstUnitAt(tile));
+        int owner = world.units().owner(unit);
+        int loser = world.units().owner(world.units().firstAt(tile));
         int taken = 0;
         UnitRules.wake(world, unit);
-        for (int other = world.firstUnitAt(tile), next; other != World.NONE; other = next) {
-            next = world.nextUnit(other);
-            if (!world.unitExists(other)) {
+        for (int other = world.units().firstAt(tile), next; other != World.NONE; other = next) {
+            next = world.units().next(other);
+            if (!world.units().exists(other)) {
                 // Пропал вместе с кораблём, убранным шагом раньше.
                 continue;
             }
-            if (capturable(world.unitDef(other)) && !TransportRules.atSea(world, other)) {
+            if (capturable(world.units().def(other)) && !TransportRules.atSea(world, other)) {
                 world.setUnitOwner(other, owner);
-                world.setUnitMoves(other, 0);
-                world.setUnitJob(other, 0);
-                world.setUnitOrder(other, UnitOrder.NONE.ordinal(), World.NONE, 0);
+                world.units().setMoves(other, 0);
+                world.units().setJob(other, 0);
+                world.units().setOrder(other, UnitOrder.NONE.ordinal(), World.NONE, 0);
                 taken++;
             } else {
                 world.removeUnit(other);
             }
         }
-        world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+        world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
         // Защитников на клетке не было, а пленные уже свои: чужой город под ними взят. Спрашивать
         // UnitRules.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
         int city = world.cityAt(tile);
@@ -197,8 +197,8 @@ public final class CombatRules {
 
     /** Стоят ли на клетке юниты не этого игрока. В стопке все юниты одного владельца. */
     public static boolean hasEnemy(World world, int player, int tile) {
-        int first = world.firstUnitAt(tile);
-        return first != World.NONE && world.unitOwner(first) != player;
+        int first = world.units().firstAt(tile);
+        return first != World.NONE && world.units().owner(first) != player;
     }
 
     /**
@@ -210,7 +210,7 @@ public final class CombatRules {
     public static int defender(World world, int attacker, int tile) {
         int best = World.NONE;
         double bestChance = 2;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (TransportRules.atSea(world, unit)) {
                 continue;
             }
@@ -229,7 +229,7 @@ public final class CombatRules {
      * между клетками и то, что защитник укрепился. Кораблю и самолёту суша не помогает.
      */
     public static int defenseBonusPercent(World world, int from, int tile, int defender) {
-        UnitDef def = world.unitDef(defender);
+        UnitDef def = world.units().def(defender);
         if (def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
             return 0;
         }
@@ -245,7 +245,7 @@ public final class CombatRules {
         } else if (WorkRules.has(world, tile, Job.FORTRESS)) {
             percent += rules.fortressDefensePercent();
         }
-        if (world.unitOrder(defender) == UnitOrder.FORTIFY.ordinal()) {
+        if (world.units().order(defender) == UnitOrder.FORTIFY.ordinal()) {
             percent += rules.fortifyDefensePercent();
         }
         if (map.rivers().between(from, tile)) {
@@ -262,12 +262,12 @@ public final class CombatRules {
      */
     public static double odds(World world, UnitDef type, int tile) {
         double worst = 1;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (TransportRules.atSea(world, unit)) {
                 continue;
             }
             worst = Math.min(worst, CombatCalculator.attackerWinProbability(new CombatContext(type, type.hitPoints(),
-                    0, world.unitDef(unit), world.unitHitPoints(unit),
+                    0, world.units().def(unit), world.units().hitPoints(unit),
                     defenseBonusPercent(world, tile, tile, unit))));
         }
         return worst;
@@ -275,7 +275,7 @@ public final class CombatRules {
 
     /** Грубая сила юнита в нападении: здоровье на атаку. Для оценок, не для боя. */
     public static int attackPower(World world, int unit) {
-        return world.unitHitPoints(unit) * world.unitDef(unit).attack();
+        return world.units().hitPoints(unit) * world.units().def(unit).attack();
     }
 
     /**
@@ -285,11 +285,11 @@ public final class CombatRules {
      */
     public static int defensePower(World world, int tile) {
         int power = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (TransportRules.atSea(world, unit)) {
                 continue;
             }
-            power += world.unitHitPoints(unit) * world.unitDef(unit).defense()
+            power += world.units().hitPoints(unit) * world.units().def(unit).defense()
                     * (100 + defenseBonusPercent(world, tile, tile, unit)) / 100;
         }
         return power;
@@ -298,10 +298,10 @@ public final class CombatRules {
     /** Шанс юнита отступить из боя с этим противником: он есть только у быстрого против медленного. */
     private static int retreatPercent(World world, int unit, int opponent) {
         GameRules rules = world.rules();
-        if (rules.experience().isEmpty() || world.unitDef(unit).moves() <= 1 || world.unitDef(opponent).moves() > 1) {
+        if (rules.experience().isEmpty() || world.units().def(unit).moves() <= 1 || world.units().def(opponent).moves() > 1) {
             return 0;
         }
-        return rules.experience().get(world.unitLevel(unit)).retreatPercent();
+        return rules.experience().get(world.units().level(unit)).retreatPercent();
     }
 
     /** Клетка за защитником, если смотреть от нападающего: туда он отступает. */
@@ -325,37 +325,37 @@ public final class CombatRules {
      */
     static boolean promote(World world, int unit, RandomGenerator random) {
         GameRules rules = world.rules();
-        int level = world.unitLevel(unit);
-        if (level + 1 >= rules.experience().size() || world.unitOwner(unit) == world.barbarianPlayer()) {
+        int level = world.units().level(unit);
+        if (level + 1 >= rules.experience().size() || world.units().owner(unit) == world.barbarianPlayer()) {
             return false;
         }
-        CivDef civ = world.players().playerCiv(world.unitOwner(unit));
+        CivDef civ = world.players().playerCiv(world.units().owner(unit));
         int chance = rules.experience().get(level).promotionPermille()
                 * (civ != null && civ.traits().contains(CivDef.MILITARISTIC) ? 2 : 1);
         if (random.nextInt(1000) >= chance) {
             return false;
         }
-        world.setUnitLevel(unit, level + 1);
-        world.setUnitHitPoints(unit, Math.min(world.unitMaxHitPoints(unit), world.unitHitPoints(unit) + 1));
+        world.units().setLevel(unit, level + 1);
+        world.units().setHitPoints(unit, Math.min(world.units().maxHitPoints(unit), world.units().hitPoints(unit) + 1));
         return true;
     }
 
     private static CombatContext context(World world, int attacker, int defender) {
-        return context(world, attacker, world.unitTile(attacker), defender);
+        return context(world, attacker, world.units().tile(attacker), defender);
     }
 
     /** Бой нападающего, бьющего с клетки {@code from}: от неё зависит прибавка защитнику (река между клетками). */
     private static CombatContext context(World world, int attacker, int from, int defender) {
-        return new CombatContext(world.unitDef(attacker), world.unitHitPoints(attacker),
-                barbarianBanePercent(world, attacker, defender), world.unitDef(defender), world.unitHitPoints(defender),
-                defenseBonusPercent(world, from, world.unitTile(defender), defender)
+        return new CombatContext(world.units().def(attacker), world.units().hitPoints(attacker),
+                barbarianBanePercent(world, attacker, defender), world.units().def(defender), world.units().hitPoints(defender),
+                defenseBonusPercent(world, from, world.units().tile(defender), defender)
                         + barbarianBanePercent(world, defender, attacker));
     }
 
     /** Прибавка к силе юнита в бою с варваром от чудес владельца ({@link Stat#VS_BARBARIANS}: Великая стена). */
     private static int barbarianBanePercent(World world, int unit, int opponent) {
-        int owner = world.unitOwner(unit);
-        return world.unitOwner(opponent) == world.barbarianPlayer() && owner < world.playerCount()
+        int owner = world.units().owner(unit);
+        return world.units().owner(opponent) == world.barbarianPlayer() && owner < world.playerCount()
                 ? BuildingRules.empirePercent(world, owner, Stat.VS_BARBARIANS) : 0;
     }
 
@@ -379,19 +379,19 @@ public final class CombatRules {
      * @return вероятность от 0 до 1; -1, если оттуда напасть нельзя (не рядом, нет врага, мир, не тот род войск)
      */
     public static double winChanceFrom(World world, int unit, int from, int tile) {
-        if (!world.unitExists(unit) || world.map().grid().distance(from, tile) != 1
-                || !hasEnemy(world, world.unitOwner(unit), tile)
-                || DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.unitOwner(world.firstUnitAt(tile)))) {
+        if (!world.units().exists(unit) || world.map().grid().distance(from, tile) != 1
+                || !hasEnemy(world, world.units().owner(unit), tile)
+                || DiplomacyRules.lockedPeace(world, world.units().owner(unit), world.units().owner(world.units().firstAt(tile)))) {
             return -1;
         }
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)
                 || world.map().isWater(tile) != def.tags().contains(UnitRules.TAG_SEA)) {
             return -1;
         }
         int best = World.NONE;
         double chance = 2;
-        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+        for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
             if (TransportRules.atSea(world, other)) {
                 continue;
             }
@@ -441,7 +441,7 @@ public final class CombatRules {
         }
         int defender = defender(world, unit, tile);
         // Удар по тому, с кем мир, — объявление войны.
-        DiplomacyRules.provoke(world, world.unitOwner(unit), world.unitOwner(defender));
+        DiplomacyRules.provoke(world, world.units().owner(unit), world.units().owner(defender));
         if (capturing(world, unit, defender)) {
             int taken = capture(world, unit, tile);
             if (rounds != null) {
@@ -452,13 +452,13 @@ public final class CombatRules {
         CombatContext context = context(world, unit, defender);
         double attack = CombatCalculator.attackStrength(context);
         double defense = CombatCalculator.defenseStrength(context);
-        int attackerHp = world.unitHitPoints(unit);
-        int defenderHp = world.unitHitPoints(defender);
-        int from = world.unitTile(unit);
-        int attackerOwner = world.unitOwner(unit);
-        int attackerType = world.unitTypeIndex(unit);
-        int defenderOwner = world.unitOwner(defender);
-        int defenderType = world.unitTypeIndex(defender);
+        int attackerHp = world.units().hitPoints(unit);
+        int defenderHp = world.units().hitPoints(defender);
+        int from = world.units().tile(unit);
+        int attackerOwner = world.units().owner(unit);
+        int attackerType = world.units().type(unit);
+        int defenderOwner = world.units().owner(defender);
+        int defenderType = world.units().type(defender);
         // Нападающий выходит из укрытия: его приказ отменён.
         UnitRules.wake(world, unit);
         // Быстрый юнит в бою с медленным может отступить вместо того, чтобы потерять последнее очко.
@@ -492,27 +492,27 @@ public final class CombatRules {
             rounds.retreated = retreated;
         }
         if (retreated == Rounds.ATTACKER) {
-            world.setUnitHitPoints(unit, attackerHp);
-            world.setUnitHitPoints(defender, defenderHp);
-            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+            world.units().setHitPoints(unit, attackerHp);
+            world.units().setHitPoints(defender, defenderHp);
+            world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
             return Attack.OK;
         }
         if (attackerHp > 0) {
             if (retreated == Rounds.DEFENDER) {
-                world.setUnitHitPoints(defender, defenderHp);
+                world.units().setHitPoints(defender, defenderHp);
                 TransportRules.relocate(world, defender, behind);
                 UnitRules.wake(world, defender);
             } else {
                 world.removeUnit(defender);
             }
-            world.setUnitHitPoints(unit, attackerHp);
+            world.units().setHitPoints(unit, attackerHp);
             if (retreated == Rounds.NOBODY && promote(world, unit, random) && rounds != null) {
                 rounds.promoted = true;
             }
-            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
-            if (world.firstUnitAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+            world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
+            if (world.units().firstAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
                 if (UnitRules.canCapture(world, unit, tile)) {
-                    CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
+                    CityRules.capture(world, world.cityAt(tile), world.units().owner(unit));
                 }
                 TransportRules.relocate(world, unit, tile);
                 BarbarianRules.disperse(world, unit);
@@ -523,7 +523,7 @@ public final class CombatRules {
             }
         } else {
             world.removeUnit(unit);
-            world.setUnitHitPoints(defender, defenderHp);
+            world.units().setHitPoints(defender, defenderHp);
             if (promote(world, defender, random) && rounds != null) {
                 rounds.promoted = true;
             }

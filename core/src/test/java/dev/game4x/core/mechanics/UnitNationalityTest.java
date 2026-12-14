@@ -20,7 +20,7 @@ class UnitNationalityTest {
 
         int worker = world.addUnit(DiplomacyFixture.WORKER, 1, fixture.at(10, 10));
 
-        assertThat(world.unitNation(worker)).isEqualTo(1);
+        assertThat(world.units().nation(worker)).isEqualTo(1);
     }
 
     @Test
@@ -35,13 +35,13 @@ class UnitNationalityTest {
 
         assertThat(rounds.captured()).isEqualTo(1);
         assertThat(rounds.count()).isZero();
-        assertThat(world.unitExists(worker)).isTrue();
-        assertThat(world.unitOwner(worker)).isZero();
-        assertThat(world.unitNation(worker)).isEqualTo(1);
-        assertThat(world.unitMoves(worker)).isZero();
+        assertThat(world.units().exists(worker)).isTrue();
+        assertThat(world.units().owner(worker)).isZero();
+        assertThat(world.units().nation(worker)).isEqualTo(1);
+        assertThat(world.units().moves(worker)).isZero();
         // Нападение — объявление войны; победитель входит на клетку.
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();
-        assertThat(world.unitTile(warrior)).isEqualTo(fixture.at(12, 12));
+        assertThat(world.units().tile(warrior)).isEqualTo(fixture.at(12, 12));
     }
 
     @Test
@@ -57,9 +57,9 @@ class UnitNationalityTest {
 
         // Пленный не остаётся внутри чужого города: город без защитников взят вместе с ним.
         assertThat(rounds.captured()).isEqualTo(1);
-        assertThat(world.unitOwner(worker)).isZero();
+        assertThat(world.units().owner(worker)).isZero();
         assertThat(world.cities().owner(city)).isZero();
-        assertThat(world.unitTile(warrior)).isEqualTo(fixture.at(20, 20));
+        assertThat(world.units().tile(warrior)).isEqualTo(fixture.at(20, 20));
     }
 
     @Test

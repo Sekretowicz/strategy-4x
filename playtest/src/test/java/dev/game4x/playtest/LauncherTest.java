@@ -233,9 +233,9 @@ class LauncherTest {
 
     private static List<String> types(dev.game4x.core.world.World world, int player) {
         List<String> types = new ArrayList<>();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player) {
-                types.add(world.unitDef(unit).id());
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player) {
+                types.add(world.units().def(unit).id());
             }
         }
         return types;

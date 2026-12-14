@@ -223,9 +223,9 @@ class WonderRulesTest {
         BuildingRules.complete(world, city, GREAT_WALL);
         UnitRules.endTurn(world);
 
-        assertThat(world.unitMoves(ship)).isEqualTo(4 * world.moveScale());
-        assertThat(world.unitMoves(warrior)).isEqualTo(world.moveScale());
-        assertThat(world.unitExists(barbarian)).isTrue();
+        assertThat(world.units().moves(ship)).isEqualTo(4 * world.moveScale());
+        assertThat(world.units().moves(warrior)).isEqualTo(world.moveScale());
+        assertThat(world.units().exists(barbarian)).isTrue();
         assertThat(CombatRules.winChance(world, warrior, at(11, 11))).isGreaterThan(before);
     }
 

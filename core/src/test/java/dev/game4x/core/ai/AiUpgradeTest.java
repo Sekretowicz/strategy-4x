@@ -107,10 +107,10 @@ class AiUpgradeTest {
         AiPlayer.upgrade(world, 0);
 
         // По 30 золотых: на двоих хватило, на третьего — уже нет, казна в минус не уходит.
-        assertThat(world.unitTypeIndex(first)).isEqualTo(SPEARMAN);
-        assertThat(world.unitTypeIndex(second)).isEqualTo(SPEARMAN);
-        assertThat(world.unitTypeIndex(third)).isEqualTo(WARRIOR);
-        assertThat(world.unitTypeIndex(field)).isEqualTo(WARRIOR);
+        assertThat(world.units().type(first)).isEqualTo(SPEARMAN);
+        assertThat(world.units().type(second)).isEqualTo(SPEARMAN);
+        assertThat(world.units().type(third)).isEqualTo(WARRIOR);
+        assertThat(world.units().type(field)).isEqualTo(WARRIOR);
         assertThat(world.players().playerGold(0)).isEqualTo(5);
     }
 
@@ -126,7 +126,7 @@ class AiUpgradeTest {
 
         AiPlayer.upgrade(world, 0);
 
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(WARRIOR);
+        assertThat(world.units().type(unit)).isEqualTo(WARRIOR);
         assertThat(world.players().playerGold(0)).isEqualTo(1000);
         assertThat(UnitRules.canUpgrade(world, unit)).isEqualTo(UnitRules.Upgrade.OK);
     }
@@ -153,18 +153,18 @@ class AiUpgradeTest {
 
         // Денег — на одно улучшение: идёт первый по номеру, в ближайший город с казармами; второй остаётся
         // гарнизоном, единственный защитник города не уходит.
-        assertThat(world.unitOrder(spare)).isEqualTo(UnitOrder.GO_TO.ordinal());
-        assertThat(world.unitGoal(spare)).isEqualTo(world.cities().tile(fort));
-        assertThat(world.unitOrder(guard)).isEqualTo(UnitOrder.FORTIFY.ordinal());
-        assertThat(world.unitOrder(last)).isEqualTo(UnitOrder.NONE.ordinal());
-        assertThat(world.unitTile(lone)).isEqualTo(world.cities().tile(far));
+        assertThat(world.units().order(spare)).isEqualTo(UnitOrder.GO_TO.ordinal());
+        assertThat(world.units().goal(spare)).isEqualTo(world.cities().tile(fort));
+        assertThat(world.units().order(guard)).isEqualTo(UnitOrder.FORTIFY.ordinal());
+        assertThat(world.units().order(last)).isEqualTo(UnitOrder.NONE.ordinal());
+        assertThat(world.units().tile(lone)).isEqualTo(world.cities().tile(far));
 
-        for (int turn = 0; turn < 4 && world.unitTile(spare) != world.cities().tile(fort); turn++) {
+        for (int turn = 0; turn < 4 && world.units().tile(spare) != world.cities().tile(fort); turn++) {
             UnitRules.endTurn(world, pathfinder, scratch);
         }
         UnitRules.endTurn(world, pathfinder, scratch);
         AiPlayer.upgrade(world, 0);
-        assertThat(world.unitTile(spare)).isEqualTo(world.cities().tile(fort));
-        assertThat(world.unitTypeIndex(spare)).isEqualTo(SPEARMAN);
+        assertThat(world.units().tile(spare)).isEqualTo(world.cities().tile(fort));
+        assertThat(world.units().type(spare)).isEqualTo(SPEARMAN);
     }
 }

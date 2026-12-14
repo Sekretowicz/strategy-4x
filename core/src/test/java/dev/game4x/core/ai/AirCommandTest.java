@@ -32,13 +32,13 @@ class AirCommandTest {
         int onPatrol = AirRules.patrolling(world, first) ? first : second;
         int flown = onPatrol == first ? second : first;
         assertThat(AirRules.patrolling(world, onPatrol)).isTrue();
-        assertThat(world.unitMoves(onPatrol)).isPositive();
+        assertThat(world.units().moves(onPatrol)).isPositive();
         assertThat(AirRules.patrolling(world, flown)).isFalse();
-        assertThat(world.unitMoves(flown)).isZero();
-        assertThat(world.unitMoves(bomber)).isZero();
+        assertThat(world.units().moves(flown)).isZero();
+        assertThat(world.units().moves(bomber)).isZero();
         // Город — цель важнее поля: бомбы достались самолёту на чужой базе, а не копейщику.
-        assertThat(world.unitExists(enemy)).isFalse();
-        assertThat(world.unitHitPoints(target)).isEqualTo(3);
+        assertThat(world.units().exists(enemy)).isFalse();
+        assertThat(world.units().hitPoints(target)).isEqualTo(3);
     }
 
     @Test
@@ -51,15 +51,15 @@ class AirCommandTest {
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
         // Обстрел истребителя не убивает: первый ранил, второй ранил, третьему очку ничего не грозит.
-        assertThat(world.unitMoves(first)).isZero();
-        assertThat(world.unitMoves(second)).isZero();
-        assertThat(world.unitHitPoints(target)).isEqualTo(1);
+        assertThat(world.units().moves(first)).isZero();
+        assertThat(world.units().moves(second)).isZero();
+        assertThat(world.units().hitPoints(target)).isEqualTo(1);
 
         // Раненного до последнего очка истребителю не добить — целей нет, третий встаёт на дежурство.
         int third = world.addUnit(AirMissionsTest.FIGHTER, 0, home);
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
         assertThat(AirRules.patrolling(world, third)).isTrue();
-        assertThat(world.unitMoves(third)).isPositive();
+        assertThat(world.units().moves(third)).isPositive();
     }
 
     @Test
@@ -71,7 +71,7 @@ class AirCommandTest {
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
-        assertThat(world.unitMoves(bomber)).isPositive();
+        assertThat(world.units().moves(bomber)).isPositive();
         assertThat(dev.game4x.core.diplomacy.DiplomacyRules.atWar(world, 0, 1)).isFalse();
     }
 }

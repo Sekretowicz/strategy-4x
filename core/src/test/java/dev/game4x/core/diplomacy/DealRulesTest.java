@@ -337,9 +337,9 @@ class DealRulesTest {
         assertThat(DealRules.sign(world, 0, 1, new long[] {DealRules.item(Kind.WORKER, 0, worker, 0)}))
                 .isEqualTo(Offer.OK);
 
-        assertThat(world.unitOwner(worker)).isEqualTo(1);
-        assertThat(world.unitTile(worker)).isEqualTo(fixture.at(30, 8));
-        assertThat(world.unitMoves(worker)).isZero();
+        assertThat(world.units().owner(worker)).isEqualTo(1);
+        assertThat(world.units().tile(worker)).isEqualTo(fixture.at(30, 8));
+        assertThat(world.units().moves(worker)).isZero();
     }
 
     @Test

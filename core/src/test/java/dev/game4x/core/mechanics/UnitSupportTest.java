@@ -110,7 +110,7 @@ class UnitSupportTest {
         world.players().setPlayerGold(0, 100);
         ResearchRules.endTurn(world, 0);
         assertThat(world.players().playerGold(0)).isEqualTo(100 + taxes - 3);
-        assertThat(world.unitCountOf(0)).isEqualTo(7);
+        assertThat(world.units().countOf(0)).isEqualTo(7);
         assertThat(world.cities().owner(city)).isZero();
     }
 
@@ -127,10 +127,10 @@ class UnitSupportTest {
         ResearchRules.endTurn(world, 0);
 
         // Налоги платят за столько юнитов сверх четырёх бесплатных, остальные распущены — воины, они дешевле.
-        assertThat(world.unitCountOf(0)).isEqualTo(4 + Math.min(4, taxes));
+        assertThat(world.units().countOf(0)).isEqualTo(4 + Math.min(4, taxes));
         int spearmen = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            spearmen += world.unitExists(unit) && world.unitTypeIndex(unit) == SPEARMAN ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            spearmen += world.units().exists(unit) && world.units().type(unit) == SPEARMAN ? 1 : 0;
         }
         assertThat(spearmen).isEqualTo(4);
         assertThat(world.players().playerGold(0)).isGreaterThanOrEqualTo(0);
@@ -145,7 +145,7 @@ class UnitSupportTest {
 
         assertThat(GovernmentRules.unitSupport(world, 0)).isZero();
         ResearchRules.endTurn(world, 0);
-        assertThat(world.unitCountOf(0)).isEqualTo(6);
+        assertThat(world.units().countOf(0)).isEqualTo(6);
     }
 
     /** При анархии постройки не содержатся (флаг записи GOVT), а юниты бесплатны. */

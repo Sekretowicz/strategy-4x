@@ -630,7 +630,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 continue;
             }
             for (int n = parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0; n > 0; n--) {
-                UnitRules.fortify(world, world.addUnit(world.unitTypeIndex(world.firstUnitAt(tile)),
+                UnitRules.fortify(world, world.addUnit(world.units().type(world.units().firstAt(tile)),
                         world.barbarianPlayer(), tile));
             }
             refresh();
@@ -664,9 +664,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                     }
                 }
             }
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                int next = world.unitExists(unit) && world.unitOwner(unit) == activePlayer
-                        ? world.unitTypeUpgrade(world.unitTypeIndex(unit)) : World.NONE;
+            for (int unit = 0; unit < world.units().slots(); unit++) {
+                int next = world.units().exists(unit) && world.units().owner(unit) == activePlayer
+                        ? world.unitTypeUpgrade(world.units().type(unit)) : World.NONE;
                 if (next != World.NONE && world.unitTypeTech(next) != World.NONE) {
                     world.players().learn(activePlayer, world.unitTypeTech(next));
                 }
@@ -701,7 +701,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         Integer moveTo = tileProperty("s4x.move");
         if (moveTo != null) {
             // Щелчок юнита больше не ведёт (только «Go to»), а параметр по-прежнему ведёт выбранного.
-            if (mode == ClickMode.PLAY && openCity == World.NONE && world.unitExists(selectedUnit)) {
+            if (mode == ClickMode.PLAY && openCity == World.NONE && world.units().exists(selectedUnit)) {
                 moveSelected(moveTo);
             } else {
                 singleClick(moveTo);
@@ -710,24 +710,24 @@ public final class PrototypeGame extends ApplicationAdapter {
         // s4x.goto=x,y и s4x.roadto=x,y — приказ выбранному юниту идти к клетке или тянуть до неё дорогу;
         // s4x.turnsafter=N — после этого закончить ещё N ходов.
         Integer goTo = tileProperty("s4x.goto");
-        if (goTo != null && world.unitExists(selectedUnit)) {
+        if (goTo != null && world.units().exists(selectedUnit)) {
             moveSelected(goTo);
         }
         // s4x.patrol=on — истребители остальных игроков встают на дежурство (для проверки перехвата по кадру).
         if ("on".equals(System.getProperty("s4x.patrol"))) {
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                if (world.unitExists(unit) && world.unitOwner(unit) != activePlayer) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
+                if (world.units().exists(unit) && world.units().owner(unit) != activePlayer) {
                     AirRules.patrol(world, unit);
                 }
             }
         }
         // s4x.bombard=x,y — выбранный стрелок обстреливает клетку.
         Integer bombardAt = tileProperty("s4x.bombard");
-        if (bombardAt != null && world.unitExists(selectedUnit)) {
+        if (bombardAt != null && world.units().exists(selectedUnit)) {
             bombardWithSelected(bombardAt);
         }
         Integer roadTo = tileProperty("s4x.roadto");
-        if (roadTo != null && world.unitExists(selectedUnit)) {
+        if (roadTo != null && world.units().exists(selectedUnit)) {
             routeWithSelected(roadTo, Job.ROAD);
         }
         for (int i = Integer.getInteger("s4x.turnsafter", 0); i > 0; i--) {
@@ -743,11 +743,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (target != null) {
             settle();
             Integer unitAt = tileProperty("s4x.select");
-            if (unitAt != null && !world.unitExists(selectedUnit)) {
+            if (unitAt != null && !world.units().exists(selectedUnit)) {
                 selectUnitAt(unitAt);
             }
             runCommand(target.equals("road") ? Commands.COMMAND_ROAD_TO : !target.equals("bombard")
-                    ? Commands.COMMAND_GOTO : world.unitExists(selectedUnit) && world.unitAir(selectedUnit)
+                    ? Commands.COMMAND_GOTO : world.units().exists(selectedUnit) && world.units().air(selectedUnit)
                     ? Commands.COMMAND_BOMBING : Commands.COMMAND_BOMBARD);
         }
         // s4x.menu=x,y — контекстное меню этой клетки посреди окна; s4x.menuhover=N — строка под курсором.
@@ -1602,9 +1602,9 @@ public final class PrototypeGame extends ApplicationAdapter {
                 look = world.cities().tile(city);
             }
         }
-        for (int unit = 0; unit < world.unitSlots() && look == World.NONE; unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == activePlayer) {
-                look = world.unitTile(unit);
+        for (int unit = 0; unit < world.units().slots() && look == World.NONE; unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == activePlayer) {
+                look = world.units().tile(unit);
             }
         }
         if (look != World.NONE) {
@@ -1911,8 +1911,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case dev.game4x.gui.UiAction.AdvisorUnit unit -> {
                     // Свой юнит становится выбранным, на чужого камера только смотрит.
                     advisors.close();
-                    selectedUnit = world.unitOwner(unit.unit()) == activePlayer ? unit.unit() : World.NONE;
-                    lookAt(grid.posAt(world.unitTile(unit.unit())));
+                    selectedUnit = world.units().owner(unit.unit()) == activePlayer ? unit.unit() : World.NONE;
+                    lookAt(grid.posAt(world.units().tile(unit.unit())));
                 }
                 case dev.game4x.gui.UiAction.AdvisorTech tech -> {
                     // Открытую технологию игрок берёт сразу, закрытую — целью: путь к ней встаёт в очередь.
@@ -2004,7 +2004,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int count = 0;
         for (int other = 0; other < world.playerCount(); other++) {
             if (other != activePlayer && other != world.barbarianPlayer() && world.diplomacy().hasContact(activePlayer, other)
-                    && (world.cityCountOf(other) > 0 || world.unitCountOf(other) > 0)) {
+                    && (world.cityCountOf(other) > 0 || world.units().countOf(other) > 0)) {
                 known[count++] = other;
             }
         }
@@ -2251,7 +2251,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Берёт новый снимок мира после того, как правила его изменили. */
     private void refresh() {
-        if (!world.unitExists(selectedUnit)) {
+        if (!world.units().exists(selectedUnit)) {
             selectedUnit = World.NONE;
         }
         path = new int[0];
@@ -2661,7 +2661,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         batch.end();
 
         boolean pointing = (targeting == TARGET_BOMBARD || targeting == TARGET_REBASE) && mode == ClickMode.PLAY
-                && world.unitExists(selectedUnit) && openCity == World.NONE;
+                && world.units().exists(selectedUnit) && openCity == World.NONE;
         boolean aiming = pointing && targeting == TARGET_BOMBARD;
         int aimed = pointing && hovered != null ? grid.indexOf(hovered) : World.NONE;
         // Как в оригинале: над годной клеткой — бомба (удар) или прицел (перелёт), над негодной — знак запрета.
@@ -2690,7 +2690,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         if (aiming && strikeOverlay.available()) {
             // Игрок указывает цель обстрела: клетки в дальности — в красных ромбах, под курсором — толстый ромб.
-            int from = world.unitTile(selectedUnit);
+            int from = world.units().tile(selectedUnit);
             int reach = bombReach(selectedUnit);
             int[] area = new int[(2 * reach + 1) * (2 * reach + 1)];
             int count = grid.area(from, reach, area);
@@ -2828,7 +2828,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         String tile = hovered == null ? null : tileInfo(grid.indexOf(hovered));
         boolean turnReady = mode == ClickMode.PLAY && world.playerCount() > 0
                 && UnitRules.nextUnitToMove(world, activePlayer, World.NONE) == World.NONE;
-        console.setCommandState(new ConsoleScreen.CommandState(mode == ClickMode.PLAY && world.unitExists(selectedUnit),
+        console.setCommandState(new ConsoleScreen.CommandState(mode == ClickMode.PLAY && world.units().exists(selectedUnit),
                 abilities(), consoleButtons()));
         console.setModel(consoleModel(tile));
         hud.setModel(hudModel(placing, turnReady));
@@ -3161,14 +3161,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         // B у поселенца основывает город, у рабочего на ресурсе вне границ — колонию, как в оригинале.
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
-            if (world.unitExists(selectedUnit)
-                    && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(selectedUnit))) {
+            if (world.units().exists(selectedUnit)
+                    && dev.game4x.core.mechanics.BombardRules.shooter(world.units().def(selectedUnit))) {
                 // У стрелка B — обстрел, как в оригинале.
                 runCommand(Commands.COMMAND_BOMBARD);
-            } else if (world.unitExists(selectedUnit) && AirRules.bomber(world.unitDef(selectedUnit))) {
+            } else if (world.units().exists(selectedUnit) && AirRules.bomber(world.units().def(selectedUnit))) {
                 // У самолёта B — бомбёжка.
                 runCommand(Commands.COMMAND_BOMBING);
-            } else if (world.unitExists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
+            } else if (world.units().exists(selectedUnit) && canWork(selectedUnit, Job.COLONY)) {
                 runCommand(Commands.COMMAND_COLONY);
             } else {
                 foundCityWithSelected();
@@ -3187,8 +3187,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.F)) runCommand(ctrl ? Commands.COMMAND_FORTRESS : Commands.COMMAND_FORTIFY);
         if (Gdx.input.isKeyJustPressed(Input.Keys.Y)) runCommand(Commands.COMMAND_SENTRY);
         // S у истребителя — дежурство («air superiority»), как в оригинале.
-        if (Gdx.input.isKeyJustPressed(Input.Keys.S) && !ctrl && world.unitExists(selectedUnit)
-                && AirRules.fighter(world.unitDef(selectedUnit))) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.S) && !ctrl && world.units().exists(selectedUnit)
+                && AirRules.fighter(world.units().def(selectedUnit))) {
             runCommand(Commands.COMMAND_INTERCEPT);
         }
         if (ctrl && Gdx.input.isKeyJustPressed(Input.Keys.G)) {
@@ -3205,12 +3205,12 @@ public final class PrototypeGame extends ApplicationAdapter {
             runCommand(ctrl ? Commands.COMMAND_STACK_TYPE : Commands.COMMAND_STACK_ALL);
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.D)) runCommand(Commands.COMMAND_DISBAND);
-        if (shift && Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
+        if (shift && Gdx.input.isKeyJustPressed(Input.Keys.C) && world.units().exists(selectedUnit)) {
             // Shift+C — снять покров, как в оригинале: на клетке он один, и снимает его одна из двух работ.
             runCommand(canWork(selectedUnit, Job.CLEAR_WETLANDS) ? Commands.COMMAND_CLEAR_WETLANDS
                     : Commands.COMMAND_CLEAR_FOREST);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.C) && world.unitExists(selectedUnit)) {
-            lookAt(grid.posAt(world.unitTile(selectedUnit)));
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.C) && world.units().exists(selectedUnit)) {
+            lookAt(grid.posAt(world.units().tile(selectedUnit)));
         }
         for (int key = 0; key < NUMPAD_STEP.length; key++) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1 + key)) {
@@ -3291,7 +3291,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
 
         // Нижняя панель: кнопки команд, конец хода, мини-карта; её ввод разбирает общий слой gui.
-        boolean unitSelected = mode == ClickMode.PLAY && world.unitExists(selectedUnit);
+        boolean unitSelected = mode == ClickMode.PLAY && world.units().exists(selectedUnit);
         boolean blocked = overPanel || hud.hoveredButton() != HudScreen.NO_BUTTON;
         for (UiAction action : console.update(frameInput(), uiW(), uiH(), blocked,
                 new ConsoleScreen.CommandState(unitSelected, abilities(), consoleButtons()))) {
@@ -3316,7 +3316,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (forcedHover != null) {
             next = grid.posAt(forcedHover);
         }
-        if (targeting != TARGET_NONE && (mode != ClickMode.PLAY || !world.unitExists(selectedUnit))) {
+        if (targeting != TARGET_NONE && (mode != ClickMode.PLAY || !world.units().exists(selectedUnit))) {
             targeting = TARGET_NONE;
         }
         if (next != null && !next.equals(hovered)) {
@@ -3341,7 +3341,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (world.playerCount() == 0) {
             return World.NONE;
         }
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (DiplomacyRules.canContact(world, activePlayer, unit)) {
                 return unit;
             }
@@ -3439,10 +3439,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void runMenuAction(int action, int value, int menuLeft, int menuTop) {
         switch (action) {
             case MENU_ACTIVATE -> {
-                if (world.unitExists(value) && world.unitMoves(value) <= 0) {
+                if (world.units().exists(value) && world.units().moves(value) <= 0) {
                     // Сходившего не выбрать, как в оригинале: только уведомление.
-                    tileNotes.show(world.unitTile(value), NOTE_SPENT);
-                } else if (world.unitExists(value)) {
+                    tileNotes.show(world.units().tile(value), NOTE_SPENT);
+                } else if (world.units().exists(value)) {
                     // Выбранный через меню юнит снова ждёт игрока: приказ, который он выполнял сам, снят.
                     UnitRules.wake(world, value);
                     refresh();
@@ -3460,8 +3460,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             case MENU_FORTIFY_ALL -> {
                 boolean shown = false;
-                for (int unit = world.firstUnitAt(value); unit != World.NONE; unit = world.nextUnit(unit)) {
-                    if (world.unitOwner(unit) == activePlayer) {
+                for (int unit = world.units().firstAt(value); unit != World.NONE; unit = world.units().next(unit)) {
+                    if (world.units().owner(unit) == activePlayer) {
                         UnitRules.fortify(world, unit);
                         // Ролик — у одного: стопка на клетке рисуется одним юнитом, остальные укрепятся разом.
                         shown = shown || fortifyScene(unit);
@@ -3499,10 +3499,10 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void beginStackTargeting(boolean sameType) {
         int[] stack = UnitRules.stack(world, selectedUnit, sameType);
         if (stack.length == 0) {
-            tileNotes.show(world.unitTile(selectedUnit), NOTE_SPENT);
+            tileNotes.show(world.units().tile(selectedUnit), NOTE_SPENT);
             return;
         }
-        beginTargeting(world.unitAir(selectedUnit) ? TARGET_REBASE : TARGET_GOTO, null);
+        beginTargeting(world.units().air(selectedUnit) ? TARGET_REBASE : TARGET_GOTO, null);
         targetStack = stack;
         panel.showNote((sameType ? "Move " + stack.length + " units of this type" : "Move " + stack.length
                 + (stack.length == 1 ? " unit" : " units") + " in stack") + ": click the destination, Esc cancels");
@@ -3516,16 +3516,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         int[] stack = targetStack;
         targetStack = new int[0];
         int lead = selectedUnit;
-        if (CombatRules.hasEnemy(world, world.unitOwner(lead), tile)) {
+        if (CombatRules.hasEnemy(world, world.units().owner(lead), tile)) {
             moveSelected(tile);
             return;
         }
-        int from = world.unitTile(lead);
+        int from = world.units().tile(lead);
         int[] holders = cityHolders();
         int ruins = world.ruinCount();
         int ships = world.spaceshipLossCount();
         for (int unit : stack) {
-            if (world.unitExists(unit) && world.unitTile(unit) == from && world.unitMoves(unit) > 0) {
+            if (world.units().exists(unit) && world.units().tile(unit) == from && world.units().moves(unit) > 0) {
                 selectedUnit = unit;
                 moveSelectedUnit(tile);
             }
@@ -3535,8 +3535,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             announceRuins(ruins);
             announceSpaceships(ships);
         });
-        selectedUnit = world.unitExists(lead) && world.unitMoves(lead) > 0
-                && world.unitOrder(lead) != UnitOrder.GO_TO.ordinal() ? lead
+        selectedUnit = world.units().exists(lead) && world.units().moves(lead) > 0
+                && world.units().order(lead) != UnitOrder.GO_TO.ordinal() ? lead
                 : UnitRules.nextUnitToMove(world, activePlayer, lead);
     }
 
@@ -3571,12 +3571,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                 } else {
                     openCity = World.NONE;
                     selectedUnit = unit;
-                    lookAt(grid.posAt(world.unitTile(unit)));
+                    lookAt(grid.posAt(world.units().tile(unit)));
                 }
             }
             case Commands.COMMAND_UNIT -> {
-                if (world.unitExists(selectedUnit)) {
-                    lookAt(grid.posAt(world.unitTile(selectedUnit)));
+                if (world.units().exists(selectedUnit)) {
+                    lookAt(grid.posAt(world.units().tile(selectedUnit)));
                 }
             }
             default -> {
@@ -3620,11 +3620,11 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Путь пересчитается, как только курсор окажется над клеткой.
         hovered = null;
         path = new int[0];
-        int reach = world.unitExists(selectedUnit) ? bombReach(selectedUnit) : 0;
-        panel.showNote(kind == TARGET_BOMBARD ? (world.unitAir(selectedUnit) ? "Bombing mission" : "Bombard")
+        int reach = world.units().exists(selectedUnit) ? bombReach(selectedUnit) : 0;
+        panel.showNote(kind == TARGET_BOMBARD ? (world.units().air(selectedUnit) ? "Bombing mission" : "Bombard")
                 + ": click a target within " + reach + (reach == 1 ? " tile" : " tiles") + ", Esc cancels"
                 : kind == TARGET_REBASE ? "Re-base: click a city, airfield or carrier of ours within "
-                + world.unitDef(selectedUnit).rebase() + " tiles, Esc cancels"
+                + world.units().def(selectedUnit).rebase() + " tiles, Esc cancels"
                 : (kind == TARGET_GOTO ? "Go to" : job == Job.RAILROAD ? "Build railroad to" : "Build road to")
                 + ": click the destination, Esc cancels");
     }
@@ -3634,11 +3634,11 @@ public final class PrototypeGame extends ApplicationAdapter {
      * а сосед берётся из сетки — тот, что лежит в эту сторону.
      */
     private void stepSelected(int right, int up) {
-        if (mode != ClickMode.PLAY || openCity != World.NONE || !world.unitExists(selectedUnit) || animator.busy()
+        if (mode != ClickMode.PLAY || openCity != World.NONE || !world.units().exists(selectedUnit) || animator.busy()
                 || right == 0 && up == 0) {
             return;
         }
-        int tile = world.unitTile(selectedUnit);
+        int tile = world.units().tile(selectedUnit);
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int best = GridTopology.NO_TILE;
@@ -3765,7 +3765,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (mode == ClickMode.PLAY && cycle(command)) {
             return;
         }
-        if (mode != ClickMode.PLAY || !world.unitExists(selectedUnit)) {
+        if (mode != ClickMode.PLAY || !world.units().exists(selectedUnit)) {
             return;
         }
         int unit = selectedUnit;
@@ -3784,7 +3784,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         targeting = TARGET_NONE;
         targetStack = new int[0];
         path = new int[0];
-        String type = world.unitDef(unit).id();
+        String type = world.units().def(unit).id();
         switch (command) {
             case Commands.COMMAND_STACK_ALL, Commands.COMMAND_STACK_TYPE ->
                     beginStackTargeting(command == Commands.COMMAND_STACK_TYPE);
@@ -3799,14 +3799,14 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Commands.COMMAND_FORTRESS -> startJob(Job.FORTRESS);
             case Commands.COMMAND_AIRFIELD -> startJob(Job.AIRFIELD);
             case Commands.COMMAND_GOTO, Commands.COMMAND_REBASE ->
-                    beginTargeting(world.unitAir(unit) ? TARGET_REBASE : TARGET_GOTO, null);
+                    beginTargeting(world.units().air(unit) ? TARGET_REBASE : TARGET_GOTO, null);
             case Commands.COMMAND_BOMBARD -> {
-                if (dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit))) {
+                if (dev.game4x.core.mechanics.BombardRules.shooter(world.units().def(unit))) {
                     beginTargeting(TARGET_BOMBARD, null);
                 }
             }
             case Commands.COMMAND_BOMBING -> {
-                if (AirRules.bomber(world.unitDef(unit))) {
+                if (AirRules.bomber(world.units().def(unit))) {
                     beginTargeting(TARGET_BOMBARD, null);
                 }
             }
@@ -3814,7 +3814,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (AirRules.patrol(world, unit)) {
                     refresh();
                     panel.showNote(UnitNames.display(type) + " flies air superiority within "
-                            + AirRules.interceptRange(world.unitDef(unit)) + " tiles");
+                            + AirRules.interceptRange(world.units().def(unit)) + " tiles");
                     selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
                 }
             }
@@ -3846,7 +3846,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
                 refresh();
                 panel.showNote(UnitNames.display(type) + " pillaged the tile");
-                selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
+                selectedUnit = world.units().moves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Commands.COMMAND_UPGRADE -> {
                 int target = UnitRules.upgradeTarget(world, unit);
@@ -3856,8 +3856,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                     panel.showError(switch (verdict) {
                         case CANNOT -> "This unit cannot be upgraded";
                         case NO_CITY -> "The unit must stand in one of our cities";
-                        case NO_FACILITY -> world.unitSea(unit) ? "Upgrading ships needs a Harbor"
-                                : world.unitAir(unit) ? "Upgrading aircraft needs an Airport"
+                        case NO_FACILITY -> world.units().sea(unit) ? "Upgrading ships needs a Harbor"
+                                : world.units().air(unit) ? "Upgrading aircraft needs an Airport"
                                 : "Upgrading needs Barracks";
                         case NOT_OBSOLETE -> "There is nothing to upgrade this unit to yet";
                         case NO_MOVES -> "This unit has already moved";
@@ -3868,11 +3868,11 @@ public final class PrototypeGame extends ApplicationAdapter {
                 }
                 refresh();
                 panel.showNote(UnitNames.display(type) + " upgraded to "
-                        + UnitNames.display(world.unitDef(unit).id()) + " for " + cost + " gold");
+                        + UnitNames.display(world.units().def(unit).id()) + " for " + cost + " gold");
                 selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             }
             case Commands.COMMAND_JOIN_CITY -> {
-                int city = world.cityAt(world.unitTile(unit));
+                int city = world.cityAt(world.units().tile(unit));
                 UnitRules.Join verdict = UnitRules.joinCity(world, unit);
                 if (verdict != UnitRules.Join.OK) {
                     panel.showError(switch (verdict) {
@@ -3908,12 +3908,12 @@ public final class PrototypeGame extends ApplicationAdapter {
      * Допустимость решает ядро; кнопки того, в чём оно отказало бы, не показываются.
      */
     private int abilities() {
-        if (mode != ClickMode.PLAY || !world.unitExists(selectedUnit)) {
+        if (mode != ClickMode.PLAY || !world.units().exists(selectedUnit)) {
             return 0;
         }
         int unit = selectedUnit;
-        int order = world.unitOrder(unit);
-        boolean moves = world.unitMoves(unit) > 0;
+        int order = world.units().order(unit);
+        boolean moves = world.units().moves(unit) > 0;
         return (moves && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK ? Commands.CAN_FOUND_CITY : 0)
                 | (canWork(unit, Job.COLONY) ? Commands.CAN_COLONY : 0)
                 | (canWork(unit, Job.ROAD) ? Commands.CAN_ROAD : 0)
@@ -3934,12 +3934,12 @@ public final class PrototypeGame extends ApplicationAdapter {
                         && UnitRules.nextUnitToMove(world, activePlayer, unit) != World.NONE ? Commands.CAN_WAIT : 0)
                 | (order != UnitOrder.FORTIFY.ordinal() ? Commands.CAN_FORTIFY : 0)
                 | (order != UnitOrder.SENTRY.ordinal() ? Commands.CAN_SENTRY : 0)
-                | (moves && dev.game4x.core.mechanics.BombardRules.shooter(world.unitDef(unit)) ? Commands.CAN_BOMBARD : 0)
-                | (moves && AirRules.bomber(world.unitDef(unit)) ? Commands.CAN_BOMBING : 0)
-                | (AirRules.fighter(world.unitDef(unit)) && order != UnitOrder.INTERCEPT.ordinal()
+                | (moves && dev.game4x.core.mechanics.BombardRules.shooter(world.units().def(unit)) ? Commands.CAN_BOMBARD : 0)
+                | (moves && AirRules.bomber(world.units().def(unit)) ? Commands.CAN_BOMBING : 0)
+                | (AirRules.fighter(world.units().def(unit)) && order != UnitOrder.INTERCEPT.ordinal()
                         ? Commands.CAN_INTERCEPT : 0)
                 // Самолёт не ходит, а перелетает: у него вместо «идти» своя кнопка, как в оригинале.
-                | (world.unitAir(unit) ? (moves ? Commands.CAN_REBASE : 0) : Commands.CAN_GOTO) | Commands.CAN_DISBAND;
+                | (world.units().air(unit) ? (moves ? Commands.CAN_REBASE : 0) : Commands.CAN_GOTO) | Commands.CAN_DISBAND;
     }
 
     private boolean canWork(int unit, Job job) {
@@ -3963,7 +3963,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case Commands.COMMAND_CLEAR_WETLANDS -> Job.CLEAR_WETLANDS;
             default -> null;
         };
-        return job == null || !world.unitExists(selectedUnit) || !canWork(selectedUnit, job) ? 0
+        return job == null || !world.units().exists(selectedUnit) || !canWork(selectedUnit, job) ? 0
                 : WorkRules.turnsWith(world, selectedUnit, job);
     }
 
@@ -3979,9 +3979,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             panel.showError(workError(verdict));
             return;
         }
-        sounds.play(unitSprites.sound(world.unitDef(unit).id(), jobArt(job)));
+        sounds.play(unitSprites.sound(world.units().def(unit).id(), jobArt(job)));
         refresh();
-        panel.showNote(jobName(job) + ": " + WorkRules.turnsLeft(world, world.unitTile(unit), job) + " turns");
+        panel.showNote(jobName(job) + ": " + WorkRules.turnsLeft(world, world.units().tile(unit), job) + " turns");
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
@@ -4034,7 +4034,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             case FORTIFY -> "Fortified (+" + world.rules().fortifyDefensePercent() + "% defence)";
             case SENTRY -> "On sentry";
             case GO_TO -> "Going to" + where;
-            case ROUTE -> (world.unitOrderJob(unit) == Job.RAILROAD.stored() ? "Building a railroad to" : "Building a road to")
+            case ROUTE -> (world.units().orderJob(unit) == Job.RAILROAD.stored() ? "Building a railroad to" : "Building a road to")
                     + where;
             case RAID -> "Raiding";
             case ASSAULT -> "Attacking" + where;
@@ -4285,7 +4285,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (animator.busy()) {
             return;
         }
-        if (targeting != TARGET_NONE && mode == ClickMode.PLAY && world.unitExists(selectedUnit)) {
+        if (targeting != TARGET_NONE && mode == ClickMode.PLAY && world.units().exists(selectedUnit)) {
             // Игрок указал цель приказа.
             int kind = targeting;
             if (kind == TARGET_BOMBARD && !canStrike(selectedUnit, tile) || kind == TARGET_REBASE
@@ -4295,7 +4295,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             targeting = TARGET_NONE;
             pendingCityClick = World.NONE;
-            if (world.unitTile(selectedUnit) == tile && kind == TARGET_GOTO) {
+            if (world.units().tile(selectedUnit) == tile && kind == TARGET_GOTO) {
                 path = new int[0];
                 targetStack = new int[0];
             } else if ((kind == TARGET_GOTO || kind == TARGET_REBASE) && targetStack.length > 1) {
@@ -4345,8 +4345,8 @@ public final class PrototypeGame extends ApplicationAdapter {
     }
 
     private boolean hasOwnUnits(int tile) {
-        int first = world.firstUnitAt(tile);
-        return first != World.NONE && world.unitOwner(first) == activePlayer;
+        int first = world.units().firstAt(tile);
+        return first != World.NONE && world.units().owner(first) == activePlayer;
     }
 
 
@@ -4355,12 +4355,12 @@ public final class PrototypeGame extends ApplicationAdapter {
      * выбрать: если в стопке ходить больше некому, выбор остаётся прежним, а над клеткой — уведомление.
      */
     private void selectUnitAt(int tile) {
-        int start = world.unitExists(selectedUnit) && world.unitTile(selectedUnit) == tile
-                ? world.nextUnit(selectedUnit) : world.firstUnitAt(tile);
+        int start = world.units().exists(selectedUnit) && world.units().tile(selectedUnit) == tile
+                ? world.units().next(selectedUnit) : world.units().firstAt(tile);
         int found = World.NONE;
         for (int pass = 0; pass < 2 && found == World.NONE; pass++) {
-            for (int unit = pass == 0 ? start : world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                if (world.unitOwner(unit) == activePlayer && world.unitMoves(unit) > 0) {
+            for (int unit = pass == 0 ? start : world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+                if (world.units().owner(unit) == activePlayer && world.units().moves(unit) > 0) {
                     found = unit;
                     break;
                 }
@@ -4385,7 +4385,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, selectedUnit);
         path = new int[0];
         if (selectedUnit != World.NONE) {
-            lookAt(grid.posAt(world.unitTile(selectedUnit)));
+            lookAt(grid.posAt(world.units().tile(selectedUnit)));
         } else {
             panel.showNote(panel.isRussian() ? "Все юниты игрока уже сходили: Enter — конец хода"
                     : "All units have moved: Enter ends the turn");
@@ -4460,21 +4460,21 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void bombardWithSelected(int tile) {
         int unit = selectedUnit;
-        String type = world.unitDef(unit).id();
-        if (world.unitAir(unit)) {
+        String type = world.units().def(unit).id();
+        if (world.units().air(unit)) {
             bombWithSelected(tile);
             return;
         }
         dev.game4x.core.mechanics.BombardRules.Result result = new dev.game4x.core.mechanics.BombardRules.Result();
-        int owner = world.unitOwner(unit);
-        int from = world.unitTile(unit);
+        int owner = world.units().owner(unit);
+        int from = world.units().tile(unit);
         dev.game4x.core.mechanics.BombardRules.Bombard verdict =
                 dev.game4x.core.mechanics.BombardRules.bombard(world, unit, tile, combatRandom, result);
         if (verdict != dev.game4x.core.mechanics.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already moved";
                 case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
-                        + world.unitDef(unit).bombardRange() + (world.unitDef(unit).bombardRange() == 1 ? " tile" : " tiles");
+                        + world.units().def(unit).bombardRange() + (world.units().def(unit).bombardRange() == 1 ? " tile" : " tiles");
                 case NO_TARGET -> "Nothing to bombard there";
                 case ALLY -> "We cannot bombard our allies";
                 case FROM_SHIP -> "This unit cannot bombard from a ship";
@@ -4482,7 +4482,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             return;
         }
-        if (!animator.bombard(unit, type, owner, from, tile, world.unitExists(unit))) {
+        if (!animator.bombard(unit, type, owner, from, tile, world.units().exists(unit))) {
             sounds.play(unitSprites.sound(type, Civ3UnitArt.ATTACK));
         }
         refresh();
@@ -4496,7 +4496,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             tileNotes.show(tile, note);
             panel.showNote(UnitNames.display(type) + ": " + note);
         });
-        if (result.spent || !world.unitExists(selectedUnit)) {
+        if (result.spent || !world.units().exists(selectedUnit)) {
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, World.NONE);
         } else {
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
@@ -4505,7 +4505,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Может ли юнит сейчас ударить по клетке: самолёт — бомбить, стрелок — обстрелять. */
     private boolean canStrike(int unit, int tile) {
-        return (world.unitAir(unit) ? AirRules.canBomb(world, unit, tile)
+        return (world.units().air(unit) ? AirRules.canBomb(world, unit, tile)
                 : dev.game4x.core.mechanics.BombardRules.canBombard(world, unit, tile))
                 == dev.game4x.core.mechanics.BombardRules.Bombard.OK;
     }
@@ -4519,7 +4519,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** На сколько клеток юнит достаёт обстрелом: самолёт — радиус действия, прочие — дальность обстрела. */
     private int bombReach(int unit) {
-        return world.unitAir(unit) ? world.unitDef(unit).range() : world.unitDef(unit).bombardRange();
+        return world.units().air(unit) ? world.units().def(unit).range() : world.units().def(unit).bombardRange();
     }
 
     /**
@@ -4529,29 +4529,29 @@ public final class PrototypeGame extends ApplicationAdapter {
      */
     private void bombWithSelected(int tile) {
         int unit = selectedUnit;
-        String type = world.unitDef(unit).id();
+        String type = world.units().def(unit).id();
         AirRules.Sortie sortie = new AirRules.Sortie();
-        int owner = world.unitOwner(unit);
-        int base = world.unitTile(unit);
-        int fullHp = world.unitMaxHitPoints(unit);
+        int owner = world.units().owner(unit);
+        int base = world.units().tile(unit);
+        int fullHp = world.units().maxHitPoints(unit);
         // Кто перехватит, известно до вылета; после боя погибшего в мире уже нет.
         int fighter = AirRules.interceptor(world, owner, tile);
-        String fighterType = fighter == World.NONE ? null : world.unitDef(fighter).id();
-        int fighterOwner = fighter == World.NONE ? 0 : world.unitOwner(fighter);
-        int fighterFullHp = fighter == World.NONE ? 1 : world.unitMaxHitPoints(fighter);
+        String fighterType = fighter == World.NONE ? null : world.units().def(fighter).id();
+        int fighterOwner = fighter == World.NONE ? 0 : world.units().owner(fighter);
+        int fighterFullHp = fighter == World.NONE ? 1 : world.units().maxHitPoints(fighter);
         dev.game4x.core.mechanics.BombardRules.Bombard verdict = AirRules.bomb(world, unit, tile, combatRandom, sortie);
         if (verdict != dev.game4x.core.mechanics.BombardRules.Bombard.OK) {
             panel.showError(switch (verdict) {
                 case NO_MOVES -> "This unit has already flown this turn";
                 case TOO_FAR -> "Out of range: " + UnitNames.display(type) + " reaches "
-                        + world.unitDef(unit).range() + " tiles";
+                        + world.units().def(unit).range() + " tiles";
                 case NO_TARGET -> "Nothing to bomb there";
                 case ALLY -> "We cannot bomb our allies";
                 default -> "This unit cannot fly bombing missions";
             });
             return;
         }
-        animator.sortie(unit, type, owner, base, tile, fullHp, sortie, world.unitExists(unit), fighterType,
+        animator.sortie(unit, type, owner, base, tile, fullHp, sortie, world.units().exists(unit), fighterType,
                 fighterOwner, fighterFullHp);
         refresh();
         dev.game4x.core.mechanics.BombardRules.Result result = sortie.strike;
@@ -4571,7 +4571,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         pendingNoteTile = tile;
         pendingNote = note;
         whenShown(() -> panel.showNote(UnitNames.display(type) + ": " + note));
-        selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, world.unitExists(unit) ? unit : World.NONE);
+        selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, world.units().exists(unit) ? unit : World.NONE);
     }
 
     /**
@@ -4584,9 +4584,9 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (player == activePlayer || "all".equals(System.getProperty("s4x.ai"))) {
                 return false;
             }
-            int first = world.firstUnitAt(tile);
+            int first = world.units().firstAt(tile);
             int city = world.cityAt(tile);
-            return first != World.NONE && world.unitOwner(first) == activePlayer
+            return first != World.NONE && world.units().owner(first) == activePlayer
                     || city != World.NONE && world.cities().owner(city) == activePlayer
                     || world.tileOwner(tile) == activePlayer;
         }
@@ -4616,8 +4616,8 @@ public final class PrototypeGame extends ApplicationAdapter {
                 return;
             }
             // Где оба стоят после боя; вход победителя на клетку и отступление покажет сама сцена боя.
-            int attackerEnd = world.unitExists(attacker) ? world.unitTile(attacker) : -1;
-            int defenderEnd = world.unitExists(defender) ? world.unitTile(defender) : -1;
+            int attackerEnd = world.units().exists(attacker) ? world.units().tile(attacker) : -1;
+            int defenderEnd = world.units().exists(defender) ? world.units().tile(defender) : -1;
             if (attackerEnd >= 0 && attackerEnd != from) {
                 animator.unstep(attacker, from, attackerEnd);
             }
@@ -4711,29 +4711,29 @@ public final class PrototypeGame extends ApplicationAdapter {
 
         @Override
         public void unitDiseased(int unit) {
-            if (world.unitOwner(unit) == activePlayer) {
-                int tile = world.unitTile(unit);
+            if (world.units().owner(unit) == activePlayer) {
+                int tile = world.units().tile(unit);
                 String note = String.format(NOTE_UNIT_DISEASE,
-                        UnitNames.display(world.unitDef(unit).id()));
+                        UnitNames.display(world.units().def(unit).id()));
                 whenShown(() -> tileNotes.show(tile, note));
             }
         }
 
         @Override
         public void unitMoved(int unit, int from, int to) {
-            String type = world.unitDef(unit).id();
-            int owner = world.unitOwner(unit);
+            String type = world.units().def(unit).id();
+            int owner = world.units().owner(unit);
             // Самолёт перелетает без сцены, как в оригинале; несоседние клетки — тоже не шаг.
-            boolean walk = !world.unitAir(unit) && grid.distance(from, to) == 1;
+            boolean walk = !world.units().air(unit) && grid.distance(from, to) == 1;
             // Груз в море едет на корабле, а не идёт сам.
-            boolean riding = world.unitCarrier(unit) != World.NONE && world.map().isWater(to);
+            boolean riding = world.units().carrier(unit) != World.NONE && world.map().isWater(to);
             animator.step(unit, type, owner, from, to, walk, riding);
-            if (world.unitDef(unit).capacity() > 0) {
+            if (world.units().def(unit).capacity() > 0) {
                 // Корабль пришёл с грузом (груз переставлен раньше него): груз не шёл, его везли.
-                for (int other = world.firstUnitAt(to); other != World.NONE; other = world.nextUnit(other)) {
-                    if (world.unitCarrier(other) == unit) {
+                for (int other = world.units().firstAt(to); other != World.NONE; other = world.units().next(other)) {
+                    if (world.units().carrier(other) == unit) {
                         animator.unstep(other, from, to);
-                        animator.step(other, world.unitDef(other).id(), world.unitOwner(other), from, to, false, true);
+                        animator.step(other, world.units().def(other).id(), world.units().owner(other), from, to, false, true);
                     }
                 }
             }
@@ -4885,30 +4885,30 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     private void moveSelectedUnit(int tile) {
         int unit = selectedUnit;
-        if (world.unitAir(unit)) {
+        if (world.units().air(unit)) {
             // Самолёт по карте не ходит: «идти» для него — перелёт на другую базу.
             // Перелёт, как в оригинале, идёт без сцены: самолёт сразу стоит на новой базе.
             dev.game4x.core.mechanics.AirRules.Rebase verdict = dev.game4x.core.mechanics.AirRules.rebase(world, unit, tile);
             if (verdict != dev.game4x.core.mechanics.AirRules.Rebase.OK) {
                 panel.showError(switch (verdict) {
                     case NO_BASE -> "Aircraft can only land in our cities, on airfields and on our carriers";
-                    case TOO_FAR -> "That base is too far: re-basing reaches " + world.unitDef(unit).rebase() + " tiles";
+                    case TOO_FAR -> "That base is too far: re-basing reaches " + world.units().def(unit).rebase() + " tiles";
                     case NO_MOVES -> "This aircraft has already flown this turn";
                     default -> "It is already here";
                 });
                 return;
             }
             refresh();
-            panel.showNote(UnitNames.display(world.unitDef(unit).id()) + " re-based");
+            panel.showNote(UnitNames.display(world.units().def(unit).id()) + " re-based");
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
             return;
         }
-        if (CombatRules.hasEnemy(world, world.unitOwner(unit), tile)) {
+        if (CombatRules.hasEnemy(world, world.units().owner(unit), tile)) {
             attackWithSelected(tile);
             return;
         }
         int[] planned = UnitRules.path(world, unit, tile, pathfinder, pathScratch);
-        String type = world.unitDef(unit).id();
+        String type = world.units().def(unit).id();
         if (planned.length == 0) {
             UnitRules.Move verdict = UnitRules.canStand(world, unit, tile);
             panel.showError(verdict == UnitRules.Move.TERRAIN ? "This unit cannot go there"
@@ -4919,9 +4919,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Приказ идти: чего не хватило в этом ходу, юнит дойдёт сам в следующие.
         int steps = UnitRules.goTo(world, unit, tile, pathfinder, pathScratch);
         if (steps > 0) {
-            animator.move(unit, type, world.unitOwner(unit), java.util.Arrays.copyOf(planned, steps + 1));
+            animator.move(unit, type, world.units().owner(unit), java.util.Arrays.copyOf(planned, steps + 1));
         }
-        boolean onTheWay = world.unitOrder(unit) == UnitOrder.GO_TO.ordinal();
+        boolean onTheWay = world.units().order(unit) == UnitOrder.GO_TO.ordinal();
         if (steps == 0 && !onTheWay) {
             panel.showError("No path there");
             return;
@@ -4933,7 +4933,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         refresh();
         selectedUnit = unit;
-        if (world.unitMoves(unit) <= 0 || onTheWay) {
+        if (world.units().moves(unit) <= 0 || onTheWay) {
             // Сходил — как в Civ3, выбор переходит к следующему юниту, которому есть чем ходить.
             selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
         }
@@ -4942,7 +4942,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Выбранный юнит тянет улучшение до клетки: идёт к ней и по дороге строит его на каждой клетке. */
     private void routeWithSelected(int tile, Job job) {
         int unit = selectedUnit;
-        String type = world.unitDef(unit).id();
+        String type = world.units().def(unit).id();
         int[] planned = UnitRules.path(world, unit, tile, pathfinder, pathScratch);
         if (planned.length == 0) {
             panel.showError("No path there");
@@ -4956,16 +4956,16 @@ public final class PrototypeGame extends ApplicationAdapter {
         // Клетки, где работа не нужна, юнит прошёл сразу: показать этот переход.
         int reached = 0;
         for (int i = 0; i < planned.length; i++) {
-            reached = planned[i] == world.unitTile(unit) ? i : reached;
+            reached = planned[i] == world.units().tile(unit) ? i : reached;
         }
         if (reached > 0) {
-            animator.move(unit, type, world.unitOwner(unit), java.util.Arrays.copyOf(planned, reached + 1));
+            animator.move(unit, type, world.units().owner(unit), java.util.Arrays.copyOf(planned, reached + 1));
         }
-        if (world.unitJob(unit) != 0) {
+        if (world.units().job(unit) != 0) {
             sounds.play(unitSprites.sound(type, jobArt(job)));
         }
         refresh();
-        panel.showNote(world.unitOrder(unit) == UnitOrder.ROUTE.ordinal()
+        panel.showNote(world.units().order(unit) == UnitOrder.ROUTE.ordinal()
                 ? jobName(job) + " to (" + grid.x(tile) + ", " + grid.y(tile) + "): " + (planned.length) + " tiles"
                 : "It is already here");
         selectedUnit = UnitRules.nextUnitToMove(world, activePlayer, unit);
@@ -4985,83 +4985,83 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             return;
         }
-        String attacker = UnitNames.display(world.unitDef(unit).id());
+        String attacker = UnitNames.display(world.units().def(unit).id());
         int defender = CombatRules.defender(world, unit, tile);
-        String defended = UnitNames.display(world.unitDef(defender).id());
+        String defended = UnitNames.display(world.units().def(defender).id());
         int chance = (int) Math.round(100 * CombatRules.winChance(world, unit, tile));
-        String attackerType = world.unitDef(unit).id();
-        String defenderType = world.unitDef(defender).id();
-        int attackerTypeIndex = world.unitTypeIndex(unit);
-        int defenderTypeIndex = world.unitTypeIndex(defender);
-        int attackerOwner = world.unitOwner(unit);
-        int defenderOwner = world.unitOwner(defender);
-        int from = world.unitTile(unit);
-        int attackerHp = world.unitHitPoints(unit);
-        int defenderHp = world.unitHitPoints(defender);
-        int attackerFullHp = world.unitMaxHitPoints(unit);
-        int defenderFullHp = world.unitMaxHitPoints(defender);
+        String attackerType = world.units().def(unit).id();
+        String defenderType = world.units().def(defender).id();
+        int attackerTypeIndex = world.units().type(unit);
+        int defenderTypeIndex = world.units().type(defender);
+        int attackerOwner = world.units().owner(unit);
+        int defenderOwner = world.units().owner(defender);
+        int from = world.units().tile(unit);
+        int attackerHp = world.units().hitPoints(unit);
+        int defenderHp = world.units().hitPoints(defender);
+        int attackerFullHp = world.units().maxHitPoints(unit);
+        int defenderFullHp = world.units().maxHitPoints(defender);
         CombatRules.Rounds rounds = new CombatRules.Rounds();
         CombatRules.attack(world, unit, tile, combatRandom, rounds);
-        if (rounds.count() == 0 && world.unitExists(unit) && world.unitTile(unit) == tile) {
+        if (rounds.count() == 0 && world.units().exists(unit) && world.units().tile(unit) == tile) {
             // Беззащитных взяли без боя: рабочие в плену, остальные погибли — сцены боя нет.
             refresh();
             panel.showNote(rounds.captured() > 0 ? attacker + " captured " + rounds.captured()
                     + (rounds.captured() == 1 ? " worker" : " workers") : attacker + " destroyed " + defended);
-            selectedUnit = world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
+            selectedUnit = world.units().moves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
             return;
         }
-        boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
+        boolean won = world.units().exists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
         boolean nobodyDied = rounds.retreated() != CombatRules.Rounds.NOBODY;
         if (record != null) {
             // Бой человека — в запись наравне с боями ИИ: счётчики боёв и потерь по типам.
             record.trace().battle(unit, attackerTypeIndex, attackerOwner, from, attackerHp, attackerFullHp, defender,
                     defenderTypeIndex, defenderOwner, tile, defenderHp, defenderFullHp, rounds, won,
-                    won && world.unitTile(unit) == tile);
+                    won && world.units().tile(unit) == tile);
         }
         animator.fight(unit, attackerType, attackerOwner, from, attackerHp, attackerFullHp, defender, defenderType,
-                defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.unitTile(unit) == tile,
-                nobodyDied, world.unitExists(unit) ? world.unitTile(unit) : -1,
-                world.unitExists(defender) ? world.unitTile(defender) : -1);
+                defenderOwner, tile, defenderHp, defenderFullHp, rounds, won, won && world.units().tile(unit) == tile,
+                nobodyDied, world.units().exists(unit) ? world.units().tile(unit) : -1,
+                world.units().exists(defender) ? world.units().tile(defender) : -1);
         int survivor = won ? unit : defender;
         String promotion = rounds.promoted()
-                ? ", promoted to " + world.rules().experience().get(world.unitLevel(survivor)).name() : "";
+                ? ", promoted to " + world.rules().experience().get(world.units().level(survivor)).name() : "";
         String result = rounds.retreated() == CombatRules.Rounds.ATTACKER
                 ? attacker + " retreated from " + defended + " (odds were " + chance + "%)"
                 : rounds.retreated() == CombatRules.Rounds.DEFENDER
                 ? defended + " retreated from " + attacker + " (odds were " + chance + "%)"
-                : won ? attacker + " defeated " + defended + " (" + world.unitHitPoints(unit) + "/"
-                        + world.unitMaxHitPoints(unit) + " HP left, odds were " + chance + "%" + promotion + ")"
+                : won ? attacker + " defeated " + defended + " (" + world.units().hitPoints(unit) + "/"
+                        + world.units().maxHitPoints(unit) + " HP left, odds were " + chance + "%" + promotion + ")"
                 : attacker + " was lost attacking " + defended + " (odds were " + chance + "%" + promotion + ")";
         refresh();
         // Итог боя объявляется, когда сцена доиграна: иначе строка выдала бы исход заранее.
         fightResult = result;
         fightWon = won;
-        selectedUnit = world.unitExists(unit) && world.unitMoves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
+        selectedUnit = world.units().exists(unit) && world.units().moves(unit) > 0 ? unit : UnitRules.nextUnitToMove(world, activePlayer, unit);
     }
 
     /** Укрепившийся играет ролик «укрепиться» со звуком; {@code false} — ролика нет, юнит укрепился без сцены. */
     private boolean fortifyScene(int unit) {
-        return animator.perform(unit, world.unitDef(unit).id(), world.unitOwner(unit), world.unitTile(unit),
+        return animator.perform(unit, world.units().def(unit).id(), world.units().owner(unit), world.units().tile(unit),
                 Civ3UnitArt.FORTIFY, true);
     }
 
     private void foundCityWithSelected() {
         boolean russian = panel.isRussian();
-        if (!world.unitExists(selectedUnit) || animator.busy()) {
+        if (!world.units().exists(selectedUnit) || animator.busy()) {
             return;
         }
-        if (!world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+        if (!world.units().def(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
             panel.showError(russian ? "Этот юнит не умеет основывать города" : "This unit cannot found cities");
             return;
         }
-        int tile = world.unitTile(selectedUnit);
+        int tile = world.units().tile(selectedUnit);
         if (UnitRules.canFoundCity(world, selectedUnit) != CityRules.FoundCity.OK) {
             foundCity(tile); // объяснит причину отказа
             return;
         }
         boolean first = world.cityCountOf(activePlayer) == 0;
         // Поселенец играет ролик «строить» и исчезает; город появится, когда ролик доиграет.
-        animator.perform(selectedUnit, world.unitDef(selectedUnit).id(), activePlayer, tile, Civ3UnitArt.BUILD,
+        animator.perform(selectedUnit, world.units().def(selectedUnit).id(), activePlayer, tile, Civ3UnitArt.BUILD,
                 false);
         int city = UnitRules.foundCity(world, selectedUnit, null);
         refresh();
@@ -5146,10 +5146,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         proposalPending = false;
         tileNotes.clear();
         sounds.ui(SoundPlayer.END_TURN);
-        int slotsBefore = world.unitSlots();
+        int slotsBefore = world.units().slots();
         long[] existed = dev.game4x.core.util.Bits.create(slotsBefore);
         for (int unit = 0; unit < slotsBefore; unit++) {
-            if (world.unitExists(unit)) {
+            if (world.units().exists(unit)) {
                 dev.game4x.core.util.Bits.set(existed, unit);
             }
         }
@@ -5226,8 +5226,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         boolean learned = researched != World.NONE && world.players().knows(activePlayer, researched);
         // Построенный юнит мог занять номер погибшего: его взгляд наследовать незачем.
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && (unit >= slotsBefore || !dev.game4x.core.util.Bits.get(existed, unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && (unit >= slotsBefore || !dev.game4x.core.util.Bits.get(existed, unit))) {
                 animator.forget(unit);
             }
         }
@@ -5531,7 +5531,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     private int foundingSquareTile() {
         if (mode != ClickMode.PLAY || openCity != World.NONE || !map.unitExists(selectedUnit)
                 || animator.hides(selectedUnit)
-                || !world.unitDef(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                || !world.units().def(selectedUnit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
             return World.NONE;
         }
         if (targeting == TARGET_NONE) {

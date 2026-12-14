@@ -116,9 +116,9 @@ public final class WarDecision {
 
     /** Может ли игрок основать город: у него есть поселенец или хоть один его город может его построить. */
     static boolean founds(World world, int player) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                 return true;
             }
         }

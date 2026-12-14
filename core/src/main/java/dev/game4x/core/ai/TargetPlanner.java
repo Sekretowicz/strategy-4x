@@ -40,14 +40,14 @@ public final class TargetPlanner implements WarPlanner {
 
     @Override
     public Campaign current(World world, int player) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                 continue;
             }
-            int order = world.unitOrder(unit);
+            int order = world.units().order(unit);
             if (order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.FERRY.ordinal()
                     || order == UnitOrder.ESCORT.ordinal()) {
-                int tile = world.unitGoal(unit);
+                int tile = world.units().goal(unit);
                 Campaign campaign = describe(world, player, world.cityAt(tile), new LandRoutes(),
                         Forces.groupCapacity(world, player, weights.maxGroup()));
                 return campaign != null ? campaign
@@ -62,16 +62,16 @@ public final class TargetPlanner implements WarPlanner {
         Campaign[] found = new Campaign[4];
         int count = 0;
         long capacity = -1;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                 continue;
             }
-            int order = world.unitOrder(unit);
+            int order = world.units().order(unit);
             if (order != UnitOrder.ASSAULT.ordinal() && order != UnitOrder.FERRY.ordinal()
                     && order != UnitOrder.ESCORT.ordinal()) {
                 continue;
             }
-            int tile = world.unitGoal(unit);
+            int tile = world.units().goal(unit);
             boolean known = false;
             for (int i = 0; i < count; i++) {
                 known |= found[i].targetTile() == tile;
@@ -293,9 +293,9 @@ public final class TargetPlanner implements WarPlanner {
     /** Скорость конвоя из порта: у самого быстрого транспорта, какой у игрока есть или какой порт построит. */
     private static int seaMoves(World world, int player, int port) {
         int moves = 1;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && Forces.transport(world.unitDef(unit))) {
-                moves = Math.max(moves, world.unitDef(unit).moves());
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && Forces.transport(world.units().def(unit))) {
+                moves = Math.max(moves, world.units().def(unit).moves());
             }
         }
         int city = world.cityAt(port);
@@ -330,13 +330,13 @@ public final class TargetPlanner implements WarPlanner {
                 }
             }
             long sum = 0;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
                 // Уже набранные в поход считаются тоже: иначе порт менялся бы, едва бойцы получат приказ.
-                boolean enlisted = world.unitExists(unit) && world.unitOwner(unit) == player
-                        && world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal() && world.unitGoal(unit) == targetTile
-                        && world.unitCarrier(unit) == World.NONE;
-                if ((enlisted || Forces.free(world, player, unit)) && Forces.attacker(world.unitDef(unit))
-                        && world.continentOf(world.unitTile(unit)) == continent) {
+                boolean enlisted = world.units().exists(unit) && world.units().owner(unit) == player
+                        && world.units().order(unit) == UnitOrder.ASSAULT.ordinal() && world.units().goal(unit) == targetTile
+                        && world.units().carrier(unit) == World.NONE;
+                if ((enlisted || Forces.free(world, player, unit)) && Forces.attacker(world.units().def(unit))
+                        && world.continentOf(world.units().tile(unit)) == continent) {
                     sum += CombatRules.attackPower(world, unit);
                 }
             }
@@ -429,16 +429,16 @@ public final class TargetPlanner implements WarPlanner {
         int owner = world.cities().owner(city);
         int continent = world.continentOf(tile);
         long sum = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != owner) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != owner) {
                 continue;
             }
-            int at = world.unitTile(unit);
+            int at = world.units().tile(unit);
             if (at == tile || grid.distance(at, tile) > weights.reliefRadius() || world.continentOf(at) != continent) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            sum += (long) world.unitHitPoints(unit) * Math.max(def.attack(), def.defense());
+            UnitDef def = world.units().def(unit);
+            sum += (long) world.units().hitPoints(unit) * Math.max(def.attack(), def.defense());
         }
         return sum * weights.reliefPercent() / 100;
     }
@@ -527,15 +527,15 @@ public final class TargetPlanner implements WarPlanner {
         boolean transport = false;
         boolean alone = true;
         boolean escort = false;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            if ((Forces.transport(def) || Forces.warship(def)) && (world.unitTile(unit) == port
-                    || world.map().isWater(world.unitTile(unit))
-                    && Forces.touches(world, port, world.waterBodyOf(world.unitTile(unit)))
-                    && Forces.nearPort(world, world.unitTile(unit), port))) {
+            UnitDef def = world.units().def(unit);
+            if ((Forces.transport(def) || Forces.warship(def)) && (world.units().tile(unit) == port
+                    || world.map().isWater(world.units().tile(unit))
+                    && Forces.touches(world, port, world.waterBodyOf(world.units().tile(unit)))
+                    && Forces.nearPort(world, world.units().tile(unit), port))) {
                 transport |= Forces.transport(def);
                 alone &= !Forces.transport(def) || Forces.selfEscorting(def);
                 escort |= Forces.warship(def);

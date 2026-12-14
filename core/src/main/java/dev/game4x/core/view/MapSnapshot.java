@@ -365,7 +365,7 @@ public final class MapSnapshot {
                 }
             }
         }
-        int units = world == null ? 0 : world.unitSlots();
+        int units = world == null ? 0 : world.units().slots();
         this.unitType = new short[units];
         this.unitOwner = new byte[units];
         this.unitTile = new int[units];
@@ -379,20 +379,20 @@ public final class MapSnapshot {
         this.unitNation = new byte[units];
         this.tileFirstUnit = new int[map.grid().tileCount()];
         for (int unit = 0; unit < units; unit++) {
-            boolean exists = world.unitExists(unit);
-            unitType[unit] = (short) (exists ? world.unitTypeIndex(unit) : NONE);
-            unitOwner[unit] = (byte) (exists ? world.unitOwner(unit) : NONE);
-            unitNation[unit] = (byte) (exists ? world.unitNation(unit) : NONE);
-            unitTile[unit] = exists ? world.unitTile(unit) : NONE;
-            unitHitPoints[unit] = (short) (exists ? world.unitHitPoints(unit) : 0);
-            unitExperience[unit * 2] = (byte) (exists ? world.unitMaxHitPoints(unit) : 0);
-            unitExperience[unit * 2 + 1] = (byte) (exists ? world.unitLevel(unit) : 0);
-            unitMoves[unit] = (short) (exists ? world.unitMoves(unit) : 0);
-            unitNext[unit] = exists ? world.nextUnit(unit) : NONE;
-            unitCarrier[unit] = exists ? world.unitCarrier(unit) : NONE;
+            boolean exists = world.units().exists(unit);
+            unitType[unit] = (short) (exists ? world.units().type(unit) : NONE);
+            unitOwner[unit] = (byte) (exists ? world.units().owner(unit) : NONE);
+            unitNation[unit] = (byte) (exists ? world.units().nation(unit) : NONE);
+            unitTile[unit] = exists ? world.units().tile(unit) : NONE;
+            unitHitPoints[unit] = (short) (exists ? world.units().hitPoints(unit) : 0);
+            unitExperience[unit * 2] = (byte) (exists ? world.units().maxHitPoints(unit) : 0);
+            unitExperience[unit * 2 + 1] = (byte) (exists ? world.units().level(unit) : 0);
+            unitMoves[unit] = (short) (exists ? world.units().moves(unit) : 0);
+            unitNext[unit] = exists ? world.units().next(unit) : NONE;
+            unitCarrier[unit] = exists ? world.units().carrier(unit) : NONE;
         }
         for (int tile = 0; tile < tileFirstUnit.length; tile++) {
-            tileFirstUnit[tile] = world == null ? NONE : world.firstUnitAt(tile);
+            tileFirstUnit[tile] = world == null ? NONE : world.units().firstAt(tile);
         }
         this.tileOwner = new byte[tiles];
         this.tileCity = new short[tiles];
@@ -406,9 +406,9 @@ public final class MapSnapshot {
             tileImprovements[tile] = (short) world.tileImprovements(tile);
         }
         for (int unit = 0; unit < units; unit++) {
-            unitJob[unit] = (byte) (world.unitExists(unit) ? world.unitJob(unit) : 0);
-            unitOrder[unit] = (byte) (world.unitExists(unit) ? world.unitOrder(unit) : 0);
-            unitGoal[unit] = world.unitExists(unit) ? world.unitGoal(unit) : NONE;
+            unitJob[unit] = (byte) (world.units().exists(unit) ? world.units().job(unit) : 0);
+            unitOrder[unit] = (byte) (world.units().exists(unit) ? world.units().order(unit) : 0);
+            unitGoal[unit] = world.units().exists(unit) ? world.units().goal(unit) : NONE;
         }
         this.cityTile = new int[cities];
         this.cityOwner = new byte[cities];

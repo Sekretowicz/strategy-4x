@@ -114,7 +114,7 @@ class WorkerPlannerTest {
 
         fixture.play(world, 2);
 
-        assertThat(world.unitCountOf(0)).isZero();
+        assertThat(world.units().countOf(0)).isZero();
         assertThat(world.cities().population(city)).isGreaterThanOrEqualTo(population + 2);
     }
 

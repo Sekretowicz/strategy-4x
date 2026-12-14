@@ -213,9 +213,9 @@ public final class VisionState {
         Arrays.fill(sight, (short) 0);
         // Пересчёт без побочных действий: разведку и память правим ниже по разнице.
         rebuilding = true;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit)) {
-                unitSight(unit, world.unitOwner(unit), world.unitTile(unit), 1);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit)) {
+                unitSight(unit, world.units().owner(unit), world.units().tile(unit), 1);
             }
         }
         for (int city = 0; city < world.cities().count(); city++) {
@@ -249,7 +249,7 @@ public final class VisionState {
 
     /** Обзор юнита на клетке: прибавить ({@code delta} = 1) или снять (-1). */
     void unitSight(int unit, int owner, int tile, int delta) {
-        look(owner, tile, params.radius(), Bits.get(unitTypeRadar, world.unitTypeIndex(unit)), delta);
+        look(owner, tile, params.radius(), Bits.get(unitTypeRadar, world.units().type(unit)), delta);
     }
 
     /**

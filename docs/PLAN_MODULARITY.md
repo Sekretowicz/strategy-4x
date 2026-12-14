@@ -167,12 +167,12 @@ Gate: тесты импортёра (`Civ3RulesetTest`, `WondersImportTest`) б�
 
 ## Фаза 5. Разделение `World` (L)
 
-Отдельные классы состояния в `core.world`: `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState`, `DiplomacyState`, `TradeState`, `BarbarianState`, `ColonyState`,
-`VisionState, PlayerState, CityState`, затем игроки и технологии, `GovernorState`, и в конце `Cities`, `Units`. `World` держит их финальными полями
+Отдельные классы состояния в `core.world`: `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState, UnitState`, `DiplomacyState`, `TradeState`, `BarbarianState`, `ColonyState`,
+`VisionState, PlayerState, CityState, UnitState`, затем игроки и технологии, `GovernorState`, и в конце `Cities`, `Units`. `World` держит их финальными полями
 (`world.diplomacy()`), без делегирующих методов — иначе остаётся божественный API. Соответствующие `*Rules` принимают
 своё состояние.
 
-**Состояние:** `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState` выделен (`world.victory()`: очки, счёт, короли, точки победы, победитель; короли и «был в партии» считает мир через package-private хуки); `WorldSave` обходит вложенные состояния (поля с приставкой «состояние.»); вызовы правились по ошибкам компиляции (скрипт по `file:line:col`), отпечатки и тесты те же. Дальше — по списку ниже.
+**Состояние:** `VictoryState, TradeState, BarbarianState, ColonyState, DiplomacyState, VisionState, PlayerState, CityState, UnitState` выделен (`world.victory()`: очки, счёт, короли, точки победы, победитель; короли и «был в партии» считает мир через package-private хуки); `WorldSave` обходит вложенные состояния (поля с приставкой «состояние.»); вызовы правились по ошибкам компиляции (скрипт по `file:line:col`), отпечатки и тесты те же. Дальше — по списку ниже.
 
 Порядок: Victory → Trade → Barbarians, Colonies → Diplomacy (после Фазы 1) → Vision → игроки/технологии → города и юниты.
 Один коммит на состояние: правка вызовов, `./check.cmd`, отпечатки равны исходным.

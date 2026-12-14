@@ -23,8 +23,8 @@ class MilitaryPowerTest {
         int conscript = world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         int regular = world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         int elite = world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
-        world.setUnitLevel(conscript, 0);
-        world.setUnitLevel(elite, 3);
+        world.units().setLevel(conscript, 0);
+        world.units().setLevel(elite, 3);
 
         assertThat(MilitaryPower.factor(world, conscript)).isEqualTo(MilitaryPower.SCALE);
         assertThat(MilitaryPower.factor(world, regular)).isEqualTo(MilitaryPower.SCALE * 4 / 3);
@@ -88,7 +88,7 @@ class MilitaryPowerTest {
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(one);
         int galley = world.addUnit(SeaCampaignTest.GALLEY, 1, fixture.at(24, 20));
         world.setUnitTile(across, fixture.at(24, 20));
-        world.setUnitCarrier(across, galley);
+        world.units().setCarrier(across, galley);
         assertThat(MilitaryPower.attackNear(world, 0, home, 6, 50)).isEqualTo(2 * one);
     }
 

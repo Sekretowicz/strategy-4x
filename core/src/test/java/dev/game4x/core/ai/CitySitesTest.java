@@ -241,7 +241,7 @@ class CitySitesTest {
         CityRules.found(world, 0, fixture.at(20, 20), "Capital");
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         int goal = fixture.at(28, 20);
-        world.setUnitOrder(settler, UnitOrder.GO_TO.ordinal(), goal, 0);
+        world.units().setOrder(settler, UnitOrder.GO_TO.ordinal(), goal, 0);
 
         assertThat(new CitySites(world, 0).score(goal)).isEqualTo(CitySites.NO_SITE);
         assertThat(CitySites.unreserved(world, 0).score(goal)).isGreaterThan(0);

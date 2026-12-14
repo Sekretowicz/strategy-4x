@@ -69,21 +69,21 @@ class UnitRulesTest {
 
         assertThat(UnitRules.canMove(world, warrior, at(24, 20))).isEqualTo(Move.NOT_ADJACENT);
         assertThat(UnitRules.move(world, warrior, at(21, 21))).isEqualTo(Move.OK);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(21, 21));
-        assertThat(world.unitMoves(warrior)).isZero();
+        assertThat(world.units().tile(warrior)).isEqualTo(at(21, 21));
+        assertThat(world.units().moves(warrior)).isZero();
         assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.NO_MOVES);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(21, 21));
+        assertThat(world.units().tile(warrior)).isEqualTo(at(21, 21));
 
         // Всадник: два очка — шаг по лугу и ещё шаг; на холмы уходят оба, но шаг всё равно делается.
         assertThat(UnitRules.move(world, horseman, at(21, 21))).isEqualTo(Move.OK);
-        assertThat(world.unitMoves(horseman)).isEqualTo(1);
+        assertThat(world.units().moves(horseman)).isEqualTo(1);
         assertThat(UnitRules.move(world, horseman, at(22, 22))).isEqualTo(Move.OK);
-        assertThat(world.unitMoves(horseman)).isZero();
+        assertThat(world.units().moves(horseman)).isZero();
 
         UnitRules.endTurn(world);
         assertThat(world.turn()).isEqualTo(2);
-        assertThat(world.unitMoves(warrior)).isEqualTo(1);
-        assertThat(world.unitMoves(horseman)).isEqualTo(2);
+        assertThat(world.units().moves(warrior)).isEqualTo(1);
+        assertThat(world.units().moves(horseman)).isEqualTo(2);
     }
 
     @Test
@@ -142,9 +142,9 @@ class UnitRulesTest {
         assertThat(UnitRules.canMove(world, warrior, at(21, 21))).isEqualTo(Move.FOREIGN);
         // Со своими юнитами на одной клетке стоять можно: они складываются в стопку.
         assertThat(UnitRules.move(world, warrior, at(19, 19))).isEqualTo(Move.OK);
-        assertThat(world.firstUnitAt(at(19, 19))).isNotEqualTo(warrior);
-        assertThat(world.nextUnit(world.firstUnitAt(at(19, 19)))).isEqualTo(warrior);
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.units().firstAt(at(19, 19))).isNotEqualTo(warrior);
+        assertThat(world.units().next(world.units().firstAt(at(19, 19)))).isEqualTo(warrior);
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
     }
 
     @Test
@@ -161,16 +161,16 @@ class UnitRulesTest {
             assertThat(world.map().isWater(tile)).isFalse();
         }
         assertThat(UnitRules.moveToward(world, horseman, at(28, 20), pathfinder, scratch)).isEqualTo(2);
-        assertThat(world.unitTile(horseman)).isEqualTo(path[2]);
+        assertThat(world.units().tile(horseman)).isEqualTo(path[2]);
         assertThat(UnitRules.moveToward(world, horseman, at(28, 20), pathfinder, scratch)).isZero();
 
         int turns = 1;
-        while (world.unitTile(horseman) != at(28, 20) && turns < 30) {
+        while (world.units().tile(horseman) != at(28, 20) && turns < 30) {
             UnitRules.endTurn(world);
             UnitRules.moveToward(world, horseman, at(28, 20), pathfinder, scratch);
             turns++;
         }
-        assertThat(world.unitTile(horseman)).isEqualTo(at(28, 20));
+        assertThat(world.units().tile(horseman)).isEqualTo(at(28, 20));
         assertThat(turns).isEqualTo((path.length - 1 + 1) / 2);
         // На воду пути нет вовсе.
         assertThat(UnitRules.path(world, horseman, at(24, 20), pathfinder, scratch)).isEmpty();
@@ -186,17 +186,17 @@ class UnitRulesTest {
         int city = UnitRules.foundCity(world, settler, "Home");
         assertThat(city).isZero();
         assertThat(world.cities().name(city)).isEqualTo("Home");
-        assertThat(world.unitExists(settler)).isFalse();
-        assertThat(world.unitExists(warrior)).isTrue();
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(warrior);
-        assertThat(world.nextUnit(warrior)).isEqualTo(World.NONE);
+        assertThat(world.units().exists(settler)).isFalse();
+        assertThat(world.units().exists(warrior)).isTrue();
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(warrior);
+        assertThat(world.units().next(warrior)).isEqualTo(World.NONE);
 
         // Освободившийся номер достаётся следующему юниту; рядом с городом второй не основать.
         int second = world.addUnit(SETTLER, 0, at(21, 21));
         assertThat(second).isEqualTo(settler);
         assertThat(UnitRules.canFoundCity(world, second)).isEqualTo(CityRules.FoundCity.TOO_CLOSE);
         assertThat(UnitRules.foundCity(world, second, "Near")).isEqualTo(World.NONE);
-        assertThat(world.unitExists(second)).isTrue();
+        assertThat(world.units().exists(second)).isTrue();
     }
 
     @Test
@@ -206,14 +206,14 @@ class UnitRulesTest {
         int second = world.addUnit(WARRIOR, 0, at(20, 20));
 
         assertThat(UnitRules.skipTurn(world, first)).isTrue();
-        assertThat(world.unitMoves(first)).isZero();
+        assertThat(world.units().moves(first)).isZero();
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(second);
         UnitRules.endTurn(world);
-        assertThat(world.unitMoves(first)).isEqualTo(1);
+        assertThat(world.units().moves(first)).isEqualTo(1);
 
         assertThat(UnitRules.disband(world, first)).isTrue();
-        assertThat(world.unitExists(first)).isFalse();
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(second);
+        assertThat(world.units().exists(first)).isFalse();
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(second);
         assertThat(UnitRules.disband(world, first)).isFalse();
         assertThat(UnitRules.skipTurn(world, first)).isFalse();
     }

@@ -86,22 +86,22 @@ class NavalAirTest {
         fleetTurn(world);
 
         // Подошёл на выстрел и ранил; в бой не лез: атака 8 против защиты 12.
-        assertThat(world.unitExists(destroyer)).isTrue();
-        assertThat(world.unitHitPoints(destroyer)).isEqualTo(world.unitMaxHitPoints(destroyer));
-        assertThat(fixture.grid.distance(world.unitTile(destroyer), fixture.at(26, 10))).isEqualTo(1);
-        assertThat(world.unitHitPoints(battleship)).isLessThan(world.unitMaxHitPoints(battleship));
+        assertThat(world.units().exists(destroyer)).isTrue();
+        assertThat(world.units().hitPoints(destroyer)).isEqualTo(world.units().maxHitPoints(destroyer));
+        assertThat(fixture.grid.distance(world.units().tile(destroyer), fixture.at(26, 10))).isEqualTo(1);
+        assertThat(world.units().hitPoints(battleship)).isLessThan(world.units().maxHitPoints(battleship));
     }
 
     @Test
     void woundedSkirmisherWithdrawsToPort() {
         World world = world();
         int destroyer = world.addUnit(DESTROYER, 0, fixture.at(24, 10));
-        world.setUnitHitPoints(destroyer, 1);
+        world.units().setHitPoints(destroyer, 1);
         world.addUnit(BATTLESHIP, 1, fixture.at(26, 10));
 
         fleetTurn(world);
 
-        assertThat(world.unitTile(destroyer)).isEqualTo(port);
+        assertThat(world.units().tile(destroyer)).isEqualTo(port);
     }
 
     @Test
@@ -110,13 +110,13 @@ class NavalAirTest {
         int ship = world.addUnit(DESTROYER, 0, fixture.at(29, 11));
 
         Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
-        assertThat(world.unitMoves(ship)).isZero();
+        assertThat(world.units().moves(ship)).isZero();
 
         UnitRules.endTurn(world);
         int marine = world.addUnit(SeaCampaignTest.MARINE, 0, port);
-        world.setUnitOrder(marine, UnitOrder.ASSAULT.ordinal(), target, 0);
+        world.units().setOrder(marine, UnitOrder.ASSAULT.ordinal(), target, 0);
         Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
-        assertThat(world.unitMoves(ship)).isPositive();
+        assertThat(world.units().moves(ship)).isPositive();
     }
 
     @Test
@@ -125,20 +125,20 @@ class NavalAirTest {
         int deck = fixture.at(24, 10);
         int carrier = world.addUnit(CARRIER, 0, deck);
         int bomber = world.addUnit(BOMBER, 0, deck);
-        world.setUnitCarrier(bomber, carrier);
+        world.units().setCarrier(bomber, carrier);
         int defender = world.addUnit(SPEARMAN, 1, target);
         int battleship = world.addUnit(BATTLESHIP, 1, fixture.at(26, 12));
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
-        assertThat(world.unitHitPoints(defender)).isLessThan(world.unitMaxHitPoints(defender));
-        assertThat(world.unitHitPoints(battleship)).isEqualTo(world.unitMaxHitPoints(battleship));
+        assertThat(world.units().hitPoints(defender)).isLessThan(world.units().maxHitPoints(defender));
+        assertThat(world.units().hitPoints(battleship)).isEqualTo(world.units().maxHitPoints(battleship));
 
         // На суше ранить больше некого — самолёты с палубы топят корабль.
         UnitRules.endTurn(world);
-        world.setUnitHitPoints(defender, 1);
+        world.units().setHitPoints(defender, 1);
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
-        assertThat(world.unitExists(battleship)).isFalse();
+        assertThat(world.units().exists(battleship)).isFalse();
     }
 
     @Test
@@ -155,13 +155,13 @@ class NavalAirTest {
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
         // Достают двое из четырёх: волны нет, бомбы целы.
-        assertThat(world.unitHitPoints(prey)).isEqualTo(world.unitMaxHitPoints(prey));
-        assertThat(world.unitMoves(first)).isPositive();
-        assertThat(world.unitMoves(second)).isPositive();
+        assertThat(world.units().hitPoints(prey)).isEqualTo(world.units().maxHitPoints(prey));
+        assertThat(world.units().moves(first)).isPositive();
+        assertThat(world.units().moves(second)).isPositive();
 
         world.addUnit(BOMBER, 0, port);
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
-        assertThat(world.unitExists(prey)).isFalse();
+        assertThat(world.units().exists(prey)).isFalse();
     }
 
     @Test
@@ -174,7 +174,7 @@ class NavalAirTest {
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
 
-        assertThat(world.unitTile(bomber)).isEqualTo(port);
+        assertThat(world.units().tile(bomber)).isEqualTo(port);
     }
 
     @Test
@@ -189,14 +189,14 @@ class NavalAirTest {
         // Цель вне радиуса: до неё семь клеток, а у бомбардировщика четыре.
 
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
-        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
-        assertThat(world.cargoCount(carrier)).isEqualTo(3);
+        assertThat(world.units().carrier(bomber)).isEqualTo(carrier);
+        assertThat(world.units().cargoCount(carrier)).isEqualTo(3);
 
         fleetTurn(world);
 
-        assertThat(world.unitTile(carrier)).isNotEqualTo(port);
-        assertThat(world.unitTile(bomber)).isEqualTo(world.unitTile(carrier));
-        assertThat(world.unitTile(guard)).isEqualTo(world.unitTile(carrier));
+        assertThat(world.units().tile(carrier)).isNotEqualTo(port);
+        assertThat(world.units().tile(bomber)).isEqualTo(world.units().tile(carrier));
+        assertThat(world.units().tile(guard)).isEqualTo(world.units().tile(carrier));
     }
 
     @Test
@@ -209,7 +209,7 @@ class NavalAirTest {
 
         AirWing.rebase(world, 0, false);
 
-        assertThat(world.unitCarrier(fighter)).isEqualTo(carrier);
+        assertThat(world.units().carrier(fighter)).isEqualTo(carrier);
     }
 
     @Test
@@ -226,15 +226,15 @@ class NavalAirTest {
         int start = fixture.at(26, 10);
         int carrier = world.addUnit(CARRIER, 0, start);
         for (int i = 0; i < 3; i++) {
-            world.setUnitCarrier(world.addUnit(BOMBER, 0, start), carrier);
+            world.units().setCarrier(world.addUnit(BOMBER, 0, start), carrier);
         }
 
         fleetTurn(world);
 
         // Ближний город прикрыт шестью бомбардировщиками — авианосец идёт к дальнему, голому.
-        assertThat(fixture.grid.distance(world.unitTile(carrier), bare))
+        assertThat(fixture.grid.distance(world.units().tile(carrier), bare))
                 .isLessThan(fixture.grid.distance(start, bare));
-        assertThat(fixture.grid.distance(world.unitTile(carrier), guarded))
+        assertThat(fixture.grid.distance(world.units().tile(carrier), guarded))
                 .isGreaterThan(fixture.grid.distance(start, guarded));
     }
 
@@ -244,13 +244,13 @@ class NavalAirTest {
         int start = fixture.at(26, 10);
         int carrier = world.addUnit(CARRIER, 0, start);
         int bomber = world.addUnit(BOMBER, 0, start);
-        world.setUnitCarrier(bomber, carrier);
+        world.units().setCarrier(bomber, carrier);
         world.addUnit(SPEARMAN, 1, target);
 
         fleetTurn(world);
 
         // Один самолёт волны не откроет: в море ему делать нечего, в порту на палубу сядут новые.
-        assertThat(world.unitTile(carrier)).isEqualTo(port);
+        assertThat(world.units().tile(carrier)).isEqualTo(port);
     }
 
     @Test
@@ -333,7 +333,7 @@ class NavalAirTest {
         world.addUnit(SPEARMAN, 1, fixture.at(22, 10));
         int bomber = world.addUnit(BOMBER, 0, port);
         AirWing.rebase(world, 0, false);
-        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+        assertThat(world.units().carrier(bomber)).isEqualTo(carrier);
         assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isPositive().isLessThan(empty);
     }
 
@@ -347,7 +347,7 @@ class NavalAirTest {
         int bomber = world.addUnit(BOMBER, 0, port);
         AirWing.rebase(world, 0, false);
         // Целей нет, а палубы в порту ждут: иначе порт строил бы им крыло без конца.
-        assertThat(world.unitCarrier(bomber)).isEqualTo(carrier);
+        assertThat(world.units().carrier(bomber)).isEqualTo(carrier);
         assertThat(term(world, city, BOMBER, ProductionPlanner.Term.CARRIER)).isLessThan(empty);
     }
 

@@ -63,6 +63,7 @@ public final class World {
     private final transient List<TechDef> techs;
     private final PlayerState roster;
     private final CityState cities;
+    private final UnitState units;
     /** Технология, нужная типу юнита: номер в {@link #techs} или {@link #NONE}; по номеру типа. */
     private final transient short[] unitTypeTech;
     /** Ресурсы, нужные типу юнита: номера в списке ресурсов карты. */
@@ -164,51 +165,8 @@ public final class World {
 
     /** Победа и выбывание: очки, счёт, короли, точки победы, победитель. */
     private final VictoryState victory;
-    /** Стихия типа юнита: бит на тип — корабль ({@code sea}) и летающий ({@code air}); остальные сухопутные. */
-    private final transient long[] unitTypeSea;
-    private final transient long[] unitTypeAir;
-    /** Первый юнит на клетке или {@link #NONE}. */
-    private final int[] tileFirstUnit;
-    /** Сколько номеров юнитов занято или было занято: данные юнитов лежат в {@code [0, unitSlots)}. */
-    private int unitSlots;
-    /** Тип юнита — номер в {@link #unitTypes}; {@link #NONE} — номер свободен. */
-    private short[] unitType = new short[16];
-    private byte[] unitOwner = new byte[16];
-    /** Национальность юнита: держава, в которой он появился; захват и передача её не меняют. */
-    private byte[] unitNation = new byte[16];
-    private int[] unitTile = new int[16];
-    private short[] unitHitPoints = new short[16];
-    /** Уровень боевого опыта: номер в {@code rules.experience()}. */
-    private byte[] unitLevel = new byte[16];
-    /** Работа, которой занят юнит: номер {@code Job} плюс один; ноль — свободен. */
-    private byte[] unitJob = new byte[16];
-    /** Сколько мелких очков движения осталось у юнита в этом ходу, см. {@link #moveScale()}. */
-    private short[] unitMoves = new short[16];
-    /** Постоянный приказ юнита: номер {@code UnitOrder}; ноль — приказа нет. */
-    private byte[] unitOrder = new byte[16];
-    /** Работа приказа «тянуть до клетки»: номер {@code Job} плюс один; у прочих приказов ноль. */
-    private byte[] unitOrderJob = new byte[16];
-    /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
-    private int[] unitGoal = new int[16];
-    /** Ход, когда приказ юнита, его цель или работа сменились последний раз. */
-    private int[] unitOrderTurn = new int[16];
-    /** Следующий юнит на той же клетке или {@link #NONE}. */
-    private int[] unitNext = new int[16];
-    /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке корабля, в той же стопке. */
-    private int[] unitCarrier = new int[16];
-    /**
-     * Путь, проложенный юниту по приказу идти ({@code UnitRules}), и номер клетки в нём, где юнит стоит;
-     * {@code null} — пути нет. Смена приказа или цели его стирает.
-     */
-    private int[][] unitPath = new int[16][];
-    private int[] unitPathAt = new int[16];
-    /** Сколько юнитов у владельца (варвары — под своим номером): считается при каждом появлении и уходе юнита. */
-    private final int[] playerUnits;
     /** Сколько клеток суши на карте. */
     private final transient int landTiles;
-    /** Свободные номера юнитов: стек. */
-    private int[] freeUnits = new int[16];
-    private int freeUnitCount;
 
     /** Варвары: лагеря и типы их юнитов. */
     private final BarbarianState barbarians;
@@ -265,8 +223,8 @@ public final class World {
         }
         this.roster = new PlayerState(Arrays.copyOf(players.toArray(new CivDef[0]), owners), this.techs, owners,
                 rules.scienceRatePercent(), startGovernment, trade);
-        this.barbarians = new BarbarianState(map.grid().tileCount(), unitTypeIndex(unitTypes, rules.barbarians().basicUnit()),
-                unitTypeIndex(unitTypes, rules.barbarians().advancedUnit()));
+        this.barbarians = new BarbarianState(map.grid().tileCount(), typeIndexById(unitTypes, rules.barbarians().basicUnit()),
+                typeIndexById(unitTypes, rules.barbarians().advancedUnit()));
         this.unitTypeTech = new short[unitTypes.size()];
         this.unitTypeUpgrade = new short[unitTypes.size()];
         this.unitTypeResources = new int[unitTypes.size()][];
@@ -316,9 +274,7 @@ public final class World {
             dry += map.isWater(tile) ? 0 : 1;
         }
         this.landTiles = dry;
-        this.playerUnits = new int[owners];
-        this.tileFirstUnit = new int[tiles];
-        Arrays.fill(tileFirstUnit, NONE);
+        this.units = new UnitState(unitTypes, rules, playerCount, tiles, () -> turn);
         this.jobResources = new int[Job.values().length][];
         for (Job job : Job.values()) {
             JobDef def = rules.job(job);
@@ -335,17 +291,9 @@ public final class World {
             jobResources[job.ordinal()] = Arrays.copyOf(needed, found);
         }
         this.victory = new VictoryState(owners, tiles, unitTypes.size());
-        this.unitTypeSea = Bits.create(Math.max(1, unitTypes.size()));
-        this.unitTypeAir = Bits.create(Math.max(1, unitTypes.size()));
         for (int type = 0; type < unitTypes.size(); type++) {
             if (unitTypes.get(type).tags().contains(UnitDef.TAG_KING)) {
                 victory.markKingType(type);
-            }
-            if (unitTypes.get(type).tags().contains(UnitDef.TAG_SEA)) {
-                Bits.set(unitTypeSea, type);
-            }
-            if (unitTypes.get(type).tags().contains(UnitDef.TAG_AIR)) {
-                Bits.set(unitTypeAir, type);
             }
         }
         this.visionRules = rules.vision();
@@ -459,7 +407,7 @@ public final class World {
         Arrays.fill(wonderBuilder, (byte) NONE);
     }
 
-    private static int unitTypeIndex(List<UnitDef> unitTypes, String id) {
+    private static int typeIndexById(List<UnitDef> unitTypes, String id) {
         for (int type = 0; id != null && type < unitTypes.size(); type++) {
             if (unitTypes.get(type).id().equals(id)) {
                 return type;
@@ -643,8 +591,8 @@ public final class World {
                 return true;
             }
         }
-        for (int unit = 0; unit < unitSlots; unit++) {
-            if (unitType[unit] != NONE && unitOwner[unit] == player) {
+        for (int unit = 0; unit < units.slots(); unit++) {
+            if (units.exists(unit) && units.owner(unit) == player) {
                 return true;
             }
         }
@@ -782,6 +730,11 @@ public final class World {
     /** Водоём клетки: номер, общий у клеток воды, между которыми можно проплыть; у суши — -1. */
     public int waterBodyOf(int tile) {
         return water.regionOf(tile);
+    }
+
+    /** Юниты: данные по номеру юнита и стопки по клеткам. */
+    public UnitState units() {
+        return units;
     }
 
     /** Города: данные по номеру города. */
@@ -928,148 +881,6 @@ public final class World {
 
     // ---- Юниты
 
-    /** Верхняя граница номеров юнитов; среди номеров меньше неё бывают свободные, см. {@link #unitExists}. */
-    public int unitSlots() {
-        return unitSlots;
-    }
-
-    public boolean unitExists(int unit) {
-        return unit >= 0 && unit < unitSlots && unitType[unit] != NONE;
-    }
-
-    /** Номер типа юнита в {@link #unitTypes()}. */
-    public int unitTypeIndex(int unit) {
-        return unitType[unit];
-    }
-
-    public UnitDef unitDef(int unit) {
-        return unitTypes.get(unitType[unit]);
-    }
-
-    /** Корабль ли юнит (метка типа {@link UnitDef#TAG_SEA}): то же, что спросить метку, но без поиска в наборе. */
-    public boolean unitSea(int unit) {
-        return Bits.get(unitTypeSea, unitType[unit]);
-    }
-
-    /** Летающий ли юнит (метка типа {@link UnitDef#TAG_AIR}). */
-    public boolean unitAir(int unit) {
-        return Bits.get(unitTypeAir, unitType[unit]);
-    }
-
-    /** Сухопутный ли юнит: не корабль и не летающий. */
-    public boolean unitLand(int unit) {
-        return !Bits.get(unitTypeSea, unitType[unit]) && !Bits.get(unitTypeAir, unitType[unit]);
-    }
-
-    public int unitOwner(int unit) {
-        return unitOwner[unit];
-    }
-
-    public int unitTile(int unit) {
-        return unitTile[unit];
-    }
-
-    public int unitHitPoints(int unit) {
-        return unitHitPoints[unit];
-    }
-
-    /** Уровень боевого опыта юнита: номер в {@code rules().experience()}; без опыта в правилах — ноль. */
-    public int unitLevel(int unit) {
-        return unitLevel[unit];
-    }
-
-    /** Меняет уровень опыта; здоровье не трогает. */
-    public void setUnitLevel(int unit, int level) {
-        unitLevel[unit] = (byte) level;
-    }
-
-    /**
-     * Полное здоровье юнита: у типа записано здоровье юнита стартового уровня, а каждый уровень
-     * опыта выше или ниже сдвигает его на разницу между уровнями. У гражданского юнита (атака и защита
-     * нулевые) здоровья нет вовсе — ноль: в бою ему нечего терять, он гибнет без единого раунда.
-     */
-    public int unitMaxHitPoints(int unit) {
-        UnitDef def = unitTypes.get(unitType[unit]);
-        if (def.attack() <= 0 && def.defense() <= 0) {
-            return 0;
-        }
-        int base = def.hitPoints();
-        if (rules.experience().isEmpty()) {
-            return base;
-        }
-        return Math.max(1, base + rules.experience().get(unitLevel[unit]).hitPoints()
-                - rules.experience().get(rules.startExperience()).hitPoints());
-    }
-
-    /** Работа, которой занят юнит: номер {@code Job} плюс один; ноль — свободен. */
-    public int unitJob(int unit) {
-        return unitJob[unit];
-    }
-
-    public void setUnitJob(int unit, int job) {
-        unitJob[unit] = (byte) job;
-    }
-
-    /** Постоянный приказ юнита: номер {@code UnitOrder}; ноль — приказа нет. */
-    public int unitOrder(int unit) {
-        return unitOrder[unit];
-    }
-
-    /** Клетка, к которой юнит идёт по приказу, или {@link #NONE}. */
-    public int unitGoal(int unit) {
-        return unitGoal[unit];
-    }
-
-    /** Работа приказа «тянуть до клетки»: номер {@code Job} плюс один; у прочих приказов ноль. */
-    public int unitOrderJob(int unit) {
-        return unitOrderJob[unit];
-    }
-
-    /**
-     * Ход, с которого приказ юнита, его цель и работа (у замыслов ИИ — стадия) не менялись: по нему видно, сколько
-     * приказ ждёт без продвижения.
-     */
-    public int unitOrderTurn(int unit) {
-        return unitOrderTurn[unit];
-    }
-
-    /**
-     * Записывает приказ юнита без проверки правил.
-     *
-     * @param order номер {@code UnitOrder}
-     * @param goal  клетка-цель или {@link #NONE}
-     * @param job   работа, которую юнит тянет до цели: номер {@code Job} плюс один, или ноль
-     */
-    public void setUnitOrder(int unit, int order, int goal, int job) {
-        if (unitOrder[unit] != order || unitGoal[unit] != goal) {
-            unitPath[unit] = null;
-        }
-        if (unitOrder[unit] != order || unitGoal[unit] != goal || unitOrderJob[unit] != (byte) job) {
-            unitOrderTurn[unit] = turn;
-        }
-        unitOrder[unit] = (byte) order;
-        unitGoal[unit] = goal;
-        unitOrderJob[unit] = (byte) job;
-    }
-
-    /**
-     * Сколько очков движения осталось у юнита в этом ходу — в мелких очках: одно очко из описания
-     * юнита равно {@link #moveScale()} мелким.
-     */
-    public int unitMoves(int unit) {
-        return unitMoves[unit];
-    }
-
-    /** Первый юнит на клетке или {@link #NONE}; остальные — по {@link #nextUnit}. */
-    public int firstUnitAt(int tile) {
-        return tileFirstUnit[tile];
-    }
-
-    /** Следующий юнит на той же клетке или {@link #NONE}. */
-    public int nextUnit(int unit) {
-        return unitNext[unit];
-    }
-
     /**
      * Заводит юнита без проверки правил: полное здоровье и полный запас движения.
      *
@@ -1082,49 +893,9 @@ public final class World {
         if (owner < 0 || owner > playerCount) {
             throw new IllegalArgumentException("Unknown player " + owner);
         }
-        int unit;
-        if (freeUnitCount > 0) {
-            unit = freeUnits[--freeUnitCount];
-        } else {
-            if (unitSlots == unitType.length) {
-                int size = unitSlots * 2;
-                unitType = Arrays.copyOf(unitType, size);
-                unitOwner = Arrays.copyOf(unitOwner, size);
-                unitNation = Arrays.copyOf(unitNation, size);
-                unitTile = Arrays.copyOf(unitTile, size);
-                unitHitPoints = Arrays.copyOf(unitHitPoints, size);
-                unitLevel = Arrays.copyOf(unitLevel, size);
-                unitJob = Arrays.copyOf(unitJob, size);
-                unitMoves = Arrays.copyOf(unitMoves, size);
-                unitOrder = Arrays.copyOf(unitOrder, size);
-                unitOrderJob = Arrays.copyOf(unitOrderJob, size);
-                unitGoal = Arrays.copyOf(unitGoal, size);
-                unitOrderTurn = Arrays.copyOf(unitOrderTurn, size);
-                unitNext = Arrays.copyOf(unitNext, size);
-                unitCarrier = Arrays.copyOf(unitCarrier, size);
-                unitPath = Arrays.copyOf(unitPath, size);
-                unitPathAt = Arrays.copyOf(unitPathAt, size);
-            }
-            unit = unitSlots++;
-        }
-        UnitDef def = unitTypes.get(type);
-        unitType[unit] = (short) type;
-        unitOwner[unit] = (byte) owner;
-        playerUnits[owner]++;
-        unitNation[unit] = (byte) owner;
-        // Варвары — всегда низший уровень опыта.
-        unitLevel[unit] = (byte) (owner == playerCount ? 0 : rules.startExperience());
-        unitHitPoints[unit] = (short) unitMaxHitPoints(unit);
-        unitMoves[unit] = (short) (def.moves() * moveScale());
-        unitJob[unit] = 0;
-        unitOrder[unit] = 0;
-        unitOrderJob[unit] = 0;
-        unitGoal[unit] = NONE;
-        unitOrderTurn[unit] = turn;
-        unitCarrier[unit] = NONE;
-        unitPath[unit] = null;
+        int unit = units.open(type, owner, tile);
         victory.unitAdded(owner, type);
-        link(unit, tile);
+        units.link(unit, tile);
         vision.unitSight(unit, owner, tile, 1);
         events.unitAdded(unit);
         return unit;
@@ -1136,29 +907,23 @@ public final class World {
      */
     public void removeUnit(int unit) {
         events.unitRemoved(unit);
-        int tile = unitTile[unit];
+        int tile = units.tile(unit);
         boolean water = map.isWater(tile);
-        for (int other = tileFirstUnit[tile]; other != NONE; ) {
-            int next = unitNext[other];
-            if (unitCarrier[other] == unit) {
-                unitCarrier[other] = NONE;
+        for (int other = units.firstAt(tile); other != NONE; ) {
+            int next = units.next(other);
+            if (units.carrier(other) == unit) {
+                units.setCarrier(other, NONE);
                 if (water) {
                     removeUnit(other);
                 }
             }
             other = next;
         }
-        unlink(unit);
-        vision.unitSight(unit, unitOwner[unit], tile, -1);
-        unitCarrier[unit] = NONE;
-        victory.unitRemoved(unitOwner[unit], unitType[unit]);
-        playerUnits[unitOwner[unit]]--;
-        unitPath[unit] = null;
-        unitType[unit] = (short) NONE;
-        if (freeUnitCount == freeUnits.length) {
-            freeUnits = Arrays.copyOf(freeUnits, freeUnitCount * 2);
-        }
-        freeUnits[freeUnitCount++] = unit;
+        units.unlink(unit);
+        vision.unitSight(unit, units.owner(unit), tile, -1);
+        units.setCarrier(unit, NONE);
+        victory.unitRemoved(units.owner(unit), units.type(unit));
+        units.release(unit);
     }
 
     /**
@@ -1169,49 +934,24 @@ public final class World {
         if (type < 0 || type >= unitTypes.size()) {
             throw new IllegalArgumentException("Unknown unit type " + type);
         }
-        int lost = unitMaxHitPoints(unit) - unitHitPoints[unit];
-        int owner = unitOwner[unit];
-        int tile = unitTile[unit];
+        int owner = units.owner(unit);
+        int tile = units.tile(unit);
         vision.unitSight(unit, owner, tile, -1);
-        int formerType = unitType[unit];
-        unitType[unit] = (short) type;
+        int formerType = units.type(unit);
+        units.retype(unit, type);
         victory.unitRetyped(owner, formerType, type);
-        int max = unitMaxHitPoints(unit);
-        unitHitPoints[unit] = (short) (max == 0 ? 0 : Math.max(1, max - lost));
         vision.unitSight(unit, owner, tile, 1);
-    }
-
-    /** Корабль, на борту которого юнит, или {@link #NONE}. Груз стоит на клетке своего корабля. */
-    public int unitCarrier(int unit) {
-        return unitCarrier[unit];
-    }
-
-    /**
-     * Сажает юнита на корабль или ({@link #NONE}) снимает с него без проверки правил. Клетку юнита не
-     * меняет: корабль должен стоять там же.
-     */
-    public void setUnitCarrier(int unit, int carrier) {
-        unitCarrier[unit] = carrier;
-    }
-
-    /** Сколько юнитов на борту корабля. */
-    public int cargoCount(int carrier) {
-        int count = 0;
-        for (int unit = tileFirstUnit[unitTile[carrier]]; unit != NONE; unit = unitNext[unit]) {
-            count += unitCarrier[unit] == carrier ? 1 : 0;
-        }
-        return count;
     }
 
     /** Переставляет юнита на клетку, не трогая его очков движения. */
     public void setUnitTile(int unit, int tile) {
-        int from = unitTile[unit];
-        unlink(unit);
-        link(unit, tile);
+        int from = units.tile(unit);
+        units.unlink(unit);
+        units.link(unit, tile);
         if (from != tile) {
             // Сперва новый обзор, потом снять старый: общие клетки не мигают «скрылась — показалась».
-            vision.unitSight(unit, unitOwner[unit], tile, 1);
-            vision.unitSight(unit, unitOwner[unit], from, -1);
+            vision.unitSight(unit, units.owner(unit), tile, 1);
+            vision.unitSight(unit, units.owner(unit), from, -1);
             events.unitMoved(unit, from, tile);
         }
     }
@@ -1230,87 +970,19 @@ public final class World {
 
     /** Передаёт юнита другому игроку без проверки правил; национальность остаётся прежней. */
     public void setUnitOwner(int unit, int owner) {
-        events.unitOwnerChanged(unit, unitOwner[unit], owner);
-        victory.unitTransferred(unitOwner[unit], owner, unitType[unit]);
-        playerUnits[unitOwner[unit]]--;
-        playerUnits[owner]++;
-        int previous = unitOwner[unit];
-        unitOwner[unit] = (byte) owner;
+        int previous = units.owner(unit);
+        events.unitOwnerChanged(unit, previous, owner);
+        victory.unitTransferred(previous, owner, units.type(unit));
+        units.reown(unit, owner);
         if (previous != owner) {
-            vision.unitSight(unit, owner, unitTile[unit], 1);
-            vision.unitSight(unit, previous, unitTile[unit], -1);
+            vision.unitSight(unit, owner, units.tile(unit), 1);
+            vision.unitSight(unit, previous, units.tile(unit), -1);
         }
-    }
-
-    /** Путь юнита по приказу идти: клетки от начала до цели; {@code null} — не проложен. Массив не менять. */
-    public int[] unitPath(int unit) {
-        return unitPath[unit];
-    }
-
-    /** Номер клетки пути, на которой юнит стоял, когда путь записывали. */
-    public int unitPathAt(int unit) {
-        return unitPathAt[unit];
-    }
-
-    /** Запоминает путь юнита; {@code null} — забыть. Массив хранится как есть: после передачи его не менять. */
-    public void setUnitPath(int unit, int[] path, int at) {
-        unitPath[unit] = path;
-        unitPathAt[unit] = at;
-    }
-
-    /** Сколько юнитов у владельца; номер варваров — {@link #barbarianPlayer()}. */
-    public int unitCountOf(int owner) {
-        return playerUnits[owner];
     }
 
     /** Сколько клеток суши на карте. */
     public int landTiles() {
         return landTiles;
-    }
-
-    /** Национальность юнита: держава, в которой он появился. У захваченного рабочего она не владельца. */
-    public int unitNation(int unit) {
-        return unitNation[unit];
-    }
-
-    public void setUnitNation(int unit, int nation) {
-        unitNation[unit] = (byte) nation;
-    }
-
-    public void setUnitHitPoints(int unit, int hitPoints) {
-        unitHitPoints[unit] = (short) hitPoints;
-    }
-
-    public void setUnitMoves(int unit, int moves) {
-        unitMoves[unit] = (short) moves;
-    }
-
-    /** Ставит юнита в конец списка клетки: первым остаётся тот, кто пришёл раньше. */
-    private void link(int unit, int tile) {
-        unitTile[unit] = tile;
-        unitNext[unit] = NONE;
-        int last = tileFirstUnit[tile];
-        if (last == NONE) {
-            tileFirstUnit[tile] = unit;
-            return;
-        }
-        while (unitNext[last] != NONE) {
-            last = unitNext[last];
-        }
-        unitNext[last] = unit;
-    }
-
-    private void unlink(int unit) {
-        int tile = unitTile[unit];
-        if (tileFirstUnit[tile] == unit) {
-            tileFirstUnit[tile] = unitNext[unit];
-            return;
-        }
-        int previous = tileFirstUnit[tile];
-        while (unitNext[previous] != unit) {
-            previous = unitNext[previous];
-        }
-        unitNext[previous] = unitNext[unit];
     }
 
     /** Сколько городов у игрока. */
@@ -1476,7 +1148,7 @@ public final class World {
                     for (int at = tile * Job.SLOTS; at < (tile + 1) * Job.SLOTS; at++) {
                         hash = mix(hash, (tileJob[at] & 0xFF) << 16 | tileJobProgress[at] & 0xFFFF);
                     }
-                    hash = mix(hash, tileFirstUnit[tile]);
+                    hash = mix(hash, units.mixFirst(tile));
                 }
                 hash = mix(hash, railroadTiles);
             }
@@ -1496,27 +1168,7 @@ public final class World {
                 }
             }
             case PRINT_UNITS -> {
-                hash = mix(hash, unitSlots);
-                for (int unit = 0; unit < unitSlots; unit++) {
-                    if (unitType[unit] == NONE) {
-                        continue;
-                    }
-                    hash = mix(hash, (long) unit << 32 | (long) (unitType[unit] & 0xFFFF) << 16 | (unitOwner[unit] & 0xFF) << 8
-                            | unitNation[unit] & 0xFF);
-                    hash = mix(hash, (long) unitTile[unit] << 32 | (long) (unitHitPoints[unit] & 0xFFFF) << 16
-                            | unitMoves[unit] & 0xFFFF);
-                    hash = mix(hash, (long) (unitLevel[unit] & 0xFF) << 24 | (unitJob[unit] & 0xFF) << 16
-                            | (unitOrder[unit] & 0xFF) << 8 | unitOrderJob[unit] & 0xFF);
-                    hash = mix(hash, (long) unitGoal[unit] << 32 | unitNext[unit] & 0xFFFFFFFFL);
-                    hash = mix(hash, (long) unitCarrier[unit] << 32 | unitOrderTurn[unit] & 0xFFFFFFFFL);
-                    if (unitPath[unit] != null) {
-                        hash = mix(hash, unitPathAt[unit]);
-                        hash = mix(hash, unitPath[unit]);
-                    }
-                }
-                for (int i = 0; i < freeUnitCount; i++) {
-                    hash = mix(hash, freeUnits[i]);
-                }
+                hash = units.mix(hash);
             }
             case PRINT_RELATIONS -> {
                 hash = diplomacy.mix(hash);

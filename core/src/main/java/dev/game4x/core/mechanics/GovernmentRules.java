@@ -105,14 +105,14 @@ public final class GovernmentRules {
         if (free == Integer.MAX_VALUE || player >= world.playerCount()) {
             return 0;
         }
-        long over = Math.max(0, world.unitCountOf(player) - free);
+        long over = Math.max(0, world.units().countOf(player) - free);
         return (int) Math.min(Integer.MAX_VALUE, over * of(world, player).support().goldPerUnit());
     }
 
     /** Во сколько золота за ход обойдётся ещё один юнит: ноль, пока бесплатные не кончились. */
     public static int nextUnitSupport(World world, int player) {
         int free = freeUnits(world, player);
-        return free == Integer.MAX_VALUE || world.unitCountOf(player) < free ? 0
+        return free == Integer.MAX_VALUE || world.units().countOf(player) < free ? 0
                 : of(world, player).support().goldPerUnit();
     }
 

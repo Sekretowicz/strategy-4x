@@ -304,20 +304,20 @@ public final class ScenarioTrace {
                 check();
                 followOccupations();
                 noteWars();
-                if (world.unitSlots() > stuckTile.length) {
-                    stuckTile = java.util.Arrays.copyOf(stuckTile, world.unitSlots());
-                    stuckOrder = java.util.Arrays.copyOf(stuckOrder, world.unitSlots());
-                    stuckFor = java.util.Arrays.copyOf(stuckFor, world.unitSlots());
+                if (world.units().slots() > stuckTile.length) {
+                    stuckTile = java.util.Arrays.copyOf(stuckTile, world.units().slots());
+                    stuckOrder = java.util.Arrays.copyOf(stuckOrder, world.units().slots());
+                    stuckFor = java.util.Arrays.copyOf(stuckFor, world.units().slots());
                 }
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
-                    boolean moving = world.unitExists(unit) && marching(world.unitOrder(unit)) && world.unitJob(unit) == 0;
-                    if (moving && stuckTile[unit] == world.unitTile(unit) && stuckOrder[unit] == world.unitOrder(unit)) {
+                for (int unit = 0; unit < world.units().slots(); unit++) {
+                    boolean moving = world.units().exists(unit) && marching(world.units().order(unit)) && world.units().job(unit) == 0;
+                    if (moving && stuckTile[unit] == world.units().tile(unit) && stuckOrder[unit] == world.units().order(unit)) {
                         if (++stuckFor[unit] >= STUCK_TURNS) {
                             noteStuck(unit, stuckFor[unit]);
                         }
                     } else {
-                        stuckTile[unit] = world.unitExists(unit) ? world.unitTile(unit) : World.NONE;
-                        stuckOrder[unit] = world.unitExists(unit) ? world.unitOrder(unit) : World.NONE;
+                        stuckTile[unit] = world.units().exists(unit) ? world.units().tile(unit) : World.NONE;
+                        stuckOrder[unit] = world.units().exists(unit) ? world.units().order(unit) : World.NONE;
                         stuckFor[unit] = 0;
                     }
                 }
@@ -633,19 +633,19 @@ public final class ScenarioTrace {
         int[] troops = new int[4];
         long[] power = new long[4];
         int[] ships = new int[6];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player || world.unitGoal(unit) != target) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player || world.units().goal(unit) != target) {
                 continue;
             }
-            int order = world.unitOrder(unit);
-            boolean atMuster = world.unitTile(unit) == campaign.muster();
+            int order = world.units().order(unit);
+            boolean atMuster = world.units().tile(unit) == campaign.muster();
             if (order == UnitOrder.ASSAULT.ordinal()) {
-                int where = world.unitCarrier(unit) != World.NONE ? 2 : world.unitOrderJob(unit) == 1 ? 3 : atMuster ? 0 : 1;
+                int where = world.units().carrier(unit) != World.NONE ? 2 : world.units().orderJob(unit) == 1 ? 3 : atMuster ? 0 : 1;
                 troops[where]++;
-                power[where] += world.unitDef(unit).attack() > 0 ? CombatRules.attackPower(world, unit) : 0;
+                power[where] += world.units().def(unit).attack() > 0 ? CombatRules.attackPower(world, unit) : 0;
             } else if (order == UnitOrder.FERRY.ordinal()) {
                 ships[atMuster ? 0 : 1]++;
-                ships[4] += world.unitDef(unit).capacity();
+                ships[4] += world.units().def(unit).capacity();
             } else if (order == UnitOrder.ESCORT.ordinal()) {
                 ships[atMuster ? 2 : 3]++;
             }
@@ -658,29 +658,29 @@ public final class ScenarioTrace {
         // Все транспорты и боевые корабли игрока: где стоят и чьему замыслу служат — видно, кто не доходит до порта и
         // кто стоит рядом без дела.
         StringBuilder fleet = new StringBuilder();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            UnitDef def = world.unitExists(unit) ? world.unitDef(unit) : null;
-            if (def != null && world.unitOwner(unit) == player && (TransportRules.isTransport(def)
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            UnitDef def = world.units().exists(unit) ? world.units().def(unit) : null;
+            if (def != null && world.units().owner(unit) == player && (TransportRules.isTransport(def)
                     || def.tags().contains(UnitRules.TAG_SEA) && def.attack() > 0)) {
-                fleet.append(' ').append(world.unitDef(unit).id()).append(" moves ").append(world.unitMoves(unit));
-                int goal = world.unitGoal(unit);
-                fleet.append(' ').append('#').append(unit).append('@').append(at(world.unitTile(unit))).append(' ')
-                        .append(UnitOrder.values()[world.unitOrder(unit)]);
+                fleet.append(' ').append(world.units().def(unit).id()).append(" moves ").append(world.units().moves(unit));
+                int goal = world.units().goal(unit);
+                fleet.append(' ').append('#').append(unit).append('@').append(at(world.units().tile(unit))).append(' ')
+                        .append(UnitOrder.values()[world.units().order(unit)]);
                 if (goal != World.NONE && world.cityAt(goal) != World.NONE) {
                     fleet.append("->").append(world.cities().name(world.cityAt(goal)));
                 }
-                fleet.append(" cargo ").append(world.cargoCount(unit)).append(';');
+                fleet.append(" cargo ").append(world.units().cargoCount(unit)).append(';');
             }
         }
         out.printf("         transports:%s%n", fleet);
         // Самолёты: где стоят и на каком авианосце — видно, кто сидит без дела и почему палуба пуста.
         StringBuilder air = new StringBuilder();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitAir(unit)) {
-                air.append(' ').append(world.unitDef(unit).id()).append(" #").append(unit).append('@')
-                        .append(at(world.unitTile(unit)));
-                if (world.unitCarrier(unit) != World.NONE) {
-                    air.append(" deck #").append(world.unitCarrier(unit));
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().air(unit)) {
+                air.append(' ').append(world.units().def(unit).id()).append(" #").append(unit).append('@')
+                        .append(at(world.units().tile(unit)));
+                if (world.units().carrier(unit) != World.NONE) {
+                    air.append(" deck #").append(world.units().carrier(unit));
                 }
                 air.append(AirRules.patrolling(world, unit) ? " patrol;" : ";");
             }
@@ -692,18 +692,18 @@ public final class ScenarioTrace {
 
     /** Кто стоит в каждом номере: владелец и тип одним числом; ноль — пусто. */
     private long[] units() {
-        long[] result = new long[world.unitSlots()];
+        long[] result = new long[world.units().slots()];
         for (int unit = 0; unit < result.length; unit++) {
-            if (world.unitExists(unit)) {
-                result[unit] = 1L << 40 | (long) world.unitOwner(unit) << 20 | world.unitTypeIndex(unit);
+            if (world.units().exists(unit)) {
+                result[unit] = 1L << 40 | (long) world.units().owner(unit) << 20 | world.units().type(unit);
             }
         }
         return result;
     }
 
     private long now(int unit) {
-        return unit < world.unitSlots() && world.unitExists(unit)
-                ? 1L << 40 | (long) world.unitOwner(unit) << 20 | world.unitTypeIndex(unit) : 0;
+        return unit < world.units().slots() && world.units().exists(unit)
+                ? 1L << 40 | (long) world.units().owner(unit) << 20 | world.units().type(unit) : 0;
     }
 
     private static boolean military(UnitDef def) {
@@ -725,11 +725,11 @@ public final class ScenarioTrace {
 
     /** Юниты, появившиеся в конце хода: их построили города. */
     private void noteBuilt(long[] before) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             long state = now(unit);
             if (state != 0 && (unit >= before.length || before[unit] != state)) {
-                UnitDef def = world.unitDef(unit);
-                int owner = world.unitOwner(unit);
+                UnitDef def = world.units().def(unit);
+                int owner = world.units().owner(unit);
                 counters[owner][!military(def) ? BUILT_CIVIL : def.tags().contains(UnitRules.TAG_SEA) ? BUILT_SEA
                         : def.tags().contains(UnitRules.TAG_AIR) ? BUILT_AIR : BUILT_LAND]++;
                 counters[owner][BUILT_TRANSPORT] += TransportRules.isTransport(def) ? 1 : 0;
@@ -737,9 +737,9 @@ public final class ScenarioTrace {
                         && !TransportRules.isTransport(def) ? 1 : 0;
                 built.merge(civ(owner) + " " + def.id(), 1, Integer::sum);
                 if (def.tags().contains(UnitRules.TAG_AIR) && military(def)) {
-                    boolean coast = coastal(world.unitTile(unit));
+                    boolean coast = coastal(world.units().tile(unit));
                     counters[owner][BUILT_AIR_COAST] += coast ? 1 : 0;
-                    int city = world.cityAt(world.unitTile(unit));
+                    int city = world.cityAt(world.units().tile(unit));
                     planeCities.merge(civ(owner) + " " + (city == World.NONE ? "?" : world.cities().name(city))
                             + (coast ? " (coast)" : " (inland)"), 1, Integer::sum);
                 }
@@ -843,8 +843,8 @@ public final class ScenarioTrace {
             }
             if (taken.age == OCCUPATION_TURNS) {
                 taken.garrison = 0;
-                for (int unit = world.firstUnitAt(taken.tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                    taken.garrison += world.unitDef(unit).defense() > 0 ? 1 : 0;
+                for (int unit = world.units().firstAt(taken.tile); unit != World.NONE; unit = world.units().next(unit)) {
+                    taken.garrison += world.units().def(unit).defense() > 0 ? 1 : 0;
                 }
             }
             if (taken.happyBuiltAge < 0 && happyBuildings(city) > taken.happyBefore) {
@@ -899,18 +899,18 @@ public final class ScenarioTrace {
     // ---- Стоящие группы
 
     private void noteStuck(int unit, int turns) {
-        int goal = world.unitGoal(unit);
+        int goal = world.units().goal(unit);
         int city = goal >= 0 && goal < grid.tileCount() ? world.cityAt(goal) : World.NONE;
-        String key = String.format("%-18s %-7s stage %d at %s -> %s", civ(world.unitOwner(unit)),
-                UnitOrder.values()[world.unitOrder(unit)], world.unitOrderJob(unit), at(world.unitTile(unit)),
+        String key = String.format("%-18s %-7s stage %d at %s -> %s", civ(world.units().owner(unit)),
+                UnitOrder.values()[world.units().order(unit)], world.units().orderJob(unit), at(world.units().tile(unit)),
                 city == World.NONE ? (goal >= 0 && goal < grid.tileCount() ? at(goal) : "?")
                         : world.cities().name(city) + " of " + civ(world.cities().owner(city)) + " dist "
-                        + grid.distance(world.unitTile(unit), goal));
+                        + grid.distance(world.units().tile(unit), goal));
         int[] group = stuckGroups.computeIfAbsent(key, k -> new int[2]);
         group[0] = Math.max(group[0], turns);
         // Юнито-ходы простоя: по одному на юнита за каждый ход сверх порога.
         group[1]++;
-        counters[world.unitOwner(unit)][STUCK]++;
+        counters[world.units().owner(unit)][STUCK]++;
     }
 
     private void stuckReport() {
@@ -949,21 +949,21 @@ public final class ScenarioTrace {
         int[] campaign = new int[players + 1];
         int[] civil = new int[players + 1];
         int[] working = new int[players + 1];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && !military(world.unitDef(unit))) {
-                civil[world.unitOwner(unit)]++;
-                working[world.unitOwner(unit)] += world.unitJob(unit) != 0 ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && !military(world.units().def(unit))) {
+                civil[world.units().owner(unit)]++;
+                working[world.units().owner(unit)] += world.units().job(unit) != 0 ? 1 : 0;
             }
-            if (!world.unitExists(unit) || !military(world.unitDef(unit))) {
+            if (!world.units().exists(unit) || !military(world.units().def(unit))) {
                 continue;
             }
-            int owner = world.unitOwner(unit);
-            if (world.unitSea(unit)) {
+            int owner = world.units().owner(unit);
+            if (world.units().sea(unit)) {
                 sea[owner]++;
             } else {
                 land[owner]++;
             }
-            int order = world.unitOrder(unit);
+            int order = world.units().order(unit);
             idle[owner] += order == UnitOrder.NONE.ordinal() ? 1 : 0;
             campaign[owner] += order == UnitOrder.ASSAULT.ordinal() || order == UnitOrder.FERRY.ordinal()
                     || order == UnitOrder.ESCORT.ordinal() ? 1 : 0;
@@ -1023,11 +1023,11 @@ public final class ScenarioTrace {
             int garrison = 0;
             int defenders = 0;
             Map<String, Integer> guards = new TreeMap<>();
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                if (world.unitOwner(unit) == owner && UnitRole.garrison(world.unitDef(unit))) {
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+                if (world.units().owner(unit) == owner && UnitRole.garrison(world.units().def(unit))) {
                     garrison++;
-                    defenders += UnitRole.DEFENSE.of(world.unitDef(unit)) ? 1 : 0;
-                    guards.merge(world.unitDef(unit).id(), 1, Integer::sum);
+                    defenders += UnitRole.DEFENSE.of(world.units().def(unit)) ? 1 : 0;
+                    guards.merge(world.units().def(unit).id(), 1, Integer::sum);
                 }
             }
             int border = Integer.MAX_VALUE;
@@ -1058,9 +1058,9 @@ public final class ScenarioTrace {
     /** Юниты игрока по типам, по убыванию числа: « musketman 12, frigate 3». */
     private String unitTypes(int player) {
         Map<String, Integer> counts = new TreeMap<>();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player) {
-                counts.merge(world.unitDef(unit).id(), 1, Integer::sum);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player) {
+                counts.merge(world.units().def(unit).id(), 1, Integer::sum);
             }
         }
         StringBuilder line = new StringBuilder();
@@ -1106,13 +1106,13 @@ public final class ScenarioTrace {
 
     private long fingerprint() {
         long print = 17;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit)) {
                 print = 31 * print + unit;
-                print = 31 * print + world.unitTypeIndex(unit);
-                print = 31 * print + world.unitOwner(unit);
-                print = 31 * print + world.unitTile(unit);
-                print = 31 * print + world.unitHitPoints(unit);
+                print = 31 * print + world.units().type(unit);
+                print = 31 * print + world.units().owner(unit);
+                print = 31 * print + world.units().tile(unit);
+                print = 31 * print + world.units().hitPoints(unit);
             }
         }
         for (int city = 0; city < world.cities().count(); city++) {

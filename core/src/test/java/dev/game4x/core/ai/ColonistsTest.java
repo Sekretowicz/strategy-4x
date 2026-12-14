@@ -110,8 +110,8 @@ class ColonistsTest {
         fixture.play(world, 3, null, trace);
 
         int settlers = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            settlers += world.unitExists(unit) && world.unitTypeIndex(unit) == AiFixture.SETTLER ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            settlers += world.units().exists(unit) && world.units().type(unit) == AiFixture.SETTLER ? 1 : 0;
         }
         assertThat(settlers).isZero();
         assertThat(joined[0]).isEqualTo(1);
@@ -126,10 +126,10 @@ class ColonistsTest {
         Colonists.play(world, 0, new CitySites(world, 0), new dev.game4x.core.path.Pathfinder(fixture.grid),
                 new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), MilitaryTrace.NONE);
 
-        assertThat(world.unitOrder(galley)).isEqualTo(UnitOrder.COLONIZE.ordinal());
-        assertThat(world.unitCarrier(settler)).isEqualTo(galley);
+        assertThat(world.units().order(galley)).isEqualTo(UnitOrder.COLONIZE.ordinal());
+        assertThat(world.units().carrier(settler)).isEqualTo(galley);
         assertThat(Forces.free(world, 0, galley)).isFalse();
-        assertThat(world.continentOf(world.unitGoal(galley))).isEqualTo(world.continentOf(fixture.at(36, 10)));
+        assertThat(world.continentOf(world.units().goal(galley))).isEqualTo(world.continentOf(fixture.at(36, 10)));
     }
 
     @Test
@@ -156,7 +156,7 @@ class ColonistsTest {
         int water = fixture.at(20, 10);
         int galley = world.addUnit(SeaCampaignTest.GALLEY, 0, water);
         int settler = world.addUnit(AiFixture.SETTLER, 0, water);
-        world.setUnitCarrier(settler, galley);
+        world.units().setCarrier(settler, galley);
 
         fixture.play(world, 10);
 

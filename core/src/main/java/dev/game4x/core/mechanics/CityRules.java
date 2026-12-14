@@ -687,8 +687,8 @@ public final class CityRules {
         int oldOwner = world.cities().owner(city);
         int capital = DiplomacyRules.capital(world, oldOwner);
         int home = capital == World.NONE || capital == city ? World.NONE : world.cities().tile(capital);
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.firstUnitAt(tile)) {
-            if (home == World.NONE || world.unitOwner(unit) != oldOwner) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().firstAt(tile)) {
+            if (home == World.NONE || world.units().owner(unit) != oldOwner) {
                 world.removeUnit(unit);
             } else {
                 TransportRules.relocate(world, unit, home);
@@ -725,7 +725,7 @@ public final class CityRules {
      */
     public static void defect(World world, int city, int newOwner) {
         int tile = world.cities().tile(city);
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.firstUnitAt(tile)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().firstAt(tile)) {
             world.removeUnit(unit);
         }
         transfer(world, city, newOwner, false);
@@ -1107,14 +1107,14 @@ public final class CityRules {
             int unit = world.addUnit(build, world.cities().owner(city), world.cities().tile(city));
             // Казармы и им подобные выпускают юнита опытнее обычного.
             int level = BuildingRules.unitLevel(world, city, build);
-            if (level != world.unitLevel(unit)) {
-                world.setUnitLevel(unit, level);
-                world.setUnitHitPoints(unit, world.unitMaxHitPoints(unit));
+            if (level != world.units().level(unit)) {
+                world.units().setLevel(unit, level);
+                world.units().setHitPoints(unit, world.units().maxHitPoints(unit));
             }
             stock -= def.cost();
             if (def.populationCost() > 0) {
                 // Юнит той национальности, что и ушедший в него житель; уходят сперва чужие.
-                world.setUnitNation(unit, world.cities().removeCitizen(city));
+                world.units().setNation(unit, world.cities().removeCitizen(city));
                 world.cities().setPopulation(city, world.cities().population(city) - (def.populationCost() - 1));
                 assignWorkers(world, city);
             }

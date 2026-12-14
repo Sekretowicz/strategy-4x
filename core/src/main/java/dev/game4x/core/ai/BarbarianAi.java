@@ -72,13 +72,13 @@ public final class BarbarianAi {
         int barbarians = world.barbarianPlayer();
         // Отряд из лагеря идёт к одной цели: путь ищется раз на клетку, остальные берут готовый.
         SharedPaths paths = new SharedPaths();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != barbarians) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != barbarians) {
                 continue;
             }
-            if (world.unitDef(unit).tags().contains(UnitRules.TAG_SEA)) {
+            if (world.units().def(unit).tags().contains(UnitRules.TAG_SEA)) {
                 cruise(world, unit, pathfinder, scratch, random, trace);
-            } else if (world.unitOrder(unit) == UnitOrder.RAID.ordinal()) {
+            } else if (world.units().order(unit) == UnitOrder.RAID.ordinal()) {
                 raid(world, unit, paths, pathfinder, scratch, random, trace);
             }
         }
@@ -95,8 +95,8 @@ public final class BarbarianAi {
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
         int range = world.rules().barbarians().raidRange();
-        for (int action = 0; action < MAX_ACTIONS && world.unitExists(unit) && world.unitMoves(unit) > 0; action++) {
-            int tile = world.unitTile(unit);
+        for (int action = 0; action < MAX_ACTIONS && world.units().exists(unit) && world.units().moves(unit) > 0; action++) {
+            int tile = world.units().tile(unit);
             int prey = GridTopology.NO_TILE;
             double chance = -1;
             for (int d = 0; d < directions; d++) {
@@ -114,13 +114,13 @@ public final class BarbarianAi {
             // Ближайший корабль игрока на воде; стоящий вплотную уже оценён и оказался не по зубам.
             int target = World.NONE;
             int distance = range + 1;
-            for (int other = 0; other < world.unitSlots(); other++) {
-                if (world.unitExists(other) && world.unitOwner(other) != world.barbarianPlayer()
-                        && world.map().isWater(world.unitTile(other))) {
-                    int far = grid.distance(tile, world.unitTile(other));
+            for (int other = 0; other < world.units().slots(); other++) {
+                if (world.units().exists(other) && world.units().owner(other) != world.barbarianPlayer()
+                        && world.map().isWater(world.units().tile(other))) {
+                    int far = grid.distance(tile, world.units().tile(other));
                     if (far > 1 && far < distance) {
                         distance = far;
-                        target = world.unitTile(other);
+                        target = world.units().tile(other);
                     }
                 }
             }
@@ -152,13 +152,13 @@ public final class BarbarianAi {
         BarbarianParams params = world.rules().barbarians();
         int tile = world.barbarians().campTile(camp);
         boolean risen = world.barbarians().campUprising(camp) == World.CAMP_RISEN;
-        int guard = world.firstUnitAt(tile);
-        if (guard == World.NONE || world.nextUnit(guard) == World.NONE
+        int guard = world.units().firstAt(tile);
+        if (guard == World.NONE || world.units().next(guard) == World.NONE
                 || !risen && BarbarianRules.squad(world, tile) <= params.raidSize()) {
             return;
         }
         int power = 0;
-        for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().next(guard); unit != World.NONE; unit = world.units().next(unit)) {
             power += CombatRules.attackPower(world, unit);
         }
         // Слабейший город, до которого отряд может дойти; оценка каждого завышена на случайную долю.
@@ -172,7 +172,7 @@ public final class BarbarianAi {
             }
             long score = (CombatRules.defensePower(world, at) + 1L)
                     * (100 + random.nextInt(params.targetJitter() + 1));
-            if (score < best && approach(world, world.nextUnit(guard), at, pathfinder, scratch).length > 0) {
+            if (score < best && approach(world, world.units().next(guard), at, pathfinder, scratch).length > 0) {
                 best = score;
                 target = at;
             }
@@ -183,11 +183,11 @@ public final class BarbarianAi {
         int goal = risen || power >= CombatRules.defensePower(world, target) ? target : World.NONE;
         // Город не по силам, а разорять в досягаемости нечего: отряд ждёт в лагере. Вышедший без дела кончил бы
         // набег сразу (см. raid).
-        if (goal == World.NONE && pathToSpoils(world, world.nextUnit(guard), pathfinder, scratch).length < 2) {
+        if (goal == World.NONE && pathToSpoils(world, world.units().next(guard), pathfinder, scratch).length < 2) {
             return;
         }
-        for (int unit = world.nextUnit(guard); unit != World.NONE; unit = world.nextUnit(unit)) {
-            world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, risen ? RECKLESS : 0);
+        for (int unit = world.units().next(guard); unit != World.NONE; unit = world.units().next(unit)) {
+            world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, risen ? RECKLESS : 0);
         }
         world.barbarians().setCampUprising(camp, risen ? 0 : world.barbarians().campUprising(camp));
     }
@@ -201,14 +201,14 @@ public final class BarbarianAi {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int goal = world.unitGoal(unit);
-        int flags = world.unitOrderJob(unit);
+        int goal = world.units().goal(unit);
+        int flags = world.units().orderJob(unit);
         // Путь, по которому юнит идёт в этом ходу, и номер клетки в нём, где он стоит: ищется заново, только
         // когда юнит с него сошёл (бой, грабёж) или очередной шаг не удался.
         int[] route = null;
         int at = 0;
-        for (int action = 0; action < MAX_ACTIONS && world.unitExists(unit) && world.unitMoves(unit) > 0; action++) {
-            int tile = world.unitTile(unit);
+        for (int action = 0; action < MAX_ACTIONS && world.units().exists(unit) && world.units().moves(unit) > 0; action++) {
+            int tile = world.units().tile(unit);
             // Беззащитный город рядом — грабим и уходим; иначе ищем, на кого рядом выгоднее напасть.
             int prey = GridTopology.NO_TILE;
             double chance = -1;
@@ -231,15 +231,15 @@ public final class BarbarianAi {
                     || chance >= world.rules().barbarians().attackPercent() / 100.0)) {
                 Forces.fight(world, unit, prey, random, new CombatRules.Rounds(), trace);
                 // Нападение снимает приказ: набег продолжается.
-                if (world.unitExists(unit)) {
-                    world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                if (world.units().exists(unit)) {
+                    world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                 }
                 continue;
             }
             if (goal != World.NONE && (world.cityAt(goal) == World.NONE || grid.distance(tile, goal) == 1)) {
                 // Города больше нет, или дошли, а нападать не стали: не по силам. Дальше — разорять.
                 goal = World.NONE;
-                world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
             }
             if (goal != World.NONE) {
                 if (route == null || at + 1 >= route.length || route[at] != tile) {
@@ -251,7 +251,7 @@ public final class BarbarianAi {
                 }
                 if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
                     goal = World.NONE;
-                    world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                    world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                     route = null;
                 } else {
                     at++;
@@ -259,7 +259,7 @@ public final class BarbarianAi {
                 continue;
             }
             if (UnitRules.pillage(world, unit) == UnitRules.Pillage.OK) {
-                world.setUnitOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
+                world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                 continue;
             }
             // К ближайшей добыче — по пути, пока она там есть: искать её заново значит обойти всю округу.
@@ -291,7 +291,7 @@ public final class BarbarianAi {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int from = world.unitTile(unit);
+        int from = world.units().tile(unit);
         long tried = 0;
         for (int n = 0; n < directions; n++) {
             // Соседние клетки — от ближней к юниту; при равенстве — по порядку направлений.
@@ -326,11 +326,11 @@ public final class BarbarianAi {
      * досягаемости набега. Пустой — разорять нечего или юнит этого не умеет.
      */
     private static int[] pathToSpoils(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (!world.unitDef(unit).tags().contains(UnitRules.TAG_PILLAGE)) {
+        if (!world.units().def(unit).tags().contains(UnitRules.TAG_PILLAGE)) {
             return new int[0];
         }
         GridTopology grid = world.map().grid();
-        int from = world.unitTile(unit);
+        int from = world.units().tile(unit);
         int range = world.rules().barbarians().raidRange();
         int nearest = World.NONE;
         int distance = range + 1;

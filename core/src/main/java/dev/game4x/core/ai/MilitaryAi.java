@@ -126,10 +126,10 @@ public final class MilitaryAi {
 
     /** Выступил ли хоть один военный замысел игрока: его группа идёт к цели или плывёт. */
     private static boolean underWay(World world, int player) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitOrderJob(unit) == Forces.UNDER_WAY
-                    && (world.unitOrder(unit) == UnitOrder.ASSAULT.ordinal()
-                    || world.unitOrder(unit) == UnitOrder.FERRY.ordinal())) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().orderJob(unit) == Forces.UNDER_WAY
+                    && (world.units().order(unit) == UnitOrder.ASSAULT.ordinal()
+                    || world.units().order(unit) == UnitOrder.FERRY.ordinal())) {
                 return true;
             }
         }
@@ -139,7 +139,7 @@ public final class MilitaryAi {
     /** Сколько боевых кораблей не хватает береговой охране: нужные минус свободные. */
     private int missingPatrols(World world, int player) {
         int wanted = fleet.wanted(world, player);
-        for (int unit = 0; unit < world.unitSlots() && wanted > 0; unit++) {
+        for (int unit = 0; unit < world.units().slots() && wanted > 0; unit++) {
             wanted -= CoastGuard.patrol(world, player, unit) ? 1 : 0;
         }
         return Math.max(0, wanted);
@@ -181,7 +181,7 @@ public final class MilitaryAi {
 
     /** Помнит ли замысел приказ хоть одного юнита игрока. */
     private static boolean remembered(World world, int player, Campaign campaign) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
                     || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile())
                     || Forces.member(world, player, unit, UnitOrder.ESCORT, campaign.targetTile())) {
@@ -314,17 +314,17 @@ public final class MilitaryAi {
         int target = campaign.targetTile();
         int latest = Integer.MIN_VALUE;
         boolean launched = false;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
                     && !Forces.member(world, player, unit, UnitOrder.FERRY, target)
                     && !Forces.member(world, player, unit, UnitOrder.ESCORT, target)) {
                 continue;
             }
-            if (world.unitCarrier(unit) != World.NONE) {
+            if (world.units().carrier(unit) != World.NONE) {
                 return 0;
             }
-            latest = Math.max(latest, world.unitOrderTurn(unit));
-            launched |= world.unitOrderJob(unit) == Forces.UNDER_WAY;
+            latest = Math.max(latest, world.units().orderTurn(unit));
+            launched |= world.units().orderJob(unit) == Forces.UNDER_WAY;
         }
         if (latest == Integer.MIN_VALUE) {
             return 0;
@@ -367,9 +367,9 @@ public final class MilitaryAi {
     /** Выступил ли замысел: хоть один его боец или транспорт уже в пути. */
     private static boolean launched(World world, Campaign campaign) {
         int player = campaign.player();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitGoal(unit) == campaign.targetTile() && world.unitOrderJob(unit) == Forces.UNDER_WAY
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().goal(unit) == campaign.targetTile() && world.units().orderJob(unit) == Forces.UNDER_WAY
                     && (Forces.member(world, player, unit, UnitOrder.ASSAULT, campaign.targetTile())
                     || Forces.member(world, player, unit, UnitOrder.FERRY, campaign.targetTile()))) {
                 return true;

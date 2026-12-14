@@ -70,15 +70,15 @@ class CityProductionTest {
             UnitRules.endTurn(world);
         }
         assertThat(world.cities().shieldStock(city)).isEqualTo(8);
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(1);
 
         UnitRules.endTurn(world);
-        int unit = world.firstUnitAt(at(20, 20));
+        int unit = world.units().firstAt(at(20, 20));
         assertThat(unit).isNotEqualTo(World.NONE);
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(WARRIOR);
-        assertThat(world.unitOwner(unit)).isEqualTo(1);
-        assertThat(world.unitMoves(unit)).isEqualTo(1);
+        assertThat(world.units().type(unit)).isEqualTo(WARRIOR);
+        assertThat(world.units().owner(unit)).isEqualTo(1);
+        assertThat(world.units().moves(unit)).isEqualTo(1);
         assertThat(world.cities().shieldStock(city)).isZero();
         assertThat(world.cities().build(city)).isEqualTo(WARRIOR);
     }
@@ -91,7 +91,7 @@ class CityProductionTest {
 
         UnitRules.endTurn(world);
 
-        assertThat(world.firstUnitAt(at(20, 20))).isNotEqualTo(World.NONE);
+        assertThat(world.units().firstAt(at(20, 20))).isNotEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isEqualTo(1);
     }
 
@@ -117,7 +117,7 @@ class CityProductionTest {
         // Щитов хватает, но в городе один житель: поселенец ждёт, щиты сверх цены не копятся.
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isEqualTo(30);
 
         world.cities().setPopulation(city, 3);
@@ -125,8 +125,8 @@ class CityProductionTest {
         world.cities().setFoodStock(city, 0);
         UnitRules.endTurn(world);
 
-        int unit = world.firstUnitAt(at(20, 20));
-        assertThat(world.unitTypeIndex(unit)).isEqualTo(SETTLER);
+        int unit = world.units().firstAt(at(20, 20));
+        assertThat(world.units().type(unit)).isEqualTo(SETTLER);
         assertThat(world.cities().population(city)).isEqualTo(1);
         assertThat(CityRules.workingCitizens(world, city)).isEqualTo(1);
     }

@@ -149,14 +149,14 @@ public final class WorkerPlanner {
         this.danger = danger;
         this.risk = risk;
         planRoads(pathfinder, scratch);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player) {
                 continue;
             }
-            if (world.unitJob(unit) != 0) {
-                Bits.set(taken, world.unitTile(unit));
-            } else if (world.unitOrder(unit) == UnitOrder.GO_TO.ordinal() && isWorker(world, unit)) {
-                Bits.set(taken, world.unitGoal(unit));
+            if (world.units().job(unit) != 0) {
+                Bits.set(taken, world.units().tile(unit));
+            } else if (world.units().order(unit) == UnitOrder.GO_TO.ordinal() && isWorker(world, unit)) {
+                Bits.set(taken, world.units().goal(unit));
             }
         }
     }
@@ -186,7 +186,7 @@ public final class WorkerPlanner {
     /** Умеет ли юнит хоть одну из работ, которыми распоряжается этот планировщик. */
     public static boolean isWorker(World world, int unit) {
         for (Job job : JOBS) {
-            if (world.unitDef(unit).tags().contains(job.tag())) {
+            if (world.units().def(unit).tags().contains(job.tag())) {
                 return true;
             }
         }
@@ -195,9 +195,9 @@ public final class WorkerPlanner {
 
     /** Враждебный рабочим юнит: сухопутный боец того, с кем игрок воюет (варвары — всегда). */
     static boolean hostile(World world, int player, int unit) {
-        return world.unitExists(unit) && world.unitOwner(unit) != player && world.unitLand(unit)
-                && world.unitDef(unit).attack() > 0
-                && dev.game4x.core.diplomacy.DiplomacyRules.atWar(world, player, world.unitOwner(unit));
+        return world.units().exists(unit) && world.units().owner(unit) != player && world.units().land(unit)
+                && world.units().def(unit).attack() > 0
+                && dev.game4x.core.diplomacy.DiplomacyRules.atWar(world, player, world.units().owner(unit));
     }
 
     /**
@@ -234,13 +234,13 @@ public final class WorkerPlanner {
         int workerCount = 0;
         // Сколько клеток рабочий пройдёт за ход по дорогам: враг опасен и там, куда рабочий только собирается.
         int stride = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && isWorker(world, unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && isWorker(world, unit)) {
                 if (workerCount == workers.length) {
                     workers = Arrays.copyOf(workers, workerCount * 2);
                 }
-                workers[workerCount++] = world.unitTile(unit);
-                stride = Math.max(stride, world.unitDef(unit).moves() * world.moveScale());
+                workers[workerCount++] = world.units().tile(unit);
+                stride = Math.max(stride, world.units().def(unit).moves() * world.moveScale());
             }
         }
         if (risk != null) {
@@ -252,13 +252,13 @@ public final class WorkerPlanner {
         long[] guard = null;
         // Чей удар уже прибавлен к клетке: номер юнита; клетка, достигнутая с разных сторон, считается раз.
         int[] counted = null;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!hostile(world, player, unit)) {
                 continue;
             }
-            int tile = world.unitTile(unit);
-            int full = world.unitDef(unit).moves() * world.moveScale();
-            if (world.unitOwner(unit) == world.barbarianPlayer()) {
+            int tile = world.units().tile(unit);
+            int full = world.units().def(unit).moves() * world.moveScale();
+            if (world.units().owner(unit) == world.barbarianPlayer()) {
                 int count = grid.area(tile, radius, around);
                 for (int i = 0; i < count; i++) {
                     Bits.set(danger, around[i]);
@@ -279,10 +279,10 @@ public final class WorkerPlanner {
             return danger;
         }
         guard = new long[grid.tileCount()];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitLand(unit)
-                    && world.unitDef(unit).attack() > 0 && !isWorker(world, unit)
-                    && near(grid, world.unitTile(unit), world.unitDef(unit).moves() * world.moveScale() + 1 + search,
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().land(unit)
+                    && world.units().def(unit).attack() > 0 && !isWorker(world, unit)
+                    && near(grid, world.units().tile(unit), world.units().def(unit).moves() * world.moveScale() + 1 + search,
                     workers, workerCount)) {
                 strikes(world, unit, reach, null, guard, counted);
             }
@@ -318,7 +318,7 @@ public final class WorkerPlanner {
         int directions = grid.directions();
         int attack = power == null ? 0 : CombatRules.attackPower(world, unit);
         // С остатком очков шаг делается всё равно: опасна клетка, достигнутая хоть с одним мелким очком, и соседи её.
-        reach.flood(world, unit, world.unitDef(unit).moves() * world.moveScale() - 1);
+        reach.flood(world, unit, world.units().def(unit).moves() * world.moveScale() - 1);
         for (int i = 0; i < reach.count(); i++) {
             int reached = reach.tile(i);
             mark(marks, power, counted, unit, reached, attack);
@@ -423,7 +423,7 @@ public final class WorkerPlanner {
      * @return работа и клетка (может быть та, где юнит стоит) или {@code null}, если делать нечего
      */
     public Task choose(int unit, Reach reach) {
-        int full = world.unitDef(unit).moves() * world.moveScale();
+        int full = world.units().def(unit).moves() * world.moveScale();
         reach.flood(world, unit, weights.searchTurns() * full);
         int rate = WorkRules.rate(world, unit);
         int bestTile = GridTopology.NO_TILE;
@@ -465,9 +465,9 @@ public final class WorkerPlanner {
     public static int hostileDistance(World world, int player, int tile) {
         GridTopology grid = world.map().grid();
         int nearest = Integer.MAX_VALUE;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (hostile(world, player, unit)) {
-                nearest = Math.min(nearest, grid.distance(tile, world.unitTile(unit)));
+                nearest = Math.min(nearest, grid.distance(tile, world.units().tile(unit)));
             }
         }
         return nearest;

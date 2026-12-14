@@ -75,16 +75,16 @@ class BarbarianRulesTest {
         assertThat(world.barbarians().campCount()).isEqualTo(1);
         assertThat(world.barbarians().campAt(at(20, 20))).isZero();
         assertThat(world.barbarians().campAt(at(21, 21))).isEqualTo(World.NONE);
-        int guard = world.firstUnitAt(at(20, 20));
-        assertThat(world.unitTypeIndex(guard)).isEqualTo(WARRIOR);
-        assertThat(world.unitOwner(guard)).isEqualTo(world.barbarianPlayer()).isEqualTo(world.playerCount());
-        assertThat(world.unitOrder(guard)).isEqualTo(UnitOrder.FORTIFY.ordinal());
+        int guard = world.units().firstAt(at(20, 20));
+        assertThat(world.units().type(guard)).isEqualTo(WARRIOR);
+        assertThat(world.units().owner(guard)).isEqualTo(world.barbarianPlayer()).isEqualTo(world.playerCount());
+        assertThat(world.units().order(guard)).isEqualTo(UnitOrder.FORTIFY.ordinal());
         // Игрокам варвар не достаётся: ни в переборе юнитов, ни в конце хода.
         for (int player = 0; player < world.playerCount(); player++) {
             assertThat(UnitRules.nextUnitToMove(world, player, World.NONE)).isEqualTo(World.NONE);
         }
         UnitRules.endTurn(world);
-        assertThat(world.unitExists(guard)).isTrue();
+        assertThat(world.units().exists(guard)).isTrue();
     }
 
     @Test
@@ -118,7 +118,7 @@ class BarbarianRulesTest {
 
         assertThat(BarbarianRules.placeCamp(world, at(20, 20))).isEqualTo(Camp.NO_BARBARIANS);
         assertThat(world.barbarians().campCount()).isZero();
-        assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+        assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
     }
 
     @Test
@@ -126,10 +126,10 @@ class BarbarianRulesTest {
         World world = world(RULES);
         BarbarianRules.placeCamp(world, at(20, 20));
         BarbarianRules.placeCamp(world, at(30, 30));
-        int guard = world.firstUnitAt(at(20, 20));
+        int guard = world.units().firstAt(at(20, 20));
         int warrior = world.addUnit(WARRIOR, 1, at(18, 18));
         UnitRules.move(world, warrior, at(19, 19));
-        world.setUnitMoves(warrior, world.moveScale());
+        world.units().setMoves(warrior, world.moveScale());
 
         // Пока сторож жив, в лагерь не войти.
         assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.FOREIGN);
@@ -184,7 +184,7 @@ class BarbarianRulesTest {
         assertThat(BarbarianRules.unitType(world, LEGIONARY)).isEqualTo(INFANTRY);
 
         BarbarianRules.placeCamp(world, at(20, 20));
-        assertThat(world.unitTypeIndex(world.firstUnitAt(at(20, 20)))).isEqualTo(INFANTRY);
+        assertThat(world.units().type(world.units().firstAt(at(20, 20)))).isEqualTo(INFANTRY);
     }
 
     @Test

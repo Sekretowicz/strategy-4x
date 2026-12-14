@@ -363,8 +363,8 @@ final class DebugOverlay {
 
     private static int units(World world, int player) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            count += world.unitExists(unit) && world.unitOwner(unit) == player ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            count += world.units().exists(unit) && world.units().owner(unit) == player ? 1 : 0;
         }
         return count;
     }

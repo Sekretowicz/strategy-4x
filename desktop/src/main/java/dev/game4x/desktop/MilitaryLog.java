@@ -25,7 +25,7 @@ final class MilitaryLog implements MilitaryTrace {
     }
 
     private String type(int unit) {
-        return world.unitExists(unit) ? world.unitDef(unit).id() : "unit " + unit;
+        return world.units().exists(unit) ? world.units().def(unit).id() : "unit " + unit;
     }
 
     @Override
@@ -50,7 +50,7 @@ final class MilitaryLog implements MilitaryTrace {
     @Override
     public void sailed(Campaign campaign, int transport, int cargo, int escorts, boolean alone) {
         System.out.printf("%s %s with %d aboard at %s, %d escorts%s%n", who(campaign), type(transport), cargo,
-                at(world.unitTile(transport)), escorts, alone ? " (ALONE)" : "");
+                at(world.units().tile(transport)), escorts, alone ? " (ALONE)" : "");
     }
 
     @Override

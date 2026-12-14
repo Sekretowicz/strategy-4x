@@ -78,10 +78,10 @@ public final class AiTrace {
             long started = System.nanoTime();
             for (int player = 0; player < world.playerCount(); player++) {
                 boolean watched = world.players().playerCiv(player) != null && world.players().playerCiv(player).id().equals(watch);
-                for (int unit = 0; watched && unit < world.unitSlots(); unit++) {
-                    if (world.unitExists(unit) && world.unitOwner(unit) == player
-                            && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                            && world.unitOrder(unit) != UnitOrder.GO_TO.ordinal()) {
+                for (int unit = 0; watched && unit < world.units().slots(); unit++) {
+                    if (world.units().exists(unit) && world.units().owner(unit) == player
+                            && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                            && world.units().order(unit) != UnitOrder.GO_TO.ordinal()) {
                         explain(world, player, unit, reach, turn);
                     }
                 }
@@ -103,8 +103,8 @@ public final class AiTrace {
             worstNanos = Math.max(worstNanos, ended - started);
             if (timing && (turn + 1) % 25 == 0) {
                 int units = 0;
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
-                    units += world.unitExists(unit) ? 1 : 0;
+                for (int unit = 0; unit < world.units().slots(); unit++) {
+                    units += world.units().exists(unit) ? 1 : 0;
                 }
                 System.out.printf("timing turn %d: %d cities, %d units, this turn ai %.2f ms, end %.2f ms%n", turn + 1,
                         world.cities().count(), units, (planned - started) / 1e6, (ended - planned) / 1e6);
@@ -121,15 +121,15 @@ public final class AiTrace {
                     aiNanos / 1e6, endNanos / 1e6, worstNanos / 1e6, turns);
             // Отпечаток итогового мира: ускорение не должно его менять.
             long print = 17;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
-                if (world.unitExists(unit)) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
+                if (world.units().exists(unit)) {
                     print = 31 * print + unit;
-                    print = 31 * print + world.unitTypeIndex(unit);
-                    print = 31 * print + world.unitOwner(unit);
-                    print = 31 * print + world.unitTile(unit);
-                    print = 31 * print + world.unitHitPoints(unit);
-                    print = 31 * print + world.unitOrder(unit);
-                    print = 31 * print + world.unitGoal(unit);
+                    print = 31 * print + world.units().type(unit);
+                    print = 31 * print + world.units().owner(unit);
+                    print = 31 * print + world.units().tile(unit);
+                    print = 31 * print + world.units().hitPoints(unit);
+                    print = 31 * print + world.units().order(unit);
+                    print = 31 * print + world.units().goal(unit);
                 }
             }
             for (int city = 0; city < world.cities().count(); city++) {
@@ -148,8 +148,8 @@ public final class AiTrace {
                     continue;
                 }
                 int guards = 0;
-                for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
-                    guards += world.unitDef(unit).defense() > 0 ? 1 : 0;
+                for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
+                    guards += world.units().def(unit).defense() > 0 ? 1 : 0;
                 }
                 line.append(' ').append(world.cities().population(city)).append('/').append(guards);
             }
@@ -208,11 +208,11 @@ public final class AiTrace {
         // Гарнизон и чужая атака рядом — то, из чего планировщик считает нехватку защиты.
         int garrison = 0;
         StringBuilder guards = new StringBuilder();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitTile(unit) == world.cities().tile(city)
-                    && UnitRole.garrison(world.unitDef(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().tile(unit) == world.cities().tile(city)
+                    && UnitRole.garrison(world.units().def(unit))) {
                 garrison++;
-                guards.append(' ').append(world.unitDef(unit).id());
+                guards.append(' ').append(world.units().def(unit).id());
             }
         }
         System.out.printf("turn %d: %s (size %d, %d shields, %d of %s, garrison %d:%s, defense %d vs attack near %d)"
@@ -241,7 +241,7 @@ public final class AiTrace {
         GridTopology grid = world.map().grid();
         CitySites sites = new CitySites(world, player);
         int chosen = sites.best(unit, reach);
-        int from = world.unitTile(unit);
+        int from = world.units().tile(unit);
         System.out.printf("turn %d: settler at %d,%d picks %s%n", turn, grid.x(from), grid.y(from),
                 chosen == GridTopology.NO_TILE ? "nothing" : grid.x(chosen) + "," + grid.y(chosen));
         int count = reach.count();

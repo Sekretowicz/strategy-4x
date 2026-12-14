@@ -45,7 +45,7 @@ public final class Reach {
         search++;
         count = 0;
         open.clear();
-        int start = world.unitTile(unit);
+        int start = world.units().tile(unit);
         stamp[start] = search;
         cost[start] = 0;
         open.add(0, start);
@@ -94,7 +94,7 @@ public final class Reach {
      * очков; ноль — он уже на месте. Оценка сверху: по правилам шаг делается и на остаток очков.
      */
     public static int turns(World world, int unit, int cost) {
-        int full = world.unitDef(unit).moves() * world.moveScale();
+        int full = world.units().def(unit).moves() * world.moveScale();
         return (cost + full - 1) / full;
     }
 }

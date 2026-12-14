@@ -203,10 +203,10 @@ public final class MoodRules {
         int owner = world.cities().owner(city);
         int limit = GovernmentRules.militaryPolice(world, owner);
         int count = 0;
-        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE && count < limit;
-                unit = world.nextUnit(unit)) {
-            UnitDef def = world.unitDef(unit);
-            count += world.unitOwner(unit) == owner && def.attack() > 0 && !def.tags().contains(UnitRules.TAG_SEA)
+        for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE && count < limit;
+                unit = world.units().next(unit)) {
+            UnitDef def = world.units().def(unit);
+            count += world.units().owner(unit) == owner && def.attack() > 0 && !def.tags().contains(UnitRules.TAG_SEA)
                     && !def.tags().contains(UnitRules.TAG_AIR) ? 1 : 0;
         }
         return count;

@@ -55,24 +55,24 @@ public final class WorldCheck {
     }
 
     private static String unit(World world, int unit) {
-        return world.unitDef(unit).id() + "(" + civ(world, world.unitOwner(unit)) + ")@" + at(world, world.unitTile(unit));
+        return world.units().def(unit).id() + "(" + civ(world, world.units().owner(unit)) + ")@" + at(world, world.units().tile(unit));
     }
 
     private static void checkTiles(World world, Report report) {
         GridTopology grid = world.map().grid();
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             int owner = World.NONE;
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                if (!world.unitExists(unit) || world.unitTile(unit) != tile) {
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+                if (!world.units().exists(unit) || world.units().tile(unit) != tile) {
                     report.violation("stack-broken", at(world, tile) + " unit " + unit);
                     break;
                 }
-                if (owner != World.NONE && owner != world.unitOwner(unit)) {
+                if (owner != World.NONE && owner != world.units().owner(unit)) {
                     report.violation("mixed-owners-on-tile", at(world, tile) + ": " + civ(world, owner) + " and "
-                            + civ(world, world.unitOwner(unit))
+                            + civ(world, world.units().owner(unit))
                             + (world.cityAt(tile) != World.NONE ? " in " + world.cities().name(world.cityAt(tile)) : ""));
                 }
-                owner = world.unitOwner(unit);
+                owner = world.units().owner(unit);
             }
             int city = world.cityAt(tile);
             if (city != World.NONE && owner != World.NONE && owner != world.cities().owner(city)) {
@@ -99,54 +99,54 @@ public final class WorldCheck {
         GridTopology grid = world.map().grid();
         int players = world.playerCount();
         // Юниты, до которых дошёл обход стопок клеток; обход идёт заново, чтобы не зависеть от его обрыва выше.
-        long[] listed = Bits.create(Math.max(1, world.unitSlots()));
+        long[] listed = Bits.create(Math.max(1, world.units().slots()));
         for (int tile = 0; tile < grid.tileCount(); tile++) {
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
                 Bits.set(listed, unit);
-                if (!world.unitExists(unit) || world.unitTile(unit) != tile) {
+                if (!world.units().exists(unit) || world.units().tile(unit) != tile) {
                     break;
                 }
             }
         }
-        int[] carried = new int[world.unitSlots()];
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit)) {
+        int[] carried = new int[world.units().slots()];
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit)) {
                 continue;
             }
-            int tile = world.unitTile(unit);
-            int owner = world.unitOwner(unit);
+            int tile = world.units().tile(unit);
+            int owner = world.units().owner(unit);
             if (!Bits.get(listed, unit)) {
                 report.violation("unit-not-in-stack", unit(world, unit));
             }
             if (owner < players && world.victory().playerDefeated(owner)) {
                 report.violation("unit-of-defeated", unit(world, unit));
             }
-            int hp = world.unitHitPoints(unit);
-            int full = world.unitMaxHitPoints(unit);
+            int hp = world.units().hitPoints(unit);
+            int full = world.units().maxHitPoints(unit);
             if (hp > full || hp < 0 || hp == 0 && full > 0) {
                 report.violation("unit-bad-hp", unit(world, unit) + " " + hp + "/" + full);
             }
             boolean water = world.map().isWater(tile);
-            int carrier = world.unitCarrier(unit);
+            int carrier = world.units().carrier(unit);
             if (carrier != World.NONE) {
-                if (!world.unitExists(carrier) || world.unitTile(carrier) != tile || world.unitOwner(carrier) != owner) {
+                if (!world.units().exists(carrier) || world.units().tile(carrier) != tile || world.units().owner(carrier) != owner) {
                     report.violation("carrier-elsewhere", unit(world, unit));
                 } else {
                     carried[carrier]++;
                 }
             }
-            if (world.unitLand(unit) && water && carrier == World.NONE) {
+            if (world.units().land(unit) && water && carrier == World.NONE) {
                 report.violation("land-unit-on-water", unit(world, unit));
             }
-            if (world.unitSea(unit) && !water && world.cityAt(tile) == World.NONE) {
+            if (world.units().sea(unit) && !water && world.cityAt(tile) == World.NONE) {
                 report.violation("ship-on-land", unit(world, unit));
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && (carried[unit] != world.cargoCount(unit)
-                    || carried[unit] > world.unitDef(unit).capacity())) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && (carried[unit] != world.units().cargoCount(unit)
+                    || carried[unit] > world.units().def(unit).capacity())) {
                 report.violation("cargo-mismatch", unit(world, unit) + " " + carried[unit] + " aboard, stored "
-                        + world.cargoCount(unit) + ", capacity " + world.unitDef(unit).capacity());
+                        + world.units().cargoCount(unit) + ", capacity " + world.units().def(unit).capacity());
             }
         }
     }

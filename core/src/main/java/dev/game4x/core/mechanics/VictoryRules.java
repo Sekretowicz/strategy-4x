@@ -205,9 +205,9 @@ public final class VictoryRules {
             return;
         }
         world.victory().setPlayerDefeated(player);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             // Груз корабля пропадает вместе с ним, поэтому каждый номер проверяется заново.
-            if (world.unitExists(unit) && world.unitOwner(unit) == player) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player) {
                 world.removeUnit(unit);
             }
         }
@@ -346,9 +346,9 @@ public final class VictoryRules {
 
     /** Кто держит точку победы: владелец стоящего на клетке юнита с защитой; {@link World#NONE} — никто. */
     public static int holder(World world, int tile) {
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-            int owner = world.unitOwner(unit);
-            if (world.unitDef(unit).defense() > 0 && owner < world.playerCount()) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+            int owner = world.units().owner(unit);
+            if (world.units().def(unit).defense() > 0 && owner < world.playerCount()) {
                 return owner;
             }
         }
@@ -365,9 +365,9 @@ public final class VictoryRules {
             return false;
         }
         boolean units = false;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player) {
-                if (world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player) {
+                if (world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                     return false;
                 }
                 units = true;

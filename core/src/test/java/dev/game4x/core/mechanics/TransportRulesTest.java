@@ -78,13 +78,13 @@ class TransportRulesTest {
         assertThat(UnitRules.canMove(world, stranger, at(16, 20))).isNotEqualTo(Move.OK);
 
         assertThat(UnitRules.move(world, warrior, at(16, 20))).isEqualTo(Move.OK);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(16, 20));
-        assertThat(world.unitCarrier(warrior)).isEqualTo(galley);
-        assertThat(world.cargoCount(galley)).isEqualTo(1);
+        assertThat(world.units().tile(warrior)).isEqualTo(at(16, 20));
+        assertThat(world.units().carrier(warrior)).isEqualTo(galley);
+        assertThat(world.units().cargoCount(galley)).isEqualTo(1);
         assertThat(TransportRules.freeSpace(world, galley)).isEqualTo(1);
         // Посадка стоит одно очко, севший без приказа ждёт — его везут.
-        assertThat(world.unitMoves(warrior)).isZero();
-        assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.SENTRY.ordinal());
+        assertThat(world.units().moves(warrior)).isZero();
+        assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.SENTRY.ordinal());
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(galley);
         assertThat(MapSnapshot.of(world).unitCarrier(warrior)).isEqualTo(galley);
     }
@@ -104,7 +104,7 @@ class TransportRulesTest {
         // Второй корабль на той же клетке берёт следующего.
         int second2 = world.addUnit(GALLEY, 0, at(16, 20));
         assertThat(UnitRules.move(world, third, at(16, 20))).isEqualTo(Move.OK);
-        assertThat(world.unitCarrier(third)).isEqualTo(second2);
+        assertThat(world.units().carrier(third)).isEqualTo(second2);
     }
 
     @Test
@@ -114,21 +114,21 @@ class TransportRulesTest {
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
         UnitRules.move(world, warrior, at(16, 20));
         UnitRules.endTurn(world);
-        int cargoMoves = world.unitMoves(warrior);
+        int cargoMoves = world.units().moves(warrior);
 
         Pathfinder pathfinder = new Pathfinder(grid);
         assertThat(UnitRules.moveToward(world, galley, at(22, 20), pathfinder, pathfinder.newScratch())).isEqualTo(3);
-        assertThat(world.unitTile(galley)).isEqualTo(at(22, 20));
-        assertThat(world.unitTile(warrior)).isEqualTo(at(22, 20));
-        assertThat(world.unitCarrier(warrior)).isEqualTo(galley);
-        assertThat(world.unitMoves(warrior)).isEqualTo(cargoMoves);
+        assertThat(world.units().tile(galley)).isEqualTo(at(22, 20));
+        assertThat(world.units().tile(warrior)).isEqualTo(at(22, 20));
+        assertThat(world.units().carrier(warrior)).isEqualTo(galley);
+        assertThat(world.units().moves(warrior)).isEqualTo(cargoMoves);
 
         // Высадка — обычный шаг на сушу; с корабля юнит сходит.
         assertThat(UnitRules.move(world, warrior, at(24, 20))).isEqualTo(Move.OK);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(24, 20));
-        assertThat(world.unitCarrier(warrior)).isEqualTo(World.NONE);
-        assertThat(world.cargoCount(galley)).isZero();
-        assertThat(world.unitTile(galley)).isEqualTo(at(22, 20));
+        assertThat(world.units().tile(warrior)).isEqualTo(at(24, 20));
+        assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
+        assertThat(world.units().cargoCount(galley)).isZero();
+        assertThat(world.units().tile(galley)).isEqualTo(at(22, 20));
     }
 
     @Test
@@ -136,18 +136,18 @@ class TransportRulesTest {
         World world = world();
         int galley = world.addUnit(GALLEY, 0, at(18, 20));
         int spearman = world.addUnit(SPEARMAN, 0, at(18, 20));
-        world.setUnitCarrier(spearman, galley);
+        world.units().setCarrier(spearman, galley);
         int frigate = world.addUnit(FRIGATE, 1, at(20, 20));
 
         // Копейщик сильнее галеры, но в море отвечает корабль.
         assertThat(CombatRules.defender(world, frigate, at(18, 20))).isEqualTo(galley);
         assertThat(CombatRules.defensePower(world, at(18, 20)))
-                .isEqualTo(world.unitHitPoints(galley) * UNITS.get(GALLEY).defense());
+                .isEqualTo(world.units().hitPoints(galley) * UNITS.get(GALLEY).defense());
 
         assertThat(CombatRules.attack(world, frigate, at(18, 20), new SplittableRandom(1))).isEqualTo(Attack.OK);
-        assertThat(world.unitExists(galley)).isFalse();
-        assertThat(world.unitExists(spearman)).isFalse();
-        assertThat(world.firstUnitAt(at(18, 20))).isEqualTo(frigate);
+        assertThat(world.units().exists(galley)).isFalse();
+        assertThat(world.units().exists(spearman)).isFalse();
+        assertThat(world.units().firstAt(at(18, 20))).isEqualTo(frigate);
     }
 
     @Test
@@ -156,22 +156,22 @@ class TransportRulesTest {
         int galley = world.addUnit(GALLEY, 0, at(22, 20));
         int warrior = world.addUnit(WARRIOR, 0, at(22, 20));
         int marine = world.addUnit(MARINE, 0, at(22, 20));
-        world.setUnitCarrier(warrior, galley);
-        world.setUnitCarrier(marine, galley);
+        world.units().setCarrier(warrior, galley);
+        world.units().setCarrier(marine, galley);
         int enemy = world.addUnit(WARRIOR, 1, at(24, 20));
 
         assertThat(CombatRules.canAttack(world, warrior, at(24, 20))).isEqualTo(Attack.FROM_SHIP);
         assertThat(CombatRules.attack(world, warrior, at(24, 20), new SplittableRandom(1)))
                 .isEqualTo(Attack.FROM_SHIP);
-        assertThat(world.unitExists(enemy)).isTrue();
+        assertThat(world.units().exists(enemy)).isTrue();
         assertThat(CombatRules.canAttack(world, marine, at(24, 20))).isEqualTo(Attack.OK);
 
         assertThat(CombatRules.attack(world, marine, at(24, 20), new SplittableRandom(1))).isEqualTo(Attack.OK);
-        assertThat(world.unitExists(enemy)).isFalse();
+        assertThat(world.units().exists(enemy)).isFalse();
         // Победитель сходит на опустевший берег.
-        assertThat(world.unitTile(marine)).isEqualTo(at(24, 20));
-        assertThat(world.unitCarrier(marine)).isEqualTo(World.NONE);
-        assertThat(world.unitCarrier(warrior)).isEqualTo(galley);
+        assertThat(world.units().tile(marine)).isEqualTo(at(24, 20));
+        assertThat(world.units().carrier(marine)).isEqualTo(World.NONE);
+        assertThat(world.units().carrier(warrior)).isEqualTo(galley);
     }
 
     @Test
@@ -179,7 +179,7 @@ class TransportRulesTest {
         World world = world();
         int galley = world.addUnit(GALLEY, 0, at(22, 20));
         int warrior = world.addUnit(WARRIOR, 0, at(22, 20));
-        world.setUnitCarrier(warrior, galley);
+        world.units().setCarrier(warrior, galley);
         world.addUnit(WARRIOR, 1, at(26, 20));
         UnitRules.move(world, warrior, at(24, 20));
         UnitRules.endTurn(world);
@@ -202,22 +202,22 @@ class TransportRulesTest {
         assertThat(TransportRules.board(world, warrior, galley)).isEqualTo(Board.OK);
         assertThat(TransportRules.canBoard(world, warrior, galley)).isEqualTo(Board.ALREADY);
         // Посадка в порту ничего не стоит.
-        assertThat(world.unitMoves(warrior)).isEqualTo(world.moveScale());
+        assertThat(world.units().moves(warrior)).isEqualTo(world.moveScale());
 
         // В порту груз — часть гарнизона: корабль погибнет — груз останется в городе.
-        assertThat(world.cityAt(world.unitTile(warrior))).isEqualTo(city);
+        assertThat(world.cityAt(world.units().tile(warrior))).isEqualTo(city);
         assertThat(TransportRules.unload(world, warrior)).isEqualTo(Board.OK);
-        assertThat(world.unitCarrier(warrior)).isEqualTo(World.NONE);
+        assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
         TransportRules.board(world, warrior, galley);
         UnitRules.disband(world, galley);
-        assertThat(world.unitExists(warrior)).isTrue();
-        assertThat(world.unitCarrier(warrior)).isEqualTo(World.NONE);
+        assertThat(world.units().exists(warrior)).isTrue();
+        assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
 
         // Корабль уходит из порта с грузом; в море сойти можно только шагом на сушу.
         int second = world.addUnit(GALLEY, 0, at(15, 21));
         TransportRules.board(world, warrior, second);
         assertThat(UnitRules.move(world, second, at(16, 20))).isEqualTo(Move.OK);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(16, 20));
+        assertThat(world.units().tile(warrior)).isEqualTo(at(16, 20));
         assertThat(TransportRules.unload(world, warrior)).isEqualTo(Board.NOT_IN_PORT);
         assertThat(TransportRules.board(world, warrior, frigate)).isEqualTo(Board.CANNOT);
     }
@@ -232,7 +232,7 @@ class TransportRulesTest {
         CityRules.place(world, 0, at(15, 21), 1, "Port", true);
         UnitRules.move(world, galley, at(15, 21));
         world.addUnit(WARRIOR, 0, at(15, 21));
-        for (int unit = world.firstUnitAt(at(15, 21)); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(at(15, 21)); unit != World.NONE; unit = world.units().next(unit)) {
             if (unit != galley && unit != warrior) {
                 TransportRules.board(world, unit, galley);
             }
@@ -256,8 +256,8 @@ class TransportRulesTest {
         World world = world();
         world.addUnit(GALLEY, 0, at(16, 20));
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
-        world.setUnitOrder(warrior, UnitOrder.GO_TO.ordinal(), at(30, 20), 0);
+        world.units().setOrder(warrior, UnitOrder.GO_TO.ordinal(), at(30, 20), 0);
         UnitRules.move(world, warrior, at(16, 20));
-        assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
+        assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
     }
 }

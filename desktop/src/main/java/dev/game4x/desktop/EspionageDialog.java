@@ -66,7 +66,7 @@ final class EspionageDialog {
         int count = 0;
         for (int other = 0; other < world.playerCount(); other++) {
             if (other != player && other != world.barbarianPlayer() && world.diplomacy().hasContact(player, other)
-                    && (world.cityCountOf(other) > 0 || world.unitCountOf(other) > 0)) {
+                    && (world.cityCountOf(other) > 0 || world.units().countOf(other) > 0)) {
                 known[count++] = other;
             }
         }

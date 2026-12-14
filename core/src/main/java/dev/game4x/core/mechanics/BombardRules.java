@@ -114,14 +114,14 @@ public final class BombardRules {
      * @return номер игрока (или варваров); {@link World#NONE} — цели на клетке нет
      */
     public static int targetOwner(World world, int player, int tile) {
-        int first = world.firstUnitAt(tile);
-        if (first != World.NONE && world.unitOwner(first) == player) {
+        int first = world.units().firstAt(tile);
+        if (first != World.NONE && world.units().owner(first) == player) {
             return World.NONE;
         }
-        for (int unit = first; unit != World.NONE; unit = world.nextUnit(unit)) {
-            UnitDef def = world.unitDef(unit);
+        for (int unit = first; unit != World.NONE; unit = world.units().next(unit)) {
+            UnitDef def = world.units().def(unit);
             if (def.attack() > 0 || def.defense() > 0) {
-                return world.unitOwner(unit);
+                return world.units().owner(unit);
             }
         }
         int city = world.cityAt(tile);
@@ -134,24 +134,24 @@ public final class BombardRules {
 
     /** Может ли юнит прямо сейчас обстрелять клетку. */
     public static Bombard canBombard(World world, int unit, int tile) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Bombard.NO_UNIT;
         }
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         if (!shooter(def)) {
             return Bombard.CANNOT;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Bombard.NO_MOVES;
         }
         if (TransportRules.atSea(world, unit) && !def.tags().contains(TransportRules.TAG_TACTICAL)) {
             return Bombard.FROM_SHIP;
         }
-        int distance = world.map().grid().distance(world.unitTile(unit), tile);
+        int distance = world.map().grid().distance(world.units().tile(unit), tile);
         if (distance < 1 || distance > def.bombardRange()) {
             return Bombard.TOO_FAR;
         }
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         int target = targetOwner(world, owner, tile);
         if (target == World.NONE) {
             return Bombard.NO_TARGET;
@@ -173,9 +173,9 @@ public final class BombardRules {
     public static int victim(World world, UnitDef shooter, int tile) {
         int best = World.NONE;
         long bestDefense = -1;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (TransportRules.atSea(world, unit)
-                    || world.unitHitPoints(unit) <= 1 && !lethal(shooter, world.unitDef(unit))) {
+                    || world.units().hitPoints(unit) <= 1 && !lethal(shooter, world.units().def(unit))) {
                 continue;
             }
             long defense = defense(world, tile, unit);
@@ -189,7 +189,7 @@ public final class BombardRules {
 
     /** Защита юнита от выстрела в сотых: его защита с прибавками клетки; река не в счёт — через неё не идут. */
     private static long defense(World world, int tile, int unit) {
-        return (long) world.unitDef(unit).defense() * (100 + CombatRules.defenseBonusPercent(world, tile, tile, unit));
+        return (long) world.units().def(unit).defense() * (100 + CombatRules.defenseBonusPercent(world, tile, tile, unit));
     }
 
     /**
@@ -198,7 +198,7 @@ public final class BombardRules {
      * @return 0..1000; -1 — ранить на клетке некого
      */
     public static int hitPermille(World world, int unit, int tile) {
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         int victim = victim(world, def, tile);
         if (victim == World.NONE) {
             return -1;
@@ -234,8 +234,8 @@ public final class BombardRules {
      * Клетка должна быть целью ({@link #targetOwner}).
      */
     static void volley(World world, int unit, int tile, RandomGenerator random, Result result) {
-        UnitDef def = world.unitDef(unit);
-        int owner = world.unitOwner(unit);
+        UnitDef def = world.units().def(unit);
+        int owner = world.units().owner(unit);
         DiplomacyRules.provoke(world, owner, targetOwner(world, owner, tile));
         BombardParams params = world.rules().bombard();
         long strength = def.bombard() * 100L;
@@ -255,17 +255,17 @@ public final class BombardRules {
                     continue;
                 }
                 unitHits++;
-                int left = world.unitHitPoints(victim) - 1;
+                int left = world.units().hitPoints(victim) - 1;
                 if (left <= 0) {
-                    killed[kills * 2] = world.unitOwner(victim);
-                    killed[kills * 2 + 1] = world.unitTypeIndex(victim);
+                    killed[kills * 2] = world.units().owner(victim);
+                    killed[kills * 2 + 1] = world.units().type(victim);
                     kills++;
                     world.removeUnit(victim);
                     continue;
                 }
-                world.setUnitHitPoints(victim, left);
+                world.units().setHitPoints(victim, left);
                 // В поле попадание выбивает из укрытия; в городе юнит остаётся укреплённым.
-                if (city == World.NONE && world.unitOrder(victim) == UnitOrder.FORTIFY.ordinal()) {
+                if (city == World.NONE && world.units().order(victim) == UnitOrder.FORTIFY.ordinal()) {
                     UnitRules.wake(world, victim);
                 }
             } else if (city != World.NONE && world.cities().owner(city) != owner) {
@@ -294,7 +294,7 @@ public final class BombardRules {
             }
         }
         UnitRules.wake(world, unit);
-        world.setUnitMoves(unit, 0);
+        world.units().setMoves(unit, 0);
         boolean spent = def.tags().contains(TAG_ONE_SHOT);
         if (spent) {
             world.removeUnit(unit);

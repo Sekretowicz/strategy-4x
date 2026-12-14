@@ -58,10 +58,10 @@ final class BarbarianHunt {
 
     /** Лагерь, на который игрок идёт сейчас: клетка из приказа первого его юнита в походе; {@link World#NONE} — похода нет. */
     static int current(World world, int player) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == player
-                    && world.unitOrder(unit) == UnitOrder.HUNT.ordinal()) {
-                return world.unitGoal(unit);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player
+                    && world.units().order(unit) == UnitOrder.HUNT.ordinal()) {
+                return world.units().goal(unit);
             }
         }
         return World.NONE;
@@ -137,7 +137,7 @@ final class BarbarianHunt {
     void sally(World world, int player, Pathfinder pathfinder, Pathfinder.Scratch scratch, RandomGenerator random,
                MilitaryTrace trace) {
         int barbarians = world.barbarianPlayer();
-        if (world.unitCountOf(barbarians) == 0) {
+        if (world.units().countOf(barbarians) == 0) {
             return;
         }
         GridTopology grid = world.map().grid();
@@ -156,9 +156,9 @@ final class BarbarianHunt {
                 int bestStand = GridTopology.NO_TILE;
                 int bestCost = Integer.MAX_VALUE;
                 double bestChance = 0;
-                for (int unit = world.firstUnitAt(home); unit != World.NONE; unit = world.nextUnit(unit)) {
-                    if (!Forces.free(world, player, unit) || !Forces.attacker(world.unitDef(unit))
-                            || world.unitMoves(unit) <= 0
+                for (int unit = world.units().firstAt(home); unit != World.NONE; unit = world.units().next(unit)) {
+                    if (!Forces.free(world, player, unit) || !Forces.attacker(world.units().def(unit))
+                            || world.units().moves(unit) <= 0
                             || !ForceRecruiter.spare(world, player, unit, military.occupationGarrison())) {
                         continue;
                     }
@@ -166,14 +166,14 @@ final class BarbarianHunt {
                         reach = new Reach(grid);
                     }
                     // Где боец встанет и ещё сможет ударить: на удар нужно хоть одно очко движения.
-                    reach.flood(world, unit, world.unitMoves(unit) - 1);
+                    reach.flood(world, unit, world.units().moves(unit) - 1);
                     for (int i = 0; i < reach.count(); i++) {
                         int stand = reach.tile(i);
                         for (int d = 0; d < directions; d++) {
                             int next = neighbors[stand * directions + d];
                             if (next == GridTopology.NO_TILE || grid.distance(home, next) > radius
-                                    || world.map().isWater(next) || world.firstUnitAt(next) == World.NONE
-                                    || world.unitOwner(world.firstUnitAt(next)) != barbarians) {
+                                    || world.map().isWater(next) || world.units().firstAt(next) == World.NONE
+                                    || world.units().owner(world.units().firstAt(next)) != barbarians) {
                                 continue;
                             }
                             double chance = CombatRules.winChanceFrom(world, unit, stand, next);
@@ -197,7 +197,7 @@ final class BarbarianHunt {
                     for (int i = 1; i < path.length && UnitRules.move(world, best, path[i]) == UnitRules.Move.OK; i++) {
                         // Шаги до места удара; разлив обещал, что очки на удар останутся.
                     }
-                    if (world.unitTile(best) != bestStand || world.unitMoves(best) <= 0) {
+                    if (world.units().tile(best) != bestStand || world.units().moves(best) <= 0) {
                         // Не дошёл (путь перекрыли): до следующего хода город других вылазок не делает.
                         break;
                     }
@@ -211,9 +211,9 @@ final class BarbarianHunt {
     private static boolean barbarianNear(World world, int tile, int radius) {
         GridTopology grid = world.map().grid();
         int barbarians = world.barbarianPlayer();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == barbarians && world.unitLand(unit)
-                    && grid.distance(tile, world.unitTile(unit)) <= radius) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == barbarians && world.units().land(unit)
+                    && grid.distance(tile, world.units().tile(unit)) <= radius) {
                 return true;
             }
         }
@@ -307,10 +307,10 @@ final class BarbarianHunt {
         long power = Forces.power(world, player, UnitOrder.HUNT, camp);
         int attackers = 0;
         int covers = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
-                attackers += Forces.attacker(world.unitDef(unit)) ? 1 : 0;
-                covers += Forces.cover(world.unitDef(unit)) ? 1 : 0;
+                attackers += Forces.attacker(world.units().def(unit)) ? 1 : 0;
+                covers += Forces.cover(world.units().def(unit)) ? 1 : 0;
             }
         }
         while (power < need && attackers + covers < military.maxGroup()) {
@@ -338,18 +338,18 @@ final class BarbarianHunt {
         GridTopology grid = world.map().grid();
         int best = World.NONE;
         int bestPower = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!Forces.free(world, player, unit)) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            int tile = world.unitTile(unit);
+            UnitDef def = world.units().def(unit);
+            int tile = world.units().tile(unit);
             if ((attacker ? !Forces.attacker(def) : !Forces.cover(def)) || !reach.covers(tile)) {
                 continue;
             }
             int power = attacker ? CombatRules.attackPower(world, unit) : 0;
             if (best != World.NONE && (power < bestPower || power == bestPower
-                    && grid.distance(tile, muster) >= grid.distance(world.unitTile(best), muster))) {
+                    && grid.distance(tile, muster) >= grid.distance(world.units().tile(best), muster))) {
                 continue;
             }
             if (!ForceRecruiter.spare(world, player, unit, military.occupationGarrison())) {
@@ -370,27 +370,27 @@ final class BarbarianHunt {
         long ready = 0;
         int present = 0;
         SharedPaths paths = new SharedPaths();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
                 continue;
             }
-            if (world.unitOrderJob(unit) == Forces.UNDER_WAY) {
+            if (world.units().orderJob(unit) == Forces.UNDER_WAY) {
                 launched = true;
                 continue;
             }
-            if (world.unitTile(unit) != muster) {
+            if (world.units().tile(unit) != muster) {
                 paths.moveToward(world, unit, muster, pathfinder, scratch);
             }
-            if (world.unitTile(unit) == muster) {
+            if (world.units().tile(unit) == muster) {
                 present++;
-                ready += Forces.attacker(world.unitDef(unit)) ? CombatRules.attackPower(world, unit) : 0;
+                ready += Forces.attacker(world.units().def(unit)) ? CombatRules.attackPower(world, unit) : 0;
             }
         }
         if (present == 0 || !launched && ready * 100 < need(world, camp) * military.launchPercent()) {
             return;
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (Forces.member(world, player, unit, UnitOrder.HUNT, camp) && world.unitTile(unit) == muster) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (Forces.member(world, player, unit, UnitOrder.HUNT, camp) && world.units().tile(unit) == muster) {
                 Forces.enlist(world, unit, UnitOrder.HUNT, camp, Forces.UNDER_WAY);
             }
         }
@@ -399,9 +399,9 @@ final class BarbarianHunt {
     /** Удары по лагерю теми, кто рядом: лучший шанс первым; пустой лагерь занимает первый, кто может войти. */
     private void strike(World world, int player, int camp, RandomGenerator random, MilitaryTrace trace) {
         GridTopology grid = world.map().grid();
-        for (int guard = world.unitSlots(); guard > 0 && world.barbarians().campAt(camp) != World.NONE; guard--) {
+        for (int guard = world.units().slots(); guard > 0 && world.barbarians().campAt(camp) != World.NONE; guard--) {
             if (!CombatRules.hasEnemy(world, player, camp)) {
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
+                for (int unit = 0; unit < world.units().slots(); unit++) {
                     if (StackAssault.marching(world, player, UnitOrder.HUNT, unit, camp)
                             && UnitRules.canMove(world, unit, camp) == UnitRules.Move.OK) {
                         UnitRules.move(world, unit, camp);
@@ -413,12 +413,12 @@ final class BarbarianHunt {
             int best = World.NONE;
             double bestChance = -1;
             long stack = 0;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
                 if (!StackAssault.marching(world, player, UnitOrder.HUNT, unit, camp)
-                        || grid.distance(world.unitTile(unit), camp) != 1) {
+                        || grid.distance(world.units().tile(unit), camp) != 1) {
                     continue;
                 }
-                UnitDef def = world.unitDef(unit);
+                UnitDef def = world.units().def(unit);
                 stack += Forces.attacker(def) ? CombatRules.attackPower(world, unit) : 0;
                 double chance = CombatRules.winChance(world, unit, camp);
                 if (chance < 0 || !Forces.attacker(def) && chance * 1000 < military.attackPermille()) {
@@ -437,7 +437,7 @@ final class BarbarianHunt {
             CombatRules.Rounds rounds = new CombatRules.Rounds();
             Forces.fight(world, best, camp, random, rounds, trace);
             // Бой снимает приказ — уцелевшему его надо вернуть; вошедший в лагерь его уже разорил.
-            if (world.unitExists(best) && world.barbarians().campAt(camp) != World.NONE) {
+            if (world.units().exists(best) && world.barbarians().campAt(camp) != World.NONE) {
                 Forces.enlist(world, best, UnitOrder.HUNT, camp, Forces.UNDER_WAY);
             }
         }
@@ -463,21 +463,21 @@ final class BarbarianHunt {
         GridTopology grid = world.map().grid();
         boolean settled = launched;
         double bestChance = -1;
-        for (int unit = 0; unit < world.unitSlots() && settled; unit++) {
+        for (int unit = 0; unit < world.units().slots() && settled; unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
                 continue;
             }
-            settled = world.unitOrderJob(unit) == Forces.UNDER_WAY && grid.distance(world.unitTile(unit), camp) == 1
-                    && world.unitHitPoints(unit) >= world.unitMaxHitPoints(unit);
+            settled = world.units().orderJob(unit) == Forces.UNDER_WAY && grid.distance(world.units().tile(unit), camp) == 1
+                    && world.units().hitPoints(unit) >= world.units().maxHitPoints(unit);
             bestChance = Math.max(bestChance, CombatRules.winChance(world, unit, camp));
         }
         return !settled || bestChance * 1000 >= military.wearPermille();
     }
 
     private static boolean launched(World world, int player, int camp) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.HUNT, camp)
-                    && world.unitOrderJob(unit) == Forces.UNDER_WAY) {
+                    && world.units().orderJob(unit) == Forces.UNDER_WAY) {
                 return true;
             }
         }
@@ -486,7 +486,7 @@ final class BarbarianHunt {
 
     private static int members(World world, int player, int camp) {
         int count = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             count += Forces.member(world, player, unit, UnitOrder.HUNT, camp) ? 1 : 0;
         }
         return count;
@@ -494,7 +494,7 @@ final class BarbarianHunt {
 
     /** Поход окончен: бойцы свободны и вернутся гарнизоном в ближайший свой город. */
     private static void release(World world, int player, int camp) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
                 UnitRules.wake(world, unit);
             }

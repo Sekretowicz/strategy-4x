@@ -123,7 +123,7 @@ class WarRulesTest {
                 DealRules.item(Kind.CITY, 1, city, 0)})).isEqualTo(Offer.OK);
 
         assertThat(world.cities().owner(world.cityAt(fixture.at(30, 14)))).isZero();
-        assertThat(world.unitTile(guard)).isEqualTo(fixture.at(30, 8));
+        assertThat(world.units().tile(guard)).isEqualTo(fixture.at(30, 8));
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isFalse();
         // Отданный город — не взятый: в счёт войны не идёт.
         assertThat(world.cities().conquered(world.cityAt(fixture.at(30, 14)))).isFalse();

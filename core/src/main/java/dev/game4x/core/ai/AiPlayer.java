@@ -97,10 +97,10 @@ public final class AiPlayer {
             MilitaryAi.DEFAULT.command(world, player, pathfinder, scratch, random, trace);
         }
         // Поселенцы раньше рабочих: новый город меняет то, что рабочим стоит улучшать.
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             // На борту поселенца ведёт Colonists: высадит у места за морем.
-            if (mine(world, player, unit) && world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                    && world.unitCarrier(unit) == World.NONE) {
+            if (mine(world, player, unit) && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && world.units().carrier(unit) == World.NONE) {
                 settle(world, unit, sites, pathfinder, scratch, reach);
             }
         }
@@ -110,26 +110,26 @@ public final class AiPlayer {
         // убивают, а новый стоит жителя.
         int[] risk = new int[world.map().grid().tileCount()];
         long[] danger = WorkerPlanner.danger(world, player, reach, risk);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
-                    && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
-                    && !ownCityAt(world, player, world.unitTile(unit))
-                    && Bits.get(danger, world.unitTile(unit))) {
+                    && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && !ownCityAt(world, player, world.units().tile(unit))
+                    && Bits.get(danger, world.units().tile(unit))) {
                 int refuge = refuge(world, unit, danger, reach);
-                if (refuge != world.unitTile(unit)) {
+                if (refuge != world.units().tile(unit)) {
                     walk(world, unit, refuge, null, pathfinder, scratch);
                 }
             }
         }
         WorkerPlanner works = new WorkerPlanner(world, player, danger, risk, pathfinder, scratch);
-        int[] idle = new int[world.unitSlots()];
+        int[] idle = new int[world.units().slots()];
         int idleCount = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!mine(world, player, unit) || world.unitOrder(unit) != UnitOrder.NONE.ordinal()
-                    || world.unitJob(unit) != 0) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!mine(world, player, unit) || world.units().order(unit) != UnitOrder.NONE.ordinal()
+                    || world.units().job(unit) != 0) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
+            UnitDef def = world.units().def(unit);
             if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
                 continue;
             }
@@ -137,17 +137,17 @@ public final class AiPlayer {
                 idle[idleCount++] = unit;
             } else if (UnitRole.garrison(def)) {
                 // Боец без дела: в своём городе встаёт гарнизоном, вне города идёт в ближайший свой.
-                if (ownCityAt(world, player, world.unitTile(unit))) {
+                if (ownCityAt(world, player, world.units().tile(unit))) {
                     UnitRules.fortify(world, unit);
                 } else {
-                    int home = nearestCity(world, player, world.unitTile(unit));
+                    int home = nearestCity(world, player, world.units().tile(unit));
                     if (home != World.NONE) {
                         UnitRules.goTo(world, unit, world.cities().tile(home), pathfinder, scratch);
                     }
                     // Пути домой нет (его перекрыли чужие): боец укрепляется, где стоит, а не ищет путь
                     // каждый ход заново. Укрепившийся остаётся свободным — его возьмут в поход или гарнизон.
-                    if (world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.NONE.ordinal()
-                            && !ownCityAt(world, player, world.unitTile(unit))) {
+                    if (world.units().exists(unit) && world.units().order(unit) == UnitOrder.NONE.ordinal()
+                            && !ownCityAt(world, player, world.units().tile(unit))) {
                         UnitRules.fortify(world, unit);
                     }
                 }
@@ -176,23 +176,23 @@ public final class AiPlayer {
             return;
         }
         int budget = world.players().playerGold(player);
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            int goal = mine(world, player, unit) && world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
-                    ? world.cityAt(world.unitGoal(unit)) : World.NONE;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            int goal = mine(world, player, unit) && world.units().order(unit) == UnitOrder.GO_TO.ordinal()
+                    ? world.cityAt(world.units().goal(unit)) : World.NONE;
             int target = goal == World.NONE ? World.NONE : UnitRules.upgradeTarget(world, unit, goal);
             if (target != World.NONE && UnitRules.upgradesIn(world, unit, goal)) {
                 budget -= UnitRules.upgradeCost(world, unit, target);
             }
         }
         GridTopology grid = world.map().grid();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!mine(world, player, unit) || !world.unitLand(unit) || world.unitCarrier(unit) != World.NONE
-                    || !world.unitDef(unit).tags().contains(UnitRules.TAG_UPGRADES)
-                    || world.unitOrder(unit) != UnitOrder.NONE.ordinal()
-                    && world.unitOrder(unit) != UnitOrder.FORTIFY.ordinal()) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!mine(world, player, unit) || !world.units().land(unit) || world.units().carrier(unit) != World.NONE
+                    || !world.units().def(unit).tags().contains(UnitRules.TAG_UPGRADES)
+                    || world.units().order(unit) != UnitOrder.NONE.ordinal()
+                    && world.units().order(unit) != UnitOrder.FORTIFY.ordinal()) {
                 continue;
             }
-            int tile = world.unitTile(unit);
+            int tile = world.units().tile(unit);
             int here = world.cityAt(tile);
             if (here != World.NONE && (UnitRules.upgradesIn(world, unit, here)
                     && UnitRules.upgradeTarget(world, unit, here) != World.NONE || !otherDefender(world, unit))) {
@@ -223,9 +223,9 @@ public final class AiPlayer {
 
     /** Остаётся ли в клетке юнита другой свой защитник, который никуда не идёт. */
     private static boolean otherDefender(World world, int unit) {
-        for (int other = world.firstUnitAt(world.unitTile(unit)); other != World.NONE; other = world.nextUnit(other)) {
-            if (other != unit && world.unitOwner(other) == world.unitOwner(unit) && UnitRole.garrison(world.unitDef(other))
-                    && world.unitOrder(other) != UnitOrder.GO_TO.ordinal()) {
+        for (int other = world.units().firstAt(world.units().tile(unit)); other != World.NONE; other = world.units().next(other)) {
+            if (other != unit && world.units().owner(other) == world.units().owner(unit) && UnitRole.garrison(world.units().def(other))
+                    && world.units().order(other) != UnitOrder.GO_TO.ordinal()) {
                 return true;
             }
         }
@@ -242,7 +242,7 @@ public final class AiPlayer {
         if (!upgrades(world, player)) {
             return;
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (mine(world, player, unit)) {
                 UnitRules.upgrade(world, unit);
             }
@@ -414,8 +414,8 @@ public final class AiPlayer {
         boolean guard = world.cities().construction(city) == World.NONE && build != World.NONE
                 && UnitRole.garrison(world.unitTypes().get(build));
         boolean defended = false;
-        for (int unit = world.firstUnitAt(world.cities().tile(city)); unit != World.NONE; unit = world.nextUnit(unit)) {
-            defended |= world.unitOwner(unit) == world.cities().owner(city) && UnitRole.garrison(world.unitDef(unit));
+        for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
+            defended |= world.units().owner(unit) == world.cities().owner(city) && UnitRole.garrison(world.units().def(unit));
         }
         int price = CityRules.hurryGold(world, city);
         boolean rich = GovernmentRules.hurry(world, world.cities().owner(city)) == GovernmentDef.Hurry.GOLD
@@ -445,7 +445,7 @@ public final class AiPlayer {
     }
 
     private static boolean mine(World world, int player, int unit) {
-        return world.unitExists(unit) && world.unitOwner(unit) == player;
+        return world.units().exists(unit) && world.units().owner(unit) == player;
     }
 
     private static boolean ownCityAt(World world, int player, int tile) {
@@ -459,9 +459,9 @@ public final class AiPlayer {
      */
     private static void settle(World world, int unit, CitySites sites, Pathfinder pathfinder,
                                Pathfinder.Scratch scratch, Reach reach) {
-        int player = world.unitOwner(unit);
-        if (world.unitOrder(unit) == UnitOrder.GO_TO.ordinal()
-                && CityRules.canFound(world, player, world.unitGoal(unit)) == CityRules.FoundCity.OK) {
+        int player = world.units().owner(unit);
+        if (world.units().order(unit) == UnitOrder.GO_TO.ordinal()
+                && CityRules.canFound(world, player, world.units().goal(unit)) == CityRules.FoundCity.OK) {
             return;
         }
         int site = sites.best(unit, reach);
@@ -470,7 +470,7 @@ public final class AiPlayer {
             UnitRules.sentry(world, unit);
             return;
         }
-        int here = world.unitTile(unit);
+        int here = world.units().tile(unit);
         if (site != here && ownCityAt(world, player, here)) {
             // Из города поселенец уходит с провожатым; пока город его достраивает — ждёт, а нет так нет.
             int escort = spareGuard(world, player, here);
@@ -485,7 +485,7 @@ public final class AiPlayer {
         if (site != here) {
             UnitRules.goTo(world, unit, site, pathfinder, scratch);
         }
-        if (world.unitTile(unit) == site) {
+        if (world.units().tile(unit) == site) {
             UnitRules.foundCity(world, unit, null);
         }
         // Основан город или поселенец ещё в пути — место занято для остальных.
@@ -499,14 +499,14 @@ public final class AiPlayer {
     private static int spareGuard(World world, int player, int tile) {
         int spare = World.NONE;
         int count = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             // Только свободные: идущий куда-то или ушедший в поход провожатым не станет.
-            if (!Forces.free(world, player, unit) || !UnitRole.garrison(world.unitDef(unit))) {
+            if (!Forces.free(world, player, unit) || !UnitRole.garrison(world.units().def(unit))) {
                 continue;
             }
             count++;
-            if (spare == World.NONE || world.unitDef(unit).cost() < world.unitDef(spare).cost()
-                    || world.unitDef(unit).cost() == world.unitDef(spare).cost() && unit < spare) {
+            if (spare == World.NONE || world.units().def(unit).cost() < world.units().def(spare).cost()
+                    || world.units().def(unit).cost() == world.units().def(spare).cost() && unit < spare) {
                 spare = unit;
             }
         }
@@ -541,8 +541,8 @@ public final class AiPlayer {
      * издалека опасно: набег идёт как раз к нему, и рабочего ловят под стенами.
      */
     private static int refuge(World world, int unit, long[] danger, Reach reach) {
-        int player = world.unitOwner(unit);
-        reach.flood(world, unit, world.unitMoves(unit));
+        int player = world.units().owner(unit);
+        reach.flood(world, unit, world.units().moves(unit));
         int safe = World.NONE;
         int guarded = World.NONE;
         // Клетки разлива — от ближних к дальним: первая подходящая и есть ближайшая.
@@ -564,7 +564,7 @@ public final class AiPlayer {
         if (guarded != World.NONE) {
             return guarded;
         }
-        int farthest = world.unitTile(unit);
+        int farthest = world.units().tile(unit);
         int best = -1;
         for (int i = 0; i < reach.count(); i++) {
             int away = WorkerPlanner.hostileDistance(world, player, reach.tile(i));
@@ -578,8 +578,8 @@ public final class AiPlayer {
 
     /** Стоит ли на клетке свой юнит, способный защищаться. */
     private static boolean defended(World world, int player, int tile) {
-        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
-            if (world.unitOwner(other) == player && world.unitDef(other).defense() > 0) {
+        for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
+            if (world.units().owner(other) == player && world.units().def(other).defense() > 0) {
                 return true;
             }
         }
@@ -650,15 +650,15 @@ public final class AiPlayer {
         if (count == 0) {
             return;
         }
-        int player = world.unitOwner(jobless[0]);
+        int player = world.units().owner(jobless[0]);
         int surplus = -sites.workersWanted();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             surplus += mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
-                    && !world.unitDef(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
+                    && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
         }
         for (int i = 0; i < count && surplus > 0; i++) {
             int unit = jobless[i];
-            if (!world.unitDef(unit).tags().contains(UnitRules.TAG_JOINS_CITY)) {
+            if (!world.units().def(unit).tags().contains(UnitRules.TAG_JOINS_CITY)) {
                 continue;
             }
             surplus--;
@@ -676,11 +676,11 @@ public final class AiPlayer {
     /** Ближайший свой город, куда юнит может влиться, или {@link World#NONE}. */
     private static int roomyCity(World world, int unit) {
         GridTopology grid = world.map().grid();
-        int tile = world.unitTile(unit);
-        int added = world.unitDef(unit).populationCost();
+        int tile = world.units().tile(unit);
+        int added = world.units().def(unit).populationCost();
         int nearest = World.NONE;
         for (int city = 0; city < world.cities().count(); city++) {
-            if (world.cities().owner(city) == world.unitOwner(unit)
+            if (world.cities().owner(city) == world.units().owner(unit)
                     && world.cities().population(city) + added <= BuildingRules.maxPopulation(world, city)
                     && (nearest == World.NONE
                     || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(nearest)))) {
@@ -694,11 +694,11 @@ public final class AiPlayer {
     private static void work(World world, int unit, WorkerPlanner.Task task, WorkerPlanner works,
                              Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         works.reserve(task.tile());
-        if (task.tile() != world.unitTile(unit)) {
+        if (task.tile() != world.units().tile(unit)) {
             walk(world, unit, task.tile(), works.danger(), pathfinder, scratch);
         }
         // Дошёл в этом же ходу и ход ещё остался — за работу сразу; иначе возьмётся в следующем.
-        if (world.unitTile(unit) == task.tile()) {
+        if (world.units().tile(unit) == task.tile()) {
             WorkRules.start(world, unit, task.job());
         }
     }

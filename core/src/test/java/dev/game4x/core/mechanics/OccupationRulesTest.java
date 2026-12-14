@@ -406,13 +406,13 @@ class OccupationRulesTest {
 
         assertThat(world.cities().owner(city)).isEqualTo(1);
         // Воин прежнего владельца пропал (его номер может достаться новому юниту — номера переиспользуются).
-        assertThat(world.unitExists(warrior) && world.unitOwner(warrior) == 0).isFalse();
+        assertThat(world.units().exists(warrior) && world.units().owner(warrior) == 0).isFalse();
         // Новому владельцу — сильнейший защитник, какого город может строить: копейщик, а не воин и не рабочий.
-        int defender = world.firstUnitAt(at(20, 20));
+        int defender = world.units().firstAt(at(20, 20));
         assertThat(defender).isNotEqualTo(World.NONE);
-        assertThat(world.unitOwner(defender)).isEqualTo(1);
-        assertThat(world.unitDef(defender).id()).isEqualTo("spearman");
-        assertThat(world.nextUnit(defender)).isEqualTo(World.NONE);
+        assertThat(world.units().owner(defender)).isEqualTo(1);
+        assertThat(world.units().def(defender).id()).isEqualTo("spearman");
+        assertThat(world.units().next(defender)).isEqualTo(World.NONE);
         // Вернувшийся город никому не сопротивляется и очков победы не приносит.
         assertThat(world.cities().unsettled(city)).isFalse();
         assertThat(VictoryRules.points(world, 1)).isEqualTo(points);

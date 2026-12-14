@@ -117,18 +117,18 @@ public final class WorkRules {
      * владелец знает нужную технологию.
      */
     public static Work able(World world, int unit, Job job) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Work.NO_UNIT;
         }
         JobDef def = world.rules().job(job);
-        if (def == null || !world.unitDef(unit).tags().contains(job.tag())) {
+        if (def == null || !world.units().def(unit).tags().contains(job.tag())) {
             return Work.CANNOT;
         }
         int tech = world.techIndex(def.requiresTech());
-        if (tech != World.NONE && !world.players().knows(world.unitOwner(unit), tech)) {
+        if (tech != World.NONE && !world.players().knows(world.units().owner(unit), tech)) {
             return Work.NO_TECH;
         }
-        return supplied(world, world.unitOwner(unit), job) ? Work.OK : Work.NO_RESOURCE;
+        return supplied(world, world.units().owner(unit), job) ? Work.OK : Work.NO_RESOURCE;
     }
 
     /** Дошли ли ресурсы, нужные работе, все разом хотя бы до одного города игрока. */
@@ -160,7 +160,7 @@ public final class WorkRules {
         if (able != Work.OK) {
             return able;
         }
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         if (!suits(world, tile, job)) {
             return Work.TERRAIN;
         }
@@ -174,10 +174,10 @@ public final class WorkRules {
             return Work.NO_ROAD;
         }
         if (job == Job.AIRFIELD && world.tileOwner(tile) != World.NONE
-                && world.tileOwner(tile) != world.unitOwner(unit)) {
+                && world.tileOwner(tile) != world.units().owner(unit)) {
             return Work.FOREIGN;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Work.NO_MOVES;
         }
         return Work.OK;
@@ -231,7 +231,7 @@ public final class WorkRules {
 
     /** Сколько работы юнит вкладывает за ход: трудолюбивые — в полтора раза больше. */
     public static int rate(World world, int unit) {
-        CivDef civ = world.players().playerCiv(world.unitOwner(unit));
+        CivDef civ = world.players().playerCiv(world.units().owner(unit));
         int rate = world.rules().workerRate();
         return civ != null && civ.traits().contains(CivDef.INDUSTRIOUS) ? rate * 3 / 2 : rate;
     }
@@ -249,8 +249,8 @@ public final class WorkRules {
     public static int turnsLeft(World world, int tile, Job job) {
         int rate = 0;
         if (world.tileJob(tile, job.slot()) == job.stored()) {
-            for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit)) {
-                rate += world.unitJob(unit) == job.stored() ? rate(world, unit) : 0;
+            for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
+                rate += world.units().job(unit) == job.stored() ? rate(world, unit) : 0;
             }
         }
         return rate == 0 ? 0 : turns(bucket(world, tile, job) - progress(world, tile, job), rate);
@@ -263,11 +263,11 @@ public final class WorkRules {
      * @return число ходов, не меньше одного
      */
     public static int turnsWith(World world, int unit, Job job) {
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         int rate = rate(world, unit);
         if (world.tileJob(tile, job.slot()) == job.stored()) {
-            for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
-                rate += other != unit && world.unitJob(other) == job.stored() ? rate(world, other) : 0;
+            for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
+                rate += other != unit && world.units().job(other) == job.stored() ? rate(world, other) : 0;
             }
         }
         return turns(bucket(world, tile, job) - progress(world, tile, job), Math.max(1, rate));
@@ -288,15 +288,15 @@ public final class WorkRules {
         if (verdict != Work.OK) {
             return verdict;
         }
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         if (world.tileJob(tile, job.slot()) != job.stored()) {
             world.setTileJob(tile, job.slot(), job.stored(), 0);
         }
-        world.setUnitJob(unit, job.stored());
-        world.setUnitMoves(unit, 0);
+        world.units().setJob(unit, job.stored());
+        world.units().setMoves(unit, 0);
         // Взялся за работу сам — прежний приказ отменён; тянущий дорогу до цели продолжает его.
-        if (world.unitOrder(unit) != UnitOrder.ROUTE.ordinal()) {
-            world.setUnitOrder(unit, 0, World.NONE, 0);
+        if (world.units().order(unit) != UnitOrder.ROUTE.ordinal()) {
+            world.units().setOrder(unit, 0, World.NONE, 0);
         }
         return Work.OK;
     }
@@ -317,37 +317,37 @@ public final class WorkRules {
                 world.setTileImprovements(tile, Job.RAILROAD.addTo(world.tileImprovements(tile)));
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitJob(unit) == 0) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().job(unit) == 0) {
                 continue;
             }
-            int tile = world.unitTile(unit);
-            int slot = Job.of(world.unitJob(unit)).slot();
-            if (world.tileJob(tile, slot) == world.unitJob(unit)) {
-                world.setTileJob(tile, slot, world.unitJob(unit), world.tileJobProgress(tile, slot) + rate(world, unit));
+            int tile = world.units().tile(unit);
+            int slot = Job.of(world.units().job(unit)).slot();
+            if (world.tileJob(tile, slot) == world.units().job(unit)) {
+                world.setTileJob(tile, slot, world.units().job(unit), world.tileJobProgress(tile, slot) + rate(world, unit));
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitJob(unit) == 0) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().job(unit) == 0) {
                 continue;
             }
-            int tile = world.unitTile(unit);
-            Job own = Job.of(world.unitJob(unit));
+            int tile = world.units().tile(unit);
+            Job own = Job.of(world.units().job(unit));
             int slot = own.slot();
             int job = world.tileJob(tile, slot);
-            if (job == world.unitJob(unit) && own == Job.COLONY && world.tileOwner(tile) != World.NONE) {
+            if (job == world.units().job(unit) && own == Job.COLONY && world.tileOwner(tile) != World.NONE) {
                 // Пока строилась колония, клетку забрали чьи-то границы, а в границах колонии не бывает
                 // (CityRules.claimBorders их сносит): работа пропадает, рабочий свободен.
                 world.setTileJob(tile, slot, 0, 0);
-            } else if (job == world.unitJob(unit) && world.tileJobProgress(tile, slot) >= bucket(world, tile, own)) {
+            } else if (job == world.units().job(unit) && world.tileJobProgress(tile, slot) >= bucket(world, tile, own)) {
                 if (own.layer() == null) {
-                    clear(world, tile, own, world.unitOwner(unit));
+                    clear(world, tile, own, world.units().owner(unit));
                 } else {
                     complete(world, tile, own);
                 }
                 if (own == Job.COLONY) {
                     // Колонию основал этот рабочий: он уходит в неё.
-                    world.colonies().add(tile, world.unitOwner(unit));
+                    world.colonies().add(tile, world.units().owner(unit));
                     world.removeUnit(unit);
                     continue;
                 }
@@ -360,8 +360,8 @@ public final class WorkRules {
                 }
             }
             // Работа на клетке кончилась или её сменили на другую — рабочий свободен.
-            if (world.tileJob(tile, slot) != world.unitJob(unit)) {
-                world.setUnitJob(unit, 0);
+            if (world.tileJob(tile, slot) != world.units().job(unit)) {
+                world.units().setJob(unit, 0);
             }
         }
     }
@@ -419,9 +419,9 @@ public final class WorkRules {
 
     /** Юнит, вошедший в чужую колонию, уничтожает её. */
     static boolean overrun(World world, int unit) {
-        int colony = world.colonies().at(world.unitTile(unit));
-        return colony != World.NONE && world.colonies().owner(colony) != world.unitOwner(unit)
-                && dropColony(world, world.unitTile(unit));
+        int colony = world.colonies().at(world.units().tile(unit));
+        return colony != World.NONE && world.colonies().owner(colony) != world.units().owner(unit)
+                && dropColony(world, world.units().tile(unit));
     }
 
     private static void complete(World world, int tile, Job job) {

@@ -78,12 +78,12 @@ class CombatRulesTest {
 
         assertThat(CombatRules.canAttack(world, warrior, at(21, 21))).isEqualTo(Attack.OK);
         assertThat(CombatRules.canAttack(world, warrior, at(24, 24))).isEqualTo(Attack.NOT_ADJACENT);
-        assertThat(CombatRules.canAttack(world, warrior, world.unitTile(friend))).isEqualTo(Attack.NO_ENEMY);
+        assertThat(CombatRules.canAttack(world, warrior, world.units().tile(friend))).isEqualTo(Attack.NO_ENEMY);
         assertThat(CombatRules.canAttack(world, warrior, at(21, 19))).isEqualTo(Attack.NO_ENEMY);
         assertThat(CombatRules.canAttack(world, worker, at(21, 21))).isEqualTo(Attack.CANNOT_ATTACK);
         assertThat(CombatRules.canAttack(world, galley, at(23, 21))).isEqualTo(Attack.TERRAIN);
         assertThat(CombatRules.canAttack(world, 99, at(21, 21))).isEqualTo(Attack.NO_UNIT);
-        world.setUnitMoves(warrior, 0);
+        world.units().setMoves(warrior, 0);
         assertThat(CombatRules.canAttack(world, warrior, at(21, 21))).isEqualTo(Attack.NO_MOVES);
         assertThat(CombatRules.winChance(world, warrior, at(21, 21))).isEqualTo(-1);
         // Просто зайти на клетку с врагом по-прежнему нельзя.
@@ -116,8 +116,8 @@ class CombatRulesTest {
         assertThat(CombatRules.defender(world, attacker, at(21, 21))).isEqualTo(spearman);
 
         // Израненный копейщик защищается хуже здорового воина.
-        world.setUnitHitPoints(spearman, 1);
-        assertThat(world.unitTypeIndex(CombatRules.defender(world, attacker, at(21, 21)))).isEqualTo(WARRIOR);
+        world.units().setHitPoints(spearman, 1);
+        assertThat(world.units().type(CombatRules.defender(world, attacker, at(21, 21)))).isEqualTo(WARRIOR);
     }
 
     @Test
@@ -159,17 +159,17 @@ class CombatRulesTest {
 
             assertThat(CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(seed))).isEqualTo(Attack.OK);
 
-            assertThat(world.unitExists(attacker)).isNotEqualTo(world.unitExists(defender));
-            if (world.unitExists(attacker)) {
+            assertThat(world.units().exists(attacker)).isNotEqualTo(world.units().exists(defender));
+            if (world.units().exists(attacker)) {
                 attackerWins++;
                 // Клетка побеждённого опустела — победитель занял её.
-                assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
-                assertThat(world.unitMoves(attacker)).isZero();
-                assertThat(world.unitHitPoints(attacker)).isBetween(1, 3);
-                assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+                assertThat(world.units().tile(attacker)).isEqualTo(at(21, 21));
+                assertThat(world.units().moves(attacker)).isZero();
+                assertThat(world.units().hitPoints(attacker)).isBetween(1, 3);
+                assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
             } else {
-                assertThat(world.unitHitPoints(defender)).isBetween(1, 3);
-                assertThat(world.firstUnitAt(at(20, 20))).isEqualTo(World.NONE);
+                assertThat(world.units().hitPoints(defender)).isBetween(1, 3);
+                assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
             }
         }
         // Мечник (3) против воина (1.1) побеждает примерно в 9 боях из 10: частота сходится с расчётом.
@@ -188,8 +188,8 @@ class CombatRulesTest {
 
         CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
 
-        assertThat(world.unitTile(attacker)).isEqualTo(at(20, 20));
-        assertThat(world.firstUnitAt(at(21, 21))).isEqualTo(second);
+        assertThat(world.units().tile(attacker)).isEqualTo(at(20, 20));
+        assertThat(world.units().firstAt(at(21, 21))).isEqualTo(second);
     }
 
     @Test
@@ -201,7 +201,7 @@ class CombatRulesTest {
 
         CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
 
-        assertThat(world.unitTile(attacker)).isEqualTo(at(21, 21));
+        assertThat(world.units().tile(attacker)).isEqualTo(at(21, 21));
         assertThat(world.cities().owner(city)).isZero();
     }
 
@@ -220,10 +220,10 @@ class CombatRulesTest {
                 won += rounds.attackerWon(round) ? 1 : 0;
             }
             int lost = rounds.count() - won;
-            boolean attackerAlive = world.unitExists(attacker);
+            boolean attackerAlive = world.units().exists(attacker);
             // Бой идёт до трёх потерь одного из двоих, и последний раунд — за победителем.
             assertThat(attackerAlive ? won : lost).isEqualTo(3);
-            assertThat(attackerAlive ? lost : won).isEqualTo(3 - world.unitHitPoints(attackerAlive ? attacker : defender));
+            assertThat(attackerAlive ? lost : won).isEqualTo(3 - world.units().hitPoints(attackerAlive ? attacker : defender));
             assertThat(rounds.attackerWon(rounds.count() - 1)).isEqualTo(attackerAlive);
         }
     }
@@ -236,7 +236,7 @@ class CombatRulesTest {
             int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
             int defender = world.addUnit(WARRIOR, 1, at(21, 21));
             CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(42));
-            hitPoints[run] = world.unitExists(attacker) ? world.unitHitPoints(attacker) : -world.unitHitPoints(defender);
+            hitPoints[run] = world.units().exists(attacker) ? world.units().hitPoints(attacker) : -world.units().hitPoints(defender);
         }
         assertThat(hitPoints[0]).isEqualTo(hitPoints[1]);
     }
@@ -250,12 +250,12 @@ class CombatRulesTest {
         assertThat(CombatRules.winChance(world, attacker, at(21, 21))).isEqualTo(1);
         CombatRules.attack(world, attacker, at(21, 21), new SplittableRandom(1));
 
-        assertThat(world.unitExists(worker)).isFalse();
+        assertThat(world.units().exists(worker)).isFalse();
         // У гражданского юнита здоровья нет, и бой с ним обходится без раундов.
         int other = world.addUnit(WORKER, 1, at(25, 25));
-        assertThat(world.unitMaxHitPoints(other)).isZero();
-        assertThat(world.unitHitPoints(other)).isZero();
-        assertThat(world.unitHitPoints(attacker)).isEqualTo(3);
+        assertThat(world.units().maxHitPoints(other)).isZero();
+        assertThat(world.units().hitPoints(other)).isZero();
+        assertThat(world.units().hitPoints(attacker)).isEqualTo(3);
     }
 
     @Test
@@ -263,17 +263,17 @@ class CombatRulesTest {
         World world = world();
         int resting = world.addUnit(WARRIOR, 0, at(20, 20));
         int walking = world.addUnit(WARRIOR, 0, at(10, 10));
-        world.setUnitHitPoints(resting, 1);
-        world.setUnitHitPoints(walking, 1);
+        world.units().setHitPoints(resting, 1);
+        world.units().setHitPoints(walking, 1);
         UnitRules.move(world, walking, at(11, 11));
 
         UnitRules.endTurn(world);
-        assertThat(world.unitHitPoints(resting)).isEqualTo(2);
-        assertThat(world.unitHitPoints(walking)).isEqualTo(1);
+        assertThat(world.units().hitPoints(resting)).isEqualTo(2);
+        assertThat(world.units().hitPoints(walking)).isEqualTo(1);
 
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
-        assertThat(world.unitHitPoints(resting)).isEqualTo(3);
+        assertThat(world.units().hitPoints(resting)).isEqualTo(3);
     }
 
     @Test
@@ -294,7 +294,7 @@ class CombatRulesTest {
         assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
 
         assertThat(world.cities().owner(capital)).isZero();
-        assertThat(world.unitTile(warrior)).isEqualTo(at(20, 20));
+        assertThat(world.units().tile(warrior)).isEqualTo(at(20, 20));
         assertThat(world.tileOwner(at(21, 21))).isZero();
         assertThat(world.cities().isCapital(capital)).isFalse();
         assertThat(world.cities().isCapital(second)).isTrue();

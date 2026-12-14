@@ -187,12 +187,12 @@ public final class WorkerNeed {
         int cities = world.cityCountOf(player);
         int barbarians = 0;
         int owner = world.barbarianPlayer();
-        if (world.unitCountOf(owner) == 0) {
+        if (world.units().countOf(owner) == 0) {
             return false;
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOwner(unit) == owner && world.unitLand(unit)
-                    && onContinent(world, home, world.unitTile(unit))) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().owner(unit) == owner && world.units().land(unit)
+                    && onContinent(world, home, world.units().tile(unit))) {
                 barbarians++;
             }
         }

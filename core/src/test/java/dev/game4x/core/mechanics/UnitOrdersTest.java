@@ -75,16 +75,16 @@ class UnitOrdersTest {
 
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 21), warrior)).isEqualTo(10);
         assertThat(UnitRules.fortify(world, warrior)).isTrue();
-        assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.FORTIFY.ordinal());
+        assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.FORTIFY.ordinal());
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 21), warrior)).isEqualTo(10 + 25);
         assertThat(MapSnapshot.of(world).unitOrder(warrior)).isEqualTo(UnitOrder.FORTIFY);
         // Укрепившегося «следующий юнит» не предлагает, и приказ переживает конец хода.
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(other);
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.FORTIFY.ordinal());
+        assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.FORTIFY.ordinal());
 
         assertThat(UnitRules.move(world, warrior, at(22, 22))).isEqualTo(Move.OK);
-        assertThat(world.unitOrder(warrior)).isZero();
+        assertThat(world.units().order(warrior)).isZero();
         assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(22, 22), warrior)).isEqualTo(10);
         assertThat(UnitRules.fortify(world, 99)).isFalse();
     }
@@ -99,7 +99,7 @@ class UnitOrdersTest {
 
         CombatRules.attack(world, warrior, at(21, 21), new SplittableRandom(1));
 
-        assertThat(world.unitExists(warrior) ? world.unitOrder(warrior) : 0).isZero();
+        assertThat(world.units().exists(warrior) ? world.units().order(warrior) : 0).isZero();
     }
 
     @Test
@@ -111,12 +111,12 @@ class UnitOrdersTest {
         assertThat(UnitRules.sentry(world, sentry)).isTrue();
         assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(20, 20), sentry)).isEqualTo(10);
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitOrder(sentry)).isEqualTo(UnitOrder.SENTRY.ordinal());
+        assertThat(world.units().order(sentry)).isEqualTo(UnitOrder.SENTRY.ordinal());
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(World.NONE);
 
         world.setUnitTile(stranger, at(21, 21));
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitOrder(sentry)).isZero();
+        assertThat(world.units().order(sentry)).isZero();
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(sentry);
     }
 
@@ -133,21 +133,21 @@ class UnitOrdersTest {
         assertThat(UnitRules.turnsToReach(world, warrior, new int[] {at(20, 20)})).isEqualTo(1);
 
         assertThat(UnitRules.goTo(world, warrior, goal, pathfinder, scratch)).isEqualTo(1);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(22, 20));
-        assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
+        assertThat(world.units().tile(warrior)).isEqualTo(at(22, 20));
+        assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
         assertThat(MapSnapshot.of(world).unitGoal(warrior)).isEqualTo(goal);
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(World.NONE);
 
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitTile(warrior)).isEqualTo(at(24, 20));
-        assertThat(world.unitMoves(warrior)).isZero();
+        assertThat(world.units().tile(warrior)).isEqualTo(at(24, 20));
+        assertThat(world.units().moves(warrior)).isZero();
         for (int turn = 0; turn < 4; turn++) {
-            assertThat(world.unitOrder(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
+            assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
             UnitRules.endTurn(world);
         }
-        assertThat(world.unitTile(warrior)).isEqualTo(goal);
-        assertThat(world.unitOrder(warrior)).isZero();
-        assertThat(world.unitGoal(warrior)).isEqualTo(World.NONE);
+        assertThat(world.units().tile(warrior)).isEqualTo(goal);
+        assertThat(world.units().order(warrior)).isZero();
+        assertThat(world.units().goal(warrior)).isEqualTo(World.NONE);
     }
 
     /**
@@ -161,29 +161,29 @@ class UnitOrdersTest {
         int goal = at(20, 20);
 
         UnitRules.goTo(world, warrior, goal, pathfinder, scratch);
-        int[] path = world.unitPath(warrior);
+        int[] path = world.units().path(warrior);
         assertThat(path).isNotNull();
         assertThat(path[0]).isEqualTo(at(10, 20));
         assertThat(path[path.length - 1]).isEqualTo(goal);
-        assertThat(path[world.unitPathAt(warrior)]).isEqualTo(world.unitTile(warrior));
+        assertThat(path[world.units().pathAt(warrior)]).isEqualTo(world.units().tile(warrior));
         // Следующий ход — по тому же пути, без нового поиска: массив тот же.
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitPath(warrior)).isSameAs(path);
-        assertThat(path[world.unitPathAt(warrior)]).isEqualTo(world.unitTile(warrior));
+        assertThat(world.units().path(warrior)).isSameAs(path);
+        assertThat(path[world.units().pathAt(warrior)]).isEqualTo(world.units().tile(warrior));
 
         // Чужой встал на следующую клетку пути: путь прокладывается заново, в обход.
-        int blocked = path[world.unitPathAt(warrior) + 1];
+        int blocked = path[world.units().pathAt(warrior) + 1];
         world.addUnit(WARRIOR, 1, blocked);
         UnitRules.endTurn(world, pathfinder, scratch);
-        assertThat(world.unitPath(warrior)).isNotSameAs(path);
-        assertThat(world.unitTile(warrior)).isNotEqualTo(blocked);
-        for (int turn = 0; turn < 12 && world.unitOrder(warrior) == UnitOrder.GO_TO.ordinal(); turn++) {
+        assertThat(world.units().path(warrior)).isNotSameAs(path);
+        assertThat(world.units().tile(warrior)).isNotEqualTo(blocked);
+        for (int turn = 0; turn < 12 && world.units().order(warrior) == UnitOrder.GO_TO.ordinal(); turn++) {
             UnitRules.endTurn(world, pathfinder, scratch);
         }
-        assertThat(world.unitTile(warrior)).isEqualTo(goal);
+        assertThat(world.units().tile(warrior)).isEqualTo(goal);
         // Дошёл — приказа нет, и путь забыт.
-        assertThat(world.unitOrder(warrior)).isZero();
-        assertThat(world.unitPath(warrior)).isNull();
+        assertThat(world.units().order(warrior)).isZero();
+        assertThat(world.units().path(warrior)).isNull();
     }
 
     @Test
@@ -195,11 +195,11 @@ class UnitOrdersTest {
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
 
         assertThat(UnitRules.goTo(world, warrior, at(30, 20), pathfinder, scratch)).isZero();
-        assertThat(world.unitOrder(warrior)).isZero();
-        assertThat(world.unitTile(warrior)).isEqualTo(at(20, 20));
+        assertThat(world.units().order(warrior)).isZero();
+        assertThat(world.units().tile(warrior)).isEqualTo(at(20, 20));
         // Приказ идти туда, где юнит уже стоит, выполнен сразу.
         assertThat(UnitRules.goTo(world, warrior, at(20, 20), pathfinder, scratch)).isZero();
-        assertThat(world.unitOrder(warrior)).isZero();
+        assertThat(world.units().order(warrior)).isZero();
     }
 
     @Test
@@ -213,7 +213,7 @@ class UnitOrdersTest {
         assertThat(UnitRules.pillage(world, worker)).isEqualTo(Pillage.CANNOT);
         assertThat(UnitRules.pillage(world, warrior)).isEqualTo(Pillage.OK);
         assertThat(world.tileImprovements(tile)).isEqualTo(Job.ROAD.code());
-        assertThat(world.unitMoves(warrior)).isZero();
+        assertThat(world.units().moves(warrior)).isZero();
         assertThat(UnitRules.pillage(world, warrior)).isEqualTo(Pillage.NO_MOVES);
 
         UnitRules.endTurn(world);
@@ -238,7 +238,7 @@ class UnitOrdersTest {
         assertThat(UnitRules.joinCity(world, warrior)).isEqualTo(Join.CANNOT);
         assertThat(UnitRules.joinCity(world, worker)).isEqualTo(Join.OK);
 
-        assertThat(world.unitExists(worker)).isFalse();
+        assertThat(world.units().exists(worker)).isFalse();
         assertThat(world.cities().population(city)).isEqualTo(before + 1);
         assertThat(CityRules.workingCitizens(world, city)).isEqualTo(before + 1);
     }
@@ -270,17 +270,17 @@ class UnitOrdersTest {
         assertThat(UnitRules.route(world, world.addUnit(WARRIOR, 0, at(10, 10)), goal, Job.ROAD, pathfinder, scratch))
                 .isEqualTo(Work.CANNOT);
         assertThat(UnitRules.route(world, worker, goal, Job.ROAD, pathfinder, scratch)).isEqualTo(Work.OK);
-        assertThat(world.unitOrder(worker)).isEqualTo(UnitOrder.ROUTE.ordinal());
-        assertThat(world.unitJob(worker)).isEqualTo(Job.ROAD.stored());
-        assertThat(world.unitTile(worker)).isEqualTo(at(20, 20));
+        assertThat(world.units().order(worker)).isEqualTo(UnitOrder.ROUTE.ordinal());
+        assertThat(world.units().job(worker)).isEqualTo(Job.ROAD.stored());
+        assertThat(world.units().tile(worker)).isEqualTo(at(20, 20));
 
         int turns = 0;
-        while (world.unitOrder(worker) != 0 && turns < 40) {
+        while (world.units().order(worker) != 0 && turns < 40) {
             UnitRules.endTurn(world, pathfinder, scratch);
             turns++;
         }
-        assertThat(world.unitTile(worker)).isEqualTo(goal);
-        assertThat(world.unitJob(worker)).isZero();
+        assertThat(world.units().tile(worker)).isEqualTo(goal);
+        assertThat(world.units().job(worker)).isZero();
         for (int i = 20; i <= 26; i += 2) {
             assertThat(WorkRules.has(world, at(i, 20), Job.ROAD)).as("road at " + i).isTrue();
         }
@@ -300,7 +300,7 @@ class UnitOrdersTest {
         }
         // Начатую дорогу он достроил, но дальше не пошёл.
         assertThat(WorkRules.has(world, at(20, 20), Job.ROAD)).isTrue();
-        assertThat(world.unitTile(worker)).isEqualTo(at(20, 20));
+        assertThat(world.units().tile(worker)).isEqualTo(at(20, 20));
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(worker);
     }
 
@@ -336,7 +336,7 @@ class UnitOrdersTest {
         int spent = world.addUnit(WARRIOR, 0, tile);
         int second = world.addUnit(WARRIOR, 0, tile);
         world.addUnit(WARRIOR, 1, at(30, 30));
-        world.setUnitMoves(spent, 0);
+        world.units().setMoves(spent, 0);
         UnitRules.fortify(world, second);
 
         // Сам — первым; сходивший не идёт, укрепившийся идёт.
@@ -350,7 +350,7 @@ class UnitOrdersTest {
         for (int unit : UnitRules.stack(world, horseman, true)) {
             UnitRules.goTo(world, unit, at(24, 20), pathfinder, scratch);
         }
-        assertThat(world.unitTile(horseman)).isNotEqualTo(tile);
-        assertThat(world.unitTile(warrior)).isEqualTo(tile);
+        assertThat(world.units().tile(horseman)).isNotEqualTo(tile);
+        assertThat(world.units().tile(warrior)).isEqualTo(tile);
     }
 }

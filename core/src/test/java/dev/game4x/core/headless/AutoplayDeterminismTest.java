@@ -58,8 +58,8 @@ class AutoplayDeterminismTest {
             WorldCheck.check(first, (kind, detail) -> violations.add("turn " + turn + " " + kind + ": " + detail));
         }
         int units = 0;
-        for (int unit = 0; unit < first.unitSlots(); unit++) {
-            units += first.unitExists(unit) ? 1 : 0;
+        for (int unit = 0; unit < first.units().slots(); unit++) {
+            units += first.units().exists(unit) ? 1 : 0;
         }
         return new Outcome(played, first.fingerprint(), first.cities().count(), units, first.ruinCount(), first.victory().winner(),
                 violations);
@@ -106,8 +106,8 @@ class AutoplayDeterminismTest {
         assertThat(changed(before, parts(world))).containsExactly("players");
 
         before = parts(world);
-        int unit = world.firstUnitAt(world.map().startTile(1));
-        world.setUnitMoves(unit, world.unitMoves(unit) - 1);
+        int unit = world.units().firstAt(world.map().startTile(1));
+        world.units().setMoves(unit, world.units().moves(unit) - 1);
         assertThat(changed(before, parts(world))).containsExactly("units");
 
         before = parts(world);

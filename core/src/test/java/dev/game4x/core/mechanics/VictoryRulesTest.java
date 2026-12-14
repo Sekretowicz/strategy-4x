@@ -64,7 +64,7 @@ class VictoryRulesTest {
 
         // Города нет, поселенца нет — держава уничтожена вместе с уцелевшим отрядом.
         assertThat(world.victory().playerDefeated(1)).isTrue();
-        assertThat(world.unitExists(straggler)).isFalse();
+        assertThat(world.units().exists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.CONQUEST);
         assertThat(VictoryRules.winner(world)).isZero();
         assertThat(VictoryRules.won(world, 1)).isFalse();
@@ -85,7 +85,7 @@ class VictoryRulesTest {
 
         // Победы нет, но держава без городов и поселенцев, у которой города отбирали, выбывает.
         assertThat(world.victory().playerDefeated(1)).isTrue();
-        assertThat(world.unitExists(straggler)).isFalse();
+        assertThat(world.units().exists(straggler)).isFalse();
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
         // Война с выбывшим кончилась: добивший свободен для новой войны и союза.
         assertThat(world.diplomacy().atWar(0, 1)).isFalse();
@@ -124,7 +124,7 @@ class VictoryRulesTest {
                 .isEqualTo(CombatRules.Attack.OK);
 
         assertThat(world.victory().playerDefeated(1)).isTrue();
-        assertThat(world.unitExists(guard)).isFalse();
+        assertThat(world.units().exists(guard)).isFalse();
         assertThat(world.cities().count()).isEqualTo(2);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(world.tileOwner(at(30, 10))).isEqualTo(World.NONE);
@@ -170,7 +170,7 @@ class VictoryRulesTest {
         assertThat(world.cityAt(at(30, 30))).isEqualTo(World.NONE);
         // Взятый город остался у победителя, и его юнит стоит в нём.
         assertThat(world.cities().owner(world.cityAt(at(20, 20)))).isZero();
-        assertThat(world.unitTile(tank)).isEqualTo(at(20, 20));
+        assertThat(world.units().tile(tank)).isEqualTo(at(20, 20));
     }
 
     @Test

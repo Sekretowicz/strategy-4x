@@ -50,20 +50,20 @@ public final class StackAssault implements Commander {
         int present = 0;
         // Бойцы с одной клетки идут к месту сбора по одному пути: он ищется раз на клетку.
         SharedPaths paths = new SharedPaths();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)) {
                 continue;
             }
-            if (world.unitOrderJob(unit) == Forces.UNDER_WAY) {
+            if (world.units().orderJob(unit) == Forces.UNDER_WAY) {
                 launched = true;
                 continue;
             }
-            if (world.unitTile(unit) != campaign.muster()) {
+            if (world.units().tile(unit) != campaign.muster()) {
                 paths.moveToward(world, unit, campaign.muster(), pathfinder, scratch);
             }
-            if (world.unitTile(unit) == campaign.muster()) {
+            if (world.units().tile(unit) == campaign.muster()) {
                 present++;
-                ready += Forces.attacker(world.unitDef(unit)) ? CombatRules.attackPower(world, unit) : 0;
+                ready += Forces.attacker(world.units().def(unit)) ? CombatRules.attackPower(world, unit) : 0;
             }
         }
         // Опоздавшие к выступлению идут следом сами.
@@ -72,9 +72,9 @@ public final class StackAssault implements Commander {
                 || !Forces.groupWears(world, player, target, weights.wearPermille()))) {
             return;
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
-                    && world.unitTile(unit) == campaign.muster()) {
+                    && world.units().tile(unit) == campaign.muster()) {
                 Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.UNDER_WAY);
             }
         }
@@ -96,11 +96,11 @@ public final class StackAssault implements Commander {
     static void march(World world, int player, UnitOrder order, int target, Pathfinder pathfinder,
                       Pathfinder.Scratch scratch) {
         GridTopology grid = world.map().grid();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!marching(world, player, order, unit, target) || grid.distance(world.unitTile(unit), target) <= 1) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!marching(world, player, order, unit, target) || grid.distance(world.units().tile(unit), target) <= 1) {
                 continue;
             }
-            int tile = world.unitTile(unit);
+            int tile = world.units().tile(unit);
             int leader = leader(world, player, order, unit, target);
             if (leader != unit) {
                 continue;
@@ -116,15 +116,15 @@ public final class StackAssault implements Commander {
                 path = toBarrier(world, leader, stage, pathfinder, scratch);
             }
             int steps = UnitRules.moveAlong(world, leader, path, path.length - 1);
-            int reached = world.unitTile(leader);
+            int reached = world.units().tile(leader);
             if (reached == tile) {
                 continue;
             }
-            for (int other = world.firstUnitAt(tile); other != World.NONE; ) {
-                int next = world.nextUnit(other);
+            for (int other = world.units().firstAt(tile); other != World.NONE; ) {
+                int next = world.units().next(other);
                 if (marching(world, player, order, other, target)) {
                     UnitRules.moveAlong(world, other, path, steps);
-                    if (world.unitExists(other) && world.unitTile(other) != reached) {
+                    if (world.units().exists(other) && world.units().tile(other) != reached) {
                         UnitRules.moveToward(world, other, reached, pathfinder, scratch);
                     }
                 }
@@ -136,10 +136,10 @@ public final class StackAssault implements Commander {
     /** Вожак стопки: самый медленный из выступивших на клетке этого юнита; при равенстве — меньший номер. */
     private static int leader(World world, int player, UnitOrder order, int unit, int target) {
         int leader = unit;
-        for (int other = world.firstUnitAt(world.unitTile(unit)); other != World.NONE; other = world.nextUnit(other)) {
+        for (int other = world.units().firstAt(world.units().tile(unit)); other != World.NONE; other = world.units().next(other)) {
             if (marching(world, player, order, other, target)
-                    && (world.unitDef(other).moves() < world.unitDef(leader).moves()
-                    || world.unitDef(other).moves() == world.unitDef(leader).moves() && other < leader)) {
+                    && (world.units().def(other).moves() < world.units().def(leader).moves()
+                    || world.units().def(other).moves() == world.units().def(leader).moves() && other < leader)) {
                 leader = other;
             }
         }
@@ -167,9 +167,9 @@ public final class StackAssault implements Commander {
         int player = campaign.player();
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!marching(world, player, unit, target) || grid.distance(world.unitTile(unit), target) <= 1
-                    || world.unitMoves(unit) <= 0 || leader(world, player, UnitOrder.ASSAULT, unit, target) != unit) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!marching(world, player, unit, target) || grid.distance(world.units().tile(unit), target) <= 1
+                    || world.units().moves(unit) <= 0 || leader(world, player, UnitOrder.ASSAULT, unit, target) != unit) {
                 continue;
             }
             int stage = stage(world, unit, target);
@@ -180,12 +180,12 @@ public final class StackAssault implements Commander {
             if (path.length < 2 || !UnitRules.enemyInTheField(world, unit, path[1])) {
                 continue;
             }
-            int tile = world.unitTile(unit);
+            int tile = world.units().tile(unit);
             int barrier = path[1];
-            for (int guard = world.unitSlots(); guard > 0 && CombatRules.hasEnemy(world, player, barrier); guard--) {
+            for (int guard = world.units().slots(); guard > 0 && CombatRules.hasEnemy(world, player, barrier); guard--) {
                 int best = World.NONE;
                 double bestChance = weights.wearPermille() / 1000.0;
-                for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+                for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
                     double chance = marching(world, player, other, target) ? CombatRules.winChance(world, other, barrier) : -1;
                     if (chance >= bestChance) {
                         bestChance = chance;
@@ -206,7 +206,7 @@ public final class StackAssault implements Commander {
 
     static boolean marching(World world, int player, UnitOrder order, int unit, int target) {
         return Forces.member(world, player, unit, order, target)
-                && world.unitOrderJob(unit) == Forces.UNDER_WAY && world.unitCarrier(unit) == World.NONE;
+                && world.units().orderJob(unit) == Forces.UNDER_WAY && world.units().carrier(unit) == World.NONE;
     }
 
     /**
@@ -217,7 +217,7 @@ public final class StackAssault implements Commander {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int from = world.unitTile(unit);
+        int from = world.units().tile(unit);
         int best = World.NONE;
         int bestScore = Integer.MIN_VALUE;
         for (int d = 0; d < directions; d++) {
@@ -240,12 +240,12 @@ public final class StackAssault implements Commander {
         int player = campaign.player();
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
-        for (int guard = world.unitSlots(); guard > 0; guard--) {
+        for (int guard = world.units().slots(); guard > 0; guard--) {
             if (Forces.done(world, campaign)) {
                 trace.captured(campaign);
                 // Группа входит во взятый город: гарнизон усмиряет сопротивление и не даёт городу уйти обратно.
-                for (int unit = 0; unit < world.unitSlots(); unit++) {
-                    if (marching(world, player, unit, target) && grid.distance(world.unitTile(unit), target) == 1) {
+                for (int unit = 0; unit < world.units().slots(); unit++) {
+                    if (marching(world, player, unit, target) && grid.distance(world.units().tile(unit), target) == 1) {
                         UnitRules.move(world, unit, target);
                     }
                 }
@@ -255,7 +255,7 @@ public final class StackAssault implements Commander {
             // Город пуст — его занимает первый, кто может войти.
             if (!CombatRules.hasEnemy(world, player, target)) {
                 int walker = World.NONE;
-                for (int unit = 0; unit < world.unitSlots() && walker == World.NONE; unit++) {
+                for (int unit = 0; unit < world.units().slots() && walker == World.NONE; unit++) {
                     if (marching(world, player, unit, target) && UnitRules.canMove(world, unit, target) == UnitRules.Move.OK
                             && UnitRules.canCapture(world, unit, target)) {
                         walker = unit;
@@ -272,18 +272,18 @@ public final class StackAssault implements Commander {
             // Вся ли группа у стен и цела ли: тогда ждать ей нечего — ни отставших, ни выздоровления.
             boolean settled = true;
             int near = 0;
-            for (int unit = 0; unit < world.unitSlots(); unit++) {
+            for (int unit = 0; unit < world.units().slots(); unit++) {
                 if (!marching(world, player, unit, target)) {
                     continue;
                 }
-                if (grid.distance(world.unitTile(unit), target) != 1) {
+                if (grid.distance(world.units().tile(unit), target) != 1) {
                     settled = false;
                     continue;
                 }
                 near++;
                 // Без очков хода юнит только что подошёл: его шанс ещё не известен.
-                settled &= world.unitHitPoints(unit) >= world.unitMaxHitPoints(unit) && world.unitMoves(unit) > 0;
-                UnitDef def = world.unitDef(unit);
+                settled &= world.units().hitPoints(unit) >= world.units().maxHitPoints(unit) && world.units().moves(unit) > 0;
+                UnitDef def = world.units().def(unit);
                 stack += Forces.attacker(def) ? CombatRules.attackPower(world, unit) : 0;
                 double chance = CombatRules.winChance(world, unit, target);
                 if (chance < 0 || !Forces.attacker(def) && chance * 1000 < weights.attackPermille()) {
@@ -323,9 +323,9 @@ public final class StackAssault implements Commander {
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
         int latest = Integer.MIN_VALUE;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (marching(world, player, unit, target) && grid.distance(world.unitTile(unit), target) == 1) {
-                latest = Math.max(latest, world.unitOrderTurn(unit));
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (marching(world, player, unit, target) && grid.distance(world.units().tile(unit), target) == 1) {
+                latest = Math.max(latest, world.units().orderTurn(unit));
             }
         }
         return latest != Integer.MIN_VALUE && world.turn() - latest > weights.patience() + campaign.turns();
@@ -340,14 +340,14 @@ public final class StackAssault implements Commander {
         int player = campaign.player();
         int target = campaign.targetTile();
         GridTopology grid = world.map().grid();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!Forces.member(world, player, unit, UnitOrder.ASSAULT, target)) {
                 continue;
             }
-            boolean aboard = world.unitCarrier(unit) != World.NONE;
-            boolean underWay = world.unitOrderJob(unit) == Forces.UNDER_WAY;
-            if (aboard || underWay && grid.distance(world.unitTile(unit), target) > 1
-                    || !underWay && world.turn() - world.unitOrderTurn(unit) <= weights.patience()) {
+            boolean aboard = world.units().carrier(unit) != World.NONE;
+            boolean underWay = world.units().orderJob(unit) == Forces.UNDER_WAY;
+            if (aboard || underWay && grid.distance(world.units().tile(unit), target) > 1
+                    || !underWay && world.turn() - world.units().orderTurn(unit) <= weights.patience()) {
                 return true;
             }
         }
@@ -368,9 +368,9 @@ public final class StackAssault implements Commander {
                                RandomGenerator random, MilitaryTrace trace) {
         CombatRules.Rounds rounds = new CombatRules.Rounds();
         Forces.fight(world, unit, tile, random, rounds, trace);
-        boolean won = world.unitExists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
+        boolean won = world.units().exists(unit) && rounds.retreated() != CombatRules.Rounds.ATTACKER;
         trace.attacked(campaign, unit, tile, fromShip, won);
-        if (world.unitExists(unit)) {
+        if (world.units().exists(unit)) {
             Forces.enlist(world, unit, UnitOrder.ASSAULT, campaign.targetTile(), Forces.UNDER_WAY);
         }
     }

@@ -253,7 +253,7 @@ class MoodRulesTest {
         WorkRules.endTurn(world);
 
         // Рабочий ушёл в колонию.
-        assertThat(world.unitExists(worker)).isFalse();
+        assertThat(world.units().exists(worker)).isFalse();
         assertThat(world.colonies().at(at(20, 26))).isNotEqualTo(World.NONE);
         assertThat(world.colonies().owner(world.colonies().at(at(20, 26)))).isZero();
         assertThat(MapSnapshot.of(world).colonyCount()).isEqualTo(1);
@@ -265,7 +265,7 @@ class MoodRulesTest {
 
         // Вошёл чужой юнит — колонии нет.
         int enemy = world.addUnit(WARRIOR, 1, at(21, 27));
-        world.setUnitMoves(enemy, world.moveScale());
+        world.units().setMoves(enemy, world.moveScale());
         assertThat(UnitRules.move(world, enemy, at(20, 26))).isEqualTo(UnitRules.Move.OK);
         assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
@@ -300,8 +300,8 @@ class MoodRulesTest {
 
         assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
-        assertThat(world.unitExists(worker)).isTrue();
-        assertThat(world.unitJob(worker)).isZero();
+        assertThat(world.units().exists(worker)).isTrue();
+        assertThat(world.units().job(worker)).isZero();
     }
 
     @Test
@@ -326,9 +326,9 @@ class MoodRulesTest {
         assertMood(world, city, 0, 0, 4, 0);
         world.addBuilding(city, CIRCUS);
 
-        int units = world.unitSlots();
+        int units = world.units().slots();
         CityRules.endTurn(world, city);
-        assertThat(world.unitSlots()).isEqualTo(units + 1);
+        assertThat(world.units().slots()).isEqualTo(units + 1);
         // Через двадцать ходов забыт один, ещё через двадцать — второй.
         world.cities().setResentment(city, 21);
         assertThat(MoodRules.resentful(world, city)).isEqualTo(2);

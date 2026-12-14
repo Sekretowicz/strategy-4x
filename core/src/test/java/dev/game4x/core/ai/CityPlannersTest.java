@@ -298,14 +298,14 @@ class CityPlannersTest {
         fixture.play(world, 1);
 
         // Ушли вдвоём, дешёвый — в провожатых; сильный остался городу.
-        assertThat(world.unitTile(settler)).isNotEqualTo(fixture.at(20, 20));
-        assertThat(world.unitTile(escort)).isEqualTo(world.unitTile(settler));
-        assertThat(world.unitTile(guard)).isEqualTo(fixture.at(20, 20));
+        assertThat(world.units().tile(settler)).isNotEqualTo(fixture.at(20, 20));
+        assertThat(world.units().tile(escort)).isEqualTo(world.units().tile(settler));
+        assertThat(world.units().tile(guard)).isEqualTo(fixture.at(20, 20));
 
         fixture.play(world, 14);
 
         assertThat(world.cityCountOf(0)).isEqualTo(2);
-        assertThat(world.unitTile(escort)).isEqualTo(world.cities().tile(1));
+        assertThat(world.units().tile(escort)).isEqualTo(world.cities().tile(1));
     }
 
     @Test
@@ -321,7 +321,7 @@ class CityPlannersTest {
 
         fixture.play(world, 1);
 
-        assertThat(world.unitTile(settler)).isNotEqualTo(fixture.at(20, 20));
+        assertThat(world.units().tile(settler)).isNotEqualTo(fixture.at(20, 20));
     }
 
     /** Тундра, где селиться негде, и луг вплотную к городу: жителям есть где стоять, рабочему — что улучшать. */

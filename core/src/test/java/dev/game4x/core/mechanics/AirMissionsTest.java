@@ -115,10 +115,10 @@ public class AirMissionsTest {
         assertThat(sortie.stopped).isEqualTo(Sortie.NOTHING);
         assertThat(sortie.strike.shots).isEqualTo(3);
         assertThat(sortie.strike.unitsKilled).isEqualTo(1);
-        assertThat(world.unitExists(target)).isFalse();
-        assertThat(world.unitExists(bomber)).isTrue();
-        assertThat(world.unitTile(bomber)).isEqualTo(home);
-        assertThat(world.unitMoves(bomber)).isZero();
+        assertThat(world.units().exists(target)).isFalse();
+        assertThat(world.units().exists(bomber)).isTrue();
+        assertThat(world.units().tile(bomber)).isEqualTo(home);
+        assertThat(world.units().moves(bomber)).isZero();
         assertThat(AirRules.canBomb(world, bomber, field)).isEqualTo(Bombard.NO_MOVES);
     }
 
@@ -161,16 +161,16 @@ public class AirMissionsTest {
         assertThat(sortie.shotDown).isTrue();
         assertThat(sortie.interceptorLost).isFalse();
         assertThat(sortie.interceptorOwner).isEqualTo(1);
-        assertThat(world.unitExists(first)).isFalse();
-        assertThat(world.unitHitPoints(target)).isEqualTo(3);
-        assertThat(world.unitHitPoints(fighter)).isEqualTo(3);
-        assertThat(world.unitMoves(fighter)).isZero();
+        assertThat(world.units().exists(first)).isFalse();
+        assertThat(world.units().hitPoints(target)).isEqualTo(3);
+        assertThat(world.units().hitPoints(fighter)).isEqualTo(3);
+        assertThat(world.units().moves(fighter)).isZero();
         assertThat(AirRules.patrolling(world, fighter)).isTrue();
 
         // Второй вылет того же хода перехватывать уже некому.
         AirRules.bomb(world, second, field, dice(0, 0), sortie);
         assertThat(sortie.stopped).isEqualTo(Sortie.NOTHING);
-        assertThat(world.unitExists(target)).isFalse();
+        assertThat(world.units().exists(target)).isFalse();
 
         // С новым ходом истребитель снова на страже.
         UnitRules.endTurn(world);
@@ -188,8 +188,8 @@ public class AirMissionsTest {
         // Бросок 50 из ста при шансе 50 % — перехвата нет: бомбы падают.
         AirRules.bomb(world, world.addUnit(BOMBER, 0, home), field, dice(0, 50), sortie);
         assertThat(sortie.stopped).isEqualTo(Sortie.NOTHING);
-        assertThat(world.unitExists(target)).isFalse();
-        assertThat(world.unitMoves(fighter)).isPositive();
+        assertThat(world.units().exists(target)).isFalse();
+        assertThat(world.units().moves(fighter)).isPositive();
 
         // Перехват состоялся, но все раунды за бомбардировщиком: истребитель сбит, а вылет всё равно сорван.
         int second = world.addUnit(SPEARMAN, 1, field);
@@ -198,10 +198,10 @@ public class AirMissionsTest {
         assertThat(sortie.stopped).isEqualTo(Sortie.INTERCEPTOR);
         assertThat(sortie.shotDown).isFalse();
         assertThat(sortie.interceptorLost).isTrue();
-        assertThat(world.unitExists(fighter)).isFalse();
-        assertThat(world.unitExists(bomber)).isTrue();
-        assertThat(world.unitMoves(bomber)).isZero();
-        assertThat(world.unitHitPoints(second)).isEqualTo(3);
+        assertThat(world.units().exists(fighter)).isFalse();
+        assertThat(world.units().exists(bomber)).isTrue();
+        assertThat(world.units().moves(bomber)).isZero();
+        assertThat(world.units().hitPoints(second)).isEqualTo(3);
         assertThat(sortie.strike.shots).isZero();
     }
 
@@ -234,15 +234,15 @@ public class AirMissionsTest {
         AirRules.bomb(world, first, rival, dice(0, 0), sortie);
         assertThat(sortie.stopped).isEqualTo(Sortie.BATTERY);
         assertThat(sortie.shotDown).isTrue();
-        assertThat(world.unitExists(first)).isFalse();
+        assertThat(world.units().exists(first)).isFalse();
 
         // Сработала и промахнулась: самолёт цел, но бомб не сбросил.
         int second = world.addUnit(BOMBER, 0, home);
         AirRules.bomb(world, second, rival, dice(0.999, 0), sortie);
         assertThat(sortie.stopped).isEqualTo(Sortie.BATTERY);
         assertThat(sortie.shotDown).isFalse();
-        assertThat(world.unitExists(second)).isTrue();
-        assertThat(world.unitMoves(second)).isZero();
+        assertThat(world.units().exists(second)).isTrue();
+        assertThat(world.units().moves(second)).isZero();
         assertThat(world.cities().population(city)).isEqualTo(3);
 
         // Не сработала — будто батареи нет: бомбы падают на город.
@@ -265,8 +265,8 @@ public class AirMissionsTest {
         AirRules.bomb(world, first, field, dice(0, 99), sortie);
         assertThat(sortie.stopped).isEqualTo(Sortie.FLAK);
         assertThat(sortie.shotDown).isTrue();
-        assertThat(world.unitExists(first)).isFalse();
-        assertThat(world.unitHitPoints(target)).isEqualTo(3);
+        assertThat(world.units().exists(first)).isFalse();
+        assertThat(world.units().hitPoints(target)).isEqualTo(3);
 
         // Промахнулась — самолёт долетел.
         AirRules.bomb(world, world.addUnit(BOMBER, 0, home), field, dice(0.999, 99), sortie);
@@ -293,7 +293,7 @@ public class AirMissionsTest {
         assertThat(AirRules.patrol(world, world.addUnit(BOMBER, 0, home))).isFalse();
         assertThat(AirRules.patrol(world, world.addUnit(SPEARMAN, 0, home))).isFalse();
         assertThat(AirRules.patrol(world, fighter)).isTrue();
-        assertThat(world.unitOrder(fighter)).isEqualTo(UnitOrder.INTERCEPT.ordinal());
+        assertThat(world.units().order(fighter)).isEqualTo(UnitOrder.INTERCEPT.ordinal());
         // Дежурного «следующий юнит» игроку не предлагает.
         assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isNotEqualTo(fighter);
 

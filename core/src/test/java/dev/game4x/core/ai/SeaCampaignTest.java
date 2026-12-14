@@ -108,7 +108,7 @@ class SeaCampaignTest {
         // Охраны нет и построить её нечем: поход, из которого конвой не выйдет, войска в порту не держит.
         assertThat(log.planned).isEmpty();
         assertThat(log.sailed).isZero();
-        assertThat(world.unitTile(caravel)).isEqualTo(port);
+        assertThat(world.units().tile(caravel)).isEqualTo(port);
         assertThat(world.cities().owner(world.cityAt(target))).isEqualTo(1);
     }
 
@@ -227,13 +227,13 @@ class SeaCampaignTest {
         recruiter.recruit(world, campaign);
 
         // Дальняя идёт, но нужду не закрывает: производство просит охрану у порта.
-        assertThat(world.unitOrder(far)).isEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(world.units().order(far)).isEqualTo(UnitOrder.ESCORT.ordinal());
         assertThat(recruiter.demand(world, campaign).escorts()).isPositive();
         // Своя появилась у порта: она в охране, дальняя свободна.
         int near = world.addUnit(TRIREME, 0, port);
         recruiter.recruit(world, campaign);
-        assertThat(world.unitOrder(near)).isEqualTo(UnitOrder.ESCORT.ordinal());
-        assertThat(world.unitOrder(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(world.units().order(near)).isEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(world.units().order(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
         assertThat(recruiter.demand(world, campaign).escorts()).isZero();
     }
 
@@ -295,13 +295,13 @@ class SeaCampaignTest {
         // Досягаемость — десять клеток (на этой карте 45 покрывают всё); триера в двадцати.
         int reach = 10;
         int far = world.addUnit(TRIREME, 0, fixture.at(28, 50));
-        assertThat(Forces.nearPort(world, world.unitTile(far), port, reach)).isFalse();
+        assertThat(Forces.nearPort(world, world.units().tile(far), port, reach)).isFalse();
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).plan(world, 0);
         ForceRecruiter recruiter = new ForceRecruiter(MilitaryAi.Weights.DEFAULT, reach);
         recruiter.recruit(world, campaign);
 
         // Одинокий корабль издалека топят по пути: его не зовут, охрану строят у порта.
-        assertThat(world.unitOrder(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
+        assertThat(world.units().order(far)).isNotEqualTo(UnitOrder.ESCORT.ordinal());
         assertThat(recruiter.demand(world, campaign).escorts()).isPositive();
     }
 
@@ -350,9 +350,9 @@ class SeaCampaignTest {
         fixture.play(world, 60, new SplittableRandom(11), log);
 
         boolean fleet = false;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            fleet |= world.unitExists(unit) && world.unitOwner(unit) == 0
-                    && world.unitDef(unit).tags().contains(UnitRules.TAG_SEA);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            fleet |= world.units().exists(unit) && world.units().owner(unit) == 0
+                    && world.units().def(unit).tags().contains(UnitRules.TAG_SEA);
         }
         assertThat(fleet || log.captured > 0).isTrue();
         assertThat(log.sailedAlone).isZero();
@@ -450,7 +450,7 @@ class SeaCampaignTest {
         int galley = world.addUnit(GALLEY, 1, fixture.at(26, 12));
         int caravel = world.addUnit(CARAVEL, 1, fixture.at(26, 8));
         int cargo = world.addUnit(ARCHER, 1, fixture.at(26, 8));
-        world.setUnitCarrier(cargo, caravel);
+        world.units().setCarrier(cargo, caravel);
         LandCampaignTest.Log log = new LandCampaignTest.Log();
 
         new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, new dev.game4x.core.path.Pathfinder(fixture.grid),
@@ -458,8 +458,8 @@ class SeaCampaignTest {
 
         // Бой был с каравеллой: кто-то из двоих погиб, а пустую галеру не тронули.
         assertThat(log.hunts).isEqualTo(1);
-        assertThat(world.unitExists(caravel) && world.unitExists(hunter)).isFalse();
-        assertThat(world.unitHitPoints(galley)).isEqualTo(world.unitMaxHitPoints(galley));
+        assertThat(world.units().exists(caravel) && world.units().exists(hunter)).isFalse();
+        assertThat(world.units().hitPoints(galley)).isEqualTo(world.units().maxHitPoints(galley));
     }
 
     @Test
@@ -472,8 +472,8 @@ class SeaCampaignTest {
                     new SplittableRandom(1), MilitaryTrace.NONE);
             UnitRules.endTurn(world);
         }
-        assertThat(world.unitTile(ship)).isEqualTo(port);
-        assertThat(world.unitOrder(ship)).isEqualTo(UnitOrder.SENTRY.ordinal());
+        assertThat(world.units().tile(ship)).isEqualTo(port);
+        assertThat(world.units().order(ship)).isEqualTo(UnitOrder.SENTRY.ordinal());
     }
 
     @Test
@@ -488,7 +488,7 @@ class SeaCampaignTest {
             UnitRules.endTurn(world);
         }
         // Добычи на море нет: фрегат встал у вражеского города, откуда его достаёт выстрелом.
-        assertThat(fixture.grid.distance(world.unitTile(frigate), target)).isEqualTo(1);
+        assertThat(fixture.grid.distance(world.units().tile(frigate), target)).isEqualTo(1);
     }
 
     @Test
@@ -556,7 +556,7 @@ class SeaCampaignTest {
         int caravel = world.addUnit(CARAVEL, 0, at);
         int trireme = world.addUnit(TRIREME, 0, at);
         int archer = world.addUnit(ARCHER, 0, at);
-        world.setUnitCarrier(archer, caravel);
+        world.units().setCarrier(archer, caravel);
         int raider = world.addUnit(TRIREME, 1, fixture.at(26, 10));
 
         assertThat(dev.game4x.core.mechanics.CombatRules.defender(world, raider, at)).isEqualTo(trireme);
@@ -569,8 +569,8 @@ class SeaCampaignTest {
         world.addUnit(CARAVEL, 0, port);
         MilitaryAi.DEFAULT.prepare(world, 0, MilitaryTrace.NONE);
         int ferries = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            ferries += world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.FERRY.ordinal() ? 1 : 0;
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            ferries += world.units().exists(unit) && world.units().order(unit) == UnitOrder.FERRY.ordinal() ? 1 : 0;
         }
         assertThat(ferries).isEqualTo(1);
     }

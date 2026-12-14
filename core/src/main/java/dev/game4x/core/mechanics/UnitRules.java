@@ -116,23 +116,23 @@ public final class UnitRules {
      */
     public static Move canStand(World world, int unit, int tile) {
         WorldMap map = world.map();
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         int city = world.cityAt(tile);
         if (city != World.NONE && world.cities().owner(city) != owner && !canCapture(world, unit, tile)) {
             return Move.FOREIGN;
         }
-        if (world.unitAir(unit)) {
+        if (world.units().air(unit)) {
             // Самолёт стоит только на базе (свой город, аэродром) или на своём авианосце (AirRules).
             return AirRules.canLand(world, unit, tile) ? Move.OK : Move.TERRAIN;
         }
-        boolean sea = world.unitSea(unit);
+        boolean sea = world.units().sea(unit);
         boolean ownCity = city != World.NONE && world.cities().owner(city) == owner;
         boolean boards = !sea && map.isWater(tile) && TransportRules.transportFor(world, unit, tile) != World.NONE;
         if (map.isWater(tile) != sea && !(sea && ownCity) && !boards || !sea && !boards && map.impassable(tile)) {
             return Move.TERRAIN;
         }
-        int other = world.firstUnitAt(tile);
-        if (other != World.NONE && world.unitOwner(other) != owner) {
+        int other = world.units().firstAt(tile);
+        if (other != World.NONE && world.units().owner(other) != owner) {
             return Move.FOREIGN;
         }
         return Move.OK;
@@ -145,12 +145,12 @@ public final class UnitRules {
      */
     public static boolean canCapture(World world, int unit, int tile) {
         int city = world.cityAt(tile);
-        UnitDef def = world.unitDef(unit);
-        return city != World.NONE && world.cities().owner(city) != world.unitOwner(unit)
-                && world.unitOwner(unit) != world.barbarianPlayer()
-                && !DiplomacyRules.lockedPeace(world, world.unitOwner(unit), world.cities().owner(city))
-                && world.firstUnitAt(tile) == World.NONE && def.attack() > 0
-                && world.unitLand(unit);
+        UnitDef def = world.units().def(unit);
+        return city != World.NONE && world.cities().owner(city) != world.units().owner(unit)
+                && world.units().owner(unit) != world.barbarianPlayer()
+                && !DiplomacyRules.lockedPeace(world, world.units().owner(unit), world.cities().owner(city))
+                && world.units().firstAt(tile) == World.NONE && def.attack() > 0
+                && world.units().land(unit);
     }
 
     /**
@@ -160,18 +160,18 @@ public final class UnitRules {
      */
     public static boolean seizesInPeace(World world, int unit, int tile) {
         return canCapture(world, unit, tile)
-                && !DiplomacyRules.atWar(world, world.unitOwner(unit), world.cities().owner(world.cityAt(tile)));
+                && !DiplomacyRules.atWar(world, world.units().owner(unit), world.cities().owner(world.cityAt(tile)));
     }
 
     /** Может ли юнит прямо сейчас шагнуть на соседнюю клетку. */
     public static Move canMove(World world, int unit, int tile) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Move.NO_UNIT;
         }
-        if (world.map().grid().distance(world.unitTile(unit), tile) != 1) {
+        if (world.map().grid().distance(world.units().tile(unit), tile) != 1) {
             return Move.NOT_ADJACENT;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Move.NO_MOVES;
         }
         return canStand(world, unit, tile);
@@ -189,19 +189,19 @@ public final class UnitRules {
         if (verdict == Move.OK) {
             if (canCapture(world, unit, tile)) {
                 // Захват города у того, с кем мир, — объявление войны.
-                DiplomacyRules.provoke(world, world.unitOwner(unit), world.cities().owner(world.cityAt(tile)));
-                CityRules.capture(world, world.cityAt(tile), world.unitOwner(unit));
+                DiplomacyRules.provoke(world, world.units().owner(unit), world.cities().owner(world.cityAt(tile)));
+                CityRules.capture(world, world.cityAt(tile), world.units().owner(unit));
             }
-            int cost = stepCost(world, unit, world.unitTile(unit), tile);
+            int cost = stepCost(world, unit, world.units().tile(unit), tile);
             // Ушёл с клетки — работу на ней бросил; укрепившийся и часовой, сойдя с места, уже не они.
-            world.setUnitJob(unit, 0);
-            int order = world.unitOrder(unit);
+            world.units().setJob(unit, 0);
+            int order = world.units().order(unit);
             if (order == UnitOrder.FORTIFY.ordinal() || order == UnitOrder.SENTRY.ordinal()) {
                 wake(world, unit);
             }
             // Корабль везёт груз с собой; сухопутный на воде садится на корабль, на суше — сходит.
             TransportRules.relocate(world, unit, tile);
-            world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - cost));
+            world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - cost));
             BarbarianRules.disperse(world, unit);
             WorkRules.overrun(world, unit);
         }
@@ -212,8 +212,8 @@ public final class UnitRules {
 
     /** Отменяет приказ юнита: игрок снова распоряжается им сам. Работу на клетке юнит не бросает. */
     public static void wake(World world, int unit) {
-        if (world.unitExists(unit)) {
-            world.setUnitOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);
+        if (world.units().exists(unit)) {
+            world.units().setOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);
         }
     }
 
@@ -238,11 +238,11 @@ public final class UnitRules {
     }
 
     private static boolean stand(World world, int unit, UnitOrder order) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return false;
         }
-        world.setUnitJob(unit, 0);
-        world.setUnitOrder(unit, order.ordinal(), World.NONE, 0);
+        world.units().setJob(unit, 0);
+        world.units().setOrder(unit, order.ordinal(), World.NONE, 0);
         return true;
     }
 
@@ -253,10 +253,10 @@ public final class UnitRules {
      * @return сколько шагов сделано сразу; приказ остаётся, пока юнит не дошёл и путь есть
      */
     public static int goTo(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return 0;
         }
-        world.setUnitOrder(unit, UnitOrder.GO_TO.ordinal(), goal, 0);
+        world.units().setOrder(unit, UnitOrder.GO_TO.ordinal(), goal, 0);
         return advance(world, unit, pathfinder, scratch);
     }
 
@@ -269,14 +269,14 @@ public final class UnitRules {
      */
     public static WorkRules.Work route(World world, int unit, int goal, Job job, Pathfinder pathfinder,
                                        Pathfinder.Scratch scratch) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return WorkRules.Work.NO_UNIT;
         }
         WorkRules.Work able = WorkRules.able(world, unit, job);
         if (able != WorkRules.Work.OK) {
             return able;
         }
-        world.setUnitOrder(unit, UnitOrder.ROUTE.ordinal(), goal, job.stored());
+        world.units().setOrder(unit, UnitOrder.ROUTE.ordinal(), goal, job.stored());
         advance(world, unit, pathfinder, scratch);
         return WorkRules.Work.OK;
     }
@@ -288,15 +288,15 @@ public final class UnitRules {
      * @return сколько шагов сделано
      */
     public static int advance(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return 0;
         }
-        int order = world.unitOrder(unit);
-        int goal = world.unitGoal(unit);
+        int order = world.units().order(unit);
+        int goal = world.units().goal(unit);
         if (order == UnitOrder.GO_TO.ordinal()) {
             int steps = follow(world, unit, goal, pathfinder, scratch);
             // Дошёл — приказ выполнен; не сделал ни шага, хотя ход есть, — пути нет.
-            if (world.unitTile(unit) == goal || steps == 0 && world.unitMoves(unit) > 0) {
+            if (world.units().tile(unit) == goal || steps == 0 && world.units().moves(unit) > 0) {
                 wake(world, unit);
             }
             return steps;
@@ -304,9 +304,9 @@ public final class UnitRules {
         if (order != UnitOrder.ROUTE.ordinal()) {
             return 0;
         }
-        Job job = Job.of(world.unitOrderJob(unit));
+        Job job = Job.of(world.units().orderJob(unit));
         int steps = 0;
-        while (world.unitJob(unit) == 0) {
+        while (world.units().job(unit) == 0) {
             WorkRules.Work verdict = job == null ? WorkRules.Work.CANNOT : WorkRules.canWork(world, unit, job);
             if (verdict == WorkRules.Work.OK) {
                 WorkRules.start(world, unit, job);
@@ -325,13 +325,13 @@ public final class UnitRules {
                 break;
             }
             // Здесь работа уже сделана или невозможна: идём дальше.
-            if (world.unitTile(unit) == goal) {
+            if (world.units().tile(unit) == goal) {
                 wake(world, unit);
                 break;
             }
             int[] path = path(world, unit, goal, pathfinder, scratch);
             if (path.length < 2 || move(world, unit, path[1]) != Move.OK) {
-                if (world.unitMoves(unit) > 0) {
+                if (world.units().moves(unit) > 0) {
                     wake(world, unit);
                 }
                 break;
@@ -346,8 +346,8 @@ public final class UnitRules {
      * ({@link Stat#SHIP_MOVES}: Магеллан, Великий маяк).
      */
     public static int fullMoves(World world, int unit) {
-        UnitDef def = world.unitDef(unit);
-        int owner = world.unitOwner(unit);
+        UnitDef def = world.units().def(unit);
+        int owner = world.units().owner(unit);
         int bonus = def.tags().contains(TAG_SEA) && owner < world.playerCount()
                 ? BuildingRules.empireFlat(world, owner, Stat.SHIP_MOVES) : 0;
         return (def.moves() + bonus) * world.moveScale();
@@ -364,7 +364,7 @@ public final class UnitRules {
             return 0;
         }
         int full = fullMoves(world, unit);
-        int moves = world.unitMoves(unit);
+        int moves = world.units().moves(unit);
         int turns = 1;
         for (int i = 1; i < path.length; i++) {
             if (moves <= 0) {
@@ -380,17 +380,17 @@ public final class UnitRules {
 
     /** Может ли юнит разорить клетку, на которой стоит. */
     public static Pillage canPillage(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Pillage.NO_UNIT;
         }
-        if (!world.unitDef(unit).tags().contains(TAG_PILLAGE)) {
+        if (!world.units().def(unit).tags().contains(TAG_PILLAGE)) {
             return Pillage.CANNOT;
         }
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         if (world.tileImprovements(tile) == 0 || world.cityAt(tile) != World.NONE) {
             return Pillage.NOTHING;
         }
-        return world.unitMoves(unit) <= 0 ? Pillage.NO_MOVES : Pillage.OK;
+        return world.units().moves(unit) <= 0 ? Pillage.NO_MOVES : Pillage.OK;
     }
 
     /**
@@ -404,27 +404,27 @@ public final class UnitRules {
         if (verdict != Pillage.OK) {
             return verdict;
         }
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         world.setTileImprovements(tile, Job.pillaged(world.tileImprovements(tile)));
         if (!Job.COLONY.in(world.tileImprovements(tile))) {
             WorkRules.dropColony(world, tile);
         }
-        world.setUnitMoves(unit, Math.max(0, world.unitMoves(unit) - world.moveScale()));
+        world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
         wake(world, unit);
         return Pillage.OK;
     }
 
     /** Может ли юнит влиться в город, в котором стоит. */
     public static Join canJoinCity(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Join.NO_UNIT;
         }
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         if (!def.tags().contains(TAG_JOINS_CITY) || def.populationCost() <= 0) {
             return Join.CANNOT;
         }
-        int city = world.cityAt(world.unitTile(unit));
-        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
+        int city = world.cityAt(world.units().tile(unit));
+        if (city == World.NONE || world.cities().owner(city) != world.units().owner(unit)) {
             return Join.NO_CITY;
         }
         return world.cities().population(city) + def.populationCost() > BuildingRules.maxPopulation(world, city)
@@ -442,9 +442,9 @@ public final class UnitRules {
         if (verdict != Join.OK) {
             return verdict;
         }
-        int city = world.cityAt(world.unitTile(unit));
+        int city = world.cityAt(world.units().tile(unit));
         // Новые жители — той же национальности, что и юнит: захваченный рабочий остаётся чужим и в городе.
-        world.cities().addCitizens(city, world.unitNation(unit), world.unitDef(unit).populationCost());
+        world.cities().addCitizens(city, world.units().nation(unit), world.units().def(unit).populationCost());
         world.removeUnit(unit);
         CityRules.assignWorkers(world, city);
         return Join.OK;
@@ -456,17 +456,17 @@ public final class UnitRules {
      * (чужой уникальный юнит) пропускаются. {@link World#NONE} — некуда или юнит не в своём городе.
      */
     public static int upgradeTarget(World world, int unit) {
-        return upgradeTarget(world, unit, world.cityAt(world.unitTile(unit)));
+        return upgradeTarget(world, unit, world.cityAt(world.units().tile(unit)));
     }
 
     /** Во что улучшился бы юнит, приди он в город {@code city} игрока: {@link #upgradeTarget} без казны и хода. */
     public static int upgradeTarget(World world, int unit, int city) {
-        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
+        if (city == World.NONE || world.cities().owner(city) != world.units().owner(unit)) {
             return World.NONE;
         }
         int target = World.NONE;
         // Цепочка не длиннее числа типов: защита от круга в данных.
-        int next = world.unitTypeUpgrade(world.unitTypeIndex(unit));
+        int next = world.unitTypeUpgrade(world.units().type(unit));
         for (int guard = world.unitTypes().size(); next != World.NONE && guard > 0; guard--) {
             if (CityRules.canBuildIgnoringUpgrades(world, city, next) == CityRules.Build.OK) {
                 target = next;
@@ -481,9 +481,9 @@ public final class UnitRules {
      * {@code GameRules.upgradeGoldPerShield}; с чудом {@link BuildingDef#TAG_HALF_UPGRADE_COST} — вдвое меньше.
      */
     public static int upgradeCost(World world, int unit, int target) {
-        int shields = Math.max(0, world.unitTypes().get(target).cost() - world.unitDef(unit).cost());
+        int shields = Math.max(0, world.unitTypes().get(target).cost() - world.units().def(unit).cost());
         int gold = shields * world.rules().upgradeGoldPerShield();
-        return BuildingRules.empireHas(world, world.unitOwner(unit), BuildingDef.TAG_HALF_UPGRADE_COST) ? gold / 2 : gold;
+        return BuildingRules.empireHas(world, world.units().owner(unit), BuildingDef.TAG_HALF_UPGRADE_COST) ? gold / 2 : gold;
     }
 
     /**
@@ -492,15 +492,15 @@ public final class UnitRules {
      * цепочке ({@link #upgradeTarget}), у юнита есть очки движения, а в казне — золото на {@link #upgradeCost}.
      */
     public static Upgrade canUpgrade(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Upgrade.NO_UNIT;
         }
-        UnitDef def = world.unitDef(unit);
-        if (!def.tags().contains(TAG_UPGRADES) || world.unitTypeUpgrade(world.unitTypeIndex(unit)) == World.NONE) {
+        UnitDef def = world.units().def(unit);
+        if (!def.tags().contains(TAG_UPGRADES) || world.unitTypeUpgrade(world.units().type(unit)) == World.NONE) {
             return Upgrade.CANNOT;
         }
-        int city = world.cityAt(world.unitTile(unit));
-        if (city == World.NONE || world.cities().owner(city) != world.unitOwner(unit)) {
+        int city = world.cityAt(world.units().tile(unit));
+        if (city == World.NONE || world.cities().owner(city) != world.units().owner(unit)) {
             return Upgrade.NO_CITY;
         }
         if (!upgradesIn(world, unit, city)) {
@@ -510,10 +510,10 @@ public final class UnitRules {
         if (target == World.NONE) {
             return Upgrade.NOT_OBSOLETE;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Upgrade.NO_MOVES;
         }
-        return world.players().playerGold(world.unitOwner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
+        return world.players().playerGold(world.units().owner(unit)) < upgradeCost(world, unit, target) ? Upgrade.NO_GOLD : Upgrade.OK;
     }
 
     /**
@@ -521,8 +521,8 @@ public final class UnitRules {
      * аэропорт). Умеет ли юнит улучшаться и чей город, не проверяет.
      */
     public static boolean upgradesIn(World world, int unit, int city) {
-        String facility = world.unitSea(unit) ? BuildingDef.TAG_VETERAN_SEA
-                : world.unitAir(unit) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
+        String facility = world.units().sea(unit) ? BuildingDef.TAG_VETERAN_SEA
+                : world.units().air(unit) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
         return BuildingRules.hasTag(world, city, facility);
     }
 
@@ -537,16 +537,16 @@ public final class UnitRules {
             return verdict;
         }
         int target = upgradeTarget(world, unit);
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         world.players().setPlayerGold(owner, world.players().playerGold(owner) - upgradeCost(world, unit, target));
         world.setUnitType(unit, target);
-        world.setUnitMoves(unit, 0);
+        world.units().setMoves(unit, 0);
         return Upgrade.OK;
     }
 
     /** Сколько мелких очков движения стоит юниту шаг с клетки, где он стоит, на соседнюю. */
     public static int stepCost(World world, int unit, int tile) {
-        return stepCost(world, unit, world.unitTile(unit), tile);
+        return stepCost(world, unit, world.units().tile(unit), tile);
     }
 
     /**
@@ -558,7 +558,7 @@ public final class UnitRules {
      */
     public static int stepCost(World world, int unit, int from, int tile) {
         int scale = world.moveScale();
-        if (!world.unitLand(unit) || world.map().isWater(tile)) {
+        if (!world.units().land(unit) || world.map().isWater(tile)) {
             return scale;
         }
         if (WorkRules.has(world, from, Job.RAILROAD) && WorkRules.has(world, tile, Job.RAILROAD)) {
@@ -578,13 +578,13 @@ public final class UnitRules {
      * @return сколько шагов сделано
      */
     private static int follow(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (world.unitTile(unit) == goal) {
+        if (world.units().tile(unit) == goal) {
             return 0;
         }
-        int[] path = world.unitPath(unit);
-        int at = world.unitPathAt(unit);
+        int[] path = world.units().path(unit);
+        int at = world.units().pathAt(unit);
         boolean fresh = false;
-        if (path == null || at >= path.length || path[at] != world.unitTile(unit) || path[path.length - 1] != goal) {
+        if (path == null || at >= path.length || path[at] != world.units().tile(unit) || path[path.length - 1] != goal) {
             path = path(world, unit, goal, pathfinder, scratch);
             at = 0;
             fresh = true;
@@ -598,7 +598,7 @@ public final class UnitRules {
             if (result == Move.OK) {
                 at++;
                 steps++;
-            } else if (result == Move.NO_MOVES || fresh || !world.unitExists(unit)) {
+            } else if (result == Move.NO_MOVES || fresh || !world.units().exists(unit)) {
                 break;
             } else {
                 // С тех пор как путь проложили, его перекрыли: ищем заново отсюда.
@@ -607,8 +607,8 @@ public final class UnitRules {
                 fresh = true;
             }
         }
-        if (world.unitExists(unit)) {
-            world.setUnitPath(unit, path.length == 0 ? null : path, at);
+        if (world.units().exists(unit)) {
+            world.units().setPath(unit, path.length == 0 ? null : path, at);
         }
         return steps;
     }
@@ -620,7 +620,7 @@ public final class UnitRules {
      * @return сколько шагов сделано
      */
     public static int moveAlong(World world, int unit, int[] path, int last) {
-        if (!world.unitExists(unit) || path.length == 0 || path[0] != world.unitTile(unit)) {
+        if (!world.units().exists(unit) || path.length == 0 || path[0] != world.units().tile(unit)) {
             return 0;
         }
         int steps = 0;
@@ -641,7 +641,7 @@ public final class UnitRules {
      */
     public static int moveToward(World world, int unit, int goal, Pathfinder pathfinder,
                                  Pathfinder.Scratch scratch) {
-        if (!world.unitExists(unit) || world.unitTile(unit) == goal) {
+        if (!world.units().exists(unit) || world.units().tile(unit) == goal) {
             return 0;
         }
         int[] path = path(world, unit, goal, pathfinder, scratch);
@@ -657,7 +657,7 @@ public final class UnitRules {
     /** Кратчайший путь юнита до цели, включая клетку, где он стоит; пустой — пути нет. */
     public static int[] path(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         // На саму цель не встать — пути нет; поиск понял бы это, лишь обойдя всё, куда можно дойти.
-        if (goal != world.unitTile(unit) && canStand(world, unit, goal) != Move.OK) {
+        if (goal != world.units().tile(unit) && canStand(world, unit, goal) != Move.OK) {
             return NO_PATH;
         }
         // Через город того, с кем мир, путь не идёт: шаг в него объявил бы войну (seizesInPeace).
@@ -665,7 +665,7 @@ public final class UnitRules {
                 && (to == goal || !seizesInPeace(world, unit, to)) ? stepCost(world, unit, from, to)
                 : MoveCost.IMPASSABLE;
         // Шаг по железной дороге бесплатный: с ней оценка «не меньше очка за шаг» уже неверна.
-        return pathfinder.findPath(world.unitTile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
+        return pathfinder.findPath(world.units().tile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
     }
 
     /**
@@ -674,21 +674,21 @@ public final class UnitRules {
      */
     public static int[] pathThroughEnemies(World world, int unit, int goal, Pathfinder pathfinder,
                                            Pathfinder.Scratch scratch) {
-        if (goal != world.unitTile(unit) && canStand(world, unit, goal) != Move.OK) {
+        if (goal != world.units().tile(unit) && canStand(world, unit, goal) != Move.OK) {
             return NO_PATH;
         }
         MoveCost cost = (from, to) -> canStand(world, unit, to) == Move.OK
                 && (to == goal || !seizesInPeace(world, unit, to)) || enemyInTheField(world, unit, to)
                 ? stepCost(world, unit, from, to) : MoveCost.IMPASSABLE;
-        return pathfinder.findPath(world.unitTile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
+        return pathfinder.findPath(world.units().tile(unit), goal, cost, world.hasRailroads() ? 0 : 1, scratch);
     }
 
     /** Стоит ли на клетке суши вне города тот, с кем у юнита война. */
     public static boolean enemyInTheField(World world, int unit, int tile) {
-        int other = world.firstUnitAt(tile);
+        int other = world.units().firstAt(tile);
         return other != World.NONE && world.cityAt(tile) == World.NONE && !world.map().isWater(tile)
-                && !world.map().impassable(tile) && world.unitOwner(other) != world.unitOwner(unit)
-                && DiplomacyRules.atWar(world, world.unitOwner(unit), world.unitOwner(other));
+                && !world.map().impassable(tile) && world.units().owner(other) != world.units().owner(unit)
+                && DiplomacyRules.atWar(world, world.units().owner(unit), world.units().owner(other));
     }
 
     /**
@@ -697,10 +697,10 @@ public final class UnitRules {
      * @return {@code false}, если такого юнита нет
      */
     public static boolean skipTurn(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return false;
         }
-        world.setUnitMoves(unit, 0);
+        world.units().setMoves(unit, 0);
         return true;
     }
 
@@ -710,10 +710,10 @@ public final class UnitRules {
      * @return {@code false}, если такого юнита нет
      */
     public static boolean disband(World world, int unit) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return false;
         }
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         world.removeUnit(unit);
         // Распущенный король — тоже потерянный король.
         VictoryRules.settle(world, owner);
@@ -722,10 +722,10 @@ public final class UnitRules {
 
     /** Может ли юнит основать город там, где стоит. */
     public static CityRules.FoundCity canFoundCity(World world, int unit) {
-        if (!world.unitExists(unit) || !world.unitDef(unit).tags().contains(TAG_FOUNDS_CITY)) {
+        if (!world.units().exists(unit) || !world.units().def(unit).tags().contains(TAG_FOUNDS_CITY)) {
             return CityRules.FoundCity.UNKNOWN_PLAYER;
         }
-        return CityRules.canFound(world, world.unitOwner(unit), world.unitTile(unit));
+        return CityRules.canFound(world, world.units().owner(unit), world.units().tile(unit));
     }
 
     /**
@@ -737,7 +737,7 @@ public final class UnitRules {
         if (canFoundCity(world, unit) != CityRules.FoundCity.OK) {
             return World.NONE;
         }
-        int city = CityRules.found(world, world.unitOwner(unit), world.unitTile(unit), name);
+        int city = CityRules.found(world, world.units().owner(unit), world.units().tile(unit), name);
         world.removeUnit(unit);
         return city;
     }
@@ -772,28 +772,28 @@ public final class UnitRules {
         for (int player = 0; player < world.playerCount(); player++) {
             shipMoves[player] = BuildingRules.empireFlat(world, player, Stat.SHIP_MOVES) * world.moveScale();
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit)) {
-                UnitDef def = world.unitDef(unit);
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit)) {
+                UnitDef def = world.units().def(unit);
                 int moves = def.moves() * world.moveScale()
-                        + (def.tags().contains(TAG_SEA) ? shipMoves[world.unitOwner(unit)] : 0);
+                        + (def.tags().contains(TAG_SEA) ? shipMoves[world.units().owner(unit)] : 0);
                 // Юнит, простоявший весь ход на месте, лечится.
-                int full = world.unitMaxHitPoints(unit);
-                if (world.unitMoves(unit) >= moves && world.unitHitPoints(unit) < full) {
-                    world.setUnitHitPoints(unit,
-                            Math.min(full, world.unitHitPoints(unit) + world.rules().healPerTurn()));
+                int full = world.units().maxHitPoints(unit);
+                if (world.units().moves(unit) >= moves && world.units().hitPoints(unit) < full) {
+                    world.units().setHitPoints(unit,
+                            Math.min(full, world.units().hitPoints(unit) + world.rules().healPerTurn()));
                 }
-                world.setUnitMoves(unit, moves);
+                world.units().setMoves(unit, moves);
             }
         }
         world.advanceTurn();
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit)) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit)) {
                 advance(world, unit, pathfinder, scratch);
             }
         }
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.SENTRY.ordinal()
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (world.units().exists(unit) && world.units().order(unit) == UnitOrder.SENTRY.ordinal()
                     && enemyNear(world, unit)) {
                 wake(world, unit);
             }
@@ -807,10 +807,10 @@ public final class UnitRules {
         GridTopology grid = world.map().grid();
         int[] neighbors = grid.neighborTable();
         int directions = grid.directions();
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         for (int d = 0; d < directions; d++) {
             int next = neighbors[tile * directions + d];
-            if (next != GridTopology.NO_TILE && CombatRules.hasEnemy(world, world.unitOwner(unit), next)) {
+            if (next != GridTopology.NO_TILE && CombatRules.hasEnemy(world, world.units().owner(unit), next)) {
                 return true;
             }
         }
@@ -826,18 +826,18 @@ public final class UnitRules {
      * @return номера юнитов; пусто, если самому юниту ходить нечем
      */
     public static int[] stack(World world, int unit, boolean sameType) {
-        if (!world.unitExists(unit) || world.unitMoves(unit) <= 0) {
+        if (!world.units().exists(unit) || world.units().moves(unit) <= 0) {
             return new int[0];
         }
-        int tile = world.unitTile(unit);
+        int tile = world.units().tile(unit);
         int count = 1;
-        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+        for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
             count += other != unit && joins(world, unit, other, sameType) ? 1 : 0;
         }
         int[] stack = new int[count];
         stack[0] = unit;
         int at = 1;
-        for (int other = world.firstUnitAt(tile); other != World.NONE; other = world.nextUnit(other)) {
+        for (int other = world.units().firstAt(tile); other != World.NONE; other = world.units().next(other)) {
             if (other != unit && joins(world, unit, other, sameType)) {
                 stack[at++] = other;
             }
@@ -846,10 +846,10 @@ public final class UnitRules {
     }
 
     private static boolean joins(World world, int unit, int other, boolean sameType) {
-        return world.unitOwner(other) == world.unitOwner(unit) && world.unitMoves(other) > 0
-                && world.unitAir(other) == world.unitAir(unit) && world.unitSea(other) == world.unitSea(unit)
-                && world.unitCarrier(other) == world.unitCarrier(unit)
-                && (!sameType || world.unitTypeIndex(other) == world.unitTypeIndex(unit));
+        return world.units().owner(other) == world.units().owner(unit) && world.units().moves(other) > 0
+                && world.units().air(other) == world.units().air(unit) && world.units().sea(other) == world.units().sea(unit)
+                && world.units().carrier(other) == world.units().carrier(unit)
+                && (!sameType || world.units().type(other) == world.units().type(unit));
     }
 
     /**
@@ -869,11 +869,11 @@ public final class UnitRules {
     }
 
     private static int unitToMove(World world, int player, int from, int step) {
-        int slots = world.unitSlots();
+        int slots = world.units().slots();
         for (int i = 1; i <= slots; i++) {
             int unit = Math.floorMod(from + step * i, Math.max(1, slots));
-            if (world.unitExists(unit) && world.unitOwner(unit) == player && world.unitMoves(unit) > 0
-                    && world.unitJob(unit) == 0 && world.unitOrder(unit) == 0) {
+            if (world.units().exists(unit) && world.units().owner(unit) == player && world.units().moves(unit) > 0
+                    && world.units().job(unit) == 0 && world.units().order(unit) == 0) {
                 return unit;
             }
         }

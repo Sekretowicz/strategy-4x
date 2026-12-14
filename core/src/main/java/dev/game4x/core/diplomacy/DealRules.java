@@ -383,12 +383,12 @@ public final class DealRules {
     }
 
     private static Offer canOfferWorker(World world, int giver, int taker, int unit) {
-        if (!world.unitExists(unit) || world.unitOwner(unit) != giver || world.unitCarrier(unit) != World.NONE
+        if (!world.units().exists(unit) || world.units().owner(unit) != giver || world.units().carrier(unit) != World.NONE
                 || !worker(world, unit)) {
             return Offer.NOT_OWNED;
         }
         int home = DiplomacyRules.capital(world, giver);
-        if (home == World.NONE || world.unitTile(unit) != world.cities().tile(home)) {
+        if (home == World.NONE || world.units().tile(unit) != world.cities().tile(home)) {
             return Offer.NOT_IN_CAPITAL;
         }
         return DiplomacyRules.capital(world, taker) == World.NONE ? Offer.NO_CAPITAL : Offer.OK;
@@ -397,7 +397,7 @@ public final class DealRules {
     /** Рабочий ли юнит: умеет хоть одну работу. */
     private static boolean worker(World world, int unit) {
         for (Job job : Job.values()) {
-            if (world.unitDef(unit).tags().contains(job.tag())) {
+            if (world.units().def(unit).tags().contains(job.tag())) {
                 return true;
             }
         }
@@ -420,7 +420,7 @@ public final class DealRules {
                 case ALLIANCE, EMBARGO, CONTACT -> world.playerCount();
                 case RESOURCE -> world.map().resourceTypes().size();
                 case TECH -> world.techs().size();
-                case WORKER -> world.unitSlots();
+                case WORKER -> world.units().slots();
                 case CITY -> world.cities().count();
                 default -> 1;
             };
@@ -651,9 +651,9 @@ public final class DealRules {
     private static void giveUnit(World world, int unit, int owner) {
         world.setUnitOwner(unit, owner);
         world.setUnitTile(unit, world.cities().tile(DiplomacyRules.capital(world, owner)));
-        world.setUnitMoves(unit, 0);
-        world.setUnitJob(unit, 0);
-        world.setUnitOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);
+        world.units().setMoves(unit, 0);
+        world.units().setJob(unit, 0);
+        world.units().setOrder(unit, UnitOrder.NONE.ordinal(), World.NONE, 0);
     }
 
     // ---- Действующие сделки

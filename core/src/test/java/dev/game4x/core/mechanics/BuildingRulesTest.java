@@ -358,8 +358,8 @@ class BuildingRulesTest {
         int city = CityRules.found(world, 0, at(20, 20), "Fort");
         world.cities().setShieldStock(city, 10);
         CityRules.endTurn(world, city);
-        int regular = world.firstUnitAt(at(20, 20));
-        assertThat(world.unitLevel(regular)).isZero();
+        int regular = world.units().firstAt(at(20, 20));
+        assertThat(world.units().level(regular)).isZero();
         assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(20, 20), regular)).isEqualTo(10);
 
         world.addBuilding(city, BARRACKS);
@@ -367,9 +367,9 @@ class BuildingRulesTest {
         world.cities().setShieldStock(city, 10);
         CityRules.endTurn(world, city);
 
-        int veteran = world.nextUnit(regular);
-        assertThat(world.unitLevel(veteran)).isEqualTo(1);
-        assertThat(world.unitHitPoints(veteran)).isEqualTo(4);
+        int veteran = world.units().next(regular);
+        assertThat(world.units().level(veteran)).isEqualTo(1);
+        assertThat(world.units().hitPoints(veteran)).isEqualTo(4);
         assertThat(CombatRules.defenseBonusPercent(world, at(21, 21), at(20, 20), regular)).isEqualTo(60);
     }
 

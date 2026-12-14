@@ -136,21 +136,21 @@ public final class AirRules {
 
     /** Может ли самолёт сейчас бомбить клетку; причины отказа — те же, что у обстрела. */
     public static Bombard canBomb(World world, int unit, int tile) {
-        if (!world.unitExists(unit)) {
+        if (!world.units().exists(unit)) {
             return Bombard.NO_UNIT;
         }
-        UnitDef def = world.unitDef(unit);
+        UnitDef def = world.units().def(unit);
         if (!bomber(def)) {
             return Bombard.CANNOT;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Bombard.NO_MOVES;
         }
-        int distance = world.map().grid().distance(world.unitTile(unit), tile);
+        int distance = world.map().grid().distance(world.units().tile(unit), tile);
         if (distance < 1 || distance > def.range()) {
             return Bombard.TOO_FAR;
         }
-        int owner = world.unitOwner(unit);
+        int owner = world.units().owner(unit);
         int target = BombardRules.targetOwner(world, owner, tile);
         if (target == World.NONE) {
             return Bombard.NO_TARGET;
@@ -160,7 +160,7 @@ public final class AirRules {
 
     /** Дежурит ли юнит: стоит с приказом перехватывать. */
     public static boolean patrolling(World world, int unit) {
-        return world.unitExists(unit) && world.unitOrder(unit) == UnitOrder.INTERCEPT.ordinal();
+        return world.units().exists(unit) && world.units().order(unit) == UnitOrder.INTERCEPT.ordinal();
     }
 
     /**
@@ -170,11 +170,11 @@ public final class AirRules {
      * @return {@code false} — такого юнита нет или он не перехватчик
      */
     public static boolean patrol(World world, int unit) {
-        if (!world.unitExists(unit) || !fighter(world.unitDef(unit))) {
+        if (!world.units().exists(unit) || !fighter(world.units().def(unit))) {
             return false;
         }
-        world.setUnitJob(unit, 0);
-        world.setUnitOrder(unit, UnitOrder.INTERCEPT.ordinal(), World.NONE, 0);
+        world.units().setJob(unit, 0);
+        world.units().setOrder(unit, UnitOrder.INTERCEPT.ordinal(), World.NONE, 0);
         return true;
     }
 
@@ -187,14 +187,14 @@ public final class AirRules {
     public static int interceptor(World world, int player, int tile) {
         int best = World.NONE;
         int bestPower = 0;
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOrder(unit) != UnitOrder.INTERCEPT.ordinal()
-                    || world.unitMoves(unit) <= 0 || world.unitOwner(unit) == player) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().order(unit) != UnitOrder.INTERCEPT.ordinal()
+                    || world.units().moves(unit) <= 0 || world.units().owner(unit) == player) {
                 continue;
             }
-            UnitDef def = world.unitDef(unit);
-            if (!fighter(def) || !DiplomacyRules.atWar(world, player, world.unitOwner(unit))
-                    || world.map().grid().distance(world.unitTile(unit), tile) > interceptRange(def)) {
+            UnitDef def = world.units().def(unit);
+            if (!fighter(def) || !DiplomacyRules.atWar(world, player, world.units().owner(unit))
+                    || world.map().grid().distance(world.units().tile(unit), tile) > interceptRange(def)) {
                 continue;
             }
             int power = CombatRules.attackPower(world, unit);
@@ -237,7 +237,7 @@ public final class AirRules {
                 break;
             }
             used |= 1L << position(world, tile, gun);
-            double strength = (double) world.unitDef(gun).airDefense() / params.flakDivisor();
+            double strength = (double) world.units().def(gun).airDefense() / params.flakDivisor();
             survive *= plane.defense() / (plane.defense() + strength);
         }
         return (int) Math.round((1 - survive) * 1000);
@@ -248,11 +248,11 @@ public final class AirRules {
         int best = World.NONE;
         int bestDefense = 0;
         int place = 0;
-        for (int unit = world.firstUnitAt(tile); unit != World.NONE; unit = world.nextUnit(unit), place++) {
+        for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit), place++) {
             if (place < Long.SIZE && (used >>> place & 1) != 0 || TransportRules.atSea(world, unit)) {
                 continue;
             }
-            int defense = world.unitDef(unit).airDefense();
+            int defense = world.units().def(unit).airDefense();
             if (defense > bestDefense) {
                 bestDefense = defense;
                 best = unit;
@@ -263,7 +263,7 @@ public final class AirRules {
 
     private static int position(World world, int tile, int target) {
         int place = 0;
-        for (int unit = world.firstUnitAt(tile); unit != target; unit = world.nextUnit(unit)) {
+        for (int unit = world.units().firstAt(tile); unit != target; unit = world.units().next(unit)) {
             place++;
         }
         return Math.min(place, Long.SIZE - 1);
@@ -289,28 +289,28 @@ public final class AirRules {
         if (verdict != Bombard.OK) {
             return verdict;
         }
-        UnitDef def = world.unitDef(unit);
-        int owner = world.unitOwner(unit);
-        int type = world.unitTypeIndex(unit);
+        UnitDef def = world.units().def(unit);
+        int owner = world.units().owner(unit);
+        int type = world.units().type(unit);
         int defender = BombardRules.targetOwner(world, owner, tile);
         DiplomacyRules.provoke(world, owner, defender);
         UnitRules.wake(world, unit);
-        world.setUnitMoves(unit, 0);
+        world.units().setMoves(unit, 0);
         BombardParams params = world.rules().bombard();
         int percent = def.tags().contains(TAG_STEALTH) ? params.stealthInterceptPercent() : params.interceptPercent();
 
         // 1. Дежурный истребитель: один бросок на вылет, потом бой насмерть.
         int fighter = interceptor(world, owner, tile);
         if (fighter != World.NONE && random.nextInt(100) < percent) {
-            int fighterOwner = world.unitOwner(fighter);
-            int fighterType = world.unitTypeIndex(fighter);
-            double attack = world.unitDef(fighter).attack();
+            int fighterOwner = world.units().owner(fighter);
+            int fighterType = world.units().type(fighter);
+            double attack = world.units().def(fighter).attack();
             double defense = def.defense();
-            int fighterHp = world.unitHitPoints(fighter);
-            int planeHp = world.unitHitPoints(unit);
+            int fighterHp = world.units().hitPoints(fighter);
+            int planeHp = world.units().hitPoints(unit);
             if (sortie != null) {
                 sortie.interceptor = fighter;
-                sortie.interceptorTile = world.unitTile(fighter);
+                sortie.interceptorTile = world.units().tile(fighter);
                 sortie.interceptorHp = fighterHp;
                 sortie.planeHp = planeHp;
             }
@@ -336,13 +336,13 @@ public final class AirRules {
             }
             if (planeHp <= 0) {
                 world.removeUnit(unit);
-                world.setUnitHitPoints(fighter, fighterHp);
-                world.setUnitMoves(fighter, 0);
+                world.units().setHitPoints(fighter, fighterHp);
+                world.units().setMoves(fighter, 0);
                 CombatRules.promote(world, fighter, random);
                 VictoryRules.unitDefeated(world, fighterOwner, owner, type);
             } else {
                 world.removeUnit(fighter);
-                world.setUnitHitPoints(unit, planeHp);
+                world.units().setHitPoints(unit, planeHp);
                 CombatRules.promote(world, unit, random);
                 VictoryRules.unitDefeated(world, owner, fighterOwner, fighterType);
             }
@@ -373,8 +373,8 @@ public final class AirRules {
                 break;
             }
             used |= 1L << position(world, tile, gun);
-            if (hits((double) world.unitDef(gun).airDefense() / params.flakDivisor(), def.defense(), random)) {
-                int gunOwner = world.unitOwner(gun);
+            if (hits((double) world.units().def(gun).airDefense() / params.flakDivisor(), def.defense(), random)) {
+                int gunOwner = world.units().owner(gun);
                 if (sortie != null) {
                     sortie.stopped = Sortie.FLAK;
                     sortie.shotDown = true;
@@ -402,8 +402,8 @@ public final class AirRules {
             return false;
         }
         int owner = world.tileOwner(tile);
-        int first = world.firstUnitAt(tile);
-        return (owner == World.NONE || owner == player) && (first == World.NONE || world.unitOwner(first) == player);
+        int first = world.units().firstAt(tile);
+        return (owner == World.NONE || owner == player) && (first == World.NONE || world.units().owner(first) == player);
     }
 
     /**
@@ -411,26 +411,26 @@ public final class AirRules {
      * авианосец, на котором он уже стоит.
      */
     public static boolean canLand(World world, int unit, int tile) {
-        int deck = world.unitCarrier(unit);
-        return base(world, world.unitOwner(unit), tile)
-                || deck != World.NONE && world.unitTile(deck) == tile
+        int deck = world.units().carrier(unit);
+        return base(world, world.units().owner(unit), tile)
+                || deck != World.NONE && world.units().tile(deck) == tile
                 || TransportRules.carrierFor(world, unit, tile) != World.NONE;
     }
 
     public static Rebase canRebase(World world, int unit, int tile) {
-        if (!world.unitExists(unit) || !world.unitAir(unit)) {
+        if (!world.units().exists(unit) || !world.units().air(unit)) {
             return Rebase.NOT_AIR;
         }
-        if (world.unitTile(unit) == tile) {
+        if (world.units().tile(unit) == tile) {
             return Rebase.HERE;
         }
-        if (world.unitMoves(unit) <= 0) {
+        if (world.units().moves(unit) <= 0) {
             return Rebase.NO_MOVES;
         }
-        if (!base(world, world.unitOwner(unit), tile) && TransportRules.carrierFor(world, unit, tile) == World.NONE) {
+        if (!base(world, world.units().owner(unit), tile) && TransportRules.carrierFor(world, unit, tile) == World.NONE) {
             return Rebase.NO_BASE;
         }
-        return world.map().grid().distance(world.unitTile(unit), tile) > world.unitDef(unit).rebase()
+        return world.map().grid().distance(world.units().tile(unit), tile) > world.units().def(unit).rebase()
                 ? Rebase.TOO_FAR : Rebase.OK;
     }
 
@@ -444,7 +444,7 @@ public final class AirRules {
         if (verdict == Rebase.OK) {
             UnitRules.wake(world, unit);
             TransportRules.relocate(world, unit, tile);
-            world.setUnitMoves(unit, 0);
+            world.units().setMoves(unit, 0);
         }
         return verdict;
     }

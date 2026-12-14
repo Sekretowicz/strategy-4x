@@ -85,11 +85,11 @@ class InvasionAutoplayTest {
             assertThat(second.cities().owner(city)).isEqualTo(first.cities().owner(city));
             assertThat(second.cities().population(city)).isEqualTo(first.cities().population(city));
         }
-        assertThat(second.unitSlots()).isEqualTo(first.unitSlots());
-        for (int unit = 0; unit < first.unitSlots(); unit++) {
-            assertThat(second.unitExists(unit)).isEqualTo(first.unitExists(unit));
-            if (first.unitExists(unit)) {
-                assertThat(second.unitTile(unit)).isEqualTo(first.unitTile(unit));
+        assertThat(second.units().slots()).isEqualTo(first.units().slots());
+        for (int unit = 0; unit < first.units().slots(); unit++) {
+            assertThat(second.units().exists(unit)).isEqualTo(first.units().exists(unit));
+            if (first.units().exists(unit)) {
+                assertThat(second.units().tile(unit)).isEqualTo(first.units().tile(unit));
             }
         }
     }

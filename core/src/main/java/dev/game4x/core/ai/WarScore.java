@@ -129,14 +129,14 @@ public final class WarScore {
 
     /** Выступил ли поход {@code player} на город {@code enemy}: юнит с приказом похода уже в пути. */
     static boolean attacking(World world, int player, int enemy) {
-        for (int unit = 0; unit < world.unitSlots(); unit++) {
-            if (!world.unitExists(unit) || world.unitOwner(unit) != player
-                    || world.unitOrderJob(unit) != Forces.UNDER_WAY
-                    || world.unitOrder(unit) != UnitOrder.ASSAULT.ordinal()
-                    && world.unitOrder(unit) != UnitOrder.FERRY.ordinal()) {
+        for (int unit = 0; unit < world.units().slots(); unit++) {
+            if (!world.units().exists(unit) || world.units().owner(unit) != player
+                    || world.units().orderJob(unit) != Forces.UNDER_WAY
+                    || world.units().order(unit) != UnitOrder.ASSAULT.ordinal()
+                    && world.units().order(unit) != UnitOrder.FERRY.ordinal()) {
                 continue;
             }
-            int city = world.cityAt(world.unitGoal(unit));
+            int city = world.cityAt(world.units().goal(unit));
             if (city != World.NONE && world.cities().owner(city) == enemy) {
                 return true;
             }
