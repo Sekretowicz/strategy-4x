@@ -156,8 +156,8 @@ public final class Civ3ImprovementRenderer implements Disposable {
             int era = Math.max(0, Math.min(3, map.playerEra(map.colonyOwner(colony))));
             buildings.ifPresent(t -> add(left, bottom, t, COLONY_X, era * H));
         }
-        for (int location = 0; location < map.victoryLocationCount(); location++) {
-            int tile = map.victoryLocationTile(location);
+        for (int location = 0; location < map.outcome().victoryLocationCount(); location++) {
+            int tile = map.outcome().victoryLocationTile(location);
             if (!map.explored(viewer, tile)) {
                 continue;
             }

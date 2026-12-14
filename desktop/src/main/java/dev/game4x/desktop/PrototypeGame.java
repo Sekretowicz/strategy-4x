@@ -4102,14 +4102,14 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         boolean points = map.victory().has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
         if (points && world.playerCount() > 0 && lines.size() < 4) {
-            lines.add("Victory points: " + map.playerPoints(activePlayer) + "/" + map.victory().pointLimit());
+            lines.add("Victory points: " + map.outcome().playerPoints(activePlayer) + "/" + map.victory().pointLimit());
         }
         while (lines.size() < 4) {
             lines.add("");
         }
         lines.add(world.playerCount() == 0 ? "turn " + world.turn()
                 : map.playerName(activePlayer) + "  ·  turn " + world.turn()
-                        + (map.turnsLeft() >= 0 ? "/" + map.victory().turnLimit() : "") + "  ·  "
+                        + (map.outcome().turnsLeft() >= 0 ? "/" + map.victory().turnLimit() : "") + "  ·  "
                         + map.playerGold(activePlayer) + " gold (+" + map.playerIncome(activePlayer) + ")");
         return lines.toArray(new String[0]);
     }
@@ -5329,10 +5329,10 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (decided || world.victory().winner() == World.NONE) {
             return;
         }
-        dev.game4x.core.mechanics.VictoryRules.Win win = map.win();
+        dev.game4x.core.mechanics.VictoryRules.Win win = map.outcome().win();
         boolean timeUp = win == dev.game4x.core.mechanics.VictoryRules.Win.TIME;
         String who = map.playerName(world.victory().winner());
-        if (map.playerWon(activePlayer)) {
+        if (map.outcome().playerWon(activePlayer)) {
             popups.show(Popup.text(timeUp ? "Time has run out, and you are the victor, " + map.playerName(activePlayer) + "!"
                     : "Congratulations " + map.playerName(activePlayer) + "!  You have achieved " + winName(win) + ".")
                     .title(timeUp ? "Congratulations!" : "You Win!!"));
@@ -5364,28 +5364,28 @@ public final class PrototypeGame extends ApplicationAdapter {
                 case CULTURE -> "Cultural: one city " + victory.cityCulture() + ", entire civilization "
                         + victory.civCulture();
                 case VICTORY_POINTS -> "Victory Points: limit " + victory.pointLimit() + ", "
-                        + map.victoryLocationCount() + " victory locations";
+                        + map.outcome().victoryLocationCount() + " victory locations";
                 case ELIMINATION -> "Elimination: lose cities: " + victory.citiesLost();
                 case REGICIDE -> "Regicide: lose kings: 1";
                 case MASS_REGICIDE -> "Regicide: lose kings: all";
-                case SPACE_RACE -> "Space Race: build all " + map.spaceshipNeeded() + " spaceship parts";
+                case SPACE_RACE -> "Space Race: build all " + map.outcome().spaceshipNeeded() + " spaceship parts";
             });
         }
-        if (map.turnsLeft() >= 0) {
-            lines.add("Turns in game: " + victory.turnLimit() + ", turns left: " + map.turnsLeft());
+        if (map.outcome().turnsLeft() >= 0) {
+            lines.add("Turns in game: " + victory.turnLimit() + ", turns left: " + map.outcome().turnsLeft());
         }
         if (victory.coalition()) {
             lines.add("Coalition victory: locked allies win together");
         }
         lines.add("");
         boolean points = victory.has(dev.game4x.core.data.VictoryParams.Mode.VICTORY_POINTS);
-        boolean space = victory.has(dev.game4x.core.data.VictoryParams.Mode.SPACE_RACE) && map.spaceshipNeeded() > 0;
+        boolean space = victory.has(dev.game4x.core.data.VictoryParams.Mode.SPACE_RACE) && map.outcome().spaceshipNeeded() > 0;
         for (int player = 0; player < world.playerCount(); player++) {
-            if (map.playerInGame(player) || map.playerDefeated(player)) {
-                lines.add(map.playerName(player) + ": " + (map.playerDefeated(player) ? "destroyed"
-                        : map.playerWon(player) ? "victorious"
-                        : points ? map.playerPoints(player) + " victory points" : "score " + map.playerScore(player))
-                        + (space ? ", spaceship " + map.playerSpaceship(player) + "/" + map.spaceshipNeeded() : ""));
+            if (map.outcome().playerInGame(player) || map.outcome().playerDefeated(player)) {
+                lines.add(map.playerName(player) + ": " + (map.outcome().playerDefeated(player) ? "destroyed"
+                        : map.outcome().playerWon(player) ? "victorious"
+                        : points ? map.outcome().playerPoints(player) + " victory points" : "score " + map.outcome().playerScore(player))
+                        + (space ? ", spaceship " + map.outcome().playerSpaceship(player) + "/" + map.outcome().spaceshipNeeded() : ""));
             }
         }
         popups.show(Popup.text(lines.toArray(new String[0])).title("Victory Status").width(460));

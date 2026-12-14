@@ -250,7 +250,7 @@ final class AdvisorDialog {
             int wars = 0;
             String enemy = "";
             for (int other = 0; other < map.playerCount(); other++) {
-                if (other != player && map.diplomacy().hasContact(player, other) && !map.playerDefeated(other)) {
+                if (other != player && map.diplomacy().hasContact(player, other) && !map.outcome().playerDefeated(other)) {
                     known++;
                     if (map.diplomacy().atWar(player, other)) {
                         wars++;
@@ -408,7 +408,7 @@ final class AdvisorDialog {
             }
             for (int other = 0; other < map.playerCount(); other++) {
                 int[] goods = other < tradeGoods.length ? tradeGoods[other] : null;
-                if (other == player || !map.diplomacy().hasContact(player, other) || map.playerDefeated(other)
+                if (other == player || !map.diplomacy().hasContact(player, other) || map.outcome().playerDefeated(other)
                         || (goods != null) != (pass == 0)) {
                     continue;
                 }
@@ -499,7 +499,7 @@ final class AdvisorDialog {
         int slot = 1;
         int hidden = 0;
         for (int other = 0; other < map.playerCount(); other++) {
-            if (other == player || !map.diplomacy().hasContact(player, other) || map.playerDefeated(other)) {
+            if (other == player || !map.diplomacy().hasContact(player, other) || map.outcome().playerDefeated(other)) {
                 continue;
             }
             if (slot < ForeignPage.SLOTS) {

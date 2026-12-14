@@ -142,8 +142,8 @@ class WonderRulesTest {
 
         BuildingRules.complete(world, capital, CASING);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.playerSpaceship(0)).isEqualTo(3);
-        assertThat(snapshot.spaceshipNeeded()).isEqualTo(3);
+        assertThat(snapshot.outcome().playerSpaceship(0)).isEqualTo(3);
+        assertThat(snapshot.outcome().spaceshipNeeded()).isEqualTo(3);
         assertThat(VictoryRules.endTurn(world)).isEqualTo(Win.SPACE);
         assertThat(VictoryRules.winner(world)).isZero();
     }
