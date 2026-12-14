@@ -154,7 +154,7 @@ public final class Civ3CityRenderer implements Disposable {
         float[] cornerX = {0, hw, 0, -hw};
         float[] cornerY = {hh, 0, -hh, 0};
         for (int tile = 0; tile < grid.tileCount(); tile++) {
-            int owner = map.knownOwner(viewer, tile);
+            int owner = map.sight().knownOwner(viewer, tile);
             if (owner == MapSnapshot.NONE) {
                 continue;
             }
@@ -162,7 +162,7 @@ public final class Civ3CityRenderer implements Disposable {
             float cy = iso.worldY(grid.x(tile), grid.y(tile));
             for (int side = 0; side < CornerTopology.SIDES; side++) {
                 int other = corners.sideNeighbor(tile, side);
-                if (other != GridTopology.NO_TILE && map.knownOwner(viewer, other) == owner) {
+                if (other != GridTopology.NO_TILE && map.sight().knownOwner(viewer, other) == owner) {
                     continue;
                 }
                 if (borderCount == borderOwner.length) {
@@ -260,15 +260,15 @@ public final class Civ3CityRenderer implements Disposable {
 
     public void drawCities(SpriteBatch batch, float dx, float dy) {
         for (int city = 0; city < map.cityCount(); city++) {
-            if (map.visible(viewer, map.cityTile(city))) {
+            if (map.sight().visible(viewer, map.cityTile(city))) {
                 drawCity(batch, map.cityTile(city), map.cityOwner(city), map.citySizeLevel(city), dx, dy);
             }
         }
         // Под туманом — города, какими игрок видел их последний раз.
-        for (int memory = 0; memory < map.rememberedCityCount(); memory++) {
-            if (map.rememberedCityPlayer(memory) == viewer) {
-                 drawCity(batch, map.rememberedCityTile(memory), map.rememberedCityOwner(memory),
-                        map.rememberedCitySizeLevel(memory), dx, dy);
+        for (int memory = 0; memory < map.sight().rememberedCityCount(); memory++) {
+            if (map.sight().rememberedCityPlayer(memory) == viewer) {
+                 drawCity(batch, map.sight().rememberedCityTile(memory), map.sight().rememberedCityOwner(memory),
+                        map.sight().rememberedCitySizeLevel(memory), dx, dy);
             }
         }
     }
@@ -292,7 +292,7 @@ public final class Civ3CityRenderer implements Disposable {
     public void drawBadges(SpriteBatch batch, float dx, float dy) {
         for (int city = 0; city < cityBadges.length; city++) {
             int badges = cityBadges[city];
-            if (badges == 0 || !map.visible(viewer, map.cityTile(city))) {
+            if (badges == 0 || !map.sight().visible(viewer, map.cityTile(city))) {
                 continue;
             }
             int tile = map.cityTile(city);
@@ -327,7 +327,7 @@ public final class Civ3CityRenderer implements Disposable {
     public void drawEffects(SpriteBatch batch, float dx, float dy, float seconds) {
         for (int city = 0; city < map.cityCount(); city++) {
             Effect effect = map.cityDisorder(city) ? disorder : map.cityCelebrating(city) ? fireworks : null;
-            if (effect == null || !map.visible(viewer, map.cityTile(city))) {
+            if (effect == null || !map.sight().visible(viewer, map.cityTile(city))) {
                 continue;
             }
             int tile = map.cityTile(city);

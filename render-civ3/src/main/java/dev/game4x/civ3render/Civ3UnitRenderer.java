@@ -111,7 +111,7 @@ public final class Civ3UnitRenderer implements Disposable {
      * из стопки, не рисуется никто.
      */
     private int shownUnit(MapSnapshot map, int tile, int selected, UnitAnimator animator) {
-        if (animator.clears(tile) || !map.visible(viewer, tile)) {
+        if (animator.clears(tile) || !map.sight().visible(viewer, tile)) {
             return MapSnapshot.NONE;
         }
         if (map.unitExists(selected) && map.unitTile(selected) == tile && !animator.hides(selected)) {

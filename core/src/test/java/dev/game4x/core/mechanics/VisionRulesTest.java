@@ -243,20 +243,20 @@ class VisionRulesTest {
         assertThat(Job.MINE.in(world.vision().knownImprovements(0, at(21, 21)))).isFalse();
         assertThat(Job.ROAD.in(world.vision().knownImprovements(0, at(20, 20)))).isTrue();
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.fog()).isTrue();
-        int remembered = snapshot.rememberedCityAt(0, at(20, 20));
-        assertThat(snapshot.rememberedCitySize(remembered)).isEqualTo(2);
+        assertThat(snapshot.sight().fog()).isTrue();
+        int remembered = snapshot.sight().rememberedCityAt(0, at(20, 20));
+        assertThat(snapshot.sight().rememberedCitySize(remembered)).isEqualTo(2);
         // Ступень размера — по запомненному размеру (посёлок), а не по нынешнему.
-        assertThat(snapshot.rememberedCitySizeLevel(remembered)).isZero();
-        assertThat(snapshot.rememberedCityName(remembered)).isEqualTo("Carthage");
-        assertThat(snapshot.rememberedCityOwner(remembered)).isEqualTo(1);
-        assertThat(snapshot.rememberedCityPlayer(remembered)).isZero();
-        assertThat(snapshot.rememberedCityTile(remembered)).isEqualTo(at(20, 20));
-        assertThat(snapshot.knowsImprovement(0, at(21, 21), Job.MINE)).isFalse();
-        assertThat(snapshot.knownOwner(0, at(20, 20))).isEqualTo(1);
-        assertThat(snapshot.explored(0, at(20, 20))).isTrue();
-        assertThat(snapshot.visible(0, at(20, 20))).isFalse();
-        assertThat(snapshot.visible(1, at(20, 20))).isTrue();
+        assertThat(snapshot.sight().rememberedCitySizeLevel(remembered)).isZero();
+        assertThat(snapshot.sight().rememberedCityName(remembered)).isEqualTo("Carthage");
+        assertThat(snapshot.sight().rememberedCityOwner(remembered)).isEqualTo(1);
+        assertThat(snapshot.sight().rememberedCityPlayer(remembered)).isZero();
+        assertThat(snapshot.sight().rememberedCityTile(remembered)).isEqualTo(at(20, 20));
+        assertThat(snapshot.sight().knowsImprovement(0, at(21, 21), Job.MINE)).isFalse();
+        assertThat(snapshot.sight().knownOwner(0, at(20, 20))).isEqualTo(1);
+        assertThat(snapshot.sight().explored(0, at(20, 20))).isTrue();
+        assertThat(snapshot.sight().visible(0, at(20, 20))).isFalse();
+        assertThat(snapshot.sight().visible(1, at(20, 20))).isTrue();
 
         // Город разрушен, пока его не видят: память о нём остаётся.
         CityRules.raze(world, city);
@@ -266,7 +266,7 @@ class VisionRulesTest {
         world.setUnitTile(scout, at(22, 20));
         assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
         assertThat(world.vision().knownImprovements(0, at(21, 21))).isEqualTo(world.tileImprovements(at(21, 21)));
-        assertThat(MapSnapshot.of(world).rememberedCityAt(0, at(20, 20))).isEqualTo(MapSnapshot.NONE);
+        assertThat(MapSnapshot.of(world).sight().rememberedCityAt(0, at(20, 20))).isEqualTo(MapSnapshot.NONE);
     }
 
     @Test
@@ -298,7 +298,7 @@ class VisionRulesTest {
         assertThat(world.vision().fog()).isFalse();
         assertThat(world.vision().visible(1, at(20, 20))).isTrue();
         assertThat(world.vision().explored(0, at(0, 0))).isTrue();
-        assertThat(MapSnapshot.of(world).visible(0, at(0, 0))).isTrue();
+        assertThat(MapSnapshot.of(world).sight().visible(0, at(0, 0))).isTrue();
         assertThat(VisionRules.giveMap(world, 0, 1, false)).isZero();
     }
 

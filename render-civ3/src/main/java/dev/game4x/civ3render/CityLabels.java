@@ -177,17 +177,17 @@ public final class CityLabels implements Disposable {
             return;
         }
         for (int city = 0; city < map.cityCount(); city++) {
-            if (map.visible(viewer, map.cityTile(city))) {
+            if (map.sight().visible(viewer, map.cityTile(city))) {
                  box(shapes, camera, iso, map.grid(), map.cityTile(city),
                         playerColors[map.cityOwner(city) % playerColors.length], title(map, city), yields(map, city),
                         map.isCapital(city), dx, dy);
             }
         }
-        for (int memory = 0; memory < map.rememberedCityCount(); memory++) {
-            if (map.rememberedCityPlayer(memory) == viewer) {
-                 box(shapes, camera, iso, map.grid(), map.rememberedCityTile(memory),
-                        playerColors[map.rememberedCityOwner(memory) % playerColors.length],
-                        map.rememberedCityName(memory), "", false, dx, dy);
+        for (int memory = 0; memory < map.sight().rememberedCityCount(); memory++) {
+            if (map.sight().rememberedCityPlayer(memory) == viewer) {
+                 box(shapes, camera, iso, map.grid(), map.sight().rememberedCityTile(memory),
+                        playerColors[map.sight().rememberedCityOwner(memory) % playerColors.length],
+                        map.sight().rememberedCityName(memory), "", false, dx, dy);
             }
         }
     }
@@ -252,15 +252,15 @@ public final class CityLabels implements Disposable {
         nameFont.setColor(Color.WHITE);
         populationFont.setColor(Color.WHITE);
         for (int city = 0; city < map.cityCount(); city++) {
-            if (map.visible(viewer, map.cityTile(city))) {
+            if (map.sight().visible(viewer, map.cityTile(city))) {
                  text(batch, camera, iso, map.grid(), map.cityTile(city), map.cityPopulation(city), title(map, city),
                         yields(map, city), map.isCapital(city), map.cityDisorder(city), dx, dy);
             }
         }
-        for (int memory = 0; memory < map.rememberedCityCount(); memory++) {
-            if (map.rememberedCityPlayer(memory) == viewer) {
-                 text(batch, camera, iso, map.grid(), map.rememberedCityTile(memory), map.rememberedCitySize(memory),
-                        map.rememberedCityName(memory), "", false, false, dx, dy);
+        for (int memory = 0; memory < map.sight().rememberedCityCount(); memory++) {
+            if (map.sight().rememberedCityPlayer(memory) == viewer) {
+                 text(batch, camera, iso, map.grid(), map.sight().rememberedCityTile(memory), map.sight().rememberedCitySize(memory),
+                        map.sight().rememberedCityName(memory), "", false, false, dx, dy);
             }
         }
         nameFont.getData().setScale(base);

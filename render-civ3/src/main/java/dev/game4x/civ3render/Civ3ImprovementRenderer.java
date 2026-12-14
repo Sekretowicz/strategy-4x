@@ -114,7 +114,7 @@ public final class Civ3ImprovementRenderer implements Disposable {
             for (int tile = 0; tile < grid.tileCount(); tile++) {
                 float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
                 float bottom = iso.worldY(grid.x(tile), grid.y(tile)) - H / 2f;
-                if (pass == 0 && map.knowsImprovement(viewer, tile, Job.IRRIGATION)) {
+                if (pass == 0 && map.sight().knowsImprovement(viewer, tile, Job.IRRIGATION)) {
                     Optional<Texture> texture = irrigation[switch (map.groundAt(tile).id()) {
                         case "desert" -> 1;
                         case "plains" -> 2;
@@ -123,32 +123,32 @@ public final class Civ3ImprovementRenderer implements Disposable {
                     }];
                     int mask = mask(map, viewer, grid, tile, IRRIGATION_STEPS, Job.IRRIGATION, false);
                     texture.or(() -> irrigation[0]).ifPresent(t -> add(left, bottom, t, mask % 4 * W, mask / 4 * H));
-                } else if (pass == 1 && map.knowsImprovement(viewer, tile, Job.RAILROAD) && railroads.isPresent()) {
+                } else if (pass == 1 && map.sight().knowsImprovement(viewer, tile, Job.RAILROAD) && railroads.isPresent()) {
                     int rails = mask(map, viewer, grid, tile, ROAD_STEPS, Job.RAILROAD, true);
                     int plain = mask(map, viewer, grid, tile, ROAD_STEPS, Job.ROAD, true) & ~rails;
                     if (plain != 0) {
                         roads.ifPresent(t -> add(left, bottom, t, (plain & 0xF) * W, (plain >> 4) * H));
                     }
                     add(left, bottom, railroads.get(), (rails & 0xF) * W, (rails >> 4) * H);
-                } else if (pass == 1 && map.knowsImprovement(viewer, tile, Job.ROAD)) {
+                } else if (pass == 1 && map.sight().knowsImprovement(viewer, tile, Job.ROAD)) {
                     int mask = mask(map, viewer, grid, tile, ROAD_STEPS, Job.ROAD, true);
                     roads.ifPresent(t -> add(left, bottom, t, (mask & 0xF) * W, (mask >> 4) * H));
-                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.AIRFIELD)) {
+                } else if (pass == 2 && map.sight().knowsImprovement(viewer, tile, Job.AIRFIELD)) {
                     // Современная полоса — с четвёртой эпохи владельца земли; на ничьей клетке — индустриальная.
-                    int owner = map.knownOwner(viewer, tile);
+                    int owner = map.sight().knownOwner(viewer, tile);
                     int modern = owner != MapSnapshot.NONE && map.playerEra(owner) >= 3 ? W : 0;
                     airfields.ifPresent(t -> add(left, bottom, t, modern, 0));
-                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.FORTRESS)) {
+                } else if (pass == 2 && map.sight().knowsImprovement(viewer, tile, Job.FORTRESS)) {
                     // Крепость заслоняет шахту: на одной клетке рисуется что-то одно.
                     buildings.ifPresent(t -> add(left, bottom, t, FORTRESS_X, FORTRESS_Y));
-                } else if (pass == 2 && map.knowsImprovement(viewer, tile, Job.MINE)) {
+                } else if (pass == 2 && map.sight().knowsImprovement(viewer, tile, Job.MINE)) {
                     buildings.ifPresent(t -> add(left, bottom, t, MINE_X, MINE_Y));
                 }
             }
         }
         for (int colony = 0; colony < map.colonyCount(); colony++) {
             int tile = map.colonyTile(colony);
-            if (!map.explored(viewer, tile)) {
+            if (!map.sight().explored(viewer, tile)) {
                 continue;
             }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
@@ -158,7 +158,7 @@ public final class Civ3ImprovementRenderer implements Disposable {
         }
         for (int location = 0; location < map.outcome().victoryLocationCount(); location++) {
             int tile = map.outcome().victoryLocationTile(location);
-            if (!map.explored(viewer, tile)) {
+            if (!map.sight().explored(viewer, tile)) {
                 continue;
             }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
@@ -167,7 +167,7 @@ public final class Civ3ImprovementRenderer implements Disposable {
         }
         for (int camp = 0; camp < map.campCount(); camp++) {
             int tile = map.campTile(camp);
-            if (!map.visible(viewer, tile)) {
+            if (!map.sight().visible(viewer, tile)) {
                 continue;
             }
             float left = iso.worldX(grid.x(tile), grid.y(tile)) - W / 2f;
@@ -184,9 +184,9 @@ public final class Civ3ImprovementRenderer implements Disposable {
             TilePos pos = new TilePos(grid.x(tile) + steps[bit][0], grid.y(tile) + steps[bit][1]);
             int next = grid.contains(pos) ? grid.indexOf(pos) : GridTopology.NO_TILE;
             if (next != GridTopology.NO_TILE
-                    && (map.knowsImprovement(viewer, next, job) || cities && (map.visible(viewer, next)
+                    && (map.sight().knowsImprovement(viewer, next, job) || cities && (map.sight().visible(viewer, next)
                     ? map.cityAt(next) != MapSnapshot.NONE
-                    : map.rememberedCityAt(viewer, next) != MapSnapshot.NONE))) {
+                    : map.sight().rememberedCityAt(viewer, next) != MapSnapshot.NONE))) {
                 mask |= 1 << bit;
             }
         }

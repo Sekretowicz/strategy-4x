@@ -258,7 +258,7 @@ public final class ProcTerrainRenderer {
     }
 
     private boolean visibleTile(int tile) {
-        return viewer == MapSnapshot.NONE || map.explored(viewer, tile);
+        return viewer == MapSnapshot.NONE || map.sight().explored(viewer, tile);
     }
 
     /**

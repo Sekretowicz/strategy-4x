@@ -29,16 +29,16 @@ public final class MinimapImage implements Disposable {
         int span = Math.max(1, grid.width() * grid.height() / Math.max(1, grid.tileCount()));
         Color color = new Color();
         for (int tile = 0; tile < grid.tileCount(); tile++) {
-            if (!map.explored(viewer, tile)) {
+            if (!map.sight().explored(viewer, tile)) {
                 continue;
             }
             terrainColor(map, tile, color);
-            int owner = map.knownOwner(viewer, tile);
+            int owner = map.sight().knownOwner(viewer, tile);
             if (owner != MapSnapshot.NONE) {
                 color.lerp(playerColors[owner % playerColors.length], 0.55f);
             }
-            if (map.visible(viewer, tile) ? map.cityAt(tile) != MapSnapshot.NONE
-                    : map.rememberedCityAt(viewer, tile) != MapSnapshot.NONE) {
+            if (map.sight().visible(viewer, tile) ? map.cityAt(tile) != MapSnapshot.NONE
+                    : map.sight().rememberedCityAt(viewer, tile) != MapSnapshot.NONE) {
                 color.set(Color.WHITE);
             }
             pixmap.setColor(color);

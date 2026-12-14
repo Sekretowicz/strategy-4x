@@ -2349,7 +2349,7 @@ public final class PrototypeGame extends ApplicationAdapter {
      * иначе {@link MapSnapshot#NONE} — видно всё. В автоигре ({@code s4x.ai=all}) зрителя нет.
      */
     private int viewer() {
-        return fogShown && map.fog() && !"all".equals(System.getProperty("s4x.ai")) ? activePlayer : MapSnapshot.NONE;
+        return fogShown && map.sight().fog() && !"all".equals(System.getProperty("s4x.ai")) ? activePlayer : MapSnapshot.NONE;
     }
 
     /**
@@ -2372,13 +2372,13 @@ public final class PrototypeGame extends ApplicationAdapter {
         int[] near = grid.neighborTable();
         int directions = grid.directions();
         for (int tile = 0; tile < grid.tileCount(); tile++) {
-            if (map.visible(viewer, tile)) {
+            if (map.sight().visible(viewer, tile)) {
                 continue;
             }
-            boolean deep = !map.explored(viewer, tile);
+            boolean deep = !map.sight().explored(viewer, tile);
             for (int d = 0; deep && d < directions; d++) {
                 int other = near[tile * directions + d];
-                deep = other == GridTopology.NO_TILE || !map.explored(viewer, other);
+                deep = other == GridTopology.NO_TILE || !map.sight().explored(viewer, other);
             }
             if (sheet && !deep) {
                 continue;
@@ -2390,7 +2390,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             }
             // Чёрные ромбы чуть шире клетки, чтобы между ними не светились швы; затемнение — ровно по клетке,
             // иначе внахлёст оно ложится полосами.
-            boolean explored = map.explored(viewer, tile);
+            boolean explored = map.sight().explored(viewer, tile);
             float grow = explored ? 0 : camera.zoom;
             shapes.setColor(0, 0, 0, explored ? FOG_SHADE : 1);
             shapes.triangle(cx - hw - grow, cy, cx, cy + hh + grow, cx + hw + grow, cy);
@@ -2590,7 +2590,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 for (int player = 0; player < map.startCount(); player++) {
                     if (map.cityAt(map.startTile(player)) != MapSnapshot.NONE
                             || map.firstUnitAt(map.startTile(player)) != MapSnapshot.NONE
-                            || !map.explored(viewer(), map.startTile(player))) {
+                            || !map.sight().explored(viewer(), map.startTile(player))) {
                         continue; // на старте уже стоит город или кто-то из юнитов
                     }
                     TilePos start = grid.posAt(map.startTile(player));
@@ -2933,7 +2933,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Открывает сведения о клетке над ней самой; о неразведанной клетке сказать нечего. */
     private void openTileInfo(int tile, float nearX, float nearYDown) {
-        if (!map.explored(viewer(), tile)) {
+        if (!map.sight().explored(viewer(), tile)) {
             return;
         }
         tileInfoScreen.open(map, tile);
@@ -4311,7 +4311,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         if (mode == ClickMode.PLAY && openCity == World.NONE && world.cityAt(tile) != World.NONE
-                && map.visible(viewer(), tile)) {
+                && map.sight().visible(viewer(), tile)) {
             if (pendingCityClick == tile) {
                 pendingCityClick = World.NONE;
                 sounds.ui(SoundPlayer.CITY);
@@ -5393,7 +5393,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Строка о клетке под курсором: координаты, слои рельефа, урожай, ресурс, защита. */
     private String tileInfo(int tile) {
-        if (!map.explored(viewer(), tile)) {
+        if (!map.sight().explored(viewer(), tile)) {
             return "(" + grid.x(tile) + ", " + grid.y(tile) + ") Unexplored";
         }
         boolean russian = panel.isRussian();

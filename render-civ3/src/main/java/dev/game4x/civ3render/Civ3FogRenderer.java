@@ -122,7 +122,7 @@ public final class Civ3FogRenderer implements Disposable {
             return -1;
         }
         int tile = grid.indexOf(pos);
-        return map.visible(viewer, tile) ? VISIBLE : map.explored(viewer, tile) ? FOGGED : UNEXPLORED;
+        return map.sight().visible(viewer, tile) ? VISIBLE : map.sight().explored(viewer, tile) ? FOGGED : UNEXPLORED;
     }
 
     /**
