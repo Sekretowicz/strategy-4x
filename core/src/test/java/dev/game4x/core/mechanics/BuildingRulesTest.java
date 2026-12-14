@@ -127,8 +127,8 @@ class BuildingRulesTest {
         assertThat(BuildingRules.cost(world, city, TEMPLE)).isEqualTo(6);
         assertThat(BuildingRules.cost(world, foreign, MARKET)).isEqualTo(10);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.cityBuildingCost(city, MARKET)).isEqualTo(5);
-        assertThat(snapshot.cityBuildingCost(foreign, MARKET)).isEqualTo(10);
+        assertThat(snapshot.cities().cityBuildingCost(city, MARKET)).isEqualTo(5);
+        assertThat(snapshot.cities().cityBuildingCost(foreign, MARKET)).isEqualTo(10);
 
         // Город даёт два щита за ход: рынок за пять готов на третий ход, а не на пятый.
         assertThat(BuildingRules.setConstruction(world, city, MARKET)).isTrue();
@@ -246,7 +246,7 @@ class BuildingRulesTest {
         assertThat(world.cities().build(city)).isEqualTo(World.NONE);
         assertThat(CityRules.buildCost(world, city)).isEqualTo(6);
         assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(3);
-        assertThat(MapSnapshot.of(world).cityConstruction(city)).isEqualTo(TEMPLE);
+        assertThat(MapSnapshot.of(world).cities().cityConstruction(city)).isEqualTo(TEMPLE);
 
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
@@ -260,9 +260,9 @@ class BuildingRulesTest {
         // Дворец даёт культуру с первого хода, храм — с хода, когда достроен: 3 × 1 + 2.
         assertThat(world.cities().culture(city)).isEqualTo(5);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.cityHasBuilding(city, TEMPLE)).isTrue();
-        assertThat(snapshot.cityCanConstruct(city, TEMPLE)).isFalse();
-        assertThat(snapshot.cityCultureGain(city)).isEqualTo(3);
+        assertThat(snapshot.cities().cityHasBuilding(city, TEMPLE)).isTrue();
+        assertThat(snapshot.cities().cityCanConstruct(city, TEMPLE)).isFalse();
+        assertThat(snapshot.cities().cityCultureGain(city)).isEqualTo(3);
 
         // Ещё два хода — культура 11, границы раздвигаются на шаг.
         assertThat(world.tileOwner(at(22, 22))).isEqualTo(World.NONE);
@@ -348,8 +348,8 @@ class BuildingRulesTest {
         assertThat(CityRules.cityFood(world, city)).isEqualTo(4);
         assertThat(CityRules.cityShields(world, city)).isEqualTo(1);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.tileFood(at(21, 21))).isEqualTo(2);
-        assertThat(snapshot.tileFood(at(19, 19))).isEqualTo(2);
+        assertThat(snapshot.cities().tileFood(at(21, 21))).isEqualTo(2);
+        assertThat(snapshot.cities().tileFood(at(19, 19))).isEqualTo(2);
     }
 
     @Test
@@ -461,7 +461,7 @@ class BuildingRulesTest {
         // И снова потерял — завоеватель продолжает со своих семи.
         CityRules.capture(world, city, 1);
         assertThat(world.cities().culture(city)).isEqualTo(7);
-        assertThat(MapSnapshot.of(world).cityCulture(city)).isEqualTo(7);
+        assertThat(MapSnapshot.of(world).cities().cityCulture(city)).isEqualTo(7);
     }
 
     @Test

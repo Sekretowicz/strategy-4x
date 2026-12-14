@@ -62,8 +62,8 @@ public final class TileInfoScreen {
 
     /** Строки справа: урожай и щиты. */
     public static String[] rightLines(MapSnapshot map, int tile) {
-        return new String[] {"Food: " + map.tileFood(tile) + "   Gold: " + map.tileCommerce(tile),
-                "Shields: " + map.tileShields(tile)};
+        return new String[] {"Food: " + map.cities().tileFood(tile) + "   Gold: " + map.cities().tileCommerce(tile),
+                "Shields: " + map.cities().tileShields(tile)};
     }
 
     /** Открывает окно о клетке; место ему даёт {@link #place}. */

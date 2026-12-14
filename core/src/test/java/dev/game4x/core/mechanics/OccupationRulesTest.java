@@ -135,8 +135,8 @@ class OccupationRulesTest {
         CityRules.setProduction(world, city, WARRIOR);
         assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.RESISTANCE);
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.cityResisters(city)).isEqualTo(6);
-        assertThat(snapshot.citizenNation(city, 5)).isEqualTo(1);
+        assertThat(snapshot.cities().cityResisters(city)).isEqualTo(6);
+        assertThat(snapshot.cities().citizenNation(city, 5)).isEqualTo(1);
     }
 
     @Test
@@ -222,7 +222,7 @@ class OccupationRulesTest {
         assertThat(MoodRules.content(war)).isZero();
         assertThat(MoodRules.unhappy(war)).isEqualTo(6);
         // В причинах недовольства — только те двое: остальным и без войны тесно.
-        assertThat(MapSnapshot.of(world).cityAggrieved(city)).isEqualTo(2);
+        assertThat(MapSnapshot.of(world).cities().cityAggrieved(city)).isEqualTo(2);
     }
 
     @Test

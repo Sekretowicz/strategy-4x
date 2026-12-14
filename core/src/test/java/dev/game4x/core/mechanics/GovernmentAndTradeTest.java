@@ -148,7 +148,7 @@ class GovernmentAndTradeTest {
         world.addBuilding(home, HARBOR);
         world.addBuilding(overseas, HARBOR);
         assertThat(TradeRules.sources(world, overseas, 0)).isEqualTo(2);
-        assertThat(MapSnapshot.of(world).cityResourceCount(overseas, 0)).isEqualTo(2);
+        assertThat(MapSnapshot.of(world).cities().cityResourceCount(overseas, 0)).isEqualTo(2);
     }
 
     @Test

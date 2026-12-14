@@ -115,11 +115,11 @@ public final class CitizenHeads implements Disposable {
      * недовольные и развлекатели, последними — сопротивляющиеся новому владельцу.
      */
     public static int mood(MapSnapshot map, int city, int citizen) {
-        int happy = map.cityHappy(city);
-        int content = happy + map.cityContent(city);
-        int unhappy = content + map.cityUnhappy(city);
+        int happy = map.cities().cityHappy(city);
+        int content = happy + map.cities().cityContent(city);
+        int unhappy = content + map.cities().cityUnhappy(city);
         return citizen < happy ? HAPPY : citizen < content ? CONTENT : citizen < unhappy ? UNHAPPY
-                : citizen < unhappy + map.cityEntertainers(city) ? ENTERTAINER : RESISTER;
+                : citizen < unhappy + map.cities().cityEntertainers(city) ? ENTERTAINER : RESISTER;
     }
 
     /**
@@ -127,8 +127,8 @@ public final class CitizenHeads implements Disposable {
      * недовольные и развлекатели рисуются кучками, как в оригинале. Пустые группы промежутка не дают.
      */
     public static int gapsBefore(MapSnapshot map, int city, int citizen) {
-        int[] groups = {map.cityHappy(city), map.cityContent(city), map.cityUnhappy(city),
-                map.cityEntertainers(city), map.cityResisters(city)};
+        int[] groups = {map.cities().cityHappy(city), map.cities().cityContent(city), map.cities().cityUnhappy(city),
+                map.cities().cityEntertainers(city), map.cities().cityResisters(city)};
         int gaps = 0;
         int start = 0;
         for (int size : groups) {

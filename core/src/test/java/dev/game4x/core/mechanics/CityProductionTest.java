@@ -195,12 +195,12 @@ class CityProductionTest {
 
         MapSnapshot snapshot = MapSnapshot.of(world);
 
-        assertThat(snapshot.cityBuild(city)).isEqualTo(WARRIOR);
-        assertThat(snapshot.cityShieldStock(city)).isEqualTo(4);
-        assertThat(snapshot.cityBuildTurns(city)).isEqualTo(3);
-        assertThat(snapshot.cityCanBuild(city, SETTLER)).isTrue();
-        assertThat(snapshot.cityCanBuild(city, GALLEY)).isFalse();
-        assertThat(snapshot.cityCanBuild(city, LEADER)).isFalse();
+        assertThat(snapshot.cities().cityBuild(city)).isEqualTo(WARRIOR);
+        assertThat(snapshot.cities().cityShieldStock(city)).isEqualTo(4);
+        assertThat(snapshot.cities().cityBuildTurns(city)).isEqualTo(3);
+        assertThat(snapshot.cities().cityCanBuild(city, SETTLER)).isTrue();
+        assertThat(snapshot.cities().cityCanBuild(city, GALLEY)).isFalse();
+        assertThat(snapshot.cities().cityCanBuild(city, LEADER)).isFalse();
     }
 
     /**

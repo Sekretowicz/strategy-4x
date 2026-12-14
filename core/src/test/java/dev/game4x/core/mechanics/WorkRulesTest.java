@@ -159,7 +159,7 @@ class WorkRulesTest {
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.hasImprovement(at(20, 20), Job.ROAD)).isTrue();
         assertThat(snapshot.hasImprovement(at(20, 20), Job.MINE)).isFalse();
-        assertThat(snapshot.tileFood(at(20, 20))).isEqualTo(3);
+        assertThat(snapshot.cities().tileFood(at(20, 20))).isEqualTo(3);
     }
 
     @Test

@@ -169,10 +169,10 @@ final class AdvisorDialog {
             domestic.setView(domesticView(map, player));
             int cities = 0;
             int starving = 0;
-            for (int city = 0; city < map.cityCount(); city++) {
-                if (map.cityOwner(city) == player) {
+            for (int city = 0; city < map.cities().cityCount(); city++) {
+                if (map.cities().cityOwner(city) == player) {
                     cities++;
-                    starving += map.cityFoodSurplus(city) < 0 ? 1 : 0;
+                    starving += map.cities().cityFoodSurplus(city) < 0 ? 1 : 0;
                 }
             }
             mood = cities == 0 || starving > 0 ? SAD : HAPPY;
@@ -184,10 +184,10 @@ final class AdvisorDialog {
             culture.setView(cultureView(map, player));
             int gain = 0;
             int total = 0;
-            for (int city = 0; city < map.cityCount(); city++) {
-                if (map.cityOwner(city) == player) {
-                    gain += map.cityCultureGain(city);
-                    total += map.cityCulture(city);
+            for (int city = 0; city < map.cities().cityCount(); city++) {
+                if (map.cities().cityOwner(city) == player) {
+                    gain += map.cities().cityCultureGain(city);
+                    total += map.cities().cityCulture(city);
                 }
             }
             remark = gain > 0 ? "Our culture grows by " + gain + " every turn."
@@ -289,32 +289,32 @@ final class AdvisorDialog {
         String governmentText = government == MapSnapshot.NONE ? "none in these rules"
                 : map.players().governments().get(government).name() + (anarchy > 0 ? " (" + anarchy + " more turns)" : "");
         List<DomesticPage.City> cities = new ArrayList<>();
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.cityOwner(city) != player) {
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.cities().cityOwner(city) != player) {
                 continue;
             }
-            int surplus = map.cityFoodSurplus(city);
+            int surplus = map.cities().cityFoodSurplus(city);
             // Потерь щитов и коррупции в игре нет: первые числа этих пар — нули.
-            List<String> values = List.of((map.cityFood(city) - surplus) + "." + Math.max(0, surplus),
-                    "0." + map.cityShields(city), "0." + map.cityCommerce(city), Integer.toString(map.cityMaintenance(city)),
-                    map.cityHappy(city) + "." + map.cityContent(city), Integer.toString(map.cityScience(city)),
-                    Integer.toString(map.cityTaxes(city)));
+            List<String> values = List.of((map.cities().cityFood(city) - surplus) + "." + Math.max(0, surplus),
+                    "0." + map.cities().cityShields(city), "0." + map.cities().cityCommerce(city), Integer.toString(map.cities().cityMaintenance(city)),
+                    map.cities().cityHappy(city) + "." + map.cities().cityContent(city), Integer.toString(map.cities().cityScience(city)),
+                    Integer.toString(map.cities().cityTaxes(city)));
             List<DomesticPage.Citizen> citizens = new ArrayList<>();
-            for (int citizen = 0; citizen < map.cityPopulation(city); citizen++) {
-                citizens.add(new DomesticPage.Citizen(map.citizenNation(city, citizen),
+            for (int citizen = 0; citizen < map.cities().cityPopulation(city); citizen++) {
+                citizens.add(new DomesticPage.Citizen(map.cities().citizenNation(city, citizen),
                         CitizenHeads.mood(map, city, citizen), CitizenHeads.gapsBefore(map, city, citizen)));
             }
-            int build = map.cityBuild(city);
-            int turns = map.cityBuildTurns(city);
+            int build = map.cities().cityBuild(city);
+            int turns = map.cities().cityBuildTurns(city);
             String title = "";
             String unit = "";
-            if (map.cityConstruction(city) != MapSnapshot.NONE) {
-                title = map.buildings().get(map.cityConstruction(city)).name();
+            if (map.cities().cityConstruction(city) != MapSnapshot.NONE) {
+                title = map.cities().buildings().get(map.cities().cityConstruction(city)).name();
             } else if (build != MapSnapshot.NONE) {
                 unit = map.units().unitTypes().get(build).id();
                 title = UnitNames.display(unit);
             }
-            cities.add(new DomesticPage.City(city, map.cityName(city), map.cityDisorder(city), surplus < 0, values,
+            cities.add(new DomesticPage.City(city, map.cities().cityName(city), map.cities().cityDisorder(city), surplus < 0, values,
                     map.players().playerEra(player), citizens, title, unit, player, turns(turns)));
         }
         return new DomesticPage.View(sources, "Income: " + income, costs,
@@ -332,8 +332,8 @@ final class AdvisorDialog {
     private static int nearestCity(MapSnapshot map, int player, int tile) {
         int best = MapSnapshot.NONE;
         int least = Integer.MAX_VALUE;
-        for (int city = 0; city < map.cityCount(); city++) {
-            int distance = map.cityOwner(city) == player ? map.grid().distance(tile, map.cityTile(city)) : least;
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            int distance = map.cities().cityOwner(city) == player ? map.grid().distance(tile, map.cities().cityTile(city)) : least;
             if (distance < least) {
                 least = distance;
                 best = city;
@@ -352,7 +352,7 @@ final class AdvisorDialog {
             for (int tile = 0; tile < map.grid().tileCount() && local.size() < 256; tile++) {
                 if (map.tileOwner(tile) == player && map.resourceIndex(tile) == type) {
                     int near = nearestCity(map, player, tile);
-                    local.add(new TradePage.Good(icon(map, type), near == MapSnapshot.NONE ? "" : "Near " + map.cityName(near)));
+                    local.add(new TradePage.Good(icon(map, type), near == MapSnapshot.NONE ? "" : "Near " + map.cities().cityName(near)));
                 }
             }
         }
@@ -375,30 +375,30 @@ final class AdvisorDialog {
             }
         }
         int capital = MapSnapshot.NONE;
-        for (int city = 0; city < map.cityCount(); city++) {
-            capital = map.cityOwner(city) == player && map.isCapital(city) ? city : capital;
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            capital = map.cities().cityOwner(city) == player && map.cities().isCapital(city) ? city : capital;
         }
         List<String> trading = new ArrayList<>();
         List<TradePage.Unconnected> unconnected = new ArrayList<>();
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.cityOwner(city) != player) {
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.cities().cityOwner(city) != player) {
                 continue;
             }
-            if (map.cityConnected(city)) {
-                trading.add(map.cityName(city));
+            if (map.cities().cityConnected(city)) {
+                trading.add(map.cities().cityName(city));
                 continue;
             }
             List<Integer> icons = new ArrayList<>();
             for (int type = 0; type < map.resourceTypes().size() && icons.size() < 4; type++) {
-                if (map.resourceTypes().get(type).kind() != ResourceDef.Kind.BONUS && map.cityHasResource(city, type)) {
+                if (map.resourceTypes().get(type).kind() != ResourceDef.Kind.BONUS && map.cities().cityHasResource(city, type)) {
                     icons.add(icon(map, type));
                 }
             }
             // Чего городу не хватает до столицы: на одном с ней материке — дороги, иначе — пути по морю.
-            String route = capital != MapSnapshot.NONE && map.cityContinent(city) == map.cityContinent(capital)
+            String route = capital != MapSnapshot.NONE && map.cities().cityContinent(city) == map.cities().cityContinent(capital)
                     ? "Land Route" : "Sea Route";
-            unconnected.add(new TradePage.Unconnected(map.cityName(city),
-                    "We need a " + route + " to " + map.cityName(city), icons));
+            unconnected.add(new TradePage.Unconnected(map.cities().cityName(city),
+                    "We need a " + route + " to " + map.cities().cityName(city), icons));
         }
         // Знакомые игроки одним списком: сначала те, с чьей столицей есть торговый путь, затем заголовок и остальные.
         List<TradePage.Partner> partners = new ArrayList<>();
@@ -610,20 +610,20 @@ final class AdvisorDialog {
             }
         }
         List<MilitaryPage.CityLine> cities = new ArrayList<>();
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.cityOwner(city) != owner) {
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.cities().cityOwner(city) != owner) {
                 continue;
             }
             List<MilitaryPage.Unit> garrison = new ArrayList<>();
-            for (int unit = map.units().firstUnitAt(map.cityTile(city)); unit != MapSnapshot.NONE; unit = map.units().nextUnit(unit)) {
+            for (int unit = map.units().firstUnitAt(map.cities().cityTile(city)); unit != MapSnapshot.NONE; unit = map.units().nextUnit(unit)) {
                 garrison.add(armyUnit(map, unit));
             }
             // Справа — военный юнит, который город строит, и через сколько ходов достроит.
-            int build = map.cityBuild(city);
-            int turns = map.cityBuildTurns(city);
+            int build = map.cities().cityBuild(city);
+            int turns = map.cities().cityBuildTurns(city);
             boolean military = build != MapSnapshot.NONE
                     && (map.units().unitTypes().get(build).attack() > 0 || map.units().unitTypes().get(build).defense() > 0);
-            cities.add(new MilitaryPage.CityLine(city, map.cityName(city), garrison,
+            cities.add(new MilitaryPage.CityLine(city, map.cities().cityName(city), garrison,
                     military ? map.units().unitTypes().get(build).id() : "", owner,
                     military ? (turns < 0 ? "never" : turns + (turns == 1 ? " turn" : " turns")) : ""));
         }
@@ -653,9 +653,9 @@ final class AdvisorDialog {
     /** Сколько культуры за ход дают городу его чудеса, великие и малые. */
     private static int wonderCulture(MapSnapshot map, int city) {
         int sum = 0;
-        for (int building = 0; building < map.buildings().size(); building++) {
-            var def = map.buildings().get(building);
-            if (def.kind() != BuildingDef.Kind.IMPROVEMENT && map.cityHasBuilding(city, building)) {
+        for (int building = 0; building < map.cities().buildings().size(); building++) {
+            var def = map.cities().buildings().get(building);
+            if (def.kind() != BuildingDef.Kind.IMPROVEMENT && map.cities().cityHasBuilding(city, building)) {
                 sum += def.culture();
             }
         }
@@ -665,22 +665,22 @@ final class AdvisorDialog {
     private CulturePage.View cultureView(MapSnapshot map, int player) {
         List<CulturePage.City> cities = new ArrayList<>();
         int total = 0;
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.cityOwner(city) != player) {
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.cities().cityOwner(city) != player) {
                 continue;
             }
-            total += map.cityCulture(city);
+            total += map.cities().cityCulture(city);
             List<CulturePage.Building> buildings = new ArrayList<>();
-            for (int building = 0; building < map.buildings().size(); building++) {
-                if (map.cityHasBuilding(city, building)) {
-                    var def = map.buildings().get(building);
+            for (int building = 0; building < map.cities().buildings().size(); building++) {
+                if (map.cities().cityHasBuilding(city, building)) {
+                    var def = map.cities().buildings().get(building);
                     buildings.add(new CulturePage.Building(def.name(), def.culture() > 0 ? "+" + def.culture() : "",
                             def.kind() != BuildingDef.Kind.IMPROVEMENT));
                 }
             }
             int wonders = wonderCulture(map, city);
-            cities.add(new CulturePage.City(city, map.cityName(city), map.cityCulture(city),
-                    map.cityBorderLevel(city) + 1, map.cityCultureGain(city), map.cityCultureGain(city) - wonders,
+            cities.add(new CulturePage.City(city, map.cities().cityName(city), map.cities().cityCulture(city),
+                    map.cities().cityBorderLevel(city) + 1, map.cities().cityCultureGain(city), map.cities().cityCultureGain(city) - wonders,
                     wonders, buildings));
         }
         // Летосчисления в игре нет: вместо даты — номер хода.

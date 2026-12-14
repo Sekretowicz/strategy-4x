@@ -64,8 +64,8 @@ public final class CityView implements Disposable {
     /** Затемнение всего вокруг рабочей округи; вызывать между {@code shapes.begin(Filled)} и {@code end()}. */
     public void drawShade(ShapeRenderer shapes, MapSnapshot map, int city, float dx, float dy) {
         GridTopology grid = map.grid();
-        int count = map.cityWorkArea(city, area);
-        int around = grid.area(map.cityTile(city), SHADE_RADIUS, shade);
+        int count = map.cities().cityWorkArea(city, area);
+        int around = grid.area(map.cities().cityTile(city), SHADE_RADIUS, shade);
         // Ровно по размеру клетки: внахлёст на стыках получались бы тёмные линии сетки.
         float hw = iso.halfW();
         float hh = iso.halfH();
@@ -88,16 +88,16 @@ public final class CityView implements Disposable {
      */
     public void drawFrames(ShapeRenderer shapes, MapSnapshot map, int city, float dx, float dy) {
         GridTopology grid = map.grid();
-        int count = map.cityWorkArea(city, area);
+        int count = map.cities().cityWorkArea(city, area);
         float hw = iso.halfW() * 0.9f;
         float hh = iso.halfH() * 0.9f;
         for (int i = 0; i < count; i++) {
             int tile = area[i];
-            if (tile == map.cityTile(city)) {
+            if (tile == map.cities().cityTile(city)) {
                 continue;
             }
             boolean worked = map.tileWorker(tile) == city;
-            boolean available = map.tileOwner(tile) == map.cityOwner(city) && map.cityAt(tile) == MapSnapshot.NONE
+            boolean available = map.tileOwner(tile) == map.cities().cityOwner(city) && map.cityAt(tile) == MapSnapshot.NONE
                     && map.tileWorker(tile) == MapSnapshot.NONE;
             shapes.setColor(worked ? Color.WHITE : available ? Color.LIGHT_GRAY : new Color(0.8f, 0.25f, 0.2f, 1));
             float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
@@ -115,26 +115,26 @@ public final class CityView implements Disposable {
      */
     public void drawYields(SpriteBatch batch, BitmapFont font, MapSnapshot map, int city, float dx, float dy) {
         GridTopology grid = map.grid();
-        int count = map.cityWorkArea(city, area);
+        int count = map.cities().cityWorkArea(city, area);
         for (int i = 0; i < count; i++) {
             int tile = area[i];
-            if (tile != map.cityTile(city) && map.tileWorker(tile) != city) {
+            if (tile != map.cities().cityTile(city) && map.tileWorker(tile) != city) {
                 continue;
             }
             float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
             float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
             // Под городом значки сдвинуты вверх, чтобы не закрывать табличку.
-            float top = tile == map.cityTile(city) ? cy + 34 : cy + 16;
+            float top = tile == map.cities().cityTile(city) ? cy + 34 : cy + 16;
             if (icons.isEmpty() && fallback == null) {
                 font.setColor(Color.WHITE);
-                font.draw(batch, map.tileFood(tile) + "/" + map.tileShields(tile) + "/" + map.tileCommerce(tile),
+                font.draw(batch, map.cities().tileFood(tile) + "/" + map.cities().tileShields(tile) + "/" + map.cities().tileCommerce(tile),
                         cx - 16, cy + 6);
                 continue;
             }
             float gap = icons.isPresent() ? ROW_GAP : badgeSize() + 1;
-            int food = map.tileFood(tile);
-            int shields = map.tileShields(tile);
-            int commerce = map.tileCommerce(tile);
+            int food = map.cities().tileFood(tile);
+            int shields = map.cities().tileShields(tile);
+            int commerce = map.cities().tileCommerce(tile);
             if (icons.isEmpty()) {
                 // Кружки: непустые ряды идут подряд и стоят посередине клетки, целиком внутри тайла.
                 int rows = (food > 0 ? 1 : 0) + (shields > 0 ? 1 : 0) + (commerce > 0 ? 1 : 0);

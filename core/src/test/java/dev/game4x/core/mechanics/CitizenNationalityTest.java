@@ -62,11 +62,11 @@ class CitizenNationalityTest {
 
         MapSnapshot map = MapSnapshot.of(world);
 
-        assertThat(map.cityNationals(city, 1)).isEqualTo(2);
+        assertThat(map.cities().cityNationals(city, 1)).isEqualTo(2);
         int foreign = 0;
-        for (int citizen = 0; citizen < map.cityPopulation(city); citizen++) {
-            foreign += map.citizenNation(city, citizen) == 1 ? 1 : 0;
-            assertThat(map.citizenNation(city, citizen)).isIn(0, 1);
+        for (int citizen = 0; citizen < map.cities().cityPopulation(city); citizen++) {
+            foreign += map.cities().citizenNation(city, citizen) == 1 ? 1 : 0;
+            assertThat(map.cities().citizenNation(city, citizen)).isIn(0, 1);
         }
         assertThat(foreign).isEqualTo(2);
     }

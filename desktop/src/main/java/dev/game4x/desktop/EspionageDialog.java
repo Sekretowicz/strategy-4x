@@ -269,7 +269,7 @@ final class EspionageDialog {
         List<String> cityNames = new ArrayList<>();
         int selectedCity = -1;
         for (int i = 0; i < cities.length; i++) {
-            cityNames.add(map.cityName(cities[i]));
+            cityNames.add(map.cities().cityName(cities[i]));
             if (cities[i] == city) {
                 selectedCity = i;
             }

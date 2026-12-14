@@ -996,7 +996,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (city == World.NONE) {
             return;
         }
-        String name = map.cityName(city);
+        String name = map.cities().cityName(city);
         Popup measures = Popup.text("Corruption is eating away at " + name + ". What shall we do?").width(480)
                 .cancellable().items("Execute the corrupt official.", "Launch an investigation.");
         popups.show(measures, (closed, ok) -> {
@@ -1021,7 +1021,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (city == World.NONE) {
             return;
         }
-        String name = map.cityName(city);
+        String name = map.cities().cityName(city);
         String[] sources = {"National treasury", "City taxes", "Governor's pocket"};
         String[] terms = {"5 turns", "10 turns", "20 turns"};
         String[] plans = {"in full", "by half", "on paper only"};
@@ -1296,9 +1296,9 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (city == World.NONE) {
             return;
         }
-        int crowded = map.cityCrowded(city);
-        int resentful = map.cityResentful(city);
-        int aggrieved = map.cityAggrieved(city);
+        int crowded = map.cities().cityCrowded(city);
+        int resentful = map.cities().cityResentful(city);
+        int aggrieved = map.cities().cityAggrieved(city);
         int all = Math.max(1, crowded + resentful + aggrieved);
         List<String> lines = new ArrayList<>();
         if (crowded > 0) {
@@ -4088,8 +4088,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             if (hovered != null) {
                 int tileIndex = grid.indexOf(hovered);
-                lines.add(map.terrainAt(tileIndex).name() + "  " + map.tileFood(tileIndex) + "/"
-                        + map.tileShields(tileIndex) + "/" + map.tileCommerce(tileIndex));
+                lines.add(map.terrainAt(tileIndex).name() + "  " + map.cities().tileFood(tileIndex) + "/"
+                        + map.cities().tileShields(tileIndex) + "/" + map.cities().tileCommerce(tileIndex));
                 if (map.resourceAt(tileIndex) != null) {
                     lines.add(map.resourceAt(tileIndex).name());
                 }
@@ -5105,7 +5105,7 @@ public final class PrototypeGame extends ApplicationAdapter {
     /** Щелчок при открытом экране города: клетка округи — поставить или снять жителя, сам город — расставить заново. */
     private void clickInCity(int tile) {
         int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = map.cityWorkArea(openCity, area);
+        int count = map.cities().cityWorkArea(openCity, area);
         boolean inside = false;
         for (int i = 0; i < count; i++) {
             inside |= area[i] == tile;
@@ -5405,8 +5405,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         if (map.coverAt(tile) != null) {
             text.append(", ").append(map.coverAt(tile).name());
         }
-        text.append("  ·  ").append(map.tileFood(tile)).append(" / ").append(map.tileShields(tile)).append(" / ")
-                .append(map.tileCommerce(tile));
+        text.append("  ·  ").append(map.cities().tileFood(tile)).append(" / ").append(map.cities().tileShields(tile)).append(" / ")
+                .append(map.cities().tileCommerce(tile));
         if (map.resourceAt(tile) != null) {
             text.append("  ·  ").append(map.resourceAt(tile).name());
         }

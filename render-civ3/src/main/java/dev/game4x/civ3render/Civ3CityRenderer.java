@@ -130,19 +130,19 @@ public final class Civ3CityRenderer implements Disposable {
         this.viewer = viewer;
         borderCount = 0;
         // Значок положен за постройку, которая делает то же, что казармы, гавань и аэропорт оригинала.
-        int[] badgeOf = new int[map.buildings().size()];
+        int[] badgeOf = new int[map.cities().buildings().size()];
         for (int building = 0; building < badgeOf.length; building++) {
-            var tags = map.buildings().get(building).tags();
+            var tags = map.cities().buildings().get(building).tags();
             badgeOf[building] = (tags.contains(BuildingDef.TAG_VETERAN_LAND) ? BADGE_BARRACKS : 0)
                     | (tags.contains(BuildingDef.TAG_VETERAN_SEA) || tags.contains(BuildingDef.TAG_WATER_TRADE)
                     ? BADGE_HARBOR : 0)
                     | (tags.contains(BuildingDef.TAG_VETERAN_AIR) || tags.contains(BuildingDef.TAG_AIR_TRADE)
                     ? BADGE_AIRPORT : 0);
         }
-        cityBadges = new byte[map.cityCount()];
+        cityBadges = new byte[map.cities().cityCount()];
         for (int city = 0; city < cityBadges.length; city++) {
             for (int building = 0; building < badgeOf.length; building++) {
-                cityBadges[city] |= (byte) (map.cityHasBuilding(city, building) ? badgeOf[building] : 0);
+                cityBadges[city] |= (byte) (map.cities().cityHasBuilding(city, building) ? badgeOf[building] : 0);
             }
         }
         if (!(grid instanceof CornerTopology corners)) {
@@ -259,9 +259,9 @@ public final class Civ3CityRenderer implements Disposable {
     }
 
     public void drawCities(SpriteBatch batch, float dx, float dy) {
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.sight().visible(viewer, map.cityTile(city))) {
-                drawCity(batch, map.cityTile(city), map.cityOwner(city), map.citySizeLevel(city), dx, dy);
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.sight().visible(viewer, map.cities().cityTile(city))) {
+                drawCity(batch, map.cities().cityTile(city), map.cities().cityOwner(city), map.cities().citySizeLevel(city), dx, dy);
             }
         }
         // Под туманом — города, какими игрок видел их последний раз.
@@ -292,10 +292,10 @@ public final class Civ3CityRenderer implements Disposable {
     public void drawBadges(SpriteBatch batch, float dx, float dy) {
         for (int city = 0; city < cityBadges.length; city++) {
             int badges = cityBadges[city];
-            if (badges == 0 || !map.sight().visible(viewer, map.cityTile(city))) {
+            if (badges == 0 || !map.sight().visible(viewer, map.cities().cityTile(city))) {
                 continue;
             }
-            int tile = map.cityTile(city);
+            int tile = map.cities().cityTile(city);
             float cx = iso.worldX(grid.x(tile), grid.y(tile)) + dx;
             float cy = iso.worldY(grid.x(tile), grid.y(tile)) + dy;
             if ((badges & BADGE_HARBOR) != 0) {
@@ -325,12 +325,12 @@ public final class Civ3CityRenderer implements Disposable {
      * @param seconds время от запуска: по нему идут кадры
      */
     public void drawEffects(SpriteBatch batch, float dx, float dy, float seconds) {
-        for (int city = 0; city < map.cityCount(); city++) {
-            Effect effect = map.cityDisorder(city) ? disorder : map.cityCelebrating(city) ? fireworks : null;
-            if (effect == null || !map.sight().visible(viewer, map.cityTile(city))) {
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            Effect effect = map.cities().cityDisorder(city) ? disorder : map.cities().cityCelebrating(city) ? fireworks : null;
+            if (effect == null || !map.sight().visible(viewer, map.cities().cityTile(city))) {
                 continue;
             }
-            int tile = map.cityTile(city);
+            int tile = map.cities().cityTile(city);
             // Города празднуют и бунтуют вразнобой: у каждого ролик сдвинут по времени.
             int frame = Math.floorMod((int) (seconds / effect.frameSeconds) + city * 7, effect.frames);
             batch.draw(effect.texture, iso.worldX(grid.x(tile), grid.y(tile)) + effect.left + dx,

@@ -442,8 +442,8 @@ class MoodRulesTest {
         assertThat(world.cities().foodStock(city)).isZero();
         assertThat(world.cities().shieldStock(city)).isZero();
         MapSnapshot snapshot = MapSnapshot.of(world);
-        assertThat(snapshot.cityDisorder(city)).isTrue();
-        assertThat(snapshot.cityUnhappy(city)).isEqualTo(3);
+        assertThat(snapshot.cities().cityDisorder(city)).isTrue();
+        assertThat(snapshot.cities().cityUnhappy(city)).isEqualTo(3);
 
         // Порядок вернулся — город снова работает.
         world.addBuilding(city, CIRCUS);

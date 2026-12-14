@@ -135,21 +135,21 @@ public final class CityLabels implements Disposable {
 
     /** Первая строка таблички, как в Civ3: имя города и через сколько ходов он вырастет; без роста — прочерк. */
     private static String title(MapSnapshot map, int city) {
-        int surplus = map.cityFoodSurplus(city);
+        int surplus = map.cities().cityFoodSurplus(city);
         String turns = surplus > 0
-                ? Integer.toString((map.cityGrowthFood(city) - map.cityFoodStock(city) + surplus - 1) / surplus) : "-";
-        return map.cityName(city) + " : " + turns;
+                ? Integer.toString((map.cities().cityGrowthFood(city) - map.cities().cityFoodStock(city) + surplus - 1) / surplus) : "-";
+        return map.cities().cityName(city) + " : " + turns;
     }
 
     /** Вторая строка таблички, как в Civ3: что город строит и через сколько ходов; без стройки — урожай. */
     private static String yields(MapSnapshot map, int city) {
-        int build = map.cityBuild(city);
-        int construction = map.cityConstruction(city);
+        int build = map.cities().cityBuild(city);
+        int construction = map.cities().cityConstruction(city);
         if (build == MapSnapshot.NONE && construction == MapSnapshot.NONE) {
-            return map.cityFood(city) + " / " + map.cityShields(city) + " / " + map.cityCommerce(city);
+            return map.cities().cityFood(city) + " / " + map.cities().cityShields(city) + " / " + map.cities().cityCommerce(city);
         }
-        int turns = map.cityBuildTurns(city);
-        String name = construction != MapSnapshot.NONE ? map.buildings().get(construction).name()
+        int turns = map.cities().cityBuildTurns(city);
+        String name = construction != MapSnapshot.NONE ? map.cities().buildings().get(construction).name()
                 : UnitNames.display(map.units().unitTypes().get(build).id());
         return name + " : " + (turns < 0 ? "-" : turns);
     }
@@ -176,11 +176,11 @@ public final class CityLabels implements Disposable {
         if (camera.zoom > MAX_ZOOM) {
             return;
         }
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.sight().visible(viewer, map.cityTile(city))) {
-                 box(shapes, camera, iso, map.grid(), map.cityTile(city),
-                        playerColors[map.cityOwner(city) % playerColors.length], title(map, city), yields(map, city),
-                        map.isCapital(city), dx, dy);
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.sight().visible(viewer, map.cities().cityTile(city))) {
+                 box(shapes, camera, iso, map.grid(), map.cities().cityTile(city),
+                        playerColors[map.cities().cityOwner(city) % playerColors.length], title(map, city), yields(map, city),
+                        map.cities().isCapital(city), dx, dy);
             }
         }
         for (int memory = 0; memory < map.sight().rememberedCityCount(); memory++) {
@@ -251,10 +251,10 @@ public final class CityLabels implements Disposable {
         populationFont.getData().setScale(z * base);
         nameFont.setColor(Color.WHITE);
         populationFont.setColor(Color.WHITE);
-        for (int city = 0; city < map.cityCount(); city++) {
-            if (map.sight().visible(viewer, map.cityTile(city))) {
-                 text(batch, camera, iso, map.grid(), map.cityTile(city), map.cityPopulation(city), title(map, city),
-                        yields(map, city), map.isCapital(city), map.cityDisorder(city), dx, dy);
+        for (int city = 0; city < map.cities().cityCount(); city++) {
+            if (map.sight().visible(viewer, map.cities().cityTile(city))) {
+                 text(batch, camera, iso, map.grid(), map.cities().cityTile(city), map.cities().cityPopulation(city), title(map, city),
+                        yields(map, city), map.cities().isCapital(city), map.cities().cityDisorder(city), dx, dy);
             }
         }
         for (int memory = 0; memory < map.sight().rememberedCityCount(); memory++) {

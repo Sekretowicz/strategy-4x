@@ -154,7 +154,7 @@ class ResearchRulesTest {
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.players().playerLuxuryRate(0)).isEqualTo(30);
         assertThat(snapshot.players().playerLuxury(0)).isEqualTo(1);
-        assertThat(snapshot.cityLuxury(city)).isEqualTo(1);
+        assertThat(snapshot.cities().cityLuxury(city)).isEqualTo(1);
     }
 
     @Test
@@ -322,7 +322,7 @@ class ResearchRulesTest {
         assertThat(snapshot.players().playerCanResearch(0, POTTERY)).isTrue();
         assertThat(snapshot.players().playerCanResearch(0, FEUDALISM)).isFalse();
         assertThat(snapshot.players().techTurns(0, POTTERY)).isEqualTo(2);
-        assertThat(snapshot.cityScience(0)).isEqualTo(3);
-        assertThat(snapshot.cityTaxes(0)).isEqualTo(3);
+        assertThat(snapshot.cities().cityScience(0)).isEqualTo(3);
+        assertThat(snapshot.cities().cityTaxes(0)).isEqualTo(3);
     }
 }
