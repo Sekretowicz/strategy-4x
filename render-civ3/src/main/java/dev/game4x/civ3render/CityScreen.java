@@ -795,13 +795,10 @@ public final class CityScreen implements Disposable {
         small(batch, "TURN " + map.turn(), 524, 64, 90, Align.left, INK);
 
         // Головы жителей — внизу окна с картой: счастливые, довольные, недовольные, за ними
-        // развлекатели; лица — эпохи владельца и культурной группы той державы, откуда житель родом;
-        // мужчины и женщины через одного.
+        // развлекатели, за ними сопротивляющиеся; лица — жёлтые эмодзи, одинаковые у всех держав.
         if (heads.available()) {
-            int owner = map.cityOwner(city);
             for (int citizen = 0; citizen < population; citizen++) {
-                heads.draw(batch, map.citizenNation(city, citizen), map.playerEra(owner), citizen,
-                        CitizenHeads.mood(map, city, citizen),
+                heads.draw(batch, CitizenHeads.mood(map, city, citizen),
                         sx(headX(map, city, citizen)), sy(HEADS_Y + HEAD), HEAD * scale);
             }
         }

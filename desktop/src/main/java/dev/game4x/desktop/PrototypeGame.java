@@ -429,7 +429,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         unitSprites = new Civ3UnitSprites(civ3);
         improvements = new Civ3ImprovementRenderer(civ3, iso);
         fog = new Civ3FogRenderer(civ3, iso);
-        citizenHeads = new CitizenHeads(civ3);
+        citizenHeads = new CitizenHeads();
         leaderArt = new LeaderArt(civ3);
         advisors = new AdvisorScreen(civ3, panel.font(), panel.smallFont(), citizenHeads, leaderArt);
         stats = new StatsScreen(panel.font());
@@ -1812,16 +1812,12 @@ public final class PrototypeGame extends ApplicationAdapter {
         tileNotes.clear();
         applyCivColors(shown, civColors);
         int[] cultures = new int[shown.playerCount()];
-        int[] palettes = new int[shown.playerCount()];
         for (int player = 0; player < cultures.length; player++) {
-            palettes[player] = shown.playerCiv(player) == null ? -1
-                    : civColors.getOrDefault(shown.playerCiv(player).id(), -1);
             // У безымянного игрока — европейская группа: так города выглядели до появления цивилизаций.
             cultures[player] = shown.playerCiv(player) == null ? 1
                     : civCultures.getOrDefault(shown.playerCiv(player).id(), 1);
         }
         citizenHeads.setPlayerCultures(cultures);
-        citizenHeads.setPlayerColors(palettes);
         String[] leaderKeys = new String[shown.playerCount()];
         String[] leaderTitles = new String[shown.playerCount()];
         int[] raceNumbers = new int[shown.playerCount()];
