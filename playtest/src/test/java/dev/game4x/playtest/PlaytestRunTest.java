@@ -326,6 +326,23 @@ class PlaytestRunTest {
         }
     }
 
+    /** Образец сохранения каждой прежней версии формата ({@code saves/formats}) грузится и играет ход. */
+    @Test
+    void savesOfEarlierFormatVersionsLoadAndPlay() throws Exception {
+        List<Path> saves;
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.list(Path.of("saves", "formats"))) {
+            saves = files.filter(file -> file.toString().endsWith(".save")).sorted().toList();
+        }
+        assertThat(saves).isNotEmpty();
+        for (Path save : saves) {
+            int played = PlaytestRun.resume(save, biq).played();
+            PlaytestRun run = PlaytestRun.resume(save, biq, java.util.Map.of("turns", String.valueOf(played + 1)));
+            run.playOn();
+            assertThat(run.played()).as(save.toString()).isEqualTo(played + 1);
+            assertThat(run.result().has("crash")).as(save.toString()).isFalse();
+        }
+    }
+
     /** Вырезает поле записи из сохранения — как будто оно снято кодом, где этого поля ещё не было. */
     private static void dropRecorderField(Path save, String field) throws java.io.IOException {
         byte[] json;

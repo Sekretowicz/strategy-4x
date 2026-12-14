@@ -35,7 +35,13 @@ import java.util.zip.GZIPOutputStream;
 public final class WorldSave {
 
     private static final int MAGIC = 0x53345857; // "S4XW"
-    private static final int VERSION = 1;
+    /**
+     * Версия формата. 1 — поля {@code World} плоско, по именам; 2 — поля вынесенных состояний ({@code cities.cityTile},
+     * {@code units.unitOwner}...) лежат под именем состояния. Читаются все версии от 1: имя из старой версии
+     * приводится к нынешнему в {@link #migrate}. Новое переименование или перенос поля — новая версия и новое
+     * правило там же; образец каждой версии лежит в {@code playtest/saves/formats} (тест «старое сохранение грузится»).
+     */
+    private static final int VERSION = 2;
     /** Запись карты в файле: клетки без покрова битами. Имя не может совпасть с полем: в нём точка. */
     private static final String COVER = "map.cover";
     /** Отпечаток карты под покровом: грунт, высота, признаки, ресурсы клеток. */
@@ -135,18 +141,19 @@ public final class WorldSave {
             throw new Mismatch("Not a saved game");
         }
         int version = in.readInt();
-        if (version != VERSION) {
-            throw new Mismatch("Saved game version " + version + ", this code reads " + VERSION);
+        if (version < 1 || version > VERSION) {
+            throw new Mismatch("Saved game version " + version + ", this code reads 1 to " + VERSION);
         }
         TreeMap<String, Saved> byName = new TreeMap<>();
         for (Saved saved : savedFields(world)) {
             byName.put(saved.name(), saved);
         }
+        java.util.Map<String, String> moved = movedFields(byName.keySet());
         List<String> unknown = new ArrayList<>();
         long[] bare = null;
         int count = in.readInt();
         for (int entry = 0; entry < count; entry++) {
-            String name = in.readUTF();
+            String name = migrate(version, in.readUTF(), byName.keySet(), moved);
             byte tag = in.readByte();
             Object value = readValue(in, tag);
             if (name.equals(MAP)) {
@@ -188,6 +195,37 @@ public final class WorldSave {
             }
         }
         return new Loaded(new ArrayList<>(byName.keySet()), unknown);
+    }
+
+    /**
+     * Приводит имя записи старой версии к нынешнему. С версии 1 на 2 поля, которые теперь лежат во вложенных
+     * состояниях, получили приставку: плоское имя, которого в мире нет, а во вложенном состоянии есть (и одно), —
+     * это оно.
+     */
+    private static String migrate(int version, String name, java.util.Set<String> current,
+                                  java.util.Map<String, String> moved) {
+        if (version < 2 && !current.contains(name) && moved.containsKey(name)) {
+            return moved.get(name);
+        }
+        return name;
+    }
+
+    /** Простое имя поля вложенного состояния → полное; неоднозначные имена (в двух состояниях) пропущены. */
+    private static java.util.Map<String, String> movedFields(java.util.Set<String> current) {
+        java.util.Map<String, String> moved = new TreeMap<>();
+        java.util.Set<String> ambiguous = new java.util.TreeSet<>();
+        for (String full : current) {
+            int dot = full.indexOf('.');
+            if (dot < 0) {
+                continue;
+            }
+            String simple = full.substring(dot + 1);
+            if (moved.put(simple, full) != null) {
+                ambiguous.add(simple);
+            }
+        }
+        moved.keySet().removeAll(ambiguous);
+        return moved;
     }
 
     /**

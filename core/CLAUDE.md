@@ -34,7 +34,7 @@
   `./check.cmd module:core test:AutoplayDeterminismTest#soak soak:N` (`soakFrom:N`, `soakTurns:N` — имя свойства с учётом регистра).
   Сохранение — `core.world.WorldSave`: все поля `World`, кроме `transient` (выведенное из правил и карты), по имени,
   и снятый покров; кладётся поверх мира, построенного заново из тех же правил и карты, с проверкой, что мир тот же
-  (`Mismatch`). Сама карта не сохраняется. Кубики партии с сохраняемым состоянием — `core.util.SeededRandom` (тот же
+  (`Mismatch`; версия формата в файле, старые версии читаются через `WorldSave.migrate`, образцы — `playtest/saves/formats`). Сама карта не сохраняется. Кубики партии с сохраняемым состоянием — `core.util.SeededRandom` (тот же
   ряд, что `SplittableRandom`). Тест — `WorldSaveTest`: загруженная партия совпадает с непрерванной ход в ход.
   Загрузки сценария в `core` нет: сценарий — `ScenarioTrace` в `desktop`.
 - `core.mapgen` — генератор карты (свой `CLAUDE.md`). `core.path`, `core.combat`, `core.effect` — с этапа 0.
