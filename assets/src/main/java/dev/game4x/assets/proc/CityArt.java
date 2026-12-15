@@ -13,8 +13,9 @@ import java.util.List;
  * и заводы с трубами ({@link IndustryKit}); рисуют они через примитивы {@link CityBrush}. Детерминированно: семя берётся
  * из тройки (стиль, эпоха, размер). Листы-превью — {@code docs/city-previews/}, пересобирает их {@code CityPreview}.
  *
- * <p>Малый город — несколько кварталов вокруг центра; город — больше, клетки дробятся на малые домики и застройка идёт и
- * вдоль центральной улицы; мегаполис ещё и выходит за границы своей клетки на одну клетку мира. Стен у городов нет.
+ * <p>Малый город — несколько кварталов вокруг центра; город шире и застраивает ещё и центральную улицу; мегаполис ещё и
+ * выходит за границы своей клетки на одну клетку мира. Дома везде нормального размера, без мелкой тесной застройки.
+ * Стен у городов нет.
  */
 final class CityArt extends IndustryKit {
 
@@ -33,8 +34,8 @@ final class CityArt extends IndustryKit {
     private record Item(double key, Runnable draw) {
     }
 
-    /** Участок под здание; {@code solo} — целая не малая клетка: годится под фирменное здание и завод. */
-    private record Lot(double x, double y, double w, double d, double h, boolean front, boolean solo) {
+    /** Участок под здание: целая клетка мира, дом внутри неё не меньше {@code .66} по каждой стороне. */
+    private record Lot(double x, double y, double w, double d, double h, boolean front) {
     }
 
     private <T> T pick(T[] types) {
@@ -50,7 +51,7 @@ final class CityArt extends IndustryKit {
     private void city() {
         Color paving = era == 3 ? rgb(142, 144, 150) : p.paving;
         double c = N / 2;
-        double rad = level == 0 ? 2.4 : level == 1 ? 3.3 : 4.9;
+        double rad = level == 0 ? 2.4 : level == 1 ? 3.6 : 4.9;
         double fp = level == 2 ? 4.35 : rad + .3;
         // Мощёная площадка (у мегаполиса восьмиугольная, шире тайла) и две улицы.
         if (level == 2) {
@@ -109,28 +110,12 @@ final class CityArt extends IndustryKit {
                 double t = Math.hypot(dx, dy) / rad;
                 double h0 = baseH * hmul * (1.0 + Math.max(0, 1 - t) * (era >= 2 ? .55 : .25));
                 boolean large = !front && era >= 2 && t < .6 && r.nextDouble() < .5;
-                boolean small = !large && t > .62 && r.nextDouble() < .4;
-                boolean split = !large && level >= 1 && r.nextDouble() < (level == 1 ? .4 : .55);
-                if (split) {                         // клетка дробится на два малых домика
-                    boolean alongX = r.nextBoolean();
-                    for (int part = 0; part < 2; part++) {
-                        double a = .38 + .08 * r.nextDouble();
-                        double b = .6 + .26 * r.nextDouble();
-                        double w = alongX ? a : b;
-                        double d = alongX ? b : a;
-                        double ox = alongX ? part * .5 + (.5 - a) / 2 : (1 - b) / 2;
-                        double oy = alongX ? (1 - b) / 2 : part * .5 + (.5 - a) / 2;
-                        double h = h0 * .85 * (.8 + .3 * r.nextDouble());
-                        lots.add(new Lot(i + ox, j + oy, w, d, front ? Math.min(h, 9) : h, front, false));
-                    }
-                } else {
-                    double w = (large ? .88 : small ? .52 : .62) + (large ? .12 : small ? .14 : .24) * r.nextDouble();
-                    double d = (large ? .88 : small ? .52 : .62) + (large ? .12 : small ? .14 : .24) * r.nextDouble();
-                    double x = i + (1 - w) / 2 + (r.nextDouble() - .5) * .1;
-                    double y = j + (1 - d) / 2 + (r.nextDouble() - .5) * .1;
-                    double h = h0 * (large ? 1.25 : small ? .8 : 1.0) * (.8 + .3 * r.nextDouble());
-                    lots.add(new Lot(x, y, w, d, front ? Math.min(h, 9) : h, front, !small));
-                }
+                double w = (large ? .88 : .66) + (large ? .12 : .22) * r.nextDouble();
+                double d = (large ? .88 : .66) + (large ? .12 : .22) * r.nextDouble();
+                double x = i + (1 - w) / 2 + (r.nextDouble() - .5) * .1;
+                double y = j + (1 - d) / 2 + (r.nextDouble() - .5) * .1;
+                double h = h0 * (large ? 1.25 : 1.0) * (.8 + .3 * r.nextDouble());
+                lots.add(new Lot(x, y, w, d, front ? Math.min(h, 9) : h, front));
             }
         }
 
@@ -139,7 +124,7 @@ final class CityArt extends IndustryKit {
         boolean[] plant = new boolean[lots.size()];
         int open = 0;
         for (Lot lot : lots) {
-            open += lot.solo && !lot.front ? 1 : 0;
+            open += lot.front ? 0 : 1;
         }
         int icons = Math.min(open, level == 0 ? 2 : level == 1 ? 5 : 8);
         mark(lots, iconic, null, icons);
@@ -191,7 +176,7 @@ final class CityArt extends IndustryKit {
         for (int n = 0; n < want; ) {
             int pickIndex = r.nextInt(lots.size());
             Lot lot = lots.get(pickIndex);
-            if (!flags[pickIndex] && (taken == null || !taken[pickIndex]) && lot.solo && !lot.front) {
+            if (!flags[pickIndex] && (taken == null || !taken[pickIndex]) && !lot.front) {
                 flags[pickIndex] = true;
                 n++;
             }
