@@ -69,12 +69,22 @@ abstract class LandmarkKit extends TowerKit {
                 box(x + .05, y + .1, s * 1.1 - .1, s * .8, 3, 21, p.wall2);
                 gable(x + .05, y + .1, s * 1.1 - .1, s * .8, 24, 9, p.roof, p.wall, false, .04);
             }
+            case CHURCH -> {                         // церковь со шпилем
+                box(x, y + .3, s * 1.1, s * .55, 22 * k, 0, p.stone, win(rgb(60, 80, 130), 1, 4));
+                gable(x, y + .3, s * 1.1, s * .55, 22 * k, 14, p.slate, p.stone, true);
+                box(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 0, p.stone, win(rgb(50, 50, 60), 1, 1));
+                pyramid(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 26 * k, p.slate, .05);
+            }
+            case MINSTER -> minster(cx, cy, k);
             case GOTHIC -> gothicCathedral(cx, cy, k);
-            case PAGODA5 -> {                        // пятиярусная пагода
+            case BASILICA -> basilica(cx, cy, k);
+            case DOME_CHURCH -> domeChurch(cx, cy, k);
+            case PAGODA -> {                         // пагода: 3, 5 или 7 ярусов по размеру города
+                int tiers = level == 0 ? 3 : level == 1 ? 5 : 7;
                 double z = 0;
                 double w = s * .9;
-                for (int t = 0; t < 5; t++) {
-                    double bw = w * (1 - t * .13);
+                for (int t = 0; t < tiers; t++) {
+                    double bw = w * (1 - t * .65 / tiers);
                     double bx = cx - bw / 2;
                     double by = cy - bw / 2;
                     box(bx, by, bw, bw, 11 * k, z, p.wall, win(p.wood, 1, 2));
@@ -130,6 +140,71 @@ abstract class LandmarkKit extends TowerKit {
             case DOME_TOWER -> domeTower(x, y, s, k * .85);
             default -> clockTower(x, y, s, k * .8);
         }
+    }
+
+    /** Крестообразная церковь: неф, трансепт, шпиль над средокрестием и одна башня-шпиль на западном фасаде. */
+    void minster(double cx, double cy, double k) {
+        Color stone = shade(p.stone, 1.12);
+        Color dark = rgb(54, 48, 52);
+        double nh = 22 * k;
+        box(cx - .4, cy - 1.1, .8, 1.7, nh, 0, stone, win(dark, 1, 2));
+        gable(cx - .4, cy - 1.1, .8, 1.7, nh, 11, p.slate, stone, false, .05);
+        box(cx - .7, cy - .3, 1.4, .5, nh, 0, stone, win(dark, 1, 3));
+        gable(cx - .7, cy - .3, 1.4, .5, nh, 10, p.slate, stone, true, .04);
+        pyramid(cx - .14, cy - .12, .28, .28, nh + 7, 30 * k, p.slate);
+        westTower(cx - .28, cy + .5, .56, .5, 50 * k, stone, dark, k * .85);
+        pointedArch(cx, cy + 1.0 + .004, .26, 0, 15, dark);
+    }
+
+    /** Базилика: неф под терракотовой крышей, фасад-фронтон с порталом и отдельная кампанила. */
+    void basilica(double cx, double cy, double k) {
+        Color dark = rgb(60, 50, 50);
+        double nh = 17 * k;
+        box(cx - .42, cy - .8, .84, 1.5, nh, 0, p.wall, win(p.accent, 1, 3));
+        gable(cx - .42, cy - .8, .84, 1.5, nh, 10, p.roof, p.wall, false, .05);
+        roundArch(cx, cy + .7 + .004, .26, 0, 12, dark);
+        box(cx + .58, cy + .15, .34, .34, 46 * k, 0, p.wall, win(dark, 3, 1));
+        pyramid(cx + .56, cy + .13, .38, .38, 46 * k, 16 * k, p.roof);
+    }
+
+    /** Церковь с куполом: крестовый план, рёберный терракотовый купол на барабане и кампанила — малый Дуомо. */
+    void domeChurch(double cx, double cy, double k) {
+        Color dark = rgb(60, 50, 50);
+        double nh = 18 * k;
+        box(cx - .42, cy - 1.0, .84, 1.7, nh, 0, p.wall, win(p.accent, 1, 3));
+        gable(cx - .42, cy - 1.0, .84, 1.7, nh, 10, p.roof, p.wall, false, .05);
+        box(cx - .72, cy - .5, 1.44, .5, nh, 0, p.wall, win(p.accent, 1, 3));
+        gable(cx - .72, cy - .5, 1.44, .5, nh, 9, p.roof, p.wall, true, .04);
+        double dy = cy - .25;
+        cyl(cx, dy, .34, nh - 2, 8, p.wall);
+        double domeZ = nh + 6;
+        dome(cx, dy, .36, domeZ, p.roof, 1.0);
+        domeRibs(cx, dy, .36, domeZ, 1.0);
+        double lz = domeZ + .36 * Math.sqrt(2) * U - 1;
+        cyl(cx, dy, .05, lz, 5, p.wall);
+        pyramid(cx - .05, dy - .05, .1, .1, lz + 5, 5, p.roof);
+        roundArch(cx, cy + .7 + .004, .26, 0, 12, dark);
+        box(cx + .62, cy + .2, .34, .34, 48 * k, 0, p.wall, win(dark, 3, 1));
+        pyramid(cx + .6, cy + .18, .38, .38, 48 * k, 16 * k, p.roof);
+    }
+
+    /** Полукруглая арка (проём портала) в плоскости {@code y}: ширина {@code w}, высота {@code h}. */
+    void roundArch(double cx, double y, double w, double z0, double h, Color col) {
+        double rv = Math.min(h * .4, w * U / 2);
+        double[] pts = new double[3 * 11];
+        pts[0] = cx - w / 2;
+        pts[1] = y;
+        pts[2] = z0;
+        pts[3] = cx + w / 2;
+        pts[4] = y;
+        pts[5] = z0;
+        for (int i = 0; i <= 8; i++) {
+            double a = Math.PI * i / 8;
+            pts[6 + i * 3] = cx + w / 2 * Math.cos(a);
+            pts[7 + i * 3] = y;
+            pts[8 + i * 3] = z0 + h - rv + rv * Math.sin(a);
+        }
+        face(col, pts);
     }
 
     /**

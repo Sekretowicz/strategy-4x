@@ -40,7 +40,13 @@ final class CitySkin {
     /** Центральная постройка: в древности своя, потом памятник культуры, в поздних эпохах у некоторых — небоскрёб. */
     enum Centre {
         HALL_STELE, PAVILION, ZIGGURAT, PYRAMID4, HALL_CONE, TEMPLE,
-        GOTHIC, PAGODA5, MOSQUE, PYRAMID5, MUD_MOSQUE, DUOMO,
+        /** Европа: церковь с одной башней, крестообразная церковь, готический собор. */
+        CHURCH, MINSTER, GOTHIC,
+        /** Средиземноморье: базилика с кампанилой, церковь с куполом, Флорентийский Дуомо. */
+        BASILICA, DOME_CHURCH, DUOMO,
+        /** Азия: пагода, число ярусов растёт с размером города (3, 5, 7). */
+        PAGODA,
+        MOSQUE, PYRAMID5, MUD_MOSQUE,
         PLAIN_TOWER_STONE, PLAIN_TOWER_SAND, COPPER_TOWER, DECO_TOWER, DOME_TOWER, CLOCK_TOWER
     }
 
@@ -218,9 +224,9 @@ final class CitySkin {
                             h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PLASTER_GABLE), modern},
                     new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
-                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC),
-                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC),
-                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC)},
+                            cs(Centre.CHURCH, Centre.MINSTER, Centre.GOTHIC),
+                            cs(Centre.CHURCH, Centre.MINSTER, Centre.GOTHIC),
+                            cs(Centre.CHURCH, Centre.MINSTER, Centre.GOTHIC)},
                     new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
             case 1 -> new CitySkin(1,
                     new Pal(240, 236, 224, 226, 214, 190, 70, 96, 98, 52, 70, 74, 170, 170, 165, 190, 164, 96,
@@ -235,8 +241,8 @@ final class CitySkin {
                             h(House.FLAT_BOX, House.FLAT_BOX, House.LOWRISE, House.TOWER, House.TOWER, House.TOWER)},
                     new Icon[][] {ic(Icon.PAVILION), ic(Icon.PAGODA), ic(Icon.PAGODA), ic(Icon.PAGODA, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.PAVILION, Centre.PAVILION, Centre.PAVILION),
-                            cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5), cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5),
-                            cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5)},
+                            cs(Centre.PAGODA, Centre.PAGODA, Centre.PAGODA), cs(Centre.PAGODA, Centre.PAGODA, Centre.PAGODA),
+                            cs(Centre.PAGODA, Centre.PAGODA, Centre.PAGODA)},
                     new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
             case 2 -> new CitySkin(2,
                     new Pal(226, 200, 152, 210, 178, 128, 60, 150, 160, 220, 180, 70, 214, 196, 160, 196, 170, 110,
@@ -294,8 +300,8 @@ final class CitySkin {
                             h(House.LOW_GABLE, House.LOW_GABLE, House.PASTEL_GABLE),
                             h(House.PASTEL_GABLE, House.PASTEL_GABLE, House.PASTEL_GABLE, House.LOW_GABLE), modern},
                     new Icon[][] {ic(Icon.TEMPLE), ic(Icon.AQUEDUCT), ic(Icon.COLONNADE), ic(Icon.CLASSIC_DOME, Icon.SIGNATURE)},
-                    new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO),
-                            cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO)},
+                    new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO),
+                            cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO)},
                     new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
         };
     }
