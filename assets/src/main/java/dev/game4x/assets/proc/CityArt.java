@@ -446,9 +446,13 @@ final class CityArt {
         if (era == 0) {
             switch (style) {
                 case EURO -> {
-                    double rad = Math.min(w, d) * .5;
-                    cyl(cx, cy, rad, 0, h * .8, p.mud);
-                    cone(cx, cy, rad * 1.2, h * .8, h * .95, p.thatch);
+                    if (r.nextDouble() < .6) {       // избушка: бревенчатые стены, крутая соломенная крыша
+                        box(x, y, w, d, h * .8, 0, p.wood, win(rgb(40, 30, 24), 1, 1));
+                        gable(x, y, w, d, h * .8, h * .75, p.thatch, p.wood, r.nextBoolean(), .1);
+                    } else {                         // землянка: вкопана в землю, крыша в дёрне
+                        box(x, y, w, d, h * .35, 0, rgb(118, 92, 62));
+                        gable(x, y, w, d, h * .35, h * .5, rgb(104, 132, 70), rgb(118, 92, 62), r.nextBoolean(), .08);
+                    }
                 }
                 case ASIA -> {
                     box(x, y, w, d, h * .75, 0, p.wood);
@@ -579,7 +583,7 @@ final class CityArt {
                         win(pane, 3, 2));
                 hh += hh * .25;
             }
-            if (r.nextDouble() < .45) {
+            if (style == MESO || r.nextDouble() < .45) {      // у американских башен навершие всегда
                 crown(x, y, w, d, hh);
             } else {
                 box(x + w * .25, y + d * .25, w * .3, d * .3, 5, hh, rgb(176, 178, 184));
@@ -615,12 +619,12 @@ final class CityArt {
     }
 
     /**
-     * Небоскрёб в стиле арт-деко, как Крайслер или Эмпайр-стейт: четыре яруса с уступами, стальной венец с солнечными
-     * арками и игла. {@code bw} — ширина нижнего яруса, {@code hs} — множитель высоты, {@code z0} — уровень земли под ним.
+     * Небоскрёб в стиле арт-деко, как Крайслер или Эмпайр-стейт: четыре яруса с уступами. С {@code spire} — стальной венец
+     * с солнечными арками и игла (такой один, в центре города), без — простой бирюзовый пирамидальный наконечник, как у
+     * пирамид. {@code bw} — ширина нижнего яруса, {@code hs} — множитель высоты, {@code z0} — уровень земли под ним.
      */
-    private void decoTower(double cx, double cy, double bw, double hs, double z0) {
+    private void decoTower(double cx, double cy, double bw, double hs, double z0, boolean spire) {
         Color stone = rgb(222, 214, 196);
-        Color steel = p.accent;                      // бирюзовый венец, как навершия пирамид
         double[] widths = {1.0, .8, .62, .46};
         double[] heights = {30, 22, 16, 12};
         double z = z0;
@@ -631,6 +635,11 @@ final class CityArt {
             z += h;
         }
         double cw = bw * widths[3];
+        if (!spire) {
+            pyramid(cx - cw / 2, cy - cw / 2, cw, cw, z, 12 * hs, p.accent, .02);
+            return;
+        }
+        Color steel = rgb(204, 210, 218);
         for (int t = 0; t < 3; t++) {
             double w = cw * (1 - t * .28);
             double h = 7 * hs;
@@ -647,7 +656,7 @@ final class CityArt {
                     pts[i * 3 + 1] = yFace;
                     pts[i * 3 + 2] = z + h * .12 + b * Math.sin(th);
                 }
-                poly(j == 0 ? shade(p.accent, .6) : shade(p.accent, 1.4), 0.8, pts);
+                poly(j == 0 ? rgb(150, 156, 166) : rgb(238, 241, 246), 0.8, pts);
             }
             z += h;
         }
@@ -669,12 +678,7 @@ final class CityArt {
                 spire(cx, cy, z + 17, 9, p.accent, .03);
             }
             case MIDE -> dome(cx, cy, Math.min(w, d) * .36, z, rgb(214, 176, 70), 1.0);
-            case MESO -> {                   // уступы и стальная игла, как у небоскрёбов арт-деко
-                box(x + w * .12, y + d * .12, w * .76, d * .76, 6, z, p.stone);
-                box(x + w * .28, y + d * .28, w * .44, d * .44, 6, z + 6, p.stone);
-                pyramid(x + w * .36, y + d * .36, w * .28, d * .28, z + 12, 9, p.accent);
-                box(cx - .02, cy - .02, .04, .04, 12, z + 21, p.accent);
-            }
+            case MESO -> pyramid(x + w * .12, y + d * .12, w * .76, d * .76, z, 12, p.accent, .02);    // как навершие пирамиды
             case AFRI -> {
                 for (int ix = 0; ix < 2; ix++) {
                     for (int iy = 0; iy < 2; iy++) {
@@ -758,7 +762,7 @@ final class CityArt {
                     box(x - .03, y - .03, w + .06, d + .06, 2.5, 34, shade(brick, .85));
                     stepCap(x, y, w, d, 36.5, 9, brick);
                 } else {                             // небоскрёб арт-деко поменьше
-                    decoTower(cx, cy, m * .95, .6, 0);
+                    decoTower(cx, cy, m * .95, .6, 0, false);
                 }
             }
             case AFRI -> {
@@ -913,7 +917,7 @@ final class CityArt {
             case MESO -> {
                 if (era >= 2) {              // американский город: небоскрёб в стиле арт-деко
                     box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
-                    decoTower(x + .05 + s * .5, y + .15 + s * .475, s * .8, k * .9, 10);
+                    decoTower(x + .05 + s * .5, y + .15 + s * .475, s * .8, k * .9, 10, true);
                 } else {                     // большая ступенчатая пирамида с храмом
                     double z = 0;
                     for (int t = 0; t < 5; t++) {
