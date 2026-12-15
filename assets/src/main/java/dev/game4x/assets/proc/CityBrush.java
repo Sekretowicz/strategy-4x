@@ -224,11 +224,14 @@ abstract class CityBrush {
         y -= ov;
         w += 2 * ov;
         d += 2 * ov;
+        // Задний скат смотрит от зрителя: рисуем его первым, чтобы он не закрыл торец и передний скат (виден он лишь над
+        // коньком у пологой крыши).
         if (ridgeX) {
+            poly(shade(col, R * 1.05), 0.7, x, y + d / 2, z + rh, x + w, y + d / 2, z + rh, x + w, y, z, x, y, z);
             face(shade(wall, R), x + w, y, z, x + w, y + d, z, x + w, y + d / 2, z + rh);
             face(shade(col, L), x, y + d, z, x + w, y + d, z, x + w, y + d / 2, z + rh, x, y + d / 2, z + rh);
-            poly(shade(col, R * 1.05), 0.7, x, y + d / 2, z + rh, x + w, y + d / 2, z + rh, x + w, y, z, x, y, z);
         } else {
+            poly(shade(col, .9), 0.7, x, y, z, x, y + d, z, x + w / 2, y + d, z + rh, x + w / 2, y, z + rh);
             face(shade(wall, L), x, y + d, z, x + w, y + d, z, x + w / 2, y + d, z + rh);
             face(shade(col, R), x + w, y, z, x + w, y + d, z, x + w / 2, y + d, z + rh, x + w / 2, y, z + rh);
         }
@@ -354,10 +357,20 @@ abstract class CityBrush {
 
     /** Четыре шипа по углам крыши глинобитного дома. */
     void spikes(double x, double y, double w, double d, double z, Color col) {
-        double[][] corners = {{x, y}, {x + w - .1, y}, {x, y + d - .1}, {x + w - .1, y + d - .1}};
-        for (double[] c : corners) {
-            pyramid(c[0], c[1], .1, .1, z, 5, col);
-        }
+        spikesBack(x, y, w, d, z, col);
+        spikeFront(x, y, w, d, z, col);
+    }
+
+    /** Три дальних шипа крыши (все, кроме переднего угла). */
+    void spikesBack(double x, double y, double w, double d, double z, Color col) {
+        pyramid(x, y, .1, .1, z, 5, col);
+        pyramid(x + w - .1, y, .1, .1, z, 5, col);
+        pyramid(x, y + d - .1, .1, .1, z, 5, col);
+    }
+
+    /** Передний шип крыши: рисуется после всего, что стоит сзади и выше него. */
+    void spikeFront(double x, double y, double w, double d, double z, Color col) {
+        pyramid(x + w - .1, y + d - .1, .1, .1, z, 5, col);
     }
 
     /** Дерево по скину: лиственное, сухое, акация, кипарис с оливой. */

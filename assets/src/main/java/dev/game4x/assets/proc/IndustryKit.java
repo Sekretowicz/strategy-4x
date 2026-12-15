@@ -15,21 +15,21 @@ abstract class IndustryKit extends HouseKit {
         Color roof = era == 3 ? rgb(110, 118, 130) : p.slate;
         switch (type) {
             case FACTORY -> {                        // пильчатая крыша и труба
+                stack(x + w * .8, y + d * .22, 50);              // труба у задней стены: цех закрывает её низ
                 box(x, y, w, d, 13, 0, wall, win(rgb(240, 220, 140), 1, 3));
                 sawtooth(x, y, w, d, 13, 5, roof, wall, 3);
-                stack(x + w * .8, y + d * .22, 50);
             }
             case TWIN_STACK -> {                     // низкий корпус с двумя трубами разной высоты
-                box(x, y, w, d, 11, 0, wall, win(rgb(240, 220, 140), 1, 3));
-                gable(x, y, w, d, 11, 5, roof, wall, true, .02);
                 stack(x + w * .22, y + d * .25, 44);
                 stack(x + w * .78, y + d * .25, 56);
+                box(x, y, w, d, 11, 0, wall, win(rgb(240, 220, 140), 1, 3));
+                gable(x, y, w, d, 11, 5, roof, wall, true, .02);
             }
             default -> {                             // TANK_WORKS: цех, цистерна и труба
+                stack(x + w * .22, y + d * .2, 46);
                 box(x, y, w * .6, d, 10, 0, wall, win(rgb(240, 220, 140), 1, 2));
                 gable(x, y, w * .6, d, 10, 4, roof, wall, true, .02);
                 cyl(x + w * .8, y + d * .62, .16, 0, 15, rgb(150, 156, 164));
-                stack(x + w * .22, y + d * .2, 46);
             }
         }
     }

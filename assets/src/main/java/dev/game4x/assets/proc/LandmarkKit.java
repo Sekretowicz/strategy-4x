@@ -89,13 +89,12 @@ abstract class LandmarkKit extends TowerKit {
                 spire(cx, cy, z + 2, 16, p.accent, .05);
             }
             case MOSQUE -> {                         // мечеть с куполом и двумя минаретами
+                cyl(x, y, .13, 0, 52 * k, p.wall);                   // дальний минарет стоит за зданием
+                cone(x, y, .17, 52 * k, 14, p.accent);
                 box(x + .1, y + .1, s - .2, s - .2, 20 * k, 0, p.wall, win(rgb(40, 100, 120), 1, 3));
                 dome(cx, cy, s * .38, 20 * k, p.roof, 1.0);
-                double[][] minarets = {{x - .1, y - .1}, {x + s - .1, y + s - .1}};
-                for (double[] m : minarets) {
-                    cyl(m[0] + .1, m[1] + .1, .13, 0, 52 * k, p.wall);
-                    cone(m[0] + .1, m[1] + .1, .17, 52 * k, 14, p.accent);
-                }
+                cyl(x + s, y + s, .13, 0, 52 * k, p.wall);           // ближний — перед ним
+                cone(x + s, y + s, .17, 52 * k, 14, p.accent);
             }
             case PYRAMID5 -> {                       // большая ступенчатая пирамида с храмом
                 double z = 0;
@@ -111,6 +110,8 @@ abstract class LandmarkKit extends TowerKit {
             case MUD_MOSQUE -> {                     // глинобитная мечеть с шипастыми башнями
                 Color col = p.wall;
                 box(x, y + .2, s * 1.15, s * .85, 22 * k, 0, col, win(rgb(60, 40, 30), 1, 4));
+                box(x + s * .3, y + .35, .55, .55, 44 * k, 22 * k, col);          // высокая башня стоит за передними
+                pyramid(x + s * .3, y + .35, .55, .55, 66 * k, 14, shade(col, .92));
                 for (int i = 0; i < 4; i++) {
                     double tx = x + .05 + i * (s * 1.15 - .4) / 3;
                     box(tx, y + s * .85 + .05, .32, .22, 32 * k, 0, col);
@@ -119,8 +120,6 @@ abstract class LandmarkKit extends TowerKit {
                         box(tx - .05, y + s * .85 + .12, .05, .05, 2, 7 + j * 7, p.wood);
                     }
                 }
-                box(x + s * .3, y + .35, .55, .55, 44 * k, 22 * k, col);
-                pyramid(x + s * .3, y + .35, .55, .55, 66 * k, 14, shade(col, .92));
             }
             case DUOMO -> duomo(x, y, s, k);
             case PLAIN_TOWER_STONE -> plainTower(cx, cy, s * .62, k, 0, rgb(206, 196, 176), rgb(96, 116, 146));

@@ -108,8 +108,11 @@ abstract class TowerKit extends CityBrush {
         z += upperH;
         box(cx - w2 / 2 - .02, cy - w2 / 2 - .02, w2 + .04, w2 + .04, 3, z, gold);
         z += 3;
-        for (int ix = -1; ix <= 1; ix += 2) {        // малые минареты на углах
+        for (int ix = -1; ix <= 1; ix += 2) {        // малые минареты на углах: передний рисуется после купола
             for (int iy = -1; iy <= 1; iy += 2) {
+                if (ix == 1 && iy == 1) {
+                    continue;
+                }
                 double mx = cx + ix * (w2 / 2 - .05);
                 double my = cy + iy * (w2 / 2 - .05);
                 cyl(mx, my, .05, z - 3, 14, sand);
@@ -117,6 +120,10 @@ abstract class TowerKit extends CityBrush {
             }
         }
         dome(cx, cy, w2 * .5, z, gold, 1.0);
+        double fx = cx + (w2 / 2 - .05);
+        double fy = cy + (w2 / 2 - .05);
+        cyl(fx, fy, .05, z - 3, 14, sand);
+        cone(fx, fy, .07, z + 11, 8, gold);
     }
 
     // ---------------------------------------------------------------- американский город
@@ -144,8 +151,11 @@ abstract class TowerKit extends CityBrush {
         double h2 = 22 * hs;
         box(cx - w2 / 2, cy - w2 / 2, w2, w2, h2, z, stone, win(rgb(96, 116, 146), Math.max(2, floorDiv(h2, 6)), 3));
         z += h2;
-        for (int ix = -1; ix <= 1; ix += 2) {        // башенки на плечах крыши
+        for (int ix = -1; ix <= 1; ix += 2) {        // башенки на плечах крыши: передняя стоит перед крышей и рисуется после неё
             for (int iy = -1; iy <= 1; iy += 2) {
+                if (ix == 1 && iy == 1) {
+                    continue;
+                }
                 double tx = cx + ix * (w2 / 2 - .07) - .07;
                 double ty = cy + iy * (w2 / 2 - .07) - .07;
                 box(tx, ty, .14, .14, 8, z, stone);
@@ -153,6 +163,10 @@ abstract class TowerKit extends CityBrush {
             }
         }
         pyramid(cx - w2 * .46, cy - w2 * .46, w2 * .92, w2 * .92, z, 28 * hs, green);     // низкая пирамидальная крыша, без шпиля
+        double fx = cx + (w2 / 2 - .07) - .07;
+        double fy = cy + (w2 / 2 - .07) - .07;
+        box(fx, fy, .14, .14, 8, z, stone);
+        pyramid(fx - .01, fy - .01, .16, .16, z + 8, 6, green);
     }
 
     /**
@@ -209,19 +223,29 @@ abstract class TowerKit extends CityBrush {
         double[] widths = {1.0, .82, .62};
         double[] heights = {36, 22, 14};
         double z = z0;
+        double[] front = null;                       // передний пинакль яруса: рисуется после следующего яруса, он стоит перед ним
         for (int t = 0; t < 3; t++) {
             double w = bw * widths[t];
             double h = heights[t] * hs;
             box(cx - w / 2, cy - w / 2, w, w, h, z, stone, win(rgb(96, 116, 146), Math.max(2, floorDiv(h, 6)), 3));
+            if (front != null) {
+                pyramid(front[0], front[1], .1, .1, front[2], front[3], p.slate);
+            }
             z += h;
+            double ph = t == 2 ? 10 : 7;
             for (int ix = -1; ix <= 1; ix += 2) {    // пинакли на плечах яруса
                 for (int iy = -1; iy <= 1; iy += 2) {
-                    pyramid(cx + ix * (w / 2 - .05) - .05, cy + iy * (w / 2 - .05) - .05, .1, .1, z, t == 2 ? 10 : 7, p.slate);
+                    if (ix == 1 && iy == 1) {
+                        continue;
+                    }
+                    pyramid(cx + ix * (w / 2 - .05) - .05, cy + iy * (w / 2 - .05) - .05, .1, .1, z, ph, p.slate);
                 }
             }
+            front = new double[] {cx + (w / 2 - .05) - .05, cy + (w / 2 - .05) - .05, z, ph};
         }
         double w = bw * widths[2];
         pyramid(cx - w * .4, cy - w * .4, w * .8, w * .8, z, 44 * hs, p.slate, .02);
+        pyramid(front[0], front[1], .1, .1, front[2], front[3], p.slate);
     }
 
     /** Восточноазиатский: шесть ярусов с загнутыми карнизами, как у современных пагод-небоскрёбов, и золотой шпиль. */
@@ -240,15 +264,21 @@ abstract class TowerKit extends CityBrush {
     /** Африканский: охристые глинобитные ярусы, на каждом шипы по углам, наверху большой шип. */
     void spikeTower(double cx, double cy, double bw, double hs, double z0) {
         double z = z0;
+        double[] front = null;                       // передний шип яруса: рисуется после следующего яруса
         for (int t = 0; t < 4; t++) {
             double w = bw * (1 - t * .17);
             double h = 20 * hs;
             Color col = shade(p.wall, 1 - t * .03);
             box(cx - w / 2, cy - w / 2, w, w, h, z, col, win(rgb(60, 40, 30), 2, 3));
+            if (front != null) {
+                spikeFront(front[0], front[1], front[2], front[2], front[3], shade(col, .88));
+            }
             z += h;
-            spikes(cx - w / 2, cy - w / 2, w, w, z, shade(col, .88));
+            spikesBack(cx - w / 2, cy - w / 2, w, w, z, shade(col, .88));
+            front = new double[] {cx - w / 2, cy - w / 2, w, z};
         }
         pyramid(cx - .1, cy - .1, .2, .2, z, 16 * hs, shade(p.wall, .92));
+        spikeFront(front[0], front[1], front[2], front[2], front[3], shade(p.wall, .8));
     }
 
     /** Средиземноморский: стройная кампанила из белого мрамора с лоджией и терракотовой пирамидой. */

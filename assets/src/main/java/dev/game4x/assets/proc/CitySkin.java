@@ -126,6 +126,8 @@ final class CitySkin {
     final Pal pal;
     /** Фасады башен современного города: стекло вперемешку с материалами своей культуры. */
     final Color[] facades;
+    /** Тона невысоких домов современного города и домов-«пастелей»: у культуры свой узкий набор. */
+    final Color[] lowTones;
     /** Цвет окон башен. */
     final Color pane;
     final Tree tree;
@@ -138,11 +140,12 @@ final class CitySkin {
     private final Centre[][] centres;
     private final Industry[][] industry;
 
-    private CitySkin(int style, Pal pal, Color[] facades, Color pane, Tree tree, Crown crown, LowRoof lowRoof, Tower signature,
-                     House[][] houses, Icon[][] icons, Centre[][] centres, Industry[][] industry) {
+    private CitySkin(int style, Pal pal, Color[] facades, Color[] lowTones, Color pane, Tree tree, Crown crown, LowRoof lowRoof,
+                     Tower signature, House[][] houses, Icon[][] icons, Centre[][] centres, Industry[][] industry) {
         this.style = style;
         this.pal = pal;
         this.facades = facades;
+        this.lowTones = lowTones;
         this.pane = pane;
         this.tree = tree;
         this.crown = crown;
@@ -200,11 +203,12 @@ final class CitySkin {
             case 0 -> new CitySkin(0,
                     new Pal(234, 222, 196, 214, 196, 160, 178, 78, 54, 120, 70, 55, 160, 158, 150, 196, 168, 90,
                             176, 140, 100, 150, 74, 56, 84, 90, 104, 110, 78, 50, 168, 156, 132, 190, 40, 40),
-                    new Color[] {glass, c(150, 176, 196), c(190, 180, 170), c(160, 110, 95)}, paneBlue,
+                    new Color[] {c(140, 164, 184), c(168, 184, 196), c(214, 206, 190), c(160, 110, 95)},
+                    new Color[] {c(238, 226, 200), c(224, 206, 172), c(232, 214, 190), c(214, 190, 160), c(236, 236, 232)}, paneBlue,
                     Tree.BROADLEAF, Crown.SPIRE, LowRoof.GABLE, Tower.GOTHIC,
                     new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT),
                             h(House.PLASTER_GABLE, House.PLASTER_GABLE, House.LOW_GABLE),
-                            h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PASTEL_GABLE), modern},
+                            h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PLASTER_GABLE), modern},
                     new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
                             cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
@@ -214,7 +218,8 @@ final class CitySkin {
             case 1 -> new CitySkin(1,
                     new Pal(240, 236, 224, 226, 214, 190, 70, 96, 98, 52, 70, 74, 170, 170, 165, 190, 164, 96,
                             190, 160, 120, 120, 118, 118, 60, 66, 76, 150, 40, 36, 188, 180, 160, 196, 150, 40),
-                    new Color[] {glass, c(228, 224, 214), c(180, 90, 80), c(150, 176, 196)}, paneBlue,
+                    new Color[] {glass, c(228, 224, 214), c(180, 90, 80), c(150, 176, 196)},
+                    new Color[] {c(236, 190, 160), c(240, 214, 150), c(190, 214, 196), c(226, 170, 170), c(220, 224, 200), c(236, 236, 236)}, paneBlue,
                     Tree.BROADLEAF, Crown.PAGODA, LowRoof.PAGODA, Tower.PAGODA,
                     new House[][] {h(House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HOUSE),
                             h(House.PAGODA_HOUSE, House.PAGODA_HOUSE, House.PAGODA_ROW),
@@ -227,7 +232,8 @@ final class CitySkin {
             case 2 -> new CitySkin(2,
                     new Pal(226, 200, 152, 210, 178, 128, 60, 150, 160, 220, 180, 70, 214, 196, 160, 196, 170, 110,
                             204, 168, 120, 210, 184, 140, 200, 190, 170, 120, 80, 50, 222, 204, 160, 36, 120, 150),
-                    new Color[] {c(222, 200, 152), c(210, 184, 140), c(150, 196, 200), c(232, 214, 172)}, paneBlue,
+                    new Color[] {c(222, 200, 152), c(210, 184, 140), c(150, 196, 200), c(232, 214, 172)},
+                    new Color[] {c(226, 200, 152), c(214, 188, 140), c(232, 212, 170), c(204, 178, 130), c(236, 226, 200)}, paneBlue,
                     Tree.DRY_BROADLEAF, Crown.GOLD_DOME, LowRoof.CORNICE, Tower.MINARET,
                     new House[][] {h(House.MUD_BOX, House.MUD_BOX, House.MUD_BOX, House.DOME_BOX),
                             h(House.DOME_BOX, House.DOME_BOX, House.FLAT_HOUSE), h(House.FLAT_HOUSE, House.FLAT_HOUSE, House.DOME_BOX),
@@ -241,7 +247,8 @@ final class CitySkin {
             case 3 -> new CitySkin(3,
                     new Pal(200, 194, 172, 176, 170, 150, 170, 90, 60, 190, 160, 70, 184, 180, 160, 190, 160, 80,
                             190, 150, 100, 200, 120, 90, 150, 90, 70, 100, 70, 40, 172, 166, 140, 40, 150, 120),
-                    new Color[] {c(222, 214, 196), c(206, 198, 180), c(110, 184, 170), c(150, 176, 196)}, c(176, 236, 224),
+                    new Color[] {c(222, 214, 196), c(206, 198, 180), c(110, 184, 170), c(140, 190, 186)},
+                    new Color[] {c(232, 228, 214), c(220, 218, 206), c(206, 214, 214), c(236, 236, 232), c(214, 206, 190)}, c(176, 236, 224),
                     Tree.BROADLEAF, Crown.TURQUOISE_PYRAMID, LowRoof.STEPPED, Tower.DECO_SMALL,
                     new House[][] {h(House.THATCH_HOUSE, House.THATCH_HOUSE, House.THATCH_HOUSE, House.HIP_HOUSE),
                             h(House.HIP_HOUSE, House.HIP_HOUSE, House.PLASTER_GABLE),
@@ -256,7 +263,8 @@ final class CitySkin {
             case 4 -> new CitySkin(4,
                     new Pal(200, 144, 98, 176, 122, 82, 150, 100, 70, 120, 132, 144, 188, 136, 96, 208, 178, 100,
                             192, 136, 92, 180, 112, 78, 128, 138, 150, 98, 68, 44, 208, 178, 130, 238, 228, 204),
-                    new Color[] {c(214, 150, 104), c(200, 144, 98), c(228, 204, 156), c(150, 176, 196)}, paneBlue,
+                    new Color[] {c(214, 150, 104), c(200, 144, 98), c(228, 204, 156), c(150, 176, 196)},
+                    new Color[] {c(236, 190, 160), c(240, 214, 150), c(190, 214, 196), c(226, 170, 170), c(220, 224, 200), c(236, 236, 236)}, paneBlue,
                     Tree.ACACIA, Crown.SPIKES, LowRoof.SPIKES, Tower.SPIKE,
                     new House[][] {h(House.ROUND_HUT, House.ROUND_HUT, House.ROUND_HUT, House.SPIKE_MUD), h(House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD,
                             House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.ROUND_HUT, House.ROUND_HUT, House.ROUND_HUT),
@@ -270,7 +278,8 @@ final class CitySkin {
             default -> new CitySkin(5,
                     new Pal(238, 234, 224, 214, 200, 176, 196, 98, 62, 170, 80, 52, 206, 200, 188, 196, 170, 100,
                             205, 178, 130, 190, 110, 80, 160, 150, 140, 120, 84, 52, 200, 190, 170, 40, 110, 170),
-                    new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(150, 176, 196)}, paneBlue,
+                    new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(168, 190, 200)},
+                    new Color[] {c(240, 232, 214), c(236, 214, 170), c(226, 176, 140), c(238, 226, 200), c(228, 206, 170)}, paneBlue,
                     Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CAMPANILE,
                     new House[][] {h(House.TILED_HUT, House.TILED_HUT, House.TILED_HUT, House.MUD_BOX),
                             h(House.LOW_GABLE, House.LOW_GABLE, House.PASTEL_GABLE),

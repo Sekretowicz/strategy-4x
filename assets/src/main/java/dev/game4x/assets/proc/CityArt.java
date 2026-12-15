@@ -32,7 +32,11 @@ final class CityArt extends IndustryKit {
         return ProcArt.rgba(art.image);
     }
 
-    private record Item(double key, Runnable draw) {
+    /**
+     * Что рисуется: {@code key} — запасной порядок «дальше — ближе», прямоугольник ({@code x0..x1}, {@code y0..y1}) —
+     * занятое место на земле, {@code top} — до какой высоты (px) оно поднимается.
+     */
+    private record Item(double key, double x0, double y0, double x1, double y1, double top, Runnable draw) {
     }
 
     /** Участок под здание; {@code type} — тип дома, если на участке стоит обычный дом. */
@@ -105,7 +109,7 @@ final class CityArt extends IndustryKit {
         ls = level == 0 ? 1.6 : 1.8;
         lx = c - ls / 2 - (level > 0 ? .1 : 0);
         CitySkin.Centre centre = skin.centre(era, level);
-        items.add(new Item(lx + ls + lx + ls, () -> drawCentre(centre, lx, lx, ls)));
+        items.add(new Item(lx + ls + lx + ls, lx - .35, lx - .35, lx + ls * 1.25 + .3, lx + ls * 1.25 + .3, 140, () -> drawCentre(centre, lx, lx, ls)));
 
         hmul = level == 0 ? 1.05 : level == 1 ? 1.2 : 1.4;
         baseH = new double[] {11, 19, 26, 24}[era];
@@ -177,7 +181,7 @@ final class CityArt extends IndustryKit {
             } else {
                 draw = () -> drawHouse(lot.type, lot.x, lot.y, lot.w, lot.d, lot.h);
             }
-            items.add(new Item(lot.x + lot.w + lot.y + lot.d, draw));
+            items.add(new Item(lot.x + lot.w + lot.y + lot.d, lot.x, lot.y, lot.x + lot.w, lot.y + lot.d, 40 + lot.h * 1.4, draw));
         }
 
         // Деревья вокруг: только там, куда город не дотянулся (у мегаполиса места нет).
@@ -188,12 +192,85 @@ final class CityArt extends IndustryKit {
             if (Math.max(Math.abs(gx - c), Math.abs(gy - c)) < treeRad + .95) {
                 continue;
             }
-            items.add(new Item(gx + gy + .01, () -> tree(gx, gy)));
+            items.add(new Item(gx + gy + .01, gx - .12, gy - .12, gx + .12, gy + .12, 32, () -> tree(gx, gy)));
         }
-        items.sort((a, b) -> Double.compare(a.key, b.key));
-        for (Item item : items) {
+        for (Item item : drawOrder(items)) {
             item.draw.run();
         }
+    }
+
+    /**
+     * Порядок рисования «от дальнего к ближнему». Зритель смотрит со стороны больших x и y, поэтому здание, целиком лежащее
+     * левее другого по x или выше по y, стоит позади него и рисуется раньше. Одним числом (сумма x и y) это не решить для
+     * участков разной ширины: длинный дом получал неверный порядок с соседями. Пары, у которых нет однозначного порядка
+     * (участки пересекаются или каждый впереди другого по своей оси), либо не пересекаются на экране, порядка не требуют;
+     * остальное решает топологическая сортировка, при равенстве — запасной ключ.
+     */
+    private static List<Item> drawOrder(List<Item> items) {
+        int n = items.size();
+        boolean[][] before = new boolean[n][n];
+        int[] incoming = new int[n];
+        for (int a = 0; a < n; a++) {
+            for (int b = a + 1; b < n; b++) {
+                Item ia = items.get(a);
+                Item ib = items.get(b);
+                if (!overlapOnScreen(ia, ib)) {
+                    continue;
+                }
+                double e = 1e-6;
+                boolean aFirst = ia.x1 <= ib.x0 + e || ia.y1 <= ib.y0 + e;
+                boolean bFirst = ib.x1 <= ia.x0 + e || ib.y1 <= ia.y0 + e;
+                if (aFirst && !bFirst) {
+                    before[a][b] = true;
+                    incoming[b]++;
+                } else if (bFirst && !aFirst) {
+                    before[b][a] = true;
+                    incoming[a]++;
+                }
+            }
+        }
+        List<Item> ordered = new ArrayList<>(n);
+        boolean[] done = new boolean[n];
+        for (int step = 0; step < n; step++) {
+            int best = -1;
+            for (int i = 0; i < n; i++) {                    // из свободных берём самый дальний по запасному ключу
+                if (!done[i] && incoming[i] == 0 && (best < 0 || items.get(i).key < items.get(best).key)) {
+                    best = i;
+                }
+            }
+            if (best < 0) {                                  // цикл: берём самый дальний из оставшихся
+                for (int i = 0; i < n; i++) {
+                    if (!done[i] && (best < 0 || items.get(i).key < items.get(best).key)) {
+                        best = i;
+                    }
+                }
+            }
+            done[best] = true;
+            ordered.add(items.get(best));
+            for (int i = 0; i < n; i++) {
+                if (before[best][i]) {
+                    before[best][i] = false;
+                    incoming[i]--;
+                }
+            }
+        }
+        return ordered;
+    }
+
+    /** Закрывают ли два предмета друг друга на экране: по горизонтали и по вертикали (с запасом на высоту). */
+    private static boolean overlapOnScreen(Item a, Item b) {
+        double ax0 = (a.x0 - a.y1) * U;
+        double ax1 = (a.x1 - a.y0) * U;
+        double bx0 = (b.x0 - b.y1) * U;
+        double bx1 = (b.x1 - b.y0) * U;
+        if (ax1 <= bx0 || bx1 <= ax0) {
+            return false;
+        }
+        double ay0 = (a.x0 + a.y0) * U / 2 - a.top;
+        double ay1 = (a.x1 + a.y1) * U / 2;
+        double by0 = (b.x0 + b.y0) * U / 2 - b.top;
+        double by1 = (b.x1 + b.y1) * U / 2;
+        return ay1 > by0 && by1 > ay0;
     }
 
     /** Участок годится под фирменное здание или завод: не перед памятником, не слишком узкий и не слишком длинный. */
@@ -287,7 +364,7 @@ final class CityArt extends IndustryKit {
         for (int n = 0; n < trees; n++) {
             double tx = x0 + .2 + (w - .4) * r.nextDouble();
             double ty = j + .25 + .5 * r.nextDouble();
-            items.add(new Item(tx + ty + .01, () -> tree(tx, ty)));
+            items.add(new Item(tx + ty + .01, tx - .12, ty - .12, tx + .12, ty + .12, 32, () -> tree(tx, ty)));
         }
     }
 }

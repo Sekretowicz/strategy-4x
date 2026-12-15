@@ -8,13 +8,10 @@ import java.awt.Color;
  */
 abstract class HouseKit extends LandmarkKit {
 
-    static final Color[] PASTELS = {rgb(236, 190, 160), rgb(240, 214, 150), rgb(190, 214, 196), rgb(226, 170, 170),
-            rgb(220, 224, 200)};
     /** Гарлемские браунстоуны: бурый и красно-бурый кирпич и камень. */
     static final Color[] BROWNSTONES = {rgb(128, 84, 62), rgb(146, 98, 70), rgb(112, 76, 64)};
-    /** Деревянная обшивка старой американской застройки: белая, жёлтая, голубая, шалфейная, розовая. */
-    static final Color[] CLAPBOARD = {rgb(238, 232, 214), rgb(226, 206, 150), rgb(176, 196, 206), rgb(184, 200, 172),
-            rgb(214, 176, 160)};
+    /** Деревянная обшивка старой американской застройки: белая, кремовая, пыльно-голубая, шалфейная. */
+    static final Color[] CLAPBOARD = {rgb(238, 232, 214), rgb(230, 222, 196), rgb(184, 198, 206), rgb(188, 204, 180)};
     static final Color[] AFRI_PAINT = {rgb(228, 204, 156), rgb(216, 152, 104), rgb(238, 232, 216), rgb(200, 170, 120)};
 
     HouseKit(int style, int era, int level) {
@@ -102,7 +99,7 @@ abstract class HouseKit extends LandmarkKit {
                 box(x - .03, y - .03, w + .06, d + .06, 2.5, h, pp.wall2);
             }
             case PASTEL_GABLE -> {
-                Color col = PASTELS[r.nextInt(PASTELS.length)];
+                Color col = skin.lowTones[r.nextInt(skin.lowTones.length)];
                 box(x, y, w, d, h, 0, col, win(pp.accent, rows, 2));
                 gable(x, y, w, d, h, h * .3, pp.roof, col, r.nextBoolean(), .07);
             }
@@ -128,7 +125,7 @@ abstract class HouseKit extends LandmarkKit {
                 spikes(x, y, w, d, h, shade(col, .85));
             }
             case LOWRISE -> {                        // невысокий дом современного города с местной крышей
-                Color col = r.nextInt(PASTELS.length + 1) == PASTELS.length ? rgb(236, 236, 236) : PASTELS[r.nextInt(PASTELS.length)];
+                Color col = skin.lowTones[r.nextInt(skin.lowTones.length)];
                 double hh = h * .55;
                 box(x, y, w, d, hh, 0, col, win(rgb(90, 130, 170), Math.max(1, floorDiv(hh, 10)), 2));
                 switch (skin.lowRoof) {
@@ -211,10 +208,10 @@ abstract class HouseKit extends LandmarkKit {
                 dome(cx, cy, .12, z, p.accent, 1.0);
             }
             case MOSQUE -> {                         // мечеть с куполом и минаретом
+                cyl(x + w * .95, y + d * .1, .08, 0, 42, p.wall);          // минарет у задней стены: здание закрывает его низ
+                cone(x + w * .95, y + d * .1, .11, 42, 11, p.roof2);
                 box(x, y, w, d, 15, 0, p.wall, win(p.accent, 1, 2));
                 dome(cx, cy, m * .36, 15, p.roof, 1.0);
-                cyl(x + w * .95, y + d * .1, .08, 0, 42, p.wall);
-                cone(x + w * .95, y + d * .1, .11, 42, 11, p.roof2);
             }
             case PYRAMID -> {                        // малая ступенчатая пирамида
                 double z = 0;
