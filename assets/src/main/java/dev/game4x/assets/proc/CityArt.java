@@ -56,7 +56,11 @@ final class CityArt {
 
     private static final Color[] PASTELS = {rgb(236, 190, 160), rgb(240, 214, 150), rgb(190, 214, 196),
             rgb(226, 170, 170), rgb(220, 224, 200)};
-    private static final Color[] BRICKS = {rgb(168, 86, 64), rgb(150, 78, 58), rgb(184, 120, 84), rgb(140, 110, 90)};
+    /** Гарлемские браунстоуны: бурый и красно-бурый кирпич и камень. */
+    private static final Color[] BROWNSTONES = {rgb(128, 84, 62), rgb(146, 98, 70), rgb(112, 76, 64)};
+    /** Деревянная обшивка старой американской застройки: белая, жёлтая, голубая, шалфейная, розовая. */
+    private static final Color[] CLAPBOARD = {rgb(238, 232, 214), rgb(226, 206, 150), rgb(176, 196, 206), rgb(184, 200, 172),
+            rgb(214, 176, 160)};
     /** Фасады башен современного города по стилям: стекло вперемешку с материалами своей культуры. */
     private static final Color[][] FACADES = {
             {rgb(118, 160, 192), rgb(150, 176, 196), rgb(190, 180, 170), rgb(160, 110, 95)},      // европейский: стекло, камень, кирпич
@@ -522,14 +526,21 @@ final class CityArt {
                     box(x, y, w, d, h, 0, col, win(p.accent, rows, 2));
                     gable(x, y, w, d, h, h * .3, p.roof, col, r.nextBoolean(), .07);
                 }
-                default -> {                         // MESO: американский кирпич с карнизом
-                    Color col = BRICKS[r.nextInt(BRICKS.length)];
-                    box(x, y, w, d, h, 0, col, win(rgb(236, 216, 150), rows, 2));
-                    box(x - .03, y - .03, w + .06, d + .06, 2.5, h, shade(col, .85));
-                    if (r.nextDouble() < .55) {
-                        stepCap(x, y, w, d, h + 2.5, h * .3, col);
-                    } else if (r.nextDouble() < .4) {
-                        waterTank(x + w * .3, y + d * .3, h + 2.5);
+                default -> {                         // MESO: старая американская застройка XVIII–XIX веков
+                    if (r.nextDouble() < .15) {      // браунстоун, как в Гарлеме: бурый кирпич, карниз, крыльцо
+                        Color col = BROWNSTONES[r.nextInt(BROWNSTONES.length)];
+                        box(x, y, w, d, h * .85, 0, col, win(rgb(236, 216, 150), Math.max(1, floorDiv(h * .85, 11)), 2));
+                        box(x - .03, y - .03, w + .06, d + .06, 2.5, h * .85, shade(col, .85));
+                        box(x + w * .35, y + d, w * .3, .1, 3, 0, p.stone);
+                    } else {                         // деревянный дом с обшивкой и двускатной крышей, иногда с башенкой
+                        Color col = CLAPBOARD[r.nextInt(CLAPBOARD.length)];
+                        double hh = h * .6;
+                        box(x, y, w, d, hh, 0, col, win(rgb(70, 80, 90), Math.max(1, floorDiv(hh, 11)), 2));
+                        gable(x, y, w, d, hh, hh * .55, rgb(104, 96, 92), col, r.nextBoolean(), .08);
+                        if (r.nextDouble() < .4) {   // викторианская башенка с бирюзовой пирамидкой, как у пирамид
+                            box(x + w * .6, y + d * .6, w * .38, d * .38, hh * 1.25, 0, col);
+                            pyramid(x + w * .58, y + d * .58, w * .42, d * .42, hh * 1.25, 8, p.accent, .02);
+                        }
                     }
                 }
             }
@@ -756,11 +767,12 @@ final class CityArt {
                     }
                     box(cx - .1, cy - .1, .2, .2, 5, z, p.stone);
                     pyramid(cx - .12, cy - .12, .24, .24, z + 5, 5, p.accent, .02);
-                } else if (era == 2) {               // кирпичный лофт с водонапорным баком на крыше
-                    Color brick = rgb(168, 86, 64);
-                    box(x, y, w, d, 34, 0, brick, win(rgb(236, 216, 150), 3, 3));
-                    box(x - .03, y - .03, w + .06, d + .06, 2.5, 34, shade(brick, .85));
-                    stepCap(x, y, w, d, 36.5, 9, brick);
+                } else if (era == 2) {               // белая церковь с колокольней, как в Новой Англии
+                    Color white = rgb(240, 236, 226);
+                    box(x, y + d * .25, w, d * .5, 15, 0, white, win(rgb(70, 80, 90), 1, 3));
+                    gable(x, y + d * .25, w, d * .5, 15, 8, rgb(104, 96, 92), white, true);
+                    box(x + w * .6, y + d * .15, w * .4, d * .7, 28, 0, white, win(rgb(70, 80, 90), 1, 1));
+                    pyramid(x + w * .6, y + d * .15, w * .4, d * .7, 28, 22, p.accent, .02);
                 } else {                             // небоскрёб арт-деко поменьше
                     decoTower(cx, cy, m * .95, .6, 0, false);
                 }
@@ -823,9 +835,10 @@ final class CityArt {
             return;
         }
         switch (style) {
-            case EURO -> {                   // большой зал
-                box(x, y + .2, s, s * .7, 12, 0, p.wood);
-                gable(x, y + .2, s, s * .7, 12, 14, p.thatch, p.wood, true, .12);
+            case EURO -> {                   // большой зал и идол в круге стоячих камней
+                box(x - .15, y - .05, s * .8, s * .45, 12, 0, p.wood);
+                gable(x - .15, y - .05, s * .8, s * .45, 12, 14, p.thatch, p.wood, true, .12);
+                idol(x + s * .55, y + s * .72);
             }
             case ASIA -> {                   // павильон на помосте
                 box(x + .1, y + .1, s - .2, s - .2, 6, 0, p.stone);
@@ -1016,6 +1029,38 @@ final class CityArt {
         }
     }
 
+    /** Языческое капище: высокий резной деревянный идол с рогами в круге стоячих камней, перед ним костёр. */
+    private void idol(double cx, double cy) {
+        double ringR = .62;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + .2;
+                if ((Math.cos(a) + Math.sin(a) < 0) != (pass == 0)) {
+                    continue;                // сначала дальние камни, потом идол, потом ближние
+                }
+                double px = cx + ringR * Math.cos(a);
+                double py = cy + ringR * Math.sin(a);
+                box(px - .07, py - .07, .14, .14, 12 + (i % 3) * 4, 0, p.stone);
+            }
+            if (pass == 0) {
+                Color red = rgb(150, 40, 36);
+                box(cx - .1, cy - .1, .2, .2, 46, 0, p.wood);
+                box(cx - .105, cy - .105, .21, .21, 4, 14, red);
+                box(cx - .105, cy - .105, .21, .21, 4, 30, red);
+                box(cx - .13, cy - .13, .26, .26, 13, 46, shade(p.wood, 1.15));
+                Color dark = rgb(30, 22, 18);
+                double yf = cy + .13;
+                face(dark, cx - .08, yf, 52, cx - .025, yf, 52, cx - .025, yf, 56, cx - .08, yf, 56);
+                face(dark, cx + .025, yf, 52, cx + .08, yf, 52, cx + .08, yf, 56, cx + .025, yf, 56);
+                face(dark, cx - .05, yf, 48.5, cx + .05, yf, 48.5, cx + .05, yf, 50.5, cx - .05, yf, 50.5);
+                Color bone = rgb(230, 220, 190);
+                box(cx - .16, cy - .04, .06, .08, 9, 57, bone);
+                box(cx + .1, cy - .04, .06, .08, 9, 57, bone);
+                cone(cx + .2, cy + .36, .08, 0, 9, rgb(236, 130, 40));
+            }
+        }
+    }
+
     /** Лестница на передней грани яруса пирамиды. */
     private void stairs(double cx, double cy, double bw, double z, double h, double half, double light) {
         face(shade(p.wall, light), cx - half, cy + bw / 2, z, cx + half, cy + bw / 2, z, cx + half, cy + bw / 2, z + h,
@@ -1066,6 +1111,9 @@ final class CityArt {
                 }
                 if (Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55) {
                     continue;
+                }
+                if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .72)) < 1.25) {
+                    continue;                // вокруг идола и камней — свободная площадка
                 }
                 double w = .62 + .24 * r.nextDouble();
                 double d = .62 + .24 * r.nextDouble();
