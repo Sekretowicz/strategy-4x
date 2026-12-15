@@ -22,4 +22,4 @@
 Хозяин (`desktop`) собирает всё это под `-Ds4x.art=proc` или когда установки Civ3 нет. Не сделано: см. `desktop/CLAUDE.md`,
 «Собственная графика без Civ3». Новая зависимость от `desktop` или Civ3 здесь — ошибка: добавь порт или интерфейс.
 
-Python-эталон городов — `scripts/procart/` (превью там же); игровая версия — `assets.proc.CityArt`.
+Города — `assets.proc.CityArt`; листы-превью и как их пересобрать — `docs/city-previews/`.

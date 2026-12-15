@@ -16,12 +16,12 @@ import java.util.Random;
 /**
  * Города для собственной графики: изометрические спрайты по стилю (культуре), эпохе и размеру. Всё рисуется кодом
  * (Java2D) из примитивов — коробки, усечённые пирамиды, двускатные крыши, цилиндры, конусы, купола, — детерминированно:
- * семя берётся из тройки (стиль, эпоха, размер). Эталон вида и сетка параметров — {@code scripts/procart/cities.py}.
+ * семя берётся из тройки (стиль, эпоха, размер). Листы-превью — {@code docs/city-previews/}, пересобирает их {@code CityPreview}.
  *
  * <p>Холст {@link #W}×{@link #H} (с запасом по краям) вдвое крупнее клетки ({@link ProcArt#SPRITE}): на экране его рисуют в половину размера,
  * mip-фильтр сохраняет мелкие детали. Мир 8×8 условных единиц лежит ромбом на клетке, центр ромба — в точке
  * ({@code W / 2}, {@link #ANCHOR}) считая сверху. Грунт не рисуется — город стоит на плитке рельефа: только мощёная
- * площадка, улицы, дома, стены и деревья вокруг.
+ * площадка, улицы, дома, фирменные здания культуры, главное здание и деревья вокруг. Стен у городов нет.
  */
 final class CityArt {
 
@@ -30,10 +30,10 @@ final class CityArt {
     static final int ERAS = 4;
     static final int LEVELS = 3;
 
-    /** Запас по бокам: стена большого города выходит за ромб клетки. */
-    static final int W = 304;
-    /** Запас снизу: башни стены у ближнего угла клетки выходят за ромб. */
-    static final int H = 288;
+    /** Запас по бокам: площадка и дома большого города подходят к краям ромба клетки. */
+    static final int W = 272;
+    /** Запас снизу: площадка у ближнего угла клетки подходит к краю ромба. */
+    static final int H = 272;
     static final int ANCHOR = 192;
 
     private static final int EURO = 0;
@@ -559,7 +559,176 @@ final class CityArt {
                         win(rgb(206, 228, 244), 3, 2));
                 hh += hh * .25;
             }
-            box(x + w * .25, y + d * .25, w * .3, d * .3, 5, hh, rgb(176, 178, 184));
+            if (r.nextDouble() < .45) {
+                crown(x, y, w, d, hh);
+            } else {
+                box(x + w * .25, y + d * .25, w * .3, d * .3, 5, hh, rgb(176, 178, 184));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- фирменные здания
+
+    /** Венец башни современного города: у каждой культуры свой силуэт крыши. */
+    private void crown(double x, double y, double w, double d, double z) {
+        double cx = x + w / 2;
+        double cy = y + d / 2;
+        switch (style) {
+            case EURO -> pyramid(x + w * .3, y + d * .3, w * .4, d * .4, z, 18, rgb(190, 195, 205));
+            case ASIA -> {
+                pagodaRoof(x, y, w, d, z, 12, p.roof, .2);
+                pagodaRoof(x + w * .2, y + d * .2, w * .6, d * .6, z + 9, 10, p.roof, .12);
+                spire(cx, cy, z + 17, 9, p.accent, .03);
+            }
+            case MIDE -> dome(cx, cy, Math.min(w, d) * .36, z, rgb(214, 176, 70), 1.0);
+            case MESO -> {
+                box(x + w * .12, y + d * .12, w * .76, d * .76, 6, z, p.stone);
+                box(x + w * .28, y + d * .28, w * .44, d * .44, 6, z + 6, p.stone);
+                pyramid(x + w * .36, y + d * .36, w * .28, d * .28, z + 12, 7, p.accent);
+            }
+            case AFRI -> {
+                for (int ix = 0; ix < 2; ix++) {
+                    for (int iy = 0; iy < 2; iy++) {
+                        pyramid(x + ix * (w - .12), y + iy * (d - .12), .12, .12, z, 9, p.stone);
+                    }
+                }
+            }
+            default -> dome(cx, cy, Math.min(w, d) * .34, z, rgb(110, 170, 150), .9);
+        }
+    }
+
+    /** Фирменное здание культуры на месте обычного дома; влезает в тот же участок (w, d). */
+    private void icon(double x, double y, double w, double d) {
+        double cx = x + w / 2;
+        double cy = y + d / 2;
+        double m = Math.min(w, d);
+        switch (style) {
+            case EURO -> {
+                if (era == 0) {                      // длинный дом с огромной соломенной крышей
+                    box(x - .05, y + d * .1, w + .1, d * .8, 11, 0, p.wood, win(rgb(50, 40, 30), 1, 2));
+                    gable(x - .05, y + d * .1, w + .1, d * .8, 11, 13, p.thatch, p.wood, true, .1);
+                } else if (era == 2) {               // кирпичная фабрика с трубой
+                    box(x, y, w, d, 16, 0, p.brick, win(rgb(240, 220, 140), 1, 3));
+                    sawtooth(x, y, w, d, 16, 6, p.slate, p.brick, 3);
+                    cyl(x + w * .8, y + d * .25, .1, 0, 44, shade(p.brick, .95));
+                    smoke(x + w * .8, y + d * .25, 46, 3);
+                } else {                             // церковь со шпилем (и среди небоскрёбов)
+                    box(x, y + d * .25, w, d * .5, 17, 0, p.stone, win(rgb(60, 80, 130), 1, 3));
+                    gable(x, y + d * .25, w, d * .5, 17, 9, p.slate, p.stone, true);
+                    box(x + w * .62, y + d * .1, w * .38, d * .8, 32, 0, p.stone, win(rgb(50, 50, 60), 1, 1));
+                    pyramid(x + w * .62, y + d * .1, w * .38, d * .8, 32, 22, p.slate, .03);
+                }
+            }
+            case ASIA -> {
+                if (era == 0) {                      // павильон на помосте
+                    box(x + .03, y + .03, w - .06, d - .06, 4, 0, p.stone);
+                    for (double ix : new double[] {.08, w - .17}) {
+                        for (double iy : new double[] {.08, d - .17}) {
+                            box(x + ix, y + iy, .09, .09, 16, 4, p.wood);
+                        }
+                    }
+                    pyramid(x, y, w, d, 20, 14, p.thatch, .15);
+                } else {                             // пагода (в современном городе — выше)
+                    int tiers = era == 3 ? 4 : 3;
+                    double th = era == 3 ? 12 : 10;
+                    double z = 0;
+                    for (int t = 0; t < tiers; t++) {
+                        double bw = m * (1 - t * .14);
+                        box(cx - bw / 2, cy - bw / 2, bw, bw, th, z, p.wall, win(p.wood, 1, 2));
+                        pagodaRoof(cx - bw / 2, cy - bw / 2, bw, bw, z + th, 8, p.roof, .16);
+                        z += th + 2;
+                    }
+                    spire(cx, cy, z + 1, 12, p.accent, .04);
+                }
+            }
+            case MIDE -> {
+                if (era == 0) {                      // малый зиккурат
+                    double z = 0;
+                    for (int t = 0; t < 3; t++) {
+                        double bw = m * (1.15 - t * .3);
+                        box(cx - bw / 2, cy - bw / 2, bw, bw, 7, z, t % 2 == 0 ? p.mud : p.wall2);
+                        z += 7;
+                    }
+                    dome(cx, cy, .12, z, p.accent, 1.0);
+                } else {                             // мечеть с куполом и минаретом
+                    box(x, y, w, d, 15, 0, p.wall, win(p.accent, 1, 2));
+                    dome(cx, cy, m * .36, 15, p.roof, 1.0);
+                    cyl(x + w * .95, y + d * .1, .08, 0, 42, p.wall);
+                    cone(x + w * .95, y + d * .1, .11, 42, 11, p.roof2);
+                }
+            }
+            case MESO -> {
+                if (era <= 1) {                      // малая ступенчатая пирамида
+                    double z = 0;
+                    for (int t = 0; t < 3; t++) {
+                        double bw = m * (1.15 - t * .3);
+                        box(cx - bw / 2, cy - bw / 2, bw, bw, 7, z, t % 2 == 0 ? p.stone : p.wall2);
+                        stairs(cx, cy, bw, z, 7, .07, 1.1);
+                        z += 7;
+                    }
+                    box(cx - .1, cy - .1, .2, .2, 5, z, p.stone);
+                    pyramid(cx - .12, cy - .12, .24, .24, z + 5, 5, era == 1 ? p.accent : p.thatch, .02);
+                } else if (era == 2) {               // колониальная церковь с двумя башнями
+                    Color white = rgb(240, 232, 214);
+                    box(x, y + d * .25, w, d * .55, 16, 0, white, win(p.stone, 1, 3));
+                    gable(x, y + d * .25, w, d * .55, 16, 8, p.roof, white, true);
+                    for (double tx : new double[] {x, x + w * .7}) {
+                        box(tx, y + d * .2, w * .3, d * .6, 30, 0, white);
+                        pyramid(tx, y + d * .2, w * .3, d * .6, 30, 12, p.roof, .03);
+                    }
+                } else {                             // ступенчатый небоскрёб
+                    double z = 0;
+                    for (int t = 0; t < 4; t++) {
+                        double bw = m * (1 - t * .18);
+                        box(cx - bw / 2, cy - bw / 2, bw, bw, 15, z, GLASS[t], win(rgb(208, 230, 246), 2, 3));
+                        z += 15;
+                    }
+                    pyramid(cx - m * .15, cy - m * .15, m * .3, m * .3, z, 9, p.accent, .02);
+                }
+            }
+            case AFRI -> {
+                if (era == 0) {                      // каменная башня-конус
+                    cyl(cx, cy, m * .4, 0, 32, p.stone);
+                    cone(cx, cy, m * .45, 32, 9, p.stone);
+                } else {                             // глинобитная мечеть с шипастыми башнями
+                    Color col = era == 2 ? p.accent : p.wall;
+                    box(x, y + d * .3, w, d * .55, 15, 0, col, win(rgb(60, 40, 30), 1, 3));
+                    box(x + w * .35, y + d * .35, .3, .3, 38, 0, col);
+                    pyramid(x + w * .35, y + d * .35, .3, .3, 38, 11, shade(col, .92));
+                    for (int i = 0; i < 3; i++) {
+                        double tx = x + i * (w - .2) / 2;
+                        box(tx, y + d * .78, .2, .2, 25, 0, col);
+                        pyramid(tx, y + d * .78, .2, .2, 25, 9, shade(col, .92));
+                    }
+                }
+            }
+            default -> {                             // MEDI
+                if (era == 0) {                      // малый храм
+                    box(x, y, w, d, 2, 0, p.wall2);
+                    colonnade(x + .06, y + .08, w - .12, 2, 13, 4, p.stone);
+                    box(x + .15, y + .2, w - .3, d - .4, 13, 2, p.wall);
+                    colonnade(x + .06, y + d - .17, w - .12, 2, 13, 4, p.stone);
+                    box(x + .02, y, w - .04, d, 2, 15, p.wall2);
+                    gable(x + .02, y, w - .04, d, 17, 7, p.roof, p.wall, false, .03);
+                } else if (era == 1) {               // акведук
+                    box(x - .05, y + d * .3, w + .1, d * .35, 18, 0, p.stone);
+                    for (int i = 0; i < 3; i++) {
+                        double ax = x - .05 + (i + .2) * (w + .1) / 3;
+                        double aw = (w + .1) / 3 * .6;
+                        poly(rgb(70, 60, 50), 0.8, ax, y + d * .65, 0, ax + aw, y + d * .65, 0, ax + aw, y + d * .65, 11,
+                                ax, y + d * .65, 11);
+                    }
+                    box(x - .05, y + d * .38, w + .1, d * .2, 3, 18, rgb(120, 160, 190));
+                } else if (era == 2) {               // здание с колоннадой и фронтоном
+                    box(x, y, w, d, 17, 0, p.stone, win(rgb(60, 80, 110), 1, 3));
+                    colonnade(x + .05, y + d, w - .1, 0, 17, 4, p.wall);
+                    gable(x, y, w, d, 17, 7, p.roof, p.wall, false);
+                } else {                             // классическое здание с зелёным куполом
+                    box(x, y, w, d, 16, 0, p.wall, win(rgb(120, 160, 190), 1, 3));
+                    colonnade(x + .05, y + d, w - .1, 0, 16, 4, p.stone);
+                    dome(cx, cy, m * .32, 16, rgb(110, 170, 150), .9);
+                }
+            }
         }
     }
 
@@ -806,69 +975,6 @@ final class CityArt {
         box(cx - .02, cy - .02, .05, .05, 14, z + 12, rgb(190, 190, 195));
     }
 
-    // ---------------------------------------------------------------- стены
-
-    /** Участок стены или частокола; {@code gate} — середина проёма по длине или NaN. */
-    private void wallLine(double x0, double y0, double x1, double y1, double gate) {
-        boolean horiz = Math.abs(y1 - y0) < 1e-6;
-        double h = era == 0 ? 15 : 19;
-        double t = .16;
-        if (era == 0 && style != MEDI) {             // частокол (у средиземноморцев и в древности каменная стена)
-            int n = (int) (Math.abs((x1 - x0) + (y1 - y0)) / .2);
-            for (int i = 0; i < n; i++) {
-                double f = (double) i / n;
-                double px = x0 + (x1 - x0) * f;
-                double py = y0 + (y1 - y0) * f;
-                if (!Double.isNaN(gate) && Math.abs((horiz ? px : py) - gate) < .75) {
-                    continue;
-                }
-                box(px, py, .13, .13, h, 0, p.wood);
-                pyramid(px, py, .13, .13, h, 5, p.wood);
-            }
-            return;
-        }
-        double[][] segs = Double.isNaN(gate) ? new double[][] {{x0, x1}} : new double[][] {{x0, gate - .7}, {gate + .7, x1}};
-        for (double[] seg : segs) {
-            if (seg[1] - seg[0] <= 0) {
-                continue;
-            }
-            if (horiz) {
-                box(seg[0], y0 - t / 2, seg[1] - seg[0], t, h, 0, p.stone);
-            } else {
-                box(x0 - t / 2, seg[0], t, seg[1] - seg[0], h, 0, p.stone);
-            }
-        }
-    }
-
-    private void wallTower(double x, double y) {
-        switch (style) {
-            case AFRI -> {
-                box(x - .28, y - .28, .56, .56, 26, 0, p.stone, win(rgb(60, 40, 30), 1, 1));
-                pyramid(x - .2, y - .2, .4, .4, 26, 12, p.stone);
-            }
-            case EURO -> {
-                cyl(x, y, .3, 0, 28, p.stone);
-                cone(x, y, .38, 28, 18, p.roof);
-            }
-            case ASIA -> {
-                box(x - .28, y - .28, .56, .56, 24, 0, p.stone);
-                pagodaRoof(x - .28, y - .28, .56, .56, 24, 14, p.roof, .18);
-            }
-            case MIDE -> {
-                cyl(x, y, .3, 0, 28, p.stone);
-                dome(x, y, .3, 28, p.roof2, .8);
-            }
-            case MEDI -> {
-                box(x - .28, y - .28, .56, .56, 26, 0, p.stone);
-                hip(x - .28, y - .28, .56, .56, 26, 10, p.roof2, .06);
-            }
-            default -> {
-                box(x - .28, y - .28, .56, .56, 22, 0, p.stone);
-                pyramid(x - .28, y - .28, .56, .56, 22, 10, p.thatch, .08);
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- город
 
     private record Item(double key, Runnable draw) {
@@ -890,6 +996,7 @@ final class CityArt {
         items.add(new Item(lx + ls + lx + ls, () -> landmark(lx, lx, ls)));
         double hmul = level == 0 ? 1.05 : level == 1 ? 1.2 : 1.4;
         double baseH = new double[] {11, 19, 26, 24}[era];
+        List<double[]> lots = new ArrayList<>();
         for (int i = 0; i < (int) N; i++) {
             for (int j = 0; j < (int) N; j++) {
                 double gx = i + .5;
@@ -910,10 +1017,28 @@ final class CityArt {
                 double y = j + (1 - d) / 2 + (r.nextDouble() - .5) * .1;
                 double centr = 1.0 + Math.max(0, (rad - dist) / rad) * (era >= 2 ? .55 : .25);
                 double h = baseH * hmul * (.8 + .3 * r.nextDouble()) * centr;
-                items.add(new Item(x + w + y + d, () -> house(x, y, w, d, h)));
+                lots.add(new double[] {x, y, w, d, h});
             }
         }
-        // Деревья вокруг: только на клетках, куда город не дотянулся.
+        // Часть кварталов — фирменные здания культуры: пагоды, мечети, храмы, ступенчатые пирамиды.
+        boolean[] iconic = new boolean[lots.size()];
+        for (int n = 0, want = Math.min(lots.size(), level == 0 ? 2 : level == 1 ? 4 : 6); n < want; ) {
+            int pick = r.nextInt(lots.size());
+            if (!iconic[pick]) {
+                iconic[pick] = true;
+                n++;
+            }
+        }
+        for (int i = 0; i < lots.size(); i++) {
+            double[] lot = lots.get(i);
+            double x = lot[0];
+            double y = lot[1];
+            double w = lot[2];
+            double d = lot[3];
+            double h = lot[4];
+            items.add(new Item(x + w + y + d, iconic[i] ? () -> icon(x, y, w, d) : () -> house(x, y, w, d, h)));
+        }
+        // Деревья вокруг: только там, куда город не дотянулся.
         for (int n = era < 2 ? 14 : 8; n > 0; n--) {
             double gx = .3 + (N - .6) * r.nextDouble();
             double gy = .3 + (N - .6) * r.nextDouble();
@@ -922,33 +1047,9 @@ final class CityArt {
             }
             items.add(new Item(gx + gy + .01, () -> tree(gx, gy)));
         }
-        boolean walled = era < 2;
-        double wr = Math.min(rad + .75, 4.0);          // не дальше края ромба клетки
-        double lo = c - wr;
-        double hi = c + wr;
-        if (walled) {
-            wallLine(lo, lo, hi, lo, Double.NaN);
-            wallLine(lo, lo, lo, hi, Double.NaN);
-        }
         items.sort((a, b) -> Double.compare(a.key, b.key));
         for (Item item : items) {
             item.draw.run();
-        }
-        if (walled) {
-            if (era == 1) {
-                wallTower(lo, lo);
-            }
-            wallLine(lo, hi, hi, hi, c);
-            wallLine(hi, lo, hi, hi, Double.NaN);
-            if (era == 1) {
-                wallTower(hi, lo);
-                wallTower(lo, hi);
-                if (level == 2) {
-                    wallTower(c - 1.0, hi);
-                    wallTower(c + 1.0, hi);
-                }
-                wallTower(hi, hi);
-            }
         }
     }
 }
