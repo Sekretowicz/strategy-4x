@@ -95,6 +95,31 @@ final class CitySkin {
             paving = c[10];
             accent = c[11];
         }
+
+        private Pal(Pal b, double wallK, double roofK) {
+            wall = tone(b.wall, wallK);
+            wall2 = tone(b.wall2, wallK);
+            stone = tone(b.stone, wallK);
+            mud = tone(b.mud, wallK);
+            brick = tone(b.brick, wallK);
+            roof = tone(b.roof, roofK);
+            roof2 = tone(b.roof2, roofK);
+            thatch = tone(b.thatch, roofK);
+            slate = tone(b.slate, roofK);
+            wood = b.wood;
+            paving = b.paving;
+            accent = b.accent;
+        }
+
+        /** Та же палитра с оттенком стен и кровли чуть другим: соседние дома одного типа не выглядят близнецами. */
+        Pal tinted(double wallK, double roofK) {
+            return new Pal(this, wallK, roofK);
+        }
+
+        private static Color tone(Color c, double f) {
+            return new Color(Math.max(0, Math.min(255, (int) (c.getRed() * f))), Math.max(0, Math.min(255, (int) (c.getGreen() * f))),
+                    Math.max(0, Math.min(255, (int) (c.getBlue() * f))));
+        }
     }
 
     final int style;
@@ -177,8 +202,9 @@ final class CitySkin {
                             176, 140, 100, 150, 74, 56, 84, 90, 104, 110, 78, 50, 168, 156, 132, 190, 40, 40),
                     new Color[] {glass, c(150, 176, 196), c(190, 180, 170), c(160, 110, 95)}, paneBlue,
                     Tree.BROADLEAF, Crown.SPIRE, LowRoof.GABLE, Tower.GOTHIC,
-                    new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT), h(House.PLASTER_GABLE),
-                            h(House.ROW_HOUSE), modern},
+                    new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT),
+                            h(House.PLASTER_GABLE, House.PLASTER_GABLE, House.LOW_GABLE),
+                            h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PASTEL_GABLE), modern},
                     new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
                             cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
@@ -190,7 +216,9 @@ final class CitySkin {
                             190, 160, 120, 120, 118, 118, 60, 66, 76, 150, 40, 36, 188, 180, 160, 196, 150, 40),
                     new Color[] {glass, c(228, 224, 214), c(180, 90, 80), c(150, 176, 196)}, paneBlue,
                     Tree.BROADLEAF, Crown.PAGODA, LowRoof.PAGODA, Tower.PAGODA,
-                    new House[][] {h(House.PAGODA_HUT), h(House.PAGODA_HOUSE), h(House.PAGODA_ROW), modern},
+                    new House[][] {h(House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HOUSE),
+                            h(House.PAGODA_HOUSE, House.PAGODA_HOUSE, House.PAGODA_ROW),
+                            h(House.PAGODA_ROW, House.PAGODA_ROW, House.PAGODA_HOUSE), modern},
                     new Icon[][] {ic(Icon.PAVILION), ic(Icon.PAGODA), ic(Icon.PAGODA), ic(Icon.PAGODA, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.PAVILION, Centre.PAVILION, Centre.PAVILION),
                             cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5), cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5),
@@ -201,7 +229,9 @@ final class CitySkin {
                             204, 168, 120, 210, 184, 140, 200, 190, 170, 120, 80, 50, 222, 204, 160, 36, 120, 150),
                     new Color[] {c(222, 200, 152), c(210, 184, 140), c(150, 196, 200), c(232, 214, 172)}, paneBlue,
                     Tree.DRY_BROADLEAF, Crown.GOLD_DOME, LowRoof.CORNICE, Tower.MINARET,
-                    new House[][] {h(House.MUD_BOX), h(House.DOME_BOX), h(House.FLAT_HOUSE), modern},
+                    new House[][] {h(House.MUD_BOX, House.MUD_BOX, House.MUD_BOX, House.DOME_BOX),
+                            h(House.DOME_BOX, House.DOME_BOX, House.FLAT_HOUSE), h(House.FLAT_HOUSE, House.FLAT_HOUSE, House.DOME_BOX),
+                            modern},
                     new Icon[][] {ic(Icon.ZIGGURAT), ic(Icon.MOSQUE), ic(Icon.MOSQUE), ic(Icon.MOSQUE, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.ZIGGURAT, Centre.ZIGGURAT, Centre.ZIGGURAT),
                             cs(Centre.MOSQUE, Centre.MOSQUE, Centre.MOSQUE),
@@ -213,7 +243,8 @@ final class CitySkin {
                             190, 150, 100, 200, 120, 90, 150, 90, 70, 100, 70, 40, 172, 166, 140, 40, 150, 120),
                     new Color[] {c(222, 214, 196), c(206, 198, 180), c(110, 184, 170), c(150, 176, 196)}, c(176, 236, 224),
                     Tree.BROADLEAF, Crown.TURQUOISE_PYRAMID, LowRoof.STEPPED, Tower.DECO_SMALL,
-                    new House[][] {h(House.THATCH_HOUSE), h(House.HIP_HOUSE),
+                    new House[][] {h(House.THATCH_HOUSE, House.THATCH_HOUSE, House.THATCH_HOUSE, House.HIP_HOUSE),
+                            h(House.HIP_HOUSE, House.HIP_HOUSE, House.PLASTER_GABLE),
                             h(House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD,
                                     House.BROWNSTONE), modern},
                     new Icon[][] {ic(Icon.PYRAMID), ic(Icon.PYRAMID), ic(Icon.CHURCH_WHITE), ic(Icon.SIGNATURE)},
@@ -227,9 +258,9 @@ final class CitySkin {
                             192, 136, 92, 180, 112, 78, 128, 138, 150, 98, 68, 44, 208, 178, 130, 238, 228, 204),
                     new Color[] {c(214, 150, 104), c(200, 144, 98), c(228, 204, 156), c(150, 176, 196)}, paneBlue,
                     Tree.ACACIA, Crown.SPIKES, LowRoof.SPIKES, Tower.SPIKE,
-                    new House[][] {h(House.ROUND_HUT), h(House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD,
+                    new House[][] {h(House.ROUND_HUT, House.ROUND_HUT, House.ROUND_HUT, House.SPIKE_MUD), h(House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD,
                             House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.ROUND_HUT, House.ROUND_HUT, House.ROUND_HUT),
-                            h(House.SPIKE_OCHRE), modern},
+                            h(House.SPIKE_OCHRE, House.SPIKE_OCHRE, House.SPIKE_OCHRE, House.SPIKE_MUD), modern},
                     new Icon[][] {ic(Icon.CONE_TOWER), ic(Icon.MUD_MOSQUE), ic(Icon.MUD_MOSQUE), ic(Icon.MUD_MOSQUE, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_CONE, Centre.HALL_CONE, Centre.HALL_CONE),
                             cs(Centre.MUD_MOSQUE, Centre.MUD_MOSQUE, Centre.MUD_MOSQUE),
@@ -241,7 +272,9 @@ final class CitySkin {
                             205, 178, 130, 190, 110, 80, 160, 150, 140, 120, 84, 52, 200, 190, 170, 40, 110, 170),
                     new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(150, 176, 196)}, paneBlue,
                     Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CAMPANILE,
-                    new House[][] {h(House.TILED_HUT), h(House.LOW_GABLE), h(House.PASTEL_GABLE), modern},
+                    new House[][] {h(House.TILED_HUT, House.TILED_HUT, House.TILED_HUT, House.MUD_BOX),
+                            h(House.LOW_GABLE, House.LOW_GABLE, House.PASTEL_GABLE),
+                            h(House.PASTEL_GABLE, House.PASTEL_GABLE, House.PASTEL_GABLE, House.LOW_GABLE), modern},
                     new Icon[][] {ic(Icon.TEMPLE), ic(Icon.AQUEDUCT), ic(Icon.COLONNADE), ic(Icon.CLASSIC_DOME, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO),
                             cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO)},

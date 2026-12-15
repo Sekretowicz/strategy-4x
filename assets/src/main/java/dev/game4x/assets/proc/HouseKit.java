@@ -23,87 +23,88 @@ abstract class HouseKit extends LandmarkKit {
 
     /** Типовой дом на участке ({@code x}, {@code y}, {@code w}, {@code d}) высотой около {@code h}. */
     void drawHouse(CitySkin.House type, double x, double y, double w, double d, double h) {
+        CitySkin.Pal pp = p.tinted(.9 + .2 * r.nextDouble(), .88 + .24 * r.nextDouble());
         double cx = x + w / 2;
         double cy = y + d / 2;
         int rows = Math.max(1, floorDiv(h, 11));
         switch (type) {
             case ROUND_HUT -> {                      // круглая хижина с конической соломенной крышей
                 double rad = Math.min(w, d) * .5;
-                cyl(cx, cy, rad * .92, 0, h * .75, p.mud);
-                cone(cx, cy, rad * 1.22, h * .75, h * .9, p.thatch);
+                cyl(cx, cy, rad * .92, 0, h * .75, pp.mud);
+                cone(cx, cy, rad * 1.22, h * .75, h * .9, pp.thatch);
             }
             case CABIN -> {                          // избушка: бревенчатые стены, крутая соломенная крыша
-                box(x, y, w, d, h * .8, 0, p.wood, win(rgb(40, 30, 24), 1, 1));
-                gable(x, y, w, d, h * .8, h * .75, p.thatch, p.wood, r.nextBoolean(), .1);
+                box(x, y, w, d, h * .8, 0, pp.wood, win(rgb(40, 30, 24), 1, 1));
+                gable(x, y, w, d, h * .8, h * .75, pp.thatch, pp.wood, r.nextBoolean(), .1);
             }
             case DUGOUT -> {                         // землянка: вкопана в землю, крыша в дёрне
                 box(x, y, w, d, h * .35, 0, rgb(118, 92, 62));
                 gable(x, y, w, d, h * .35, h * .5, rgb(104, 132, 70), rgb(118, 92, 62), r.nextBoolean(), .08);
             }
             case PAGODA_HUT -> {
-                box(x, y, w, d, h * .75, 0, p.wood);
-                pagodaRoof(x, y, w, d, h * .75, h * .7, p.roof, .12);
+                box(x, y, w, d, h * .75, 0, pp.wood);
+                pagodaRoof(x, y, w, d, h * .75, h * .7, pp.roof, .12);
             }
             case MUD_BOX -> {
-                box(x, y, w, d, h * .8, 0, p.mud, win(rgb(60, 40, 30), 1, 1));
+                box(x, y, w, d, h * .8, 0, pp.mud, win(rgb(60, 40, 30), 1, 1));
                 if (r.nextDouble() < .4) {
-                    box(x + w * .1, y + d * .1, w * .35, d * .35, h * .4, h * .8, p.mud);
+                    box(x + w * .1, y + d * .1, w * .35, d * .35, h * .4, h * .8, pp.mud);
                 } else if (r.nextDouble() < .5) {
-                    dome(cx, cy, Math.min(w, d) * .28, h * .8, p.accent, 1.0);
+                    dome(cx, cy, Math.min(w, d) * .28, h * .8, pp.accent, 1.0);
                 }
             }
             case TILED_HUT -> {
-                box(x, y, w, d, h * .8, 0, p.mud, win(rgb(60, 40, 30), 1, 1));
-                hip(x, y, w, d, h * .8, h * .25, p.roof2, .06);
+                box(x, y, w, d, h * .8, 0, pp.mud, win(rgb(60, 40, 30), 1, 1));
+                hip(x, y, w, d, h * .8, h * .25, pp.roof2, .06);
             }
             case THATCH_HOUSE -> {
-                box(x, y, w, d, h * .6, 0, p.mud);
-                gable(x, y, w, d, h * .6, h * .55, p.thatch, p.mud, r.nextBoolean(), .1);
+                box(x, y, w, d, h * .6, 0, pp.mud);
+                gable(x, y, w, d, h * .6, h * .55, pp.thatch, pp.mud, r.nextBoolean(), .1);
             }
             case PLASTER_GABLE -> {
-                box(x, y, w, d, h, 0, p.wall, win(rgb(70, 60, 70), 1, 2));
-                gable(x, y, w, d, h, h * .65, p.roof, p.wall, r.nextBoolean());
+                box(x, y, w, d, h, 0, pp.wall, win(rgb(70, 60, 70), 1, 2));
+                gable(x, y, w, d, h, h * .65, pp.roof, pp.wall, r.nextBoolean());
             }
             case PAGODA_HOUSE -> {
-                box(x, y, w, d, h * .8, 0, p.wall, win(p.wood, 1, 2));
-                pagodaRoof(x, y, w, d, h * .8, h * .7, p.roof, .22);
+                box(x, y, w, d, h * .8, 0, pp.wall, win(pp.wood, 1, 2));
+                pagodaRoof(x, y, w, d, h * .8, h * .7, pp.roof, .22);
             }
             case DOME_BOX -> {
-                box(x, y, w, d, h, 0, p.wall, win(rgb(50, 80, 90), 1, 2));
+                box(x, y, w, d, h, 0, pp.wall, win(rgb(50, 80, 90), 1, 2));
                 if (r.nextDouble() < .35) {
-                    dome(cx, cy, Math.min(w, d) * .3, h, p.roof, 1.0);
+                    dome(cx, cy, Math.min(w, d) * .3, h, pp.roof, 1.0);
                 }
             }
             case LOW_GABLE -> {
-                box(x, y, w, d, h, 0, p.wall, win(p.accent, 1, 2));
-                gable(x, y, w, d, h, h * .38, p.roof, p.wall, r.nextBoolean(), .07);
+                box(x, y, w, d, h, 0, pp.wall, win(pp.accent, 1, 2));
+                gable(x, y, w, d, h, h * .38, pp.roof, pp.wall, r.nextBoolean(), .07);
             }
             case HIP_HOUSE -> {
-                box(x, y, w, d, h * .8, 0, p.wall, win(rgb(60, 50, 40), 1, 2));
-                hip(x, y, w, d, h * .8, h * .5, p.roof, .08);
+                box(x, y, w, d, h * .8, 0, pp.wall, win(rgb(60, 50, 40), 1, 2));
+                hip(x, y, w, d, h * .8, h * .5, pp.roof, .08);
             }
             case SPIKE_MUD -> {
-                box(x, y, w, d, h, 0, p.wall, win(rgb(60, 40, 30), 1, 2));
-                spikes(x, y, w, d, h, p.wall2);
+                box(x, y, w, d, h, 0, pp.wall, win(rgb(60, 40, 30), 1, 2));
+                spikes(x, y, w, d, h, pp.wall2);
             }
             case ROW_HOUSE -> {
-                Color col = r.nextDouble() < .7 ? p.brick : p.wall2;
+                Color col = r.nextDouble() < .7 ? pp.brick : pp.wall2;
                 box(x, y, w, d, h, 0, col, win(rgb(236, 220, 150), rows, 2));
-                gable(x, y, w, d, h, h * .32, p.slate, col, r.nextBoolean());
+                gable(x, y, w, d, h, h * .32, pp.slate, col, r.nextBoolean());
                 box(x + w * .65, y + d * .2, .14, .14, 8, h + h * .1, shade(col, .8));
             }
             case PAGODA_ROW -> {
-                box(x, y, w, d, h, 0, p.brick, win(rgb(240, 220, 150), rows, 2));
-                pagodaRoof(x, y, w, d, h, h * .38, p.roof2, .12);
+                box(x, y, w, d, h, 0, pp.brick, win(rgb(240, 220, 150), rows, 2));
+                pagodaRoof(x, y, w, d, h, h * .38, pp.roof2, .12);
             }
             case FLAT_HOUSE -> {
-                box(x, y, w, d, h, 0, p.wall, win(p.accent, rows, 2));
-                box(x - .03, y - .03, w + .06, d + .06, 2.5, h, p.wall2);
+                box(x, y, w, d, h, 0, pp.wall, win(pp.accent, rows, 2));
+                box(x - .03, y - .03, w + .06, d + .06, 2.5, h, pp.wall2);
             }
             case PASTEL_GABLE -> {
                 Color col = PASTELS[r.nextInt(PASTELS.length)];
-                box(x, y, w, d, h, 0, col, win(p.accent, rows, 2));
-                gable(x, y, w, d, h, h * .3, p.roof, col, r.nextBoolean(), .07);
+                box(x, y, w, d, h, 0, col, win(pp.accent, rows, 2));
+                gable(x, y, w, d, h, h * .3, pp.roof, col, r.nextBoolean(), .07);
             }
             case CLAPBOARD -> {                      // деревянный дом с обшивкой и двускатной крышей, иногда с башенкой
                 Color col = CLAPBOARD[r.nextInt(CLAPBOARD.length)];
@@ -112,14 +113,14 @@ abstract class HouseKit extends LandmarkKit {
                 gable(x, y, w, d, hh, hh * .55, rgb(104, 96, 92), col, r.nextBoolean(), .08);
                 if (r.nextDouble() < .4) {           // викторианская башенка с бирюзовой пирамидкой, как у пирамид
                     box(x + w * .6, y + d * .6, w * .38, d * .38, hh * 1.25, 0, col);
-                    pyramid(x + w * .58, y + d * .58, w * .42, d * .42, hh * 1.25, 8, p.accent, .02);
+                    pyramid(x + w * .58, y + d * .58, w * .42, d * .42, hh * 1.25, 8, pp.accent, .02);
                 }
             }
             case BROWNSTONE -> {                     // браунстоун, как в Гарлеме: бурый кирпич, карниз, крыльцо
                 Color col = BROWNSTONES[r.nextInt(BROWNSTONES.length)];
                 box(x, y, w, d, h * .85, 0, col, win(rgb(236, 216, 150), Math.max(1, floorDiv(h * .85, 11)), 2));
                 box(x - .03, y - .03, w + .06, d + .06, 2.5, h * .85, shade(col, .85));
-                box(x + w * .35, y + d, w * .3, .1, 3, 0, p.stone);
+                box(x + w * .35, y + d, w * .3, .1, 3, 0, pp.stone);
             }
             case SPIKE_OCHRE -> {
                 Color col = AFRI_PAINT[r.nextInt(AFRI_PAINT.length)];
@@ -131,8 +132,8 @@ abstract class HouseKit extends LandmarkKit {
                 double hh = h * .55;
                 box(x, y, w, d, hh, 0, col, win(rgb(90, 130, 170), Math.max(1, floorDiv(hh, 10)), 2));
                 switch (skin.lowRoof) {
-                    case GABLE -> gable(x, y, w, d, hh, hh * .4, p.roof, col, r.nextBoolean());
-                    case PAGODA -> pagodaRoof(x, y, w, d, hh, hh * .45, p.roof, .14);
+                    case GABLE -> gable(x, y, w, d, hh, hh * .4, pp.roof, col, r.nextBoolean());
+                    case PAGODA -> pagodaRoof(x, y, w, d, hh, hh * .45, pp.roof, .14);
                     case STEPPED -> {
                         box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, shade(col, .85));
                         if (r.nextDouble() < .55) {
@@ -142,8 +143,8 @@ abstract class HouseKit extends LandmarkKit {
                         }
                     }
                     case SPIKES -> spikes(x, y, w, d, hh, shade(col, .85));
-                    case HIP -> hip(x, y, w, d, hh, hh * .28, p.roof, .08);
-                    default -> box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, p.wall2);
+                    case HIP -> hip(x, y, w, d, hh, hh * .28, pp.roof, .08);
+                    default -> box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, pp.wall2);
                 }
             }
             default -> {                             // TOWER: башня из стекла и материалов культуры
