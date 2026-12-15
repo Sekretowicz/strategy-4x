@@ -657,7 +657,7 @@ final class CityArt {
         g.draw(moon);
     }
 
-    /** Башня средних размеров: бурый ствол, песчаный верх с аркадой, четыре минарета-шпиля и золотой купол с полумесяцем. */
+    /** Башня средних размеров: бурый ствол, песчаный верх с аркадой, четыре малых минарета и золотой купол. */
     private void domeTower(double x, double y, double s, double hs) {
         double cx = x + s / 2;
         double cy = y + s / 2;
@@ -683,10 +683,7 @@ final class CityArt {
                 cone(mx, my, .07, z + 11, 8, gold);
             }
         }
-        dome(cx, cy, w2 * .46, z, gold, 1.0);
-        double domeTop = z + w2 * .46 * Math.sqrt(2) * U;
-        box(cx - .02, cy - .02, .04, .04, 12, domeTop - 2, gold);
-        crescent(sx(cx, cy), sy(cx, cy, domeTop + 10), gold);
+        dome(cx, cy, w2 * .5, z, gold, 1.0);                                              // просто золотистый купол
     }
 
     /** Угловой павильон комплекса: бурая башенка с золотым куполом. */
@@ -731,8 +728,8 @@ final class CityArt {
     }
 
     /**
-     * Башня с высокой зелёной медной крышей-пирамидой, фонарём и иглой, как у нью-йоркского небоскрёба 1930 года:
-     * каменный ствол с вертикальными пилонами, уступ и крутая крыша.
+     * Башня с зелёной медной крышей-пирамидой по мотивам нью-йоркского небоскрёба 1930 года: каменный ствол, уступ,
+     * башенки на плечах и невысокая пирамидальная крыша без шпиля.
      */
     private void copperTower(double cx, double cy, double bw, double hs, double z0) {
         Color stone = rgb(222, 214, 196);
@@ -753,12 +750,7 @@ final class CityArt {
                 pyramid(tx - .01, ty - .01, .16, .16, z + 8, 6, green);
             }
         }
-        double w3 = w2 * .92;
-        frustum(new double[] {cx - w3 / 2, cy - w3 / 2, w3, w3, z}, new double[] {cx - w3 * .22, cy - w3 * .22, w3 * .44, w3 * .44, z + 30 * hs}, green);
-        frustum(new double[] {cx - w3 * .22, cy - w3 * .22, w3 * .44, w3 * .44, z + 30 * hs}, new double[] {cx - .07, cy - .07, .14, .14, z + 52 * hs}, green);
-        box(cx - .07, cy - .07, .14, .14, 12 * hs, z + 52 * hs, shade(green, .92));
-        pyramid(cx - .09, cy - .09, .18, .18, z + 64 * hs, 8 * hs, green);
-        box(cx - .015, cy - .015, .03, .03, 20 * hs, z + 72 * hs, rgb(190, 196, 204));
+        pyramid(cx - w2 * .46, cy - w2 * .46, w2 * .92, w2 * .92, z, 28 * hs, green);     // низкая пирамидальная крыша, без шпиля
     }
 
     /** Верхний уступ дома с бирюзовым навершием: ступенчатые силуэты пирамид в современных домах. */
