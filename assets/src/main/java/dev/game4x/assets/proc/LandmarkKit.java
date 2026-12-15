@@ -167,25 +167,66 @@ abstract class LandmarkKit extends TowerKit {
         pyramid(cx + .56, cy + .13, .38, .38, 46 * k, 16 * k, p.roof);
     }
 
-    /** Церковь с куполом: крестовый план, рёберный терракотовый купол на барабане и кампанила — малый Дуомо. */
+    /** Церковь с куполом (город): уменьшенный собор Флоренции — полосатый мрамор, рёберный купол, апсиды, колокольня. */
     void domeChurch(double cx, double cy, double k) {
-        Color dark = rgb(60, 50, 50);
-        double nh = 18 * k;
-        box(cx - .42, cy - 1.0, .84, 1.7, nh, 0, p.wall, win(p.accent, 1, 3));
-        gable(cx - .42, cy - 1.0, .84, 1.7, nh, 10, p.roof, p.wall, false, .05);
-        box(cx - .72, cy - .5, 1.44, .5, nh, 0, p.wall, win(p.accent, 1, 3));
-        gable(cx - .72, cy - .5, 1.44, .5, nh, 9, p.roof, p.wall, true, .04);
-        double dy = cy - .25;
-        cyl(cx, dy, .34, nh - 2, 8, p.wall);
-        double domeZ = nh + 6;
-        dome(cx, dy, .36, domeZ, p.roof, 1.0);
-        domeRibs(cx, dy, .36, domeZ, 1.0);
-        double lz = domeZ + .36 * Math.sqrt(2) * U - 1;
-        cyl(cx, dy, .05, lz, 5, p.wall);
-        pyramid(cx - .05, dy - .05, .1, .1, lz + 5, 5, p.roof);
-        roundArch(cx, cy + .7 + .004, .26, 0, 12, dark);
-        box(cx + .62, cy + .2, .34, .34, 48 * k, 0, p.wall, win(dark, 3, 1));
-        pyramid(cx + .6, cy + .18, .38, .38, 48 * k, 16 * k, p.roof);
+        florence(cx + .1, cy - .1, k, 1.0, false);
+    }
+
+    /**
+     * Собор Флоренции: длинный неф в полосатом мраморе, восьмигранный барабан с круглыми окнами, терракотовый купол с белыми
+     * рёбрами и фонарём, малые апсиды-полукупола спереди и высокая мраморная колокольня. {@code q} — масштаб, {@code grand} —
+     * величественная версия (мегаполис): больше, три апсиды-купола, колокольня выше.
+     */
+    void florence(double cx, double cy, double k, double q, boolean grand) {
+        Color marble = p.wall;
+        Color green = rgb(70, 96, 76);
+        // Неф идёт назад-влево от купола.
+        double nl = (grand ? 1.5 : 1.15) * q;
+        double nh = 13 * k * (grand ? 1.1 : 1);
+        box(cx - nl, cy - .3 * q, nl, .6 * q, nh, 0, marble, win(green, 1, grand ? 6 : 4));
+        gable(cx - nl, cy - .3 * q, nl, .6 * q, nh, 6, p.roof, marble, true, .03);
+        // Барабан.
+        double dr = .56 * q;
+        double drumH = (grand ? 22 : 15) * k;
+        cyl(cx, cy, dr, 0, drumH, marble);
+        double wz = drumH;
+        cyl(cx, cy, dr * .92, wz, 6, marble);
+        for (int i = 0; i < 7; i++) {
+            double a = -Math.PI / 4 + (i + .5) * Math.PI / 7;
+            double r = dr * .92;
+            double a1 = a - .1;
+            double a2 = a + .1;
+            poly(green, 0.8, cx + r * Math.cos(a1), cy + r * Math.sin(a1), wz + 1.5,
+                    cx + r * Math.cos(a2), cy + r * Math.sin(a2), wz + 1.5,
+                    cx + r * Math.cos(a2), cy + r * Math.sin(a2), wz + 4.5,
+                    cx + r * Math.cos(a1), cy + r * Math.sin(a1), wz + 4.5);
+        }
+        // Купол, рёбра, фонарь и золотой шар.
+        double domeZ = wz + 6;
+        double hm = grand ? 1.25 : 1.15;
+        dome(cx, cy, dr, domeZ, p.roof, hm);
+        domeRibs(cx, cy, dr, domeZ, hm);
+        double lz = domeZ + dr * Math.sqrt(2) * U * hm - 1;
+        cyl(cx, cy, .08 * q, lz, 8, marble);
+        pyramid(cx - .08 * q, cy - .08 * q, .16 * q, .16 * q, lz + 8, 7, marble);
+        g.setColor(rgb(224, 184, 64));
+        g.fill(new java.awt.geom.Ellipse2D.Double(sx(cx, cy) - 1.8, sy(cx, cy, lz + 16) - 1.8, 3.6, 3.6));
+        // Апсиды-полукупола спереди (по x и по y).
+        double[][] apses = grand
+                ? new double[][] {{cx + dr + .12, cy - .1}, {cx + dr * .72, cy + dr * .72 + .12}, {cx - .1, cy + dr + .12}}
+                : new double[][] {{cx + dr + .06, cy - .05}, {cx - .05, cy + dr + .06}};
+        for (double[] a : apses) {
+            cyl(a[0], a[1], .26 * q, 0, 9, marble);
+            dome(a[0], a[1], .27 * q, 9, p.roof, .85);
+        }
+        // Колокольня — полосатая, отдельно спереди слева, рисуется последней.
+        double bw = grand ? .46 : .38;
+        double bh = (grand ? 70 : 52) * k;
+        double bx = cx - nl * .7;
+        double by = cy + .75 * q;
+        box(bx - bw / 2, by - bw / 2, bw, bw, bh, 0, marble, win(green, grand ? 6 : 4, 1));
+        box(bx - bw * .6, by - bw * .6, bw * 1.2, bw * 1.2, 7, bh, p.wall2, win(green, 1, 3));
+        pyramid(bx - bw * .6, by - bw * .6, bw * 1.2, bw * 1.2, bh + 7, 9, p.roof, .03);
     }
 
     /** Полукруглая арка (проём портала) в плоскости {@code y}: ширина {@code w}, высота {@code h}. */
@@ -278,48 +319,9 @@ abstract class LandmarkKit extends TowerKit {
         face(col, cx - w / 2, y, z0, cx + w / 2, y, z0, cx + w / 2, y, z0 + h * .65, cx, y, z0 + h, cx - w / 2, y, z0 + h * .65);
     }
 
-    /**
-     * Флорентийский собор: терракотовый купол с белыми рёбрами на барабане, малые апсиды, неф и отдельная колокольня.
-     * Неф уходит назад, апсиды и колокольня — вперёд.
-     */
+    /** Дуомо (мегаполис): величественный собор Флоренции — крупнее, с тремя апсидами и высокой колокольней. */
     void duomo(double x, double y, double s, double k) {
-        double cx = x + s * .62;
-        double cy = y + s * .5;
-        Color marble = p.wall;
-        // Неф.
-        box(x - .15, cy - .3, s * .62, .6, 14 * k, 0, marble, win(rgb(70, 90, 70), 1, 3));
-        gable(x - .15, cy - .3, s * .62, .6, 14 * k, 7, p.roof, marble, true, .03);
-        // Средокрестие и барабан с окнами.
-        cyl(cx, cy, .62, 0, 14 * k, marble);
-        double drumZ = 14 * k;
-        cyl(cx, cy, .52, drumZ, 8, marble);
-        for (int i = 0; i < 7; i++) {
-            double a = -Math.PI / 4 + (i + .5) * Math.PI / 7;
-            double a1 = a - .1;
-            double a2 = a + .1;
-            poly(rgb(70, 90, 70), 0.8, cx + .52 * Math.cos(a1), cy + .52 * Math.sin(a1), drumZ + 2,
-                    cx + .52 * Math.cos(a2), cy + .52 * Math.sin(a2), drumZ + 2,
-                    cx + .52 * Math.cos(a2), cy + .52 * Math.sin(a2), drumZ + 6,
-                    cx + .52 * Math.cos(a1), cy + .52 * Math.sin(a1), drumZ + 6);
-        }
-        // Малые апсиды перед средокрестием.
-        double[][] apses = {{cx + .72, cy - .05}, {cx + .52, cy + .52}, {cx - .05, cy + .72}};
-        for (double[] a : apses) {
-            cyl(a[0], a[1], .26, 0, 9, marble);
-            dome(a[0], a[1], .27, 9, p.roof, .85);
-        }
-        // Купол, рёбра и фонарь.
-        double domeZ = drumZ + 8;
-        dome(cx, cy, .62, domeZ, p.roof, 1.1);
-        domeRibs(cx, cy, .62, domeZ, 1.1);
-        double lanternZ = domeZ + .62 * Math.sqrt(2) * U * 1.1 - 1;
-        cyl(cx, cy, .08, lanternZ, 7, marble);
-        pyramid(cx - .08, cy - .08, .16, .16, lanternZ + 7, 6, marble);
-        g.setColor(rgb(224, 184, 64));
-        g.fill(new Ellipse2D.Double(sx(cx, cy) - 1.8, sy(cx, cy, lanternZ + 13.5) - 1.8, 3.6, 3.6));
-        // Колокольня.
-        box(x + s * .2, y + s * .95, .42, .42, 56 * k, 0, marble, win(rgb(70, 80, 70), 4, 1));
-        pyramid(x + s * .2, y + s * .95, .42, .42, 56 * k, 9, p.roof, .04);
+        florence(x + s * .8, y + s * .5, k, 1.5, true);
     }
 
     /** Белые рёбра на куполе: меридианы от основания к вершине. */
