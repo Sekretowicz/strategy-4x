@@ -6,7 +6,9 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -604,6 +606,127 @@ final class CityArt {
 
     // ---------------------------------------------------------------- американский город
 
+    // ---------------------------------------------------------------- ближний восток
+
+    /**
+     * Башня с часами, как мекканская Абрадж аль-Бейт: кирпично-бурый ствол, широкий блок с гигантскими золотыми часами на
+     * гранях, тёмно-зелёный стеклянный фонарь и золотой шпиль с полумесяцем; по углам низкие павильоны с золотыми куполами.
+     * {@code hs} — множитель высоты.
+     */
+    private void clockTower(double x, double y, double s, double hs) {
+        double cx = x + s / 2;
+        double cy = y + s / 2;
+        Color brick = rgb(176, 104, 84);
+        Color sand = rgb(228, 210, 166);
+        Color gold = rgb(214, 172, 62);
+        box(x - .1, y + .05, s * 1.15, s * .95, 8, 0, sand, win(rgb(120, 90, 70), 1, 6));
+        double[][] flanks = {{x - .05, y + .1}, {x + s * .8, y + .1}, {x - .05, y + s * .7}, {x + s * .8, y + s * .7}};
+        for (int i = 0; i < 3; i++) {
+            flank(flanks[i][0], flanks[i][1], brick, gold);
+        }
+        double w = s * .6;
+        double shaftH = 62 * hs;
+        box(cx - w / 2, cy - w / 2, w, w, shaftH, 8, brick, win(rgb(236, 220, 180), Math.max(4, floorDiv(shaftH, 6)), 4));
+        double z = 8 + shaftH;
+        double wb = w * 1.18;
+        double blockH = 30 * hs;
+        box(cx - wb / 2, cy - wb / 2, wb, wb, blockH, z, sand);
+        clockFaces(cx, cy, wb, z + blockH / 2, wb * .42, wb * .42 * U);
+        z += blockH;
+        box(cx - wb / 2 - .02, cy - wb / 2 - .02, wb + .04, wb + .04, 3, z, gold);
+        z += 3;
+        double w1 = w * .62;
+        double lanternH = 26 * hs;
+        frustum(new double[] {cx - w1 / 2, cy - w1 / 2, w1, w1, z}, new double[] {cx - w1 * .27, cy - w1 * .27, w1 * .54, w1 * .54, z + lanternH}, rgb(56, 102, 92));
+        z += lanternH;
+        box(cx - .02, cy - .02, .04, .04, 24 * hs, z, gold);
+        z += 24 * hs;
+        flank(flanks[3][0], flanks[3][1], brick, gold);
+        double px = sx(cx, cy);
+        double py = sy(cx, cy, z);
+        g.setColor(gold);
+        g.fill(new Ellipse2D.Double(px - 2, py - 3, 4, 4));
+        Area moon = new Area(new Ellipse2D.Double(px - 7, py - 17, 14, 14));
+        moon.subtract(new Area(new Ellipse2D.Double(px - 6, py - 20, 12, 12)));
+        g.fill(moon);
+        g.setColor(shade(gold, .6));
+        g.setStroke(OUTLINE);
+        g.draw(moon);
+    }
+
+    /** Угловой павильон комплекса: бурая башенка с золотым куполом. */
+    private void flank(double x, double y, Color brick, Color gold) {
+        box(x, y, .34, .34, 32, 8, brick, win(rgb(236, 220, 180), 4, 2));
+        dome(x + .17, y + .17, .15, 40, gold, .9);
+    }
+
+    /** Золотые часы с белым циферблатом на двух видимых гранях блока. */
+    private void clockFaces(double cx, double cy, double w, double zc, double a, double b) {
+        Color white = rgb(248, 246, 238);
+        Color dark = rgb(40, 34, 30);
+        double yf = cy + w / 2 + .005;
+        double xf = cx + w / 2 + .005;
+        for (int side = 0; side < 2; side++) {
+            for (int ring = 0; ring < 2; ring++) {
+                double k = ring == 0 ? 1 : .82;
+                double[] pts = new double[3 * 28];
+                for (int i = 0; i < 28; i++) {
+                    double th = Math.PI * 2 * i / 28;
+                    pts[i * 3] = side == 0 ? cx + a * k * Math.cos(th) : xf;
+                    pts[i * 3 + 1] = side == 0 ? yf : cy + a * k * Math.cos(th);
+                    pts[i * 3 + 2] = zc + b * k * Math.sin(th);
+                }
+                poly(ring == 0 ? rgb(214, 172, 62) : white, 0.8, pts);
+            }
+            double hx = side == 0 ? sx(cx, yf) : sx(xf, cy);
+            double hy = side == 0 ? sy(cx, yf, zc) : sy(xf, cy, zc);
+            g.setColor(dark);
+            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(new Line2D.Double(hx, hy, hx - b * .4, hy - b * .35));
+            g.draw(new Line2D.Double(hx, hy, hx + b * .35, hy - b * .6));
+        }
+    }
+
+    /** Простой высокий прямоугольный дом с карнизом и машинным отделением: центр малого американского города. */
+    private void plainTower(double cx, double cy, double bw, double hs, double z0) {
+        Color stone = rgb(206, 196, 176);
+        double h = 84 * hs;
+        box(cx - bw / 2, cy - bw / 2, bw, bw, h, z0, stone, win(rgb(96, 116, 146), Math.max(4, floorDiv(h, 6)), 4));
+        box(cx - bw / 2 - .03, cy - bw / 2 - .03, bw + .06, bw + .06, 3, z0 + h, shade(stone, .85));
+        box(cx - bw * .2, cy - bw * .2, bw * .4, bw * .4, 7, z0 + h + 3, shade(stone, .9));
+    }
+
+    /**
+     * Башня с высокой зелёной медной крышей-пирамидой, фонарём и иглой, как у нью-йоркского небоскрёба 1930 года:
+     * каменный ствол с вертикальными пилонами, уступ и крутая крыша.
+     */
+    private void copperTower(double cx, double cy, double bw, double hs, double z0) {
+        Color stone = rgb(222, 214, 196);
+        Color green = rgb(112, 196, 160);
+        double z = z0;
+        double h1 = 44 * hs;
+        box(cx - bw / 2, cy - bw / 2, bw, bw, h1, z, stone, win(rgb(96, 116, 146), Math.max(3, floorDiv(h1, 6)), 4));
+        z += h1;
+        double w2 = bw * .84;
+        double h2 = 22 * hs;
+        box(cx - w2 / 2, cy - w2 / 2, w2, w2, h2, z, stone, win(rgb(96, 116, 146), Math.max(2, floorDiv(h2, 6)), 3));
+        z += h2;
+        for (int ix = -1; ix <= 1; ix += 2) {        // башенки на плечах крыши
+            for (int iy = -1; iy <= 1; iy += 2) {
+                double tx = cx + ix * (w2 / 2 - .07) - .07;
+                double ty = cy + iy * (w2 / 2 - .07) - .07;
+                box(tx, ty, .14, .14, 8, z, stone);
+                pyramid(tx - .01, ty - .01, .16, .16, z + 8, 6, green);
+            }
+        }
+        double w3 = w2 * .92;
+        frustum(new double[] {cx - w3 / 2, cy - w3 / 2, w3, w3, z}, new double[] {cx - w3 * .22, cy - w3 * .22, w3 * .44, w3 * .44, z + 30 * hs}, green);
+        frustum(new double[] {cx - w3 * .22, cy - w3 * .22, w3 * .44, w3 * .44, z + 30 * hs}, new double[] {cx - .07, cy - .07, .14, .14, z + 52 * hs}, green);
+        box(cx - .07, cy - .07, .14, .14, 12 * hs, z + 52 * hs, shade(green, .92));
+        pyramid(cx - .09, cy - .09, .18, .18, z + 64 * hs, 8 * hs, green);
+        box(cx - .015, cy - .015, .03, .03, 20 * hs, z + 72 * hs, rgb(190, 196, 204));
+    }
+
     /** Верхний уступ дома с бирюзовым навершием: ступенчатые силуэты пирамид в современных домах. */
     private void stepCap(double x, double y, double w, double d, double z, double h, Color col) {
         box(x + w * .18, y + d * .18, w * .64, d * .64, h, z, col, win(rgb(236, 216, 150), 1, 2));
@@ -918,19 +1041,33 @@ final class CityArt {
                 }
                 spire(cx, cy, z + 2, 16, p.accent, .05);
             }
-            case MIDE -> {                   // мечеть с куполом и двумя минаретами
-                box(x + .1, y + .1, s - .2, s - .2, 20 * k, 0, p.wall, win(rgb(40, 100, 120), 1, 3));
-                dome(cx, cy, s * .38, 20 * k, p.roof, 1.0);
-                double[][] minarets = {{x - .1, y - .1}, {x + s - .1, y + s - .1}};
-                for (double[] m : minarets) {
-                    cyl(m[0] + .1, m[1] + .1, .13, 0, 52 * k, p.wall);
-                    cone(m[0] + .1, m[1] + .1, .17, 52 * k, 14, p.accent);
+            case MIDE -> {
+                if (era >= 2) {              // башня с гигантскими часами, как в Мекке; мечети остаются среди домов
+                    clockTower(x, y, s, k * .8);
+                } else {                     // мечеть с куполом и двумя минаретами
+                    box(x + .1, y + .1, s - .2, s - .2, 20 * k, 0, p.wall, win(rgb(40, 100, 120), 1, 3));
+                    dome(cx, cy, s * .38, 20 * k, p.roof, 1.0);
+                    double[][] minarets = {{x - .1, y - .1}, {x + s - .1, y + s - .1}};
+                    for (double[] m : minarets) {
+                        cyl(m[0] + .1, m[1] + .1, .13, 0, 52 * k, p.wall);
+                        cone(m[0] + .1, m[1] + .1, .17, 52 * k, 14, p.accent);
+                    }
                 }
             }
             case MESO -> {
-                if (era >= 2) {              // американский город: небоскрёб в стиле арт-деко
-                    box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
-                    decoTower(x + .05 + s * .5, y + .15 + s * .475, s * .8, k * .9, 10, true);
+                if (era >= 2) {              // американский город: центр зависит от размера
+                    double tcx = x + .05 + s * .5;
+                    double tcy = y + .15 + s * .475;
+                    if (level == 0) {                // малый город: просто заметный прямоугольный высотный дом
+                        plainTower(cx, cy, s * .62, k, 0);
+                    } else {
+                        box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
+                        if (level == 1) {            // город: башня с зелёной медной крышей-пирамидой
+                            copperTower(tcx, tcy, s * .74, k * .85, 10);
+                        } else {                     // мегаполис: небоскрёб арт-деко со шпилем
+                            decoTower(tcx, tcy, s * .8, k * .9, 10, true);
+                        }
+                    }
                 } else {                     // большая ступенчатая пирамида с храмом
                     double z = 0;
                     for (int t = 0; t < 5; t++) {
@@ -1029,33 +1166,40 @@ final class CityArt {
         }
     }
 
-    /** Каменная стелла на подножии: островерхая плита с высеченным солнечным знаком и рунами на лицевой грани. */
+    /** Каменная стелла на подножии: крупная островерхая плита с высеченным солнечным знаком и рунами на лицевой грани. */
     private void stele(double cx, double cy) {
+        double m = 1.55;                             // крупнее обычного: главная примета древнего города
         Color stone = rgb(188, 184, 176);
-        box(cx - .3, cy - .16, .6, .32, 3, 0, shade(stone, .9));
-        box(cx - .2, cy - .07, .4, .14, 34, 3, stone);
-        pyramid(cx - .2, cy - .07, .4, .14, 37, 7, shade(stone, 1.06));
+        double slabZ = 4;
+        double slabH = 34 * m;
+        box(cx - .3 * m, cy - .16 * m, .6 * m, .32 * m, slabZ, 0, shade(stone, .9));
+        box(cx - .2 * m, cy - .07 * m, .4 * m, .14 * m, slabH, slabZ, stone);
+        pyramid(cx - .2 * m, cy - .07 * m, .4 * m, .14 * m, slabZ + slabH, 7 * m, shade(stone, 1.06));
         Color groove = rgb(70, 66, 62);
-        double yf = cy + .07;
-        // Солнечный знак: кольцо с точкой.
+        double yf = cy + .07 * m;
+        double zs = slabZ + 24 * m;                  // центр солнечного знака
         double[] ring = new double[3 * 24];
         double[] hole = new double[3 * 24];
         for (int i = 0; i < 24; i++) {
             double th = Math.PI * 2 * i / 24;
-            ring[i * 3] = cx + .11 * Math.cos(th);
+            ring[i * 3] = cx + .11 * m * Math.cos(th);
             ring[i * 3 + 1] = yf;
-            ring[i * 3 + 2] = 27 + 7.5 * Math.sin(th);
-            hole[i * 3] = cx + .065 * Math.cos(th);
+            ring[i * 3 + 2] = zs + 7.5 * m * Math.sin(th);
+            hole[i * 3] = cx + .065 * m * Math.cos(th);
             hole[i * 3 + 1] = yf;
-            hole[i * 3 + 2] = 27 + 4.5 * Math.sin(th);
+            hole[i * 3 + 2] = zs + 4.5 * m * Math.sin(th);
         }
         poly(groove, 0.8, ring);
         poly(stone, 0.9, hole);
-        face(groove, cx - .015, yf, 25.5, cx + .015, yf, 25.5, cx + .015, yf, 28.5, cx - .015, yf, 28.5);
+        face(groove, cx - .015 * m, yf, zs - 1.5 * m, cx + .015 * m, yf, zs - 1.5 * m, cx + .015 * m, yf, zs + 1.5 * m,
+                cx - .015 * m, yf, zs + 1.5 * m);
         // Руны ниже знака.
-        face(groove, cx - .015, yf, 8, cx + .015, yf, 8, cx + .015, yf, 18, cx - .015, yf, 18);
-        face(groove, cx - .09, yf, 15, cx + .09, yf, 15, cx + .09, yf, 16.5, cx - .09, yf, 16.5);
-        face(groove, cx - .07, yf, 10.5, cx + .07, yf, 10.5, cx + .07, yf, 12, cx - .07, yf, 12);
+        face(groove, cx - .015 * m, yf, slabZ + 4 * m, cx + .015 * m, yf, slabZ + 4 * m, cx + .015 * m, yf, slabZ + 14 * m,
+                cx - .015 * m, yf, slabZ + 14 * m);
+        face(groove, cx - .09 * m, yf, slabZ + 11 * m, cx + .09 * m, yf, slabZ + 11 * m, cx + .09 * m, yf, slabZ + 12.5 * m,
+                cx - .09 * m, yf, slabZ + 12.5 * m);
+        face(groove, cx - .07 * m, yf, slabZ + 6.5 * m, cx + .07 * m, yf, slabZ + 6.5 * m, cx + .07 * m, yf, slabZ + 8 * m,
+                cx - .07 * m, yf, slabZ + 8 * m);
     }
 
     /** Лестница на передней грани яруса пирамиды. */
@@ -1109,7 +1253,7 @@ final class CityArt {
                 if (Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55) {
                     continue;
                 }
-                if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .78)) < 1.0) {
+                if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .78)) < 1.25) {
                     continue;                // вокруг стеллы — свободная площадка
                 }
                 double w = .62 + .24 * r.nextDouble();
