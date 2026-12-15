@@ -642,8 +642,11 @@ final class CityArt {
         box(cx - .02, cy - .02, .04, .04, 24 * hs, z, gold);
         z += 24 * hs;
         flank(flanks[3][0], flanks[3][1], brick, gold);
-        double px = sx(cx, cy);
-        double py = sy(cx, cy, z);
+        crescent(sx(cx, cy), sy(cx, cy, z), gold);
+    }
+
+    /** Золотой шар и полумесяц рогами вверх; ({@code px}, {@code py}) — точка на экране, где кончается шпиль. */
+    private void crescent(double px, double py, Color gold) {
         g.setColor(gold);
         g.fill(new Ellipse2D.Double(px - 2, py - 3, 4, 4));
         Area moon = new Area(new Ellipse2D.Double(px - 7, py - 17, 14, 14));
@@ -652,6 +655,38 @@ final class CityArt {
         g.setColor(shade(gold, .6));
         g.setStroke(OUTLINE);
         g.draw(moon);
+    }
+
+    /** Башня средних размеров: бурый ствол, песчаный верх с аркадой, четыре минарета-шпиля и золотой купол с полумесяцем. */
+    private void domeTower(double x, double y, double s, double hs) {
+        double cx = x + s / 2;
+        double cy = y + s / 2;
+        Color brick = rgb(176, 104, 84);
+        Color sand = rgb(228, 210, 166);
+        Color gold = rgb(214, 172, 62);
+        box(x - .05, y + .1, s * 1.05, s * .9, 8, 0, sand, win(rgb(120, 90, 70), 1, 6));
+        double w = s * .52;
+        double shaftH = 52 * hs;
+        box(cx - w / 2, cy - w / 2, w, w, shaftH, 8, brick, win(rgb(236, 220, 180), Math.max(4, floorDiv(shaftH, 6)), 4));
+        double z = 8 + shaftH;
+        double w2 = w * .82;
+        double upperH = 22 * hs;
+        box(cx - w2 / 2, cy - w2 / 2, w2, w2, upperH, z, sand, win(p.accent, 2, 3));
+        z += upperH;
+        box(cx - w2 / 2 - .02, cy - w2 / 2 - .02, w2 + .04, w2 + .04, 3, z, gold);
+        z += 3;
+        for (int ix = -1; ix <= 1; ix += 2) {        // малые минареты на углах
+            for (int iy = -1; iy <= 1; iy += 2) {
+                double mx = cx + ix * (w2 / 2 - .05);
+                double my = cy + iy * (w2 / 2 - .05);
+                cyl(mx, my, .05, z - 3, 14, sand);
+                cone(mx, my, .07, z + 11, 8, gold);
+            }
+        }
+        dome(cx, cy, w2 * .46, z, gold, 1.0);
+        double domeTop = z + w2 * .46 * Math.sqrt(2) * U;
+        box(cx - .02, cy - .02, .04, .04, 12, domeTop - 2, gold);
+        crescent(sx(cx, cy), sy(cx, cy, domeTop + 10), gold);
     }
 
     /** Угловой павильон комплекса: бурая башенка с золотым куполом. */
@@ -688,10 +723,9 @@ final class CityArt {
     }
 
     /** Простой высокий прямоугольный дом с карнизом и машинным отделением: центр малого американского города. */
-    private void plainTower(double cx, double cy, double bw, double hs, double z0) {
-        Color stone = rgb(206, 196, 176);
+    private void plainTower(double cx, double cy, double bw, double hs, double z0, Color stone, Color pane) {
         double h = 84 * hs;
-        box(cx - bw / 2, cy - bw / 2, bw, bw, h, z0, stone, win(rgb(96, 116, 146), Math.max(4, floorDiv(h, 6)), 4));
+        box(cx - bw / 2, cy - bw / 2, bw, bw, h, z0, stone, win(pane, Math.max(4, floorDiv(h, 6)), 4));
         box(cx - bw / 2 - .03, cy - bw / 2 - .03, bw + .06, bw + .06, 3, z0 + h, shade(stone, .85));
         box(cx - bw * .2, cy - bw * .2, bw * .4, bw * .4, 7, z0 + h + 3, shade(stone, .9));
     }
@@ -1042,8 +1076,14 @@ final class CityArt {
                 spire(cx, cy, z + 2, 16, p.accent, .05);
             }
             case MIDE -> {
-                if (era >= 2) {              // башня с гигантскими часами, как в Мекке; мечети остаются среди домов
-                    clockTower(x, y, s, k * .8);
+                if (era >= 2) {              // центр зависит от размера; мечети остаются среди домов
+                    if (level == 0) {                // малый город: просто заметный высотный дом
+                        plainTower(cx, cy, s * .62, k, 0, rgb(214, 186, 148), p.accent);
+                    } else if (level == 1) {         // город: башня с золотым куполом и полумесяцем
+                        domeTower(x, y, s, k * .85);
+                    } else {                         // мегаполис: башня с гигантскими часами, как в Мекке
+                        clockTower(x, y, s, k * .8);
+                    }
                 } else {                     // мечеть с куполом и двумя минаретами
                     box(x + .1, y + .1, s - .2, s - .2, 20 * k, 0, p.wall, win(rgb(40, 100, 120), 1, 3));
                     dome(cx, cy, s * .38, 20 * k, p.roof, 1.0);
@@ -1059,7 +1099,7 @@ final class CityArt {
                     double tcx = x + .05 + s * .5;
                     double tcy = y + .15 + s * .475;
                     if (level == 0) {                // малый город: просто заметный прямоугольный высотный дом
-                        plainTower(cx, cy, s * .62, k, 0);
+                        plainTower(cx, cy, s * .62, k, 0, rgb(206, 196, 176), rgb(96, 116, 146));
                     } else {
                         box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
                         if (level == 1) {            // город: башня с зелёной медной крышей-пирамидой
@@ -1224,7 +1264,8 @@ final class CityArt {
 
     private void city() {
         Color paving = era == 3 ? rgb(142, 144, 150) : p.paving;
-        double rad = level == 0 ? 2.4 : level == 1 ? 3.0 : 3.55;
+        boolean dense = style == MESO && era >= 2;     // американский город плотно застроен
+        double rad = dense ? (level == 0 ? 2.9 : level == 1 ? 3.4 : 3.65) : level == 0 ? 2.4 : level == 1 ? 3.0 : 3.55;
         double c = N / 2;
         double fp = rad + .3;
         // Мощёная площадка и две улицы.
@@ -1244,20 +1285,20 @@ final class CityArt {
                 double gx = i + .5;
                 double gy = j + .5;
                 double dist = Math.hypot(gx - c, gy - c);
-                if (dist > rad || Math.abs(gx - c) < .75) {
+                if (dist > rad || !dense && Math.abs(gx - c) < .75) {      // плотная застройка — без широкой улицы
                     continue;
                 }
                 if (Math.abs(gx - c) < .5 || Math.abs(gy - c) < .5) {
                     continue;
                 }
-                if (Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55) {
+                if (Math.abs(gx - c) < ls / 2 + (dense ? .4 : .55) && Math.abs(gy - c) < ls / 2 + (dense ? .4 : .55)) {
                     continue;
                 }
                 if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .78)) < 1.25) {
                     continue;                // вокруг стеллы — свободная площадка
                 }
-                double w = .62 + .24 * r.nextDouble();
-                double d = .62 + .24 * r.nextDouble();
+                double w = (dense ? .78 : .62) + (dense ? .2 : .24) * r.nextDouble();
+                double d = (dense ? .78 : .62) + (dense ? .2 : .24) * r.nextDouble();
                 double x = i + (1 - w) / 2 + (r.nextDouble() - .5) * .1;
                 double y = j + (1 - d) / 2 + (r.nextDouble() - .5) * .1;
                 double centr = 1.0 + Math.max(0, (rad - dist) / rad) * (era >= 2 ? .55 : .25);
@@ -1266,7 +1307,7 @@ final class CityArt {
                 double dx = gx - c;
                 double dy = gy - c;
                 boolean front = Math.abs(dx - dy) < 2.4 && dx + dy > .4;
-                lots.add(new double[] {x, y, w, d, front ? Math.min(h, 9) : h, front ? 1 : 0});
+                lots.add(new double[] {x, y, w, d, front ? Math.min(h, dense ? 13 : 9) : h, front ? 1 : 0});
             }
         }
         // Часть кварталов — фирменные здания культуры: пагоды, мечети, храмы, ступенчатые пирамиды.
