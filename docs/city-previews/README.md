@@ -11,9 +11,14 @@
 Стиль каждой культуры един во всех эпохах: её цвета и мотивы (бирюзовые навершия, зелёные черепичные крыши, купола, шипы, терракота)
 переходят из эпохи в эпоху, а фасады современных башен окрашены под культуру.
 
+`city_sheet.png` — все 72 города одним листом: строка — стиль, столбцы — эпоха × размер. Чистый атлас на прозрачном
+фоне с индексом координат (`city_atlas.png`, `city_atlas.json`) не хранится в репозитории: его пишет та же утилита с
+аргументом `atlas`.
+
 Пересобрать после правки `CityArt`:
 
 ```
 mvn -q -pl assets -am test-compile
-java -cp assets/target/classes:assets/target/test-classes dev.game4x.assets.proc.CityPreview docs/city-previews
+java -cp assets/target/classes:assets/target/test-classes dev.game4x.assets.proc.CityPreview docs/city-previews          # листы по стилям и city_sheet.png
+... CityPreview <каталог> atlas                                    # ещё и city_atlas.png, city_atlas.json
 ```
