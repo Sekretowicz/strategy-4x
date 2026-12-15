@@ -835,10 +835,10 @@ final class CityArt {
             return;
         }
         switch (style) {
-            case EURO -> {                   // большой зал и идол в круге стоячих камней
+            case EURO -> {                   // большой зал и каменная стелла
                 box(x - .15, y - .05, s * .8, s * .45, 12, 0, p.wood);
                 gable(x - .15, y - .05, s * .8, s * .45, 12, 14, p.thatch, p.wood, true, .12);
-                idol(x + s * .55, y + s * .72);
+                stele(x + s * .55, y + s * .78);
             }
             case ASIA -> {                   // павильон на помосте
                 box(x + .1, y + .1, s - .2, s - .2, 6, 0, p.stone);
@@ -1029,36 +1029,33 @@ final class CityArt {
         }
     }
 
-    /** Языческое капище: высокий резной деревянный идол с рогами в круге стоячих камней, перед ним костёр. */
-    private void idol(double cx, double cy) {
-        double ringR = .62;
-        for (int pass = 0; pass < 2; pass++) {
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4 + .2;
-                if ((Math.cos(a) + Math.sin(a) < 0) != (pass == 0)) {
-                    continue;                // сначала дальние камни, потом идол, потом ближние
-                }
-                double px = cx + ringR * Math.cos(a);
-                double py = cy + ringR * Math.sin(a);
-                box(px - .07, py - .07, .14, .14, 12 + (i % 3) * 4, 0, p.stone);
-            }
-            if (pass == 0) {
-                Color red = rgb(150, 40, 36);
-                box(cx - .1, cy - .1, .2, .2, 46, 0, p.wood);
-                box(cx - .105, cy - .105, .21, .21, 4, 14, red);
-                box(cx - .105, cy - .105, .21, .21, 4, 30, red);
-                box(cx - .13, cy - .13, .26, .26, 13, 46, shade(p.wood, 1.15));
-                Color dark = rgb(30, 22, 18);
-                double yf = cy + .13;
-                face(dark, cx - .08, yf, 52, cx - .025, yf, 52, cx - .025, yf, 56, cx - .08, yf, 56);
-                face(dark, cx + .025, yf, 52, cx + .08, yf, 52, cx + .08, yf, 56, cx + .025, yf, 56);
-                face(dark, cx - .05, yf, 48.5, cx + .05, yf, 48.5, cx + .05, yf, 50.5, cx - .05, yf, 50.5);
-                Color bone = rgb(230, 220, 190);
-                box(cx - .16, cy - .04, .06, .08, 9, 57, bone);
-                box(cx + .1, cy - .04, .06, .08, 9, 57, bone);
-                cone(cx + .2, cy + .36, .08, 0, 9, rgb(236, 130, 40));
-            }
+    /** Каменная стелла на подножии: островерхая плита с высеченным солнечным знаком и рунами на лицевой грани. */
+    private void stele(double cx, double cy) {
+        Color stone = rgb(188, 184, 176);
+        box(cx - .3, cy - .16, .6, .32, 3, 0, shade(stone, .9));
+        box(cx - .2, cy - .07, .4, .14, 34, 3, stone);
+        pyramid(cx - .2, cy - .07, .4, .14, 37, 7, shade(stone, 1.06));
+        Color groove = rgb(70, 66, 62);
+        double yf = cy + .07;
+        // Солнечный знак: кольцо с точкой.
+        double[] ring = new double[3 * 24];
+        double[] hole = new double[3 * 24];
+        for (int i = 0; i < 24; i++) {
+            double th = Math.PI * 2 * i / 24;
+            ring[i * 3] = cx + .11 * Math.cos(th);
+            ring[i * 3 + 1] = yf;
+            ring[i * 3 + 2] = 27 + 7.5 * Math.sin(th);
+            hole[i * 3] = cx + .065 * Math.cos(th);
+            hole[i * 3 + 1] = yf;
+            hole[i * 3 + 2] = 27 + 4.5 * Math.sin(th);
         }
+        poly(groove, 0.8, ring);
+        poly(stone, 0.9, hole);
+        face(groove, cx - .015, yf, 25.5, cx + .015, yf, 25.5, cx + .015, yf, 28.5, cx - .015, yf, 28.5);
+        // Руны ниже знака.
+        face(groove, cx - .015, yf, 8, cx + .015, yf, 8, cx + .015, yf, 18, cx - .015, yf, 18);
+        face(groove, cx - .09, yf, 15, cx + .09, yf, 15, cx + .09, yf, 16.5, cx - .09, yf, 16.5);
+        face(groove, cx - .07, yf, 10.5, cx + .07, yf, 10.5, cx + .07, yf, 12, cx - .07, yf, 12);
     }
 
     /** Лестница на передней грани яруса пирамиды. */
@@ -1112,8 +1109,8 @@ final class CityArt {
                 if (Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55) {
                     continue;
                 }
-                if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .72)) < 1.25) {
-                    continue;                // вокруг идола и камней — свободная площадка
+                if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .78)) < 1.0) {
+                    continue;                // вокруг стеллы — свободная площадка
                 }
                 double w = .62 + .24 * r.nextDouble();
                 double d = .62 + .24 * r.nextDouble();
