@@ -197,6 +197,10 @@ final class CityArt extends IndustryKit {
         for (Item item : drawOrder(items)) {
             item.draw.run();
         }
+        for (Runnable smoke : smokes) {
+            smoke.run();
+        }
+        smokes.clear();
     }
 
     /**

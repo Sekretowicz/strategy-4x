@@ -327,7 +327,14 @@ abstract class CityBrush {
         pyramid(cx - w, cy - w, 2 * w, 2 * w, z, h, col);
     }
 
+    /** Дым рисуется после всех зданий (поверх них), поэтому только откладывается. */
+    final java.util.List<Runnable> smokes = new java.util.ArrayList<>();
+
     void smoke(double cx, double cy, double z, int n) {
+        smokes.add(() -> drawSmoke(cx, cy, z, n));
+    }
+
+    private void drawSmoke(double cx, double cy, double z, int n) {
         double x = sx(cx, cy);
         double y = sy(cx, cy, z);
         for (int i = 0; i < n; i++) {
