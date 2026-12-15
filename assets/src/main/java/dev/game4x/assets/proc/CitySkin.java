@@ -1,0 +1,251 @@
+package dev.game4x.assets.proc;
+
+import java.awt.Color;
+
+/**
+ * «Скин» культуры для городов собственной графики. Структура графики одна на всех: типовые дома, фирменные здания,
+ * центральная постройка, небоскрёб-визитка и заводы с трубами рисуют модули ({@link HouseKit}, {@link LandmarkKit},
+ * {@link TowerKit}, {@link IndustryKit}) по типам из этого класса. Скин лишь говорит, какие типы у культуры в какую эпоху
+ * и в какой палитре: так облик культуры меняется данными, а не ветвлением в коде рисования.
+ *
+ * <p>Номера стилей совпадают с {@code ProcArt.CITY_*}.
+ */
+final class CitySkin {
+
+    /** Типовые дома: рисуются по участку (x, y, w, d) и высоте h в палитре скина. */
+    enum House {
+        ROUND_HUT, CABIN, DUGOUT, PAGODA_HUT, MUD_BOX, TILED_HUT, THATCH_HOUSE,
+        PLASTER_GABLE, PAGODA_HOUSE, DOME_BOX, LOW_GABLE, HIP_HOUSE, SPIKE_MUD,
+        ROW_HOUSE, PAGODA_ROW, FLAT_HOUSE, PASTEL_GABLE, CLAPBOARD, BROWNSTONE, SPIKE_OCHRE,
+        /** Невысокий дом современного города; крыша — {@link #lowRoof}. */
+        LOWRISE,
+        /** Башня современного города: фасад из {@link #facades}, венец — {@link #crown}. */
+        TOWER
+    }
+
+    /** Фирменные здания культуры на месте обычного дома. */
+    enum Icon {
+        HALL, CHURCH, PAVILION, PAGODA, ZIGGURAT, MOSQUE, PYRAMID, CHURCH_WHITE, CONE_TOWER, MUD_MOSQUE, TEMPLE, AQUEDUCT,
+        COLONNADE, CLASSIC_DOME,
+        /** Небоскрёб-визитка культуры ({@link #signature}). */
+        SIGNATURE
+    }
+
+    /** Центральная постройка: в древности своя, потом памятник культуры, в поздних эпохах у некоторых — небоскрёб. */
+    enum Centre {
+        HALL_STELE, PAVILION, ZIGGURAT, PYRAMID4, HALL_CONE, TEMPLE,
+        CATHEDRAL, PAGODA5, MOSQUE, PYRAMID5, MUD_MOSQUE, DUOMO,
+        PLAIN_TOWER_STONE, PLAIN_TOWER_SAND, COPPER_TOWER, DECO_TOWER, DOME_TOWER, CLOCK_TOWER
+    }
+
+    /** Небоскрёбы-визитки (малые, для кварталов современного города). */
+    enum Tower {
+        GOTHIC, PAGODA, MINARET, DECO_SMALL, SPIKE, CAMPANILE
+    }
+
+    /** Венец башни современного города. */
+    enum Crown {
+        SPIRE, PAGODA, GOLD_DOME, TURQUOISE_PYRAMID, SPIKES, GREEN_DOME
+    }
+
+    /** Крыша невысокого дома современного города. */
+    enum LowRoof {
+        GABLE, PAGODA, CORNICE, STEPPED, SPIKES, HIP
+    }
+
+    enum Tree {
+        BROADLEAF, DRY_BROADLEAF, ACACIA, CYPRESS
+    }
+
+    /** Заводские здания с дымящими трубами. */
+    enum Industry {
+        FACTORY, TWIN_STACK, TANK_WORKS
+    }
+
+    /** Палитра: цвета стен, крыш, камня, кровли, дерева, мощения и акцента культуры. */
+    static final class Pal {
+        final Color wall;
+        final Color wall2;
+        final Color roof;
+        final Color roof2;
+        final Color stone;
+        final Color thatch;
+        final Color mud;
+        final Color brick;
+        final Color slate;
+        final Color wood;
+        final Color paving;
+        final Color accent;
+
+        Pal(int... v) {
+            Color[] c = new Color[12];
+            for (int i = 0; i < 12; i++) {
+                c[i] = new Color(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
+            }
+            wall = c[0];
+            wall2 = c[1];
+            roof = c[2];
+            roof2 = c[3];
+            stone = c[4];
+            thatch = c[5];
+            mud = c[6];
+            brick = c[7];
+            slate = c[8];
+            wood = c[9];
+            paving = c[10];
+            accent = c[11];
+        }
+    }
+
+    final int style;
+    final Pal pal;
+    /** Фасады башен современного города: стекло вперемешку с материалами своей культуры. */
+    final Color[] facades;
+    /** Цвет окон башен. */
+    final Color pane;
+    final Tree tree;
+    final Crown crown;
+    final LowRoof lowRoof;
+    final Tower signature;
+
+    private final House[][] houses;
+    private final Icon[][] icons;
+    private final Centre[][] centres;
+    private final Industry[][] industry;
+
+    private CitySkin(int style, Pal pal, Color[] facades, Color pane, Tree tree, Crown crown, LowRoof lowRoof, Tower signature,
+                     House[][] houses, Icon[][] icons, Centre[][] centres, Industry[][] industry) {
+        this.style = style;
+        this.pal = pal;
+        this.facades = facades;
+        this.pane = pane;
+        this.tree = tree;
+        this.crown = crown;
+        this.lowRoof = lowRoof;
+        this.signature = signature;
+        this.houses = houses;
+        this.icons = icons;
+        this.centres = centres;
+        this.industry = industry;
+    }
+
+    /** Типы домов эры: выбор случайный, число повторов в списке — вес. */
+    House[] houses(int era) {
+        return houses[era];
+    }
+
+    Icon[] icons(int era) {
+        return icons[era];
+    }
+
+    Centre centre(int era, int level) {
+        return centres[era][level];
+    }
+
+    /** Заводы эры; пусто до индустриальной. */
+    Industry[] industry(int era) {
+        return industry[era];
+    }
+
+    private static Color c(int r, int g, int b) {
+        return new Color(r, g, b);
+    }
+
+    private static final Industry[] NO_INDUSTRY = {};
+    private static final Industry[] WORKS = {Industry.FACTORY, Industry.FACTORY, Industry.TWIN_STACK, Industry.TANK_WORKS};
+
+    private static House[] h(House... types) {
+        return types;
+    }
+
+    private static Icon[] ic(Icon... types) {
+        return types;
+    }
+
+    private static Centre[] cs(Centre small, Centre city, Centre metropolis) {
+        return new Centre[] {small, city, metropolis};
+    }
+
+    /** Скин стиля {@code style}: 0 европейский, 1 восточноазиатский, 2 ближневосточный, 3 мезо/американский, 4 африканский, 5 средиземноморский. */
+    static CitySkin of(int style) {
+        Color glass = c(118, 160, 192);
+        Color paneBlue = c(206, 228, 244);
+        House[] modern = h(House.LOWRISE, House.LOWRISE, House.TOWER, House.TOWER, House.TOWER);
+        return switch (style) {
+            case 0 -> new CitySkin(0,
+                    new Pal(234, 222, 196, 214, 196, 160, 178, 78, 54, 120, 70, 55, 160, 158, 150, 196, 168, 90,
+                            176, 140, 100, 150, 74, 56, 84, 90, 104, 110, 78, 50, 168, 156, 132, 190, 40, 40),
+                    new Color[] {glass, c(150, 176, 196), c(190, 180, 170), c(160, 110, 95)}, paneBlue,
+                    Tree.BROADLEAF, Crown.SPIRE, LowRoof.GABLE, Tower.GOTHIC,
+                    new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT), h(House.PLASTER_GABLE),
+                            h(House.ROW_HOUSE), modern},
+                    new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
+                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
+                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
+                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+            case 1 -> new CitySkin(1,
+                    new Pal(240, 236, 224, 226, 214, 190, 70, 96, 98, 52, 70, 74, 170, 170, 165, 190, 164, 96,
+                            190, 160, 120, 120, 118, 118, 60, 66, 76, 150, 40, 36, 188, 180, 160, 196, 150, 40),
+                    new Color[] {glass, c(228, 224, 214), c(180, 90, 80), c(150, 176, 196)}, paneBlue,
+                    Tree.BROADLEAF, Crown.PAGODA, LowRoof.PAGODA, Tower.PAGODA,
+                    new House[][] {h(House.PAGODA_HUT), h(House.PAGODA_HOUSE), h(House.PAGODA_ROW), modern},
+                    new Icon[][] {ic(Icon.PAVILION), ic(Icon.PAGODA), ic(Icon.PAGODA), ic(Icon.PAGODA, Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.PAVILION, Centre.PAVILION, Centre.PAVILION),
+                            cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5), cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5),
+                            cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+            case 2 -> new CitySkin(2,
+                    new Pal(226, 200, 152, 210, 178, 128, 60, 150, 160, 220, 180, 70, 214, 196, 160, 196, 170, 110,
+                            204, 168, 120, 210, 184, 140, 200, 190, 170, 120, 80, 50, 222, 204, 160, 36, 120, 150),
+                    new Color[] {c(222, 200, 152), c(210, 184, 140), c(150, 196, 200), c(232, 214, 172)}, paneBlue,
+                    Tree.DRY_BROADLEAF, Crown.GOLD_DOME, LowRoof.CORNICE, Tower.MINARET,
+                    new House[][] {h(House.MUD_BOX), h(House.DOME_BOX), h(House.FLAT_HOUSE), modern},
+                    new Icon[][] {ic(Icon.ZIGGURAT), ic(Icon.MOSQUE), ic(Icon.MOSQUE), ic(Icon.MOSQUE, Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.ZIGGURAT, Centre.ZIGGURAT, Centre.ZIGGURAT),
+                            cs(Centre.MOSQUE, Centre.MOSQUE, Centre.MOSQUE),
+                            cs(Centre.PLAIN_TOWER_SAND, Centre.DOME_TOWER, Centre.CLOCK_TOWER),
+                            cs(Centre.PLAIN_TOWER_SAND, Centre.DOME_TOWER, Centre.CLOCK_TOWER)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+            case 3 -> new CitySkin(3,
+                    new Pal(200, 194, 172, 176, 170, 150, 170, 90, 60, 190, 160, 70, 184, 180, 160, 190, 160, 80,
+                            190, 150, 100, 200, 120, 90, 150, 90, 70, 100, 70, 40, 172, 166, 140, 40, 150, 120),
+                    new Color[] {c(222, 214, 196), c(206, 198, 180), c(110, 184, 170), c(150, 176, 196)}, c(176, 236, 224),
+                    Tree.BROADLEAF, Crown.TURQUOISE_PYRAMID, LowRoof.STEPPED, Tower.DECO_SMALL,
+                    new House[][] {h(House.THATCH_HOUSE), h(House.HIP_HOUSE),
+                            h(House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD,
+                                    House.BROWNSTONE), modern},
+                    new Icon[][] {ic(Icon.PYRAMID), ic(Icon.PYRAMID), ic(Icon.CHURCH_WHITE), ic(Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.PYRAMID4, Centre.PYRAMID4, Centre.PYRAMID4),
+                            cs(Centre.PYRAMID5, Centre.PYRAMID5, Centre.PYRAMID5),
+                            cs(Centre.PLAIN_TOWER_STONE, Centre.COPPER_TOWER, Centre.DECO_TOWER),
+                            cs(Centre.PLAIN_TOWER_STONE, Centre.COPPER_TOWER, Centre.DECO_TOWER)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+            case 4 -> new CitySkin(4,
+                    new Pal(200, 144, 98, 176, 122, 82, 150, 100, 70, 120, 132, 144, 188, 136, 96, 208, 178, 100,
+                            192, 136, 92, 180, 112, 78, 128, 138, 150, 98, 68, 44, 208, 178, 130, 238, 228, 204),
+                    new Color[] {c(214, 150, 104), c(200, 144, 98), c(228, 204, 156), c(150, 176, 196)}, paneBlue,
+                    Tree.ACACIA, Crown.SPIKES, LowRoof.SPIKES, Tower.SPIKE,
+                    new House[][] {h(House.ROUND_HUT), h(House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD,
+                            House.SPIKE_MUD, House.SPIKE_MUD, House.SPIKE_MUD, House.ROUND_HUT, House.ROUND_HUT, House.ROUND_HUT),
+                            h(House.SPIKE_OCHRE), modern},
+                    new Icon[][] {ic(Icon.CONE_TOWER), ic(Icon.MUD_MOSQUE), ic(Icon.MUD_MOSQUE), ic(Icon.MUD_MOSQUE, Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.HALL_CONE, Centre.HALL_CONE, Centre.HALL_CONE),
+                            cs(Centre.MUD_MOSQUE, Centre.MUD_MOSQUE, Centre.MUD_MOSQUE),
+                            cs(Centre.MUD_MOSQUE, Centre.MUD_MOSQUE, Centre.MUD_MOSQUE),
+                            cs(Centre.MUD_MOSQUE, Centre.MUD_MOSQUE, Centre.MUD_MOSQUE)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+            default -> new CitySkin(5,
+                    new Pal(238, 234, 224, 214, 200, 176, 196, 98, 62, 170, 80, 52, 206, 200, 188, 196, 170, 100,
+                            205, 178, 130, 190, 110, 80, 160, 150, 140, 120, 84, 52, 200, 190, 170, 40, 110, 170),
+                    new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(150, 176, 196)}, paneBlue,
+                    Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CAMPANILE,
+                    new House[][] {h(House.TILED_HUT), h(House.LOW_GABLE), h(House.PASTEL_GABLE), modern},
+                    new Icon[][] {ic(Icon.TEMPLE), ic(Icon.AQUEDUCT), ic(Icon.COLONNADE), ic(Icon.CLASSIC_DOME, Icon.SIGNATURE)},
+                    new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO),
+                            cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO), cs(Centre.DUOMO, Centre.DUOMO, Centre.DUOMO)},
+                    new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
+        };
+    }
+}

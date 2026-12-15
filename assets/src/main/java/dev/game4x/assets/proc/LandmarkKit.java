@@ -1,0 +1,244 @@
+package dev.game4x.assets.proc;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+
+/** Центральные постройки городов: зал со стеллой, храм, собор, пагода, мечеть, пирамида, Дуомо и центры-небоскрёбы. */
+abstract class LandmarkKit extends TowerKit {
+
+    LandmarkKit(int style, int era, int level) {
+        super(style, era, level);
+    }
+
+    /** Центральная постройка в квадрате со стороной {@code s} и углом ({@code x}, {@code y}); растёт с размером города. */
+    void drawCentre(CitySkin.Centre c, double x, double y, double s) {
+        double cx = x + s / 2;
+        double cy = y + s / 2;
+        double k = level == 0 ? .9 : level == 1 ? 1.0 : 1.15;
+        double tcx = x + .05 + s * .5;
+        double tcy = y + .15 + s * .475;
+        switch (c) {
+            case HALL_STELE -> {                     // большой зал и каменная стелла
+                box(x - .15, y - .05, s * .8, s * .45, 12, 0, p.wood);
+                gable(x - .15, y - .05, s * .8, s * .45, 12, 14, p.thatch, p.wood, true, .12);
+                stele(x + s * .55, y + s * .78);
+            }
+            case PAVILION -> {                       // павильон на помосте
+                box(x + .1, y + .1, s - .2, s - .2, 6, 0, p.stone);
+                for (double ix : new double[] {.25, 1.35}) {
+                    for (double iy : new double[] {.25, 1.35}) {
+                        box(x + ix, y + iy, .12, .12, 20, 6, p.wood);
+                    }
+                }
+                pagodaRoof(x + .1, y + .1, s - .2, s - .2, 26, 20, p.roof, .25);
+            }
+            case ZIGGURAT -> {
+                double z = 0;
+                for (int t = 0; t < 3; t++) {
+                    double bw = s * (1.0 - t * .25);
+                    box(cx - bw / 2, cy - bw / 2, bw, bw, 11, z, t % 2 == 0 ? p.mud : p.wall2);
+                    z += 11;
+                }
+                box(cx - .25, cy - .25, .5, .5, 10, z, p.wall);
+                dome(cx, cy, .2, z + 10, p.accent, 1.0);
+            }
+            case PYRAMID4 -> {                       // ступенчатая пирамида
+                double z = 0;
+                for (int t = 0; t < 4; t++) {
+                    double bw = s * (1.05 - t * .22);
+                    box(cx - bw / 2, cy - bw / 2, bw, bw, 10, z, t % 2 == 0 ? p.stone : p.wall2);
+                    stairs(cx, cy, bw, z, 10, .12, 1.1);
+                    z += 10;
+                }
+                box(cx - .22, cy - .22, .44, .44, 9, z, p.stone);
+                pyramid(cx - .22, cy - .22, .44, .44, z + 9, 8, p.accent, .06);
+            }
+            case HALL_CONE -> {                      // большой зал и каменная башня-конус
+                cyl(cx - .15, cy + .15, s * .42, 0, 12, p.mud);
+                cone(cx - .15, cy + .15, s * .55, 12, 22, p.thatch);
+                cyl(x + s * .95, y + .35, .3, 0, 38, p.stone);
+                cone(x + s * .95, y + .35, .34, 38, 10, p.stone);
+            }
+            case TEMPLE -> {
+                box(x, y + .1, s * 1.1, s * .8, 3, 0, p.wall2);
+                colonnade(x + .12, y + .15, s * 1.1 - .24, 3, 18, 6, p.stone);
+                box(x + .25, y + .3, s * 1.1 - .5, s * .4, 18, 3, p.wall);
+                colonnade(x + .12, y + .1 + s * .8 - .14, s * 1.1 - .24, 3, 18, 6, p.stone);
+                box(x + .05, y + .1, s * 1.1 - .1, s * .8, 3, 21, p.wall2);
+                gable(x + .05, y + .1, s * 1.1 - .1, s * .8, 24, 9, p.roof, p.wall, false, .04);
+            }
+            case CATHEDRAL -> {                      // собор со шпилем
+                box(x, y + .3, s * 1.1, s * .55, 22 * k, 0, p.stone, win(rgb(60, 80, 130), 1, 4));
+                gable(x, y + .3, s * 1.1, s * .55, 22 * k, 14, p.slate, p.stone, true);
+                box(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 0, p.stone, win(rgb(50, 50, 60), 1, 1));
+                pyramid(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 26 * k, p.slate, .05);
+            }
+            case PAGODA5 -> {                        // пятиярусная пагода
+                double z = 0;
+                double w = s * .9;
+                for (int t = 0; t < 5; t++) {
+                    double bw = w * (1 - t * .13);
+                    double bx = cx - bw / 2;
+                    double by = cy - bw / 2;
+                    box(bx, by, bw, bw, 11 * k, z, p.wall, win(p.wood, 1, 2));
+                    pagodaRoof(bx, by, bw, bw, z + 11 * k, 9 * k, p.roof, .26);
+                    z += 13 * k;
+                }
+                spire(cx, cy, z + 2, 16, p.accent, .05);
+            }
+            case MOSQUE -> {                         // мечеть с куполом и двумя минаретами
+                box(x + .1, y + .1, s - .2, s - .2, 20 * k, 0, p.wall, win(rgb(40, 100, 120), 1, 3));
+                dome(cx, cy, s * .38, 20 * k, p.roof, 1.0);
+                double[][] minarets = {{x - .1, y - .1}, {x + s - .1, y + s - .1}};
+                for (double[] m : minarets) {
+                    cyl(m[0] + .1, m[1] + .1, .13, 0, 52 * k, p.wall);
+                    cone(m[0] + .1, m[1] + .1, .17, 52 * k, 14, p.accent);
+                }
+            }
+            case PYRAMID5 -> {                       // большая ступенчатая пирамида с храмом
+                double z = 0;
+                for (int t = 0; t < 5; t++) {
+                    double bw = s * (1.2 - t * .2);
+                    box(cx - bw / 2, cy - bw / 2, bw, bw, 9, z, t % 2 == 0 ? p.stone : p.wall2);
+                    stairs(cx, cy, bw, z, 9, .14, 1.12);
+                    z += 9;
+                }
+                box(cx - .3, cy - .3, .6, .6, 12, z, p.wall);
+                pyramid(cx - .3, cy - .3, .6, .6, z + 12, 12, p.accent, .1);
+            }
+            case MUD_MOSQUE -> {                     // глинобитная мечеть с шипастыми башнями
+                Color col = p.wall;
+                box(x, y + .2, s * 1.15, s * .85, 22 * k, 0, col, win(rgb(60, 40, 30), 1, 4));
+                for (int i = 0; i < 4; i++) {
+                    double tx = x + .05 + i * (s * 1.15 - .4) / 3;
+                    box(tx, y + s * .85 + .05, .32, .22, 32 * k, 0, col);
+                    pyramid(tx, y + s * .85 + .05, .32, .22, 32 * k, 12, shade(col, .92));
+                    for (int j = 0; j < 3; j++) {
+                        box(tx - .05, y + s * .85 + .12, .05, .05, 2, 7 + j * 7, p.wood);
+                    }
+                }
+                box(x + s * .3, y + .35, .55, .55, 44 * k, 22 * k, col);
+                pyramid(x + s * .3, y + .35, .55, .55, 66 * k, 14, shade(col, .92));
+            }
+            case DUOMO -> duomo(x, y, s, k);
+            case PLAIN_TOWER_STONE -> plainTower(cx, cy, s * .62, k, 0, rgb(206, 196, 176), rgb(96, 116, 146));
+            case PLAIN_TOWER_SAND -> plainTower(cx, cy, s * .62, k, 0, rgb(214, 186, 148), p.accent);
+            case COPPER_TOWER -> {
+                box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
+                copperTower(tcx, tcy, s * .74, k * .85, 10);
+            }
+            case DECO_TOWER -> {
+                box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
+                decoTower(tcx, tcy, s * .8, k * .9, 10, true);
+            }
+            case DOME_TOWER -> domeTower(x, y, s, k * .85);
+            default -> clockTower(x, y, s, k * .8);
+        }
+    }
+
+    /**
+     * Флорентийский собор: терракотовый купол с белыми рёбрами на барабане, малые апсиды, неф и отдельная колокольня.
+     * Неф уходит назад, апсиды и колокольня — вперёд.
+     */
+    void duomo(double x, double y, double s, double k) {
+        double cx = x + s * .62;
+        double cy = y + s * .5;
+        Color marble = p.wall;
+        // Неф.
+        box(x - .15, cy - .3, s * .62, .6, 14 * k, 0, marble, win(rgb(70, 90, 70), 1, 3));
+        gable(x - .15, cy - .3, s * .62, .6, 14 * k, 7, p.roof, marble, true, .03);
+        // Средокрестие и барабан с окнами.
+        cyl(cx, cy, .62, 0, 14 * k, marble);
+        double drumZ = 14 * k;
+        cyl(cx, cy, .52, drumZ, 8, marble);
+        for (int i = 0; i < 7; i++) {
+            double a = -Math.PI / 4 + (i + .5) * Math.PI / 7;
+            double a1 = a - .1;
+            double a2 = a + .1;
+            poly(rgb(70, 90, 70), 0.8, cx + .52 * Math.cos(a1), cy + .52 * Math.sin(a1), drumZ + 2,
+                    cx + .52 * Math.cos(a2), cy + .52 * Math.sin(a2), drumZ + 2,
+                    cx + .52 * Math.cos(a2), cy + .52 * Math.sin(a2), drumZ + 6,
+                    cx + .52 * Math.cos(a1), cy + .52 * Math.sin(a1), drumZ + 6);
+        }
+        // Малые апсиды перед средокрестием.
+        double[][] apses = {{cx + .72, cy - .05}, {cx + .52, cy + .52}, {cx - .05, cy + .72}};
+        for (double[] a : apses) {
+            cyl(a[0], a[1], .26, 0, 9, marble);
+            dome(a[0], a[1], .27, 9, p.roof, .85);
+        }
+        // Купол, рёбра и фонарь.
+        double domeZ = drumZ + 8;
+        dome(cx, cy, .62, domeZ, p.roof, 1.1);
+        domeRibs(cx, cy, .62, domeZ, 1.1);
+        double lanternZ = domeZ + .62 * Math.sqrt(2) * U * 1.1 - 1;
+        cyl(cx, cy, .08, lanternZ, 7, marble);
+        pyramid(cx - .08, cy - .08, .16, .16, lanternZ + 7, 6, marble);
+        g.setColor(rgb(224, 184, 64));
+        g.fill(new Ellipse2D.Double(sx(cx, cy) - 1.8, sy(cx, cy, lanternZ + 13.5) - 1.8, 3.6, 3.6));
+        // Колокольня.
+        box(x + s * .2, y + s * .95, .42, .42, 56 * k, 0, marble, win(rgb(70, 80, 70), 4, 1));
+        pyramid(x + s * .2, y + s * .95, .42, .42, 56 * k, 9, p.roof, .04);
+    }
+
+    /** Белые рёбра на куполе: меридианы от основания к вершине. */
+    void domeRibs(double cx, double cy, double rad, double z0, double hmul) {
+        double rxs = rad * Math.sqrt(2) * U;
+        double ox = sx(cx, cy);
+        double oy = sy(cx, cy, z0);
+        double hd = rxs * hmul;
+        g.setColor(rgb(244, 240, 230));
+        g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (double f : new double[] {-.82, -.45, 0, .45, .82}) {
+            Path2D.Double rib = new Path2D.Double();
+            for (int i = 0; i <= 16; i++) {
+                double t = Math.PI / 2 * i / 16;
+                double px = ox + f * rxs * Math.cos(t);
+                double py = oy - hd * Math.sin(t);
+                if (i == 0) {
+                    rib.moveTo(px, py);
+                } else {
+                    rib.lineTo(px, py);
+                }
+            }
+            g.draw(rib);
+        }
+    }
+
+    /** Каменная стелла на подножии: крупная островерхая плита с высеченным солнечным знаком и рунами на лицевой грани. */
+    void stele(double cx, double cy) {
+        double m = 1.55;                             // крупнее обычного: главная примета древнего города
+        Color stone = rgb(188, 184, 176);
+        double slabZ = 4;
+        double slabH = 34 * m;
+        box(cx - .3 * m, cy - .16 * m, .6 * m, .32 * m, slabZ, 0, shade(stone, .9));
+        box(cx - .2 * m, cy - .07 * m, .4 * m, .14 * m, slabH, slabZ, stone);
+        pyramid(cx - .2 * m, cy - .07 * m, .4 * m, .14 * m, slabZ + slabH, 7 * m, shade(stone, 1.06));
+        Color groove = rgb(70, 66, 62);
+        double yf = cy + .07 * m;
+        double zs = slabZ + 24 * m;                  // центр солнечного знака
+        double[] ring = new double[3 * 24];
+        double[] hole = new double[3 * 24];
+        for (int i = 0; i < 24; i++) {
+            double th = Math.PI * 2 * i / 24;
+            ring[i * 3] = cx + .11 * m * Math.cos(th);
+            ring[i * 3 + 1] = yf;
+            ring[i * 3 + 2] = zs + 7.5 * m * Math.sin(th);
+            hole[i * 3] = cx + .065 * m * Math.cos(th);
+            hole[i * 3 + 1] = yf;
+            hole[i * 3 + 2] = zs + 4.5 * m * Math.sin(th);
+        }
+        poly(groove, 0.8, ring);
+        poly(stone, 0.9, hole);
+        face(groove, cx - .015 * m, yf, zs - 1.5 * m, cx + .015 * m, yf, zs - 1.5 * m, cx + .015 * m, yf, zs + 1.5 * m,
+                cx - .015 * m, yf, zs + 1.5 * m);
+        // Руны ниже знака.
+        face(groove, cx - .015 * m, yf, slabZ + 4 * m, cx + .015 * m, yf, slabZ + 4 * m, cx + .015 * m, yf, slabZ + 14 * m,
+                cx - .015 * m, yf, slabZ + 14 * m);
+        face(groove, cx - .09 * m, yf, slabZ + 11 * m, cx + .09 * m, yf, slabZ + 11 * m, cx + .09 * m, yf, slabZ + 12.5 * m,
+                cx - .09 * m, yf, slabZ + 12.5 * m);
+        face(groove, cx - .07 * m, yf, slabZ + 6.5 * m, cx + .07 * m, yf, slabZ + 6.5 * m, cx + .07 * m, yf, slabZ + 8 * m,
+                cx - .07 * m, yf, slabZ + 8 * m);
+    }
+}
