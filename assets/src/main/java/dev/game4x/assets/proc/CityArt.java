@@ -1264,8 +1264,7 @@ final class CityArt {
 
     private void city() {
         Color paving = era == 3 ? rgb(142, 144, 150) : p.paving;
-        boolean dense = style == MESO && era >= 2;     // американский город плотно застроен
-        double rad = dense ? (level == 0 ? 2.9 : level == 1 ? 3.4 : 3.65) : level == 0 ? 2.4 : level == 1 ? 3.0 : 3.55;
+        double rad = level == 0 ? 2.4 : level == 1 ? 3.0 : 3.55;
         double c = N / 2;
         double fp = rad + .3;
         // Мощёная площадка и две улицы.
@@ -1280,25 +1279,44 @@ final class CityArt {
         double hmul = level == 0 ? 1.05 : level == 1 ? 1.2 : 1.4;
         double baseH = new double[] {11, 19, 26, 24}[era];
         List<double[]> lots = new ArrayList<>();
+        // Американские города поздних эпох строятся и вдоль центральной улицы: к обычным кварталам добавляется несколько домов.
+        boolean[][] extra = new boolean[(int) N][(int) N];
+        if (style == MESO && era >= 2) {
+            List<int[]> spots = new ArrayList<>();
+            for (int i = 0; i < (int) N; i++) {
+                for (int j = 0; j < (int) N; j++) {
+                    double gx = i + .5;
+                    double gy = j + .5;
+                    if (Math.abs(gx - c) < .75 && Math.hypot(gx - c, gy - c) <= rad
+                            && !(Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55)) {
+                        spots.add(new int[] {i, j});
+                    }
+                }
+            }
+            for (int n = Math.min(spots.size(), level + 2); n > 0; n--) {
+                int[] pick = spots.remove(r.nextInt(spots.size()));
+                extra[pick[0]][pick[1]] = true;
+            }
+        }
         for (int i = 0; i < (int) N; i++) {
             for (int j = 0; j < (int) N; j++) {
                 double gx = i + .5;
                 double gy = j + .5;
                 double dist = Math.hypot(gx - c, gy - c);
-                if (dist > rad || !dense && Math.abs(gx - c) < .75) {      // плотная застройка — без широкой улицы
+                if (dist > rad || Math.abs(gx - c) < .75 && !extra[i][j]) {
                     continue;
                 }
                 if (Math.abs(gx - c) < .5 || Math.abs(gy - c) < .5) {
                     continue;
                 }
-                if (Math.abs(gx - c) < ls / 2 + (dense ? .4 : .55) && Math.abs(gy - c) < ls / 2 + (dense ? .4 : .55)) {
+                if (Math.abs(gx - c) < ls / 2 + .55 && Math.abs(gy - c) < ls / 2 + .55) {
                     continue;
                 }
                 if (style == EURO && era == 0 && Math.hypot(gx - (lx + ls * .55), gy - (lx + ls * .78)) < 1.25) {
                     continue;                // вокруг стеллы — свободная площадка
                 }
-                double w = (dense ? .78 : .62) + (dense ? .2 : .24) * r.nextDouble();
-                double d = (dense ? .78 : .62) + (dense ? .2 : .24) * r.nextDouble();
+                double w = .62 + .24 * r.nextDouble();
+                double d = .62 + .24 * r.nextDouble();
                 double x = i + (1 - w) / 2 + (r.nextDouble() - .5) * .1;
                 double y = j + (1 - d) / 2 + (r.nextDouble() - .5) * .1;
                 double centr = 1.0 + Math.max(0, (rad - dist) / rad) * (era >= 2 ? .55 : .25);
@@ -1307,7 +1325,7 @@ final class CityArt {
                 double dx = gx - c;
                 double dy = gy - c;
                 boolean front = Math.abs(dx - dy) < 2.4 && dx + dy > .4;
-                lots.add(new double[] {x, y, w, d, front ? Math.min(h, dense ? 13 : 9) : h, front ? 1 : 0});
+                lots.add(new double[] {x, y, w, d, front ? Math.min(h, 9) : h, front ? 1 : 0});
             }
         }
         // Часть кварталов — фирменные здания культуры: пагоды, мечети, храмы, ступенчатые пирамиды.
