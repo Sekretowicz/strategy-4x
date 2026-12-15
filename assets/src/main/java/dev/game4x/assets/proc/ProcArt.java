@@ -46,7 +46,8 @@ public final class ProcArt {
     public static final int MARKER_DISC_R = 15;
     public static final int BADGE = 32;
     public static final int VARIANTS = 3;
-    /** Стили городов (культуры): европейский, восточноазиатский, ближневосточный, мезоамериканский, африканский, средиземноморский. */
+    /** Стили городов (культуры): европейский, восточноазиатский, ближневосточный, мезоамериканский (с индустриальной эпохи — американский), африканский,
+     * средиземноморский. */
     public static final int CITY_EURO = 0;
     public static final int CITY_ASIA = 1;
     public static final int CITY_MIDE = 2;

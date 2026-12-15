@@ -56,6 +56,7 @@ final class CityArt {
 
     private static final Color[] PASTELS = {rgb(236, 190, 160), rgb(240, 214, 150), rgb(190, 214, 196),
             rgb(226, 170, 170), rgb(220, 224, 200)};
+    private static final Color[] BRICKS = {rgb(168, 86, 64), rgb(150, 78, 58), rgb(184, 120, 84), rgb(140, 110, 90)};
     private static final Color[] GLASS = {rgb(118, 160, 192), rgb(136, 170, 184), rgb(98, 140, 172), rgb(150, 176, 196)};
     private static final Color[] AFRI_PAINT = {rgb(228, 204, 156), rgb(216, 152, 104), rgb(238, 232, 216), rgb(200, 170, 120)};
 
@@ -508,10 +509,13 @@ final class CityArt {
                     box(x, y, w, d, h, 0, col, win(p.accent, rows, 2));
                     gable(x, y, w, d, h, h * .3, p.roof, col, r.nextBoolean(), .07);
                 }
-                default -> {
-                    Color col = PASTELS[r.nextInt(PASTELS.length)];
-                    box(x, y, w, d, h, 0, col, win(p.stone, rows, 2));
-                    hip(x, y, w, d, h, h * .3, p.roof, .08);
+                default -> {                         // MESO: американский кирпич с карнизом
+                    Color col = BRICKS[r.nextInt(BRICKS.length)];
+                    box(x, y, w, d, h, 0, col, win(rgb(236, 216, 150), rows, 2));
+                    box(x - .03, y - .03, w + .06, d + .06, 2.5, h, shade(col, .85));
+                    if (r.nextDouble() < .3) {
+                        waterTank(x + w * .3, y + d * .3, h + 2.5);
+                    }
                 }
             }
         }
@@ -545,7 +549,12 @@ final class CityArt {
             switch (style) {
                 case EURO -> gable(x, y, w, d, hh, hh * .4, p.roof, col, r.nextBoolean());
                 case ASIA -> pagodaRoof(x, y, w, d, hh, hh * .45, p.roof, .14);
-                case MESO -> hip(x, y, w, d, hh, hh * .3, p.roof, .06);
+                case MESO -> {
+                    box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, shade(col, .85));
+                    if (r.nextDouble() < .25) {
+                        waterTank(x + w * .3, y + d * .3, hh + 2.5);
+                    }
+                }
                 case AFRI -> gable(x, y, w, d, hh, hh * .3, p.roof2, col, r.nextBoolean(), .08);
                 case MEDI -> hip(x, y, w, d, hh, hh * .28, p.roof, .08);
                 default -> box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, p.wall2);
@@ -567,6 +576,60 @@ final class CityArt {
         }
     }
 
+    // ---------------------------------------------------------------- американский город
+
+    /** Водонапорный бак на опорах, какие стоят на крышах американских домов; {@code z} — уровень крыши. */
+    private void waterTank(double x, double y, double z) {
+        for (int ix = 0; ix < 2; ix++) {
+            for (int iy = 0; iy < 2; iy++) {
+                box(x + ix * .17, y + iy * .17, .03, .03, 5, z, p.wood);
+            }
+        }
+        cyl(x + .1, y + .1, .1, z + 5, 9, rgb(128, 90, 60));
+        cone(x + .1, y + .1, .12, z + 14, 5, rgb(96, 70, 50));
+    }
+
+    /**
+     * Небоскрёб в стиле арт-деко, как Крайслер или Эмпайр-стейт: четыре яруса с уступами, стальной венец с солнечными
+     * арками и игла. {@code bw} — ширина нижнего яруса, {@code hs} — множитель высоты, {@code z0} — уровень земли под ним.
+     */
+    private void decoTower(double cx, double cy, double bw, double hs, double z0) {
+        Color stone = rgb(222, 214, 196);
+        Color steel = rgb(204, 210, 218);
+        double[] widths = {1.0, .8, .62, .46};
+        double[] heights = {30, 22, 16, 12};
+        double z = z0;
+        for (int t = 0; t < 4; t++) {
+            double w = bw * widths[t];
+            double h = heights[t] * hs;
+            box(cx - w / 2, cy - w / 2, w, w, h, z, stone, win(rgb(96, 116, 146), Math.max(2, floorDiv(h, 6)), 3));
+            z += h;
+        }
+        double cw = bw * widths[3];
+        for (int t = 0; t < 3; t++) {
+            double w = cw * (1 - t * .28);
+            double h = 7 * hs;
+            frustum(new double[] {cx - w / 2, cy - w / 2, w, w, z}, new double[] {cx - w * .36, cy - w * .36, w * .72, w * .72, z + h}, steel);
+            // Солнечные арки на лицевой грани венца.
+            double yFace = cy + w * .45;
+            for (int j = 0; j < 2; j++) {
+                double a = w * .38 * (1 - j * .35);
+                double b = h * .75 * (1 - j * .3);
+                double[] pts = new double[3 * 13];
+                for (int i = 0; i <= 12; i++) {
+                    double th = Math.PI * i / 12;
+                    pts[i * 3] = cx + a * Math.cos(th);
+                    pts[i * 3 + 1] = yFace;
+                    pts[i * 3 + 2] = z + h * .12 + b * Math.sin(th);
+                }
+                poly(j == 0 ? rgb(150, 156, 166) : rgb(238, 241, 246), 0.8, pts);
+            }
+            z += h;
+        }
+        box(cx - .025, cy - .025, .05, .05, 22 * hs, z, steel);
+        pyramid(cx - .04, cy - .04, .08, .08, z + 22 * hs, 8, steel);
+    }
+
     // ---------------------------------------------------------------- фирменные здания
 
     /** Венец башни современного города: у каждой культуры свой силуэт крыши. */
@@ -581,10 +644,11 @@ final class CityArt {
                 spire(cx, cy, z + 17, 9, p.accent, .03);
             }
             case MIDE -> dome(cx, cy, Math.min(w, d) * .36, z, rgb(214, 176, 70), 1.0);
-            case MESO -> {
+            case MESO -> {                   // уступы и стальная игла, как у небоскрёбов арт-деко
                 box(x + w * .12, y + d * .12, w * .76, d * .76, 6, z, p.stone);
                 box(x + w * .28, y + d * .28, w * .44, d * .44, 6, z + 6, p.stone);
-                pyramid(x + w * .36, y + d * .36, w * .28, d * .28, z + 12, 7, p.accent);
+                pyramid(x + w * .36, y + d * .36, w * .28, d * .28, z + 12, 9, rgb(204, 210, 218));
+                box(cx - .02, cy - .02, .04, .04, 12, z + 21, rgb(204, 210, 218));
             }
             case AFRI -> {
                 for (int ix = 0; ix < 2; ix++) {
@@ -663,22 +727,13 @@ final class CityArt {
                     }
                     box(cx - .1, cy - .1, .2, .2, 5, z, p.stone);
                     pyramid(cx - .12, cy - .12, .24, .24, z + 5, 5, era == 1 ? p.accent : p.thatch, .02);
-                } else if (era == 2) {               // колониальная церковь с двумя башнями
-                    Color white = rgb(240, 232, 214);
-                    box(x, y + d * .25, w, d * .55, 16, 0, white, win(p.stone, 1, 3));
-                    gable(x, y + d * .25, w, d * .55, 16, 8, p.roof, white, true);
-                    for (double tx : new double[] {x, x + w * .7}) {
-                        box(tx, y + d * .2, w * .3, d * .6, 30, 0, white);
-                        pyramid(tx, y + d * .2, w * .3, d * .6, 30, 12, p.roof, .03);
-                    }
-                } else {                             // ступенчатый небоскрёб
-                    double z = 0;
-                    for (int t = 0; t < 4; t++) {
-                        double bw = m * (1 - t * .18);
-                        box(cx - bw / 2, cy - bw / 2, bw, bw, 15, z, GLASS[t], win(rgb(208, 230, 246), 2, 3));
-                        z += 15;
-                    }
-                    pyramid(cx - m * .15, cy - m * .15, m * .3, m * .3, z, 9, p.accent, .02);
+                } else if (era == 2) {               // кирпичный лофт с водонапорным баком на крыше
+                    Color brick = rgb(168, 86, 64);
+                    box(x, y, w, d, 34, 0, brick, win(rgb(236, 216, 150), 3, 3));
+                    box(x - .03, y - .03, w + .06, d + .06, 2.5, 34, shade(brick, .85));
+                    waterTank(x + w * .3, y + d * .3, 36.5);
+                } else {                             // небоскрёб арт-деко поменьше
+                    decoTower(cx, cy, m * .95, .6, 0);
                 }
             }
             case AFRI -> {
@@ -830,16 +885,21 @@ final class CityArt {
                     cone(m[0] + .1, m[1] + .1, .17, 52 * k, 14, p.accent);
                 }
             }
-            case MESO -> {                   // большая ступенчатая пирамида с храмом
-                double z = 0;
-                for (int t = 0; t < 5; t++) {
-                    double bw = s * (1.2 - t * .2);
-                    box(cx - bw / 2, cy - bw / 2, bw, bw, 9, z, t % 2 == 0 ? p.stone : p.wall2);
-                    stairs(cx, cy, bw, z, 9, .14, 1.12);
-                    z += 9;
+            case MESO -> {
+                if (era >= 2) {              // американский город: небоскрёб в стиле арт-деко
+                    box(x + .05, y + .15, s, s * .95, 10, 0, rgb(206, 198, 180), win(rgb(96, 116, 146), 1, 5));
+                    decoTower(x + .05 + s * .5, y + .15 + s * .475, s * .8, k * .9, 10);
+                } else {                     // большая ступенчатая пирамида с храмом
+                    double z = 0;
+                    for (int t = 0; t < 5; t++) {
+                        double bw = s * (1.2 - t * .2);
+                        box(cx - bw / 2, cy - bw / 2, bw, bw, 9, z, t % 2 == 0 ? p.stone : p.wall2);
+                        stairs(cx, cy, bw, z, 9, .14, 1.12);
+                        z += 9;
+                    }
+                    box(cx - .3, cy - .3, .6, .6, 12, z, p.wall);
+                    pyramid(cx - .3, cy - .3, .6, .6, z + 12, 12, p.accent, .1);
                 }
-                box(cx - .3, cy - .3, .6, .6, 12, z, p.wall);
-                pyramid(cx - .3, cy - .3, .6, .6, z + 12, 12, p.accent, .1);
             }
             case AFRI -> {                   // глинобитная мечеть с шипастыми башнями
                 Color col = p.wall;
