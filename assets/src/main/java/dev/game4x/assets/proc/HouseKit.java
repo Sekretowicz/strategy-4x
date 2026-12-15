@@ -10,8 +10,10 @@ abstract class HouseKit extends LandmarkKit {
 
     /** Гарлемские браунстоуны: бурый и красно-бурый кирпич и камень. */
     static final Color[] BROWNSTONES = {rgb(128, 84, 62), rgb(146, 98, 70), rgb(112, 76, 64)};
-    /** Деревянная обшивка старой американской застройки: белая, кремовая, пыльно-голубая, шалфейная. */
+    /** Деревянная обшивка американских лавок XIX века: белая, кремовая, пыльно-голубая, шалфейная. */
     static final Color[] CLAPBOARD = {rgb(238, 232, 214), rgb(230, 222, 196), rgb(184, 198, 206), rgb(188, 204, 180)};
+    /** Камень и чугунные фасады американских коммерческих зданий. */
+    static final Color[] CAST_IRON = {rgb(222, 214, 196), rgb(206, 198, 180), rgb(232, 228, 214)};
     static final Color[] AFRI_PAINT = {rgb(228, 204, 156), rgb(216, 152, 104), rgb(238, 232, 216), rgb(200, 170, 120)};
 
     HouseKit(int style, int era, int level) {
@@ -54,10 +56,6 @@ abstract class HouseKit extends LandmarkKit {
                 box(x, y, w, d, h * .8, 0, pp.mud, win(rgb(60, 40, 30), 1, 1));
                 hip(x, y, w, d, h * .8, h * .25, pp.roof2, .06);
             }
-            case THATCH_HOUSE -> {
-                box(x, y, w, d, h * .6, 0, pp.mud);
-                gable(x, y, w, d, h * .6, h * .55, pp.thatch, pp.mud, r.nextBoolean(), .1);
-            }
             case PLASTER_GABLE -> {
                 box(x, y, w, d, h, 0, pp.wall, win(rgb(70, 60, 70), 1, 2));
                 gable(x, y, w, d, h, h * .65, pp.roof, pp.wall, r.nextBoolean());
@@ -75,10 +73,6 @@ abstract class HouseKit extends LandmarkKit {
             case LOW_GABLE -> {
                 box(x, y, w, d, h, 0, pp.wall, win(pp.accent, 1, 2));
                 gable(x, y, w, d, h, h * .38, pp.roof, pp.wall, r.nextBoolean(), .07);
-            }
-            case HIP_HOUSE -> {
-                box(x, y, w, d, h * .8, 0, pp.wall, win(rgb(60, 50, 40), 1, 2));
-                hip(x, y, w, d, h * .8, h * .5, pp.roof, .08);
             }
             case SPIKE_MUD -> {
                 box(x, y, w, d, h, 0, pp.wall, win(rgb(60, 40, 30), 1, 2));
@@ -103,16 +97,6 @@ abstract class HouseKit extends LandmarkKit {
                 box(x, y, w, d, h, 0, col, win(pp.accent, rows, 2));
                 gable(x, y, w, d, h, h * .3, pp.roof, col, r.nextBoolean(), .07);
             }
-            case CLAPBOARD -> {                      // деревянный дом с обшивкой и двускатной крышей, иногда с башенкой
-                Color col = CLAPBOARD[r.nextInt(CLAPBOARD.length)];
-                double hh = h * .6;
-                box(x, y, w, d, hh, 0, col, win(rgb(70, 80, 90), Math.max(1, floorDiv(hh, 11)), 2));
-                gable(x, y, w, d, hh, hh * .55, rgb(104, 96, 92), col, r.nextBoolean(), .08);
-                if (r.nextDouble() < .4) {           // викторианская башенка с бирюзовой пирамидкой, как у пирамид
-                    box(x + w * .6, y + d * .6, w * .38, d * .38, hh * 1.25, 0, col);
-                    pyramid(x + w * .58, y + d * .58, w * .42, d * .42, hh * 1.25, 8, pp.accent, .02);
-                }
-            }
             case BROWNSTONE -> {                     // браунстоун, как в Гарлеме: бурый кирпич, карниз, крыльцо
                 Color col = BROWNSTONES[r.nextInt(BROWNSTONES.length)];
                 box(x, y, w, d, h * .85, 0, col, win(rgb(236, 216, 150), Math.max(1, floorDiv(h * .85, 11)), 2));
@@ -123,6 +107,107 @@ abstract class HouseKit extends LandmarkKit {
                 Color col = AFRI_PAINT[r.nextInt(AFRI_PAINT.length)];
                 box(x, y, w, d, h, 0, col, win(rgb(70, 60, 60), rows, 2));
                 spikes(x, y, w, d, h, shade(col, .85));
+            }
+            case HALF_TIMBER, HALF_TIMBER_THATCH -> {   // фахверк: тёмный каркас на штукатурке, верхний этаж нависает
+                Color beam = rgb(74, 52, 38);
+                double lowerH = h * .5;
+                double upperH = h * .5;
+                double j = .05;
+                box(x, y, w, d, lowerH, 0, pp.wall, win(rgb(60, 48, 44), 1, 2));
+                box(x - j, y - j, w + 2 * j, d + 2 * j, upperH, lowerH, pp.wall, win(rgb(60, 48, 44), 1, 2));
+                double yf = y + d + j;
+                double xf = x + w + j;
+                double zb = lowerH;
+                double zt = lowerH + upperH;
+                for (int i = 0; i <= 3; i++) {
+                    double u = x - j + (w + 2 * j) * i / 3.0;
+                    face(beam, u - .015, yf, zb, u + .015, yf, zb, u + .015, yf, zt, u - .015, yf, zt);
+                    double v = y - j + (d + 2 * j) * i / 3.0;
+                    face(beam, xf, v - .015, zb, xf, v + .015, zb, xf, v + .015, zt, xf, v - .015, zt);
+                }
+                face(beam, x - j, yf, zb, x + w + j, yf, zb, x + w + j, yf, zb + 1.8, x - j, yf, zb + 1.8);
+                face(beam, x - j, yf, zt - 1.8, x + w + j, yf, zt - 1.8, x + w + j, yf, zt, x - j, yf, zt);
+                face(beam, xf, y - j, zb, xf, y + d + j, zb, xf, y + d + j, zb + 1.8, xf, y - j, zb + 1.8);
+                face(beam, xf, y - j, zt - 1.8, xf, y + d + j, zt - 1.8, xf, y + d + j, zt, xf, y - j, zt);
+                Color roofColor = type == CitySkin.House.HALF_TIMBER_THATCH ? pp.thatch : r.nextBoolean() ? pp.roof : pp.roof2;
+                gable(x - j, y - j, w + 2 * j, d + 2 * j, zt, h * .7, roofColor, pp.wall, r.nextBoolean(), .06);
+            }
+            case STONE_HOUSE -> {                    // каменный дом под сланцем, с трубой
+                box(x, y, w, d, h * .9, 0, pp.stone, win(rgb(50, 50, 60), 1, 2));
+                gable(x, y, w, d, h * .9, h * .55, pp.slate, pp.stone, r.nextBoolean(), .06);
+                if (r.nextDouble() < .5) {
+                    box(x + w * .15, y + d * .35, .12, .12, 8, h * .9 + h * .2, shade(pp.stone, .85));
+                }
+            }
+            case GRAY_GABLE -> {                     // белые стены, серая черепица обычным скатом
+                box(x, y, w, d, h * .8, 0, pp.wall, win(pp.wood, 1, 2));
+                gable(x, y, w, d, h * .8, h * .5, shade(pp.slate, 1.45), pp.wall, r.nextBoolean(), .12);
+            }
+            case THATCH_HIP -> {                     // красное дерево и соломенная пирамидальная кровля
+                box(x, y, w, d, h * .6, 0, pp.wood);
+                hip(x, y, w, d, h * .6, h * .6, pp.thatch, .12);
+            }
+            case COURTYARD -> {                      // двор за низкой стеной с воротами, в нём дом
+                double t = .07;
+                double wh = 6;
+                box(x, y, w, t, wh, 0, pp.wall2);
+                box(x, y, t, d, wh, 0, pp.wall2);
+                double hw = w * .5;
+                double hd = d * .5;
+                double hx = x + (w - hw) / 2;
+                double hy = y + (d - hd) / 2 - .03;
+                box(hx, hy, hw, hd, h * .7, 0, pp.wall, win(pp.wood, 1, 2));
+                pagodaRoof(hx, hy, hw, hd, h * .7, h * .5, pp.roof, .1);
+                box(x + w - t, y, t, d, wh, 0, pp.wall2);
+                box(x, y + d - t, w * .38, t, wh, 0, pp.wall2);
+                box(x + w * .62, y + d - t, w * .38, t, wh, 0, pp.wall2);
+            }
+            case FLAT_BOX -> {                       // прямоугольный дом с плоской крышей
+                Color col = r.nextBoolean() ? pp.wall : pp.brick;
+                box(x, y, w, d, h, 0, col, win(skin.pane, rows, 3));
+                box(x - .02, y - .02, w + .04, d + .04, 2, h, shade(col, .72));
+                if (r.nextDouble() < .4) {
+                    box(x + w * .3, y + d * .3, w * .25, d * .25, 5, h + 2, shade(col, .85));
+                }
+            }
+            case PALAPA -> {                         // стены из глины, крутая соломенная кровля
+                box(x, y, w, d, h * .55, 0, pp.mud, win(pp.accent, 1, 1));
+                hip(x, y, w, d, h * .55, h * .8, pp.thatch, .12);
+            }
+            case ADOBE -> {                          // глинобитный дом с плоской крышей и торчащими балками
+                double hh = h * .75;
+                box(x, y, w, d, hh, 0, pp.mud, win(pp.accent, 1, 2));
+                box(x - .02, y - .02, w + .04, d + .04, 2, hh, shade(pp.mud, .85));
+                for (int i = 0; i < 4; i++) {
+                    box(x + (i + .5) * w / 4 - .02, y + d, .04, .08, 2, hh - 4, pp.wood);
+                    box(x + w, y + (i + .5) * d / 4 - .02, .08, .04, 2, hh - 4, pp.wood);
+                }
+            }
+            case STEPPED_ADOBE -> {                  // пуэбло: верхний ярус уже и отодвинут назад
+                double lower = h * .55;
+                box(x, y, w, d, lower, 0, pp.mud, win(pp.accent, 1, 2));
+                box(x - .02, y - .02, w + .04, d + .04, 2, lower, shade(pp.mud, .85));
+                double uw = w * .6;
+                double ud = d * .6;
+                box(x + .04, y + .04, uw, ud, h * .35, lower + 2, shade(pp.mud, .94), win(pp.accent, 1, 1));
+                box(x + .02, y + .02, uw + .04, ud + .04, 2, lower + 2 + h * .35, shade(pp.mud, .8));
+            }
+            case FALSE_FRONT -> {                    // деревянная лавка: плоская крыша спрятана за высоким фальшфасадом
+                Color col = CLAPBOARD[r.nextInt(CLAPBOARD.length)];
+                double hh = h * .6;
+                box(x, y, w, d, hh, 0, col, win(rgb(70, 80, 90), Math.max(1, floorDiv(hh, 11)), 3));
+                box(x - .02, y + d - .06, w + .04, .06, hh * .5, hh, col);
+                face(shade(col, .62), x + w * .12, y + d + .001, hh + hh * .12, x + w * .88, y + d + .001, hh + hh * .12,
+                        x + w * .88, y + d + .001, hh + hh * .34, x + w * .12, y + d + .001, hh + hh * .34);
+            }
+            case CAST_IRON -> {                      // коммерческое здание XIX века: каменный фасад, плоская кровля с карнизом
+                Color col = CAST_IRON[r.nextInt(CAST_IRON.length)];
+                double hh = h * 1.05;
+                box(x, y, w, d, hh, 0, col, win(rgb(96, 116, 146), Math.max(2, floorDiv(hh, 8)), 3));
+                box(x - .05, y - .05, w + .1, d + .1, 3, hh, shade(col, .85));
+                if (r.nextDouble() < .35) {
+                    waterTank(x + w * .3, y + d * .3, hh + 3);
+                }
             }
             case LOWRISE -> {                        // невысокий дом современного города с местной крышей
                 Color col = skin.lowTones[r.nextInt(skin.lowTones.length)];

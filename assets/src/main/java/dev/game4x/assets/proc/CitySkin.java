@@ -14,9 +14,15 @@ final class CitySkin {
 
     /** Типовые дома: рисуются по участку (x, y, w, d) и высоте h в палитре скина. */
     enum House {
-        ROUND_HUT, CABIN, DUGOUT, PAGODA_HUT, MUD_BOX, TILED_HUT, THATCH_HOUSE,
-        PLASTER_GABLE, PAGODA_HOUSE, DOME_BOX, LOW_GABLE, HIP_HOUSE, SPIKE_MUD,
-        ROW_HOUSE, PAGODA_ROW, FLAT_HOUSE, PASTEL_GABLE, CLAPBOARD, BROWNSTONE, SPIKE_OCHRE,
+        ROUND_HUT, CABIN, DUGOUT, PAGODA_HUT, MUD_BOX, TILED_HUT,
+        PLASTER_GABLE, PAGODA_HOUSE, DOME_BOX, LOW_GABLE, SPIKE_MUD,
+        ROW_HOUSE, PAGODA_ROW, FLAT_HOUSE, PASTEL_GABLE, BROWNSTONE, SPIKE_OCHRE,
+        /** Европа, средневековье: фахверк с нависающим верхним этажом, под черепицей или соломой; каменный дом со сланцем. */
+        HALF_TIMBER, HALF_TIMBER_THATCH, STONE_HOUSE,
+        /** Восточная Азия: серая черепица с обычным скатом, соломенная пирамидальная кровля, двор за низкой стеной, плоская крыша. */
+        GRAY_GABLE, THATCH_HIP, COURTYARD, FLAT_BOX,
+        /** Америка до и после европейцев: соломенная палапа, глинобитные дома с балками, фальшфасад, коммерческое здание XIX века. */
+        PALAPA, ADOBE, STEPPED_ADOBE, FALSE_FRONT, CAST_IRON,
         /** Невысокий дом современного города; крыша — {@link #lowRoof}. */
         LOWRISE,
         /** Башня современного города: фасад из {@link #facades}, венец — {@link #crown}. */
@@ -34,7 +40,7 @@ final class CitySkin {
     /** Центральная постройка: в древности своя, потом памятник культуры, в поздних эпохах у некоторых — небоскрёб. */
     enum Centre {
         HALL_STELE, PAVILION, ZIGGURAT, PYRAMID4, HALL_CONE, TEMPLE,
-        CATHEDRAL, PAGODA5, MOSQUE, PYRAMID5, MUD_MOSQUE, DUOMO,
+        GOTHIC, PAGODA5, MOSQUE, PYRAMID5, MUD_MOSQUE, DUOMO,
         PLAIN_TOWER_STONE, PLAIN_TOWER_SAND, COPPER_TOWER, DECO_TOWER, DOME_TOWER, CLOCK_TOWER
     }
 
@@ -207,13 +213,14 @@ final class CitySkin {
                     new Color[] {c(238, 226, 200), c(224, 206, 172), c(232, 214, 190), c(214, 190, 160), c(236, 236, 232)}, paneBlue,
                     Tree.BROADLEAF, Crown.SPIRE, LowRoof.GABLE, Tower.GOTHIC,
                     new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT),
-                            h(House.PLASTER_GABLE, House.PLASTER_GABLE, House.LOW_GABLE),
+                            h(House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER_THATCH,
+                                    House.HALF_TIMBER_THATCH, House.STONE_HOUSE, House.STONE_HOUSE),
                             h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PLASTER_GABLE), modern},
                     new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
-                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
-                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL),
-                            cs(Centre.CATHEDRAL, Centre.CATHEDRAL, Centre.CATHEDRAL)},
+                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC),
+                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC),
+                            cs(Centre.GOTHIC, Centre.GOTHIC, Centre.GOTHIC)},
                     new Industry[][] {NO_INDUSTRY, NO_INDUSTRY, WORKS, WORKS});
             case 1 -> new CitySkin(1,
                     new Pal(240, 236, 224, 226, 214, 190, 70, 96, 98, 52, 70, 74, 170, 170, 165, 190, 164, 96,
@@ -221,9 +228,11 @@ final class CitySkin {
                     new Color[] {glass, c(228, 224, 214), c(180, 90, 80), c(150, 176, 196)},
                     new Color[] {c(236, 190, 160), c(240, 214, 150), c(190, 214, 196), c(226, 170, 170), c(220, 224, 200), c(236, 236, 236)}, paneBlue,
                     Tree.BROADLEAF, Crown.PAGODA, LowRoof.PAGODA, Tower.PAGODA,
-                    new House[][] {h(House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HUT, House.PAGODA_HOUSE),
-                            h(House.PAGODA_HOUSE, House.PAGODA_HOUSE, House.PAGODA_ROW),
-                            h(House.PAGODA_ROW, House.PAGODA_ROW, House.PAGODA_HOUSE), modern},
+                    new House[][] {h(House.PAGODA_HUT, House.PAGODA_HUT, House.THATCH_HIP, House.THATCH_HIP, House.THATCH_HIP, House.COURTYARD),
+                            h(House.GRAY_GABLE, House.GRAY_GABLE, House.GRAY_GABLE, House.PAGODA_HOUSE, House.PAGODA_HOUSE,
+                                    House.COURTYARD, House.COURTYARD),
+                            h(House.FLAT_BOX, House.FLAT_BOX, House.FLAT_BOX, House.FLAT_BOX, House.PAGODA_ROW),
+                            h(House.FLAT_BOX, House.FLAT_BOX, House.LOWRISE, House.TOWER, House.TOWER, House.TOWER)},
                     new Icon[][] {ic(Icon.PAVILION), ic(Icon.PAGODA), ic(Icon.PAGODA), ic(Icon.PAGODA, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.PAVILION, Centre.PAVILION, Centre.PAVILION),
                             cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5), cs(Centre.PAGODA5, Centre.PAGODA5, Centre.PAGODA5),
@@ -250,10 +259,10 @@ final class CitySkin {
                     new Color[] {c(222, 214, 196), c(206, 198, 180), c(110, 184, 170), c(140, 190, 186)},
                     new Color[] {c(232, 228, 214), c(220, 218, 206), c(206, 214, 214), c(236, 236, 232), c(214, 206, 190)}, c(176, 236, 224),
                     Tree.BROADLEAF, Crown.TURQUOISE_PYRAMID, LowRoof.STEPPED, Tower.DECO_SMALL,
-                    new House[][] {h(House.THATCH_HOUSE, House.THATCH_HOUSE, House.THATCH_HOUSE, House.HIP_HOUSE),
-                            h(House.HIP_HOUSE, House.HIP_HOUSE, House.PLASTER_GABLE),
-                            h(House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD, House.CLAPBOARD,
-                                    House.BROWNSTONE), modern},
+                    new House[][] {h(House.PALAPA, House.PALAPA, House.PALAPA, House.ADOBE, House.ADOBE),
+                            h(House.ADOBE, House.ADOBE, House.STEPPED_ADOBE, House.STEPPED_ADOBE, House.PALAPA),
+                            h(House.FALSE_FRONT, House.FALSE_FRONT, House.FALSE_FRONT, House.FALSE_FRONT, House.CAST_IRON,
+                                    House.CAST_IRON, House.CAST_IRON, House.BROWNSTONE), modern},
                     new Icon[][] {ic(Icon.PYRAMID), ic(Icon.PYRAMID), ic(Icon.CHURCH_WHITE), ic(Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.PYRAMID4, Centre.PYRAMID4, Centre.PYRAMID4),
                             cs(Centre.PYRAMID5, Centre.PYRAMID5, Centre.PYRAMID5),

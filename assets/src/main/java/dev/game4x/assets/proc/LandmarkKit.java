@@ -69,12 +69,7 @@ abstract class LandmarkKit extends TowerKit {
                 box(x + .05, y + .1, s * 1.1 - .1, s * .8, 3, 21, p.wall2);
                 gable(x + .05, y + .1, s * 1.1 - .1, s * .8, 24, 9, p.roof, p.wall, false, .04);
             }
-            case CATHEDRAL -> {                      // собор со шпилем
-                box(x, y + .3, s * 1.1, s * .55, 22 * k, 0, p.stone, win(rgb(60, 80, 130), 1, 4));
-                gable(x, y + .3, s * 1.1, s * .55, 22 * k, 14, p.slate, p.stone, true);
-                box(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 0, p.stone, win(rgb(50, 50, 60), 1, 1));
-                pyramid(x + s * 1.1 - .55, y + .15, .6, .85, 42 * k, 26 * k, p.slate, .05);
-            }
+            case GOTHIC -> gothicCathedral(cx, cy, k);
             case PAGODA5 -> {                        // пятиярусная пагода
                 double z = 0;
                 double w = s * .9;
@@ -135,6 +130,77 @@ abstract class LandmarkKit extends TowerKit {
             case DOME_TOWER -> domeTower(x, y, s, k * .85);
             default -> clockTower(x, y, s, k * .8);
         }
+    }
+
+    /**
+     * Готический собор Западной Европы: неф с аркбутанами, трансепт, шпиль над средокрестием и западный фасад с двумя
+     * башнями-шпилями, стрельчатыми порталами и розой. Фасад смотрит на зрителя (грань +y), неф уходит назад.
+     */
+    void gothicCathedral(double cx, double cy, double k) {
+        Color stone = shade(p.stone, 1.18);
+        Color dark = rgb(54, 48, 52);
+        double nh = 24 * k;
+        for (int i = 0; i < 3; i++) {                                 // дальние аркбутаны
+            flyingButtress(cx - .4, cy - 1.15 + i * .35, -1, nh, stone);
+        }
+        box(cx - .4, cy - 1.3, .8, 2.0, nh, 0, stone, win(dark, 1, 2));
+        gable(cx - .4, cy - 1.3, .8, 2.0, nh, 12, p.slate, stone, false, .05);
+        for (int i = 0; i < 3; i++) {                                 // ближние аркбутаны
+            flyingButtress(cx + .4, cy - 1.15 + i * .35, 1, nh, stone);
+        }
+        box(cx - .78, cy - .25, 1.56, .55, nh, 0, stone, win(dark, 1, 3));      // трансепт
+        gable(cx - .78, cy - .25, 1.56, .55, nh, 11, p.slate, stone, true, .04);
+        pyramid(cx - .15, cy - .05, .3, .3, nh + 8, 40 * k, p.slate);            // шпиль над средокрестием
+        double fy = cy + .62;
+        double th = 58 * k;
+        westTower(cx - .76, fy, .46, .56, th, stone, dark, k);
+        double ch = 34 * k;                                                      // центральная часть фасада
+        box(cx - .3, fy, .6, .5, ch, 0, stone);
+        gable(cx - .3, fy, .6, .5, ch, 11, p.slate, stone, false, .03);
+        double front = fy + .5 + .004;
+        pointedArch(cx, front, .3, 0, 19, dark);
+        double roseZ = 26 * k;
+        double[] ring = new double[3 * 24];
+        double[] glass = new double[3 * 24];
+        for (int i = 0; i < 24; i++) {
+            double a = Math.PI * 2 * i / 24;
+            ring[i * 3] = cx + .15 * Math.cos(a);
+            ring[i * 3 + 1] = front;
+            ring[i * 3 + 2] = roseZ + 7.5 * Math.sin(a);
+            glass[i * 3] = cx + .1 * Math.cos(a);
+            glass[i * 3 + 1] = front;
+            glass[i * 3 + 2] = roseZ + 5 * Math.sin(a);
+        }
+        poly(dark, 0.8, ring);
+        poly(rgb(96, 108, 160), 0.8, glass);
+        westTower(cx + .30, fy, .46, .56, th, stone, dark, k);
+        pointedArch(cx - .76 + .23, fy + .56 + .004, .24, 0, 14, dark);
+        pointedArch(cx + .30 + .23, fy + .56 + .004, .24, 0, 14, dark);
+    }
+
+    /** Башня западного фасада: ярусы стрельчатых окон, четыре пинакля и высокий сланцевый шпиль. */
+    void westTower(double x, double y, double w, double d, double h, Color stone, Color dark, double k) {
+        box(x, y, w, d, h, 0, stone, win(dark, 3, 1));
+        pyramid(x - .02, y - .02, w + .04, d + .04, h, 40 * k, p.slate);
+        for (int ix = 0; ix < 2; ix++) {
+            for (int iy = 0; iy < 2; iy++) {
+                pyramid(x + ix * (w - .07), y + iy * (d - .07), .07, .07, h, 9, p.slate);
+            }
+        }
+    }
+
+    /** Аркбутан: опора-контрфорс у стены нефа и летящая арка к ней; {@code side} — сторона нефа (-1 левая, 1 правая). */
+    void flyingButtress(double wallX, double yi, int side, double nh, Color stone) {
+        double pierX = side > 0 ? wallX + .22 : wallX - .34;
+        box(pierX, yi, .12, .16, 17, 0, stone);
+        pyramid(pierX, yi, .12, .16, 17, 7, shade(stone, .9));
+        double inner = side > 0 ? pierX : pierX + .12;
+        face(shade(stone, .9), wallX, yi + .03, nh - 4, wallX, yi + .13, nh - 4, inner, yi + .13, 15, inner, yi + .03, 15);
+    }
+
+    /** Стрельчатая арка (тёмный проём портала) в плоскости {@code y}: ширина {@code w}, высота {@code h}. */
+    void pointedArch(double cx, double y, double w, double z0, double h, Color col) {
+        face(col, cx - w / 2, y, z0, cx + w / 2, y, z0, cx + w / 2, y, z0 + h * .65, cx, y, z0 + h, cx - w / 2, y, z0 + h * .65);
     }
 
     /**
