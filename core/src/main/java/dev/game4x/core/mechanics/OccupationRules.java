@@ -220,7 +220,7 @@ public final class OccupationRules {
 
     /**
      * Конец хода: во взятых в этом ходу городах жители решают, сопротивляться ли; гарнизоны усмиряют; чужие
-     * жители ассимилируются; города переходят к соперникам. Звать после {@link UnitRules#endTurn}.
+     * жители ассимилируются; города переходят к соперникам. Звать после {@link UnitTurn#endTurn}.
      */
     public static void endTurn(World world, RandomGenerator random) {
         OccupationParams params = params(world);

@@ -17,7 +17,7 @@ paths:
 Железная дорога — `Job.RAILROAD` (метка `work_railroad`, транспорт 2: считается и за дорогу, разорение оставляет
 дорогу): только поверх дороги (`Work.NO_ROAD`; приказ «тянуть до клетки» сначала кладёт дорогу), нужны технология и
 ресурсы работы (`JobDef.requiresResources`, `WorkRules.supplied` — дошли хотя бы до одного города владельца, иначе
-`Work.NO_RESOURCE`); шаг между клетками с ней стоит ноль (`UnitRules.stepCost`; `World.hasRailroads` выключает оценку
+`Work.NO_RESOURCE`); шаг между клетками с ней стоит ноль (`UnitMovement.stepCost`; `World.hasRailroads` выключает оценку
 поиска пути), шахте и орошению прибавляет `GameRules.railroadBonus`; под городом появляется сама (`WorkRules.endTurn`).
 Работы на клетке идут по местам (`Job.slot`, `Job.SLOTS` на клетку: по одному на поле записи улучшений и одно на снятие
 покрова): `World.tileJob(tile, slot)`, `tileJobProgress(tile, slot)`, `WorkRules.progress(world, tile, job)`. Разные

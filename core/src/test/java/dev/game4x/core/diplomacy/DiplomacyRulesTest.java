@@ -1,6 +1,6 @@
 package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.world.World;
@@ -39,7 +39,7 @@ class DiplomacyRulesTest {
         assertThat(world.tileOwner(fixture.at(11, 11))).isZero();
         assertThat(world.tileOwner(fixture.at(12, 12))).isEqualTo(1);
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(DiplomacyRules.hasContact(world, 0, 1)).isTrue();
         assertThat(DiplomacyRules.hasContact(world, 0, 2)).isFalse();

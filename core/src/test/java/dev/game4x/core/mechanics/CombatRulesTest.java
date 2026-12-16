@@ -8,7 +8,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.mechanics.CombatRules.Attack;
-import dev.game4x.core.mechanics.UnitRules.Move;
+import dev.game4x.core.mechanics.UnitMovement.Move;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -36,10 +36,10 @@ class CombatRulesTest {
     private static final int GALLEY = 3;
     private static final int SWORDSMAN = 4;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
             new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(), List.of(), List.of()),
             new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(), List.of(), List.of()),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_SEA), List.of(), List.of()),
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_SEA), List.of(), List.of()),
             new UnitDef("swordsman", 30, 3, 2, 1, 3, Set.of(), List.of(), List.of()));
     /** Правила Civ3: через реку +25%, в городе крупнее шести +50%, лечение по очку за ход. */
     private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2, 25, 0, 50, 100, 1);
@@ -87,7 +87,7 @@ class CombatRulesTest {
         assertThat(CombatRules.canAttack(world, warrior, at(21, 21))).isEqualTo(Attack.NO_MOVES);
         assertThat(CombatRules.winChance(world, warrior, at(21, 21))).isEqualTo(-1);
         // Просто зайти на клетку с врагом по-прежнему нельзя.
-        assertThat(UnitRules.canStand(world, warrior, at(21, 21))).isEqualTo(Move.FOREIGN);
+        assertThat(UnitMovement.canStand(world, warrior, at(21, 21))).isEqualTo(Move.FOREIGN);
     }
 
     /** Шанс с клетки, куда юнит ещё дойдёт, — тот же, что у юнита, уже стоящего там; не рядом с целью — нельзя. */
@@ -265,14 +265,14 @@ class CombatRulesTest {
         int walking = world.addUnit(WARRIOR, 0, at(10, 10));
         world.units().setHitPoints(resting, 1);
         world.units().setHitPoints(walking, 1);
-        UnitRules.move(world, walking, at(11, 11));
+        UnitMovement.move(world, walking, at(11, 11));
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().hitPoints(resting)).isEqualTo(2);
         assertThat(world.units().hitPoints(walking)).isEqualTo(1);
 
-        UnitRules.endTurn(world);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().hitPoints(resting)).isEqualTo(3);
     }
 
@@ -287,11 +287,11 @@ class CombatRulesTest {
         int warrior = world.addUnit(WARRIOR, 0, at(21, 21));
 
         // Пока в городе стоит защитник, войти нельзя; безоружному — никогда.
-        assertThat(UnitRules.canMove(world, warrior, at(20, 20))).isEqualTo(Move.FOREIGN);
+        assertThat(UnitMovement.canMove(world, warrior, at(20, 20))).isEqualTo(Move.FOREIGN);
         world.removeUnit(guard);
-        assertThat(UnitRules.canMove(world, worker, at(20, 20))).isEqualTo(Move.FOREIGN);
+        assertThat(UnitMovement.canMove(world, worker, at(20, 20))).isEqualTo(Move.FOREIGN);
 
-        assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
 
         assertThat(world.cities().owner(capital)).isZero();
         assertThat(world.units().tile(warrior)).isEqualTo(at(20, 20));

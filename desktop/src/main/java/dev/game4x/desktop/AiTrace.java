@@ -15,7 +15,8 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
@@ -81,7 +82,7 @@ public final class AiTrace {
                 boolean watched = world.players().playerCiv(player) != null && world.players().playerCiv(player).id().equals(watch);
                 for (int unit = 0; watched && unit < world.units().slots(); unit++) {
                     if (world.units().exists(unit) && world.units().owner(unit) == player
-                            && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                            && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                             && world.units().order(unit) != UnitOrder.GO_TO.ordinal()) {
                         explain(world, player, unit, reach, turn);
                     }
@@ -95,7 +96,7 @@ public final class AiTrace {
             }
             long planned = System.nanoTime();
             dev.game4x.core.mechanics.DiseaseRules.endTurn(world, combat);
-            UnitRules.endTurn(world, pathfinder, scratch);
+            UnitTurn.endTurn(world, pathfinder, scratch);
             dev.game4x.core.mechanics.OccupationRules.endTurn(world, combat);
             dev.game4x.core.diplomacy.EspionageRules.endTurn(world, combat);
             long ended = System.nanoTime();

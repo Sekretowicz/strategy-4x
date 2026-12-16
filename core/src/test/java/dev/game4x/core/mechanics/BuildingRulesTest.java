@@ -34,7 +34,7 @@ class BuildingRulesTest {
             new TerrainDef("plains", TerrainAxis.GROUND, "Plains", 1, false, 2, 1, 0, 10, Set.of()),
             new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER)));
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
     private static final List<TechDef> TECHS = List.of(new TechDef("writing", "Writing", 1, 0, List.of(), false),
             new TechDef("education", "Education", 1, 0, List.of(), false));
     private static final List<ExperienceLevel> LEVELS = List.of(new ExperienceLevel("Regular", 3, 0, 0),
@@ -248,10 +248,10 @@ class BuildingRulesTest {
         assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(3);
         assertThat(MapSnapshot.of(world).cities().cityConstruction(city)).isEqualTo(TEMPLE);
 
-        UnitRules.endTurn(world);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.cities().hasBuilding(city, TEMPLE)).isFalse();
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.cities().hasBuilding(city, TEMPLE)).isTrue();
         assertThat(world.cities().construction(city)).isEqualTo(World.NONE);
@@ -266,8 +266,8 @@ class BuildingRulesTest {
 
         // Ещё два хода — культура 11, границы раздвигаются на шаг.
         assertThat(world.tileOwner(at(22, 22))).isEqualTo(World.NONE);
-        UnitRules.endTurn(world);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.cities().culture(city)).isEqualTo(11);
         assertThat(world.tileOwner(at(22, 22))).isEqualTo(0);
     }

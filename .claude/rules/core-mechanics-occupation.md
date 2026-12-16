@@ -19,7 +19,7 @@ paths:
 переход города — `flipPressure`, `flipDivisor`, `flipChance`, `safeGarrison`, `garrisonFor`, сам переход —
 `CityTransfer.defect` (гарнизон пропадает, новый владелец получает в городе `CityProduction.bestDefender` — сильнейшего
 сухопутного защитника, которого город может для него строить). Всё случайное — `OccupationRules.endTurn(world, random)`: звать после
-`UnitRules.endTurn`, как `BarbarianRules.endTurn`; `settle` решает о сопротивлении сразу (клиенту для окна
+`UnitTurn.endTurn`, как `BarbarianRules.endTurn`; `settle` решает о сопротивлении сразу (клиенту для окна
 советника). У экспансионистов (`CivDef.EXPANSIONIST`) ассимиляция вдвое быстрее. Что цивилизация меняет числом —
 `CivDef.modifiers` (та же система эффектов): `Stat.BUILDING_COST` — цена построек по меткам и id, кроме великих чудес
 (`BuildingRules.cost(мир, город, постройка)`, кэш на игрока — `World.buildingCost`; цену постройки брать только

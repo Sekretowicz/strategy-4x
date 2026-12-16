@@ -14,7 +14,11 @@ import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.ResearchRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitCommands;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -39,7 +43,7 @@ public final class AiPlayer {
     }
 
     /**
-     * Игрок делает всё, что собирался в этом ходу. Конец хода ({@link UnitRules#endTurn}) — не здесь.
+     * Игрок делает всё, что собирался в этом ходу. Конец хода ({@link UnitTurn#endTurn}) — не здесь.
      *
      * @param scratch рабочая память поиска пути этого потока
      * @param reach   рабочая память разлива этого потока
@@ -102,7 +106,7 @@ public final class AiPlayer {
         // Поселенцы раньше рабочих: новый город меняет то, что рабочим стоит улучшать.
         for (int unit = 0; unit < world.units().slots(); unit++) {
             // На борту поселенца ведёт Colonists: высадит у места за морем.
-            if (mine(world, player, unit) && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+            if (mine(world, player, unit) && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                     && world.units().carrier(unit) == World.NONE) {
                 settle(world, unit, sites, pathfinder, scratch, reach);
             }
@@ -115,7 +119,7 @@ public final class AiPlayer {
         long[] danger = WorkerPlanner.danger(world, player, reach, risk);
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
-                    && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && !world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                     && !ownCityAt(world, player, world.units().tile(unit))
                     && Bits.get(danger, world.units().tile(unit))) {
                 int refuge = refuge(world, unit, danger, reach);
@@ -133,7 +137,7 @@ public final class AiPlayer {
                 continue;
             }
             UnitDef def = world.units().def(unit);
-            if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            if (def.tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 continue;
             }
             if (WorkerPlanner.isWorker(world, unit)) {
@@ -141,17 +145,17 @@ public final class AiPlayer {
             } else if (UnitRole.garrison(def)) {
                 // Боец без дела: в своём городе встаёт гарнизоном, вне города идёт в ближайший свой.
                 if (ownCityAt(world, player, world.units().tile(unit))) {
-                    UnitRules.fortify(world, unit);
+                    UnitOrders.fortify(world, unit);
                 } else {
                     int home = nearestCity(world, player, world.units().tile(unit));
                     if (home != World.NONE) {
-                        UnitRules.goTo(world, unit, world.cities().tile(home), pathfinder, scratch);
+                        UnitOrders.goTo(world, unit, world.cities().tile(home), pathfinder, scratch);
                     }
                     // Пути домой нет (его перекрыли чужие): боец укрепляется, где стоит, а не ищет путь
                     // каждый ход заново. Укрепившийся остаётся свободным — его возьмут в поход или гарнизон.
                     if (world.units().exists(unit) && world.units().order(unit) == UnitOrder.NONE.ordinal()
                             && !ownCityAt(world, player, world.units().tile(unit))) {
-                        UnitRules.fortify(world, unit);
+                        UnitOrders.fortify(world, unit);
                     }
                 }
             }
@@ -169,7 +173,7 @@ public final class AiPlayer {
 
     /**
      * Устаревший сухопутный юнит без дела (без приказа или укрепившийся) идёт в ближайший свой город на том же
-     * материке, где его улучшат ({@link UnitRules#upgradeTarget(World, int, int)}: казармы, технология, ресурсы),
+     * материке, где его улучшат ({@link UnitCommands#upgradeTarget(World, int, int)}: казармы, технология, ресурсы),
      * если на цену хватает казны за вычетом тех, кто уже идёт на улучшение. Гарнизон уходит, только если в городе
      * остаётся другой защитник. Улучшается юнит уже там, в {@link #upgrade}; домой не возвращается — дальше его, как
      * любого свободного бойца, берут в гарнизон или поход.
@@ -182,23 +186,23 @@ public final class AiPlayer {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             int goal = mine(world, player, unit) && world.units().order(unit) == UnitOrder.GO_TO.ordinal()
                     ? world.cityAt(world.units().goal(unit)) : World.NONE;
-            int target = goal == World.NONE ? World.NONE : UnitRules.upgradeTarget(world, unit, goal);
-            if (target != World.NONE && UnitRules.upgradesIn(world, unit, goal)) {
-                budget -= UnitRules.upgradeCost(world, unit, target);
+            int target = goal == World.NONE ? World.NONE : UnitCommands.upgradeTarget(world, unit, goal);
+            if (target != World.NONE && UnitCommands.upgradesIn(world, unit, goal)) {
+                budget -= UnitCommands.upgradeCost(world, unit, target);
             }
         }
         GridTopology grid = world.map().grid();
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (!mine(world, player, unit) || !world.units().land(unit) || world.units().carrier(unit) != World.NONE
-                    || !world.units().def(unit).tags().contains(UnitRules.TAG_UPGRADES)
+                    || !world.units().def(unit).tags().contains(UnitTags.TAG_UPGRADES)
                     || world.units().order(unit) != UnitOrder.NONE.ordinal()
                     && world.units().order(unit) != UnitOrder.FORTIFY.ordinal()) {
                 continue;
             }
             int tile = world.units().tile(unit);
             int here = world.cityAt(tile);
-            if (here != World.NONE && (UnitRules.upgradesIn(world, unit, here)
-                    && UnitRules.upgradeTarget(world, unit, here) != World.NONE || !otherDefender(world, unit))) {
+            if (here != World.NONE && (UnitCommands.upgradesIn(world, unit, here)
+                    && UnitCommands.upgradeTarget(world, unit, here) != World.NONE || !otherDefender(world, unit))) {
                 continue;
             }
             int best = World.NONE;
@@ -206,11 +210,11 @@ public final class AiPlayer {
             for (int city = 0; city < world.cities().count(); city++) {
                 if (city == here || world.cities().owner(city) != player
                         || world.continentOf(world.cities().tile(city)) != world.continentOf(tile)
-                        || !UnitRules.upgradesIn(world, unit, city)) {
+                        || !UnitCommands.upgradesIn(world, unit, city)) {
                     continue;
                 }
-                int target = UnitRules.upgradeTarget(world, unit, city);
-                int cost = target == World.NONE ? 0 : UnitRules.upgradeCost(world, unit, target);
+                int target = UnitCommands.upgradeTarget(world, unit, city);
+                int cost = target == World.NONE ? 0 : UnitCommands.upgradeCost(world, unit, target);
                 if (target != World.NONE && cost <= budget && (best == World.NONE
                         || grid.distance(tile, world.cities().tile(city)) < grid.distance(tile, world.cities().tile(best)))) {
                     best = city;
@@ -219,7 +223,7 @@ public final class AiPlayer {
             }
             if (best != World.NONE) {
                 budget -= bestCost;
-                UnitRules.goTo(world, unit, world.cities().tile(best), pathfinder, scratch);
+                UnitOrders.goTo(world, unit, world.cities().tile(best), pathfinder, scratch);
             }
         }
     }
@@ -236,7 +240,7 @@ public final class AiPlayer {
     }
 
     /**
-     * ИИ улучшает все устаревшие юниты, какие может ({@link UnitRules#upgrade}: свой город с казармами, гаванью или
+     * ИИ улучшает все устаревшие юниты, какие может ({@link UnitCommands#upgrade}: свой город с казармами, гаванью или
      * аэропортом, очки движения, золото на цену — казна в минус не уходит), по порядку номеров. Кроме форм правления,
      * при которых стройку ускоряют золотом ({@link GovernmentDef.Hurry#GOLD}): там золото нужнее городам. Когда
      * выгоднее распустить устаревший юнит ради щитов городу, ИИ пока не решает.
@@ -247,7 +251,7 @@ public final class AiPlayer {
         }
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (mine(world, player, unit)) {
-                UnitRules.upgrade(world, unit);
+                UnitCommands.upgrade(world, unit);
             }
         }
     }
@@ -470,7 +474,7 @@ public final class AiPlayer {
         int site = sites.best(unit, reach);
         if (site == GridTopology.NO_TILE) {
             // Селиться негде: ждём на месте, не мешая игроку перебирать юнитов.
-            UnitRules.sentry(world, unit);
+            UnitOrders.sentry(world, unit);
             return;
         }
         int here = world.units().tile(unit);
@@ -482,14 +486,14 @@ public final class AiPlayer {
                 return;
             }
             if (escort != World.NONE) {
-                UnitRules.goTo(world, escort, site, pathfinder, scratch);
+                UnitOrders.goTo(world, escort, site, pathfinder, scratch);
             }
         }
         if (site != here) {
-            UnitRules.goTo(world, unit, site, pathfinder, scratch);
+            UnitOrders.goTo(world, unit, site, pathfinder, scratch);
         }
         if (world.units().tile(unit) == site) {
-            UnitRules.foundCity(world, unit, null);
+            UnitCommands.foundCity(world, unit, null);
         }
         // Основан город или поселенец ещё в пути — место занято для остальных.
         sites.reserve(site);
@@ -531,9 +535,9 @@ public final class AiPlayer {
      */
     private static void walk(World world, int unit, int goal, long[] danger, Pathfinder pathfinder,
                              Pathfinder.Scratch scratch) {
-        int[] path = UnitRules.path(world, unit, goal, pathfinder, scratch);
+        int[] path = UnitMovement.path(world, unit, goal, pathfinder, scratch);
         for (int i = 1; i < path.length && (danger == null || !Bits.get(danger, path[i]))
-                && UnitRules.move(world, unit, path[i]) == UnitRules.Move.OK; i++) {
+                && UnitMovement.move(world, unit, path[i]) == UnitMovement.Move.OK; i++) {
             // Шаги идут, пока не кончатся очки движения.
         }
     }
@@ -657,21 +661,21 @@ public final class AiPlayer {
         int surplus = -sites.workersWanted();
         for (int unit = 0; unit < world.units().slots(); unit++) {
             surplus += mine(world, player, unit) && WorkerPlanner.isWorker(world, unit)
-                    && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
+                    && !world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY) ? 1 : 0;
         }
         for (int i = 0; i < count && surplus > 0; i++) {
             int unit = jobless[i];
-            if (!world.units().def(unit).tags().contains(UnitRules.TAG_JOINS_CITY)) {
+            if (!world.units().def(unit).tags().contains(UnitTags.TAG_JOINS_CITY)) {
                 continue;
             }
             surplus--;
-            if (UnitRules.joinCity(world, unit) == UnitRules.Join.OK) {
+            if (UnitCommands.joinCity(world, unit) == UnitCommands.Join.OK) {
                 continue;
             }
             int home = roomyCity(world, unit);
             if (home != World.NONE) {
                 walk(world, unit, world.cities().tile(home), null, pathfinder, scratch);
-                UnitRules.joinCity(world, unit);
+                UnitCommands.joinCity(world, unit);
             }
         }
     }

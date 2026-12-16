@@ -206,8 +206,8 @@ public final class MoodRules {
         for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE && count < limit;
                 unit = world.units().next(unit)) {
             UnitDef def = world.units().def(unit);
-            count += world.units().owner(unit) == owner && def.attack() > 0 && !def.tags().contains(UnitRules.TAG_SEA)
-                    && !def.tags().contains(UnitRules.TAG_AIR) ? 1 : 0;
+            count += world.units().owner(unit) == owner && def.attack() > 0 && !def.tags().contains(UnitTags.TAG_SEA)
+                    && !def.tags().contains(UnitTags.TAG_AIR) ? 1 : 0;
         }
         return count;
     }

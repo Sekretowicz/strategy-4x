@@ -21,7 +21,7 @@ import java.util.random.RandomGenerator;
  *       свою клетку ×
  *       {@link DiseaseParams#unitPercent()}; неудача — юнит погиб.</li>
  * </ul>
- * Звать до {@link UnitRules#endTurn}: там юнитам возвращаются очки движения.
+ * Звать до {@link UnitTurn#endTurn}: там юнитам возвращаются очки движения.
  */
 public final class DiseaseRules {
 
@@ -112,7 +112,7 @@ public final class DiseaseRules {
      */
     private static boolean stoodStill(World world, int unit) {
         UnitDef def = world.units().def(unit);
-        return (def.attack() > 0 || def.defense() > 0) && world.units().moves(unit) >= UnitRules.fullMoves(world, unit);
+        return (def.attack() > 0 || def.defense() > 0) && world.units().moves(unit) >= UnitMovement.fullMoves(world, unit);
     }
 
     private static boolean strikes(RandomGenerator random, long chance) {

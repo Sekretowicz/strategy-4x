@@ -236,7 +236,7 @@ public final class VictoryRules {
 
     /**
      * Конец хода: очки за точки победы, выбывание, счёт за ход и поиск победителя. Звать после
-     * {@link UnitRules#endTurn}: номер хода уже следующий. Уничтоженная держава ({@link #destroyed})
+     * {@link UnitTurn#endTurn}: номер хода уже следующий. Уничтоженная держава ({@link #destroyed})
      * выбывает и в партии без победы ({@link VictoryParams#NONE}): это правило мира, а не режим.
      *
      * @return чем выиграна партия в этот ход; {@link Win#NONE} — никем, либо она выиграна раньше
@@ -367,7 +367,7 @@ public final class VictoryRules {
         boolean units = false;
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (world.units().exists(unit) && world.units().owner(unit) == player) {
-                if (world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                if (world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                     return false;
                 }
                 units = true;

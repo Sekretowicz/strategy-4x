@@ -3,7 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -85,7 +85,7 @@ class DiplomacyTest {
         World world = twoCities();
         int archer = world.addUnit(AiFixture.ARCHER, 0, fixture.at(39, 39));
 
-        assertThat(UnitRules.move(world, archer, fixture.at(40, 40))).isEqualTo(UnitRules.Move.OK);
+        assertThat(UnitMovement.move(world, archer, fixture.at(40, 40))).isEqualTo(UnitMovement.Move.OK);
 
         assertThat(world.cities().owner(world.cityAt(fixture.at(40, 40)))).isZero();
         assertThat(DiplomacyRules.atWar(world, 0, 1)).isTrue();

@@ -35,15 +35,15 @@ class AirRulesTest {
     private static final int SEA_TO = 36;
     /** Истребитель с радиусом 4 перелетает на 12 клеток. */
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, WorkRules.TAG_AIRFIELD,
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE, WorkRules.TAG_AIRFIELD,
                     WorkRules.TAG_ROAD), List.of(), List.of()),
-            new UnitDef("fighter", 80, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_AIR), List.of(),
+            new UnitDef("fighter", 80, 4, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_AIR), List.of(),
                     List.of(), 0, null, null, 0, 4, 12),
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
             // Авианосец на один самолёт и галера на двух сухопутных.
-            new UnitDef("carrier", 180, 1, 8, 4, 3, Set.of(UnitRules.TAG_SEA, TransportRules.TAG_CARRIES_AIR),
+            new UnitDef("carrier", 180, 1, 8, 4, 3, Set.of(UnitTags.TAG_SEA, TransportRules.TAG_CARRIES_AIR),
                     List.of(), List.of(), 0, null, null, 1),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, 2));
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_SEA), List.of(), List.of(), 0, null, null, 2));
     /** Аэродром строится за один ход рабочего, как в правилах Conquests. */
     private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2,
             25, 0, 50, 100, 1, List.of(), 0, 240, 4, 50, 50,
@@ -77,7 +77,7 @@ class AirRulesTest {
 
         assertThat(WorkRules.canWork(world, worker, Job.AIRFIELD)).isEqualTo(WorkRules.Work.OK);
         WorkRules.start(world, worker, Job.AIRFIELD);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(WorkRules.has(world, at(20, 10), Job.AIRFIELD)).isTrue();
         assertThat(world.units().exists(worker)).isFalse();
@@ -102,7 +102,7 @@ class AirRulesTest {
         int fighter = world.addUnit(FIGHTER, 0, at(10, 10));
 
         // Соседняя клетка — не база: шагнуть туда самолёт не может.
-        assertThat(UnitRules.canMove(world, fighter, at(11, 11))).isEqualTo(UnitRules.Move.TERRAIN);
+        assertThat(UnitMovement.canMove(world, fighter, at(11, 11))).isEqualTo(UnitMovement.Move.TERRAIN);
         assertThat(AirRules.base(world, 0, at(10, 10))).isTrue();
         assertThat(AirRules.base(world, 0, at(50, 50))).isFalse();
         assertThat(AirRules.base(world, 0, at(20, 10))).isFalse();
@@ -155,15 +155,15 @@ class AirRulesTest {
         assertThat(AirRules.canRebase(world, fighter, at(30, 12))).isEqualTo(AirRules.Rebase.NO_BASE);
         assertThat(AirRules.rebase(world, fighter, at(30, 10))).isEqualTo(AirRules.Rebase.OK);
         assertThat(world.units().carrier(fighter)).isEqualTo(carrier);
-        assertThat(UnitRules.canStand(world, fighter, at(30, 10))).isEqualTo(UnitRules.Move.OK);
+        assertThat(UnitMovement.canStand(world, fighter, at(30, 10))).isEqualTo(UnitMovement.Move.OK);
         // Палуба на один самолёт занята.
         assertThat(AirRules.canRebase(world, second, at(30, 10))).isEqualTo(AirRules.Rebase.NO_BASE);
 
-        assertThat(UnitRules.move(world, carrier, at(31, 11))).isEqualTo(UnitRules.Move.OK);
+        assertThat(UnitMovement.move(world, carrier, at(31, 11))).isEqualTo(UnitMovement.Move.OK);
         assertThat(world.units().tile(fighter)).isEqualTo(at(31, 11));
 
         // Со следующего хода самолёт улетает с палубы на базу и освобождает место.
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(AirRules.rebase(world, fighter, at(10, 10))).isEqualTo(AirRules.Rebase.OK);
         assertThat(world.units().carrier(fighter)).isEqualTo(World.NONE);
         assertThat(TransportRules.hangarSpace(world, carrier)).isEqualTo(1);
@@ -177,7 +177,7 @@ class AirRulesTest {
         world.addUnit(CARRIER, 0, at(28, 10));
         world.addUnit(GALLEY, 0, at(30, 10));
 
-        assertThat(UnitRules.canMove(world, warrior, at(28, 10))).isEqualTo(UnitRules.Move.TERRAIN);
+        assertThat(UnitMovement.canMove(world, warrior, at(28, 10))).isEqualTo(UnitMovement.Move.TERRAIN);
         assertThat(AirRules.canRebase(world, fighter, at(30, 10))).isEqualTo(AirRules.Rebase.NO_BASE);
     }
 

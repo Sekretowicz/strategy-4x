@@ -98,22 +98,22 @@ class WorkRulesTest {
         assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.ROAD)).isEqualTo(3);
         assertThat(WorkRules.turnsLeft(world, at(24, 20), Job.ROAD)).isEqualTo(6);
 
-        UnitRules.endTurn(world);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(WorkRules.has(world, at(20, 20), Job.ROAD)).isFalse();
         // Занятого рабочего «следующий юнит» не предлагает.
-        assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(World.NONE);
-        UnitRules.endTurn(world);
+        assertThat(UnitOrders.nextUnitToMove(world, 0, World.NONE)).isEqualTo(World.NONE);
+        UnitTurn.endTurn(world);
 
         assertThat(WorkRules.has(world, at(20, 20), Job.ROAD)).isTrue();
         assertThat(world.units().job(flat)).isZero();
         assertThat(world.tileJob(at(20, 20), Job.ROAD.slot())).isZero();
         assertThat(WorkRules.has(world, at(24, 20), Job.ROAD)).isFalse();
         assertThat(world.units().job(hill)).isNotZero();
-        assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(flat);
+        assertThat(UnitOrders.nextUnitToMove(world, 0, World.NONE)).isEqualTo(flat);
 
         for (int turn = 0; turn < 3; turn++) {
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(WorkRules.has(world, at(24, 20), Job.ROAD)).isTrue();
     }
@@ -133,13 +133,13 @@ class WorkRulesTest {
         assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.MINE)).isEqualTo(3);
         assertThat(WorkRules.turnsLeft(world, at(30, 30), Job.MINE)).isEqualTo(4);
         for (int turn = 0; turn < 3; turn++) {
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(WorkRules.has(world, at(20, 20), Job.MINE)).isTrue();
         assertThat(world.units().job(first)).isZero();
         assertThat(world.units().job(second)).isZero();
         assertThat(WorkRules.has(world, at(30, 30), Job.MINE)).isFalse();
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(WorkRules.has(world, at(30, 30), Job.MINE)).isTrue();
     }
 
@@ -210,20 +210,20 @@ class WorkRulesTest {
         world.setTileImprovements(at(20, 20), Job.IRRIGATION.code() | Job.ROAD.code());
 
         WorkRules.start(world, worker, Job.MINE);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().job(worker)).isNotZero();
-        UnitRules.move(world, worker, at(21, 21));
+        UnitMovement.move(world, worker, at(21, 21));
         assertThat(world.units().job(worker)).isZero();
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         // Никто не работает — работа стоит, но вложенное не пропало.
         assertThat(WorkRules.progress(world, at(20, 20), Job.MINE)).isEqualTo(2);
         assertThat(WorkRules.turnsLeft(world, at(20, 20), Job.MINE)).isZero();
 
-        UnitRules.move(world, worker, at(20, 20));
-        UnitRules.endTurn(world);
+        UnitMovement.move(world, worker, at(20, 20));
+        UnitTurn.endTurn(world);
         WorkRules.start(world, worker, Job.MINE);
         for (int turn = 0; turn < 5; turn++) {
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(WorkRules.has(world, at(20, 20), Job.MINE)).isTrue();
         assertThat(WorkRules.has(world, at(20, 20), Job.IRRIGATION)).isFalse();
@@ -244,15 +244,15 @@ class WorkRulesTest {
         // Очко движения — три мелких; шаг по дороге стоит одно, даже на холмы.
         assertThat(world.moveScale()).isEqualTo(3);
         assertThat(world.units().moves(warrior)).isEqualTo(3);
-        assertThat(UnitRules.moveToward(world, warrior, at(24, 24), pathfinder, pathfinder.newScratch())).isEqualTo(3);
+        assertThat(UnitMovement.moveToward(world, warrior, at(24, 24), pathfinder, pathfinder.newScratch())).isEqualTo(3);
         assertThat(world.units().tile(warrior)).isEqualTo(at(23, 23));
         assertThat(world.units().moves(warrior)).isZero();
 
         // Сойти с дороги — обычная цена: всё очко.
-        UnitRules.move(world, offRoad, at(21, 19));
+        UnitMovement.move(world, offRoad, at(21, 19));
         assertThat(world.units().moves(offRoad)).isZero();
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().moves(warrior)).isEqualTo(3);
         assertThat(MapSnapshot.of(world).units().moveScale()).isEqualTo(3);
     }

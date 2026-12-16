@@ -43,7 +43,7 @@ final class VictoryFixture {
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(), List.of(), List.of()),
             new UnitDef("tank", 100, 1000, 8, 2, 3, Set.of(), List.of(), List.of()),
             new UnitDef("king", 0, 0, 1, 1, 3, Set.of(UnitDef.TAG_KING), List.of(), List.of()),
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY), List.of(), List.of(), 1));
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_FOUNDS_CITY), List.of(), List.of(), 1));
 
     static final int STEAM = 0;
     static final List<TechDef> TECHS = List.of(new TechDef("steam_power", "Steam Power", 5, 0, List.of(), false));

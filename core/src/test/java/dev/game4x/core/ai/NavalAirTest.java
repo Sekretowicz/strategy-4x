@@ -8,7 +8,9 @@ import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BombardRules;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -22,10 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Флот и авиация на войне: два берега через пролив, как в {@link SeaCampaignTest}. */
 class NavalAirTest {
 
-    private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE);
-    private static final Set<String> PLANE = Set.of(UnitRules.TAG_AIR, UnitRules.TAG_BUILDABLE, AirRules.TAG_BOMBS,
+    private static final Set<String> SHIP = Set.of(UnitTags.TAG_SEA, UnitTags.TAG_BUILDABLE);
+    private static final Set<String> PLANE = Set.of(UnitTags.TAG_AIR, UnitTags.TAG_BUILDABLE, AirRules.TAG_BOMBS,
             BombardRules.TAG_LETHAL_SEA);
-    private static final Set<String> FIGHTS = Set.of(UnitRules.TAG_AIR, UnitRules.TAG_BUILDABLE, AirRules.TAG_BOMBS,
+    private static final Set<String> FIGHTS = Set.of(UnitTags.TAG_AIR, UnitTags.TAG_BUILDABLE, AirRules.TAG_BOMBS,
             AirRules.TAG_INTERCEPTS);
     private static final int BASE = SeaCampaignTest.UNITS.size();
     static final int DESTROYER = BASE;
@@ -41,7 +43,7 @@ class NavalAirTest {
         units.add(new UnitDef("battleship", 300, 18, 12, 5, 3, SHIP, List.of(), List.of(), 0, null, null, 0, 0, 0, 8, 2, 2));
         units.add(new UnitDef("bomber", 100, 0, 2, 1, 3, PLANE, List.of(), List.of(), 0, null, null, 0, 4, 27, 12, 0, 3));
         units.add(new UnitDef("fighter", 80, 4, 2, 1, 3, FIGHTS, List.of(), List.of(), 0, null, null, 0, 8, 24, 6, 0, 1));
-        units.add(new UnitDef("carrier", 270, 1, 7, 6, 3, Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE,
+        units.add(new UnitDef("carrier", 270, 1, 7, 6, 3, Set.of(UnitTags.TAG_SEA, UnitTags.TAG_BUILDABLE,
                 TransportRules.TAG_CARRIES_AIR), List.of(), List.of(), 0, null, null, 3));
         UNITS = List.copyOf(units);
     }
@@ -65,7 +67,7 @@ class NavalAirTest {
     private World world() {
         World world = fixture.world();
         CityFounding.place(world, 0, port, 3, null, true);
-        UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, port));
+        UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, port));
         CityFounding.place(world, 1, target, 2, null, true);
         world.diplomacy().setWar(0, 1, true);
         return world;
@@ -112,7 +114,7 @@ class NavalAirTest {
         Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
         assertThat(world.units().moves(ship)).isZero();
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         int marine = world.addUnit(SeaCampaignTest.MARINE, 0, port);
         world.units().setOrder(marine, UnitOrder.ASSAULT.ordinal(), target, 0);
         Barrage.fire(world, 0, true, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
@@ -135,7 +137,7 @@ class NavalAirTest {
         assertThat(world.units().hitPoints(battleship)).isEqualTo(world.units().maxHitPoints(battleship));
 
         // На суше ранить больше некого — самолёты с палубы топят корабль.
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         world.units().setHitPoints(defender, 1);
         Barrage.fly(world, 0, AirMissionsTest.dice(0, 99), MilitaryTrace.NONE);
         assertThat(world.units().exists(battleship)).isFalse();

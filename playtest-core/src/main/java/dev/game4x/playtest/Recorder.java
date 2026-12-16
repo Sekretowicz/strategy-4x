@@ -30,7 +30,7 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.TradeRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.mechanics.VictoryRules;
 import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
@@ -221,7 +221,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     }
 
     private static Metric kind(UnitDef def) {
-        if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+        if (def.tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
             return Metric.SETTLERS;
         }
         if (UnitRole.TERRAFORM.of(def)) {
@@ -340,13 +340,13 @@ final class Recorder implements MilitaryTrace, WorldEvents {
 
     private boolean settler(int unit) {
         return world.units().exists(unit) && world.units().owner(unit) < players
-                && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY);
+                && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY);
     }
 
     /** Рабочий человека без приказа и без работы: такому ИИ сам выбрал бы дело. */
     private boolean idleWorker(int unit) {
         return world.units().exists(unit) && world.units().owner(unit) == human && WorkerPlanner.isWorker(world, unit)
-                && !world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                && !world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                 && world.units().order(unit) == UnitOrder.NONE.ordinal() && world.units().job(unit) == 0;
     }
 
@@ -969,7 +969,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
     boolean settlersLeft() {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (world.units().exists(unit) && world.units().owner(unit) < players
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 return true;
             }
         }

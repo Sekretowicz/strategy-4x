@@ -23,7 +23,7 @@
   пакета (`src/main/java/dev/game4x/core/<пакет>/CLAUDE.md`). Он подгружается, когда читаешь исходники пакета;
   тесты лежат в `src/test` и его не подгружают — берясь за тест правил или ИИ, прочитай файл пакета сам.
 - `core.headless` — партия без окна, второй клиент границы ядра (ROADMAP 2a). `Autoplay` — ход всех игроков ИИ
-  в порядке прототипа (`AiPlayer.playTurn` с военным ИИ по номерам, `BarbarianAi.playTurn`, `DiseaseRules.endTurn`, `UnitRules.endTurn`,
+  в порядке прототипа (`AiPlayer.playTurn` с военным ИИ по номерам, `BarbarianAi.playTurn`, `DiseaseRules.endTurn`, `UnitTurn.endTurn`,
   `BarbarianRules.endTurn`, `OccupationRules.endTurn`) с одним явным `RandomGenerator`; `stage()` — на какой стадии
   оборвался ход; `afterPlayer(слушатель)` — кого звать сразу после хода ИИ каждого игрока (замер плейтеста видит
   решения ИИ до конца хода). `WorldCheck.check(world, report)` — инварианты мира (стопки, чужие в клетке и городе, границы,

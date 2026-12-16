@@ -21,7 +21,7 @@ import dev.game4x.core.mechanics.GovernmentRules;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;
@@ -296,7 +296,7 @@ public final class ProductionPlanner {
                 continue;
             }
             UnitDef def = world.units().def(unit);
-            if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            if (def.tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 settlers++;
                 // Поселенец, который стоит в городе, ждёт провожатого.
                 waiting |= world.units().tile(unit) == tile;
@@ -323,8 +323,8 @@ public final class ProductionPlanner {
             int build = world.cities().build(other);
             if (other != city && world.cities().construction(other) == World.NONE && build != World.NONE) {
                 UnitDef def = world.unitTypes().get(build);
-                settlers += def.tags().contains(UnitRules.TAG_FOUNDS_CITY) ? 1 : 0;
-                workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
+                settlers += def.tags().contains(UnitTags.TAG_FOUNDS_CITY) ? 1 : 0;
+                workers += !def.tags().contains(UnitTags.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
                 // Нужду замысла закрывает только то, что другой город достроит не позже этого: иначе островок,
                 // которому строить транспорт тридцать ходов, держал бы без кораблей всю верфь страны.
                 int theirs = CityProduction.turnsToBuild(world, other);
@@ -471,7 +471,7 @@ public final class ProductionPlanner {
             if (!land(def) || CityProduction.canBuild(world, city, type) != CityProduction.Build.OK) {
                 continue;
             }
-            if (UnitRole.SETTLE.of(def) && def.tags().contains(UnitRules.TAG_FOUNDS_CITY)
+            if (UnitRole.SETTLE.of(def) && def.tags().contains(UnitTags.TAG_FOUNDS_CITY)
                     && (settler == World.NONE || def.cost() < world.unitTypes().get(settler).cost())) {
                 settler = type;
             }
@@ -509,7 +509,7 @@ public final class ProductionPlanner {
             }
             Arrays.fill(terms, 0);
             if (!land(def)) {
-                if (def.tags().contains(UnitRules.TAG_AIR)) {
+                if (def.tags().contains(UnitTags.TAG_AIR)) {
                     if (AirRules.bomber(def) && bestBomb > 0) {
                         long might = MilitaryPower.bomb(def);
                         add(terms, Term.STRIKE, weights.bomber() * might * might * airPressure
@@ -570,7 +570,7 @@ public final class ProductionPlanner {
                         / (100L * bestDefense * bestDefense), BuildFocus.DEFENSE, civ, weights);
             }
             if (attacker(def) && campaignShort > 0) {
-                int amphibious = demand.overseas() && def.tags().contains(UnitRules.TAG_AMPHIBIOUS)
+                int amphibious = demand.overseas() && def.tags().contains(UnitTags.TAG_AMPHIBIOUS)
                         ? weights.amphibiousPercent() : 100;
                 add(terms, Term.CAMPAIGN, (long) weights.campaign() * campaignShort * def.attack() * def.attack()
                         * (def.moves() + 1) * amphibious / (200L * bestAttack * bestAttack), BuildFocus.OFFENSE, civ,
@@ -771,7 +771,7 @@ public final class ProductionPlanner {
     }
 
     private static boolean land(UnitDef def) {
-        return !def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(UnitRules.TAG_AIR);
+        return !def.tags().contains(UnitTags.TAG_SEA) && !def.tags().contains(UnitTags.TAG_AIR);
     }
 
     /** Сухопутный ли это тип, который ИИ держит для нападения. */

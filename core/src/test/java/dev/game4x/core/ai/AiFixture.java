@@ -20,7 +20,8 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
 import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -59,9 +60,9 @@ final class AiFixture {
     static final int WARRIOR = 2;
     static final int SPEARMAN = 3;
     static final int ARCHER = 4;
-    private static final String BUILDABLE = UnitRules.TAG_BUILDABLE;
+    private static final String BUILDABLE = UnitTags.TAG_BUILDABLE;
     static final List<UnitDef> UNITS = List.of(
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_FOUNDS_CITY), List.of(), List.of(), 2),
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_FOUNDS_CITY), List.of(), List.of(), 2),
             new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(BUILDABLE, WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
                     WorkRules.TAG_IRRIGATION), List.of(), List.of(), 1),
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(BUILDABLE), List.of(), List.of()),
@@ -150,7 +151,7 @@ final class AiFixture {
                 AiPlayer.playTurn(world, player, pathfinder, scratch, reach, random, trace, UnlockPlanner.DEFAULT,
                         WarDecision.Weights.NO_DICE);
             }
-            UnitRules.endTurn(world, pathfinder, scratch);
+            UnitTurn.endTurn(world, pathfinder, scratch);
         }
     }
 }

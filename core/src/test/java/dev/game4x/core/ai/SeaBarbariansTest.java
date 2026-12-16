@@ -12,7 +12,9 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.BarbarianRules.Camp;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -36,7 +38,7 @@ class SeaBarbariansTest {
     private static final int FRIGATE = 2;
     private static final int BOAT = 4;
     private static final int LINER = 5;
-    private static final Set<String> SEA = Set.of(UnitRules.TAG_SEA);
+    private static final Set<String> SEA = Set.of(UnitTags.TAG_SEA);
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(), List.of(), List.of()),
             new UnitDef("galley", 30, 1, 1, 3, 3, SEA, List.of(), List.of(), 0, "sailing", null),
@@ -87,7 +89,7 @@ class SeaBarbariansTest {
 
     private void turn(World world, RandomGenerator random) {
         BarbarianAi.playTurn(world, pathfinder, scratch, random);
-        UnitRules.endTurn(world, pathfinder, scratch);
+        UnitTurn.endTurn(world, pathfinder, scratch);
         BarbarianRules.endTurn(world, random);
     }
 
@@ -131,7 +133,7 @@ class SeaBarbariansTest {
         }
         assertThat(BarbarianRules.ships(world)).isEqualTo(2).isEqualTo(BarbarianRules.maxShips(world));
         for (int unit = 0; unit < world.units().slots(); unit++) {
-            if (world.units().exists(unit) && world.units().def(unit).tags().contains(UnitRules.TAG_SEA)) {
+            if (world.units().exists(unit) && world.units().def(unit).tags().contains(UnitTags.TAG_SEA)) {
                 assertThat(world.units().def(unit).id()).isEqualTo("galley");
                 assertThat(world.map().isWater(world.units().tile(unit))).isTrue();
             }
@@ -169,7 +171,7 @@ class SeaBarbariansTest {
         RandomGenerator random = new SplittableRandom(5);
         int galley = world.addUnit(GALLEY, world.barbarianPlayer(), at(24, 20));
         int liner = world.addUnit(LINER, 0, at(26, 20));
-        UnitRules.fortify(world, liner);
+        UnitOrders.fortify(world, liner);
 
         for (int n = 0; n < 10; n++) {
             turn(world, random);

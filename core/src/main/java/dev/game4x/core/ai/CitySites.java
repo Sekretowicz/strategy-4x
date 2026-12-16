@@ -8,7 +8,7 @@ import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.CityYield;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -136,7 +136,7 @@ public final class CitySites {
         for (int unit = 0; holdGoals && unit < world.units().slots(); unit++) {
             if (world.units().exists(unit) && world.units().owner(unit) == player
                     && world.units().order(unit) == UnitOrder.GO_TO.ordinal()
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                     && canFound(world.units().goal(unit))) {
                 reserve(world.units().goal(unit));
             }

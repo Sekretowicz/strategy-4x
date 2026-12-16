@@ -10,7 +10,9 @@ import dev.game4x.core.mechanics.BombardRules;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -111,7 +113,7 @@ public final class CoastGuard implements Fleet {
             } else if (mark != World.NONE || shore != World.NONE) {
                 int near = stand(world, unit, mark != World.NONE ? mark : shore, area);
                 if (near != World.NONE && near != world.units().tile(unit)) {
-                    UnitRules.moveToward(world, unit, near, pathfinder, scratch);
+                    UnitMovement.moveToward(world, unit, near, pathfinder, scratch);
                 }
             } else if (world.units().order(unit) != UnitOrder.SENTRY.ordinal()
                     || world.cityAt(world.units().tile(unit)) == World.NONE) {
@@ -147,7 +149,7 @@ public final class CoastGuard implements Fleet {
                 continue;
             }
             if (stand != world.units().tile(unit)) {
-                UnitRules.moveToward(world, unit, stand, pathfinder, scratch);
+                UnitMovement.moveToward(world, unit, stand, pathfinder, scratch);
             }
             guard(world, unit, guards, pathfinder, scratch);
         }
@@ -193,7 +195,7 @@ public final class CoastGuard implements Fleet {
             for (int i = 0; i < count; i++) {
                 int tile = area[i];
                 if (!world.map().isWater(tile) || world.waterBodyOf(tile) != body
-                        || tile != from && UnitRules.canStand(world, carrier, tile) != UnitRules.Move.OK) {
+                        || tile != from && UnitMovement.canStand(world, carrier, tile) != UnitMovement.Move.OK) {
                     continue;
                 }
                 long shield = (cover[tile] + deck) * coverPercent / 100 + hull;
@@ -270,7 +272,7 @@ public final class CoastGuard implements Fleet {
         }
         if (best != World.NONE) {
             guards[best] = true;
-            UnitRules.moveToward(world, best, tile, pathfinder, scratch);
+            UnitMovement.moveToward(world, best, tile, pathfinder, scratch);
         }
     }
 
@@ -289,7 +291,7 @@ public final class CoastGuard implements Fleet {
         int best = World.NONE;
         long bestScore = 0;
         for (int other = 0; other < world.units().slots(); other++) {
-            if (!world.units().exists(other) || !world.units().def(other).tags().contains(UnitRules.TAG_SEA)
+            if (!world.units().exists(other) || !world.units().def(other).tags().contains(UnitTags.TAG_SEA)
                     || !DiplomacyRules.atWar(world, player, world.units().owner(other))) {
                 continue;
             }
@@ -335,7 +337,7 @@ public final class CoastGuard implements Fleet {
         int best = World.NONE;
         long bestScore = 0;
         for (int other = 0; other < world.units().slots(); other++) {
-            if (!world.units().exists(other) || !world.units().def(other).tags().contains(UnitRules.TAG_SEA)
+            if (!world.units().exists(other) || !world.units().def(other).tags().contains(UnitTags.TAG_SEA)
                     || !DiplomacyRules.atWar(world, player, world.units().owner(other))) {
                 continue;
             }
@@ -371,7 +373,7 @@ public final class CoastGuard implements Fleet {
         for (int i = 0; i < count; i++) {
             int tile = area[i];
             if (tile == target || !world.map().isWater(tile) || world.waterBodyOf(tile) != body
-                    || tile != from && UnitRules.canStand(world, ship, tile) != UnitRules.Move.OK) {
+                    || tile != from && UnitMovement.canStand(world, ship, tile) != UnitMovement.Move.OK) {
                 continue;
             }
             int far = grid.distance(tile, target);
@@ -462,7 +464,7 @@ public final class CoastGuard implements Fleet {
         if (grid.distance(world.units().tile(ship), prey) > 1) {
             int near = approach(world, ship, prey);
             if (near != World.NONE) {
-                UnitRules.moveToward(world, ship, near, pathfinder, scratch);
+                UnitMovement.moveToward(world, ship, near, pathfinder, scratch);
             }
         }
         if (grid.distance(world.units().tile(ship), prey) != 1 || world.units().moves(ship) <= 0
@@ -512,7 +514,7 @@ public final class CoastGuard implements Fleet {
         for (int d = 0; d < directions; d++) {
             int tile = neighbors[prey * directions + d];
             if (tile != GridTopology.NO_TILE && world.map().isWater(tile)
-                    && (tile == from || UnitRules.canStand(world, ship, tile) == UnitRules.Move.OK)
+                    && (tile == from || UnitMovement.canStand(world, ship, tile) == UnitMovement.Move.OK)
                     && (best == World.NONE || grid.distance(from, tile) < grid.distance(from, best))) {
                 best = tile;
             }
@@ -526,7 +528,7 @@ public final class CoastGuard implements Fleet {
         int from = world.units().tile(ship);
         int city = world.cityAt(from);
         if (city != World.NONE && world.cities().owner(city) == player) {
-            UnitRules.sentry(world, ship);
+            UnitOrders.sentry(world, ship);
             return;
         }
         GridTopology grid = world.map().grid();
@@ -542,9 +544,9 @@ public final class CoastGuard implements Fleet {
         if (home == World.NONE) {
             return;
         }
-        UnitRules.moveToward(world, ship, home, pathfinder, scratch);
+        UnitMovement.moveToward(world, ship, home, pathfinder, scratch);
         if (world.units().tile(ship) == home) {
-            UnitRules.sentry(world, ship);
+            UnitOrders.sentry(world, ship);
         }
     }
 }

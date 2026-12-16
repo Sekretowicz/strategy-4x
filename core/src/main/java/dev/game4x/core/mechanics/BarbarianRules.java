@@ -60,7 +60,7 @@ public final class BarbarianRules {
 
     /**
      * Конец хода варваров: лагеря получают юнитов и восстают, появляется новый лагерь. Звать после
-     * {@link UnitRules#endTurn}, чтобы игроки весь свой ход видели, что в лагерях прибавилось.
+     * {@link UnitTurn#endTurn}, чтобы игроки весь свой ход видели, что в лагерях прибавилось.
      */
     public static void endTurn(World world, RandomGenerator random) {
         BarbarianParams params = world.rules().barbarians();
@@ -162,7 +162,7 @@ public final class BarbarianRules {
         int count = 0;
         for (int unit = 0; unit < world.units().slots(); unit++) {
             count += world.units().exists(unit) && world.units().owner(unit) == world.barbarianPlayer()
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_SEA) ? 1 : 0;
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_SEA) ? 1 : 0;
         }
         return count;
     }
@@ -188,7 +188,7 @@ public final class BarbarianRules {
         }
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (def.tags().contains(UnitRules.TAG_SEA) && def.attack() > world.unitTypes().get(best).attack()
+            if (def.tags().contains(UnitTags.TAG_SEA) && def.attack() > world.unitTypes().get(best).attack()
                     && def.civs().size() != 1 && widelyKnown(world, world.unitTypeTech(type))) {
                 best = type;
             }
@@ -288,7 +288,7 @@ public final class BarbarianRules {
     }
 
     private static void spawn(World world, int tile, int type) {
-        UnitRules.fortify(world, world.addUnit(type, world.barbarianPlayer(), tile));
+        UnitOrders.fortify(world, world.addUnit(type, world.barbarianPlayer(), tile));
     }
 
     /** Может ли варвар ограбить город на соседней клетке: в городе не должно быть юнитов. */
@@ -300,8 +300,8 @@ public final class BarbarianRules {
         int city = world.cityAt(tile);
         return city != World.NONE && world.cities().owner(city) != world.barbarianPlayer()
                 && world.units().firstAt(tile) == World.NONE && world.units().def(unit).attack() > 0
-                && !world.units().def(unit).tags().contains(UnitRules.TAG_SEA)
-                && !world.units().def(unit).tags().contains(UnitRules.TAG_AIR);
+                && !world.units().def(unit).tags().contains(UnitTags.TAG_SEA)
+                && !world.units().def(unit).tags().contains(UnitTags.TAG_AIR);
     }
 
     /**
@@ -394,7 +394,7 @@ public final class BarbarianRules {
         if (verdict == Camp.OK) {
             world.barbarians().addCamp(tile);
             int guard = world.addUnit(unitType(world, world.barbarians().basicType()), world.barbarianPlayer(), tile);
-            UnitRules.fortify(world, guard);
+            UnitOrders.fortify(world, guard);
         }
         return verdict;
     }
@@ -437,7 +437,7 @@ public final class BarbarianRules {
 
     /**
      * Юнит игрока, вошедший в лагерь, разоряет его: лагерь исчезает, владелец юнита получает золото
-     * ({@code BarbarianParams.campGold}). Зовут {@link UnitRules#move} после шага и
+     * ({@code BarbarianParams.campGold}). Зовут {@link UnitMovement#move} после шага и
      * {@link CombatRules#attack}, когда победитель занял клетку.
      *
      * @return разорён ли лагерь

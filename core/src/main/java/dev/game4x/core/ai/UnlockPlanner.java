@@ -7,7 +7,7 @@ import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.ResearchRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;
@@ -242,7 +242,7 @@ public final class UnlockPlanner implements ResearchPlanner {
         if (def.tags().contains(UnitDef.TAG_AIR) || !role.of(def)) {
             return 0;
         }
-        boolean sea = def.tags().contains(UnitRules.TAG_SEA);
+        boolean sea = def.tags().contains(UnitTags.TAG_SEA);
         return switch (role) {
             case OFFENSE -> sea ? 0 : def.attack();
             case DEFENSE -> sea ? 0 : def.defense();

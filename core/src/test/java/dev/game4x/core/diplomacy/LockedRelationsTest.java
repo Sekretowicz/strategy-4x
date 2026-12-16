@@ -1,6 +1,6 @@
 package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DealRules.Kind;
@@ -53,8 +53,8 @@ class LockedRelationsTest {
         int attacker = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(11, 11));
 
         // Пустой город союзника шагом не занять.
-        assertThat(UnitRules.canCapture(world, attacker, fixture.at(12, 12))).isFalse();
-        assertThat(UnitRules.move(world, attacker, fixture.at(12, 12))).isEqualTo(UnitRules.Move.FOREIGN);
+        assertThat(UnitMovement.canCapture(world, attacker, fixture.at(12, 12))).isFalse();
+        assertThat(UnitMovement.move(world, attacker, fixture.at(12, 12))).isEqualTo(UnitMovement.Move.FOREIGN);
         assertThat(world.cities().owner(city)).isEqualTo(1);
 
         world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(12, 12));

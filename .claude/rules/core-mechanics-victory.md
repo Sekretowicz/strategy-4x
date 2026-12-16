@@ -10,7 +10,7 @@ paths:
 Общее о правилах — `core/src/main/java/dev/game4x/core/mechanics/CLAUDE.md`.
 
 `core.mechanics.VictoryRules` — победа и выбывание (`GameRules.victory`, `VictoryParams`: режимы `Mode`, предел ходов,
-пределы и цены очков; `NONE` — победы нет): `endTurn` (последним в `UnitRules.endTurn`) начисляет очки за точки
+пределы и цены очков; `NONE` — победы нет): `endTurn` (последним в `UnitTurn.endTurn`) начисляет очки за точки
 победы (`World.victoryLocations`, `holder`), ведёт счёт, стирает выбывших (уничтоженных — `destroyed` — и при `NONE`;
 потерю города `cityTaken` считает тоже всегда) (`defeat`: юниты и колонии пропадают, войны с выбывшим кончаются,
 города сносятся — `CityTransfer.raze`, `World.removeCity`, после него номера городов непостоянны) и ищет победителя

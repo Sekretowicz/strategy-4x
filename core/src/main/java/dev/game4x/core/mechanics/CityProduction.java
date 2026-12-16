@@ -33,7 +33,7 @@ public final class CityProduction {
         NO_CITY,
         /** Такого типа юнита нет. */
         UNKNOWN_TYPE,
-        /** Этот тип в городах не строят: нет метки {@link UnitRules#TAG_BUILDABLE} или цены. */
+        /** Этот тип в городах не строят: нет метки {@link UnitTags#TAG_BUILDABLE} или цены. */
         NOT_BUILDABLE,
         /** Корабль строят только в городе у воды. */
         NEEDS_COAST,
@@ -75,7 +75,7 @@ public final class CityProduction {
     public static boolean availableTo(World world, int player, int unitType) {
         UnitDef def = world.unitTypes().get(unitType);
         CivDef civ = world.players().playerCiv(player);
-        return def.cost() > 0 && def.tags().contains(UnitRules.TAG_BUILDABLE)
+        return def.cost() > 0 && def.tags().contains(UnitTags.TAG_BUILDABLE)
                 && (civ == null || def.civs().isEmpty() || def.civs().contains(civ.id()));
     }
 
@@ -88,7 +88,7 @@ public final class CityProduction {
             return Build.UNKNOWN_TYPE;
         }
         UnitDef def = world.unitTypes().get(unitType);
-        if (def.cost() <= 0 || !def.tags().contains(UnitRules.TAG_BUILDABLE)) {
+        if (def.cost() <= 0 || !def.tags().contains(UnitTags.TAG_BUILDABLE)) {
             return Build.NOT_BUILDABLE;
         }
         int owner = world.cities().owner(city);
@@ -100,7 +100,7 @@ public final class CityProduction {
         if (tech != World.NONE && !world.players().knows(owner, tech)) {
             return Build.NO_TECH;
         }
-        if (def.tags().contains(UnitRules.TAG_SEA) && !atWater(world, world.cities().tile(city))) {
+        if (def.tags().contains(UnitTags.TAG_SEA) && !atWater(world, world.cities().tile(city))) {
             return Build.NEEDS_COAST;
         }
         // Как в Civ3: нужен каждый ресурс, и дойти он должен до самого города. Без него тип не строится, а
@@ -171,7 +171,7 @@ public final class CityProduction {
         int best = World.NONE;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (def.defense() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
+            if (def.defense() <= 0 || def.tags().contains(UnitTags.TAG_SEA) || def.tags().contains(UnitTags.TAG_AIR)
                     || canBuild(world, city, type) != Build.OK) {
                 continue;
             }

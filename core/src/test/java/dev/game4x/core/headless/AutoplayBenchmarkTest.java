@@ -7,7 +7,7 @@ import dev.game4x.core.ai.Reach;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.OccupationRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -87,7 +87,7 @@ class AutoplayBenchmarkTest {
             stages[0] += -t + (t = System.nanoTime());
             BarbarianAi.playTurn(world, pathfinder, scratch, random, MilitaryTrace.NONE);
             stages[1] += -t + (t = System.nanoTime());
-            UnitRules.endTurn(world, pathfinder, scratch);
+            UnitTurn.endTurn(world, pathfinder, scratch);
             stages[2] += -t + (t = System.nanoTime());
             BarbarianRules.endTurn(world, random);
             stages[3] += -t + (t = System.nanoTime());

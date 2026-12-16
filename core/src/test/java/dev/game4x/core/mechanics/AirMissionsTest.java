@@ -36,14 +36,14 @@ public class AirMissionsTest {
     public static final int STEALTH = 2;
     public static final int SPEARMAN = 3;
     public static final int FLAK = 4;
-    private static final Set<String> BOMBS = Set.of(UnitRules.TAG_AIR, AirRules.TAG_BOMBS,
+    private static final Set<String> BOMBS = Set.of(UnitTags.TAG_AIR, AirRules.TAG_BOMBS,
             BombardRules.TAG_LETHAL_LAND, BombardRules.TAG_LETHAL_SEA);
     public static final List<UnitDef> UNITS = List.of(
             // Числа Conquests: бомбардировщик 0.2, обстрел 12, три выстрела, радиус 10; истребитель 4.2, радиус 6.
             new UnitDef("bomber", 100, 0, 2, 1, 3, BOMBS, List.of(), List.of(), 0, null, null, 0, 10, 30, 12, 0, 3),
-            new UnitDef("fighter", 80, 4, 2, 1, 3, Set.of(UnitRules.TAG_AIR, AirRules.TAG_BOMBS,
+            new UnitDef("fighter", 80, 4, 2, 1, 3, Set.of(UnitTags.TAG_AIR, AirRules.TAG_BOMBS,
                     AirRules.TAG_INTERCEPTS), List.of(), List.of(), 0, null, null, 0, 6, 18, 3, 0, 1),
-            new UnitDef("stealth_bomber", 240, 0, 2, 1, 3, Set.of(UnitRules.TAG_AIR, AirRules.TAG_BOMBS,
+            new UnitDef("stealth_bomber", 240, 0, 2, 1, 3, Set.of(UnitTags.TAG_AIR, AirRules.TAG_BOMBS,
                     AirRules.TAG_STEALTH, BombardRules.TAG_LETHAL_LAND), List.of(), List.of(), 0, null, null, 0,
                     10, 30, 12, 0, 3),
             new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(), List.of(), List.of()),
@@ -173,7 +173,7 @@ public class AirMissionsTest {
         assertThat(world.units().exists(target)).isFalse();
 
         // С новым ходом истребитель снова на страже.
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(AirRules.interceptor(world, 0, field)).isEqualTo(fighter);
     }
 
@@ -295,7 +295,7 @@ public class AirMissionsTest {
         assertThat(AirRules.patrol(world, fighter)).isTrue();
         assertThat(world.units().order(fighter)).isEqualTo(UnitOrder.INTERCEPT.ordinal());
         // Дежурного «следующий юнит» игроку не предлагает.
-        assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isNotEqualTo(fighter);
+        assertThat(UnitOrders.nextUnitToMove(world, 0, World.NONE)).isNotEqualTo(fighter);
 
         AirRules.bomb(world, fighter, field, dice(0, 0), null);
         assertThat(AirRules.patrolling(world, fighter)).isFalse();

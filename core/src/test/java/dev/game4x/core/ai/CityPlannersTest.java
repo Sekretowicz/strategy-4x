@@ -11,7 +11,7 @@ import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -479,7 +479,7 @@ class CityPlannersTest {
             world.addBuilding(city, building);
         }
         for (int i = 0; i < 3; i++) {
-            UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20)));
+            UnitOrders.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20)));
         }
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
 

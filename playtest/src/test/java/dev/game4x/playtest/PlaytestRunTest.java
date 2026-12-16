@@ -267,7 +267,7 @@ class PlaytestRunTest {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             settler = world.units().exists(unit) && world.units().owner(unit) == 0 ? unit : settler;
         }
-        int city = dev.game4x.core.mechanics.UnitRules.foundCity(world, settler, null);
+        int city = dev.game4x.core.mechanics.UnitCommands.foundCity(world, settler, null);
         assertThat(city).isNotEqualTo(World.NONE);
         dev.game4x.core.mechanics.CityTransfer.defect(world, city, 1);
         run.turnPlayed();

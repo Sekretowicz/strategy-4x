@@ -13,7 +13,10 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CityFounding;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitCommands;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -37,7 +40,7 @@ class AiUpgradeTest {
     private static final List<TechDef> TECHS = List.of(new TechDef("bronze", "Bronze Working", 1, 0, List.of(), false),
             new TechDef("feudalism", "Feudalism", 1, 0, List.of(), false),
             new TechDef("optics", "Optics", 1, 0, List.of(), false));
-    private static final Set<String> UPGRADES = Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_UPGRADES);
+    private static final Set<String> UPGRADES = Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_UPGRADES);
     private static final int WARRIOR = 0;
     private static final int SPEARMAN = 1;
     private static final int PIKEMAN = 2;
@@ -48,12 +51,12 @@ class AiUpgradeTest {
             new UnitDef("warrior", 10, 1, 1, 1, 3, UPGRADES, List.of("spearman"), List.of(), 0, null, Set.of()),
             new UnitDef("spearman", 20, 1, 2, 1, 4, UPGRADES, List.of("pikeman"), List.of(), 0, "bronze", Set.of()),
             new UnitDef("pikeman", 30, 1, 2, 1, 4, UPGRADES, List.of(), List.of(), 0, "feudalism", Set.of()),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_UPGRADES,
-                    UnitRules.TAG_SEA), List.of("caravel"), List.of(), 0, null, Set.of()),
-            new UnitDef("caravel", 40, 1, 2, 3, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_SEA), List.of(),
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_UPGRADES,
+                    UnitTags.TAG_SEA), List.of("caravel"), List.of(), 0, null, Set.of()),
+            new UnitDef("caravel", 40, 1, 2, 3, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_SEA), List.of(),
                     List.of(), 0, "optics", Set.of()),
             // Улучшаться не умеет, хотя цепочка есть.
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of("spearman"), List.of(),
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of("spearman"), List.of(),
                     0, null, Set.of()));
     private static final int BARRACKS = 0;
     private static final int HARBOR = 1;
@@ -128,7 +131,7 @@ class AiUpgradeTest {
 
         assertThat(world.units().type(unit)).isEqualTo(WARRIOR);
         assertThat(world.players().playerGold(0)).isEqualTo(1000);
-        assertThat(UnitRules.canUpgrade(world, unit)).isEqualTo(UnitRules.Upgrade.OK);
+        assertThat(UnitCommands.canUpgrade(world, unit)).isEqualTo(UnitCommands.Upgrade.OK);
     }
 
     @Test
@@ -143,8 +146,8 @@ class AiUpgradeTest {
         world.players().setPlayerGold(0, 30);
         int spare = world.addUnit(WARRIOR, 0, world.cities().tile(home));
         int guard = world.addUnit(WARRIOR, 0, world.cities().tile(home));
-        UnitRules.fortify(world, spare);
-        UnitRules.fortify(world, guard);
+        UnitOrders.fortify(world, spare);
+        UnitOrders.fortify(world, guard);
         int lone = world.addUnit(WARRIOR, 0, world.cities().tile(far));
         int other = CityFounding.found(world, 0, at(4, 16), "Lonely");
         int last = world.addUnit(WARRIOR, 0, world.cities().tile(other));
@@ -160,9 +163,9 @@ class AiUpgradeTest {
         assertThat(world.units().tile(lone)).isEqualTo(world.cities().tile(far));
 
         for (int turn = 0; turn < 4 && world.units().tile(spare) != world.cities().tile(fort); turn++) {
-            UnitRules.endTurn(world, pathfinder, scratch);
+            UnitTurn.endTurn(world, pathfinder, scratch);
         }
-        UnitRules.endTurn(world, pathfinder, scratch);
+        UnitTurn.endTurn(world, pathfinder, scratch);
         AiPlayer.upgrade(world, 0);
         assertThat(world.units().tile(spare)).isEqualTo(world.cities().tile(fort));
         assertThat(world.units().type(spare)).isEqualTo(SPEARMAN);

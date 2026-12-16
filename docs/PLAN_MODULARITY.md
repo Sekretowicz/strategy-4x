@@ -78,11 +78,11 @@ core ◄── ui (общий слой GUI: экраны, раскладка, л
 абстрактными: сейчас они терпимы к позициям вне карты, а выведенные из номерных форм бросали бы исключение; вернуться, когда
 появится `HexGrid`.
 
-Осталось (не механическая правка, нужно решение): цикл `diplomacy ↔ mechanics`. Узел — `UnitRules.endTurn` вызывает
+Осталось (не механическая правка, нужно решение): цикл `diplomacy ↔ mechanics`. Узел — `UnitTurn.endTurn` вызывает
 `DealRules.endTurn` посреди метода (порядок хода влияет на отпечаток), и `TradeRules` ↔ `DealRules` зовут друг друга
 (`received`, `kind/giver/arg`; `holds` у сделок проверяет `TradeRules.linked`). `DiplomacyRules`, `AttitudeRules` правил не
 импортируют, значит они уже «нижние»; `WarRules` зависит от `UnitRules` только константами `TAG_SEA/TAG_AIR`. Варианты:
-(1) слой хода `core.turn` — разрезать `UnitRules.endTurn` на части до и после сделок и вызывать их из него; (2) вынести
+(1) слой хода `core.turn` — разрезать `UnitTurn.endTurn` на части до и после сделок и вызывать их из него; (2) вынести
 разбор пунктов сделки (`kind/giver/arg/amount`, `Kind`) в нижний класс `DealItem`. Рекомендация: оба вместе, после Фазы 5.
 До тех пор пара `diplomacy<->mechanics` остаётся в белом списке `ArchitectureTest`.
 
@@ -219,7 +219,7 @@ Gate: тесты импортёра (`Civ3RulesetTest`, `WondersImportTest`) б�
 
 ## Фаза 7. Опционально
 
-- `CityRules` разрезан на `CityFounding`, `CityBorders`, `CityWorkers`, `CityTransfer`, `CityProduction`, `CityHurry`, `CityYield` (СДЕЛАНО, без фасада). `UnitRules` (39 публичных методов): разрезать по темам после прочтения.
+- `CityRules` разрезан на `CityFounding`, `CityBorders`, `CityWorkers`, `CityTransfer`, `CityProduction`, `CityHurry`, `CityYield` (СДЕЛАНО, без фасада). `UnitRules` разрезан на `UnitMovement`, `UnitOrders`, `UnitCommands`, `UnitTurn`, `UnitTags` (СДЕЛАНО, без фасада).
 - `WorldEvents` и `MilitaryTrace`: разделить по темам, только если слушателей станет больше двух.
 
 ## Порядок

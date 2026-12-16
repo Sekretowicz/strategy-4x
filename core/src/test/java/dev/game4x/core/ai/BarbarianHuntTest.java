@@ -4,7 +4,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -62,15 +62,15 @@ class BarbarianHuntTest {
         log.world = world;
         CityFounding.place(world, 0, home, 3, null, true);
         for (int i = 0; i < 2; i++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, home));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, home));
         }
         for (int i = 0; i < 3; i++) {
-            UnitRules.fortify(world, world.addUnit(ARCHER, 0, home));
+            UnitOrders.fortify(world, world.addUnit(ARCHER, 0, home));
         }
         CityFounding.place(world, 1, fixture.at(50, 30), 3, null, true);
-        UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, fixture.at(50, 30)));
+        UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, fixture.at(50, 30)));
         world.barbarians().addCamp(camp);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), camp));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), camp));
         return world;
     }
 
@@ -115,7 +115,7 @@ class BarbarianHuntTest {
         // Второй лагерь — у самых границ: угроза своей земле, на него идут и в войну.
         int near = fixture.at(15, 31);
         world.barbarians().addCamp(near);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), near));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), near));
 
         fixture.play(world, 15, new SplittableRandom(3), log);
 

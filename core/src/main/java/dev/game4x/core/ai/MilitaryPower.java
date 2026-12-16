@@ -8,7 +8,7 @@ import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.Arrays;
@@ -301,7 +301,7 @@ public final class MilitaryPower {
             }
             UnitDef def = world.units().def(unit);
             int at = world.units().tile(unit);
-            if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)
+            if (def.attack() <= 0 || def.tags().contains(UnitTags.TAG_SEA) || def.tags().contains(UnitTags.TAG_AIR)
                     || grid.distance(tile, at) > radius
                     || world.units().carrier(unit) == World.NONE && world.continentOf(at) != continent) {
                 continue;

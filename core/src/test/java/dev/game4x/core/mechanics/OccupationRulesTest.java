@@ -33,9 +33,9 @@ class OccupationRulesTest {
     private static final int WARRIOR = 0;
     private static final int WORKER = 1;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
     private static final int DESPOTISM = 0;
     private static final int REPUBLIC = 1;
     /** Числа стандартных правил Civ3: шесть ступеней отношения к культуре, юнит усмиряет одного за ход. */

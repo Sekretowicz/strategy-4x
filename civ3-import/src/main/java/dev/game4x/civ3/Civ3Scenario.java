@@ -39,7 +39,6 @@ import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BombardRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.TileFeature;

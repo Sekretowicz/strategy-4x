@@ -15,7 +15,9 @@ import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.BarbarianRules.Camp;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -41,13 +43,13 @@ class BarbarianAiTest {
     private static final int SETTLER = 4;
     private static final int CHAMPION = 5;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_PILLAGE), List.of("swordsman"), List.of()),
-            new UnitDef("swordsman", 30, 3, 2, 1, 3, Set.of(UnitRules.TAG_PILLAGE), List.of(), List.of(), 0, "iron",
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_PILLAGE), List.of("swordsman"), List.of()),
+            new UnitDef("swordsman", 30, 3, 2, 1, 3, Set.of(UnitTags.TAG_PILLAGE), List.of(), List.of(), 0, "iron",
                     null),
-            new UnitDef("horseman", 30, 2, 1, 2, 3, Set.of(UnitRules.TAG_PILLAGE), List.of(), List.of(), 0, "riding",
+            new UnitDef("horseman", 30, 2, 1, 2, 3, Set.of(UnitTags.TAG_PILLAGE), List.of(), List.of(), 0, "riding",
                     null),
             new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(), List.of(), List.of()),
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY), List.of(), List.of(), 1),
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_FOUNDS_CITY), List.of(), List.of(), 1),
             new UnitDef("champion", 99, 100, 100, 1, 3, Set.of(), List.of(), List.of()));
     private static final int IRON = 0;
     private static final List<TechDef> TECHS = List.of(new TechDef("iron", "Iron Working", 3, 0, List.of(), false),
@@ -84,7 +86,7 @@ class BarbarianAiTest {
     /** Ход варваров и конец хода мира — в том порядке, в каком их зовёт игра. */
     private void turn(World world, RandomGenerator random) {
         BarbarianAi.playTurn(world, pathfinder, scratch, random);
-        UnitRules.endTurn(world, pathfinder, scratch);
+        UnitTurn.endTurn(world, pathfinder, scratch);
         BarbarianRules.endTurn(world, random);
     }
 
@@ -111,7 +113,7 @@ class BarbarianAiTest {
     private static void camp(World world, int tile, int extra) {
         assertThat(BarbarianRules.placeCamp(world, tile)).isEqualTo(Camp.OK);
         for (int n = 0; n < extra; n++) {
-            UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), tile));
+            UnitOrders.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), tile));
         }
     }
 
@@ -243,7 +245,7 @@ class BarbarianAiTest {
         world.players().setPlayerScienceRate(0, 100);
         world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 3; n++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
         world.setTileImprovements(at(22, 24), Job.MINE.addTo(0));
         camp(world, at(20, 20), 2);
@@ -275,7 +277,7 @@ class BarbarianAiTest {
         RandomGenerator random = new SplittableRandom(7);
         CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         for (int n = 0; n < 3; n++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
         camp(world, at(20, 20), 2);
 
@@ -299,7 +301,7 @@ class BarbarianAiTest {
         world.addUnit(SETTLER, 1, at(4, 4));
         CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         for (int n = 0; n < 3; n++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
         camp(world, at(20, 20), 0);
 
@@ -311,7 +313,7 @@ class BarbarianAiTest {
 
         world.players().learn(0, IRON);
         world.players().learn(1, IRON);
-        UnitRules.endTurn(world, pathfinder, scratch);
+        UnitTurn.endTurn(world, pathfinder, scratch);
         BarbarianRules.endTurn(world, random);
 
         assertThat(world.barbarians().campUprising(0)).isEqualTo(World.CAMP_RISEN);
@@ -356,7 +358,7 @@ class BarbarianAiTest {
         RandomGenerator random = new SplittableRandom(seed);
         CityFounding.place(world, 0, at(10, 10), 3, "North", false);
         CityFounding.place(world, 1, at(30, 30), 3, "South", false);
-        UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, at(30, 30)));
+        UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, at(30, 30)));
         world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 20; n++) {
             turn(world, random);

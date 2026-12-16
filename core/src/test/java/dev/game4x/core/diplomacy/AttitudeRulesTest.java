@@ -4,7 +4,7 @@ import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.diplomacy.AttitudeRules.Level;
 import dev.game4x.core.diplomacy.DealRules.Kind;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -141,7 +141,7 @@ class AttitudeRulesTest {
         World world = fixture.acquainted();
         AttitudeRules.offend(world, 1, 0, Grievance.CAUGHT_SPYING);
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(AttitudeRules.score(world, 1, 0)).isEqualTo(-380);
     }

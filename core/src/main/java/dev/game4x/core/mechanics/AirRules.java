@@ -116,13 +116,13 @@ public final class AirRules {
 
     /** Летает ли юнит этого типа бомбить: самолёт с заданием, силой обстрела и радиусом действия. */
     public static boolean bomber(UnitDef def) {
-        return def.bombard() > 0 && def.range() > 0 && def.tags().contains(UnitRules.TAG_AIR)
+        return def.bombard() > 0 && def.range() > 0 && def.tags().contains(UnitTags.TAG_AIR)
                 && def.tags().contains(TAG_BOMBS);
     }
 
     /** Перехватывает ли юнит этого типа: самолёт с заданием, атакой и радиусом действия. */
     public static boolean fighter(UnitDef def) {
-        return def.attack() > 0 && def.range() > 0 && def.tags().contains(UnitRules.TAG_AIR)
+        return def.attack() > 0 && def.range() > 0 && def.tags().contains(UnitTags.TAG_AIR)
                 && def.tags().contains(TAG_INTERCEPTS);
     }
 
@@ -294,7 +294,7 @@ public final class AirRules {
         int type = world.units().type(unit);
         int defender = BombardRules.targetOwner(world, owner, tile);
         DiplomacyRules.provoke(world, owner, defender);
-        UnitRules.wake(world, unit);
+        UnitOrders.wake(world, unit);
         world.units().setMoves(unit, 0);
         BombardParams params = world.rules().bombard();
         int percent = def.tags().contains(TAG_STEALTH) ? params.stealthInterceptPercent() : params.interceptPercent();
@@ -442,7 +442,7 @@ public final class AirRules {
     public static Rebase rebase(World world, int unit, int tile) {
         Rebase verdict = canRebase(world, unit, tile);
         if (verdict == Rebase.OK) {
-            UnitRules.wake(world, unit);
+            UnitOrders.wake(world, unit);
             TransportRules.relocate(world, unit, tile);
             world.units().setMoves(unit, 0);
         }

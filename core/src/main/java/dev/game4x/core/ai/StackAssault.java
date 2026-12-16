@@ -6,7 +6,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -111,11 +111,11 @@ public final class StackAssault implements Commander {
             }
             // Путь ищется один раз — для вожака; остальные идут за ним по тем же клеткам до того места, где он
             // остановился: вожак самый медленный, так что дойдут все.
-            int[] path = UnitRules.path(world, leader, stage, pathfinder, scratch);
+            int[] path = UnitMovement.path(world, leader, stage, pathfinder, scratch);
             if (path.length == 0) {
                 path = toBarrier(world, leader, stage, pathfinder, scratch);
             }
-            int steps = UnitRules.moveAlong(world, leader, path, path.length - 1);
+            int steps = UnitMovement.moveAlong(world, leader, path, path.length - 1);
             int reached = world.units().tile(leader);
             if (reached == tile) {
                 continue;
@@ -123,9 +123,9 @@ public final class StackAssault implements Commander {
             for (int other = world.units().firstAt(tile); other != World.NONE; ) {
                 int next = world.units().next(other);
                 if (marching(world, player, order, other, target)) {
-                    UnitRules.moveAlong(world, other, path, steps);
+                    UnitMovement.moveAlong(world, other, path, steps);
                     if (world.units().exists(other) && world.units().tile(other) != reached) {
-                        UnitRules.moveToward(world, other, reached, pathfinder, scratch);
+                        UnitMovement.moveToward(world, other, reached, pathfinder, scratch);
                     }
                 }
                 other = next;
@@ -148,9 +148,9 @@ public final class StackAssault implements Commander {
 
     /** Начало пути сквозь врагов — до последней свободной клетки перед первым из них. */
     private static int[] toBarrier(World world, int unit, int goal, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        int[] path = UnitRules.pathThroughEnemies(world, unit, goal, pathfinder, scratch);
+        int[] path = UnitMovement.pathThroughEnemies(world, unit, goal, pathfinder, scratch);
         int free = 0;
-        while (free < path.length && !UnitRules.enemyInTheField(world, unit, path[free])) {
+        while (free < path.length && !UnitMovement.enemyInTheField(world, unit, path[free])) {
             free++;
         }
         return java.util.Arrays.copyOf(path, free);
@@ -173,11 +173,11 @@ public final class StackAssault implements Commander {
                 continue;
             }
             int stage = stage(world, unit, target);
-            if (stage == World.NONE || UnitRules.path(world, unit, stage, pathfinder, scratch).length > 0) {
+            if (stage == World.NONE || UnitMovement.path(world, unit, stage, pathfinder, scratch).length > 0) {
                 continue;
             }
-            int[] path = UnitRules.pathThroughEnemies(world, unit, stage, pathfinder, scratch);
-            if (path.length < 2 || !UnitRules.enemyInTheField(world, unit, path[1])) {
+            int[] path = UnitMovement.pathThroughEnemies(world, unit, stage, pathfinder, scratch);
+            if (path.length < 2 || !UnitMovement.enemyInTheField(world, unit, path[1])) {
                 continue;
             }
             int tile = world.units().tile(unit);
@@ -222,7 +222,7 @@ public final class StackAssault implements Commander {
         int bestScore = Integer.MIN_VALUE;
         for (int d = 0; d < directions; d++) {
             int tile = neighbors[target * directions + d];
-            if (tile == GridTopology.NO_TILE || UnitRules.canStand(world, unit, tile) != UnitRules.Move.OK
+            if (tile == GridTopology.NO_TILE || UnitMovement.canStand(world, unit, tile) != UnitMovement.Move.OK
                     || world.map().isWater(tile)) {
                 continue;
             }
@@ -246,7 +246,7 @@ public final class StackAssault implements Commander {
                 // Группа входит во взятый город: гарнизон усмиряет сопротивление и не даёт городу уйти обратно.
                 for (int unit = 0; unit < world.units().slots(); unit++) {
                     if (marching(world, player, unit, target) && grid.distance(world.units().tile(unit), target) == 1) {
-                        UnitRules.move(world, unit, target);
+                        UnitMovement.move(world, unit, target);
                     }
                 }
                 Forces.release(world, player, target);
@@ -256,12 +256,12 @@ public final class StackAssault implements Commander {
             if (!CombatRules.hasEnemy(world, player, target)) {
                 int walker = World.NONE;
                 for (int unit = 0; unit < world.units().slots() && walker == World.NONE; unit++) {
-                    if (marching(world, player, unit, target) && UnitRules.canMove(world, unit, target) == UnitRules.Move.OK
-                            && UnitRules.canCapture(world, unit, target)) {
+                    if (marching(world, player, unit, target) && UnitMovement.canMove(world, unit, target) == UnitMovement.Move.OK
+                            && UnitMovement.canCapture(world, unit, target)) {
                         walker = unit;
                     }
                 }
-                if (walker == World.NONE || UnitRules.move(world, walker, target) != UnitRules.Move.OK) {
+                if (walker == World.NONE || UnitMovement.move(world, walker, target) != UnitMovement.Move.OK) {
                     return;
                 }
                 continue;

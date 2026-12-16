@@ -1,6 +1,6 @@
 package dev.game4x.core.diplomacy;
 
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
@@ -378,7 +378,7 @@ class DealRulesTest {
         world.players().setPlayerGold(1, 0);
         DealRules.sign(world, 0, 1, new long[] {DealRules.item(Kind.GOLD_PER_TURN, 0, DealRules.NO_ARG, 7)});
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.players().playerGold(1)).isGreaterThanOrEqualTo(7);
     }

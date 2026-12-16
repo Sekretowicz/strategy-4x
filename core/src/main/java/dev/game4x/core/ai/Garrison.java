@@ -7,7 +7,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.GovernmentRules;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.OccupationRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.world.World;
 
 /**
@@ -123,7 +123,7 @@ final class Garrison {
                 if (best == World.NONE) {
                     break;
                 }
-                UnitRules.goTo(world, best, tile, pathfinder, scratch);
+                UnitOrders.goTo(world, best, tile, pathfinder, scratch);
             }
         }
     }

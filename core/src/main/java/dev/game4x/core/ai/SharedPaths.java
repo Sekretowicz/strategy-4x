@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
 import dev.game4x.core.world.World;
 
 /**
@@ -22,7 +22,7 @@ final class SharedPaths {
     int[] path(World world, int unit, int target, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         int[] known = known(world, unit, target);
         return known != null ? known : remember(world, unit, target,
-                UnitRules.path(world, unit, target, pathfinder, scratch));
+                UnitMovement.path(world, unit, target, pathfinder, scratch));
     }
 
     /**
@@ -64,7 +64,7 @@ final class SharedPaths {
             return 0;
         }
         int[] found = path(world, unit, target, pathfinder, scratch);
-        return UnitRules.moveAlong(world, unit, found, found.length - 1);
+        return UnitMovement.moveAlong(world, unit, found, found.length - 1);
     }
 
     /** Род юнита для поиска пути: от него зависит, куда он может встать. */

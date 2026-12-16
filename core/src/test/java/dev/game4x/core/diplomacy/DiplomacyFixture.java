@@ -1,7 +1,7 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.WorkRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
@@ -45,9 +45,9 @@ public final class DiplomacyFixture {
     public static final int WARRIOR = 0;
     public static final int WORKER = 1;
     public static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
             new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(WorkRules.TAG_ROAD), List.of(), List.of()),
-            new UnitDef("swordsman", 20, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of(), 0,
+            new UnitDef("swordsman", 20, 4, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of(), 0,
                     "iron_working", null, 0, 0, 0, 0, 0, 0, 0, List.of("iron")));
 
     public static final int WRITING = 0;

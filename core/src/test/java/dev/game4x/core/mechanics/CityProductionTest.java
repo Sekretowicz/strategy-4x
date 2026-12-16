@@ -26,7 +26,7 @@ class CityProductionTest {
     private static final List<TerrainDef> TERRAINS = List.of(
             new TerrainDef("plains", TerrainAxis.GROUND, "Plains", 1, false, 2, 1, 0, 10, Set.of()),
             new TerrainDef("coast", TerrainAxis.GROUND, "Coast", 1, false, 1, 0, 2, 10, Set.of(TerrainDef.TAG_WATER)));
-    private static final Set<String> BUILDABLE = Set.of(UnitRules.TAG_BUILDABLE);
+    private static final Set<String> BUILDABLE = Set.of(UnitTags.TAG_BUILDABLE);
     private static final int WORKER = 0;
     private static final int WARRIOR = 1;
     private static final int SETTLER = 2;
@@ -35,9 +35,9 @@ class CityProductionTest {
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("worker", 10, 0, 0, 1, 3, BUILDABLE, List.of(), List.of()),
             new UnitDef("warrior", 10, 1, 1, 1, 3, BUILDABLE, List.of(), List.of()),
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_FOUNDS_CITY),
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_FOUNDS_CITY),
                     List.of(), List.of(), 2),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_SEA),
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_SEA),
                     List.of(), List.of()),
             new UnitDef("leader", 0, 0, 0, 1, 3, Set.of(), List.of(), List.of()));
     private static final GameRules RULES = new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 1, 20, 40, 60, 2);
@@ -67,13 +67,13 @@ class CityProductionTest {
         assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(5);
 
         for (int turn = 0; turn < 4; turn++) {
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(world.cities().shieldStock(city)).isEqualTo(8);
         assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(1);
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         int unit = world.units().firstAt(at(20, 20));
         assertThat(unit).isNotEqualTo(World.NONE);
         assertThat(world.units().type(unit)).isEqualTo(WARRIOR);
@@ -89,7 +89,7 @@ class CityProductionTest {
         int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setShieldStock(city, 9);
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.units().firstAt(at(20, 20))).isNotEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isEqualTo(1);
@@ -115,15 +115,15 @@ class CityProductionTest {
         world.cities().setShieldStock(city, 29);
 
         // Щитов хватает, но в городе один житель: поселенец ждёт, щиты сверх цены не копятся.
-        UnitRules.endTurn(world);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isEqualTo(30);
 
         world.cities().setPopulation(city, 3);
         CityWorkers.assignWorkers(world, city);
         world.cities().setFoodStock(city, 0);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         int unit = world.units().firstAt(at(20, 20));
         assertThat(world.units().type(unit)).isEqualTo(SETTLER);
@@ -180,7 +180,7 @@ class CityProductionTest {
         World world = new World(map, RULES, List.of(UNITS.get(LEADER)), 1);
         int city = CityFounding.found(world, 0, at(20, 20), "Town");
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.cities().build(city)).isEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isZero();

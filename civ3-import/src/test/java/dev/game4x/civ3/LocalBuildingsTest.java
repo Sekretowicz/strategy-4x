@@ -8,7 +8,7 @@ import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.effect.TagQuery;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -157,7 +157,7 @@ class LocalBuildingsTest {
         assertThat(cultured).isGreaterThan(0);
 
         for (int turn = 0; turn < 5; turn++) {
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
     }
 

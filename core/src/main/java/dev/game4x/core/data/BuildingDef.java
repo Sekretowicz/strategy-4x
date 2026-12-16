@@ -90,7 +90,7 @@ public record BuildingDef(
     public static final String TAG_SIZE_METROPOLIS = "size_metropolis";
     /**
      * Сухопутные, морские, воздушные юниты, построенные в городе, появляются на уровень опытнее; в городе с такой
-     * постройкой юниты той же стихии улучшаются ({@code UnitRules.upgrade}) — казармы, гавань, аэропорт.
+     * постройкой юниты той же стихии улучшаются ({@code UnitCommands.upgrade}) — казармы, гавань, аэропорт.
      */
     public static final String TAG_VETERAN_LAND = "veteran_land";
     public static final String TAG_VETERAN_SEA = "veteran_sea";

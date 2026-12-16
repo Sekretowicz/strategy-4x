@@ -99,7 +99,7 @@ class WorkerPlannerTest {
         // Вся округа возделана: работы нет, рабочих нужно ноль — оба возвращаются жителями в город.
         java.util.List<dev.game4x.core.data.UnitDef> units = new java.util.ArrayList<>(AiFixture.UNITS);
         units.set(AiFixture.WORKER, new dev.game4x.core.data.UnitDef("worker", 10, 0, 0, 1, 3,
-                java.util.Set.of(dev.game4x.core.mechanics.UnitRules.TAG_JOINS_CITY, WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
+                java.util.Set.of(dev.game4x.core.mechanics.UnitTags.TAG_JOINS_CITY, WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
                         WorkRules.TAG_IRRIGATION), java.util.List.of(), java.util.List.of(), 1, null, java.util.Set.of()));
         fixture.units = units;
         World world = fixture.world();

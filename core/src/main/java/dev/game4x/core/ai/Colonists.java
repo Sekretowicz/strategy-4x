@@ -8,7 +8,10 @@ import dev.game4x.core.mechanics.BuildingRules;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitCommands;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 /**
@@ -89,7 +92,7 @@ final class Colonists {
     /** Поселенец без места: часовой на суше (так его оставляет {@code AiPlayer.settle}). */
     static boolean stranded(World world, int player, int unit) {
         return world.units().exists(unit) && world.units().owner(unit) == player
-                && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)
+                && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)
                 && world.units().carrier(unit) == World.NONE && world.units().order(unit) == UnitOrder.SENTRY.ordinal();
     }
 
@@ -125,7 +128,7 @@ final class Colonists {
             return false;
         }
         for (int unit = world.units().firstAt(world.units().tile(ship)); unit != World.NONE; unit = world.units().next(unit)) {
-            if (world.units().carrier(unit) == ship && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            if (world.units().carrier(unit) == ship && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 return true;
             }
         }
@@ -167,7 +170,7 @@ final class Colonists {
         }
         if (port != here) {
             // К порту — приказом «идти»: дойдя, поселенец снова станет свободным и снова часовым без места.
-            UnitRules.goTo(world, unit, port, pathfinder, scratch);
+            UnitOrders.goTo(world, unit, port, pathfinder, scratch);
             return;
         }
         int ship = shipAt(world, player, port, unit);
@@ -184,7 +187,7 @@ final class Colonists {
             int target = reachable(world, ship, port, sites, speed, site, pathfinder, scratch);
             if (target == GridTopology.NO_TILE) {
                 TransportRules.unload(world, unit);
-                UnitRules.sentry(world, unit);
+                UnitOrders.sentry(world, unit);
                 return;
             }
             Forces.enlist(world, ship, UnitOrder.COLONIZE, target, 0);
@@ -214,7 +217,7 @@ final class Colonists {
                              Pathfinder.Scratch scratch) {
         int player = world.units().owner(ship);
         if (world.units().cargoCount(ship) == 0) {
-            UnitRules.wake(world, ship);
+            UnitOrders.wake(world, ship);
             return;
         }
         int goal = world.units().goal(ship);
@@ -229,7 +232,7 @@ final class Colonists {
             if (next == GridTopology.NO_TILE && port == World.NONE) {
                 // Ни места, ни своего порта: поселенцы сходят на любую сушу рядом и ищут место пешком.
                 beach(world, ship);
-                UnitRules.wake(world, ship);
+                UnitOrders.wake(world, ship);
                 return;
             }
             goal = next != GridTopology.NO_TILE ? next : port;
@@ -241,7 +244,7 @@ final class Colonists {
         }
         if (home) {
             if (world.units().tile(ship) != goal) {
-                UnitRules.moveToward(world, ship, goal, pathfinder, scratch);
+                UnitMovement.moveToward(world, ship, goal, pathfinder, scratch);
             }
             if (world.units().tile(ship) == goal) {
                 for (int unit = world.units().firstAt(goal); unit != World.NONE; ) {
@@ -251,14 +254,14 @@ final class Colonists {
                     }
                     unit = next;
                 }
-                UnitRules.wake(world, ship);
+                UnitOrders.wake(world, ship);
             }
             return;
         }
         GridTopology grid = world.map().grid();
         if (grid.distance(world.units().tile(ship), goal) > 1) {
             int[] path = shore(world, ship, goal, pathfinder, scratch);
-            UnitRules.moveAlong(world, ship, path, path.length - 1);
+            UnitMovement.moveAlong(world, ship, path, path.length - 1);
         }
         if (grid.distance(world.units().tile(ship), goal) == 1) {
             land(world, ship, goal);
@@ -271,21 +274,21 @@ final class Colonists {
         for (int unit = world.units().firstAt(tile); unit != World.NONE; ) {
             int next = world.units().next(unit);
             if (world.units().carrier(unit) == ship && world.units().moves(unit) > 0) {
-                if (UnitRules.move(world, unit, site) != UnitRules.Move.OK) {
+                if (UnitMovement.move(world, unit, site) != UnitMovement.Move.OK) {
                     ashore(world, unit, site);
                 }
                 if (world.units().exists(unit) && world.units().carrier(unit) == World.NONE) {
-                    UnitRules.wake(world, unit);
+                    UnitOrders.wake(world, unit);
                     if (world.units().tile(unit) == site && world.units().moves(unit) > 0
-                            && UnitRules.canFoundCity(world, unit) == CityFounding.FoundCity.OK) {
-                        UnitRules.foundCity(world, unit, null);
+                            && UnitCommands.canFoundCity(world, unit) == CityFounding.FoundCity.OK) {
+                        UnitCommands.foundCity(world, unit, null);
                     }
                 }
             }
             unit = next;
         }
         if (world.units().cargoCount(ship) == 0) {
-            UnitRules.wake(world, ship);
+            UnitOrders.wake(world, ship);
         }
     }
 
@@ -299,7 +302,7 @@ final class Colonists {
             int next = neighbors[from * directions + d];
             if (next != GridTopology.NO_TILE && !world.map().isWater(next)
                     && world.continentOf(next) == world.continentOf(site)
-                    && UnitRules.move(world, unit, next) == UnitRules.Move.OK) {
+                    && UnitMovement.move(world, unit, next) == UnitMovement.Move.OK) {
                 return;
             }
         }
@@ -330,8 +333,8 @@ final class Colonists {
                 for (int d = 0; d < directions; d++) {
                     int tile = neighbors[from * directions + d];
                     if (tile != GridTopology.NO_TILE && !world.map().isWater(tile)
-                            && UnitRules.move(world, unit, tile) == UnitRules.Move.OK) {
-                        UnitRules.wake(world, unit);
+                            && UnitMovement.move(world, unit, tile) == UnitMovement.Move.OK) {
+                        UnitOrders.wake(world, unit);
                         break;
                     }
                 }
@@ -355,7 +358,7 @@ final class Colonists {
             if (water == from) {
                 return new int[] {from};
             }
-            int[] path = UnitRules.path(world, ship, water, pathfinder, scratch);
+            int[] path = UnitMovement.path(world, ship, water, pathfinder, scratch);
             if (path.length > 0 && (best.length == 0 || path.length < best.length)) {
                 best = path;
             }
@@ -487,7 +490,7 @@ final class Colonists {
                                MilitaryTrace trace) {
         int player = world.units().owner(unit);
         int city = world.cityAt(world.units().tile(unit));
-        if (UnitRules.joinCity(world, unit) == UnitRules.Join.OK) {
+        if (UnitCommands.joinCity(world, unit) == UnitCommands.Join.OK) {
             trace.settlerJoined(player, city);
             return;
         }
@@ -504,8 +507,8 @@ final class Colonists {
             }
         }
         if (nearest != World.NONE) {
-            UnitRules.moveToward(world, unit, world.cities().tile(nearest), pathfinder, scratch);
-            if (UnitRules.joinCity(world, unit) == UnitRules.Join.OK) {
+            UnitMovement.moveToward(world, unit, world.cities().tile(nearest), pathfinder, scratch);
+            if (UnitCommands.joinCity(world, unit) == UnitCommands.Join.OK) {
                 trace.settlerJoined(player, nearest);
             }
         }

@@ -6,7 +6,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -193,8 +194,8 @@ final class BarbarianHunt {
                     break;
                 }
                 if (bestStand != home) {
-                    int[] path = UnitRules.path(world, best, bestStand, pathfinder, scratch);
-                    for (int i = 1; i < path.length && UnitRules.move(world, best, path[i]) == UnitRules.Move.OK; i++) {
+                    int[] path = UnitMovement.path(world, best, bestStand, pathfinder, scratch);
+                    for (int i = 1; i < path.length && UnitMovement.move(world, best, path[i]) == UnitMovement.Move.OK; i++) {
                         // Шаги до места удара; разлив обещал, что очки на удар останутся.
                     }
                     if (world.units().tile(best) != bestStand || world.units().moves(best) <= 0) {
@@ -403,8 +404,8 @@ final class BarbarianHunt {
             if (!CombatRules.hasEnemy(world, player, camp)) {
                 for (int unit = 0; unit < world.units().slots(); unit++) {
                     if (StackAssault.marching(world, player, UnitOrder.HUNT, unit, camp)
-                            && UnitRules.canMove(world, unit, camp) == UnitRules.Move.OK) {
-                        UnitRules.move(world, unit, camp);
+                            && UnitMovement.canMove(world, unit, camp) == UnitMovement.Move.OK) {
+                        UnitMovement.move(world, unit, camp);
                         break;
                     }
                 }
@@ -496,7 +497,7 @@ final class BarbarianHunt {
     private static void release(World world, int player, int camp) {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (Forces.member(world, player, unit, UnitOrder.HUNT, camp)) {
-                UnitRules.wake(world, unit);
+                UnitOrders.wake(world, unit);
             }
         }
     }

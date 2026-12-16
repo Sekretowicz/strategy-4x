@@ -5,7 +5,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.BuildingRules;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityProduction;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 
@@ -119,12 +119,12 @@ public final class WarDecision {
     static boolean founds(World world, int player) {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (world.units().exists(unit) && world.units().owner(unit) == player
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 return true;
             }
         }
         for (int type = 0; type < world.unitTypes().size(); type++) {
-            if (!world.unitTypes().get(type).tags().contains(UnitRules.TAG_FOUNDS_CITY)) {
+            if (!world.unitTypes().get(type).tags().contains(UnitTags.TAG_FOUNDS_CITY)) {
                 continue;
             }
             for (int city = 0; city < world.cities().count(); city++) {

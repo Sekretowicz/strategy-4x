@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 
 /**
  * Для чего ИИ держит юнита этого типа. Роль записана в данных меткой типа ({@link #tag()}): в правилах
@@ -46,8 +46,8 @@ public enum UnitRole {
         for (String each : def.tags()) {
             worker |= each.startsWith("work_");
         }
-        boolean settler = def.tags().contains(UnitRules.TAG_FOUNDS_CITY);
-        boolean sea = def.tags().contains(UnitRules.TAG_SEA);
+        boolean settler = def.tags().contains(UnitTags.TAG_FOUNDS_CITY);
+        boolean sea = def.tags().contains(UnitTags.TAG_SEA);
         return switch (this) {
             case NAVAL_POWER -> sea && def.attack() > 0;
             case NAVAL_TRANSPORT -> dev.game4x.core.mechanics.TransportRules.isTransport(def);
@@ -62,7 +62,7 @@ public enum UnitRole {
 
     /** Сухопутный ли это боец, способный стоять в гарнизоне: умеет защищаться и держится ради боя. */
     public static boolean garrison(UnitDef def) {
-        return def.defense() > 0 && !def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(UnitRules.TAG_AIR)
+        return def.defense() > 0 && !def.tags().contains(UnitTags.TAG_SEA) && !def.tags().contains(UnitTags.TAG_AIR)
                 && (OFFENSE.of(def) || DEFENSE.of(def));
     }
 }

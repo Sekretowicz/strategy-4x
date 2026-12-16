@@ -10,7 +10,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mechanics.BarbarianRules.Camp;
-import dev.game4x.core.mechanics.UnitRules.Move;
+import dev.game4x.core.mechanics.UnitMovement.Move;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -41,7 +41,7 @@ class BarbarianRulesTest {
             new UnitDef("legionary", 30, 3, 3, 1, 3, Set.of(), List.of("infantry"), List.of(), 0, "iron",
                     Set.of("rome")),
             new UnitDef("infantry", 40, 4, 2, 1, 3, Set.of(), List.of(), List.of(), 0, "feudalism", null),
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY), List.of(), List.of(), 1));
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_FOUNDS_CITY), List.of(), List.of(), 1));
     private static final int IRON = 0;
     private static final int FEUDALISM = 1;
     private static final List<TechDef> TECHS = List.of(new TechDef("iron", "Iron Working", 3, 0, List.of(), false),
@@ -81,9 +81,9 @@ class BarbarianRulesTest {
         assertThat(world.units().order(guard)).isEqualTo(UnitOrder.FORTIFY.ordinal());
         // Игрокам варвар не достаётся: ни в переборе юнитов, ни в конце хода.
         for (int player = 0; player < world.playerCount(); player++) {
-            assertThat(UnitRules.nextUnitToMove(world, player, World.NONE)).isEqualTo(World.NONE);
+            assertThat(UnitOrders.nextUnitToMove(world, player, World.NONE)).isEqualTo(World.NONE);
         }
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(world.units().exists(guard)).isTrue();
     }
 
@@ -128,15 +128,15 @@ class BarbarianRulesTest {
         BarbarianRules.placeCamp(world, at(30, 30));
         int guard = world.units().firstAt(at(20, 20));
         int warrior = world.addUnit(WARRIOR, 1, at(18, 18));
-        UnitRules.move(world, warrior, at(19, 19));
+        UnitMovement.move(world, warrior, at(19, 19));
         world.units().setMoves(warrior, world.moveScale());
 
         // Пока сторож жив, в лагерь не войти.
-        assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.FOREIGN);
+        assertThat(UnitMovement.move(world, warrior, at(20, 20))).isEqualTo(Move.FOREIGN);
         assertThat(world.barbarians().campCount()).isEqualTo(2);
 
         world.removeUnit(guard);
-        assertThat(UnitRules.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, warrior, at(20, 20))).isEqualTo(Move.OK);
 
         assertThat(world.barbarians().campCount()).isEqualTo(1);
         assertThat(world.barbarians().campAt(at(20, 20))).isEqualTo(World.NONE);
@@ -154,11 +154,11 @@ class BarbarianRulesTest {
         CityFounding.place(world, 0, at(30, 30), 1, "Town", false);
         int other = world.addUnit(WARRIOR, world.barbarianPlayer(), at(31, 31));
 
-        assertThat(UnitRules.move(world, raider, at(20, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, raider, at(20, 20))).isEqualTo(Move.OK);
         assertThat(world.barbarians().campCount()).isEqualTo(1);
 
-        assertThat(UnitRules.canCapture(world, other, at(30, 30))).isFalse();
-        assertThat(UnitRules.move(world, other, at(30, 30))).isEqualTo(Move.FOREIGN);
+        assertThat(UnitMovement.canCapture(world, other, at(30, 30))).isFalse();
+        assertThat(UnitMovement.move(world, other, at(30, 30))).isEqualTo(Move.FOREIGN);
         assertThat(world.cities().owner(0)).isZero();
     }
 

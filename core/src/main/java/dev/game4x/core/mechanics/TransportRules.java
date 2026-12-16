@@ -11,13 +11,13 @@ import dev.game4x.core.world.World;
  *
  * <ul>
  *   <li>Посадка — шаг сухопутного юнита на клетку воды, где стоит свой корабль со свободным местом
- *       ({@link UnitRules#move}; проверяет {@link #transportFor}), или {@link #board} в порту: юнит и
+ *       ({@link UnitMovement#move}; проверяет {@link #transportFor}), или {@link #board} в порту: юнит и
  *       корабль стоят в одном городе. Севший на воде становится часовым — его везут.</li>
  *   <li>Корабль ходит вместе с грузом ({@link #relocate}); груз очков движения не тратит.</li>
  *   <li>Высадка — обычный шаг с борта на соседнюю сушу по цене её рельефа; в порту — {@link #unload}.</li>
  *   <li>На воде груз не защищается: отвечает корабль, а погибший корабль уносит груз с собой
  *       ({@link World#removeUnit}). В городе груз стоит в городе и сходит на берег.</li>
- *   <li>Нападать с борта на сушу может только юнит с меткой {@link UnitRules#TAG_AMPHIBIOUS}
+ *   <li>Нападать с борта на сушу может только юнит с меткой {@link UnitTags#TAG_AMPHIBIOUS}
  *       ({@link CombatRules#canAttack}).</li>
  * </ul>
  *
@@ -61,25 +61,25 @@ public final class TransportRules {
 
     /** Сухопутный ли юнит этого типа: только таких возят корабли. */
     public static boolean isLand(UnitDef def) {
-        return !def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(UnitRules.TAG_AIR);
+        return !def.tags().contains(UnitTags.TAG_SEA) && !def.tags().contains(UnitTags.TAG_AIR);
     }
 
     /** Возит ли юнит этого типа сухопутных: корабль с ненулевой вместимостью, не авианосец и не ракетоносец. */
     public static boolean isTransport(UnitDef def) {
-        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA) && !def.tags().contains(TAG_CARRIES_AIR)
+        return def.capacity() > 0 && def.tags().contains(UnitTags.TAG_SEA) && !def.tags().contains(TAG_CARRIES_AIR)
                 && !def.tags().contains(TAG_CARRIES_MISSILES);
     }
 
     /** Ракетоносец ли это: корабль, чья вместимость — для тактических ракет. */
     public static boolean isMissileCarrier(UnitDef def) {
-        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA)
+        return def.capacity() > 0 && def.tags().contains(UnitTags.TAG_SEA)
                 && def.tags().contains(TAG_CARRIES_MISSILES);
     }
 
     /** Берёт ли корабль этого типа такой груз: авианосец — самолёты, ракетоносец — ракеты, прочие — сухопутных. */
     public static boolean accepts(UnitDef ship, UnitDef cargo) {
         if (isCarrier(ship)) {
-            return cargo.tags().contains(UnitRules.TAG_AIR);
+            return cargo.tags().contains(UnitTags.TAG_AIR);
         }
         if (isMissileCarrier(ship)) {
             return cargo.tags().contains(TAG_TACTICAL);
@@ -95,7 +95,7 @@ public final class TransportRules {
 
     /** Авианосец ли это: корабль, чья вместимость — для самолётов. */
     public static boolean isCarrier(UnitDef def) {
-        return def.capacity() > 0 && def.tags().contains(UnitRules.TAG_SEA) && def.tags().contains(TAG_CARRIES_AIR);
+        return def.capacity() > 0 && def.tags().contains(UnitTags.TAG_SEA) && def.tags().contains(TAG_CARRIES_AIR);
     }
 
     /** Сколько ещё самолётов возьмёт авианосец; у прочих ноль. */
@@ -222,7 +222,7 @@ public final class TransportRules {
     /**
      * Переставляет юнита на клетку вместе с грузом и решает, на борту ли он после этого: сухопутный на
      * воде садится на свой корабль с местом (без приказа — становится часовым), на суше — сходит на берег.
-     * Правил шага не проверяет: это дело того, кто зовёт ({@link UnitRules#move}, бой).
+     * Правил шага не проверяет: это дело того, кто зовёт ({@link UnitMovement#move}, бой).
      */
     public static void relocate(World world, int unit, int tile) {
         int from = world.units().tile(unit);

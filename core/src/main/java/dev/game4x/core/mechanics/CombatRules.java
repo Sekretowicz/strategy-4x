@@ -40,7 +40,7 @@ public final class CombatRules {
         CANNOT_ATTACK,
         /** Сухопутный не нападает на воду, корабль — на сушу. */
         TERRAIN,
-        /** С борта корабля в море нападает только морская пехота ({@link UnitRules#TAG_AMPHIBIOUS}). */
+        /** С борта корабля в море нападает только морская пехота ({@link UnitTags#TAG_AMPHIBIOUS}). */
         FROM_SHIP,
         /** Мир с хозяином юнитов задан сценарием навсегда ({@link DiplomacyRules#lockedPeace}). */
         ALLY
@@ -108,13 +108,13 @@ public final class CombatRules {
             return Attack.ALLY;
         }
         UnitDef def = world.units().def(unit);
-        if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)) {
+        if (def.attack() <= 0 || def.tags().contains(UnitTags.TAG_AIR)) {
             return Attack.CANNOT_ATTACK;
         }
-        if (world.map().isWater(tile) != def.tags().contains(UnitRules.TAG_SEA)) {
+        if (world.map().isWater(tile) != def.tags().contains(UnitTags.TAG_SEA)) {
             return Attack.TERRAIN;
         }
-        if (TransportRules.atSea(world, unit) && !def.tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+        if (TransportRules.atSea(world, unit) && !def.tags().contains(UnitTags.TAG_AMPHIBIOUS)) {
             return Attack.FROM_SHIP;
         }
         if (world.units().moves(unit) <= 0) {
@@ -140,7 +140,7 @@ public final class CombatRules {
     private static boolean capturing(World world, int unit, int defender) {
         UnitDef def = world.units().def(unit);
         if (world.units().def(defender).defense() > 0 || world.units().owner(unit) == world.barbarianPlayer()
-                || def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
+                || def.tags().contains(UnitTags.TAG_SEA) || def.tags().contains(UnitTags.TAG_AIR)) {
             return false;
         }
         for (int other = world.units().firstAt(world.units().tile(defender)); other != World.NONE; other = world.units().next(other)) {
@@ -161,7 +161,7 @@ public final class CombatRules {
         int owner = world.units().owner(unit);
         int loser = world.units().owner(world.units().firstAt(tile));
         int taken = 0;
-        UnitRules.wake(world, unit);
+        UnitOrders.wake(world, unit);
         for (int other = world.units().firstAt(tile), next; other != World.NONE; other = next) {
             next = world.units().next(other);
             if (!world.units().exists(other)) {
@@ -180,12 +180,12 @@ public final class CombatRules {
         }
         world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
         // Защитников на клетке не было, а пленные уже свои: чужой город под ними взят. Спрашивать
-        // UnitRules.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
+        // UnitMovement.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
         int city = world.cityAt(tile);
         if (city != World.NONE && world.cities().owner(city) != owner) {
             CityTransfer.capture(world, city, owner);
         }
-        if (UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+        if (UnitMovement.canStand(world, unit, tile) == UnitMovement.Move.OK) {
             TransportRules.relocate(world, unit, tile);
             BarbarianRules.disperse(world, unit);
             WorkRules.overrun(world, unit);
@@ -230,7 +230,7 @@ public final class CombatRules {
      */
     public static int defenseBonusPercent(World world, int from, int tile, int defender) {
         UnitDef def = world.units().def(defender);
-        if (def.tags().contains(UnitRules.TAG_SEA) || def.tags().contains(UnitRules.TAG_AIR)) {
+        if (def.tags().contains(UnitTags.TAG_SEA) || def.tags().contains(UnitTags.TAG_AIR)) {
             return 0;
         }
         WorldMap map = world.map();
@@ -385,8 +385,8 @@ public final class CombatRules {
             return -1;
         }
         UnitDef def = world.units().def(unit);
-        if (def.attack() <= 0 || def.tags().contains(UnitRules.TAG_AIR)
-                || world.map().isWater(tile) != def.tags().contains(UnitRules.TAG_SEA)) {
+        if (def.attack() <= 0 || def.tags().contains(UnitTags.TAG_AIR)
+                || world.map().isWater(tile) != def.tags().contains(UnitTags.TAG_SEA)) {
             return -1;
         }
         int best = World.NONE;
@@ -460,14 +460,14 @@ public final class CombatRules {
         int defenderOwner = world.units().owner(defender);
         int defenderType = world.units().type(defender);
         // Нападающий выходит из укрытия: его приказ отменён.
-        UnitRules.wake(world, unit);
+        UnitOrders.wake(world, unit);
         // Быстрый юнит в бою с медленным может отступить вместо того, чтобы потерять последнее очко.
         // Защитник отступает на клетку позади себя, если начал бой не с одним очком и стоит не в городе.
         int attackerRetreat = retreatPercent(world, unit, defender);
         int defenderRetreat = defenderHp > 1 && world.cityAt(tile) == World.NONE
                 ? retreatPercent(world, defender, unit) : 0;
         int behind = defenderRetreat > 0 ? tileBehind(world, from, tile) : GridTopology.NO_TILE;
-        if (behind == GridTopology.NO_TILE || UnitRules.canStand(world, defender, behind) != UnitRules.Move.OK) {
+        if (behind == GridTopology.NO_TILE || UnitMovement.canStand(world, defender, behind) != UnitMovement.Move.OK) {
             defenderRetreat = 0;
         }
         int retreated = Rounds.NOBODY;
@@ -501,7 +501,7 @@ public final class CombatRules {
             if (retreated == Rounds.DEFENDER) {
                 world.units().setHitPoints(defender, defenderHp);
                 TransportRules.relocate(world, defender, behind);
-                UnitRules.wake(world, defender);
+                UnitOrders.wake(world, defender);
             } else {
                 world.removeUnit(defender);
             }
@@ -510,8 +510,8 @@ public final class CombatRules {
                 rounds.promoted = true;
             }
             world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
-            if (world.units().firstAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
-                if (UnitRules.canCapture(world, unit, tile)) {
+            if (world.units().firstAt(tile) == World.NONE && UnitMovement.canStand(world, unit, tile) == UnitMovement.Move.OK) {
+                if (UnitMovement.canCapture(world, unit, tile)) {
                     CityTransfer.capture(world, world.cityAt(tile), world.units().owner(unit));
                 }
                 TransportRules.relocate(world, unit, tile);

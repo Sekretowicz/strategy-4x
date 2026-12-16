@@ -19,7 +19,8 @@ import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.data.Job;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import org.junit.jupiter.api.Test;
@@ -190,24 +191,24 @@ class LocalInstallTest {
         List<UnitDef> units = Civ3Rules.unitTypes(rules);
 
         UnitDef settler = units.stream().filter(u -> u.id().equals("settler")).findFirst().orElseThrow();
-        assertThat(settler.tags()).contains(UnitRules.TAG_FOUNDS_CITY);
+        assertThat(settler.tags()).contains(UnitTags.TAG_FOUNDS_CITY);
         assertThat(settler.cost()).isEqualTo(30);
         assertThat(settler.moves()).isEqualTo(1);
         UnitDef warrior = units.stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
         assertThat(warrior.attack()).isEqualTo(1);
         assertThat(warrior.defense()).isEqualTo(1);
         assertThat(warrior.cost()).isEqualTo(10);
-        assertThat(warrior.tags()).doesNotContain(UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_SEA);
+        assertThat(warrior.tags()).doesNotContain(UnitTags.TAG_FOUNDS_CITY, UnitTags.TAG_SEA);
         UnitDef horseman = units.stream().filter(u -> u.id().equals("horseman")).findFirst().orElseThrow();
         assertThat(horseman.moves()).isEqualTo(2);
         UnitDef galley = units.stream().filter(u -> u.id().equals("galley")).findFirst().orElseThrow();
-        assertThat(galley.tags()).contains(UnitRules.TAG_SEA);
+        assertThat(galley.tags()).contains(UnitTags.TAG_SEA);
         // Перевозка: галера берёт сухопутных, морская пехота нападает с борта, воин — нет.
         assertThat(galley.capacity()).isPositive();
         assertThat(warrior.capacity()).isZero();
-        assertThat(warrior.tags()).doesNotContain(UnitRules.TAG_AMPHIBIOUS);
+        assertThat(warrior.tags()).doesNotContain(UnitTags.TAG_AMPHIBIOUS);
         UnitDef marine = units.stream().filter(u -> u.id().equals("marine")).findFirst().orElseThrow();
-        assertThat(marine.tags()).contains(UnitRules.TAG_AMPHIBIOUS);
+        assertThat(marine.tags()).contains(UnitTags.TAG_AMPHIBIOUS);
         assertThat(Civ3Meta.unitIcons(rules)).containsKeys("settler", "warrior");
         // Лучник стреляет с места, воин подбегает.
         assertThat(Civ3Meta.rangedUnits(rules)).contains("archer").doesNotContain("warrior", "swordsman");
@@ -218,7 +219,7 @@ class LocalInstallTest {
         assertThat(gameRules.experience()).extracting(level -> level.hitPoints()).containsExactly(2, 3, 4, 5);
         assertThat(gameRules.experience().get(gameRules.startExperience()).name()).isEqualTo("Regular");
         assertThat(gameRules.experience().get(1).retreatPercent()).isBetween(1, 99);
-        assertThat(units.stream().filter(u -> u.tags().contains(UnitRules.TAG_BUILDABLE)).map(UnitDef::id))
+        assertThat(units.stream().filter(u -> u.tags().contains(UnitTags.TAG_BUILDABLE)).map(UnitDef::id))
                 .contains("settler", "worker", "warrior", "horseman", "tank").doesNotContain("leader", "army");
         assertThat(warrior.requiresTech()).isNull();
         assertThat(horseman.requiresTech()).isEqualTo("horseback_riding");
@@ -300,9 +301,9 @@ class LocalInstallTest {
         assertThat(gameRules.roadMoveDivisor()).isEqualTo(3);
         var worker = Civ3Rules.unitTypes(rules).stream().filter(u -> u.id().equals("worker")).findFirst().orElseThrow();
         assertThat(worker.tags()).contains("work_road", "work_mine", "work_irrigation", "work_fortress",
-                UnitRules.TAG_JOINS_CITY).doesNotContain(UnitRules.TAG_PILLAGE);
+                UnitTags.TAG_JOINS_CITY).doesNotContain(UnitTags.TAG_PILLAGE);
         var warrior = Civ3Rules.unitTypes(rules).stream().filter(u -> u.id().equals("warrior")).findFirst().orElseThrow();
-        assertThat(warrior.tags()).contains(UnitRules.TAG_PILLAGE).doesNotContain(UnitRules.TAG_JOINS_CITY);
+        assertThat(warrior.tags()).contains(UnitTags.TAG_PILLAGE).doesNotContain(UnitTags.TAG_JOINS_CITY);
         var terrain = Civ3Rules.terrainTypes(rules);
         var hills = terrain.stream().filter(t -> t.id().equals("hills")).findFirst().orElseThrow();
         assertThat(hills.mineShields()).isEqualTo(2);
@@ -399,9 +400,9 @@ class LocalInstallTest {
                 aboard++;
                 assertThat(world.units().def(world.units().carrier(unit)).tags()).contains(TransportRules.TAG_CARRIES_AIR);
             }
-            assertThat(UnitRules.canStand(world, unit, world.units().tile(unit)))
+            assertThat(UnitMovement.canStand(world, unit, world.units().tile(unit)))
                     .as("%s at %s", world.units().def(unit).id(), world.map().grid().posAt(world.units().tile(unit)))
-                    .isEqualTo(UnitRules.Move.OK);
+                    .isEqualTo(UnitMovement.Move.OK);
         }
         assertThat(units).isGreaterThan(50);
         // Самолёты в море сценарий держит на авианосцах, и аэродромы на карте у него есть.

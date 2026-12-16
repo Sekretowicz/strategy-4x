@@ -6,7 +6,9 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitCommands;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -76,7 +78,7 @@ public final class BarbarianAi {
             if (!world.units().exists(unit) || world.units().owner(unit) != barbarians) {
                 continue;
             }
-            if (world.units().def(unit).tags().contains(UnitRules.TAG_SEA)) {
+            if (world.units().def(unit).tags().contains(UnitTags.TAG_SEA)) {
                 cruise(world, unit, pathfinder, scratch, random, trace);
             } else if (world.units().order(unit) == UnitOrder.RAID.ordinal()) {
                 raid(world, unit, paths, pathfinder, scratch, random, trace);
@@ -126,7 +128,7 @@ public final class BarbarianAi {
             }
             if (target != World.NONE) {
                 int[] path = approach(world, unit, target, pathfinder, scratch);
-                if (path.length >= 2 && UnitRules.move(world, unit, path[1]) == UnitRules.Move.OK) {
+                if (path.length >= 2 && UnitMovement.move(world, unit, path[1]) == UnitMovement.Move.OK) {
                     continue;
                 }
             }
@@ -135,7 +137,7 @@ public final class BarbarianAi {
             boolean moved = false;
             for (int n = 0; n < directions && !moved; n++) {
                 int next = neighbors[tile * directions + (start + n) % directions];
-                moved = next != GridTopology.NO_TILE && UnitRules.move(world, unit, next) == UnitRules.Move.OK;
+                moved = next != GridTopology.NO_TILE && UnitMovement.move(world, unit, next) == UnitMovement.Move.OK;
             }
             if (!moved) {
                 return;
@@ -249,7 +251,7 @@ public final class BarbarianAi {
                     }
                     at = 0;
                 }
-                if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
+                if (route.length < 2 || UnitMovement.move(world, unit, route[at + 1]) != UnitMovement.Move.OK) {
                     goal = World.NONE;
                     world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                     route = null;
@@ -258,7 +260,7 @@ public final class BarbarianAi {
                 }
                 continue;
             }
-            if (UnitRules.pillage(world, unit) == UnitRules.Pillage.OK) {
+            if (UnitCommands.pillage(world, unit) == UnitCommands.Pillage.OK) {
                 world.units().setOrder(unit, UnitOrder.RAID.ordinal(), goal, flags);
                 continue;
             }
@@ -275,7 +277,7 @@ public final class BarbarianAi {
                     return;
                 }
             }
-            if (route.length < 2 || UnitRules.move(world, unit, route[at + 1]) != UnitRules.Move.OK) {
+            if (route.length < 2 || UnitMovement.move(world, unit, route[at + 1]) != UnitMovement.Move.OK) {
                 return;
             }
             at++;
@@ -311,8 +313,8 @@ public final class BarbarianAi {
             if (next == from) {
                 return new int[] {from};
             }
-            if (UnitRules.canStand(world, unit, next) == UnitRules.Move.OK) {
-                int[] path = UnitRules.path(world, unit, next, pathfinder, scratch);
+            if (UnitMovement.canStand(world, unit, next) == UnitMovement.Move.OK) {
+                int[] path = UnitMovement.path(world, unit, next, pathfinder, scratch);
                 if (path.length > 0) {
                     return path;
                 }
@@ -326,7 +328,7 @@ public final class BarbarianAi {
      * досягаемости набега. Пустой — разорять нечего или юнит этого не умеет.
      */
     private static int[] pathToSpoils(World world, int unit, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
-        if (!world.units().def(unit).tags().contains(UnitRules.TAG_PILLAGE)) {
+        if (!world.units().def(unit).tags().contains(UnitTags.TAG_PILLAGE)) {
             return new int[0];
         }
         GridTopology grid = world.map().grid();
@@ -337,11 +339,11 @@ public final class BarbarianAi {
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileImprovements(tile) != 0 && world.cityAt(tile) == World.NONE && tile != from
                     && grid.distance(from, tile) < distance
-                    && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
+                    && UnitMovement.canStand(world, unit, tile) == UnitMovement.Move.OK) {
                 nearest = tile;
                 distance = grid.distance(from, tile);
             }
         }
-        return nearest == World.NONE ? new int[0] : UnitRules.path(world, unit, nearest, pathfinder, scratch);
+        return nearest == World.NONE ? new int[0] : UnitMovement.path(world, unit, nearest, pathfinder, scratch);
     }
 }

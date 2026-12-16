@@ -45,13 +45,13 @@ class BombardRulesTest {
             new UnitDef("cruise_missile", 60, 0, 0, 1, 3, MISSILE, List.of(), List.of(), 0, null, null, 0, 0, 0,
                     16, 4, 3),
             new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(), List.of(), List.of()),
-            new UnitDef("submarine", 140, 8, 4, 5, 3, Set.of(UnitRules.TAG_SEA, TransportRules.TAG_CARRIES_MISSILES),
+            new UnitDef("submarine", 140, 8, 4, 5, 3, Set.of(UnitTags.TAG_SEA, TransportRules.TAG_CARRIES_MISSILES),
                     List.of(), List.of(), 0, null, null, 1),
             new UnitDef("tactical_missile", 90, 0, 0, 1, 3, Set.of(BombardRules.TAG_ONE_SHOT,
                     BombardRules.TAG_LETHAL_LAND, BombardRules.TAG_LETHAL_SEA, TransportRules.TAG_TACTICAL),
                     List.of(), List.of(), 0, null, null, 0, 0, 0, 16, 4, 1),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, 2),
-            new UnitDef("frigate", 60, 2, 2, 5, 3, Set.of(UnitRules.TAG_SEA), List.of(), List.of()));
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_SEA), List.of(), List.of(), 0, null, null, 2),
+            new UnitDef("frigate", 60, 2, 2, 5, 3, Set.of(UnitTags.TAG_SEA), List.of(), List.of()));
     private static final int PALACE = 0;
     private static final int TEMPLE = 1;
     private static final List<BuildingDef> BUILDINGS = List.of(
@@ -135,7 +135,7 @@ class BombardRulesTest {
         assertThat(BombardRules.canBombard(world, gun, at(16, 10))).isEqualTo(Bombard.NO_MOVES);
 
         // Со следующего хода добивать нечем: юнит с одним очком обычному обстрелу не цель, улучшений нет.
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         world.units().setHitPoints(target, 1);
         assertThat(BombardRules.hitPermille(world, gun, at(16, 10))).isEqualTo(-1);
         BombardRules.bombard(world, gun, at(16, 10), hit(), result);
@@ -277,8 +277,8 @@ class BombardRulesTest {
         // Обычный транспорт берёт любых сухопутных, ракету тоже.
         assertThat(TransportRules.board(world, cruise, galley)).isEqualTo(TransportRules.Board.OK);
 
-        assertThat(UnitRules.move(world, submarine, at(28, 10))).isEqualTo(UnitRules.Move.OK);
-        assertThat(UnitRules.move(world, galley, at(28, 10))).isEqualTo(UnitRules.Move.OK);
+        assertThat(UnitMovement.move(world, submarine, at(28, 10))).isEqualTo(UnitMovement.Move.OK);
+        assertThat(UnitMovement.move(world, galley, at(28, 10))).isEqualTo(UnitMovement.Move.OK);
         int frigate = world.addUnit(FRIGATE, 1, at(32, 10));
         assertThat(world.units().tile(tactical)).isEqualTo(at(28, 10));
 

@@ -1033,7 +1033,7 @@ public final class PlaytestRun {
         ArrayNode settlers = result.putArray("settlersLeft");
         for (int unit = 0; unit < world.units().slots(); unit++) {
             if (world.units().exists(unit) && world.units().owner(unit) < recorder.players
-                    && world.units().def(unit).tags().contains(dev.game4x.core.mechanics.UnitRules.TAG_FOUNDS_CITY)) {
+                    && world.units().def(unit).tags().contains(dev.game4x.core.mechanics.UnitTags.TAG_FOUNDS_CITY)) {
                 int tile = world.units().tile(unit);
                 ObjectNode node = settlers.addObject();
                 node.put("player", recorder.label(world.units().owner(unit)));

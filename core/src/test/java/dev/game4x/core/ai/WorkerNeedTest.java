@@ -5,7 +5,7 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityWorkers;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ class WorkerNeedTest {
         int city = CityFounding.place(world, 0, home, 3, null, true);
         world.cities().setPopulation(city, population);
         CityWorkers.assignWorkers(world, city);
-        UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, home));
+        UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, home));
         return world;
     }
 

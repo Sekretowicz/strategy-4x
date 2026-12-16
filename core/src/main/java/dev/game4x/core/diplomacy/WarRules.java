@@ -3,7 +3,7 @@ package dev.game4x.core.diplomacy;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 /**
@@ -98,8 +98,8 @@ public final class WarRules {
      */
     public static void unitKilled(World world, int victor, int loser, int type) {
         UnitDef def = world.unitTypes().get(type);
-        if (counted(world, victor, loser) && !def.tags().contains(UnitRules.TAG_SEA)
-                && !def.tags().contains(UnitRules.TAG_AIR)) {
+        if (counted(world, victor, loser) && !def.tags().contains(UnitTags.TAG_SEA)
+                && !def.tags().contains(UnitTags.TAG_AIR)) {
             world.diplomacy().addWarKill(victor, loser);
         }
     }

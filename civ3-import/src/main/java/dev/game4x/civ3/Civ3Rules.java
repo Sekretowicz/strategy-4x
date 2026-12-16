@@ -39,7 +39,7 @@ import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BombardRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.TileFeature;
@@ -248,14 +248,14 @@ public final class Civ3Rules {
                 }
             }
             switch (type.int32(152)) {
-                case 1 -> tags.add(UnitRules.TAG_SEA);
-                case 2 -> tags.add(UnitRules.TAG_AIR);
+                case 1 -> tags.add(UnitTags.TAG_SEA);
+                case 2 -> tags.add(UnitTags.TAG_AIR);
                 default -> {
                 }
             }
             // Приказы, доступные юниту, — битовые флаги; «основать город» — второй бит девятого байта.
             if ((type.u8(172) & 0x02) != 0) {
-                tags.add(UnitRules.TAG_FOUNDS_CITY);
+                tags.add(UnitTags.TAG_FOUNDS_CITY);
             }
             // Работы рабочих — биты приказов в том же байте: дорога, шахта, орошение.
             if ((type.u8(172) & 0x04) != 0) {
@@ -293,12 +293,12 @@ public final class Civ3Rules {
             }
             // «Влиться в город» — пятый бит следующего байта тех же приказов рабочих.
             if ((type.u8(173) & 0x10) != 0) {
-                tags.add(UnitRules.TAG_JOINS_CITY);
+                tags.add(UnitTags.TAG_JOINS_CITY);
             }
             // Умения типа (поле 132): «морская пехота» — нападает с борта — шестой бит (в стандартных
             // правилах он только у Marine).
             if ((type.u8(132) & 0x40) != 0) {
-                tags.add(UnitRules.TAG_AMPHIBIOUS);
+                tags.add(UnitTags.TAG_AMPHIBIOUS);
             }
             // «Возит только авиацию» — восьмой бит тех же умений: в стандартных правилах он только у Carrier.
             if ((type.int32(132) & CARRIES_AIR) != 0) {
@@ -317,11 +317,11 @@ public final class Civ3Rules {
             }
             // Особые действия — поле перед приказами рабочих; «разорить» — четвёртый бит.
             if ((type.u8(168) & 0x08) != 0) {
-                tags.add(UnitRules.TAG_PILLAGE);
+                tags.add(UnitTags.TAG_PILLAGE);
             }
             // «Upgrade Unit» — девятый бит тех же действий: в стандартных правилах стоит ровно у типов с «Upgrades To».
             if ((type.u8(169) & 0x01) != 0) {
-                tags.add(UnitRules.TAG_UPGRADES);
+                tags.add(UnitTags.TAG_UPGRADES);
             }
             // Кому юнит доступен — биты 140..143 по номеру цивилизации (нулевая — варвары). Армии,
             // лидеры и короли в городах не строятся.
@@ -337,7 +337,7 @@ public final class Civ3Rules {
             }
             boolean special = (type.u8(134) & 0x0C) != 0 || (type.u8(135) & 0x20) != 0;
             if (type.int32(80) > 0 && !civs.isEmpty() && !special) {
-                tags.add(UnitRules.TAG_BUILDABLE);
+                tags.add(UnitTags.TAG_BUILDABLE);
             }
             int tech = type.int32(112);
             int upgrade = type.int32(116);

@@ -518,8 +518,8 @@ public final class BuildingRules {
     public static int unitLevel(World world, int city, int unitType) {
         GameRules rules = world.rules();
         UnitDef def = world.unitTypes().get(unitType);
-        String tag = def.tags().contains(UnitRules.TAG_SEA) ? BuildingDef.TAG_VETERAN_SEA
-                : def.tags().contains(UnitRules.TAG_AIR) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
+        String tag = def.tags().contains(UnitTags.TAG_SEA) ? BuildingDef.TAG_VETERAN_SEA
+                : def.tags().contains(UnitTags.TAG_AIR) ? BuildingDef.TAG_VETERAN_AIR : BuildingDef.TAG_VETERAN_LAND;
         boolean fights = def.attack() > 0 || def.defense() > 0;
         return fights && rules.startExperience() + 1 < rules.experience().size() && hasTag(world, city, tag)
                 ? rules.startExperience() + 1 : rules.startExperience();

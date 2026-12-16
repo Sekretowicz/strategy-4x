@@ -30,8 +30,8 @@ class UnitSupportTest {
     private static final int WARRIOR = 0;
     private static final int SPEARMAN = 1;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
     private static final int ANARCHY = 0;
     private static final int DESPOTISM = 1;
     private static final int MONARCHY = 2;

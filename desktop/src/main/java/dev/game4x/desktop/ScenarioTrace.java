@@ -25,7 +25,8 @@ import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.OccupationRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.mechanics.VictoryRules;
 import dev.game4x.core.world.WorldEvents;
 import dev.game4x.core.world.World;
@@ -285,7 +286,7 @@ public final class ScenarioTrace {
                 dev.game4x.core.mechanics.DiseaseRules.endTurn(world, random);
                 stage = "end turn";
                 before = units();
-                UnitRules.endTurn(world, pathfinder, scratch);
+                UnitTurn.endTurn(world, pathfinder, scratch);
                 noteBuilt(before);
                 if (barbarians) {
                     stage = "barbarian end";
@@ -661,7 +662,7 @@ public final class ScenarioTrace {
         for (int unit = 0; unit < world.units().slots(); unit++) {
             UnitDef def = world.units().exists(unit) ? world.units().def(unit) : null;
             if (def != null && world.units().owner(unit) == player && (TransportRules.isTransport(def)
-                    || def.tags().contains(UnitRules.TAG_SEA) && def.attack() > 0)) {
+                    || def.tags().contains(UnitTags.TAG_SEA) && def.attack() > 0)) {
                 fleet.append(' ').append(world.units().def(unit).id()).append(" moves ").append(world.units().moves(unit));
                 int goal = world.units().goal(unit);
                 fleet.append(' ').append('#').append(unit).append('@').append(at(world.units().tile(unit))).append(' ')
@@ -717,7 +718,7 @@ public final class ScenarioTrace {
                 UnitDef def = world.unitTypes().get((int) (before[unit] & 0xFFFFF));
                 int owner = (int) (before[unit] >>> 20 & 0xFFFFF);
                 if (military(def)) {
-                    counters[owner][def.tags().contains(UnitRules.TAG_SEA) ? LOST_SEA : LOST_LAND]++;
+                    counters[owner][def.tags().contains(UnitTags.TAG_SEA) ? LOST_SEA : LOST_LAND]++;
                 }
             }
         }
@@ -730,13 +731,13 @@ public final class ScenarioTrace {
             if (state != 0 && (unit >= before.length || before[unit] != state)) {
                 UnitDef def = world.units().def(unit);
                 int owner = world.units().owner(unit);
-                counters[owner][!military(def) ? BUILT_CIVIL : def.tags().contains(UnitRules.TAG_SEA) ? BUILT_SEA
-                        : def.tags().contains(UnitRules.TAG_AIR) ? BUILT_AIR : BUILT_LAND]++;
+                counters[owner][!military(def) ? BUILT_CIVIL : def.tags().contains(UnitTags.TAG_SEA) ? BUILT_SEA
+                        : def.tags().contains(UnitTags.TAG_AIR) ? BUILT_AIR : BUILT_LAND]++;
                 counters[owner][BUILT_TRANSPORT] += TransportRules.isTransport(def) ? 1 : 0;
-                counters[owner][BUILT_WARSHIP] += def.tags().contains(UnitRules.TAG_SEA) && military(def)
+                counters[owner][BUILT_WARSHIP] += def.tags().contains(UnitTags.TAG_SEA) && military(def)
                         && !TransportRules.isTransport(def) ? 1 : 0;
                 built.merge(civ(owner) + " " + def.id(), 1, Integer::sum);
-                if (def.tags().contains(UnitRules.TAG_AIR) && military(def)) {
+                if (def.tags().contains(UnitTags.TAG_AIR) && military(def)) {
                     boolean coast = coastal(world.units().tile(unit));
                     counters[owner][BUILT_AIR_COAST] += coast ? 1 : 0;
                     int city = world.cityAt(world.units().tile(unit));

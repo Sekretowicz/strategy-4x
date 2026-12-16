@@ -49,10 +49,10 @@ class GovernmentAndTradeTest {
     private static final int WORKER = 1;
     private static final int CATAPULT = 2;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
             new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(WorkRules.TAG_ROAD, WorkRules.TAG_COLONY), List.of(),
                     List.of()),
-            new UnitDef("catapult", 40, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("catapult", 40, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
     private static final int REPUBLIC_TECH = 0;
     private static final int ASTRONOMY = 1;
     private static final int NAVIGATION = 2;

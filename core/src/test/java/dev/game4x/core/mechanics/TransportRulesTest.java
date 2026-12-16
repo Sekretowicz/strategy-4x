@@ -9,7 +9,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CombatRules.Attack;
 import dev.game4x.core.mechanics.TransportRules.Board;
-import dev.game4x.core.mechanics.UnitRules.Move;
+import dev.game4x.core.mechanics.UnitMovement.Move;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -34,10 +34,10 @@ class TransportRulesTest {
     private static final int GALLEY = 2;
     private static final int FRIGATE = 3;
     private static final int SPEARMAN = 4;
-    private static final Set<String> SEA = Set.of(UnitRules.TAG_SEA);
+    private static final Set<String> SEA = Set.of(UnitTags.TAG_SEA);
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(), List.of(), List.of()),
-            new UnitDef("marine", 60, 30, 5, 1, 3, Set.of(UnitRules.TAG_AMPHIBIOUS), List.of(), List.of()),
+            new UnitDef("marine", 60, 30, 5, 1, 3, Set.of(UnitTags.TAG_AMPHIBIOUS), List.of(), List.of()),
             new UnitDef("galley", 30, 1, 1, 3, 3, SEA, List.of(), List.of(), 0, null, null, 2),
             new UnitDef("frigate", 60, 30, 2, 4, 3, SEA, List.of(), List.of()),
             new UnitDef("spearman", 20, 1, 9, 1, 3, Set.of(), List.of(), List.of()));
@@ -70,14 +70,14 @@ class TransportRulesTest {
         World world = world();
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
         int stranger = world.addUnit(WARRIOR, 1, at(15, 19));
-        assertThat(UnitRules.canMove(world, warrior, at(16, 20))).isEqualTo(Move.TERRAIN);
+        assertThat(UnitMovement.canMove(world, warrior, at(16, 20))).isEqualTo(Move.TERRAIN);
 
         int galley = world.addUnit(GALLEY, 0, at(16, 20));
-        assertThat(UnitRules.canMove(world, warrior, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.canMove(world, warrior, at(16, 20))).isEqualTo(Move.OK);
         // На чужой корабль не садятся.
-        assertThat(UnitRules.canMove(world, stranger, at(16, 20))).isNotEqualTo(Move.OK);
+        assertThat(UnitMovement.canMove(world, stranger, at(16, 20))).isNotEqualTo(Move.OK);
 
-        assertThat(UnitRules.move(world, warrior, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, warrior, at(16, 20))).isEqualTo(Move.OK);
         assertThat(world.units().tile(warrior)).isEqualTo(at(16, 20));
         assertThat(world.units().carrier(warrior)).isEqualTo(galley);
         assertThat(world.units().cargoCount(galley)).isEqualTo(1);
@@ -85,7 +85,7 @@ class TransportRulesTest {
         // Посадка стоит одно очко, севший без приказа ждёт — его везут.
         assertThat(world.units().moves(warrior)).isZero();
         assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.SENTRY.ordinal());
-        assertThat(UnitRules.nextUnitToMove(world, 0, World.NONE)).isEqualTo(galley);
+        assertThat(UnitOrders.nextUnitToMove(world, 0, World.NONE)).isEqualTo(galley);
         assertThat(MapSnapshot.of(world).units().unitCarrier(warrior)).isEqualTo(galley);
     }
 
@@ -96,14 +96,14 @@ class TransportRulesTest {
         int first = world.addUnit(WARRIOR, 0, at(15, 21));
         int second = world.addUnit(WARRIOR, 0, at(15, 21));
         int third = world.addUnit(WARRIOR, 0, at(15, 21));
-        assertThat(UnitRules.move(world, first, at(16, 20))).isEqualTo(Move.OK);
-        assertThat(UnitRules.move(world, second, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, first, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, second, at(16, 20))).isEqualTo(Move.OK);
 
         assertThat(TransportRules.freeSpace(world, galley)).isZero();
-        assertThat(UnitRules.canMove(world, third, at(16, 20))).isEqualTo(Move.TERRAIN);
+        assertThat(UnitMovement.canMove(world, third, at(16, 20))).isEqualTo(Move.TERRAIN);
         // Второй корабль на той же клетке берёт следующего.
         int second2 = world.addUnit(GALLEY, 0, at(16, 20));
-        assertThat(UnitRules.move(world, third, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, third, at(16, 20))).isEqualTo(Move.OK);
         assertThat(world.units().carrier(third)).isEqualTo(second2);
     }
 
@@ -112,19 +112,19 @@ class TransportRulesTest {
         World world = world();
         int galley = world.addUnit(GALLEY, 0, at(16, 20));
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
-        UnitRules.move(world, warrior, at(16, 20));
-        UnitRules.endTurn(world);
+        UnitMovement.move(world, warrior, at(16, 20));
+        UnitTurn.endTurn(world);
         int cargoMoves = world.units().moves(warrior);
 
         Pathfinder pathfinder = new Pathfinder(grid);
-        assertThat(UnitRules.moveToward(world, galley, at(22, 20), pathfinder, pathfinder.newScratch())).isEqualTo(3);
+        assertThat(UnitMovement.moveToward(world, galley, at(22, 20), pathfinder, pathfinder.newScratch())).isEqualTo(3);
         assertThat(world.units().tile(galley)).isEqualTo(at(22, 20));
         assertThat(world.units().tile(warrior)).isEqualTo(at(22, 20));
         assertThat(world.units().carrier(warrior)).isEqualTo(galley);
         assertThat(world.units().moves(warrior)).isEqualTo(cargoMoves);
 
         // Высадка — обычный шаг на сушу; с корабля юнит сходит.
-        assertThat(UnitRules.move(world, warrior, at(24, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, warrior, at(24, 20))).isEqualTo(Move.OK);
         assertThat(world.units().tile(warrior)).isEqualTo(at(24, 20));
         assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
         assertThat(world.units().cargoCount(galley)).isZero();
@@ -181,8 +181,8 @@ class TransportRulesTest {
         int warrior = world.addUnit(WARRIOR, 0, at(22, 20));
         world.units().setCarrier(warrior, galley);
         world.addUnit(WARRIOR, 1, at(26, 20));
-        UnitRules.move(world, warrior, at(24, 20));
-        UnitRules.endTurn(world);
+        UnitMovement.move(world, warrior, at(24, 20));
+        UnitTurn.endTurn(world);
 
         assertThat(CombatRules.canAttack(world, warrior, at(26, 20))).isEqualTo(Attack.OK);
     }
@@ -209,14 +209,14 @@ class TransportRulesTest {
         assertThat(TransportRules.unload(world, warrior)).isEqualTo(Board.OK);
         assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
         TransportRules.board(world, warrior, galley);
-        UnitRules.disband(world, galley);
+        UnitCommands.disband(world, galley);
         assertThat(world.units().exists(warrior)).isTrue();
         assertThat(world.units().carrier(warrior)).isEqualTo(World.NONE);
 
         // Корабль уходит из порта с грузом; в море сойти можно только шагом на сушу.
         int second = world.addUnit(GALLEY, 0, at(15, 21));
         TransportRules.board(world, warrior, second);
-        assertThat(UnitRules.move(world, second, at(16, 20))).isEqualTo(Move.OK);
+        assertThat(UnitMovement.move(world, second, at(16, 20))).isEqualTo(Move.OK);
         assertThat(world.units().tile(warrior)).isEqualTo(at(16, 20));
         assertThat(TransportRules.unload(world, warrior)).isEqualTo(Board.NOT_IN_PORT);
         assertThat(TransportRules.board(world, warrior, frigate)).isEqualTo(Board.CANNOT);
@@ -230,7 +230,7 @@ class TransportRulesTest {
         assertThat(TransportRules.canBoard(world, warrior, galley)).isEqualTo(Board.NOT_HERE);
 
         CityFounding.place(world, 0, at(15, 21), 1, "Port", true);
-        UnitRules.move(world, galley, at(15, 21));
+        UnitMovement.move(world, galley, at(15, 21));
         world.addUnit(WARRIOR, 0, at(15, 21));
         for (int unit = world.units().firstAt(at(15, 21)); unit != World.NONE; unit = world.units().next(unit)) {
             if (unit != galley && unit != warrior) {
@@ -248,7 +248,7 @@ class TransportRulesTest {
         int barbarians = world.barbarianPlayer();
         world.addUnit(GALLEY, barbarians, at(16, 20));
         int raider = world.addUnit(WARRIOR, barbarians, at(15, 21));
-        assertThat(UnitRules.canMove(world, raider, at(16, 20))).isEqualTo(Move.TERRAIN);
+        assertThat(UnitMovement.canMove(world, raider, at(16, 20))).isEqualTo(Move.TERRAIN);
     }
 
     @Test
@@ -257,7 +257,7 @@ class TransportRulesTest {
         world.addUnit(GALLEY, 0, at(16, 20));
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
         world.units().setOrder(warrior, UnitOrder.GO_TO.ordinal(), at(30, 20), 0);
-        UnitRules.move(world, warrior, at(16, 20));
+        UnitMovement.move(world, warrior, at(16, 20));
         assertThat(world.units().order(warrior)).isEqualTo(UnitOrder.GO_TO.ordinal());
     }
 }

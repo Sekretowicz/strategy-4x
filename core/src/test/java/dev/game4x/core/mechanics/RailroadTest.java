@@ -64,7 +64,7 @@ class RailroadTest {
         assertThat(WorkRules.turnsLeft(world, tile, Job.RAILROAD)).isEqualTo(6);
         for (int turn = 0; turn < 6; turn++) {
             assertThat(WorkRules.has(world, tile, Job.RAILROAD)).isFalse();
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(WorkRules.has(world, tile, Job.RAILROAD)).isTrue();
         assertThat(WorkRules.has(world, tile, Job.ROAD)).isTrue();
@@ -82,13 +82,13 @@ class RailroadTest {
         int full = world.units().moves(warrior);
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
 
-        int steps = UnitRules.goTo(world, warrior, at(30, 20), pathfinder, pathfinder.newScratch());
+        int steps = UnitOrders.goTo(world, warrior, at(30, 20), pathfinder, pathfinder.newScratch());
 
         assertThat(steps).isEqualTo(10);
         assertThat(world.units().tile(warrior)).isEqualTo(at(30, 20));
         assertThat(world.units().moves(warrior)).isEqualTo(full);
         // Сойти с рельсов стоит как обычно.
-        assertThat(UnitRules.stepCost(world, warrior, at(32, 20))).isEqualTo(world.moveScale());
+        assertThat(UnitMovement.stepCost(world, warrior, at(32, 20))).isEqualTo(world.moveScale());
     }
 
     @Test
@@ -102,10 +102,10 @@ class RailroadTest {
         int warrior = world.addUnit(WARRIOR, 0, at(10, 20));
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
 
-        int[] path = UnitRules.path(world, warrior, at(20, 20), pathfinder, pathfinder.newScratch());
+        int[] path = UnitMovement.path(world, warrior, at(20, 20), pathfinder, pathfinder.newScratch());
 
         assertThat(path).hasSize(rails.length);
-        assertThat(UnitRules.turnsToReach(world, warrior, path)).isEqualTo(1);
+        assertThat(UnitMovement.turnsToReach(world, warrior, path)).isEqualTo(1);
     }
 
     @Test
@@ -128,11 +128,11 @@ class RailroadTest {
     @Test
     void cityGetsRailroadByItselfOnceItsOwnerCanBuildOne() {
         World world = supplied();
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(WorkRules.has(world, at(20, 20), Job.RAILROAD)).isFalse();
 
         world.players().learn(0, STEAM);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
         assertThat(WorkRules.has(world, at(20, 20), Job.RAILROAD)).isTrue();
     }
 
@@ -144,12 +144,12 @@ class RailroadTest {
         int worker = world.addUnit(WORKER, 0, tile);
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
 
-        assertThat(UnitRules.route(world, worker, tile, Job.RAILROAD, pathfinder, pathfinder.newScratch()))
+        assertThat(UnitOrders.route(world, worker, tile, Job.RAILROAD, pathfinder, pathfinder.newScratch()))
                 .isEqualTo(Work.OK);
         assertThat(world.units().job(worker)).isEqualTo(Job.ROAD.stored());
         // Дорога — три хода, железная дорога — ещё шесть.
         for (int turn = 0; turn < 9; turn++) {
-            UnitRules.endTurn(world, pathfinder, pathfinder.newScratch());
+            UnitTurn.endTurn(world, pathfinder, pathfinder.newScratch());
         }
         assertThat(WorkRules.has(world, tile, Job.RAILROAD)).isTrue();
         assertThat(world.units().order(worker)).isZero();

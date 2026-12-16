@@ -18,7 +18,7 @@
 - `BarbarianRules`, `BarbarianAi` — лагеря, набеги, корабли, шкала агрессивности — `.claude/rules/core-mechanics-barbarians.md`
 - `DiseaseRules` — болезни от рельефа (`TerrainDef.diseasePercent`, `DiseaseParams` из `data/rules/disease.json`):
   город бросает раз за ход на сумму клеток округи, военный юнит (невоенные не болеют) — на свою клетку, если простоял ход; пойму лечит технология
-  с `TechDef.TAG_CURES_DISEASE`. Звать до `UnitRules.endTurn` (там очки движения возвращаются) — так делают
+  с `TechDef.TAG_CURES_DISEASE`. Звать до `UnitTurn.endTurn` (там очки движения возвращаются) — так делают
   `Autoplay`, прототип и трассы `desktop`; события `WorldEvents.diseaseStruck`, `unitDiseased`.
 - Дипломатия — пакет `core.diplomacy` со своим `CLAUDE.md`.
 
@@ -32,9 +32,9 @@
 свою назад, великое чудо даёт культуру только построившему — `World.wonderBuilder`), рабочие клетки («толстый крест» в своих границах), урожай клеток
 и города, рост и голод, ручная расстановка жителей, производство юнитов (щиты копятся,
 готовый юнит появляется в городе; `canBuild` возвращает причину отказа; строить можно типы
-с меткой `UnitRules.TAG_BUILDABLE`, если известна технология типа, он положен цивилизации и до города дошли нужные ему
+с меткой `UnitTags.TAG_BUILDABLE`, если известна технология типа, он положен цивилизации и до города дошли нужные ему
 ресурсы — `UnitDef.requiresResources`, из `.biq` поля PRTO 120..128, иначе `NEEDS_RESOURCE`; без ресурса прежний тип не
-устаревает; пропал ресурс, пока юнит строился, — город переходит на `defaultProduction`). `core.mechanics.UnitRules` — юниты: шаг и его
+устаревает; пропал ресурс, пока юнит строился, — город переходит на `defaultProduction`). юниты — `UnitMovement` (шаг, путь), `UnitOrders` (постоянные приказы, стопка), `UnitCommands` (разовые команды), `UnitTurn` (конец хода), метки типов — `UnitTags` (бывший `UnitRules`): шаг и его
 цена, путь до цели насколько хватает хода, основание города поселенцем, конец хода для всего
 мира; команды юнита и постоянные приказы (`UnitOrder` в `World`: приказ, клетка-цель, работа; `unitOrderTurn` — ход,
 когда что-то из трёх сменилось последний раз: по нему ИИ видит застрявший замысел):
@@ -55,7 +55,7 @@
 клетку, выбор защитника, прибавки к защите (рельеф, город, река, крепость, укрепившийся юнит —
 `GameRules.fortifyDefensePercent`/`fortressDefensePercent`), боевой опыт (уровень юнита в `World`, уровни —
 `GameRules.experience`: повышение после победы, отступление быстрых), бросок кубиков явно переданным
-`RandomGenerator`; пустой чужой город занимается шагом (`UnitRules.canCapture`,
+`RandomGenerator`; пустой чужой город занимается шагом (`UnitMovement.canCapture`,
 `CityTransfer.capture`); город по сделке — `CityTransfer.cede` (гарнизон уходит в столицу прежнего владельца), во что он
 обходится — `CityTransfer.worth` (постройки по цене и жители по цене жителя у поселенца). Гибель юнита, захват и
 разрушение города идут ещё и в счёт войны (`core.diplomacy.WarRules`). `core.data.GameRules` — числа правил. У игрока в `World` —
@@ -74,12 +74,12 @@
 постройка в городе — `acts`: стоит в нём и (чудо) не устарела — `expired`, либо её даёт чудо владельца (`Stat.GRANTS`,
 `GRANTS_CONTINENT`, `World.buildingGrantedBy`); на `acts` стоят `percent`, `hasTag`, `tileBonus` и лица `MoodRules`.
 Чудеса на всю державу — `empireHas` (метка), `empireFlat`/`empirePercent` (`World.buildingFlat`, `buildingPercent`):
-`SHIP_MOVES` (`UnitRules.fullMoves`), `VS_BARBARIANS` (бой), `GROWTH_CITIZENS` (рост), `FREE_TECHS` (`complete` →
+`SHIP_MOVES` (`UnitMovement.fullMoves`), `VS_BARBARIANS` (бой), `GROWTH_CITIZENS` (рост), `FREE_TECHS` (`complete` →
 `ResearchRules.grantCurrent`), `TAG_SHARED_KNOWLEDGE` (`ResearchRules.endTurn`), `TAG_PAYS_COMMERCIAL_UPKEEP`
 (`maintenance`); `TRADE_TILE_COMMERCE` — в `tileBonus`. Части корабля — `Stat.SPACESHIP` (см. правило победы). Тест —
 `WonderRulesTest`. В `World` постройки — бит на пару (город, постройка); город строит либо юнита
 (`cityBuild`), либо постройку (`cityConstruction`).
-Дипломатия (война и мир, знакомство, посольства, сделки) — отдельный пакет `core.diplomacy` со своим `CLAUDE.md`; правила отсюда зовут его (`DiplomacyRules.provoke` из боя и захвата, `DealRules.endTurn` из `UnitRules.endTurn`).
+Дипломатия (война и мир, знакомство, посольства, сделки) — отдельный пакет `core.diplomacy` со своим `CLAUDE.md`; правила отсюда зовут его (`DiplomacyRules.provoke` из боя и захвата, `DealRules.endTurn` из `UnitTurn.endTurn`).
 
 ## Общее
 

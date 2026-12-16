@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
 import dev.game4x.core.util.LongKeyHeap;
 import dev.game4x.core.world.World;
 
@@ -9,7 +9,7 @@ import java.util.Arrays;
 
 /**
  * Куда юнит может дойти и во сколько очков движения это обойдётся: разлив от его клетки по ценам
- * шага ({@link UnitRules#stepCost}). В отличие от поиска пути, отвечает сразу про все клетки
+ * шага ({@link UnitMovement#stepCost}). В отличие от поиска пути, отвечает сразу про все клетки
  * в пределах бюджета — планировщикам ИИ нужно сравнить много целей разом.
  *
  * <p>Рабочая память одного потока: между разливами очищать не нужно.
@@ -61,10 +61,10 @@ public final class Reach {
             tiles[count++] = tile;
             for (int d = 0; d < directions; d++) {
                 int next = neighbors[tile * directions + d];
-                if (next == GridTopology.NO_TILE || UnitRules.canStand(world, unit, next) != UnitRules.Move.OK) {
+                if (next == GridTopology.NO_TILE || UnitMovement.canStand(world, unit, next) != UnitMovement.Move.OK) {
                     continue;
                 }
-                int total = reached + UnitRules.stepCost(world, unit, tile, next);
+                int total = reached + UnitMovement.stepCost(world, unit, tile, next);
                 if (total <= maxCost && (stamp[next] != search || total < cost[next])) {
                     stamp[next] = search;
                     cost[next] = total;

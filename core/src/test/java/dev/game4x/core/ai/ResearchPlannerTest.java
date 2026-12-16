@@ -4,7 +4,7 @@ import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.ResearchRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +27,7 @@ class ResearchPlannerTest {
             new TechDef("archery", "Archery", 2, 0, List.of(), false),
             new TechDef("iron", "Iron Working", 3, 0, List.of("bronze"), false));
 
-    private static final String BUILDABLE = UnitRules.TAG_BUILDABLE;
+    private static final String BUILDABLE = UnitTags.TAG_BUILDABLE;
     /** Юниты фикстуры в том же порядке; копейщику нужна бронза, лучнику — стрельба из лука. */
     static final List<UnitDef> UNITS = List.of(
             AiFixture.UNITS.get(AiFixture.SETTLER),

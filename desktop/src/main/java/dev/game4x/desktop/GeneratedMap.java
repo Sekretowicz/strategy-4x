@@ -20,7 +20,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 
@@ -74,9 +74,9 @@ final class GeneratedMap {
         this.resourceTypes = rules.map(Civ3Rules::resourceTypes).orElse(List.of());
         this.resourceIcons = rules.map(Civ3Meta::resourceIcons).orElse(Map.of());
         this.unitTypes = rules.map(Civ3Rules::unitTypes).orElse(List.of(
-                new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_BUILDABLE),
+                new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(UnitTags.TAG_FOUNDS_CITY, UnitTags.TAG_BUILDABLE),
                         List.of(), List.of(), 2),
-                new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of())));
+                new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of())));
         this.unitIcons = rules.map(Civ3Meta::unitIcons).orElse(Map.of());
         this.rangedUnits = rules.map(Civ3Meta::rangedUnits).orElse(Set.of());
         this.techs = rules.map(Civ3Rules::techs).orElse(List.of());

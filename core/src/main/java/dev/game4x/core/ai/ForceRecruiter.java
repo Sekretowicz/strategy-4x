@@ -6,7 +6,7 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
 import dev.game4x.core.world.World;
 
 /**
@@ -45,14 +45,14 @@ public final class ForceRecruiter implements Recruiter {
             if (Forces.member(world, player, unit, UnitOrder.ASSAULT, target)
                     && world.units().orderJob(unit) == Forces.GATHERING && world.units().carrier(unit) == World.NONE
                     && !reach.covers(world.units().tile(unit))) {
-                UnitRules.wake(world, unit);
+                UnitOrders.wake(world, unit);
             }
             // Так же и корабли, ещё не вышедшие с конвоем, вдали от нового порта.
             boolean ship = Forces.member(world, player, unit, UnitOrder.FERRY, target) && world.units().cargoCount(unit) == 0
                     || Forces.member(world, player, unit, UnitOrder.ESCORT, target)
                     && world.units().orderJob(unit) == Forces.GATHERING;
             if (ship && campaign.overseas() && !Forces.nearPort(world, world.units().tile(unit), campaign.muster(), shipReach)) {
-                UnitRules.wake(world, unit);
+                UnitOrders.wake(world, unit);
             }
         }
         long power = Forces.power(world, player, target);
@@ -83,7 +83,7 @@ public final class ForceRecruiter implements Recruiter {
                 break;
             }
             power += CombatRules.attackPower(world, unit) - CombatRules.attackPower(world, weakest);
-            UnitRules.wake(world, weakest);
+            UnitOrders.wake(world, weakest);
             Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.GATHERING);
         }
         // Сумма сил ещё не шансы: пока в группе никто не может измотать защитников, свободный боец, который может, идёт в
@@ -95,7 +95,7 @@ public final class ForceRecruiter implements Recruiter {
                 if (weakest != World.NONE || attackers + covers < weights.maxGroup()) {
                     if (weakest != World.NONE) {
                         power -= CombatRules.attackPower(world, weakest);
-                        UnitRules.wake(world, weakest);
+                        UnitOrders.wake(world, weakest);
                     } else {
                         attackers++;
                     }
@@ -169,7 +169,7 @@ public final class ForceRecruiter implements Recruiter {
             if (close) {
                 near++;
                 if (far != World.NONE) {
-                    UnitRules.wake(world, far);
+                    UnitOrders.wake(world, far);
                     far = World.NONE;
                     escorts--;
                 }

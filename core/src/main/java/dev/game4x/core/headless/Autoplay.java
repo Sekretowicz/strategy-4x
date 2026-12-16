@@ -9,7 +9,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.DiseaseRules;
 import dev.game4x.core.mechanics.OccupationRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 
 import java.util.function.IntConsumer;
@@ -20,7 +20,7 @@ import java.util.random.RandomGenerator;
  * границы ядра после рендера: мир меняют только {@code core.mechanics} и {@code core.ai}.
  *
  * <p>Порядок хода — как в прототипе ({@code PrototypeGame.endTurn}): игроки по номерам ({@link AiPlayer} с
- * военным ИИ), варвары ({@link BarbarianAi}), болезни ({@link DiseaseRules#endTurn}), конец хода ({@link UnitRules#endTurn}), лагеря варваров
+ * военным ИИ), варвары ({@link BarbarianAi}), болезни ({@link DiseaseRules#endTurn}), конец хода ({@link UnitTurn#endTurn}), лагеря варваров
  * ({@link BarbarianRules#endTurn}), захваченные города ({@link OccupationRules#endTurn}), запреты шпионажа
  * ({@link EspionageRules#endTurn}). Мир с одним и тем же
  * состоянием и генератор с одним и тем же seed дают одну и ту же партию.
@@ -102,7 +102,7 @@ public final class Autoplay {
         stage = Stage.DISEASE;
         DiseaseRules.endTurn(world, random);
         stage = Stage.END_TURN;
-        UnitRules.endTurn(world, pathfinder, scratch);
+        UnitTurn.endTurn(world, pathfinder, scratch);
         if (barbarians) {
             stage = Stage.BARBARIAN_END;
             BarbarianRules.endTurn(world, random);

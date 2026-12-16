@@ -45,10 +45,10 @@ class MoodRulesTest {
     private static final int WORKER = 1;
     private static final int CATAPULT = 2;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, WorkRules.TAG_COLONY), List.of(),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE, WorkRules.TAG_COLONY), List.of(),
                     List.of()),
-            new UnitDef("catapult", 40, 0, 0, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+            new UnitDef("catapult", 40, 0, 0, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
     /**
      * Двое рождаются довольными, полиция успокаивает не больше двоих, развлекатель даёт одно лицо;
      * житель, отданный принудительному труду, — 20 щитов и 20 ходов обиды. Колония ставится за ход.
@@ -266,7 +266,7 @@ class MoodRulesTest {
         // Вошёл чужой юнит — колонии нет.
         int enemy = world.addUnit(WARRIOR, 1, at(21, 27));
         world.units().setMoves(enemy, world.moveScale());
-        assertThat(UnitRules.move(world, enemy, at(20, 26))).isEqualTo(UnitRules.Move.OK);
+        assertThat(UnitMovement.move(world, enemy, at(20, 26))).isEqualTo(UnitMovement.Move.OK);
         assertThat(world.colonies().count()).isZero();
         assertThat(WorkRules.has(world, at(20, 26), Job.COLONY)).isFalse();
         assertThat(TradeRules.luxuries(world, city)).isZero();

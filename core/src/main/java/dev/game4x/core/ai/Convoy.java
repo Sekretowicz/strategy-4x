@@ -7,7 +7,9 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitMovement;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 import java.util.random.RandomGenerator;
@@ -182,17 +184,17 @@ public final class Convoy implements Commander {
                 }
             }
             if (!arrived(world, campaign, tile)) {
-                int[] path = UnitRules.path(world, unit, campaign.drop(), pathfinder, scratch);
+                int[] path = UnitMovement.path(world, unit, campaign.drop(), pathfinder, scratch);
                 for (int step = 1; step < path.length; step++) {
                     boolean able = true;
                     for (int i = 0; i < count; i++) {
-                        able &= UnitRules.canMove(world, ships[i], path[step]) == UnitRules.Move.OK;
+                        able &= UnitMovement.canMove(world, ships[i], path[step]) == UnitMovement.Move.OK;
                     }
                     if (!able) {
                         break;
                     }
                     for (int i = 0; i < count; i++) {
-                        UnitRules.move(world, ships[i], path[step]);
+                        UnitMovement.move(world, ships[i], path[step]);
                     }
                     if (arrived(world, campaign, path[step])) {
                         break;
@@ -242,7 +244,7 @@ public final class Convoy implements Commander {
         }
         for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (world.units().carrier(unit) != World.NONE && world.units().owner(unit) == campaign.player()
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_AMPHIBIOUS)) {
                 return true;
             }
         }
@@ -274,7 +276,7 @@ public final class Convoy implements Commander {
                 int next = world.units().next(unit);
                 if (world.units().carrier(unit) == ship && world.units().moves(unit) > 0) {
                     UnitDef def = world.units().def(unit);
-                    double chance = def.tags().contains(UnitRules.TAG_AMPHIBIOUS) && grid.distance(tile, target) == 1
+                    double chance = def.tags().contains(UnitTags.TAG_AMPHIBIOUS) && grid.distance(tile, target) == 1
                             ? CombatRules.winChance(world, unit, target) : -1;
                     if (chance * 1000 >= weights.wearPermille() && (chance * 1000 >= weights.attackPermille()
                             || ahead(world, campaign, tile))) {
@@ -291,11 +293,11 @@ public final class Convoy implements Commander {
                 unit = next;
             }
             if (world.units().cargoCount(ship) == 0) {
-                UnitRules.wake(world, ship);
+                UnitOrders.wake(world, ship);
                 if (!anyLoadedAt(world, campaign, tile)) {
                     for (int escort = world.units().firstAt(tile); escort != World.NONE; escort = world.units().next(escort)) {
                         if (Forces.member(world, player, escort, UnitOrder.ESCORT, target)) {
-                            UnitRules.wake(world, escort);
+                            UnitOrders.wake(world, escort);
                         }
                     }
                 }
@@ -308,7 +310,7 @@ public final class Convoy implements Commander {
         long power = 0;
         for (int unit = world.units().firstAt(tile); unit != World.NONE; unit = world.units().next(unit)) {
             if (Forces.member(world, campaign.player(), unit, UnitOrder.ASSAULT, campaign.targetTile())
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_AMPHIBIOUS)) {
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_AMPHIBIOUS)) {
                 power += CombatRules.attackPower(world, unit);
             }
         }
@@ -344,7 +346,7 @@ public final class Convoy implements Commander {
                 continue;
             }
             boolean near = grid.distance(tile, target) <= 1;
-            if (!near && tile != campaign.landing() || UnitRules.canMove(world, unit, tile) != UnitRules.Move.OK) {
+            if (!near && tile != campaign.landing() || UnitMovement.canMove(world, unit, tile) != UnitMovement.Move.OK) {
                 continue;
             }
             // Рядом с целью лучше, чем на месте высадки вдали от неё (своём плацдарме).
@@ -355,7 +357,7 @@ public final class Convoy implements Commander {
                 best = tile;
             }
         }
-        if (best != World.NONE && UnitRules.move(world, unit, best) == UnitRules.Move.OK) {
+        if (best != World.NONE && UnitMovement.move(world, unit, best) == UnitMovement.Move.OK) {
             Forces.enlist(world, unit, UnitOrder.ASSAULT, target, Forces.UNDER_WAY);
             trace.landed(campaign, unit, best);
         }

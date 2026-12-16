@@ -80,7 +80,7 @@ class ExperienceTest {
         int unit = world.addUnit(WARRIOR, 0, at(20, 20));
         world.units().setLevel(unit, 2);
 
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.units().hitPoints(unit)).isEqualTo(4);
     }

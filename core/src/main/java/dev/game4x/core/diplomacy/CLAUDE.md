@@ -4,14 +4,14 @@
 
 `DiplomacyRules` — ядро дипломатии: война или мир на пару игроков (бит в `World`, `atWar`/`setWar`),
 с варварами воюют все и всегда; `canDeclareWar`/`canMakePeace` возвращают причину отказа; удар по юниту и захват
-города того, с кем мир, сами объявляют войну (`provoke` из `CombatRules.attack` и `UnitRules.move`); объявление
+города того, с кем мир, сами объявляют войну (`provoke` из `CombatRules.attack` и `UnitMovement.move`); объявление
 войны рвёт сделки пары и зовёт партнёров жертвы по пакту (`DealRules.Kind.MPP`; кто вступится — `defends`, одно правило для объявления и для ИИ). Фиксированные союзы сценария —
 `DiplomacyRules.lock` (бит на пару, `World.relationLocked`): такой паре не объявить войну и не помириться
 (`War.LOCKED`, `Peace.LOCKED`, `Offer.LOCKED`), а при зафиксированном мире — не ударить (`Attack.ALLY`) и не занять
 город (`lockedPeace`); союз сценария — `allyForever` (мир зафиксирован и бит `World.scenarioAllied`, проверка —
 `scenarioAllies`): только у него наивысшее отношение, цены союзника в `DealAi` и общая коалиционная победа, а
 просто зафиксированный мир (партия без войн, `PlaytestSpec.peace`) их не даёт; из `.biq` — секция GAME (`Civ3WorldBuilder.civAlliances`, `allianceNames`). Знакомство — бит на пару
-(`World.hasContact`; `updateContacts` в конце `UnitRules.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
+(`World.hasContact`; `updateContacts` в конце `UnitTurn.endTurn`: юниты или границы сошлись), окликнуть хозяина видимого чужого юнита (меню клетки «Contact») — `canContact`/`contact`, знакомит сразу; посольство — бит на
 направленную пару (`canEstablishEmbassy`/`establishEmbassy`, причина отказа — `Embassy`), `capital`, `knowsTag`
 (умение технологий с меткой; нет такой технологии в правилах — открыто всем), `rightOfPassage` — только флаг.
 Числа — `GameRules.diplomacy` (`DiplomacyParams`; `NONE` — сделок и посольств нет), метки технологий —
@@ -21,7 +21,7 @@
 предложение — `long[]`; `canOffer` (причина — `Offer`; рабочего отдают только из своей столицы — `NOT_IN_CAPITAL`), `offerable`, `canSign`/`sign` (разовые пункты исполняются,
 длящиеся — действующая сделка в `World`: параллельные массивы, номера переиспользуются; подписанную слышит слушатель
 мира — `WorldEvents.dealSigned`), `find`, `turnsLeft`,
-`canCancel`/`cancel` (до срока — срыв: обида партнёра, `World.brokeDeal`), `endTurn` (в `UnitRules.endTurn`: золото за ход, обрыв
+`canCancel`/`cancel` (до срока — срыв: обида партнёра, `World.brokeDeal`), `endTurn` (в `UnitTurn.endTurn`: золото за ход, обрыв
 без платы, пути или источника, конец срока, если каждый ход даёт одна сторона — `expired`: соглашения, кроме мира, считаются за обе стороны, мир после неё остаётся). Ресурс по сделке — источник в сети столицы получателя (`TradeRules.linked`,
 `exportable`); эмбарго, союз (объявляет цели войну), мир (`Kind.PEACE`), город (`Kind.CITY`: свой, не столица —
 `Offer.CAPITAL`, только в войну и значит при мирном договоре — иначе `Offer.NOT_AT_WAR`; отдаётся `CityTransfer.cede`, гарнизон уходит в столицу); в войну к миру можно приложить золото, золото
@@ -81,7 +81,7 @@
 получатель его берёт); всё вместе не выше `goodwill.max`; мир сюда не идёт; объявление войны обнуляет расположение
 жертвы к напавшему (`forfeit`). Зовёт `DealRules.sign` (`AttitudeRules.dealSigned`). Обиды (`AttitudeParams.Grievance`: `WAR` — жертвы к агрессору, `BROKEN_DEAL`,
 `CAUGHT_SPYING`, `RAZED_CITY` — вечная, срок ноль): `offend` прибавляет размер вида до предела, `endTurn` (в
-`UnitRules.endTurn` после `DealRules.endTurn`) снимает долю, с которой один случай сходит за срок; обида на агрессора не
+`UnitTurn.endTurn` после `DealRules.endTurn`) снимает долю, с которой один случай сходит за срок; обида на агрессора не
 тает, пока идёт война; мир снимает с предложившего долю `peaceReliefPercent × мерка / (мерка + дань)` обиды за войну
 (`peaceSigned`).
 Агрессор — кто зовёт `declareWar` (сам, ударом через `provoke`, союзом при подписании); партнёры по пакту — нет.

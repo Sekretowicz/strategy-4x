@@ -8,7 +8,9 @@ import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -100,13 +102,13 @@ class LandCampaignTest {
         int[] own = {fixture.at(10, 10), fixture.at(14, 10), fixture.at(10, 14)};
         for (int i = 0; i < own.length; i++) {
             CityFounding.place(world, 0, own[i], 3, null, i == 0);
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
         }
         for (int i = 0; i < 4; i++) {
-            UnitRules.fortify(world, world.addUnit(ARCHER, 0, own[0]));
+            UnitOrders.fortify(world, world.addUnit(ARCHER, 0, own[0]));
         }
         CityFounding.place(world, 1, fixture.at(24, 10), 2, null, true);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 10)));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 10)));
         return world;
     }
 
@@ -133,7 +135,7 @@ class LandCampaignTest {
         long alone = planner.describe(world, 0, target).need();
         // Второй город того же размера и с тем же стражем, чуть дальше.
         CityFounding.place(world, 1, fixture.at(24, 18), 2, null, false);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
         assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
 
         // Лучники рядом с ближним городом: нужно больше атаки, но столица вдвое ближе всё ещё выгоднее.
@@ -158,7 +160,7 @@ class LandCampaignTest {
         int target = fixture.at(24, 10);
         int city = world.cityAt(target);
         for (int i = 0; i < 12; i++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, target));
         }
         long capacity = Forces.groupCapacity(world, 0, MilitaryAi.Weights.DEFAULT.maxGroup());
         assertThat(planner.need(world, city)).isGreaterThan(capacity);
@@ -241,7 +243,7 @@ class LandCampaignTest {
     void stuckCampaignGivesWayToABetterTarget() {
         World world = world();
         CityFounding.place(world, 1, fixture.at(24, 18), 2, null, false);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
         Log log = new Log();
         MilitaryAi.DEFAULT.prepare(world, 0, log);
         TargetPlanner planner = new TargetPlanner(MilitaryAi.Weights.DEFAULT);
@@ -297,7 +299,7 @@ class LandCampaignTest {
         World world = world();
         int target = fixture.at(24, 10);
         for (int i = 0; i < 5; i++) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, target));
         }
         int at = fixture.at(18, 10);
         for (int i = 0; i < MilitaryAi.Weights.DEFAULT.maxGroup(); i++) {
@@ -329,15 +331,15 @@ class LandCampaignTest {
         // Пикинёр держит секироносца без шансов, рыцарь его бьёт.
         List<UnitDef> units = new ArrayList<>(AiFixture.UNITS);
         int axeman = units.size();
-        units.add(new UnitDef("axeman", 30, 3, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        units.add(new UnitDef("axeman", 30, 3, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
         int pikeman = units.size();
-        units.add(new UnitDef("pikeman", 30, 1, 5, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        units.add(new UnitDef("pikeman", 30, 1, 5, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
         int knight = units.size();
-        units.add(new UnitDef("knight", 40, 12, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
+        units.add(new UnitDef("knight", 40, 12, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()));
         fixture.units = units;
         World world = world();
         int target = fixture.at(24, 10);
-        UnitRules.fortify(world, world.addUnit(pikeman, 1, target));
+        UnitOrders.fortify(world, world.addUnit(pikeman, 1, target));
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
         int wear = MilitaryAi.Weights.DEFAULT.wearPermille();
         assertThat(Forces.wears(world, world.unitTypes().get(axeman), target, wear)).isFalse();
@@ -346,7 +348,7 @@ class LandCampaignTest {
         int[] axemen = new int[8];
         for (int i = 0; i < axemen.length; i++) {
             axemen[i] = world.addUnit(axeman, 0, campaign.muster());
-            UnitRules.fortify(world, axemen[i]);
+            UnitOrders.fortify(world, axemen[i]);
         }
         long ready = 0;
         for (int unit : axemen) {
@@ -387,7 +389,7 @@ class LandCampaignTest {
     private void siegeOfSpearmen(Log log, boolean help) {
         World world = world();
         int target = fixture.at(24, 10);
-        UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, target));
+        UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, target));
         DiplomacyRules.declareWar(world, 0, 1);
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(target));
         for (int i = 0; i < 2; i++) {
@@ -427,7 +429,7 @@ class LandCampaignTest {
         Pathfinder.Scratch scratch = pathfinder.newScratch();
         for (int turn = 0; turn < 12 && world.units().exists(group) && world.units().tile(group) != fixture.at(22, 10); turn++) {
             ai.command(world, 0, pathfinder, scratch, new SplittableRandom(1), MilitaryTrace.NONE);
-            UnitRules.endTurn(world, pathfinder, scratch);
+            UnitTurn.endTurn(world, pathfinder, scratch);
             if (world.units().order(group) != UnitOrder.ASSAULT.ordinal()) {
                 break;
             }

@@ -5,7 +5,9 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CityProduction;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
+import dev.game4x.core.mechanics.UnitTurn;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +32,7 @@ class SeaCampaignTest {
     static final int TRIREME = 7;
     static final int MARINE = 8;
     static final int FRIGATE = 9;
-    private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, UnitRules.TAG_BUILDABLE);
+    private static final Set<String> SHIP = Set.of(UnitTags.TAG_SEA, UnitTags.TAG_BUILDABLE);
     static final List<UnitDef> UNITS;
 
     static {
@@ -39,7 +41,7 @@ class SeaCampaignTest {
         units.add(new UnitDef("galley", 30, 1, 1, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 2));
         units.add(new UnitDef("caravel", 40, 0, 1, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 3));
         units.add(new UnitDef("trireme", 40, 2, 2, 3, 3, SHIP, List.of(), List.of()));
-        units.add(new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_AMPHIBIOUS),
+        units.add(new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_AMPHIBIOUS),
                 List.of(), List.of()));
         // Фрегат ещё и обстреливает берег: сила 3, дальность 1, выстрел за ход.
         units.add(new UnitDef("frigate", 50, 2, 2, 3, 3, SHIP, List.of(), List.of(), 0, null, null, 0, 0, 0, 3, 1, 1));
@@ -66,16 +68,16 @@ class SeaCampaignTest {
         int[] own = {fixture.at(10, 10), fixture.at(14, 10), port};
         for (int i = 0; i < own.length; i++) {
             CityFounding.place(world, 0, own[i], 3, null, i == 0);
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
         }
         CityFounding.place(world, 1, target, 2, null, true);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, target));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, 1, target));
         return world;
     }
 
     private static void troops(World world, int type, int count, int tile) {
         for (int i = 0; i < count; i++) {
-            UnitRules.fortify(world, world.addUnit(type, 0, tile));
+            UnitOrders.fortify(world, world.addUnit(type, 0, tile));
         }
     }
 
@@ -119,7 +121,7 @@ class SeaCampaignTest {
         for (int type : new int[] {GALLEY, TRIREME, FRIGATE}) {
             UnitDef def = units.get(type);
             units.set(type, new UnitDef(def.id(), 0, def.attack(), def.defense(), def.moves(), def.hitPoints(),
-                    Set.of(UnitRules.TAG_SEA), List.of(), List.of(), 0, null, null, def.capacity(), 0, 0,
+                    Set.of(UnitTags.TAG_SEA), List.of(), List.of(), 0, null, null, def.capacity(), 0, 0,
                     def.bombard(), def.bombardRange(), def.rateOfFire()));
         }
         return units;
@@ -244,7 +246,7 @@ class SeaCampaignTest {
         // Второй город игрока 1 на том же берегу; война уже идёт; бойцов в порту на два похода, транспорт есть,
         // охраны нет — её построит только производство, а оно строит для первого похода.
         CityFounding.place(world, 1, fixture.at(31, 21), 2, null, false);
-        UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(31, 21)));
+        UnitOrders.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(31, 21)));
         DiplomacyRules.declareWar(world, 0, 1);
         troops(world, ARCHER, 8, port);
         world.addUnit(CARAVEL, 0, port);
@@ -266,8 +268,8 @@ class SeaCampaignTest {
         int west = fixture.at(10, 30);
         CityFounding.place(world, 1, west, 2, null, false);
         for (int city : new int[] {west, target}) {
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
-            UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, city));
+            UnitOrders.fortify(world, world.addUnit(SPEARMAN, 1, city));
         }
         DiplomacyRules.declareWar(world, 0, 1);
         // На каждом материке — по паре лучников: на штурм мало, оба похода ждут бойцов от производства.
@@ -353,7 +355,7 @@ class SeaCampaignTest {
         boolean fleet = false;
         for (int unit = 0; unit < world.units().slots(); unit++) {
             fleet |= world.units().exists(unit) && world.units().owner(unit) == 0
-                    && world.units().def(unit).tags().contains(UnitRules.TAG_SEA);
+                    && world.units().def(unit).tags().contains(UnitTags.TAG_SEA);
         }
         assertThat(fleet || log.captured > 0).isTrue();
         assertThat(log.sailedAlone).isZero();
@@ -471,7 +473,7 @@ class SeaCampaignTest {
         for (int turn = 0; turn < 3; turn++) {
             new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, pathfinder, pathfinder.newScratch(),
                     new SplittableRandom(1), MilitaryTrace.NONE);
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         assertThat(world.units().tile(ship)).isEqualTo(port);
         assertThat(world.units().order(ship)).isEqualTo(UnitOrder.SENTRY.ordinal());
@@ -486,7 +488,7 @@ class SeaCampaignTest {
         for (int turn = 0; turn < 4; turn++) {
             new CoastGuard(MilitaryAi.Weights.DEFAULT).command(world, 0, pathfinder, pathfinder.newScratch(),
                     new SplittableRandom(1), MilitaryTrace.NONE);
-            UnitRules.endTurn(world);
+            UnitTurn.endTurn(world);
         }
         // Добычи на море нет: фрегат встал у вражеского города, откуда его достаёт выстрелом.
         assertThat(fixture.grid.distance(world.units().tile(frigate), target)).isEqualTo(1);

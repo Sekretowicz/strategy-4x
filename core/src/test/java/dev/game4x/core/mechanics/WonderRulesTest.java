@@ -37,8 +37,8 @@ class WonderRulesTest {
     private static final int WARRIOR = 0;
     private static final int GALLEY = 1;
     private static final List<UnitDef> UNITS = List.of(
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()),
-            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitRules.TAG_SEA), List.of(), List.of()));
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitTags.TAG_BUILDABLE), List.of(), List.of()),
+            new UnitDef("galley", 30, 1, 1, 3, 3, Set.of(UnitTags.TAG_SEA), List.of(), List.of()));
     private static final int WRITING = 0;
     private static final int EDUCATION = 1;
     private static final List<TechDef> TECHS = List.of(new TechDef("writing", "Writing", 1, 0, List.of(), false),
@@ -221,7 +221,7 @@ class WonderRulesTest {
 
         BuildingRules.complete(world, city, LIGHTHOUSE);
         BuildingRules.complete(world, city, GREAT_WALL);
-        UnitRules.endTurn(world);
+        UnitTurn.endTurn(world);
 
         assertThat(world.units().moves(ship)).isEqualTo(4 * world.moveScale());
         assertThat(world.units().moves(warrior)).isEqualTo(world.moveScale());

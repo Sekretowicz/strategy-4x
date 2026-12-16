@@ -86,7 +86,7 @@ public final class CityTransfer {
     public static long worth(World world, int city) {
         long citizen = 0;
         for (UnitDef def : world.unitTypes()) {
-            if (def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && def.populationCost() > 0) {
+            if (def.tags().contains(UnitTags.TAG_FOUNDS_CITY) && def.populationCost() > 0) {
                 long each = def.cost() / def.populationCost();
                 citizen = citizen == 0 ? each : Math.min(citizen, each);
             }

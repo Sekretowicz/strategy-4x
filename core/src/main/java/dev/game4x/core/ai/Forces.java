@@ -6,7 +6,8 @@ import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.TransportRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 
 /**
@@ -47,7 +48,7 @@ final class Forces {
      * корабль с местом на борту (эсминец «WWII in the Pacific»), не записанный транспортом, — охрана.
      */
     static boolean warship(UnitDef def) {
-        return def.tags().contains(UnitRules.TAG_SEA) && def.attack() > 0 && UnitRole.NAVAL_POWER.of(def)
+        return def.tags().contains(UnitTags.TAG_SEA) && def.attack() > 0 && UnitRole.NAVAL_POWER.of(def)
                 && !transport(def) && !TransportRules.isCarrier(def) && !TransportRules.isMissileCarrier(def);
     }
 
@@ -85,7 +86,7 @@ final class Forces {
             if (member(world, player, unit, UnitOrder.ASSAULT, targetTile)
                     || member(world, player, unit, UnitOrder.FERRY, targetTile)
                     || member(world, player, unit, UnitOrder.ESCORT, targetTile)) {
-                UnitRules.wake(world, unit);
+                UnitOrders.wake(world, unit);
             }
         }
     }

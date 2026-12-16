@@ -103,7 +103,7 @@ public final class BombardRules {
 
     /** Стреляет ли юнит этого типа по клеткам: сухопутный или корабль с силой обстрела и дальностью. */
     public static boolean shooter(UnitDef def) {
-        return def.bombard() > 0 && def.bombardRange() > 0 && !def.tags().contains(UnitRules.TAG_AIR);
+        return def.bombard() > 0 && def.bombardRange() > 0 && !def.tags().contains(UnitTags.TAG_AIR);
     }
 
     /**
@@ -161,7 +161,7 @@ public final class BombardRules {
 
     /** Убивает ли обстрел этого типа такого юнита: корабль — «по морю», остальных — «по суше». */
     private static boolean lethal(UnitDef shooter, UnitDef target) {
-        return shooter.tags().contains(target.tags().contains(UnitRules.TAG_SEA) ? TAG_LETHAL_SEA : TAG_LETHAL_LAND);
+        return shooter.tags().contains(target.tags().contains(UnitTags.TAG_SEA) ? TAG_LETHAL_SEA : TAG_LETHAL_LAND);
     }
 
     /**
@@ -266,7 +266,7 @@ public final class BombardRules {
                 world.units().setHitPoints(victim, left);
                 // В поле попадание выбивает из укрытия; в городе юнит остаётся укреплённым.
                 if (city == World.NONE && world.units().order(victim) == UnitOrder.FORTIFY.ordinal()) {
-                    UnitRules.wake(world, victim);
+                    UnitOrders.wake(world, victim);
                 }
             } else if (city != World.NONE && world.cities().owner(city) != owner) {
                 if (random.nextInt(2) == 0) {
@@ -293,7 +293,7 @@ public final class BombardRules {
                 }
             }
         }
-        UnitRules.wake(world, unit);
+        UnitOrders.wake(world, unit);
         world.units().setMoves(unit, 0);
         boolean spent = def.tags().contains(TAG_ONE_SHOT);
         if (spent) {

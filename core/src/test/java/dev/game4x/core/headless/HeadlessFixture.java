@@ -26,7 +26,7 @@ import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.mapgen.MapGenerator;
 import dev.game4x.core.mechanics.BombardRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
@@ -84,21 +84,21 @@ final class HeadlessFixture {
                     Set.of(TechDef.TAG_PROTECTION, TechDef.TAG_EMBARGO)),
             new TechDef("steam", "Steam Engine", 12, 1, List.of("mathematics"), false));
 
-    private static final String BUILDABLE = UnitRules.TAG_BUILDABLE;
-    private static final Set<String> SHIP = Set.of(UnitRules.TAG_SEA, BUILDABLE);
+    private static final String BUILDABLE = UnitTags.TAG_BUILDABLE;
+    private static final Set<String> SHIP = Set.of(UnitTags.TAG_SEA, BUILDABLE);
 
     static final List<UnitDef> UNITS = List.of(
-            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_FOUNDS_CITY), List.of(),
+            new UnitDef("settler", 30, 0, 0, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_FOUNDS_CITY), List.of(),
                     List.of(), 2),
             new UnitDef("worker", 10, 0, 0, 1, 3, Set.of(BUILDABLE, WorkRules.TAG_ROAD, WorkRules.TAG_MINE,
                     WorkRules.TAG_IRRIGATION, WorkRules.TAG_FORTRESS, WorkRules.TAG_COLONY, WorkRules.TAG_RAILROAD,
-                    UnitRules.TAG_JOINS_CITY), List.of(), List.of(), 1),
-            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_PILLAGE), List.of("spearman"),
+                    UnitTags.TAG_JOINS_CITY), List.of(), List.of(), 1),
+            new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_PILLAGE), List.of("spearman"),
                     List.of()),
-            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_PILLAGE), List.of(), List.of(),
+            new UnitDef("spearman", 20, 1, 2, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_PILLAGE), List.of(), List.of(),
                     0, "bronze_working", null),
-            new UnitDef("archer", 30, 3, 2, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_PILLAGE), List.of(), List.of()),
-            new UnitDef("horseman", 20, 2, 1, 2, 3, Set.of(BUILDABLE, UnitRules.TAG_PILLAGE), List.of(), List.of(),
+            new UnitDef("archer", 30, 3, 2, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_PILLAGE), List.of(), List.of()),
+            new UnitDef("horseman", 20, 2, 1, 2, 3, Set.of(BUILDABLE, UnitTags.TAG_PILLAGE), List.of(), List.of(),
                     0, "horseback", null),
             new UnitDef("catapult", 30, 0, 1, 1, 3, Set.of(BUILDABLE), List.of(), List.of(), 0, "mathematics", null,
                     0, 0, 0, 6, 1, 1),
@@ -106,7 +106,7 @@ final class HeadlessFixture {
             new UnitDef("trireme", 40, 2, 2, 3, 3, SHIP, List.of(), List.of(), 0, "map_making", null),
             new UnitDef("frigate", 60, 4, 2, 4, 3, SHIP, List.of(), List.of(), 0, "navigation", null, 2, 0, 0, 2, 1,
                     1),
-            new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(BUILDABLE, UnitRules.TAG_AMPHIBIOUS), List.of(), List.of(),
+            new UnitDef("marine", 40, 4, 2, 1, 3, Set.of(BUILDABLE, UnitTags.TAG_AMPHIBIOUS), List.of(), List.of(),
                     0, "navigation", null),
             new UnitDef("cannon", 40, 8, 1, 1, 3, Set.of(BUILDABLE, BombardRules.TAG_LETHAL_LAND), List.of(),
                     List.of(), 0, "steam", null, 0, 0, 0, 8, 2, 1));

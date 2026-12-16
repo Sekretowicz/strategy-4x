@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.CityFounding;
-import dev.game4x.core.mechanics.UnitRules;
+import dev.game4x.core.mechanics.UnitOrders;
+import dev.game4x.core.mechanics.UnitTags;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +25,7 @@ class ColonistsTest {
         // Поселенец Civ3 вливается в город (метка joins_city), как и в conquests.biq.
         java.util.List<dev.game4x.core.data.UnitDef> units = new java.util.ArrayList<>(SeaCampaignTest.UNITS);
         units.set(AiFixture.SETTLER, new dev.game4x.core.data.UnitDef("settler", 30, 0, 0, 1, 3,
-                java.util.Set.of(UnitRules.TAG_BUILDABLE, UnitRules.TAG_FOUNDS_CITY, UnitRules.TAG_JOINS_CITY),
+                java.util.Set.of(UnitTags.TAG_BUILDABLE, UnitTags.TAG_FOUNDS_CITY, UnitTags.TAG_JOINS_CITY),
                 java.util.List.of(), java.util.List.of(), 2));
         fixture.units = java.util.List.copyOf(units);
         Arrays.fill(fixture.ground, AiFixture.COAST);
@@ -42,8 +43,8 @@ class ColonistsTest {
         }
         World world = fixture.world();
         CityFounding.place(world, 0, port, 3, null, true);
-        UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
-        UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
+        UnitOrders.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
+        UnitOrders.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
         return world;
     }
 
@@ -72,7 +73,7 @@ class ColonistsTest {
     void portWithWaitingSettlerBuildsTransport() {
         World world = world(true);
         int settler = world.addUnit(AiFixture.SETTLER, 0, port);
-        UnitRules.sentry(world, settler);
+        UnitOrders.sentry(world, settler);
         CitySites sites = new CitySites(world, 0);
         assertThat(Colonists.waiting(world, 0, port, sites)).isEqualTo(1);
 
@@ -122,7 +123,7 @@ class ColonistsTest {
         World world = world(true);
         int settler = world.addUnit(AiFixture.SETTLER, 0, port);
         int galley = world.addUnit(SeaCampaignTest.GALLEY, 0, port);
-        UnitRules.sentry(world, settler);
+        UnitOrders.sentry(world, settler);
         Colonists.play(world, 0, new CitySites(world, 0), new dev.game4x.core.path.Pathfinder(fixture.grid),
                 new dev.game4x.core.path.Pathfinder(fixture.grid).newScratch(), MilitaryTrace.NONE);
 
