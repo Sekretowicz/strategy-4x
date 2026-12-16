@@ -251,6 +251,7 @@ abstract class HouseKit extends LandmarkKit {
                     default -> box(x - .03, y - .03, w + .06, d + .06, 2.5, hh, pp.wall2);
                 }
             }
+            case CYL_TOWER -> drawTower(CitySkin.Tower.CYLINDER, cx, cy, Math.min(w, d) * .95, Math.min(1.0, .62 + h * .004), 0);
             default -> {                             // TOWER: башня из стекла и материалов культуры
                 Color glass = skin.facades[r.nextInt(skin.facades.length)];
                 double hh = Math.min(h * (1.4 + .9 * r.nextDouble()), 62);

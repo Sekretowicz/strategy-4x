@@ -129,6 +129,33 @@ abstract class TowerKit extends CityBrush {
     // ---------------------------------------------------------------- американский город
 
     /** Простой высокий прямоугольный дом с карнизом и машинным отделением: центр малого американского города. */
+    /** Цилиндрический небоскрёб: стеклянные этажи с белыми перекрытиями, уступ сверху, терракотовый купол и антенна. */
+    void cylTower(double cx, double cy, double bw, double hs, double z0) {
+        double rad = bw * .5;
+        double total = 74 * hs;
+        double fl = 6.5;
+        int n = Math.max(6, (int) (total * .8 / fl));
+        Color glass = rgb(138, 182, 208);
+        Color slab = rgb(240, 236, 226);
+        double z = z0;
+        cyl(cx, cy, rad * 1.1, z, 3, shade(slab, .92));
+        z += 3;
+        for (int i = 0; i < n; i++) {
+            cyl(cx, cy, rad, z, fl - 1.8, glass);
+            cyl(cx, cy, rad * 1.04, z + fl - 1.8, 1.8, slab);
+            z += fl;
+        }
+        double r2 = rad * .72;
+        for (int i = 0; i < 3; i++) {
+            cyl(cx, cy, r2, z, fl - 1.8, glass);
+            cyl(cx, cy, r2 * 1.04, z + fl - 1.8, 1.8, slab);
+            z += fl;
+        }
+        dome(cx, cy, r2 * 1.02, z, p.roof, .9);
+        double top = z + r2 * Math.sqrt(2) * U * .9 - 1;
+        spire(cx, cy, top, 14, rgb(200, 200, 205), .02);
+    }
+
     void plainTower(double cx, double cy, double bw, double hs, double z0, Color stone, Color pane) {
         double h = 84 * hs;
         box(cx - bw / 2, cy - bw / 2, bw, bw, h, z0, stone, win(pane, Math.max(4, floorDiv(h, 6)), 4));
@@ -301,6 +328,7 @@ abstract class TowerKit extends CityBrush {
             case MINARET -> domeShaft(cx, cy, bw, hs, z0);
             case DECO_SMALL -> decoTower(cx, cy, bw, hs, z0, false);
             case SPIKE -> spikeTower(cx, cy, bw, hs, z0);
+            case CYLINDER -> cylTower(cx, cy, bw, hs, z0);
             default -> campanile(cx, cy, bw, hs, z0);
         }
     }

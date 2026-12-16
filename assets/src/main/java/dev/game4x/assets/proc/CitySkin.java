@@ -27,6 +27,8 @@ final class CitySkin {
         PALAPA, ADOBE, STEPPED_ADOBE, FALSE_FRONT, CAST_IRON,
         /** Невысокий дом современного города; крыша — {@link #lowRoof}. */
         LOWRISE,
+        /** Цилиндрическая стеклянная башня (Средиземноморье, современность). */
+        CYL_TOWER,
         /** Башня современного города: фасад из {@link #facades}, венец — {@link #crown}. */
         TOWER
     }
@@ -54,7 +56,7 @@ final class CitySkin {
 
     /** Небоскрёбы-визитки (малые, для кварталов современного города). */
     enum Tower {
-        GOTHIC, PAGODA, MINARET, DECO_SMALL, SPIKE, CAMPANILE
+        GOTHIC, PAGODA, MINARET, DECO_SMALL, SPIKE, CAMPANILE, CYLINDER
     }
 
     /** Венец башни современного города. */
@@ -298,11 +300,11 @@ final class CitySkin {
                             205, 178, 130, 190, 110, 80, 160, 150, 140, 120, 84, 52, 200, 190, 170, 40, 110, 170),
                     new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(168, 190, 200)},
                     new Color[] {c(240, 232, 214), c(236, 214, 170), c(226, 176, 140), c(238, 226, 200), c(228, 206, 170)}, paneBlue,
-                    Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CAMPANILE,
+                    Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CYLINDER,
                     new House[][] {h(House.TILED_HUT, House.TILED_HUT, House.TILED_HUT, House.TERRACE, House.TERRACE),
                             h(House.LOW_GABLE, House.PASTEL_GABLE, House.TERRACE, House.TERRACE, House.ARCADE, House.HIP_VILLA),
                             h(House.PASTEL_GABLE, House.HIP_VILLA, House.HIP_VILLA, House.ARCADE, House.ARCADE, House.TERRACE,
-                                    House.TERRACE), modern},
+                                    House.TERRACE), h(House.LOWRISE, House.LOWRISE, House.CYL_TOWER, House.TOWER, House.TOWER, House.TOWER)},
                     new Icon[][] {ic(Icon.TEMPLE), ic(Icon.AQUEDUCT), ic(Icon.COLONNADE), ic(Icon.CLASSIC_DOME, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO),
                             cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO)},
