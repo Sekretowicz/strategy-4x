@@ -3,7 +3,8 @@ package dev.game4x.core.diplomacy;
 import dev.game4x.core.data.AttitudeParams.Grievance;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityTransfer;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -41,13 +42,13 @@ class WarRulesTest {
     @Test
     void capturedCitiesAndTerritoryAreCounted() {
         World world = fixture.acquainted();
-        int city = CityRules.place(world, 1, fixture.at(12, 8), 3, "Border", false);
+        int city = CityFounding.place(world, 1, fixture.at(12, 8), 3, "Border", false);
         DiplomacyRules.declareWar(world, 0, 1);
         int before = WarRules.tilesGained(world, 0, 1);
         // Город второго у самой столицы первого: их клетки соприкасаются и спорят за культуру; с третьим — нет.
         int contested = WarRules.contested(world, 0, 1);
 
-        CityRules.capture(world, city, 0);
+        CityTransfer.capture(world, city, 0);
 
         assertThat(before).isZero();
         assertThat(contested).isPositive();
@@ -115,7 +116,7 @@ class WarRulesTest {
     @Test
     void cityChangesHandsByDealAndItsGarrisonGoesHome() {
         World world = fixture.acquainted();
-        int city = CityRules.place(world, 1, fixture.at(30, 14), 4, "Ceded", false);
+        int city = CityFounding.place(world, 1, fixture.at(30, 14), 4, "Ceded", false);
         int guard = world.addUnit(DiplomacyFixture.WARRIOR, 1, fixture.at(30, 14));
         DiplomacyRules.declareWar(world, 0, 1);
 

@@ -15,7 +15,8 @@ import dev.game4x.core.ai.MilitaryPower;
 import dev.game4x.core.ai.ProductionPlanner;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.MoodRules;
@@ -310,7 +311,7 @@ final class DebugOverlay {
 
         if (cityShown) {
             int owner = world.cities().owner(city);
-            int cost = CityRules.buildCost(world, city);
+            int cost = CityProduction.buildCost(world, city);
             int stock = world.cities().shieldStock(city);
             ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
             long mood = MoodRules.mood(world, city);
@@ -319,8 +320,8 @@ final class DebugOverlay {
             font.draw(batch, world.cities().name(city) + " (" + snapshot.players().playerName(owner) + ", size "
                     + world.cities().population(city) + "): production priorities", cityX + 10, top);
             font.setColor(DIM);
-            font.draw(batch, "food " + CityRules.cityFood(world, city) + "  shields " + CityRules.cityShields(world, city)
-                    + "  commerce " + CityRules.cityCommerce(world, city) + "  stock " + stock + "/" + cost
+            font.draw(batch, "food " + CityYield.cityFood(world, city) + "  shields " + CityYield.cityShields(world, city)
+                    + "  commerce " + CityYield.cityCommerce(world, city) + "  stock " + stock + "/" + cost
                     + (MoodRules.disorder(world, city) ? "  DISORDER" : ""), cityX + 10, top - 18);
             font.draw(batch, "mood " + MoodRules.happy(mood) + "/" + MoodRules.content(mood) + "/"
                     + MoodRules.unhappy(mood) + "  enemy attack near " + MilitaryPower.attackNear(world, owner,

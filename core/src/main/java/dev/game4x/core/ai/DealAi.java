@@ -10,7 +10,8 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityTransfer;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.TradeRules;
 import dev.game4x.core.world.World;
@@ -91,12 +92,12 @@ public final class DealAi {
     private static final int MAX_ORIGINAL_CITIES = 2;
 
     /**
-     * Цена города ({@link CityRules#worth}: постройки и жители); свой исконный ({@link World#cityFounder}) ИИ ценит в
+     * Цена города ({@link CityTransfer#worth}: постройки и жители); свой исконный ({@link World#cityFounder}) ИИ ценит в
      * {@link #ORIGINAL_CITY_PERCENT} процентов — и отдавая, и получая обратно; чужой — в номинал.
      */
     private static long cityWorth(World world, int ai, long item) {
         int city = DealRules.arg(item);
-        long worth = CityRules.worth(world, city);
+        long worth = CityTransfer.worth(world, city);
         return world.cities().founder(city) == ai ? worth * ORIGINAL_CITY_PERCENT / 100 : worth;
     }
 
@@ -210,7 +211,7 @@ public final class DealAi {
         long lift = lift(world, taker, resource);
         long shields = 0;
         for (int city = 0; lift > 0 && city < world.cities().count(); city++) {
-            shields += world.cities().owner(city) == taker ? CityRules.cityShields(world, city) : 0;
+            shields += world.cities().owner(city) == taker ? CityYield.cityShields(world, city) : 0;
         }
         return works * params.resourceWorth() + shields * params.dealTurns() * lift / 100;
     }

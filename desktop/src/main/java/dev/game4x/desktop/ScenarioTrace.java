@@ -20,7 +20,7 @@ import dev.game4x.core.headless.WorldCheck;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BarbarianRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.OccupationRules;
@@ -1044,7 +1044,7 @@ public final class ScenarioTrace {
             String builds = building != World.NONE ? world.buildings().get(building).id()
                     : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "-";
             out.printf("city\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%s\t%s%n", world.turn(), civ(owner),
-                    world.cities().name(city), at(tile), world.cities().population(city), CityRules.cityShields(world, city),
+                    world.cities().name(city), at(tile), world.cities().population(city), CityYield.cityShields(world, city),
                     garrison, defenders, border == Integer.MAX_VALUE ? "-" : String.valueOf(border),
                     war == Integer.MAX_VALUE ? "-" : String.valueOf(war),
                     CombatRules.defensePower(world, tile), MilitaryPower.attackNear(world, owner, tile,

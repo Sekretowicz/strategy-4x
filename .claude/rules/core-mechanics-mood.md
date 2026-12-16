@@ -13,7 +13,7 @@ paths:
 `long`; довольные лица — постройки (`BuildingDef.happy`, `Stat.CONTENT_EMPIRE` — другим городам владельца,
 `Stat.CONTENT_OF` — процент к лицам чужой постройки, метка `continental`) и войска в городе, счастливые —
 виды роскоши, дошедшие до города по торговой сети (`TradeRules.luxuries`, метка рынка `luxury_trade`), и
-`CityRules.cityLuxury` (доля торговли плюс развлекатели). Настроение не хранится — считается из мира.
+`CityYield.cityLuxury` (доля торговли плюс развлекатели). Настроение не хранится — считается из мира.
 `disorder` — недовольных больше, чем счастливых: `cityShields`, `cityCommerce`, наука и налоги города — ноль,
 еда не копится. `World.continentOf` — материк клетки. В снимке — `cityHappy/Content/Unhappy/Entertainers`,
 `cityDisorder`, `cityCelebrating`, `cityHasResource`, `cityCrowded`/`cityResentful` (причины недовольства),

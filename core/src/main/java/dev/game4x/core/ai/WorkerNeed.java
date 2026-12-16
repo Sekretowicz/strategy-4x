@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
@@ -81,7 +82,7 @@ public final class WorkerNeed {
      */
     public static int wanted(World world, int player, long[] danger) {
         int jobs = jobs(world, player);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
         int raw = 0;
         for (int city = 0; city < world.cities().count(); city++) {
             if (world.cities().owner(city) == player) {
@@ -122,7 +123,7 @@ public final class WorkerNeed {
 
     /** На скольких клетках города стоят его жители, а рабочий игрока ещё может прибавить урожай. */
     public static int rawWorked(World world, int city) {
-        return rawWorked(world, city, jobs(world, world.cities().owner(city)), new int[CityRules.MAX_WORK_AREA], null);
+        return rawWorked(world, city, jobs(world, world.cities().owner(city)), new int[CityWorkers.MAX_WORK_AREA], null);
     }
 
     /**
@@ -132,7 +133,7 @@ public final class WorkerNeed {
      */
     private static int rawWorked(World world, int city, int jobs, int[] area, long[] danger) {
         int center = world.cities().tile(city);
-        int count = CityRules.workArea(world, center, area);
+        int count = CityWorkers.workArea(world, center, area);
         int raw = 0;
         for (int i = 0; i < count; i++) {
             int tile = area[i];
@@ -172,9 +173,9 @@ public final class WorkerNeed {
             }
             int after = job.addTo(before);
             if (YieldWeights.value(YieldWeights.BALANCED,
-                    CityRules.food(world, tile, after) - CityRules.food(world, tile, before),
-                    CityRules.shields(world, tile, after) - CityRules.shields(world, tile, before),
-                    CityRules.commerce(world, tile, after) - CityRules.commerce(world, tile, before)) > 0) {
+                    CityYield.food(world, tile, after) - CityYield.food(world, tile, before),
+                    CityYield.shields(world, tile, after) - CityYield.shields(world, tile, before),
+                    CityYield.commerce(world, tile, after) - CityYield.commerce(world, tile, before)) > 0) {
                 return true;
             }
         }

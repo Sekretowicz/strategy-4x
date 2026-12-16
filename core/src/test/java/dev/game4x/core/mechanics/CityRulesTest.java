@@ -8,7 +8,7 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.Edge;
 import dev.game4x.core.grid.TilePos;
-import dev.game4x.core.mechanics.CityRules.FoundCity;
+import dev.game4x.core.mechanics.CityFounding.FoundCity;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -76,15 +76,15 @@ class CityRulesTest {
                 Rivers.of(grid, List.of())).withResources(RESOURCES, resource);
         World world = new World(map, RULES, List.of(), List.of(), List.of(rome, celts, rome));
 
-        assertThat(CityRules.found(world, 1, at(10, 10), null)).isNotEqualTo(World.NONE);
-        assertThat(CityRules.found(world, 0, at(20, 10), null)).isNotEqualTo(World.NONE);
-        assertThat(CityRules.nextCityName(world, 0)).isEqualTo("New Lugdunum");
-        assertThat(CityRules.found(world, 0, at(30, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(CityFounding.found(world, 1, at(10, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(CityFounding.found(world, 0, at(20, 10), null)).isNotEqualTo(World.NONE);
+        assertThat(CityFounding.nextCityName(world, 0)).isEqualTo("New Lugdunum");
+        assertThat(CityFounding.found(world, 0, at(30, 10), null)).isNotEqualTo(World.NONE);
         assertThat(world.cities().name(2)).isEqualTo("New Lugdunum");
         // Третий игрок той же цивилизации: «Roma» уже есть.
-        assertThat(CityRules.found(world, 2, at(20, 30), null)).isNotEqualTo(World.NONE);
+        assertThat(CityFounding.found(world, 2, at(20, 30), null)).isNotEqualTo(World.NONE);
         assertThat(world.cities().name(3)).isEqualTo("New Roma");
-        assertThat(CityRules.nextCityName(world, 2)).isEqualTo("New New Lugdunum");
+        assertThat(CityFounding.nextCityName(world, 2)).isEqualTo("New New Lugdunum");
     }
 
     @Test
@@ -95,21 +95,21 @@ class CityRulesTest {
         cover[at(18, 10)] = FOREST;
         World world = world(RULES);
 
-        assertThat(CityRules.canFound(world, 0, at(10, 10))).isEqualTo(FoundCity.WATER);
-        assertThat(CityRules.canFound(world, 0, at(14, 10))).isEqualTo(FoundCity.TERRAIN);
-        assertThat(CityRules.canFound(world, 0, at(18, 10))).isEqualTo(FoundCity.OK);
-        assertThat(CityRules.canFound(world, 5, at(18, 10))).isEqualTo(FoundCity.UNKNOWN_PLAYER);
+        assertThat(CityFounding.canFound(world, 0, at(10, 10))).isEqualTo(FoundCity.WATER);
+        assertThat(CityFounding.canFound(world, 0, at(14, 10))).isEqualTo(FoundCity.TERRAIN);
+        assertThat(CityFounding.canFound(world, 0, at(18, 10))).isEqualTo(FoundCity.OK);
+        assertThat(CityFounding.canFound(world, 5, at(18, 10))).isEqualTo(FoundCity.UNKNOWN_PLAYER);
 
-        int city = CityRules.found(world, 0, at(20, 20), "First");
+        int city = CityFounding.found(world, 0, at(20, 20), "First");
         assertThat(city).isZero();
-        assertThat(CityRules.canFound(world, 0, at(20, 20))).isEqualTo(FoundCity.OCCUPIED);
+        assertThat(CityFounding.canFound(world, 0, at(20, 20))).isEqualTo(FoundCity.OCCUPIED);
         // Вплотную нельзя ни через сторону, ни через угол; через клетку — можно.
-        assertThat(CityRules.canFound(world, 0, at(21, 21))).isEqualTo(FoundCity.TOO_CLOSE);
-        assertThat(CityRules.canFound(world, 1, at(20, 18))).isEqualTo(FoundCity.TOO_CLOSE);
-        assertThat(CityRules.canFound(world, 0, at(22, 22))).isEqualTo(FoundCity.OK);
-        assertThat(CityRules.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.OK);
+        assertThat(CityFounding.canFound(world, 0, at(21, 21))).isEqualTo(FoundCity.TOO_CLOSE);
+        assertThat(CityFounding.canFound(world, 1, at(20, 18))).isEqualTo(FoundCity.TOO_CLOSE);
+        assertThat(CityFounding.canFound(world, 0, at(22, 22))).isEqualTo(FoundCity.OK);
+        assertThat(CityFounding.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.OK);
         // Отказ ничего не меняет.
-        assertThat(CityRules.found(world, 0, at(21, 21), "Second")).isEqualTo(World.NONE);
+        assertThat(CityFounding.found(world, 0, at(21, 21), "Second")).isEqualTo(World.NONE);
         assertThat(world.cities().count()).isEqualTo(1);
     }
 
@@ -119,16 +119,16 @@ class CityRulesTest {
         relief[at(14, 10)] = MOUNTAINS;
         World world = world(RULES);
         int version = world.cityVersion();
-        CityRules.found(world, 0, at(20, 20), "First");
-        CityRules.found(world, 1, at(1, 1), "Edge");
+        CityFounding.found(world, 0, at(20, 20), "First");
+        CityFounding.found(world, 1, at(1, 1), "Edge");
         assertThat(world.cityVersion()).isNotEqualTo(version);
         long[] tooClose = Bits.create(world.map().grid().tileCount());
-        CityRules.markTooClose(world, tooClose);
+        CityFounding.markTooClose(world, tooClose);
 
         for (int player = 0; player < world.playerCount(); player++) {
             for (int tile = 0; tile < world.map().grid().tileCount(); tile++) {
-                assertThat(CityRules.canFound(world, player, tile, tooClose))
-                        .isEqualTo(CityRules.canFound(world, player, tile));
+                assertThat(CityFounding.canFound(world, player, tile, tooClose))
+                        .isEqualTo(CityFounding.canFound(world, player, tile));
             }
         }
     }
@@ -137,19 +137,19 @@ class CityRulesTest {
     void foreignTerritoryIsClosedForSettling() {
         // Территория шире запрета на соседство: клетка в двух шагах уже чужая.
         World world = world(new GameRules(2, 6, 12, 2, 2, 1, 1, 4, 1, 2, 20, 40, 60, 2));
-        CityRules.found(world, 0, at(20, 20), "First");
+        CityFounding.found(world, 0, at(20, 20), "First");
 
-        assertThat(CityRules.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.FOREIGN_TERRITORY);
-        assertThat(CityRules.canFound(world, 0, at(22, 22))).isEqualTo(FoundCity.OK);
-        assertThat(CityRules.canFound(world, 1, at(26, 26))).isEqualTo(FoundCity.OK);
+        assertThat(CityFounding.canFound(world, 1, at(22, 22))).isEqualTo(FoundCity.FOREIGN_TERRITORY);
+        assertThat(CityFounding.canFound(world, 0, at(22, 22))).isEqualTo(FoundCity.OK);
+        assertThat(CityFounding.canFound(world, 1, at(26, 26))).isEqualTo(FoundCity.OK);
     }
 
     @Test
     void firstCityIsCapitalAndClaimsLandAround() {
         World world = world(RULES);
-        int first = CityRules.found(world, 0, at(20, 20), "First");
-        int second = CityRules.found(world, 0, at(24, 20), "Second");
-        int rival = CityRules.found(world, 1, at(22, 22), "Rival");
+        int first = CityFounding.found(world, 0, at(20, 20), "First");
+        int second = CityFounding.found(world, 0, at(24, 20), "Second");
+        int rival = CityFounding.found(world, 1, at(22, 22), "Rival");
 
         assertThat(world.cities().isCapital(first)).isTrue();
         assertThat(world.cities().isCapital(second)).isFalse();
@@ -174,8 +174,8 @@ class CityRulesTest {
     @Test
     void razedCityFreesTilesThatOtherCitiesWorkedInItsBorders() {
         World world = world(RULES);
-        int first = CityRules.found(world, 0, at(20, 20), "First");
-        int second = CityRules.found(world, 0, at(24, 20), "Second");
+        int first = CityFounding.found(world, 0, at(20, 20), "First");
+        int second = CityFounding.found(world, 0, at(24, 20), "Second");
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == second) {
                 world.setTileWorker(tile, World.NONE);
@@ -184,13 +184,13 @@ class CityRulesTest {
         world.setTileWorker(at(21, 19), second);
         assertThat(world.tileBorderCity(at(21, 19))).isEqualTo(first);
 
-        CityRules.raze(world, first);
+        CityTransfer.raze(world, first);
         second = world.cityAt(at(24, 20));
 
         assertThat(world.tileOwner(at(21, 19))).isEqualTo(World.NONE);
         assertThat(world.tileWorker(at(21, 19))).isEqualTo(World.NONE);
         // Житель не остался без дела: нашёл клетку в своих границах.
-        assertThat(CityRules.workingCitizens(world, second)).isEqualTo(1);
+        assertThat(CityWorkers.workingCitizens(world, second)).isEqualTo(1);
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == second) {
                 assertThat(world.tileOwner(tile)).isZero();
@@ -212,15 +212,15 @@ class CityRulesTest {
 
     @Test
     void borderLevelIsDecimalLogarithmOfCulture() {
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 0)).isZero();
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 9)).isZero();
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 10)).isEqualTo(1);
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 99)).isEqualTo(1);
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 100)).isEqualTo(2);
-        assertThat(CityRules.borderLevel(CULTURE_RULES, 1000)).isEqualTo(3);
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 0)).isZero();
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 9)).isZero();
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 10)).isEqualTo(1);
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 99)).isEqualTo(1);
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 100)).isEqualTo(2);
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, 1000)).isEqualTo(3);
         // Выше наибольшего уровня границы не растут; без основания порогов культура их не двигает.
-        assertThat(CityRules.borderLevel(CULTURE_RULES, Integer.MAX_VALUE)).isEqualTo(3);
-        assertThat(CityRules.borderLevel(RULES, 1000)).isZero();
+        assertThat(CityBorders.borderLevel(CULTURE_RULES, Integer.MAX_VALUE)).isEqualTo(3);
+        assertThat(CityBorders.borderLevel(RULES, 1000)).isZero();
     }
 
     @Test
@@ -228,67 +228,67 @@ class CityRulesTest {
         World world = world(CULTURE_RULES);
         int[] area = new int[81];
 
-        assertThat(CityRules.borderArea(world, at(20, 20), 0, area)).isEqualTo(1);
-        assertThat(CityRules.borderArea(world, at(20, 20), 1, area)).isEqualTo(9);
-        assertThat(CityRules.borderArea(world, at(20, 20), 3, area)).isEqualTo(37);
-        assertThat(CityRules.borderArea(world, at(20, 20), 4, area)).isEqualTo(61);
+        assertThat(CityBorders.borderArea(world, at(20, 20), 0, area)).isEqualTo(1);
+        assertThat(CityBorders.borderArea(world, at(20, 20), 1, area)).isEqualTo(9);
+        assertThat(CityBorders.borderArea(world, at(20, 20), 3, area)).isEqualTo(37);
+        assertThat(CityBorders.borderArea(world, at(20, 20), 4, area)).isEqualTo(61);
         // Радиус 2 — та же 21 клетка, что и рабочая округа.
-        int count = CityRules.borderArea(world, at(20, 20), 2, area);
-        int[] work = new int[CityRules.MAX_WORK_AREA];
-        int workCount = CityRules.workArea(world, at(20, 20), work);
+        int count = CityBorders.borderArea(world, at(20, 20), 2, area);
+        int[] work = new int[CityWorkers.MAX_WORK_AREA];
+        int workCount = CityWorkers.workArea(world, at(20, 20), work);
         assertThat(Arrays.stream(area, 0, count).sorted().toArray())
                 .isEqualTo(Arrays.stream(work, 0, workCount).sorted().toArray());
         // У края карты округа обрезается.
-        assertThat(CityRules.borderArea(world, at(0, 0), 1, area)).isEqualTo(4);
+        assertThat(CityBorders.borderArea(world, at(0, 0), 1, area)).isEqualTo(4);
     }
 
     @Test
     void cultureWidensBordersAtPowersOfTen() {
         World world = world(CULTURE_RULES);
-        int city = CityRules.found(world, 0, at(20, 20), "First");
+        int city = CityFounding.found(world, 0, at(20, 20), "First");
         assertThat(owned(world, city)).isEqualTo(9);
-        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(10);
+        assertThat(CityBorders.nextBorderCulture(world, city)).isEqualTo(10);
 
-        CityRules.setCulture(world, city, 9);
+        CityBorders.setCulture(world, city, 9);
         assertThat(owned(world, city)).isEqualTo(9);
-        CityRules.setCulture(world, city, 10);
+        CityBorders.setCulture(world, city, 10);
         assertThat(owned(world, city)).isEqualTo(21);
         // Два шага через стороны — в границах, два шага через углы — нет.
         assertThat(world.tileOwner(at(22, 22))).isZero();
         assertThat(world.tileOwner(at(24, 20))).isEqualTo(World.NONE);
-        assertThat(CityRules.nextBorderCulture(world, city)).isEqualTo(100);
+        assertThat(CityBorders.nextBorderCulture(world, city)).isEqualTo(100);
 
         // Сразу через два порога; с потерей культуры границы остаются.
-        CityRules.setCulture(world, city, 1000);
+        CityBorders.setCulture(world, city, 1000);
         assertThat(owned(world, city)).isEqualTo(61);
-        assertThat(CityRules.nextBorderCulture(world, city)).isZero();
-        CityRules.setCulture(world, city, 0);
+        assertThat(CityBorders.nextBorderCulture(world, city)).isZero();
+        CityBorders.setCulture(world, city, 0);
         assertThat(owned(world, city)).isEqualTo(61);
     }
 
     @Test
     void wideningBordersTakeOnlyUnclaimedLandAndPutIdleCitizensToWork() {
         World world = world(CULTURE_RULES);
-        int first = CityRules.place(world, 0, at(20, 20), 12, "First", true);
-        int rival = CityRules.found(world, 1, at(26, 20), "Rival");
+        int first = CityFounding.place(world, 0, at(20, 20), 12, "First", true);
+        int rival = CityFounding.found(world, 1, at(26, 20), "Rival");
         // Восемь клеток вокруг города — восемь работников из двенадцати жителей.
-        assertThat(CityRules.workingCitizens(world, first)).isEqualTo(8);
+        assertThat(CityWorkers.workingCitizens(world, first)).isEqualTo(8);
 
-        CityRules.setCulture(world, first, 100);
+        CityBorders.setCulture(world, first, 100);
 
         // Клетки соперника остались за ним, его город — тоже.
         assertThat(world.tileBorderCity(at(24, 20))).isEqualTo(rival);
         assertThat(world.tileBorderCity(at(26, 20))).isEqualTo(rival);
         assertThat(owned(world, rival)).isEqualTo(9);
         assertThat(world.tileBorderCity(at(16, 20))).isEqualTo(first);
-        assertThat(CityRules.workingCitizens(world, first)).isEqualTo(12);
+        assertThat(CityWorkers.workingCitizens(world, first)).isEqualTo(12);
     }
 
     @Test
     void workAreaIsFatCrossOfTwentyOneTiles() {
         World world = world(RULES);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, at(20, 20), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, at(20, 20), area);
 
         assertThat(count).isEqualTo(21);
         List<Integer> tiles = Arrays.stream(area, 0, count).boxed().toList();
@@ -297,7 +297,7 @@ class CityRulesTest {
         // Четыре дальних угла квадрата 5×5 — два шага строго вверх, вниз, влево или вправо.
         assertThat(tiles).doesNotContain(at(20, 16), at(20, 24), at(16, 20));
         // У края карты округа меньше.
-        assertThat(CityRules.workArea(world, at(0, 0), area)).isLessThan(21);
+        assertThat(CityWorkers.workArea(world, at(0, 0), area)).isLessThan(21);
     }
 
     @Test
@@ -331,9 +331,9 @@ class CityRulesTest {
         relief[at(20, 20)] = HILLS;
         resource[at(20, 20)] = 1;
         World world = world(RULES, Edge.of(new TilePos(30, 20), new TilePos(31, 21)));
-        int capital = CityRules.found(world, 0, at(20, 20), "Capital");
-        int town = CityRules.found(world, 0, at(30, 20), "Town");
-        int plain = CityRules.found(world, 0, at(30, 30), "Plain");
+        int capital = CityFounding.found(world, 0, at(20, 20), "Capital");
+        int town = CityFounding.found(world, 0, at(30, 20), "Town");
+        int plain = CityFounding.found(world, 0, at(30, 30), "Plain");
 
         // Столица на холмах с золотом: еда как у всех, щит ресурса сверху, торговля — ресурс важнее столичной.
         assertThat(yields(world, at(20, 20))).containsExactly(2, 2, 5);
@@ -354,18 +354,18 @@ class CityRulesTest {
         cover[at(19, 19)] = FOREST;
         resource[at(22, 22)] = 0;
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(20, 20), "City");
+        int city = CityFounding.found(world, 0, at(20, 20), "City");
 
         // Один житель — одна клетка: пшеница рядом. Пшеница в двух шагах вне территории.
         assertThat(world.tileWorker(at(21, 21))).isEqualTo(city);
         assertThat(world.tileWorker(at(22, 22))).isEqualTo(World.NONE);
-        assertThat(CityRules.cityFood(world, city)).isEqualTo(2 + 4);
-        assertThat(CityRules.cityShields(world, city)).isEqualTo(1);
-        assertThat(CityRules.cityCommerce(world, city)).isEqualTo(4);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(4);
+        assertThat(CityYield.cityFood(world, city)).isEqualTo(2 + 4);
+        assertThat(CityYield.cityShields(world, city)).isEqualTo(1);
+        assertThat(CityYield.cityCommerce(world, city)).isEqualTo(4);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isEqualTo(4);
 
         world.cities().setPopulation(city, 3);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         int worked = 0;
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             worked += world.tileWorker(tile) == city ? 1 : 0;
@@ -373,11 +373,11 @@ class CityRulesTest {
         assertThat(worked).isEqualTo(3);
         // Лес (1 еда, 2 щита) проигрывает лугу (2 еды): еда важнее.
         assertThat(world.tileWorker(at(19, 19))).isEqualTo(World.NONE);
-        assertThat(CityRules.cityFood(world, city)).isEqualTo(2 + 4 + 2 + 2);
+        assertThat(CityYield.cityFood(world, city)).isEqualTo(2 + 4 + 2 + 2);
 
         // Жителей больше, чем клеток в территории: лишним работать негде.
         world.cities().setPopulation(city, 12);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         worked = 0;
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             worked += world.tileWorker(tile) == city ? 1 : 0;
@@ -388,12 +388,12 @@ class CityRulesTest {
     @Test
     void neighbouringCitiesDoNotWorkTheSameTile() {
         World world = world(RULES);
-        int first = CityRules.found(world, 0, at(20, 20), "First");
-        int second = CityRules.found(world, 0, at(22, 22), "Second");
+        int first = CityFounding.found(world, 0, at(20, 20), "First");
+        int second = CityFounding.found(world, 0, at(22, 22), "Second");
         world.cities().setPopulation(first, 8);
         world.cities().setPopulation(second, 8);
-        CityRules.assignWorkers(world, first);
-        CityRules.assignWorkers(world, second);
+        CityWorkers.assignWorkers(world, first);
+        CityWorkers.assignWorkers(world, second);
 
         // Клетка между городами в рабочей округе обоих, но обрабатывает её один.
         assertThat(world.tileWorker(at(21, 21))).isEqualTo(first);
@@ -402,7 +402,7 @@ class CityRulesTest {
     }
 
     private static int[] yields(World world, int tile) {
-        return new int[] {CityRules.food(world, tile), CityRules.shields(world, tile),
-                CityRules.commerce(world, tile)};
+        return new int[] {CityYield.food(world, tile), CityYield.shields(world, tile),
+                CityYield.commerce(world, tile)};
     }
 }

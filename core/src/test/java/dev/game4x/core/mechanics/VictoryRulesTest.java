@@ -51,8 +51,8 @@ class VictoryRulesTest {
     void conquestIsWonWhenTheLastRivalLosesItsLastCity() {
         fixture.victory = modes(Mode.CONQUEST);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
         int straggler = world.addUnit(WARRIOR, 1, at(30, 30));
         int tank = world.addUnit(TANK, 0, at(18, 20));
         UnitRules.endTurn(world);
@@ -73,8 +73,8 @@ class VictoryRulesTest {
     @Test
     void destroyedPlayerIsOutEvenWithoutVictory() {
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
         int straggler = world.addUnit(WARRIOR, 1, at(30, 30));
         int tank = world.addUnit(TANK, 0, at(18, 20));
         UnitRules.endTurn(world);
@@ -96,8 +96,8 @@ class VictoryRulesTest {
     void settlerKeepsACitylessPlayerAlive() {
         fixture.victory = modes(Mode.CONQUEST);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
         world.addUnit(SETTLER, 1, at(30, 30));
         int tank = world.addUnit(TANK, 0, at(18, 20));
 
@@ -112,10 +112,10 @@ class VictoryRulesTest {
     void regicideWipesThePlayerWhoseKingIsKilled() {
         fixture.victory = modes(Mode.REGICIDE, Mode.CONQUEST);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
-        CityRules.place(world, 2, at(30, 30), 2, "Athens", true);
-        CityRules.place(world, 1, at(30, 10), 4, "Utica", false);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
+        CityFounding.place(world, 2, at(30, 30), 2, "Athens", true);
+        CityFounding.place(world, 1, at(30, 10), 4, "Utica", false);
         world.addUnit(KING, 1, at(24, 24));
         int guard = world.addUnit(WARRIOR, 1, at(30, 10));
         int tank = world.addUnit(TANK, 0, at(22, 24));
@@ -159,9 +159,9 @@ class VictoryRulesTest {
         fixture.victory = new VictoryParams(VictoryParams.modes(Mode.ELIMINATION), 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 false);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
-        CityRules.place(world, 1, at(30, 30), 2, "Utica", false);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
+        CityFounding.place(world, 1, at(30, 30), 2, "Utica", false);
         int tank = world.addUnit(TANK, 0, at(18, 20));
 
         UnitRules.move(world, tank, at(20, 20));
@@ -177,9 +177,9 @@ class VictoryRulesTest {
     void pointsComeFromLocationsKillsCitiesTechsAndWonders() {
         fixture.victory = points(1000, 0, false);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(20, 20), 3, "Carthage", true);
-        CityRules.place(world, 1, at(30, 30), 3, "Utica", false);
+        CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(20, 20), 3, "Carthage", true);
+        CityFounding.place(world, 1, at(30, 30), 3, "Utica", false);
         world.victory().addLocation(at(14, 14));
         world.victory().addLocation(at(16, 16));
         world.addUnit(WARRIOR, 0, at(14, 14));
@@ -248,8 +248,8 @@ class VictoryRulesTest {
     void timeLimitWithoutPointsGoesToTheBestScore() {
         fixture.victory = new VictoryParams(0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 1, "Rome", true);
-        CityRules.place(world, 1, at(30, 30), 6, "Carthage", true);
+        CityFounding.place(world, 0, at(10, 10), 1, "Rome", true);
+        CityFounding.place(world, 1, at(30, 30), 6, "Carthage", true);
 
         UnitRules.endTurn(world);
         UnitRules.endTurn(world);
@@ -264,8 +264,8 @@ class VictoryRulesTest {
         fixture.victory = new VictoryParams(VictoryParams.modes(Mode.CULTURE), 0, 0, 0, 500, 2000, 0, 0, 0, 0, 0, 0, 0,
                 false);
         World world = fixture.world();
-        int rome = CityRules.place(world, 0, at(10, 10), 2, "Rome", true);
-        CityRules.place(world, 1, at(30, 30), 2, "Carthage", true);
+        int rome = CityFounding.place(world, 0, at(10, 10), 2, "Rome", true);
+        CityFounding.place(world, 1, at(30, 30), 2, "Carthage", true);
         world.cities().setCulture(rome, 499);
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
@@ -281,8 +281,8 @@ class VictoryRulesTest {
         fixture.victory = new VictoryParams(VictoryParams.modes(Mode.DOMINATION), 0, 0, 0, 0, 0, 1, 60, 0, 0, 0, 0, 0,
                 false);
         World world = fixture.world();
-        CityRules.place(world, 0, at(10, 10), 5, "Rome", true);
-        int carthage = CityRules.place(world, 1, at(30, 30), 5, "Carthage", true);
+        CityFounding.place(world, 0, at(10, 10), 5, "Rome", true);
+        int carthage = CityFounding.place(world, 1, at(30, 30), 5, "Carthage", true);
         UnitRules.endTurn(world);
         assertThat(VictoryRules.win(world)).isEqualTo(Win.NONE);
 

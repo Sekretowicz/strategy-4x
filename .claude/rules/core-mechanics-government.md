@@ -9,11 +9,11 @@ paths:
 Общее о правилах — `core/src/main/java/dev/game4x/core/mechanics/CLAUDE.md`.
 
 Наместник — биты `CityGovernor` на город (`World.cityGovernor`, образец новых городов —
-`playerGovernor`, по умолчанию `MOODS`): `CityRules.keepOrder` усмиряет город и возвращает жителей на
+`playerGovernor`, по умолчанию `MOODS`): `CityWorkers.keepOrder` усмиряет город и возвращает жителей на
 клетки (зовётся из `assignWorkers`, после роста и в `endTurn`), поручения «налегать» меняют веса
 расстановки, `AiPlayer.govern` ведёт производство городов с `PRODUCTION`. Поэтому тест, которому нужны
 беспорядки, снимает поручение (`world.setPlayerGovernor(player, 0)` до основания города).
-Ускорение — `CityRules.canHurry` (причина отказа), `hurryCitizens`/`hurryGold`, `hurry`: способ — от формы
+Ускорение — `CityHurry.canHurry` (причина отказа), `hurryCitizens`/`hurryGold`, `hurry`: способ — от формы
 правления (`GovernmentRules.hurry`): жители за щиты (`MoodParams.hurryShields`), память о них —
 `World.cityResentment` в ходах, `MoodRules.resentful`; или золото (`MoodParams.hurryGold` за щит, вдвое с
 пустым ящиком). `core.mechanics.GovernmentRules` — формы правления (`GovernmentDef` в `GameRules.governments`,

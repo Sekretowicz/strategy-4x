@@ -8,7 +8,10 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityHurry;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.UnitRules;
@@ -333,7 +336,7 @@ public final class AiPlayer {
         int troubledCount = 0;
         long calmCommerce = 0;
         long maxGain = 0;
-        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
         for (int city = 0; city < world.cities().count(); city++) {
             if (world.cities().owner(city) != player) {
                 continue;
@@ -341,18 +344,18 @@ public final class AiPlayer {
             CitizenPlanner.assign(world, city);
             int idle = MoodRules.entertainers(MoodRules.mood(world, city));
             if (idle == 0 && !MoodRules.disorder(world, city)) {
-                calmCommerce += CityRules.cityCommerce(world, city);
+                calmCommerce += CityYield.cityCommerce(world, city);
                 continue;
             }
             troubled[troubledCount++] = city;
             int best = 0;
-            int count = CityRules.workArea(world, world.cities().tile(city), area);
+            int count = CityWorkers.workArea(world, world.cities().tile(city), area);
             for (int i = 0; i < count; i++) {
                 int tile = area[i];
                 best = Math.max(best, YieldWeights.value(weights,
-                        CityRules.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0),
-                        CityRules.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1),
-                        CityRules.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2)));
+                        CityYield.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0),
+                        CityYield.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1),
+                        CityYield.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2)));
             }
             // Снятые жители и, если город в беспорядках, клетка под ним — больше доля не вернёт.
             maxGain += (long) (idle + 1) * best;
@@ -392,8 +395,8 @@ public final class AiPlayer {
             if (MoodRules.disorder(world, city)) {
                 continue;
             }
-            int commerce = CityRules.cityCommerce(world, city);
-            sum += YieldWeights.value(weights, CityRules.cityFood(world, city), CityRules.cityShields(world, city),
+            int commerce = CityYield.cityCommerce(world, city);
+            sum += YieldWeights.value(weights, CityYield.cityFood(world, city), CityYield.cityShields(world, city),
                     commerce - commerce * luxuryPercent / 100);
         }
         return sum;
@@ -407,7 +410,7 @@ public final class AiPlayer {
      * ценой, какую позволяют правила; и за золото, когда казна это легко переносит.
      */
     private static void hurry(World world, int city) {
-        if (CityRules.canHurry(world, city) != CityRules.Hurry.OK) {
+        if (CityHurry.canHurry(world, city) != CityHurry.Hurry.OK) {
             return;
         }
         int build = world.cities().build(city);
@@ -417,11 +420,11 @@ public final class AiPlayer {
         for (int unit = world.units().firstAt(world.cities().tile(city)); unit != World.NONE; unit = world.units().next(unit)) {
             defended |= world.units().owner(unit) == world.cities().owner(city) && UnitRole.garrison(world.units().def(unit));
         }
-        int price = CityRules.hurryGold(world, city);
+        int price = CityHurry.hurryGold(world, city);
         boolean rich = GovernmentRules.hurry(world, world.cities().owner(city)) == GovernmentDef.Hurry.GOLD
                 && price * GOLD_RESERVE_FACTOR <= world.players().playerGold(world.cities().owner(city));
         if (guard && !defended || rich) {
-            CityRules.hurry(world, city);
+            CityHurry.hurry(world, city);
         }
     }
 
@@ -461,7 +464,7 @@ public final class AiPlayer {
                                Pathfinder.Scratch scratch, Reach reach) {
         int player = world.units().owner(unit);
         if (world.units().order(unit) == UnitOrder.GO_TO.ordinal()
-                && CityRules.canFound(world, player, world.units().goal(unit)) == CityRules.FoundCity.OK) {
+                && CityFounding.canFound(world, player, world.units().goal(unit)) == CityFounding.FoundCity.OK) {
             return;
         }
         int site = sites.best(unit, reach);

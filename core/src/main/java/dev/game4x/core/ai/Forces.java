@@ -3,7 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.mechanics.UnitRules;
@@ -173,7 +173,7 @@ final class Forces {
                 continue;
             }
             for (int city = 0; city < world.cities().count(); city++) {
-                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     built = power;
                     break;
                 }
@@ -208,7 +208,7 @@ final class Forces {
                 continue;
             }
             for (int city = 0; city < world.cities().count(); city++) {
-                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     best = power;
                     break;
                 }
@@ -245,7 +245,7 @@ final class Forces {
             }
             boolean has = type < Long.SIZE ? (owned >>> type & 1) != 0 : owns(world, player, type);
             for (int city = 0; !has && city < world.cities().count(); city++) {
-                has = world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK;
+                has = world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK;
             }
             if (has) {
                 best = type;

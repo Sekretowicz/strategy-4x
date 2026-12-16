@@ -183,7 +183,7 @@ public final class CombatRules {
         // UnitRules.canCapture нельзя — он ждёт пустой клетки, а на ней стоят пленные.
         int city = world.cityAt(tile);
         if (city != World.NONE && world.cities().owner(city) != owner) {
-            CityRules.capture(world, city, owner);
+            CityTransfer.capture(world, city, owner);
         }
         if (UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
             TransportRules.relocate(world, unit, tile);
@@ -512,7 +512,7 @@ public final class CombatRules {
             world.units().setMoves(unit, Math.max(0, world.units().moves(unit) - world.moveScale()));
             if (world.units().firstAt(tile) == World.NONE && UnitRules.canStand(world, unit, tile) == UnitRules.Move.OK) {
                 if (UnitRules.canCapture(world, unit, tile)) {
-                    CityRules.capture(world, world.cityAt(tile), world.units().owner(unit));
+                    CityTransfer.capture(world, world.cityAt(tile), world.units().owner(unit));
                 }
                 TransportRules.relocate(world, unit, tile);
                 BarbarianRules.disperse(world, unit);

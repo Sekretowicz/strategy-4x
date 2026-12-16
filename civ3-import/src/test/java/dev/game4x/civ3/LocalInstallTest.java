@@ -14,7 +14,8 @@ import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.TilePos;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityBorders;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.data.Job;
@@ -141,7 +142,7 @@ class LocalInstallTest {
             assertThat(world.cityAt(tile)).isEqualTo(city);
             assertThat(world.tileOwner(tile)).isEqualTo(world.cities().owner(city));
             assertThat(world.cities().population(city)).isPositive();
-            assertThat(CityRules.cityFood(world, city)).isGreaterThanOrEqualTo(2);
+            assertThat(CityYield.cityFood(world, city)).isGreaterThanOrEqualTo(2);
         }
         assertThat(names).contains("Tokyo", "Manila");
     }
@@ -160,14 +161,14 @@ class LocalInstallTest {
         }
         int widened = 0;
         for (int city = 0; city < world.cities().count(); city++) {
-            int level = CityRules.borderLevel(world.rules(), world.cities().culture(city));
+            int level = CityBorders.borderLevel(world.rules(), world.cities().culture(city));
             // В сценарии у городов от десятков до сотни с лишним культуры: одно-два расширения.
             assertThat(level).as(world.cities().name(city)).isBetween(0, 2);
             widened += level > 0 ? 1 : 0;
             // Больше клеток, чем в его границах, городу не достаётся.
             int[] area = new int[49];
             assertThat(owned[city]).as(world.cities().name(city))
-                    .isBetween(1, CityRules.borderArea(world, world.cities().tile(city), level + 1, area));
+                    .isBetween(1, CityBorders.borderArea(world, world.cities().tile(city), level + 1, area));
         }
         assertThat(widened).isGreaterThan(world.cities().count() / 2);
         // Чунцин — сотня культуры, но соседи тесно: границы шире начальных, хотя и не все 37 клеток.

@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -185,8 +186,8 @@ public final class ForceRecruiter implements Recruiter {
         int best = Integer.MAX_VALUE;
         for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (Forces.warship(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
-                int turns = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
+            if (Forces.warship(def) && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
+                int turns = CityProduction.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityYield.cityShields(world, city));
                 best = turns < 0 ? best : Math.min(best, turns);
             }
         }
@@ -354,7 +355,7 @@ public final class ForceRecruiter implements Recruiter {
             }
             for (int type = 0; type < world.unitTypes().size(); type++) {
                 UnitDef def = world.unitTypes().get(type);
-                if (Forces.attacker(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                if (Forces.attacker(def) && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     best = Math.max(best, (long) def.attack() * def.hitPoints());
                 }
             }
@@ -374,7 +375,7 @@ public final class ForceRecruiter implements Recruiter {
         int best = World.NONE;
         for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (Forces.transport(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK
+            if (Forces.transport(def) && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK
                     && (best == World.NONE || def.capacity() > world.unitTypes().get(best).capacity())) {
                 best = type;
             }

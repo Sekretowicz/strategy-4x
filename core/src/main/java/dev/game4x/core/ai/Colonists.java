@@ -5,7 +5,8 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -219,7 +220,7 @@ final class Colonists {
         int goal = world.units().goal(ship);
         int city = world.cityAt(goal);
         boolean home = city != World.NONE && world.cities().owner(city) == player;
-        if (!home && (CityRules.canFound(world, player, goal) != CityRules.FoundCity.OK || occupied(world, player, goal))) {
+        if (!home && (CityFounding.canFound(world, player, goal) != CityFounding.FoundCity.OK || occupied(world, player, goal))) {
             // Место заняли, пока плыли: другое с этой же воды или домой.
             int next = sites.overseas(world.units().tile(ship), speed, goal);
             next = next == GridTopology.NO_TILE ? GridTopology.NO_TILE
@@ -276,7 +277,7 @@ final class Colonists {
                 if (world.units().exists(unit) && world.units().carrier(unit) == World.NONE) {
                     UnitRules.wake(world, unit);
                     if (world.units().tile(unit) == site && world.units().moves(unit) > 0
-                            && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK) {
+                            && UnitRules.canFoundCity(world, unit) == CityFounding.FoundCity.OK) {
                         UnitRules.foundCity(world, unit, null);
                     }
                 }
@@ -452,7 +453,7 @@ final class Colonists {
             }
         }
         for (int city = 0; city < world.cities().count(); city++) {
-            if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+            if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                 return true;
             }
         }
@@ -471,7 +472,7 @@ final class Colonists {
             UnitDef def = world.unitTypes().get(type);
             if (Forces.transport(def) && def.moves() > speed) {
                 for (int city = 0; city < world.cities().count(); city++) {
-                    if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                         speed = def.moves();
                         break;
                     }

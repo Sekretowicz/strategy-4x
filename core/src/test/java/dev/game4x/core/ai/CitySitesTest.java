@@ -3,7 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -126,7 +126,7 @@ class CitySitesTest {
         World world = fixture.world();
         CitySites free = new CitySites(world, 0);
         int alone = free.score(fixture.at(26, 20));
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         CitySites sites = new CitySites(world, 0);
 
         // В трёх шагах от столицы часть округи уже её; в пяти округи не пересекаются.
@@ -138,7 +138,7 @@ class CitySitesTest {
     void waterAndCrowdedPlacesAreNoSites() {
         fixture.ground[fixture.at(30, 30)] = AiFixture.COAST;
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         CitySites sites = new CitySites(world, 0);
 
         assertThat(sites.score(fixture.at(30, 30))).isEqualTo(CitySites.NO_SITE);
@@ -148,7 +148,7 @@ class CitySitesTest {
     @Test
     void sharedLandIsWorthLess() {
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         CitySites sites = new CitySites(world, 0);
 
         // В двух шагах почти вся округа уже у столицы; в четырёх — своя.
@@ -189,7 +189,7 @@ class CitySitesTest {
         fixture.river(29, 21);
         fixture.river(30, 22);
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
@@ -208,7 +208,7 @@ class CitySitesTest {
     @Test
     void twoSettlersDoNotShareSite() {
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         for (int guard = 0; guard < 3; guard++) {
@@ -238,7 +238,7 @@ class CitySitesTest {
     @Test
     void goalOfSettlerIsClosedUnlessUnreserved() {
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         int goal = fixture.at(28, 20);
         world.units().setOrder(settler, UnitOrder.GO_TO.ordinal(), goal, 0);

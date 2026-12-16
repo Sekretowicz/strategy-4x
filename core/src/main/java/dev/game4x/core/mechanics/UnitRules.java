@@ -190,7 +190,7 @@ public final class UnitRules {
             if (canCapture(world, unit, tile)) {
                 // Захват города у того, с кем мир, — объявление войны.
                 DiplomacyRules.provoke(world, world.units().owner(unit), world.cities().owner(world.cityAt(tile)));
-                CityRules.capture(world, world.cityAt(tile), world.units().owner(unit));
+                CityTransfer.capture(world, world.cityAt(tile), world.units().owner(unit));
             }
             int cost = stepCost(world, unit, world.units().tile(unit), tile);
             // Ушёл с клетки — работу на ней бросил; укрепившийся и часовой, сойдя с места, уже не они.
@@ -446,7 +446,7 @@ public final class UnitRules {
         // Новые жители — той же национальности, что и юнит: захваченный рабочий остаётся чужим и в городе.
         world.cities().addCitizens(city, world.units().nation(unit), world.units().def(unit).populationCost());
         world.removeUnit(unit);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         return Join.OK;
     }
 
@@ -468,7 +468,7 @@ public final class UnitRules {
         // Цепочка не длиннее числа типов: защита от круга в данных.
         int next = world.unitTypeUpgrade(world.units().type(unit));
         for (int guard = world.unitTypes().size(); next != World.NONE && guard > 0; guard--) {
-            if (CityRules.canBuildIgnoringUpgrades(world, city, next) == CityRules.Build.OK) {
+            if (CityProduction.canBuildIgnoringUpgrades(world, city, next) == CityProduction.Build.OK) {
                 target = next;
             }
             next = world.unitTypeUpgrade(next);
@@ -721,11 +721,11 @@ public final class UnitRules {
     }
 
     /** Может ли юнит основать город там, где стоит. */
-    public static CityRules.FoundCity canFoundCity(World world, int unit) {
+    public static CityFounding.FoundCity canFoundCity(World world, int unit) {
         if (!world.units().exists(unit) || !world.units().def(unit).tags().contains(TAG_FOUNDS_CITY)) {
-            return CityRules.FoundCity.UNKNOWN_PLAYER;
+            return CityFounding.FoundCity.UNKNOWN_PLAYER;
         }
-        return CityRules.canFound(world, world.units().owner(unit), world.units().tile(unit));
+        return CityFounding.canFound(world, world.units().owner(unit), world.units().tile(unit));
     }
 
     /**
@@ -734,10 +734,10 @@ public final class UnitRules {
      * @return номер нового города или {@link World#NONE}, если основать нельзя
      */
     public static int foundCity(World world, int unit, String name) {
-        if (canFoundCity(world, unit) != CityRules.FoundCity.OK) {
+        if (canFoundCity(world, unit) != CityFounding.FoundCity.OK) {
             return World.NONE;
         }
-        int city = CityRules.found(world, world.units().owner(unit), world.units().tile(unit), name);
+        int city = CityFounding.found(world, world.units().owner(unit), world.units().tile(unit), name);
         world.removeUnit(unit);
         return city;
     }
@@ -759,7 +759,7 @@ public final class UnitRules {
      */
     public static void endTurn(World world, Pathfinder pathfinder, Pathfinder.Scratch scratch) {
         for (int city = 0; city < world.cities().count(); city++) {
-            CityRules.endTurn(world, city);
+            CityProduction.endTurn(world, city);
         }
         for (int player = 0; player < world.playerCount(); player++) {
             ResearchRules.endTurn(world, player);

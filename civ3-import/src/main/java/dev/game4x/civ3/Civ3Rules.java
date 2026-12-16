@@ -34,7 +34,6 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
-import dev.game4x.core.mechanics.CityRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.mechanics.AirRules;

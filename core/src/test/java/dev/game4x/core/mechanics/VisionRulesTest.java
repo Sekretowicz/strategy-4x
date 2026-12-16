@@ -145,7 +145,7 @@ class VisionRulesTest {
     @Test
     void cityAndItsTerritorySeeOneRingBeyondTheBorder() {
         World world = world();
-        int city = CityRules.place(world, 0, at(20, 20), 1, "Rome", true);
+        int city = CityFounding.place(world, 0, at(20, 20), 1, "Rome", true);
 
         // Граница — одно кольцо (borderRadius 1), каждая её клетка видит ещё одно.
         assertThat(world.tileOwner(at(22, 20))).isZero();
@@ -155,7 +155,7 @@ class VisionRulesTest {
         assertThat(world.vision().visible(0, at(23, 23))).isFalse();
 
         // Город раздвинул границы — обзор шире (угловые клетки граница Civ3 берёт позже, поэтому по прямой).
-        CityRules.setCulture(world, city, 10);
+        CityBorders.setCulture(world, city, 10);
         assertThat(world.tileOwner(at(22, 22))).isZero();
         assertThat(world.vision().visible(0, at(23, 23))).isTrue();
     }
@@ -163,10 +163,10 @@ class VisionRulesTest {
     @Test
     void capturedCityChangesWhoSeesItAndLoserRemembersIt() {
         World world = world();
-        int city = CityRules.place(world, 0, at(20, 20), 3, "Rome", false);
+        int city = CityFounding.place(world, 0, at(20, 20), 3, "Rome", false);
         assertThat(world.vision().visible(1, at(20, 20))).isFalse();
 
-        CityRules.capture(world, city, 1);
+        CityTransfer.capture(world, city, 1);
 
         assertThat(world.vision().visible(1, at(20, 20))).isTrue();
         assertThat(world.vision().visible(0, at(20, 20))).isFalse();
@@ -228,7 +228,7 @@ class VisionRulesTest {
     @Test
     void fogKeepsWhatThePlayerSawLast() {
         World world = world();
-        int city = CityRules.place(world, 1, at(20, 20), 2, "Carthage", true);
+        int city = CityFounding.place(world, 1, at(20, 20), 2, "Carthage", true);
         int scout = world.addUnit(WARRIOR, 0, at(22, 20));
         assertThat(world.vision().visible(0, at(20, 20))).isTrue();
         assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isEqualTo(World.NONE);
@@ -259,7 +259,7 @@ class VisionRulesTest {
         assertThat(snapshot.sight().visible(1, at(20, 20))).isTrue();
 
         // Город разрушен, пока его не видят: память о нём остаётся.
-        CityRules.raze(world, city);
+        CityTransfer.raze(world, city);
         assertThat(world.vision().cityMemoryAt(0, at(20, 20))).isNotEqualTo(World.NONE);
 
         // Вернулся — видит, что есть: памяти больше нет.
@@ -272,7 +272,7 @@ class VisionRulesTest {
     @Test
     void worldMapTradeRevealsWhatTheGiverKnows() {
         World world = world();
-        CityRules.place(world, 1, at(10, 10), 1, "Carthage", true);
+        CityFounding.place(world, 1, at(10, 10), 1, "Carthage", true);
         int scout = world.addUnit(WARRIOR, 1, at(30, 30));
         world.setUnitTile(scout, at(32, 30));
         world.addUnit(WARRIOR, 0, at(20, 20));
@@ -319,7 +319,7 @@ class VisionRulesTest {
     private long randomPlay(World world, long seed) {
         SplittableRandom random = new SplittableRandom(seed);
         int[] counts = new int[2 * grid.tileCount()];
-        int city = CityRules.place(world, 1, at(16, 16), 3, "Carthage", true);
+        int city = CityFounding.place(world, 1, at(16, 16), 3, "Carthage", true);
         for (int step = 0; step < 400; step++) {
             int action = random.nextInt(10);
             int tile = random.nextInt(grid.tileCount());
@@ -331,9 +331,9 @@ class VisionRulesTest {
                     world.removeUnit(unit);
                 }
             } else if (action == 3 && world.cities().count() > 0) {
-                CityRules.capture(world, 0, 1 - world.cities().owner(0));
+                CityTransfer.capture(world, 0, 1 - world.cities().owner(0));
             } else if (action == 4 && world.cities().count() > 0) {
-                CityRules.setCulture(world, 0, world.cities().culture(0) + 5);
+                CityBorders.setCulture(world, 0, world.cities().culture(0) + 5);
             } else if (action == 5 && world.units().slots() > 0) {
                 int unit = random.nextInt(world.units().slots());
                 if (world.units().exists(unit)) {
@@ -351,7 +351,7 @@ class VisionRulesTest {
                 }
             }
             if (step == 300 && world.cities().count() > 0) {
-                CityRules.raze(world, city);
+                CityTransfer.raze(world, city);
             }
             for (int player = 0; player < 2; player++) {
                 for (int t = 0; t < grid.tileCount(); t++) {

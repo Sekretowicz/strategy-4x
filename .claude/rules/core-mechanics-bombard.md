@@ -16,4 +16,4 @@ paths:
 `BombardParams`; `Job.bombed`); ракета (`one_shot`) пропадает; тактическую (`TransportRules.TAG_TACTICAL`) возит
 ракетоносец (`TAG_CARRIES_MISSILES`), и она стреляет с борта. `TransportRules.accepts`/`room` — кто кого возит.
 Ядерных ракет и защитного обстрела нет. Город в одного жителя при взятии разрушается
-(`CityRules.capture`); разрушенные города — руины в `World` (`ruinCount`, `ruinVictim`, `ruinBy`, `ruinKind`...).
+(`CityTransfer.capture`); разрушенные города — руины в `World` (`ruinCount`, `ruinVictim`, `ruinBy`, `ruinKind`...).

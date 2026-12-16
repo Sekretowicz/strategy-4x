@@ -147,15 +147,15 @@ class WorkRulesTest {
     void improvementsAddYield() {
         relief[at(24, 20)] = HILLS;
         World world = world(JOBS);
-        assertThat(CityRules.food(world, at(20, 20))).isEqualTo(2);
-        assertThat(CityRules.shields(world, at(24, 20))).isZero();
+        assertThat(CityYield.food(world, at(20, 20))).isEqualTo(2);
+        assertThat(CityYield.shields(world, at(24, 20))).isZero();
 
         world.setTileImprovements(at(20, 20), Job.IRRIGATION.code() | Job.ROAD.code());
         world.setTileImprovements(at(24, 20), Job.MINE.code());
 
-        assertThat(CityRules.food(world, at(20, 20))).isEqualTo(3);
-        assertThat(CityRules.commerce(world, at(20, 20))).isEqualTo(1);
-        assertThat(CityRules.shields(world, at(24, 20))).isEqualTo(2);
+        assertThat(CityYield.food(world, at(20, 20))).isEqualTo(3);
+        assertThat(CityYield.commerce(world, at(20, 20))).isEqualTo(1);
+        assertThat(CityYield.shields(world, at(24, 20))).isEqualTo(2);
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.hasImprovement(at(20, 20), Job.ROAD)).isTrue();
         assertThat(snapshot.hasImprovement(at(20, 20), Job.MINE)).isFalse();
@@ -175,7 +175,7 @@ class WorkRulesTest {
         int dry = world.addUnit(WORKER, 0, at(30, 30));
         int atRiver = world.addUnit(WORKER, 0, at(10, 10));
         int inCity = world.addUnit(WORKER, 0, at(14, 30));
-        CityRules.found(world, 0, at(14, 30), "Town");
+        CityFounding.found(world, 0, at(14, 30), "Town");
 
         assertThat(WorkRules.canWork(world, warrior, Job.ROAD)).isEqualTo(Work.CANNOT);
         assertThat(WorkRules.canWork(world, 99, Job.ROAD)).isEqualTo(Work.NO_UNIT);

@@ -1,7 +1,8 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 
 /**
@@ -21,9 +22,9 @@ public final class CitizenOracle {
     /** Нет такой расстановки. */
     private static final int NONE = -1;
 
-    private final int[] area = new int[CityRules.MAX_WORK_AREA];
-    private final int[] food = new int[CityRules.MAX_WORK_AREA];
-    private final int[] value = new int[CityRules.MAX_WORK_AREA];
+    private final int[] area = new int[CityWorkers.MAX_WORK_AREA];
+    private final int[] food = new int[CityWorkers.MAX_WORK_AREA];
+    private final int[] value = new int[CityWorkers.MAX_WORK_AREA];
     /** Лучшее «прочее» по [занято клеток][сумма еды]; {@link #NONE} — недостижимо. */
     private int[] best = new int[0];
 
@@ -40,7 +41,7 @@ public final class CitizenOracle {
     public void check(World world, int city) {
         int shieldsWeight = YieldWeights.shields(YieldWeights.BALANCED);
         int commerceWeight = YieldWeights.commerce(YieldWeights.BALANCED);
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         int tiles = 0;
         int totalFood = 0;
         plannedFood = 0;
@@ -50,9 +51,9 @@ public final class CitizenOracle {
             if (!workable(world, city, tile)) {
                 continue;
             }
-            int f = CityRules.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
-            int v = shieldsWeight * (CityRules.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1))
-                    + commerceWeight * (CityRules.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
+            int f = CityYield.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
+            int v = shieldsWeight * (CityYield.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1))
+                    + commerceWeight * (CityYield.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
             if (world.tileWorker(tile) == city) {
                 plannedFood += f;
                 plannedValue += v;
@@ -62,7 +63,7 @@ public final class CitizenOracle {
             totalFood += f;
             tiles++;
         }
-        int workers = CityRules.workingCitizens(world, city);
+        int workers = CityWorkers.workingCitizens(world, city);
         int width = totalFood + 1;
         int size = (workers + 1) * width;
         if (best.length < size) {
@@ -83,7 +84,7 @@ public final class CitizenOracle {
                 }
             }
         }
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         neededFood = YieldWeights.capped(world, city) && surplus > 0 ? plannedFood - surplus : plannedFood;
         bestValue = plannedValue;
         maxFood = plannedFood;
@@ -140,7 +141,7 @@ public final class CitizenOracle {
      * дать излишек. Город, упёршийся в предел размера, не в счёт.
      */
     public boolean missedGrowth(World world, int city) {
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         return surplus <= 0 && !YieldWeights.capped(world, city) && surplus + maxFood - plannedFood > 0;
     }
 }

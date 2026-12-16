@@ -82,7 +82,7 @@ class DealAiTest {
 
         world.players().learn(1, DiplomacyFixture.BRONZE);
         world.players().learn(1, DiplomacyFixture.IRON_WORKING);
-        long shields = dev.game4x.core.mechanics.CityRules.cityShields(world, 1);
+        long shields = dev.game4x.core.mechanics.CityYield.cityShields(world, 1);
         // Нападающих без железа нет — прибавка 100%; щиты города за срок сделки в 20 ходов.
         assertThat(DealAi.worth(world, 0, 1, iron)).isEqualTo(shields * 20);
     }
@@ -433,12 +433,12 @@ class DealAiTest {
     @Test
     void losingAiWithoutGoldReturnsACapturedCity() {
         World world = acquainted();
-        int taken = dev.game4x.core.mechanics.CityRules.place(world, 0, fixture.at(12, 8), 8, "Taken", false);
+        int taken = dev.game4x.core.mechanics.CityFounding.place(world, 0, fixture.at(12, 8), 8, "Taken", false);
         for (int i = 0; i < 3; i++) {
             world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(8, 8));
         }
         DiplomacyRules.declareWar(world, 1, 0);
-        dev.game4x.core.mechanics.CityRules.capture(world, taken, 1);
+        dev.game4x.core.mechanics.CityTransfer.capture(world, taken, 1);
         for (int i = 0; i < 12; i++) {
             world.diplomacy().addWarKill(0, 1);
         }
@@ -795,7 +795,7 @@ class DealAiTest {
         World world = land.world();
         int[][] spots = {{10, 10}, {40, 10}, {10, 40}};
         for (int player = 0; player < 3; player++) {
-            dev.game4x.core.mechanics.CityRules.place(world, player, land.at(spots[player][0], spots[player][1]), 3,
+            dev.game4x.core.mechanics.CityFounding.place(world, player, land.at(spots[player][0], spots[player][1]), 3,
                     "City" + player, true);
             world.players().setPlayerGold(player, 1000);
             for (int other = 0; other < player; other++) {

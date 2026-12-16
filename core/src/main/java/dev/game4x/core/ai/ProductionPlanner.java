@@ -12,7 +12,10 @@ import dev.game4x.core.effect.Stat;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityBorders;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.GovernmentRules;
 import dev.game4x.core.mechanics.ResearchRules;
@@ -228,7 +231,7 @@ public final class ProductionPlanner {
         if (choice.unitType() == World.NONE) {
             return false;
         }
-        return world.cities().build(city) != choice.unitType() && CityRules.setProduction(world, city, choice.unitType());
+        return world.cities().build(city) != choice.unitType() && CityProduction.setProduction(world, city, choice.unitType());
     }
 
     /**
@@ -236,12 +239,12 @@ public final class ProductionPlanner {
      * Иначе выбор пересчитывается каждый ход ({@link #apply}).
      */
     public static boolean committed(World world, int city) {
-        int cost = CityRules.buildCost(world, city);
+        int cost = CityProduction.buildCost(world, city);
         int stock = world.cities().shieldStock(city);
         // Щитов меньше, чем город даёт за ход, — это остаток прошлой стройки, а не начатое: иначе богатый
         // город, достроив дешёвого юнита, строил бы таких же без конца. Щитов уже хватает, а вещь не готова —
         // юнит ждёт жителей, которых у города нет: держаться за него незачем.
-        return cost > 0 && stock * 2 >= cost && stock < cost && stock >= CityRules.cityShields(world, city)
+        return cost > 0 && stock * 2 >= cost && stock < cost && stock >= CityYield.cityShields(world, city)
                 && allowed(world, city);
     }
 
@@ -250,7 +253,7 @@ public final class ProductionPlanner {
         int construction = world.cities().construction(city);
         return construction != World.NONE
                 ? BuildingRules.canConstruct(world, city, construction) == BuildingRules.Construct.OK
-                : CityRules.canBuild(world, city, world.cities().build(city)) == CityRules.Build.OK;
+                : CityProduction.canBuild(world, city, world.cities().build(city)) == CityProduction.Build.OK;
     }
 
     /**
@@ -280,7 +283,7 @@ public final class ProductionPlanner {
         int owner = world.cities().owner(city);
         CivDef civ = world.players().playerCiv(owner);
         int stock = world.cities().shieldStock(city);
-        int shields = CityRules.cityShields(world, city);
+        int shields = CityYield.cityShields(world, city);
 
         // Что у игрока уже есть и что уже строится в других городах.
         int tile = world.cities().tile(city);
@@ -315,8 +318,8 @@ public final class ProductionPlanner {
                 continue;
             }
             cities++;
-            coastal += CityRules.atWater(world, world.cities().tile(other)) ? 1 : 0;
-            richer += other != city && CityRules.cityShields(world, other) > shields ? 1 : 0;
+            coastal += CityProduction.atWater(world, world.cities().tile(other)) ? 1 : 0;
+            richer += other != city && CityYield.cityShields(world, other) > shields ? 1 : 0;
             int build = world.cities().build(other);
             if (other != city && world.cities().construction(other) == World.NONE && build != World.NONE) {
                 UnitDef def = world.unitTypes().get(build);
@@ -324,8 +327,8 @@ public final class ProductionPlanner {
                 workers += !def.tags().contains(UnitRules.TAG_FOUNDS_CITY) && UnitRole.TERRAFORM.of(def) ? 1 : 0;
                 // Нужду замысла закрывает только то, что другой город достроит не позже этого: иначе островок,
                 // которому строить транспорт тридцать ходов, держал бы без кораблей всю верфь страны.
-                int theirs = CityRules.turnsToBuild(world, other);
-                int ours = CityRules.turnsToBuild(def.cost(), stock, shields);
+                int theirs = CityProduction.turnsToBuild(world, other);
+                int ours = CityProduction.turnsToBuild(def.cost(), stock, shields);
                 if (theirs >= 0 && (ours < 0 || theirs <= ours)) {
                     campaignBuilding += attacker(def) ? 1 : 0;
                     placesBuilding += Forces.transport(def) ? def.capacity() : 0;
@@ -356,7 +359,7 @@ public final class ProductionPlanner {
         int bestFighter = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+            if (CityProduction.canBuild(world, city, type) != CityProduction.Build.OK) {
                 continue;
             }
             if (Forces.warship(def) && MilitaryPower.naval(def) > bestNaval) {
@@ -465,7 +468,7 @@ public final class ProductionPlanner {
         int bestAttack = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (!land(def) || CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+            if (!land(def) || CityProduction.canBuild(world, city, type) != CityProduction.Build.OK) {
                 continue;
             }
             if (UnitRole.SETTLE.of(def) && def.tags().contains(UnitRules.TAG_FOUNDS_CITY)
@@ -501,7 +504,7 @@ public final class ProductionPlanner {
         long bestScore = 0;
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (CityRules.canBuild(world, city, type) != CityRules.Build.OK) {
+            if (CityProduction.canBuild(world, city, type) != CityProduction.Build.OK) {
                 continue;
             }
             Arrays.fill(terms, 0);
@@ -587,7 +590,7 @@ public final class ProductionPlanner {
                 army.restrain(terms, deficit > 0);
             }
             terms[Term.UPKEEP.ordinal()] -= unitUpkeep;
-            int turns = CityRules.turnsToBuild(def.cost(), stock, shields);
+            int turns = CityProduction.turnsToBuild(def.cost(), stock, shields);
             long score = score(terms, turns, weights);
             if (trace != null) {
                 trace.option(false, type, turns, terms, score);
@@ -613,7 +616,7 @@ public final class ProductionPlanner {
                     || def.kind() == BuildingDef.Kind.SMALL_WONDER && (governor & CityGovernor.NO_SMALL_WONDERS) != 0) {
                 continue;
             }
-            int turns = CityRules.turnsToBuild(BuildingRules.cost(world, city, building), stock, shields);
+            int turns = CityProduction.turnsToBuild(BuildingRules.cost(world, city, building), stock, shields);
             Arrays.fill(terms, 0);
             buildingTerms(world, city, building, turns, localShort, attackShort, weights, terms);
             long score = score(terms, turns, weights);
@@ -646,7 +649,7 @@ public final class ProductionPlanner {
                     return new Choice(World.NONE, building);
                 }
             }
-            int fallback = CityRules.defaultProduction(world, city);
+            int fallback = CityProduction.defaultProduction(world, city);
             return fallback == World.NONE ? Choice.NOTHING : new Choice(fallback, World.NONE);
         }
         return bestIsBuilding ? new Choice(World.NONE, best) : new Choice(best, World.NONE);
@@ -792,7 +795,7 @@ public final class ProductionPlanner {
         int population = world.cities().population(city);
         int limit = BuildingRules.maxPopulation(world, city);
         if (def.culture() > 0) {
-            boolean cramped = CityRules.borderLevel(world, city) == 0
+            boolean cramped = CityBorders.borderLevel(world, city) == 0
                     && BuildingRules.cultureGain(world, city) == 0;
             add(terms, Term.CULTURE, (long) weights.culture() * def.culture()
                     * (cramped ? weights.crampedPercent() : 100) / 100, BuildFocus.CULTURE, civ, weights);
@@ -833,16 +836,16 @@ public final class ProductionPlanner {
         for (Modifier modifier : def.modifiers()) {
             switch (modifier.stat()) {
                 case SHIELDS -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.shields(prices)
-                        * CityRules.cityShields(world, city) * modifier.percent() / 100, BuildFocus.PRODUCTION,
+                        * CityYield.cityShields(world, city) * modifier.percent() / 100, BuildFocus.PRODUCTION,
                         civ, weights);
                 case SCIENCE -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.commerce(prices)
-                        * CityRules.cityScience(world, city) * modifier.percent() / 100, BuildFocus.SCIENCE,
+                        * CityYield.cityScience(world, city) * modifier.percent() / 100, BuildFocus.SCIENCE,
                         civ, weights);
                 case TAXES -> add(terms, Term.YIELD, (long) weights.yield() * YieldWeights.commerce(prices)
-                        * CityRules.cityTaxes(world, city) * modifier.percent() / 100, BuildFocus.WEALTH,
+                        * CityYield.cityTaxes(world, city) * modifier.percent() / 100, BuildFocus.WEALTH,
                         civ, weights);
                 case LUXURY -> add(terms, Term.YIELD, troubled == 0 ? 0 : (long) weights.yield()
-                        * YieldWeights.commerce(prices) * CityRules.cityLuxury(world, city) * modifier.percent()
+                        * YieldWeights.commerce(prices) * CityYield.cityLuxury(world, city) * modifier.percent()
                         / 100, BuildFocus.HAPPINESS, civ, weights);
                 case FOOD_KEPT -> add(terms, Term.GROWTH, population >= limit ? 0 : weights.granary(),
                         BuildFocus.GROWTH, civ, weights);
@@ -850,8 +853,8 @@ public final class ProductionPlanner {
                         BuildFocus.DEFENSE, civ, weights);
                 case TILE_FOOD, TILE_SHIELDS, TILE_COMMERCE -> {
                     if (area == null) {
-                        area = new int[CityRules.MAX_WORK_AREA];
-                        count = CityRules.workArea(world, world.cities().tile(city), area);
+                        area = new int[CityWorkers.MAX_WORK_AREA];
+                        count = CityWorkers.workArea(world, world.cities().tile(city), area);
                     }
                     int tiles = 0;
                     for (int i = 0; i < count; i++) {
@@ -885,11 +888,11 @@ public final class ProductionPlanner {
         if (left <= 0) {
             return 0;
         }
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         if (surplus <= 0) {
             return -1;
         }
-        int box = CityRules.growthFood(world, city);
+        int box = CityWorkers.growthFood(world, city);
         long food = Math.max(0, box - world.cities().foodStock(city)) + (long) (left - 1) * box;
         return (int) ((food + surplus - 1) / surplus);
     }

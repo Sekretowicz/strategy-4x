@@ -127,10 +127,10 @@ class CombatRulesTest {
         int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
         int onHills = world.addUnit(WARRIOR, 1, at(21, 21));
         int acrossRiver = world.addUnit(WARRIOR, 1, at(21, 19));
-        int city = CityRules.place(world, 1, at(19, 19), 7, "City", false);
+        int city = CityFounding.place(world, 1, at(19, 19), 7, "City", false);
         int inCity = world.addUnit(WARRIOR, 1, at(19, 19));
         int inTown = world.addUnit(WARRIOR, 1, at(19, 21));
-        CityRules.place(world, 1, at(19, 21), 2, "Town", false);
+        CityFounding.place(world, 1, at(19, 21), 2, "Town", false);
 
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 21), onHills)).isEqualTo(50);
         assertThat(CombatRules.defenseBonusPercent(world, at(20, 20), at(21, 19), acrossRiver)).isEqualTo(10 + 25);
@@ -195,7 +195,7 @@ class CombatRulesTest {
     @Test
     void winnerOfTheLastDefenderTakesTheCity() {
         World world = world();
-        int city = CityRules.found(world, 1, at(21, 21), "Town");
+        int city = CityFounding.found(world, 1, at(21, 21), "Town");
         world.addUnit(WORKER, 1, at(21, 21));
         int attacker = world.addUnit(WARRIOR, 0, at(20, 20));
 
@@ -279,8 +279,8 @@ class CombatRulesTest {
     @Test
     void emptyEnemyCityFallsToACombatUnitThatWalksIn() {
         World world = world();
-        int capital = CityRules.found(world, 1, at(20, 20), "Capital");
-        int second = CityRules.found(world, 1, at(26, 20), "Second");
+        int capital = CityFounding.found(world, 1, at(20, 20), "Capital");
+        int second = CityFounding.found(world, 1, at(26, 20), "Second");
         world.cities().setShieldStock(capital, 7);
         int guard = world.addUnit(WARRIOR, 1, at(20, 20));
         int worker = world.addUnit(WORKER, 0, at(19, 21));
@@ -300,7 +300,7 @@ class CombatRulesTest {
         assertThat(world.cities().isCapital(second)).isTrue();
         assertThat(world.cities().shieldStock(capital)).isZero();
         assertThat(world.cities().build(capital)).isEqualTo(WARRIOR);
-        assertThat(CityRules.workingCitizens(world, capital)).isEqualTo(1);
+        assertThat(CityWorkers.workingCitizens(world, capital)).isEqualTo(1);
         assertThat(world.cities().owner(second)).isEqualTo(1);
     }
 }

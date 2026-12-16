@@ -329,7 +329,7 @@ public final class BarbarianRules {
             loot = Loot.PRODUCTION;
         } else if (world.cities().population(city) > 1) {
             world.cities().setPopulation(city, world.cities().population(city) - 1);
-            CityRules.assignWorkers(world, city);
+            CityWorkers.assignWorkers(world, city);
             loot = Loot.POPULATION;
         }
         world.removeUnit(unit);

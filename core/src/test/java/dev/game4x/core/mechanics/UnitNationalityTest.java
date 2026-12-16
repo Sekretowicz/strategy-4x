@@ -47,7 +47,7 @@ class UnitNationalityTest {
     @Test
     void capturingWorkersInAnUndefendedCityTakesTheCity() {
         World world = fixture.world();
-        int city = CityRules.place(world, 1, fixture.at(20, 20), 3, "Outpost", false);
+        int city = CityFounding.place(world, 1, fixture.at(20, 20), 3, "Outpost", false);
         int worker = world.addUnit(DiplomacyFixture.WORKER, 1, fixture.at(20, 20));
         int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(19, 19));
         CombatRules.Rounds rounds = new CombatRules.Rounds();

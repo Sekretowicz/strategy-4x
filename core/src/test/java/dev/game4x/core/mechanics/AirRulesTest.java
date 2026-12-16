@@ -65,8 +65,8 @@ class AirRulesTest {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none,
                 new byte[grid.tileCount()], Rivers.none(grid));
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), List.of());
-        CityRules.place(world, 0, at(10, 10), 3, "Home", true);
-        CityRules.place(world, 1, at(50, 50), 3, "Rival", true);
+        CityFounding.place(world, 0, at(10, 10), 3, "Home", true);
+        CityFounding.place(world, 1, at(50, 50), 3, "Rival", true);
         return world;
     }
 

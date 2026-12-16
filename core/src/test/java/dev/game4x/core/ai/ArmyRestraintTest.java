@@ -2,7 +2,8 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.TechDef;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -25,8 +26,8 @@ class ArmyRestraintTest {
         fixture.techs = List.of(new TechDef("bronze", "Bronze", 50, 0, List.of(), false));
         fixture.buildings = AiFixture.BUILDINGS;
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Home", true);
-        CityRules.assignWorkers(world, city);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 1, "Home", true);
+        CityWorkers.assignWorkers(world, city);
         // Два воина — страж и провожатый, рабочий и поселенец есть: городу не нужны ни охрана, ни рабочие, и без
         // сдерживания лучник (нападающий) перевешивал бы храм.
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
@@ -35,7 +36,7 @@ class ArmyRestraintTest {
         // Поселенец уже в пути: второго городу не строить.
         world.addUnit(AiFixture.SETTLER, 0, fixture.at(16, 16));
         // Сосед рядом с крепкой обороной: нажим на нападающих высок, и без сдерживания город строил бы лучников.
-        int far = CityRules.place(world, 1, fixture.at(26, 20), 1, "Near", true);
+        int far = CityFounding.place(world, 1, fixture.at(26, 20), 1, "Near", true);
         for (int i = 0; i < 6; i++) {
             world.addUnit(AiFixture.SPEARMAN, 1, world.cities().tile(far));
         }

@@ -1,7 +1,7 @@
 package dev.game4x.core.headless;
 
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -164,7 +164,7 @@ public final class WorldCheck {
             long mood = MoodRules.mood(world, city);
             int citizens = population - world.cities().resisters(city);
             if (MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood) + MoodRules.entertainers(mood)
-                    != citizens || CityRules.workingCitizens(world, city) + MoodRules.entertainers(mood) != citizens
+                    != citizens || CityWorkers.workingCitizens(world, city) + MoodRules.entertainers(mood) != citizens
                     || world.cities().resisters(city) > 0 && world.cities().nationals(city, world.cities().resistNation(city))
                     < world.cities().resisters(city)) {
                 report.violation("citizens-mismatch", name(world, city));

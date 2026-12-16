@@ -6,7 +6,8 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.MoveCost;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.TradeRules;
 import dev.game4x.core.mechanics.WorkRules;
@@ -18,7 +19,7 @@ import java.util.Arrays;
 
 /**
  * Чем ИИ занимает рабочих: какую клетку и чем улучшать. Выгода улучшения — разница урожая клетки
- * с ним и без него, как её считают правила ({@link CityRules#food(World, int, int)} и соседние):
+ * с ним и без него, как её считают правила ({@link CityYield#food(World, int, int)} и соседние):
  * всё, что правила делают с урожаем (рельеф, ресурс, позже — форма правления), учтено само.
  * Разница переводится в цену весами города, которому клетка достанется ({@link YieldWeights}), и
  * делится на срок — дорогу до клетки и саму работу.
@@ -128,12 +129,12 @@ public final class WorkerPlanner {
         }
         this.taken = Bits.create(tiles);
         Arrays.fill(servedBy, (short) World.NONE);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
         for (int city = 0; city < world.cities().count(); city++) {
             if (world.cities().owner(city) != player) {
                 continue;
             }
-            int count = CityRules.workArea(world, world.cities().tile(city), area);
+            int count = CityWorkers.workArea(world, world.cities().tile(city), area);
             for (int i = 0; i < count; i++) {
                 // Клетку, которую обрабатывают, держит тот, кто обрабатывает; ничью — первый из городов.
                 int worker = world.tileWorker(area[i]);
@@ -518,9 +519,9 @@ public final class WorkerPlanner {
         }
         int before = world.tileImprovements(tile);
         int after = job.addTo(before);
-        int food = CityRules.food(world, tile, after) - CityRules.food(world, tile, before);
-        int shields = CityRules.shields(world, tile, after) - CityRules.shields(world, tile, before);
-        int commerce = CityRules.commerce(world, tile, after) - CityRules.commerce(world, tile, before);
+        int food = CityYield.food(world, tile, after) - CityYield.food(world, tile, before);
+        int shields = CityYield.shields(world, tile, after) - CityYield.shields(world, tile, before);
+        int commerce = CityYield.commerce(world, tile, after) - CityYield.commerce(world, tile, before);
         int gain = YieldWeights.value(YieldWeights.of(world, city), food, shields, commerce);
         // Возделанное заменяется, только если замена выгодна и по постоянным весам: веса города меняются с ним
         // (упёрся в предел роста — щиты дороже еды), и рабочие перекапывали одни и те же луга туда-обратно, шахту

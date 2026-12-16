@@ -1,6 +1,6 @@
 package dev.game4x.core.ai;
 
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.UnitRules;
@@ -19,8 +19,8 @@ class DiplomacyTest {
     /** Мир, где у обоих игроков есть по городу: объявлять войну можно только живому. */
     private World twoCities() {
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(20, 20), 3, "Home", true);
-        CityRules.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
+        CityFounding.place(world, 0, fixture.at(20, 20), 3, "Home", true);
+        CityFounding.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
         return world;
     }
 
@@ -46,7 +46,7 @@ class DiplomacyTest {
     @Test
     void warIsRefusedWithReason() {
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(20, 20), 3, "Home", true);
+        CityFounding.place(world, 0, fixture.at(20, 20), 3, "Home", true);
 
         assertThat(DiplomacyRules.canDeclareWar(world, 0, 0)).isEqualTo(DiplomacyRules.War.SELF);
         assertThat(DiplomacyRules.canDeclareWar(world, 0, 7)).isEqualTo(DiplomacyRules.War.NO_PLAYER);

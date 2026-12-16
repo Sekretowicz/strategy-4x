@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 
 /**
@@ -61,7 +61,7 @@ public final class YieldWeights {
 
     /** Что городу нужнее сейчас, при нынешней расстановке жителей. */
     public static int of(World world, int city) {
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         if (surplus <= 0) {
             return FEED;
         }

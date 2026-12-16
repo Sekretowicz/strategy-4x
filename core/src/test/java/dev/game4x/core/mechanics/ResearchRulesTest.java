@@ -7,7 +7,7 @@ import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
-import dev.game4x.core.mechanics.CityRules.Build;
+import dev.game4x.core.mechanics.CityProduction.Build;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -74,10 +74,10 @@ class ResearchRulesTest {
         assertThat(world.players().knows(0, POTTERY)).isFalse();
         assertThat(world.players().knows(1, POTTERY)).isTrue();
 
-        int rome = CityRules.found(world, 0, at(10, 10), null);
-        int veii = CityRules.found(world, 0, at(16, 10), null);
-        int third = CityRules.found(world, 0, at(22, 10), null);
-        int thebes = CityRules.found(world, 1, at(30, 30), null);
+        int rome = CityFounding.found(world, 0, at(10, 10), null);
+        int veii = CityFounding.found(world, 0, at(16, 10), null);
+        int third = CityFounding.found(world, 0, at(22, 10), null);
+        int thebes = CityFounding.found(world, 1, at(30, 30), null);
         assertThat(world.cities().name(rome)).isEqualTo("Rome");
         assertThat(world.cities().name(veii)).isEqualTo("Veii");
         assertThat(world.cities().name(third)).isEqualTo("Rome 2");
@@ -104,10 +104,10 @@ class ResearchRulesTest {
     @Test
     void commerceSplitsIntoBeakersAndGoldAndBuysATech() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), null);
-        assertThat(CityRules.cityCommerce(world, city)).isEqualTo(6);
-        assertThat(CityRules.cityScience(world, city)).isEqualTo(3);
-        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(3);
+        int city = CityFounding.found(world, 0, at(10, 10), null);
+        assertThat(CityYield.cityCommerce(world, city)).isEqualTo(6);
+        assertThat(CityYield.cityScience(world, city)).isEqualTo(3);
+        assertThat(CityYield.cityTaxes(world, city)).isEqualTo(3);
         assertThat(ResearchRules.cost(world, IRON)).isEqualTo(12);
 
         assertThat(ResearchRules.setResearch(world, 0, IRON)).isTrue();
@@ -133,7 +133,7 @@ class ResearchRulesTest {
     @Test
     void scienceAndLuxuryShareCommerce() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), null);
+        int city = CityFounding.found(world, 0, at(10, 10), null);
 
         // Доли идут шагами по пять процентов и вместе не больше ста: лишнее уступает другая доля.
         ResearchRules.setLuxuryRate(world, 0, 33);
@@ -148,9 +148,9 @@ class ResearchRulesTest {
         assertThat(world.players().playerLuxuryRate(0)).isEqualTo(30);
 
         // Торговля 6: наука 4, развлечения 1, казне остаток.
-        assertThat(CityRules.cityScience(world, city)).isEqualTo(4);
-        assertThat(CityRules.cityLuxury(world, city)).isEqualTo(1);
-        assertThat(CityRules.cityTaxes(world, city)).isEqualTo(1);
+        assertThat(CityYield.cityScience(world, city)).isEqualTo(4);
+        assertThat(CityYield.cityLuxury(world, city)).isEqualTo(1);
+        assertThat(CityYield.cityTaxes(world, city)).isEqualTo(1);
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.players().playerLuxuryRate(0)).isEqualTo(30);
         assertThat(snapshot.players().playerLuxury(0)).isEqualTo(1);
@@ -160,7 +160,7 @@ class ResearchRulesTest {
     @Test
     void researchIsNeitherFasterThanMinimumNorSlowerThanMaximum() {
         World world = world();
-        CityRules.found(world, 0, at(10, 10), null);
+        CityFounding.found(world, 0, at(10, 10), null);
 
         // Гончарное дело стоит 4 колбы, при 3 за ход хватило бы на втором ходу — так и есть: минимум два.
         world.players().setPlayerScienceRate(0, 100);
@@ -199,7 +199,7 @@ class ResearchRulesTest {
     @Test
     void switchingResearchLosesBeakers() {
         World world = world();
-        CityRules.found(world, 0, at(10, 10), null);
+        CityFounding.found(world, 0, at(10, 10), null);
         ResearchRules.setResearch(world, 0, IRON);
         UnitRules.endTurn(world);
         assertThat(world.players().playerBeakers(0)).isEqualTo(3);
@@ -214,21 +214,21 @@ class ResearchRulesTest {
     @Test
     void unitsNeedTheirTechAndTheirCivilization() {
         World world = world();
-        int rome = CityRules.found(world, 0, at(10, 10), null);
-        int thebes = CityRules.found(world, 1, at(30, 30), null);
+        int rome = CityFounding.found(world, 0, at(10, 10), null);
+        int thebes = CityFounding.found(world, 1, at(30, 30), null);
 
-        assertThat(CityRules.canBuild(world, rome, SPEARMAN)).isEqualTo(Build.OK);
-        assertThat(CityRules.canBuild(world, thebes, SPEARMAN)).isEqualTo(Build.NO_TECH);
-        assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.NO_TECH);
-        assertThat(CityRules.canBuild(world, thebes, LEGIONARY)).isEqualTo(Build.OTHER_CIV);
+        assertThat(CityProduction.canBuild(world, rome, SPEARMAN)).isEqualTo(Build.OK);
+        assertThat(CityProduction.canBuild(world, thebes, SPEARMAN)).isEqualTo(Build.NO_TECH);
+        assertThat(CityProduction.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.NO_TECH);
+        assertThat(CityProduction.canBuild(world, thebes, LEGIONARY)).isEqualTo(Build.OTHER_CIV);
         // Доступность типа игроку от технологии не зависит: по ней экран науки показывает, что она откроет.
-        assertThat(CityRules.availableTo(world, 0, LEGIONARY)).isTrue();
-        assertThat(CityRules.availableTo(world, 1, LEGIONARY)).isFalse();
+        assertThat(CityProduction.availableTo(world, 0, LEGIONARY)).isTrue();
+        assertThat(CityProduction.availableTo(world, 1, LEGIONARY)).isFalse();
         assertThat(MapSnapshot.of(world).players().playerUnitAvailable(0, LEGIONARY)).isTrue();
         assertThat(MapSnapshot.of(world).players().playerUnitAvailable(1, LEGIONARY)).isFalse();
 
         world.players().learn(0, IRON);
-        assertThat(CityRules.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
+        assertThat(CityProduction.canBuild(world, rome, LEGIONARY)).isEqualTo(Build.OK);
         // Новый город Рима сразу берётся за лучшего защитника из доступных — копейщика.
         assertThat(world.cities().build(rome)).isEqualTo(SPEARMAN);
     }
@@ -309,7 +309,7 @@ class ResearchRulesTest {
     @Test
     void snapshotShowsResearch() {
         World world = world();
-        CityRules.found(world, 0, at(10, 10), null);
+        CityFounding.found(world, 0, at(10, 10), null);
         ResearchRules.setResearch(world, 0, IRON);
 
         MapSnapshot snapshot = MapSnapshot.of(world);

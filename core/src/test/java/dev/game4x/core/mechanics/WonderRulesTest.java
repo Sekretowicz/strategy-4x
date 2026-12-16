@@ -114,14 +114,14 @@ class WonderRulesTest {
     @Test
     void spaceshipNeedsProgramAndWinsWhenAllPartsBuilt() {
         World plain = world(RULES);
-        int lone = CityRules.found(plain, 0, at(10, 10), "Lone");
+        int lone = CityFounding.found(plain, 0, at(10, 10), "Lone");
         plain.addBuilding(lone, APOLLO);
         assertThat(BuildingRules.canConstruct(plain, lone, ENGINE)).isEqualTo(Construct.NO_SPACE_RACE);
 
         World world = world(SPACE_RULES);
-        int capital = CityRules.found(world, 0, at(6, 6), "Capital");
-        int second = CityRules.found(world, 0, at(12, 12), "Second");
-        int rival = CityRules.found(world, 1, at(30, 30), "Rival");
+        int capital = CityFounding.found(world, 0, at(6, 6), "Capital");
+        int second = CityFounding.found(world, 0, at(12, 12), "Second");
+        int rival = CityFounding.found(world, 1, at(30, 30), "Rival");
         assertThat(BuildingRules.canConstruct(world, capital, ENGINE)).isEqualTo(Construct.NEEDS_SPACE_PROGRAM);
         BuildingRules.complete(world, capital, APOLLO);
         assertThat(BuildingRules.canConstruct(world, second, ENGINE)).isEqualTo(Construct.OK);
@@ -152,7 +152,7 @@ class WonderRulesTest {
     @Test
     void capturedCityLosesSpaceshipPart() {
         World world = world(SPACE_RULES);
-        int city = CityRules.found(world, 0, at(6, 6), "Capital");
+        int city = CityFounding.found(world, 0, at(6, 6), "Capital");
         world.addBuilding(city, ENGINE);
         BuildingRules.captured(world, city);
         assertThat(world.cities().hasBuilding(city, ENGINE)).isFalse();
@@ -165,15 +165,15 @@ class WonderRulesTest {
     @Test
     void losingProgramCityDestroysWholeSpaceshipAndProgramCanBeRebuilt() {
         World world = world(SPACE_RULES);
-        int capital = CityRules.found(world, 0, at(6, 6), "Capital");
-        int second = CityRules.found(world, 0, at(12, 12), "Second");
-        CityRules.found(world, 1, at(30, 30), "Rival");
+        int capital = CityFounding.found(world, 0, at(6, 6), "Capital");
+        int second = CityFounding.found(world, 0, at(12, 12), "Second");
+        CityFounding.found(world, 1, at(30, 30), "Rival");
         BuildingRules.complete(world, capital, APOLLO);
         BuildingRules.complete(world, capital, ENGINE);
         BuildingRules.complete(world, second, CASING);
         assertThat(BuildingRules.canConstruct(world, second, APOLLO)).isEqualTo(Construct.WONDER_BUILT);
 
-        CityRules.capture(world, capital, 1);
+        CityTransfer.capture(world, capital, 1);
 
         assertThat(BuildingRules.spaceshipBuilt(world, 0)).isZero();
         assertThat(world.cities().hasBuilding(second, CASING)).isFalse();
@@ -191,10 +191,10 @@ class WonderRulesTest {
     @Test
     void wonderGrantsBuildingOnItsContinentUntilObsolete() {
         World world = world(RULES);
-        int home = CityRules.found(world, 0, at(6, 6), "Home");
-        int near = CityRules.found(world, 0, at(12, 12), "Near");
-        int overseas = CityRules.found(world, 0, at(30, 30), "Overseas");
-        int rival = CityRules.found(world, 1, at(6, 20), "Rival");
+        int home = CityFounding.found(world, 0, at(6, 6), "Home");
+        int near = CityFounding.found(world, 0, at(12, 12), "Near");
+        int overseas = CityFounding.found(world, 0, at(30, 30), "Overseas");
+        int rival = CityFounding.found(world, 1, at(6, 20), "Rival");
         BuildingRules.complete(world, home, PYRAMIDS);
 
         assertThat(BuildingRules.acts(world, near, GRANARY)).isTrue();
@@ -213,7 +213,7 @@ class WonderRulesTest {
     @Test
     void lighthouseSpeedsShipsAndGreatWallBeatsBarbarians() {
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(16, 16), "Port");
+        int city = CityFounding.found(world, 0, at(16, 16), "Port");
         int ship = world.addUnit(GALLEY, 0, at(18, 16));
         int warrior = world.addUnit(WARRIOR, 0, at(10, 10));
         int barbarian = world.addUnit(WARRIOR, world.barbarianPlayer(), at(11, 11));
@@ -233,10 +233,10 @@ class WonderRulesTest {
     @Test
     void longevityGrowsTwoCitizens() {
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(6, 6), "Home");
+        int city = CityFounding.found(world, 0, at(6, 6), "Home");
         BuildingRules.complete(world, city, LONGEVITY);
-        world.cities().setFoodStock(city, CityRules.growthFood(world, city));
-        CityRules.endTurn(world, city);
+        world.cities().setFoodStock(city, CityWorkers.growthFood(world, city));
+        CityProduction.endTurn(world, city);
         assertThat(world.cities().population(city)).isEqualTo(3);
     }
 
@@ -244,7 +244,7 @@ class WonderRulesTest {
     @Test
     void evolutionGrantsTwoTechs() {
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(6, 6), "Home");
+        int city = CityFounding.found(world, 0, at(6, 6), "Home");
         ResearchRules.setResearch(world, 0, WRITING);
         BuildingRules.complete(world, city, EVOLUTION);
         int known = 0;
@@ -259,9 +259,9 @@ class WonderRulesTest {
     @Test
     void greatLibraryGivesTechKnownByTwoContacts() {
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(6, 6), "Home");
-        CityRules.found(world, 1, at(30, 6), "First");
-        CityRules.found(world, 2, at(30, 30), "Second");
+        int city = CityFounding.found(world, 0, at(6, 6), "Home");
+        CityFounding.found(world, 1, at(30, 6), "First");
+        CityFounding.found(world, 2, at(30, 30), "Second");
         BuildingRules.complete(world, city, LIBRARY);
         world.players().learn(1, EDUCATION);
         world.players().learn(2, EDUCATION);
@@ -278,7 +278,7 @@ class WonderRulesTest {
     @Test
     void smithPaysCommercialUpkeepAndColossusAddsTradeToTradeTiles() {
         World world = world(RULES);
-        int city = CityRules.found(world, 0, at(16, 16), "Port");
+        int city = CityFounding.found(world, 0, at(16, 16), "Port");
         world.addBuilding(city, MARKET);
         assertThat(BuildingRules.maintenance(world, city)).isEqualTo(1);
         BuildingRules.complete(world, city, SMITH);

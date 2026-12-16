@@ -85,7 +85,7 @@ class DiseaseRulesTest {
         cover[at(22, 20)] = JUNGLE;
         cover[at(20, 22)] = JUNGLE;
         World world = world(SURE);
-        int city = CityRules.place(world, 0, at(20, 20), 4, "Ur", true);
+        int city = CityFounding.place(world, 0, at(20, 20), 4, "Ur", true);
 
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
@@ -98,8 +98,8 @@ class DiseaseRulesTest {
     void townOfOneAndTownWithoutDiseaseAreSafe() {
         cover[at(22, 20)] = JUNGLE;
         World world = world(SURE);
-        int small = CityRules.place(world, 0, at(20, 20), 1, "Ur", true);
-        int clean = CityRules.place(world, 0, at(30, 20), 5, "Uruk", false);
+        int small = CityFounding.place(world, 0, at(20, 20), 1, "Ur", true);
+        int clean = CityFounding.place(world, 0, at(30, 20), 5, "Uruk", false);
 
         DiseaseRules.endTurn(world, RandomGenerator.of("L64X128MixRandom"));
 
@@ -115,10 +115,10 @@ class DiseaseRulesTest {
         ground[at(22, 30)] = FLOOD_PLAIN;
         World world = world(SURE);
         world.players().learn(0, 0);
-        int river = CityRules.place(world, 0, at(20, 20), 4, "Ur", true);
-        int jungle = CityRules.place(world, 0, at(30, 20), 4, "Uruk", false);
+        int river = CityFounding.place(world, 0, at(20, 20), 4, "Ur", true);
+        int jungle = CityFounding.place(world, 0, at(30, 20), 4, "Uruk", false);
         // У второго игрока технологии нет: его пойма болеет.
-        int theirs = CityRules.place(world, 1, at(20, 30), 4, "Kish", true);
+        int theirs = CityFounding.place(world, 1, at(20, 30), 4, "Kish", true);
         assertThat(DiseaseRules.strength(world, at(22, 20), true)).isZero();
         assertThat(DiseaseRules.strength(world, at(22, 20), false)).isEqualTo(50);
 
@@ -136,7 +136,7 @@ class DiseaseRulesTest {
         cover[at(18, 20)] = JUNGLE;
         // 10 ‰ × (3 × 50 %) × 100 % = 1,5 % = 150 000 из 10 000 000.
         World world = world(new DiseaseParams(10, 100, 100));
-        int city = CityRules.place(world, 0, at(20, 20), 4, "Ur", true);
+        int city = CityFounding.place(world, 0, at(20, 20), 4, "Ur", true);
 
         DiseaseRules.endTurn(world, new Fixed(150_000));
         assertThat(world.cities().population(city)).isEqualTo(4);
@@ -153,7 +153,7 @@ class DiseaseRulesTest {
         int resting = world.addUnit(WARRIOR, 0, at(20, 20));
         int walking = world.addUnit(WARRIOR, 0, at(24, 20));
         world.units().setMoves(walking, 0);
-        CityRules.place(world, 0, at(30, 20), 1, "Ur", true);
+        CityFounding.place(world, 0, at(30, 20), 1, "Ur", true);
         int garrison = world.addUnit(WARRIOR, 0, at(30, 20));
         // Невоенный юнит не болеет, даже простояв ход на джунглях.
         int idleWorker = world.addUnit(WORKER, 0, at(20, 20));
@@ -172,7 +172,7 @@ class DiseaseRulesTest {
         cover[at(22, 20)] = JUNGLE;
         cover[at(20, 20)] = JUNGLE;
         World world = world(DiseaseParams.NONE);
-        int city = CityRules.place(world, 0, at(30, 20), 4, "Ur", true);
+        int city = CityFounding.place(world, 0, at(30, 20), 4, "Ur", true);
         int unit = world.addUnit(WARRIOR, 0, at(20, 20));
 
         DiseaseRules.endTurn(world, new Fixed(0));

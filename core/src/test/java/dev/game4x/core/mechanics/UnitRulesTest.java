@@ -126,8 +126,8 @@ class UnitRulesTest {
         assertThat(UnitRules.canMove(world, galley, at(21, 21))).isEqualTo(Move.TERRAIN);
         assertThat(UnitRules.canMove(world, galley, at(24, 20))).isEqualTo(Move.OK);
         // В свой город на берегу корабль зайти может, в чужой — нет.
-        CityRules.found(world, 0, at(23, 21), "Port");
-        CityRules.found(world, 1, at(21, 19), "Rival");
+        CityFounding.found(world, 0, at(23, 21), "Port");
+        CityFounding.found(world, 1, at(21, 19), "Rival");
         assertThat(UnitRules.canMove(world, galley, at(23, 21))).isEqualTo(Move.OK);
         assertThat(UnitRules.canMove(world, galley, at(21, 19))).isEqualTo(Move.FOREIGN);
     }
@@ -194,7 +194,7 @@ class UnitRulesTest {
         // Освободившийся номер достаётся следующему юниту; рядом с городом второй не основать.
         int second = world.addUnit(SETTLER, 0, at(21, 21));
         assertThat(second).isEqualTo(settler);
-        assertThat(UnitRules.canFoundCity(world, second)).isEqualTo(CityRules.FoundCity.TOO_CLOSE);
+        assertThat(UnitRules.canFoundCity(world, second)).isEqualTo(CityFounding.FoundCity.TOO_CLOSE);
         assertThat(UnitRules.foundCity(world, second, "Near")).isEqualTo(World.NONE);
         assertThat(world.units().exists(second)).isTrue();
     }
@@ -238,10 +238,10 @@ class UnitRulesTest {
     @Test
     void cityGrowsWhenFoodBoxIsFullAndShrinksWhenStarving() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "City");
+        int city = CityFounding.found(world, 0, at(20, 20), "City");
         // Центр 2 еды и луг 2 еды против 2 еды на жителя: излишек 2 за ход, запас 20 — десять ходов.
-        assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(2);
-        assertThat(CityRules.growthFood(world, city)).isEqualTo(20);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isEqualTo(2);
+        assertThat(CityWorkers.growthFood(world, city)).isEqualTo(20);
         for (int turn = 0; turn < 9; turn++) {
             UnitRules.endTurn(world);
         }
@@ -250,22 +250,22 @@ class UnitRulesTest {
         UnitRules.endTurn(world);
         assertThat(world.cities().population(city)).isEqualTo(2);
         assertThat(world.cities().foodStock(city)).isZero();
-        assertThat(CityRules.workingCitizens(world, city)).isEqualTo(2);
+        assertThat(CityWorkers.workingCitizens(world, city)).isEqualTo(2);
 
         // Игрок снял жителей с клеток: еды не хватает, запас пуст — город теряет жителя.
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == city) {
-                assertThat(CityRules.toggleWorker(world, city, tile)).isTrue();
+                assertThat(CityWorkers.toggleWorker(world, city, tile)).isTrue();
             }
         }
-        assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(-2);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isEqualTo(-2);
         UnitRules.endTurn(world);
         assertThat(world.cities().population(city)).isEqualTo(1);
         // Последнего жителя город не теряет никогда.
         world.setTileWorker(world.cities().tile(city), World.NONE);
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == city) {
-                CityRules.toggleWorker(world, city, tile);
+                CityWorkers.toggleWorker(world, city, tile);
             }
         }
         UnitRules.endTurn(world);
@@ -275,7 +275,7 @@ class UnitRulesTest {
     @Test
     void playerMovesCitizensBetweenTilesByHand() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "City");
+        int city = CityFounding.found(world, 0, at(20, 20), "City");
         int worked = -1;
         for (int tile = 0; tile < grid.tileCount(); tile++) {
             worked = world.tileWorker(tile) == city ? tile : worked;
@@ -283,14 +283,14 @@ class UnitRulesTest {
         int other = worked == at(21, 21) ? at(19, 19) : at(21, 21);
 
         // Все жители заняты: вторую клетку взять некем.
-        assertThat(CityRules.toggleWorker(world, city, other)).isFalse();
-        assertThat(CityRules.toggleWorker(world, city, worked)).isTrue();
-        assertThat(CityRules.workingCitizens(world, city)).isZero();
-        assertThat(CityRules.toggleWorker(world, city, other)).isTrue();
+        assertThat(CityWorkers.toggleWorker(world, city, other)).isFalse();
+        assertThat(CityWorkers.toggleWorker(world, city, worked)).isTrue();
+        assertThat(CityWorkers.workingCitizens(world, city)).isZero();
+        assertThat(CityWorkers.toggleWorker(world, city, other)).isTrue();
         assertThat(world.tileWorker(other)).isEqualTo(city);
         // Клетку вне территории города и клетку под самим городом обрабатывать нельзя.
-        assertThat(CityRules.toggleWorker(world, city, other)).isTrue();
-        assertThat(CityRules.toggleWorker(world, city, at(22, 22))).isFalse();
-        assertThat(CityRules.toggleWorker(world, city, at(20, 20))).isFalse();
+        assertThat(CityWorkers.toggleWorker(world, city, other)).isTrue();
+        assertThat(CityWorkers.toggleWorker(world, city, at(22, 22))).isFalse();
+        assertThat(CityWorkers.toggleWorker(world, city, at(20, 20))).isFalse();
     }
 }

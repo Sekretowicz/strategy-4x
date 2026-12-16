@@ -273,7 +273,7 @@ public final class BombardRules {
                     if (params.citizens() && world.cities().population(city) > 1
                             && hits(strength, params.citizenDefense() * 100L, random)) {
                         world.cities().setPopulation(city, world.cities().population(city) - 1);
-                        CityRules.assignWorkers(world, city);
+                        CityWorkers.assignWorkers(world, city);
                         citizens++;
                     }
                 } else if (params.buildings()) {

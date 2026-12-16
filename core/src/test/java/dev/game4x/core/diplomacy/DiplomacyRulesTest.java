@@ -1,7 +1,7 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.UnitRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -33,9 +33,9 @@ class DiplomacyRulesTest {
     void touchingBordersAndUnitAtBorderMeet() {
         World world = fixture.world();
         // Границы радиуса 1: клетки (11,11) и (12,12) соседние.
-        CityRules.place(world, 0, fixture.at(10, 10), 1, "West", true);
-        CityRules.place(world, 1, fixture.at(13, 13), 1, "East", true);
-        CityRules.place(world, 2, fixture.at(30, 30), 1, "Far", true);
+        CityFounding.place(world, 0, fixture.at(10, 10), 1, "West", true);
+        CityFounding.place(world, 1, fixture.at(13, 13), 1, "East", true);
+        CityFounding.place(world, 2, fixture.at(30, 30), 1, "Far", true);
         assertThat(world.tileOwner(fixture.at(11, 11))).isZero();
         assertThat(world.tileOwner(fixture.at(12, 12))).isEqualTo(1);
 
@@ -68,8 +68,8 @@ class DiplomacyRulesTest {
     @Test
     void embassyNeedsContactTechCapitalGoldAndPeace() {
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(8, 8), 3, "Home", true);
-        CityRules.place(world, 1, fixture.at(30, 30), 3, "Rival", false);
+        CityFounding.place(world, 0, fixture.at(8, 8), 3, "Home", true);
+        CityFounding.place(world, 1, fixture.at(30, 30), 3, "Rival", false);
 
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, 0)).isEqualTo(DiplomacyRules.Embassy.SELF);
         assertThat(DiplomacyRules.canEstablishEmbassy(world, 0, world.barbarianPlayer()))

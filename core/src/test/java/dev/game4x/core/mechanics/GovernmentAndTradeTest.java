@@ -132,8 +132,8 @@ class GovernmentAndTradeTest {
         resources[at(21, 21)] = 0;
         resources[at(23, 21)] = 0;
         World world = world();
-        int home = CityRules.found(world, 0, at(22, 20), "Home");
-        int overseas = CityRules.found(world, 0, at(29, 21), "Overseas");
+        int home = CityFounding.found(world, 0, at(22, 20), "Home");
+        int overseas = CityFounding.found(world, 0, at(29, 21), "Overseas");
         assertThat(TradeRules.sources(world, home, 0)).isZero();
 
         // Источник считается, когда до него дошла дорога; вид роскоши при этом один.
@@ -156,9 +156,9 @@ class GovernmentAndTradeTest {
         sea();
         resources[at(21, 21)] = 0;
         World world = world();
-        int home = CityRules.found(world, 0, at(22, 20), "Home");
-        int overseas = CityRules.found(world, 0, at(29, 21), "Overseas");
-        int inland = CityRules.found(world, 0, at(36, 20), "Inland");
+        int home = CityFounding.found(world, 0, at(22, 20), "Home");
+        int overseas = CityFounding.found(world, 0, at(29, 21), "Overseas");
+        int inland = CityFounding.found(world, 0, at(36, 20), "Inland");
         road(world, at(21, 21));
         assertThat(TradeRules.luxuries(world, home)).isEqualTo(1);
         assertThat(TradeRules.luxuries(world, overseas)).isZero();
@@ -193,9 +193,9 @@ class GovernmentAndTradeTest {
         deep(SEA);
         resources[at(21, 21)] = 0;
         World world = world();
-        int home = CityRules.found(world, 0, at(22, 20), "Home");
-        int along = CityRules.found(world, 0, at(22, 30), "Along");
-        int overseas = CityRules.found(world, 0, at(29, 21), "Overseas");
+        int home = CityFounding.found(world, 0, at(22, 20), "Home");
+        int along = CityFounding.found(world, 0, at(22, 30), "Along");
+        int overseas = CityFounding.found(world, 0, at(29, 21), "Overseas");
         road(world, at(21, 21));
         world.addBuilding(home, HARBOR);
         world.addBuilding(along, HARBOR);
@@ -217,8 +217,8 @@ class GovernmentAndTradeTest {
         deep(SEA);
         resources[at(21, 21)] = 0;
         World world = world();
-        int home = CityRules.found(world, 0, at(22, 20), "Home");
-        int overseas = CityRules.found(world, 0, at(29, 21), "Overseas");
+        int home = CityFounding.found(world, 0, at(22, 20), "Home");
+        int overseas = CityFounding.found(world, 0, at(29, 21), "Overseas");
         road(world, at(21, 21));
         world.addBuilding(home, HARBOR);
         world.addBuilding(overseas, HARBOR);
@@ -234,8 +234,8 @@ class GovernmentAndTradeTest {
         deep(OCEAN);
         resources[at(21, 21)] = 0;
         World world = world();
-        int home = CityRules.found(world, 0, at(22, 20), "Home");
-        int overseas = CityRules.found(world, 0, at(29, 21), "Overseas");
+        int home = CityFounding.found(world, 0, at(22, 20), "Home");
+        int overseas = CityFounding.found(world, 0, at(29, 21), "Overseas");
         road(world, at(21, 21));
         world.addBuilding(home, HARBOR);
         world.addBuilding(overseas, HARBOR);
@@ -294,36 +294,36 @@ class GovernmentAndTradeTest {
         World world = world();
         world.players().setPlayerGovernor(0, 0);
         world.players().learn(0, REPUBLIC_TECH);
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setPopulation(city, 6);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         world.addBuilding(city, CIRCUS);
-        CityRules.setProduction(world, city, CATAPULT);
+        CityProduction.setProduction(world, city, CATAPULT);
         for (int i = 0; i < 3; i++) {
             world.addUnit(WARRIOR, 0, world.cities().tile(city));
         }
         // Деспотия: двое полицейских, платят жителями.
         assertThat(MoodRules.policeFaces(world, city)).isEqualTo(2);
-        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.OK);
-        assertThat(CityRules.hurryCitizens(world, city)).isEqualTo(2);
+        assertThat(CityHurry.canHurry(world, city)).isEqualTo(CityHurry.Hurry.OK);
+        assertThat(CityHurry.hurryCitizens(world, city)).isEqualTo(2);
 
         // Анархия: ни ускорения, ни полиции.
         GovernmentRules.revolt(world, 0);
-        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.UNAVAILABLE);
+        assertThat(CityHurry.canHurry(world, city)).isEqualTo(CityHurry.Hurry.UNAVAILABLE);
         assertThat(MoodRules.policeFaces(world, city)).isZero();
         world.players().setPlayerAnarchy(0, 0);
         GovernmentRules.adopt(world, 0, REPUBLIC);
 
         // Республика: платят золотом — два за щит, с пустым ящиком вдвое больше.
         assertThat(MoodRules.policeFaces(world, city)).isZero();
-        assertThat(CityRules.hurryGold(world, city)).isEqualTo(160);
+        assertThat(CityHurry.hurryGold(world, city)).isEqualTo(160);
         world.cities().setShieldStock(city, 10);
-        assertThat(CityRules.hurryGold(world, city)).isEqualTo(60);
+        assertThat(CityHurry.hurryGold(world, city)).isEqualTo(60);
         world.players().setPlayerGold(0, 59);
-        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.NO_GOLD);
-        assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.NO_GOLD);
+        assertThat(CityHurry.canHurry(world, city)).isEqualTo(CityHurry.Hurry.NO_GOLD);
+        assertThat(CityHurry.hurry(world, city)).isEqualTo(CityHurry.Hurry.NO_GOLD);
         world.players().setPlayerGold(0, 100);
-        assertThat(CityRules.hurry(world, city)).isEqualTo(CityRules.Hurry.OK);
+        assertThat(CityHurry.hurry(world, city)).isEqualTo(CityHurry.Hurry.OK);
         assertThat(world.players().playerGold(0)).isEqualTo(40);
         assertThat(world.cities().shieldStock(city)).isEqualTo(40);
         // Жителей это не стоило, и обижаться некому.
@@ -338,7 +338,7 @@ class GovernmentAndTradeTest {
         for (int optimal : new int[] {8, 2}) {
             World world = new World(world().map(), RULES.withOptimalCities(optimal), UNITS, TECHS,
                     Arrays.asList(new CivDef[2]), BUILDINGS);
-            int city = CityRules.found(world, 0, at(20, 20), "Town");
+            int city = CityFounding.found(world, 0, at(20, 20), "Town");
             int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
             world.units().setMoves(worker, world.moveScale());
 
@@ -353,7 +353,7 @@ class GovernmentAndTradeTest {
         resources[at(21, 21)] = 0;
         resources[at(20, 26)] = 1;
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         int worker = world.addUnit(WORKER, 0, world.cities().tile(city));
         world.units().setMoves(worker, world.moveScale());
 
@@ -379,7 +379,7 @@ class GovernmentAndTradeTest {
         assertThat(TradeRules.luxuries(world, city)).isEqualTo(2);
         resources[at(20, 14)] = 1;
         World again = world();
-        CityRules.found(again, 0, at(20, 20), "Town");
+        CityFounding.found(again, 0, at(20, 20), "Town");
         again.colonies().add(at(20, 26), 0);
         again.setTileImprovements(at(20, 26), Job.COLONY.code());
         road(again, at(20, 22));
@@ -393,9 +393,9 @@ class GovernmentAndTradeTest {
     @Test
     void aiHurriesGuardForUndefendedCity() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setPopulation(city, 4);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         assertThat(world.cities().build(city)).isEqualTo(WARRIOR);
 
         AiPlayer.playTurn(world, 0, pathfinder, scratch, reach);
@@ -404,7 +404,7 @@ class GovernmentAndTradeTest {
         assertThat(world.cities().shieldStock(city)).isEqualTo(10);
         assertThat(world.cities().population(city)).isEqualTo(3);
         // Со стражем в городе ИИ жителями больше не платит.
-        CityRules.endTurn(world, city);
+        CityProduction.endTurn(world, city);
         int before = world.cities().population(city);
         AiPlayer.playTurn(world, 0, pathfinder, scratch, reach);
         assertThat(world.cities().population(city)).isEqualTo(before);

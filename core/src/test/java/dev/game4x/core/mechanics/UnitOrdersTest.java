@@ -226,7 +226,7 @@ class UnitOrdersTest {
     @Test
     void workerJoinsItsOwnCity() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Home");
+        int city = CityFounding.found(world, 0, at(20, 20), "Home");
         int outside = world.addUnit(WORKER, 0, at(24, 24));
         int foreign = world.addUnit(WORKER, 1, at(26, 26));
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
@@ -240,13 +240,13 @@ class UnitOrdersTest {
 
         assertThat(world.units().exists(worker)).isFalse();
         assertThat(world.cities().population(city)).isEqualTo(before + 1);
-        assertThat(CityRules.workingCitizens(world, city)).isEqualTo(before + 1);
+        assertThat(CityWorkers.workingCitizens(world, city)).isEqualTo(before + 1);
     }
 
     @Test
     void cityStandsOnARoadThatPillageCannotTouch() {
         World world = world();
-        CityRules.found(world, 0, at(20, 20), "Home");
+        CityFounding.found(world, 0, at(20, 20), "Home");
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
 
         assertThat(WorkRules.has(world, at(20, 20), Job.ROAD)).isTrue();

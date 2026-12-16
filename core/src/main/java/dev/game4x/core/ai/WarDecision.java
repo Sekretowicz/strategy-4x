@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -105,7 +106,7 @@ public final class WarDecision {
      * Есть ли у игрока ещё куда расселяться — по той же мерке, по которой его города строят поселенцев
      * ({@link ProductionPlanner}): место под город с оценкой не ниже {@link CitySites.Weights#minScore} не дальше
      * {@link ProductionPlanner.Weights#settleRadius} от своего города и на его материке. Чужие границы мест не
-     * дают ({@code CityRules.canFound}); свои и ничьи — дают. Без городов — есть. Кому основывать города нечем —
+     * дают ({@code CityFounding.canFound}); свои и ничьи — дают. Без городов — есть. Кому основывать города нечем —
      * поселенца нет и ни один город его не построит (сценарий «Napoleonic Europe»), — расселяться некуда.
      * Войну это не запрещает (множитель {@link StandardWarFactor#LAND} лишь снижает шанс); по этой мерке ИИ не
      * вступает в союз-войну ({@code DealAi}), а плейтест решает, что суша заселена.
@@ -127,7 +128,7 @@ public final class WarDecision {
                 continue;
             }
             for (int city = 0; city < world.cities().count(); city++) {
-                if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     return true;
                 }
             }

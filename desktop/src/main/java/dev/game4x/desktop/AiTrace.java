@@ -12,7 +12,8 @@ import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mapgen.MapGenParams;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -217,7 +218,7 @@ public final class AiTrace {
         }
         System.out.printf("turn %d: %s (size %d, %d shields, %d of %s, garrison %d:%s, defense %d vs attack near %d)"
                         + " picks %s%n", turn, world.cities().name(city),
-                world.cities().population(city), CityRules.cityShields(world, city), world.cities().shieldStock(city),
+                world.cities().population(city), CityYield.cityShields(world, city), world.cities().shieldStock(city),
                 now != World.NONE ? world.buildings().get(now).id()
                         : world.cities().build(city) != World.NONE ? world.unitTypes().get(world.cities().build(city)).id() : "nothing",
                 garrison, guards, CombatRules.defensePower(world, world.cities().tile(city)),
@@ -264,7 +265,7 @@ public final class AiTrace {
             System.out.printf("    %d,%d score %d turns %d net %d%s%s can=%s%n", grid.x(tile), grid.y(tile),
                     sites.score(tile), turnsTo, sites.score(tile) - 6 * turnsTo,
                     world.map().rivers().borders(tile) ? " river" : "", water(world, tile),
-                    CityRules.canFound(world, player, tile));
+                    CityFounding.canFound(world, player, tile));
         }
     }
 }

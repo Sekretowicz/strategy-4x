@@ -219,7 +219,7 @@ Gate: тесты импортёра (`Civ3RulesetTest`, `WondersImportTest`) б�
 
 ## Фаза 7. Опционально
 
-- `CityRules` (57 публичных методов) и `UnitRules` (39): разрезать по темам после прочтения.
+- `CityRules` разрезан на `CityFounding`, `CityBorders`, `CityWorkers`, `CityTransfer`, `CityProduction`, `CityHurry`, `CityYield` (СДЕЛАНО, без фасада). `UnitRules` (39 публичных методов): разрезать по темам после прочтения.
 - `WorldEvents` и `MilitaryTrace`: разделить по темам, только если слушателей станет больше двух.
 
 ## Порядок

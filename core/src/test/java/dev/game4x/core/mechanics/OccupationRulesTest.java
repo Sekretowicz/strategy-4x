@@ -95,8 +95,8 @@ class OccupationRulesTest {
             world.players().setPlayerGovernment(player, REPUBLIC);
         }
         // Столицы далеко в стороне и на равном расстоянии от места действия.
-        CityRules.place(world, 0, at(4, 20), 1, "Home0", true);
-        CityRules.place(world, 1, at(36, 20), 1, "Home1", true);
+        CityFounding.place(world, 0, at(4, 20), 1, "Home0", true);
+        CityFounding.place(world, 1, at(36, 20), 1, "Home1", true);
         return world;
     }
 
@@ -106,9 +106,9 @@ class OccupationRulesTest {
     }
 
     private int captured(World world, int population) {
-        int city = CityRules.place(world, 1, at(20, 20), population, "Prize", false);
-        CityRules.assignWorkers(world, city);
-        CityRules.capture(world, city, 0);
+        int city = CityFounding.place(world, 1, at(20, 20), population, "Prize", false);
+        CityWorkers.assignWorkers(world, city);
+        CityTransfer.capture(world, city, 0);
         return city;
     }
 
@@ -126,14 +126,14 @@ class OccupationRulesTest {
         assertThat(world.cities().resisters(city)).isEqualTo(6);
         assertThat(world.cities().resistNation(city)).isEqualTo(1);
         // Сопротивляющиеся не работают, не едят и в настроении не участвуют; стройку не ускорить.
-        assertThat(CityRules.workingCitizens(world, city)).isZero();
-        assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(CityRules.cityFood(world, city));
+        assertThat(CityWorkers.workingCitizens(world, city)).isZero();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isEqualTo(CityYield.cityFood(world, city));
         long mood = MoodRules.mood(world, city);
         assertThat(MoodRules.happy(mood) + MoodRules.content(mood) + MoodRules.unhappy(mood)
                 + MoodRules.entertainers(mood)).isZero();
         world.players().setPlayerGold(0, 1000);
-        CityRules.setProduction(world, city, WARRIOR);
-        assertThat(CityRules.canHurry(world, city)).isEqualTo(CityRules.Hurry.RESISTANCE);
+        CityProduction.setProduction(world, city, WARRIOR);
+        assertThat(CityHurry.canHurry(world, city)).isEqualTo(CityHurry.Hurry.RESISTANCE);
         MapSnapshot snapshot = MapSnapshot.of(world);
         assertThat(snapshot.cities().cityResisters(city)).isEqualTo(6);
         assertThat(snapshot.cities().citizenNation(city, 5)).isEqualTo(1);
@@ -149,7 +149,7 @@ class OccupationRulesTest {
         assertThat(world.cities().resisters(city)).isZero();
         assertThat(world.cities().resistNation(city)).isEqualTo(World.NONE);
         // Город отбит прежним владельцем: его собственные жители сопротивляться не станут.
-        CityRules.capture(world, city, 1);
+        CityTransfer.capture(world, city, 1);
         assertThat(world.cities().unsettled(city)).isFalse();
     }
 
@@ -162,11 +162,11 @@ class OccupationRulesTest {
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(90);
         assertThat(OccupationRules.resistChance(world, city, true)).isEqualTo(80);
         // Втрое больше культуры, чем у прежнего владельца, — благоговение: 40 %.
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 1), 100);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 300);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 1), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 300);
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(40);
         // Поровну — 60 %; республике в городе деспотии — на 5 % больше.
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 100);
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(60);
         world.players().setPlayerGovernment(1, DESPOTISM);
         assertThat(OccupationRules.resistChance(world, city, false)).isEqualTo(65);
@@ -188,7 +188,7 @@ class OccupationRulesTest {
         OccupationRules.endTurn(world, never());
         assertThat(world.cities().resisters(city)).isEqualTo(4);
         // Усмирённые возвращаются к работе.
-        assertThat(CityRules.workingCitizens(world, city)).isEqualTo(2);
+        assertThat(CityWorkers.workingCitizens(world, city)).isEqualTo(2);
         // Те, кто устоял, сопротивляются дальше.
         OccupationRules.endTurn(world, always(0));
         assertThat(world.cities().resisters(city)).isEqualTo(4);
@@ -248,19 +248,19 @@ class OccupationRulesTest {
         World world = world();
         world.players().setPlayerGold(1, 100);
         world.players().setPlayerGold(0, 10);
-        int city = CityRules.place(world, 1, at(20, 20), 6, "Prize", false);
+        int city = CityFounding.place(world, 1, at(20, 20), 6, "Prize", false);
 
         // Шесть жителей из семи у державы, плюс один в знаменателе: 100 · 6 / 8.
-        assertThat(CityRules.plunder(world, city)).isEqualTo(75);
-        CityRules.capture(world, city, 0);
+        assertThat(CityTransfer.plunder(world, city)).isEqualTo(75);
+        CityTransfer.capture(world, city, 0);
         assertThat(world.players().playerGold(0)).isEqualTo(85);
         assertThat(world.players().playerGold(1)).isEqualTo(25);
         // Город помнит, что взят силой и с какой добычей, — пока не сменит владельца иначе.
         assertThat(world.cities().conquered(city)).isTrue();
         assertThat(world.cities().loot(city)).isEqualTo(75);
         // Последний город в одного жителя отдаёт половину казны; ушедший сам — ничего.
-        assertThat(CityRules.plunder(world, DiplomacyRules.capital(world, 1))).isEqualTo(12);
-        CityRules.defect(world, city, 1);
+        assertThat(CityTransfer.plunder(world, DiplomacyRules.capital(world, 1))).isEqualTo(12);
+        CityTransfer.defect(world, city, 1);
         assertThat(world.players().playerGold(0)).isEqualTo(85);
         assertThat(world.cities().conquered(city)).isFalse();
         assertThat(world.cities().loot(city)).isZero();
@@ -270,11 +270,11 @@ class OccupationRulesTest {
     void cityOfOneCitizenIsDestroyedWhenCaptured() {
         World world = world();
         world.players().setPlayerGold(1, 100);
-        int city = CityRules.place(world, 1, at(20, 20), 1, "Hamlet", false);
+        int city = CityFounding.place(world, 1, at(20, 20), 1, "Hamlet", false);
         int cities = world.cities().count();
 
         // Один житель из двух у державы, плюс один в знаменателе: 100 · 1 / 3.
-        CityRules.capture(world, city, 0);
+        CityTransfer.capture(world, city, 0);
 
         assertThat(world.cities().count()).isEqualTo(cities - 1);
         assertThat(world.cityAt(at(20, 20))).isEqualTo(World.NONE);
@@ -293,8 +293,8 @@ class OccupationRulesTest {
         World world = world();
         int city = captured(world);
 
-        CityRules.raze(world, world.cityAt(at(20, 20)));
-        CityRules.raze(world, world.cityAt(at(36, 20)));
+        CityTransfer.raze(world, world.cityAt(at(20, 20)));
+        CityTransfer.raze(world, world.cityAt(at(36, 20)));
 
         assertThat(city).isNotEqualTo(World.NONE);
         assertThat(world.ruinCount()).isEqualTo(2);
@@ -334,8 +334,8 @@ class OccupationRulesTest {
         // Бросок 50 из 100: экспансионисту хватает, прочим — нет.
         OccupationRules.endTurn(world, always(50));
         assertThat(world.cities().nationals(city, 0)).isEqualTo(1);
-        int other = CityRules.place(world, 0, at(20, 30), 4, "Lost", false);
-        CityRules.capture(world, other, 1);
+        int other = CityFounding.place(world, 0, at(20, 30), 4, "Lost", false);
+        CityTransfer.capture(world, other, 1);
         OccupationRules.endTurn(world, never());
         world.cities().setResistance(other, World.NONE, 0, false);
         int before = world.cities().nationals(other, 0);
@@ -348,8 +348,8 @@ class OccupationRulesTest {
         World world = world();
         int city = captured(world, 2);
         OccupationRules.endTurn(world, never());
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 1), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 1), 100);
 
         // Двое чужих жителей, культуры держав равны, округа своя, настроение ровное: давление — два юнита.
         assertThat(MoodRules.disorder(world, city)).isFalse();
@@ -369,11 +369,11 @@ class OccupationRulesTest {
     @Test
     void pressureDoublesWithLocalCultureResistersCultureAndDisorder() {
         World world = world();
-        int city = CityRules.place(world, 1, at(20, 20), 2, "Prize", false);
-        CityRules.setCulture(world, city, 50);
-        CityRules.capture(world, city, 0);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 1), 100);
+        int city = CityFounding.place(world, 1, at(20, 20), 2, "Prize", false);
+        CityBorders.setCulture(world, city, 50);
+        CityTransfer.capture(world, city, 0);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 1), 100);
 
         // Прежний владелец накопил в городе больше культуры, чем новый: давление вдвое.
         OccupationRules.endTurn(world, never());
@@ -382,12 +382,12 @@ class OccupationRulesTest {
         world.cities().setResistance(city, 1, 2, false);
         assertThat(OccupationRules.flipPressure(world, city, 1)).isEqualTo(8 * OccupationRules.PRESSURE_SCALE);
         // Культура чужой державы вдвое больше — и давление вдвое.
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 1), 200);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 1), 200);
         assertThat(OccupationRules.flipPressure(world, city, 1)).isEqualTo(16 * OccupationRules.PRESSURE_SCALE);
         // Беспорядки удваивают его ещё раз.
         world.cities().setResistance(city, World.NONE, 0, false);
         world.cities().setPopulation(city, 6);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         assertThat(MoodRules.disorder(world, city)).isTrue();
         assertThat(OccupationRules.flipPressure(world, city, 1)).isEqualTo(16 * OccupationRules.PRESSURE_SCALE);
     }
@@ -397,8 +397,8 @@ class OccupationRulesTest {
         World world = world();
         int city = captured(world);
         OccupationRules.endTurn(world, never());
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 1), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 1), 100);
         int warrior = world.addUnit(WARRIOR, 0, at(20, 20));
         int points = VictoryRules.points(world, 1);
 
@@ -422,9 +422,9 @@ class OccupationRulesTest {
     void capitalNeverFlipsAndRulesWithoutOccupationChangeNothing() {
         World world = world();
         int capital = DiplomacyRules.capital(world, 1);
-        CityRules.capture(world, capital, 0);
+        CityTransfer.capture(world, capital, 0);
         world.cities().setCapital(capital, true);
-        CityRules.setCulture(world, DiplomacyRules.capital(world, 0), 100);
+        CityBorders.setCulture(world, DiplomacyRules.capital(world, 0), 100);
 
         assertThat(OccupationRules.flipChance(world, capital, 1)).isZero();
     }

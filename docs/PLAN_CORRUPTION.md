@@ -161,7 +161,7 @@ cap(city) = max(capBase − Σ(процент зданий) − Σ(процен�
    `data/rules/corruption.json`; загрузка в `DataRegistry` + проверка ссылок + тесты бандла/переопределения.
 2. **Метрика.** `GridTopology.corruptionDistance` (оба топологии, заворот через `normalize`), `SourceRulesTest` зелёный.
 3. **Ядро расчёта.** `CorruptionRules` (чистые функции, массивы, без аллокаций): расстояние, размер, армия, потолок,
-   здания в процентах; включить в `CityRules.cityCommerce/cityShields`; тесты на формулу оригинала при весах «как
+   здания в процентах; включить в `CityYield.cityCommerce/cityShields`; тесты на формулу оригинала при весах «как
    в оригинале» (регрессия на цифрах из справки) и на наши веса.
 4. **Второй дворец.** Снять `DISABLED`, правила размещения, чудеса/здания как эффекты, тесты (`BuildingRulesTest`,
    `WonderRulesTest`).

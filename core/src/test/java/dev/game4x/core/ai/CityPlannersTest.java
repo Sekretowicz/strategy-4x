@@ -6,7 +6,10 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.effect.Modifier;
 import dev.game4x.core.effect.Stat;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -35,10 +38,10 @@ class CityPlannersTest {
     void growingCityKeepsFoodSurplus() {
         fixture.cover[fixture.at(21, 21)] = AiFixture.FOREST;
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
 
         assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.BALANCED);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isPositive();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isPositive();
     }
 
     @Test
@@ -50,13 +53,13 @@ class CityPlannersTest {
         fixture.ground[fixture.at(19, 19)] = AiFixture.GRASSLAND;
         fixture.ground[fixture.at(19, 21)] = AiFixture.GRASSLAND;
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 2, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 2, "Capital", true);
 
         assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.FEED);
 
         assertThat(world.tileWorker(fixture.at(19, 19))).isEqualTo(city);
         assertThat(world.tileWorker(fixture.at(19, 21))).isEqualTo(city);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isPositive();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isPositive();
     }
 
     @Test
@@ -65,11 +68,11 @@ class CityPlannersTest {
         fixture.cover[fixture.at(21, 21)] = AiFixture.FOREST;
         World world = fixture.world();
         // Без реки и акведука посёлок не растёт дальше шести.
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
 
         assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.WORK);
         assertThat(world.tileWorker(fixture.at(21, 21))).isEqualTo(city);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isNotNegative();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isNotNegative();
     }
 
     /** Луг и лес пополам: еда без щитов или щиты почти без еды — ни один набор весов не даёт смеси. */
@@ -84,38 +87,38 @@ class CityPlannersTest {
 
     /** Щиты города, если все жители встанут на еду. */
     private static int shieldsOnFood(World world, int city) {
-        CityRules.assignWorkers(world, city, YieldWeights.food(YieldWeights.FEED),
+        CityWorkers.assignWorkers(world, city, YieldWeights.food(YieldWeights.FEED),
                 YieldWeights.shields(YieldWeights.FEED), YieldWeights.commerce(YieldWeights.FEED));
-        return CityRules.cityShields(world, city);
+        return CityYield.cityShields(world, city);
     }
 
     @Test
     void settlerCityMixesFoodAndShieldTiles() {
         World world = grassAndForest();
         // Жителей на поселенца уже хватает (seed 1384 tiny: Рим в четыре жителя на лугах и лесах).
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 4, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 4, "Capital", true);
         int onFood = shieldsOnFood(world, city);
 
-        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CityProduction.setProduction(world, city, AiFixture.SETTLER);
         CitizenPlanner.assign(world, city);
 
         // Все в лесу — голод, все на лугу — щит с клетки города; смесь — щиты без голода.
-        assertThat(CityRules.cityFoodSurplus(world, city)).isNotNegative();
-        assertThat(CityRules.cityShields(world, city)).isGreaterThan(onFood);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isNotNegative();
+        assertThat(CityYield.cityShields(world, city)).isGreaterThan(onFood);
     }
 
     @Test
     void cappedCityMixesFoodAndShieldTiles() {
         fixture.buildings = AiFixture.BUILDINGS;
         World world = grassAndForest();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
         int onFood = shieldsOnFood(world, city);
 
         assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.WORK);
 
         // Расти некуда: лес, сколько можно без голода, а не все на лугах ради ненужного роста.
-        assertThat(CityRules.cityFoodSurplus(world, city)).isZero();
-        assertThat(CityRules.cityShields(world, city)).isGreaterThan(onFood);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isZero();
+        assertThat(CityYield.cityShields(world, city)).isGreaterThan(onFood);
     }
 
     /** Пшеница и лес вокруг: на обычных весах жители берут пшеницу, на щитах — лес. */
@@ -133,16 +136,16 @@ class CityPlannersTest {
     void cityWithPeopleForSettlerWorksForShields() {
         World world = wheatAndForest();
         // Семь жителей — столько, сколько городу нужно, чтобы отдать двоих (GrowthPlan.keepSize здесь пять).
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 7, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 7, "Capital", true);
         assertThat(CitizenPlanner.assign(world, city)).isEqualTo(YieldWeights.BALANCED);
-        int shields = CityRules.cityShields(world, city);
+        int shields = CityYield.cityShields(world, city);
 
-        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CityProduction.setProduction(world, city, AiFixture.SETTLER);
         CitizenPlanner.assign(world, city);
 
         // Жителей на поселенца хватает, ждать остаётся щитов: жители уходят в лес, а город не голодает.
-        assertThat(CityRules.cityShields(world, city)).isGreaterThan(shields);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isNotNegative();
+        assertThat(CityYield.cityShields(world, city)).isGreaterThan(shields);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isNotNegative();
         assertThat(world.tileWorker(fixture.at(21, 21))).isEqualTo(city);
     }
 
@@ -151,36 +154,36 @@ class CityPlannersTest {
         // Довольны только двое: город в семь жителей без развлекателей бунтует и щитов не даёт ни при каких весах.
         fixture.mood = new MoodParams(2, 2, 2, 6, 20, 20, 2);
         World world = wheatAndForest();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 7, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 7, "Capital", true);
         CitizenPlanner.assign(world, city);
-        int shields = CityRules.cityShields(world, city);
+        int shields = CityYield.cityShields(world, city);
 
-        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CityProduction.setProduction(world, city, AiFixture.SETTLER);
         CitizenPlanner.assign(world, city);
 
         // Веса для поселенца сравниваются уже с развлекателями: жители, что остались на клетках, идут в лес.
         assertThat(MoodRules.disorder(world, city)).isFalse();
-        assertThat(CityRules.cityShields(world, city)).isGreaterThan(shields);
+        assertThat(CityYield.cityShields(world, city)).isGreaterThan(shields);
     }
 
     @Test
     void smallCityGrowsForSettlerFirst() {
         World world = wheatAndForest();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
         CitizenPlanner.assign(world, city);
-        int food = CityRules.cityFoodSurplus(world, city);
+        int food = CityYield.cityFoodSurplus(world, city);
 
-        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CityProduction.setProduction(world, city, AiFixture.SETTLER);
         CitizenPlanner.assign(world, city);
 
         // Одному жителю до поселенца расти дольше, чем копить щиты: он остаётся на пшенице.
-        assertThat(CityRules.cityFoodSurplus(world, city)).isEqualTo(food);
+        assertThat(CityYield.cityFoodSurplus(world, city)).isEqualTo(food);
     }
 
     @Test
     void emptyCityBuildsCheapestGuardFirst() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
 
         ProductionPlanner.Choice choice = ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world));
 
@@ -191,7 +194,7 @@ class CityPlannersTest {
     @Test
     void settlerComesAfterGuardAndEscort() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
 
@@ -208,12 +211,12 @@ class CityPlannersTest {
     @Test
     void cityWaitsForCitizensBeforeSettler() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         // Щиты на поселенца почти накоплены, а житель один: поселенец забрал бы двух.
-        int perTurn = CityRules.cityShields(world, city);
+        int perTurn = CityYield.cityShields(world, city);
         world.cities().setShieldStock(city, 30 - perTurn);
 
         assertThat(GrowthPlan.ready(world, city, AiFixture.SETTLER)).isFalse();
@@ -225,23 +228,23 @@ class CityPlannersTest {
     @Test
     void startedSettlerIsKeptWhileCityGrowsForIt() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
-        world.cities().setShieldStock(city, 30 - CityRules.cityShields(world, city));
+        world.cities().setShieldStock(city, 30 - CityYield.cityShields(world, city));
         assertThat(GrowthPlan.ready(world, city, AiFixture.SETTLER)).isFalse();
-        assertThat(CityRules.cityFoodSurplus(world, city)).isPositive();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isPositive();
 
         // Поселенец уже строится: щиты готовы раньше жителей, но город растёт — он дождётся их, а не бросит
         // поселенца ради другого (жители, вставшие ради поселенца на щиты, гасили бы ready каждый ход).
-        CityRules.setProduction(world, city, AiFixture.SETTLER);
+        CityProduction.setProduction(world, city, AiFixture.SETTLER);
         assertThat(GrowthPlan.underway(world, city, AiFixture.SETTLER)).isTrue();
         assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.SETTLER);
 
         // Город, который строит другое, поселенца не начинает.
-        CityRules.setProduction(world, city, AiFixture.WARRIOR);
+        CityProduction.setProduction(world, city, AiFixture.WARRIOR);
         assertThat(GrowthPlan.underway(world, city, AiFixture.SETTLER)).isFalse();
     }
 
@@ -249,9 +252,9 @@ class CityPlannersTest {
     void smallCityKeepsFewerCitizensThanGrownOne() {
         ironAroundTwoWheat();
         World small = fixture.world();
-        int young = CityRules.place(small, 0, fixture.at(20, 20), 1, "Capital", true);
+        int young = CityFounding.place(small, 0, fixture.at(20, 20), 1, "Capital", true);
         World grown = fixture.world();
-        int old = CityRules.place(grown, 0, fixture.at(20, 20), 5, "Capital", true);
+        int old = CityFounding.place(grown, 0, fixture.at(20, 20), 5, "Capital", true);
 
         // Та же земля. Городу в пять жителей до семи расти недолго, а щиты на поселенца он копит, уже работая
         // на железе, — он оставляет себе пятерых. Городу в один житель до семи далеко: он отдаёт поселенца
@@ -271,14 +274,14 @@ class CityPlannersTest {
     @Test
     void productiveLandKeepsMoreCitizens() {
         World poor = fixture.world();
-        int plain = CityRules.place(poor, 0, fixture.at(20, 20), 3, "Capital", true);
+        int plain = CityFounding.place(poor, 0, fixture.at(20, 20), 3, "Capital", true);
         // Две клетки пшеницы и железо на остальных: жители сверх первых двух приносят щиты, а еды хватает.
         int[][] around = {{21, 21}, {19, 19}, {21, 19}, {19, 21}, {22, 20}, {18, 20}, {20, 22}, {20, 18}};
         for (int i = 0; i < around.length; i++) {
             fixture.resource[fixture.at(around[i][0], around[i][1])] = i < 2 ? AiFixture.WHEAT : AiFixture.IRON;
         }
         World rich = fixture.world();
-        int fertile = CityRules.place(rich, 0, fixture.at(20, 20), 3, "Capital", true);
+        int fertile = CityFounding.place(rich, 0, fixture.at(20, 20), 3, "Capital", true);
 
         // На ровном лугу больший город поселенцев быстрее не делает — оставляем одного жителя.
         assertThat(GrowthPlan.keepSize(poor, plain, AiFixture.SETTLER)).isEqualTo(1);
@@ -290,7 +293,7 @@ class CityPlannersTest {
     void settlerLeavesCityWithEscort() {
         fixture.river(28, 20);
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         int guard = world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         int escort = world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
@@ -312,7 +315,7 @@ class CityPlannersTest {
     void settlerWithoutEscortStillGoesWhenCityBuildsNoGuard() {
         fixture.buildings = AiFixture.BUILDINGS;
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 1, "Capital", true);
         world.addUnit(AiFixture.WARRIOR, 0, fixture.at(20, 20));
         int settler = world.addUnit(AiFixture.SETTLER, 0, fixture.at(20, 20));
         // Город занят храмом больше чем наполовину: стража он не строит, ждать некого.
@@ -338,8 +341,8 @@ class CityPlannersTest {
     void cityWithoutWorkersBuildsWorkerWhenNowhereToSettle() {
         tundraWithMeadowAround(fixture.at(20, 20));
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
-        CityRules.assignWorkers(world, city);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 6, "Capital", true);
+        CityWorkers.assignWorkers(world, city);
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
 
@@ -353,14 +356,14 @@ class CityPlannersTest {
         tundraWithMeadowAround(fixture.at(20, 20));
         World plain = fixture.world();
         // Город в четыре жителя на неулучшенном лугу: рабочий ему нужен, но не любой ценой (WorkerNeed.priority).
-        int city = CityRules.place(plain, 0, fixture.at(20, 20), 4, "Capital", false);
-        CityRules.assignWorkers(plain, city);
+        int city = CityFounding.place(plain, 0, fixture.at(20, 20), 4, "Capital", false);
+        CityWorkers.assignWorkers(plain, city);
         plain.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         // Один рабочий уже есть: без рабочих вовсе нехватка перевесила бы любое пристрастие.
         plain.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         fixture.civs = List.of(civ(Set.of(BuildFocus.CULTURE), Set.of(BuildFocus.WORKERS)), AiFixture.civ("second"));
         World biased = fixture.world();
-        CityRules.assignWorkers(biased, CityRules.place(biased, 0, fixture.at(20, 20), 4, "Capital", false));
+        CityWorkers.assignWorkers(biased, CityFounding.place(biased, 0, fixture.at(20, 20), 4, "Capital", false));
         biased.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         biased.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         ProductionPlanner.Weights weights = ProductionPlanner.Weights.DEFAULT;
@@ -386,7 +389,7 @@ class CityPlannersTest {
     void buildNeverStillDefendsEmptyCity() {
         fixture.civs = List.of(civ(Set.of(), Set.of(BuildFocus.DEFENSE)), AiFixture.civ("second"));
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", false);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", false);
 
         assertThat(ProductionPlanner.choose(world, city, new CitySites(world, 0), forces(world)).unitType())
                 .isEqualTo(AiFixture.WARRIOR);
@@ -395,7 +398,7 @@ class CityPlannersTest {
     @Test
     void emptyCityTakesStrongGuardWhenItIsJustAsQuick() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         // Щитов уже хватает на любого: ждать копейщика не дольше, чем воина.
         world.cities().setShieldStock(city, 20);
 
@@ -408,7 +411,7 @@ class CityPlannersTest {
         fixture.buildings = List.of(new BuildingDef("forum", 40, 1, 3, Set.of(BuildingDef.TAG_BUILDABLE),
                 List.of(new Modifier(Stat.SHIELDS, null, 100))));
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
 
         long[] terms = terms(world, city, true, 0);
 
@@ -421,29 +424,29 @@ class CityPlannersTest {
         fixture.buildings = List.of(new BuildingDef("aqueduct", 60, 1, 0,
                 Set.of(BuildingDef.TAG_BUILDABLE, BuildingDef.TAG_SIZE_CITY), List.of()));
         World world = fixture.world();
-        int small = CityRules.place(world, 0, fixture.at(20, 20), 2, "Small", true);
-        int grown = CityRules.place(world, 0, fixture.at(40, 40), 6, "Grown", false);
+        int small = CityFounding.place(world, 0, fixture.at(20, 20), 2, "Small", true);
+        int grown = CityFounding.place(world, 0, fixture.at(40, 40), 6, "Grown", false);
         // Щиты почти накоплены: акведук был бы готов задолго до того, как малый город дорастёт до предела.
         world.cities().setShieldStock(small, 55);
         // Городу, которому нечем расти, до предела не дойти: акведук ему ни к чему.
         Arrays.fill(fixture.ground, AiFixture.TUNDRA);
         World barren = fixture.world();
-        int stuck = CityRules.place(barren, 0, fixture.at(20, 20), 2, "Stuck", true);
+        int stuck = CityFounding.place(barren, 0, fixture.at(20, 20), 2, "Stuck", true);
 
         int growth = ProductionPlanner.Term.GROWTH.ordinal();
         assertThat(terms(world, grown, true, 0)[growth]).isEqualTo(ProductionPlanner.Weights.DEFAULT.growth());
         assertThat(terms(world, small, true, 0)[growth]).isPositive().isLessThan(terms(world, grown, true, 0)[growth]);
-        assertThat(CityRules.cityFoodSurplus(barren, stuck)).isNotPositive();
+        assertThat(CityYield.cityFoodSurplus(barren, stuck)).isNotPositive();
         assertThat(terms(barren, stuck, true, 0)[growth]).isZero();
     }
 
     @Test
     void rivalArmyCallsForBiggerGarrison() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Town", false);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Town", false);
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
-        CityRules.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
+        CityFounding.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
         int defense = ProductionPlanner.Term.DEFENSE.ordinal();
 
         // Сосед безоружен: одного стража небольшому городу хватает.
@@ -471,7 +474,7 @@ class CityPlannersTest {
         // Тундра: селиться негде, улучшать нечего.
         Arrays.fill(fixture.ground, AiFixture.TUNDRA);
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Idle");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Idle");
         for (int building = 0; building < wealth; building++) {
             world.addBuilding(city, building);
         }
@@ -491,8 +494,8 @@ class CityPlannersTest {
     void attackersKeepValueBeyondAnyArmySize() {
         // Армия во много раз сильнее чужой: нужда в нападающих меньше, но не ноль — предела численности нет.
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        CityRules.found(world, 1, fixture.at(40, 20), "Rival");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 1, fixture.at(40, 20), "Rival");
         world.addUnit(AiFixture.SPEARMAN, 1, fixture.at(40, 20));
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
         long few = terms(world, city, false, AiFixture.ARCHER)[ProductionPlanner.Term.OFFENSE.ordinal()];
@@ -519,9 +522,9 @@ class CityPlannersTest {
     @Test
     void halfBuiltThingIsNotDropped() {
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 3, "Capital", true);
         world.addUnit(AiFixture.SPEARMAN, 0, fixture.at(20, 20));
-        CityRules.setProduction(world, city, AiFixture.ARCHER);
+        CityProduction.setProduction(world, city, AiFixture.ARCHER);
         world.cities().setShieldStock(city, 15);
 
         assertThat(ProductionPlanner.apply(world, city, new CitySites(world, 0), forces(world))).isFalse();

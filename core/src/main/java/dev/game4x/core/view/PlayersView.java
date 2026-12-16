@@ -3,7 +3,7 @@ package dev.game4x.core.view;
 import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -92,7 +92,7 @@ public final class PlayersView {
         this.playerUnitTypes = Bits.create(Math.max(1, playerCount * unitTypes.size()));
         for (int player = 0; player < playerCount; player++) {
             for (int type = 0; type < unitTypes.size(); type++) {
-                if (CityRules.availableTo(world, player, type)) {
+                if (CityProduction.availableTo(world, player, type)) {
                     Bits.set(playerUnitTypes, player * unitTypes.size() + type);
                 }
             }

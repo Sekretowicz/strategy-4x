@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.util.Bits;
 import dev.game4x.core.world.World;
@@ -25,9 +26,9 @@ class WorkerNeedTest {
         World world = optimal == 0 ? fixture.world() : new World(fixture.world().map(),
                 fixture.world().rules().withOptimalCities(optimal), fixture.units, fixture.techs, fixture.civs,
                 fixture.buildings);
-        int city = CityRules.place(world, 0, home, 3, null, true);
+        int city = CityFounding.place(world, 0, home, 3, null, true);
         world.cities().setPopulation(city, population);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, home));
         return world;
     }
@@ -36,12 +37,12 @@ class WorkerNeedTest {
 
     /** Вся округа города улучшена: дорога и орошение на каждой клетке. */
     static void improve(World world, int city) {
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.IRRIGATION.addTo(Job.ROAD.addTo(0)));
         }
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
     }
 
     @Test
@@ -61,12 +62,12 @@ class WorkerNeedTest {
     void minedTileIsNotLeftForIrrigation() {
         // Шахта вместо орошения — тоже возделанная клетка: с дорогой на ней работы больше нет.
         World world = world(6);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(0), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(0), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.MINE.addTo(Job.ROAD.addTo(0)));
         }
-        CityRules.assignWorkers(world, 0);
+        CityWorkers.assignWorkers(world, 0);
         assertThat(WorkerNeed.rawWorked(world, 0)).isZero();
     }
 
@@ -112,15 +113,15 @@ class WorkerNeedTest {
         World world = world(4);
         assertThat(WorkerNeed.priority(world, 0, 1, STAFFED)).isLessThan(5);
 
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, home, area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, home, area);
         for (int i = 0; i < count; i++) {
             if (area[i] != home && world.tileWorker(area[i]) == 0) {
                 world.setTileWorker(area[i], World.NONE);
                 break;
             }
         }
-        assertThat(CityRules.workingCitizens(world, 0)).isEqualTo(3);
+        assertThat(CityWorkers.workingCitizens(world, 0)).isEqualTo(3);
         // Готовность — единица; трое на неулучшенных клетках из четырёх жителей.
         assertThat(WorkerNeed.priority(world, 0, 1, STAFFED)).isEqualTo(75);
     }

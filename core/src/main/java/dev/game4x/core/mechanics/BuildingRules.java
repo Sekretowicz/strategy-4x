@@ -12,7 +12,7 @@ import dev.game4x.core.world.World;
 
 /**
  * Постройки городов по правилам Civ3: что город может построить и что построенное ему даёт.
- * Сами щиты копит и тратит {@link CityRules}; здесь — проверки, суммы эффектов и то, что
+ * Сами щиты копит и тратит {@link CityProduction}; здесь — проверки, суммы эффектов и то, что
  * происходит с постройками, когда город достроил одну из них или сменил владельца.
  *
  * <p>Проверки и суммы — чистые функции от состояния мира. Мир меняют {@link #setConstruction},
@@ -185,8 +185,8 @@ public final class BuildingRules {
 
     /** Лежит ли ресурс в рабочей округе города на территории его владельца. */
     private static boolean resourceInArea(World world, int city, int resource) {
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             if (world.map().resourceIndex(area[i]) == resource && world.tileOwner(area[i]) == world.cities().owner(city)) {
                 return true;
@@ -240,7 +240,7 @@ public final class BuildingRules {
             int bonus = world.tileBonusOf(n, terrain, kind);
             sum += bonus != 0 && acts(world, city, bonuses[n]) ? bonus : 0;
         }
-        if (kind == 2 && CityRules.commerce(world, tile) > 0) {
+        if (kind == 2 && CityYield.commerce(world, tile) > 0) {
             for (int building = 0; building < world.buildings().size(); building++) {
                 int flat = world.buildingFlat(building, Stat.TRADE_TILE_COMMERCE);
                 sum += flat != 0 && acts(world, city, building) ? flat : 0;

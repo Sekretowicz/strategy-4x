@@ -6,7 +6,7 @@ import dev.game4x.core.data.TerrainAxis;
 import dev.game4x.core.data.TerrainDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.DiamondGrid;
-import dev.game4x.core.mechanics.CityRules.Build;
+import dev.game4x.core.mechanics.CityProduction.Build;
 import dev.game4x.core.view.MapSnapshot;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -60,18 +60,18 @@ class CityProductionTest {
     @Test
     void newCityBuildsCheapestDefenderAndThenTheNextOne() {
         World world = world();
-        int city = CityRules.found(world, 1, at(20, 20), "Town");
+        int city = CityFounding.found(world, 1, at(20, 20), "Town");
 
         assertThat(world.cities().build(city)).isEqualTo(WARRIOR);
-        assertThat(CityRules.cityShields(world, city)).isEqualTo(2);
-        assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(5);
+        assertThat(CityYield.cityShields(world, city)).isEqualTo(2);
+        assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(5);
 
         for (int turn = 0; turn < 4; turn++) {
             UnitRules.endTurn(world);
         }
         assertThat(world.cities().shieldStock(city)).isEqualTo(8);
         assertThat(world.units().firstAt(at(20, 20))).isEqualTo(World.NONE);
-        assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(1);
+        assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(1);
 
         UnitRules.endTurn(world);
         int unit = world.units().firstAt(at(20, 20));
@@ -86,7 +86,7 @@ class CityProductionTest {
     @Test
     void spareShieldsCarryOverToTheNextUnit() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setShieldStock(city, 9);
 
         UnitRules.endTurn(world);
@@ -98,10 +98,10 @@ class CityProductionTest {
     @Test
     void changingProductionKeepsShields() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setShieldStock(city, 6);
 
-        assertThat(CityRules.setProduction(world, city, WORKER)).isTrue();
+        assertThat(CityProduction.setProduction(world, city, WORKER)).isTrue();
 
         assertThat(world.cities().build(city)).isEqualTo(WORKER);
         assertThat(world.cities().shieldStock(city)).isEqualTo(6);
@@ -110,8 +110,8 @@ class CityProductionTest {
     @Test
     void settlerWaitsUntilCityCanSpareCitizens() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
-        CityRules.setProduction(world, city, SETTLER);
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
+        CityProduction.setProduction(world, city, SETTLER);
         world.cities().setShieldStock(city, 29);
 
         // Щитов хватает, но в городе один житель: поселенец ждёт, щиты сверх цены не копятся.
@@ -121,30 +121,30 @@ class CityProductionTest {
         assertThat(world.cities().shieldStock(city)).isEqualTo(30);
 
         world.cities().setPopulation(city, 3);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         world.cities().setFoodStock(city, 0);
         UnitRules.endTurn(world);
 
         int unit = world.units().firstAt(at(20, 20));
         assertThat(world.units().type(unit)).isEqualTo(SETTLER);
         assertThat(world.cities().population(city)).isEqualTo(1);
-        assertThat(CityRules.workingCitizens(world, city)).isEqualTo(1);
+        assertThat(CityWorkers.workingCitizens(world, city)).isEqualTo(1);
     }
 
     @Test
     void shipsNeedWaterAndUnmarkedTypesAreNotBuilt() {
         ground[at(24, 20)] = COAST;
         World world = world();
-        int inland = CityRules.found(world, 0, at(16, 20), "Inland");
-        int port = CityRules.found(world, 0, at(23, 21), "Port");
+        int inland = CityFounding.found(world, 0, at(16, 20), "Inland");
+        int port = CityFounding.found(world, 0, at(23, 21), "Port");
 
-        assertThat(CityRules.canBuild(world, inland, GALLEY)).isEqualTo(Build.NEEDS_COAST);
-        assertThat(CityRules.canBuild(world, port, GALLEY)).isEqualTo(Build.OK);
-        assertThat(CityRules.canBuild(world, port, LEADER)).isEqualTo(Build.NOT_BUILDABLE);
-        assertThat(CityRules.canBuild(world, port, 99)).isEqualTo(Build.UNKNOWN_TYPE);
-        assertThat(CityRules.canBuild(world, 7, WARRIOR)).isEqualTo(Build.NO_CITY);
+        assertThat(CityProduction.canBuild(world, inland, GALLEY)).isEqualTo(Build.NEEDS_COAST);
+        assertThat(CityProduction.canBuild(world, port, GALLEY)).isEqualTo(Build.OK);
+        assertThat(CityProduction.canBuild(world, port, LEADER)).isEqualTo(Build.NOT_BUILDABLE);
+        assertThat(CityProduction.canBuild(world, port, 99)).isEqualTo(Build.UNKNOWN_TYPE);
+        assertThat(CityProduction.canBuild(world, 7, WARRIOR)).isEqualTo(Build.NO_CITY);
 
-        assertThat(CityRules.setProduction(world, inland, GALLEY)).isFalse();
+        assertThat(CityProduction.setProduction(world, inland, GALLEY)).isFalse();
         assertThat(world.cities().build(inland)).isEqualTo(WARRIOR);
     }
 
@@ -161,14 +161,14 @@ class CityProductionTest {
                 new UnitDef("musketman", 60, 2, 4, 1, 3, Set.of(), List.of(), List.of()),
                 new UnitDef("worker", 10, 0, 0, 1, 3, BUILDABLE, List.of(), List.of()));
         World world = new World(map, RULES, chain, 1);
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
 
-        assertThat(CityRules.canBuild(world, city, 0)).isEqualTo(Build.OBSOLETE);
-        assertThat(CityRules.canBuild(world, city, 1)).isEqualTo(Build.OK);
-        assertThat(CityRules.canBuild(world, city, 2)).isEqualTo(Build.NOT_BUILDABLE);
+        assertThat(CityProduction.canBuild(world, city, 0)).isEqualTo(Build.OBSOLETE);
+        assertThat(CityProduction.canBuild(world, city, 1)).isEqualTo(Build.OK);
+        assertThat(CityProduction.canBuild(world, city, 2)).isEqualTo(Build.NOT_BUILDABLE);
         // Город сам берётся за лучшего защитника из доступных.
         assertThat(world.cities().build(city)).isEqualTo(1);
-        assertThat(CityRules.setProduction(world, city, 0)).isFalse();
+        assertThat(CityProduction.setProduction(world, city, 0)).isFalse();
     }
 
     @Test
@@ -178,19 +178,19 @@ class CityProductionTest {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
                 Rivers.none(grid));
         World world = new World(map, RULES, List.of(UNITS.get(LEADER)), 1);
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
 
         UnitRules.endTurn(world);
 
         assertThat(world.cities().build(city)).isEqualTo(World.NONE);
         assertThat(world.cities().shieldStock(city)).isZero();
-        assertThat(CityRules.turnsToBuild(world, city)).isEqualTo(-1);
+        assertThat(CityProduction.turnsToBuild(world, city)).isEqualTo(-1);
     }
 
     @Test
     void snapshotShowsProduction() {
         World world = world();
-        int city = CityRules.found(world, 0, at(20, 20), "Town");
+        int city = CityFounding.found(world, 0, at(20, 20), "Town");
         world.cities().setShieldStock(city, 4);
 
         MapSnapshot snapshot = MapSnapshot.of(world);
@@ -220,18 +220,18 @@ class CityProductionTest {
         byte[] placed = none.clone();
         WorldMap bare = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()], Rivers.none(grid));
         World without = new World(bare.withResources(resources, placed), RULES, units, 2);
-        int city = CityRules.found(without, 1, at(20, 20), "Town");
+        int city = CityFounding.found(without, 1, at(20, 20), "Town");
 
-        assertThat(CityRules.canBuild(without, city, 1)).isEqualTo(Build.NEEDS_RESOURCE);
-        assertThat(CityRules.canBuild(without, city, 0)).isEqualTo(Build.OK);
-        assertThat(CityRules.setProduction(without, city, 1)).isFalse();
+        assertThat(CityProduction.canBuild(without, city, 1)).isEqualTo(Build.NEEDS_RESOURCE);
+        assertThat(CityProduction.canBuild(without, city, 0)).isEqualTo(Build.OK);
+        assertThat(CityProduction.setProduction(without, city, 1)).isFalse();
 
         // Железо под самим городом: город — сам себе дорога, ресурс в его сети.
         placed[at(20, 20)] = 0;
         World with = new World(bare.withResources(resources, placed), RULES, units, 2);
-        int other = CityRules.found(with, 1, at(20, 20), "Town");
+        int other = CityFounding.found(with, 1, at(20, 20), "Town");
 
-        assertThat(CityRules.canBuild(with, other, 1)).isEqualTo(Build.OK);
-        assertThat(CityRules.canBuild(with, other, 0)).isEqualTo(Build.OBSOLETE);
+        assertThat(CityProduction.canBuild(with, other, 1)).isEqualTo(Build.OK);
+        assertThat(CityProduction.canBuild(with, other, 0)).isEqualTo(Build.OBSOLETE);
     }
 }

@@ -1,7 +1,7 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.TradeRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.world.World;
@@ -42,7 +42,7 @@ class ResourceDealTest {
                 .isEqualTo(world.continentOf(world.cities().tile(capital(world, 0))));
 
         // Город третьего игрока на дороге: через его землю путь не идёт.
-        CityRules.place(world, 2, fixture.at(20, 10), 1, "Toll", false);
+        CityFounding.place(world, 2, fixture.at(20, 10), 1, "Toll", false);
         assertThat(world.tileOwner(fixture.at(20, 8))).isEqualTo(2);
         assertThat(TradeRules.linked(world, 0, 1)).isFalse();
     }

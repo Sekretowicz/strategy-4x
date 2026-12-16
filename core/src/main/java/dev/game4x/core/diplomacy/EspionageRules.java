@@ -7,7 +7,7 @@ import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.VisionRules;
 import dev.game4x.core.world.World;
@@ -281,7 +281,7 @@ public final class EspionageRules {
             return -1;
         }
         long base = def.baseCost();
-        long price = base * distance(world, player, site) * (CityRules.sizeLevel(world, site) + 1);
+        long price = base * distance(world, player, site) * (CityYield.sizeLevel(world, site) + 1);
         GridTopology grid = world.map().grid();
         price += switch (def.id()) {
             case MISSION_EMBASSY -> base + world.cities().population(site);

@@ -6,7 +6,8 @@ import dev.game4x.core.data.MissionDef;
 import dev.game4x.core.data.VisionParams;
 import dev.game4x.core.diplomacy.EspionageRules.Mission;
 import dev.game4x.core.diplomacy.EspionageRules.Outcome;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +88,7 @@ class EspionageRulesTest {
         int home = capital(world, 0);
         int dist = distance(world, target, home);
         int population = world.cities().population(target);
-        assertThat(CityRules.sizeLevel(world, target)).isZero();
+        assertThat(CityYield.sizeLevel(world, target)).isZero();
 
         // base × dist × level + ...; у посёлка level = 1.
         assertThat(EspionageRules.cost(world, 0, 1, EMBASSY, World.NONE, World.NONE))
@@ -120,7 +121,7 @@ class EspionageRulesTest {
         assertThat(EspionageRules.cost(world, 0, 1, SABOTAGE, target, EspionageRules.SAFELY)).isEqualTo(-1);
 
         // Город игрока ближе к цели — расстояние меряют от него.
-        CityRules.place(world, 0, fixture.at(24, 8), 1, "Near", false);
+        CityFounding.place(world, 0, fixture.at(24, 8), 1, "Near", false);
         int near = fixture.grid.distance(world.cities().tile(target), fixture.at(24, 8));
         assertThat(EspionageRules.cost(world, 0, 1, INVESTIGATE, target, World.NONE))
                 .isEqualTo(10 * near + 10 * world.cities().population(target));

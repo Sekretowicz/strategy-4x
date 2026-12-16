@@ -5,7 +5,7 @@ import dev.game4x.core.data.GovernmentDef;
 import dev.game4x.core.data.JobDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitDef;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -147,7 +147,7 @@ public final class UnlockPlanner implements ResearchPlanner {
     private void value(World world, int player, int tech, int[] best, long[] terms) {
         TechDef def = world.techs().get(tech);
         for (int type = 0; type < world.unitTypes().size(); type++) {
-            if (world.unitTypeTech(type) != tech || !CityRules.availableTo(world, player, type)) {
+            if (world.unitTypeTech(type) != tech || !CityProduction.availableTo(world, player, type)) {
                 continue;
             }
             UnitDef unit = world.unitTypes().get(type);
@@ -205,7 +205,7 @@ public final class UnlockPlanner implements ResearchPlanner {
         int[] best = new int[ROLES.length];
         for (int type = 0; type < world.unitTypes().size(); type++) {
             int tech = world.unitTypeTech(type);
-            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
+            if (!CityProduction.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
                 continue;
             }
             boolean supplied = true;
@@ -224,7 +224,7 @@ public final class UnlockPlanner implements ResearchPlanner {
         int[] best = new int[ROLES.length];
         for (int type = 0; type < world.unitTypes().size(); type++) {
             int tech = world.unitTypeTech(type);
-            if (!CityRules.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
+            if (!CityProduction.availableTo(world, player, type) || tech != World.NONE && !world.players().knows(player, tech)) {
                 continue;
             }
             for (int role = 0; role < ROLES.length; role++) {

@@ -6,7 +6,7 @@ import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.AirMissionsTest;
 import dev.game4x.core.mechanics.AirRules;
 import dev.game4x.core.mechanics.BombardRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.TransportRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -64,9 +64,9 @@ class NavalAirTest {
 
     private World world() {
         World world = fixture.world();
-        CityRules.place(world, 0, port, 3, null, true);
+        CityFounding.place(world, 0, port, 3, null, true);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, port));
-        CityRules.place(world, 1, target, 2, null, true);
+        CityFounding.place(world, 1, target, 2, null, true);
         world.diplomacy().setWar(0, 1, true);
         return world;
     }
@@ -145,7 +145,7 @@ class NavalAirTest {
     void bombersWaitForAWave() {
         World world = world();
         int far = fixture.at(4, 10);
-        CityRules.place(world, 0, far, 3, null, false);
+        CityFounding.place(world, 0, far, 3, null, false);
         int first = world.addUnit(BOMBER, 0, port);
         int second = world.addUnit(BOMBER, 0, port);
         world.addUnit(BOMBER, 0, far);
@@ -168,7 +168,7 @@ class NavalAirTest {
     void idleBombersGatherAtTheFrontBase() {
         World world = world();
         int rear = fixture.at(4, 10);
-        CityRules.place(world, 0, rear, 3, null, false);
+        CityFounding.place(world, 0, rear, 3, null, false);
         int bomber = world.addUnit(BOMBER, 0, rear);
         world.addUnit(SPEARMAN, 1, target);
 
@@ -217,7 +217,7 @@ class NavalAirTest {
         World world = world();
         int guarded = target;
         int bare = fixture.at(31, 19);
-        CityRules.place(world, 1, bare, 2, null, false);
+        CityFounding.place(world, 1, bare, 2, null, false);
         world.addUnit(SPEARMAN, 1, guarded);
         world.addUnit(SPEARMAN, 1, bare);
         for (int i = 0; i < 6; i++) {
@@ -283,7 +283,7 @@ class NavalAirTest {
         // У соседа город в радиусе его бомбардировщиков от нашего и бомбардировщики в нём: истребитель нужен заранее, а
         // не после первого налёта; мирный сосед — долей, враг — целиком.
         int base = fixture.at(14, 10);
-        CityRules.place(world, 1, base, 2, null, false);
+        CityFounding.place(world, 1, base, 2, null, false);
         world.addUnit(BOMBER, 1, base);
         world.addUnit(BOMBER, 1, base);
         long peace = term(world, city, FIGHTER, ProductionPlanner.Term.COVER);

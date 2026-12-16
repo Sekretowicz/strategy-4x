@@ -86,7 +86,7 @@ class UnitUpgradeTest {
     @Test
     void warriorBecomesSpearmanForGoldInCityWithBarracks() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         world.players().learn(0, BRONZE);
         world.players().setPlayerGold(0, 100);
@@ -112,7 +112,7 @@ class UnitUpgradeTest {
     @Test
     void upgradeGoesThroughTheWholeChainToTheNewestAvailableType() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         world.players().learn(0, BRONZE);
@@ -129,7 +129,7 @@ class UnitUpgradeTest {
     @Test
     void refusalChangesNothing() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
         int settler = world.addUnit(SETTLER, 0, at(10, 10));
@@ -150,7 +150,7 @@ class UnitUpgradeTest {
     @Test
     void onlyInOwnCity() {
         World world = world();
-        int city = CityRules.found(world, 1, at(10, 10), "Foreign");
+        int city = CityFounding.found(world, 1, at(10, 10), "Foreign");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
         world.players().setPlayerGold(0, 100);
@@ -163,7 +163,7 @@ class UnitUpgradeTest {
     @Test
     void damageIsCarriedOverInHitPoints() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
         world.players().setPlayerGold(0, 100);
@@ -178,11 +178,11 @@ class UnitUpgradeTest {
     @Test
     void leonardosWorkshopHalvesTheCost() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
         int unit = world.addUnit(WARRIOR, 0, at(10, 10));
-        int other = CityRules.found(world, 0, at(4, 10), "Other");
+        int other = CityFounding.found(world, 0, at(4, 10), "Other");
         world.addBuilding(other, LEONARDO);
 
         assertThat(UnitRules.upgradeCost(world, unit, SPEARMAN)).isEqualTo(15);
@@ -191,7 +191,7 @@ class UnitUpgradeTest {
     @Test
     void shipsNeedHarborNotBarracks() {
         World world = world();
-        int port = CityRules.found(world, 0, at(17, 11), "Port");
+        int port = CityFounding.found(world, 0, at(17, 11), "Port");
         world.addBuilding(port, BARRACKS);
         world.players().learn(0, OPTICS);
         world.players().setPlayerGold(0, 100);

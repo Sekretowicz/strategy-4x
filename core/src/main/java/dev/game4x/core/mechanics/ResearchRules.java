@@ -185,7 +185,7 @@ public final class ResearchRules {
     public static int science(World world, int player) {
         int sum = 0;
         for (int city = 0; city < world.cities().count(); city++) {
-            sum += world.cities().owner(city) == player ? CityRules.cityScience(world, city) : 0;
+            sum += world.cities().owner(city) == player ? CityYield.cityScience(world, city) : 0;
         }
         return sum;
     }
@@ -197,7 +197,7 @@ public final class ResearchRules {
     public static int income(World world, int player) {
         int sum = 0;
         for (int city = 0; city < world.cities().count(); city++) {
-            sum += world.cities().owner(city) == player ? CityRules.cityTaxes(world, city) : 0;
+            sum += world.cities().owner(city) == player ? CityYield.cityTaxes(world, city) : 0;
         }
         return sum - maintenance(world, player) - GovernmentRules.unitSupport(world, player);
     }

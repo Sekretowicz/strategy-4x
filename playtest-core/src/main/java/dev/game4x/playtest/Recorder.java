@@ -18,7 +18,9 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.GovernmentRules;
@@ -593,9 +595,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         int water = 0;
         int resources = 0;
         for (int i = 0; i < count; i++) {
-            food += CityRules.food(world, area[i]);
-            shields += CityRules.shields(world, area[i]);
-            commerce += CityRules.commerce(world, area[i]);
+            food += CityYield.food(world, area[i]);
+            shields += CityYield.shields(world, area[i]);
+            commerce += CityYield.commerce(world, area[i]);
             water += world.map().isWater(area[i]) ? 1 : 0;
             resources += world.map().resourceAt(area[i]) != null ? 1 : 0;
         }
@@ -687,7 +689,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         Map<String, Object> entry = decision("production", owner, city, building ? "building" : "unit",
                 productionName(city));
         entry.put("cityPopulation", world.cities().population(city));
-        entry.put("cityShields", CityRules.cityShields(world, city));
+        entry.put("cityShields", CityYield.cityShields(world, city));
         List<Map<String, Object>> alternatives = new ArrayList<>();
         for (int i = 0; i < options.size(); i++) {
             Object[] option = options.get(i);
@@ -796,7 +798,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
         int resourceTypes = world.map().resourceTypes().size();
         int[][] resourceTiles = new int[players][resourceTypes];
         int[][] resourceCities = new int[players][resourceTypes];
-        int[] workArea = new int[CityRules.MAX_WORK_AREA];
+        int[] workArea = new int[CityWorkers.MAX_WORK_AREA];
         long[][] danger = new long[players][];
         for (int player = 0; player < players; player++) {
             danger[player] = WorkerPlanner.danger(world, player, new Reach(grid));
@@ -808,9 +810,9 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             }
             now[owner][Metric.FLIP_RISK.ordinal()] += OccupationRules.flipRisk(world, city) > 0 ? 1 : 0;
             long mood = MoodRules.mood(world, city);
-            int surplus = CityRules.cityFoodSurplus(world, city);
-            int shields = CityRules.cityShields(world, city);
-            int commerce = CityRules.cityCommerce(world, city);
+            int surplus = CityYield.cityFoodSurplus(world, city);
+            int shields = CityYield.cityShields(world, city);
+            int commerce = CityYield.cityCommerce(world, city);
             now[owner][Metric.CITIES.ordinal()]++;
             now[owner][Metric.CITIZENS.ordinal()] += world.cities().population(city);
             now[owner][Metric.CULTURE.ordinal()] += world.cities().culture(city);
@@ -818,11 +820,11 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             now[owner][Metric.FOOD_SURPLUS.ordinal()] += surplus;
             now[owner][Metric.SHIELDS.ordinal()] += shields;
             now[owner][Metric.COMMERCE.ordinal()] += commerce;
-            now[owner][Metric.SCIENCE.ordinal()] += CityRules.cityScience(world, city);
-            now[owner][Metric.TAXES.ordinal()] += CityRules.cityTaxes(world, city);
+            now[owner][Metric.SCIENCE.ordinal()] += CityYield.cityScience(world, city);
+            now[owner][Metric.TAXES.ordinal()] += CityYield.cityTaxes(world, city);
             now[owner][Metric.STARVING.ordinal()] += surplus < 0 ? 1 : 0;
             now[owner][Metric.ENTERTAINERS.ordinal()] += MoodRules.entertainers(mood);
-            int areaCount = CityRules.workArea(world, world.cities().tile(city), workArea);
+            int areaCount = CityWorkers.workArea(world, world.cities().tile(city), workArea);
             for (int i = 0; i < areaCount; i++) {
                 boolean worked = workArea[i] != world.cities().tile(city) && world.tileWorker(workArea[i]) == city;
                 now[owner][Metric.WORKED_TILES.ordinal()] += worked ? 1 : 0;
@@ -858,7 +860,7 @@ final class Recorder implements MilitaryTrace, WorldEvents {
             free += owner == World.NONE ? 1 : 0;
             boolean site = false;
             for (int player = 0; player < players && !site; player++) {
-                site = CityRules.canFound(world, player, tile) == CityRules.FoundCity.OK;
+                site = CityFounding.canFound(world, player, tile) == CityFounding.FoundCity.OK;
             }
             sites += site ? 1 : 0;
         }

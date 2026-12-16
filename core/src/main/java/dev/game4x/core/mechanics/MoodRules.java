@@ -17,7 +17,7 @@ import dev.game4x.core.world.World;
  *       ({@link #buildingFaces}) и войска в городе ({@link #policeFaces}); лишние пропадают;</li>
  *   <li>счастливое лицо делает одного довольного счастливым; их дают виды роскоши, дошедшие до
  *       города по торговой сети ({@link #luxuryFaces}, {@link TradeRules}), и торговля, отданная на развлечения, вместе с развлекателями
- *       ({@link CityRules#cityLuxury}). Когда довольных не осталось, лишние счастливые лица
+ *       ({@link CityYield#cityLuxury}). Когда довольных не осталось, лишние счастливые лица
  *       работают вполсилы: два лица делают недовольного довольным.</li>
  * </ul>
  *
@@ -39,8 +39,8 @@ public final class MoodRules {
     public static long mood(World world, int city) {
         MoodParams params = world.rules().mood();
         // Сопротивляющиеся в настроении не участвуют: они не работают, и лица на них не действуют.
-        int citizens = CityRules.citizens(world, city);
-        int entertainers = Math.max(0, citizens - CityRules.workingCitizens(world, city));
+        int citizens = CityWorkers.citizens(world, city);
+        int entertainers = Math.max(0, citizens - CityWorkers.workingCitizens(world, city));
         int workers = citizens - entertainers;
         if (!params.active()) {
             return pack(0, workers, 0, entertainers);
@@ -57,7 +57,7 @@ public final class MoodRules {
         unhappy -= calmed;
         content += calmed;
         int happy = 0;
-        int faces = luxuryFaces(world, city) + CityRules.cityLuxury(world, city);
+        int faces = luxuryFaces(world, city) + CityYield.cityLuxury(world, city);
         while (faces > 0) {
             if (content > 0) {
                 content--;
@@ -113,7 +113,7 @@ public final class MoodRules {
         if (!params.active()) {
             return 0;
         }
-        int workers = Math.min(CityRules.citizens(world, city), CityRules.workingCitizens(world, city));
+        int workers = Math.min(CityWorkers.citizens(world, city), CityWorkers.workingCitizens(world, city));
         int content = Math.min(workers, params.contentCitizens());
         return workers - content | Math.min(content, resentful(world, city)) << 16;
     }
@@ -138,7 +138,7 @@ public final class MoodRules {
             return false;
         }
         long mood = mood(world, city);
-        return unhappy(mood) == 0 && happy(mood) > content(mood) && CityRules.cityFoodSurplus(world, city) >= 0;
+        return unhappy(mood) == 0 && happy(mood) > content(mood) && CityYield.cityFoodSurplus(world, city) >= 0;
     }
 
     /**

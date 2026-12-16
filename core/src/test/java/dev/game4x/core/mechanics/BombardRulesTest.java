@@ -107,8 +107,8 @@ class BombardRulesTest {
         WorldMap map = new WorldMap(grid, TERRAINS, ground, none, none, new byte[grid.tileCount()],
                 Rivers.none(grid));
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), BUILDINGS);
-        CityRules.place(world, 0, at(10, 10), 3, "Home", true);
-        CityRules.place(world, 1, at(20, 10), 3, "Rival", true);
+        CityFounding.place(world, 0, at(10, 10), 3, "Home", true);
+        CityFounding.place(world, 1, at(20, 10), 3, "Rival", true);
         DiplomacyRules.declareWar(world, 0, 1);
         return world;
     }
@@ -264,7 +264,7 @@ class BombardRulesTest {
     @Test
     void submarineCarriesOnlyTacticalMissilesAndTheyFireFromItsDeck() {
         World world = world();
-        CityRules.place(world, 0, at(27, 11), 3, "Port", false);
+        CityFounding.place(world, 0, at(27, 11), 3, "Port", false);
         int submarine = world.addUnit(SUBMARINE, 0, at(27, 11));
         int galley = world.addUnit(GALLEY, 0, at(27, 11));
         int tactical = world.addUnit(TACTICAL, 0, at(27, 11));

@@ -196,7 +196,7 @@ public final class Civ3Buildings {
             boolean unsupported = part >= partCounts.length || record.int32(GOVERNMENT) >= 0
                     || record.int32(ARMIES) > 0
                     || (record.int32(SMALL_WONDER) & NEEDS_VICTORIOUS_ARMY) != 0;
-            // «Богатство» цены не имеет: оно не достраивается, щиты уходят в казну (CityRules).
+            // «Богатство» цены не имеет: оно не достраивается, щиты уходят в казну (CityProduction).
             if (!unsupported && (record.int32(COST) > 0 || (improvements & CAPITALIZATION) != 0)) {
                 tags.add(BuildingDef.TAG_BUILDABLE);
             }

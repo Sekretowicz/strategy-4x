@@ -1,7 +1,7 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.data.ExperienceLevel;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -51,14 +51,14 @@ class MilitaryPowerTest {
     @Test
     void rivalWithoutCityOnSameContinentIsDistantThreat() {
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(20, 20), 3, "Home", true);
+        CityFounding.place(world, 0, fixture.at(20, 20), 3, "Home", true);
         world.addUnit(AiFixture.ARCHER, 1, fixture.at(40, 40));
 
         // У соперника нет города на материке игрока: его армия считается долей.
         assertThat(new MilitaryPower(world, 25, 300).threat(0)).isEqualTo(2 * MilitaryPower.SCALE * 25 / 100);
         assertThat(new MilitaryPower(world, 25, 300).resistance(0)).isEqualTo(MilitaryPower.SCALE * 25 / 100);
 
-        CityRules.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
+        CityFounding.place(world, 1, fixture.at(40, 40), 3, "Rival", true);
 
         assertThat(new MilitaryPower(world, 25, 300).threat(0)).isEqualTo(2 * MilitaryPower.SCALE);
         // Своя армия себе не угроза.
@@ -101,8 +101,8 @@ class MilitaryPowerTest {
         }
         World world = fixture.world();
         int home = fixture.at(20, 20);
-        CityRules.place(world, 0, home, 3, "Home", true);
-        CityRules.place(world, 1, fixture.at(16, 20), 3, "Rival", true);
+        CityFounding.place(world, 0, home, 3, "Home", true);
+        CityFounding.place(world, 1, fixture.at(16, 20), 3, "Rival", true);
         world.addUnit(AiFixture.ARCHER, 1, fixture.at(22, 20));
         world.addUnit(SeaCampaignTest.FRIGATE, 1, fixture.at(24, 20));
         MilitaryPower before = new MilitaryPower(world, 25, 300);

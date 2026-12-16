@@ -12,7 +12,7 @@ import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.Rivers;
 import dev.game4x.core.world.World;
@@ -95,7 +95,7 @@ class AiUpgradeTest {
     @Test
     void upgradesEveryUnitItCanAffordUnderLaborHurry() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
         int first = world.addUnit(WARRIOR, 0, at(10, 10));
@@ -117,7 +117,7 @@ class AiUpgradeTest {
     @Test
     void keepsGoldForHurryingUnderGoldHurry() {
         World world = world();
-        int city = CityRules.found(world, 0, at(10, 10), "Town");
+        int city = CityFounding.found(world, 0, at(10, 10), "Town");
         world.addBuilding(city, BARRACKS);
         world.players().learn(0, BRONZE);
         world.players().setPlayerGovernment(0, MONARCHY);
@@ -134,10 +134,10 @@ class AiUpgradeTest {
     @Test
     void sparesWalkToTheNearestCityWithBarracksAndUpgradeThere() {
         World world = world();
-        int home = CityRules.found(world, 0, at(4, 10), "Home");
-        int fort = CityRules.found(world, 0, at(8, 10), "Fort");
+        int home = CityFounding.found(world, 0, at(4, 10), "Home");
+        int fort = CityFounding.found(world, 0, at(8, 10), "Fort");
         world.addBuilding(fort, BARRACKS);
-        int far = CityRules.found(world, 0, at(14, 10), "Far");
+        int far = CityFounding.found(world, 0, at(14, 10), "Far");
         world.addBuilding(far, BARRACKS);
         world.players().learn(0, BRONZE);
         world.players().setPlayerGold(0, 30);
@@ -146,7 +146,7 @@ class AiUpgradeTest {
         UnitRules.fortify(world, spare);
         UnitRules.fortify(world, guard);
         int lone = world.addUnit(WARRIOR, 0, world.cities().tile(far));
-        int other = CityRules.found(world, 0, at(4, 16), "Lonely");
+        int other = CityFounding.found(world, 0, at(4, 16), "Lonely");
         int last = world.addUnit(WARRIOR, 0, world.cities().tile(other));
 
         AiPlayer.toBarracks(world, 0, pathfinder, scratch);

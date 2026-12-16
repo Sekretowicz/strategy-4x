@@ -1,7 +1,9 @@
 package dev.game4x.core.ai;
 
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 import dev.game4x.core.world.WorldMap;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,7 @@ class CitizenOracleTest {
                     : resource == 1 && roll == 0 ? AiFixture.IRON : WorldMap.NONE;
         }
         World world = fixture.world();
-        CityRules.place(world, 0, fixture.at(20, 20), population, "Capital", true);
+        CityFounding.place(world, 0, fixture.at(20, 20), population, "Capital", true);
         return world;
     }
 
@@ -37,11 +39,11 @@ class CitizenOracleTest {
         for (int round = 0; round < 60; round++) {
             World world = randomCity(random, 1 + random.nextInt(6));
             // Расстановка по случайным весам — любая, лишь бы законная.
-            CityRules.assignWorkers(world, 0, random.nextInt(10), random.nextInt(10), random.nextInt(10));
+            CityWorkers.assignWorkers(world, 0, random.nextInt(10), random.nextInt(10), random.nextInt(10));
             oracle.check(world, 0);
 
-            int[] area = new int[CityRules.MAX_WORK_AREA];
-            int count = CityRules.workArea(world, world.cities().tile(0), area);
+            int[] area = new int[CityWorkers.MAX_WORK_AREA];
+            int count = CityWorkers.workArea(world, world.cities().tile(0), area);
             int[] food = new int[count];
             int[] value = new int[count];
             int tiles = 0;
@@ -50,11 +52,11 @@ class CitizenOracleTest {
                 if (world.cityAt(tile) != World.NONE || world.tileOwner(tile) != 0) {
                     continue;
                 }
-                food[tiles] = CityRules.food(world, tile) + BuildingRules.tileBonus(world, 0, tile, 0);
-                value[tiles] = 3 * CityRules.shields(world, tile) + 2 * CityRules.commerce(world, tile);
+                food[tiles] = CityYield.food(world, tile) + BuildingRules.tileBonus(world, 0, tile, 0);
+                value[tiles] = 3 * CityYield.shields(world, tile) + 2 * CityYield.commerce(world, tile);
                 tiles++;
             }
-            int workers = CityRules.workingCitizens(world, 0);
+            int workers = CityWorkers.workingCitizens(world, 0);
             int bestValue = Integer.MIN_VALUE;
             int maxFood = Integer.MIN_VALUE;
             for (int mask = 0; mask < 1 << tiles; mask++) {
@@ -90,7 +92,7 @@ class CitizenOracleTest {
         CitizenOracle oracle = new CitizenOracle();
         for (int round = 0; round < 60; round++) {
             World world = randomCity(random, 1 + random.nextInt(8));
-            CityRules.assignWorkers(world, 0, YieldWeights.food(YieldWeights.BALANCED),
+            CityWorkers.assignWorkers(world, 0, YieldWeights.food(YieldWeights.BALANCED),
                     YieldWeights.shields(YieldWeights.BALANCED), YieldWeights.commerce(YieldWeights.BALANCED));
             oracle.check(world, 0);
             assertThat(oracle.loss()).as("round %d", round).isZero();
@@ -104,9 +106,9 @@ class CitizenOracleTest {
         fixture.resource[fixture.at(21, 21)] = AiFixture.WHEAT;
         fixture.ground[fixture.at(21, 21)] = AiFixture.GRASSLAND;
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), 2, "Capital", true);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), 2, "Capital", true);
         // Оба жителя на тундре: 2 с центра + 1 + 1 - 4 = 0, город стоит.
-        CityRules.assignWorkers(world, city, 0, 0, 0);
+        CityWorkers.assignWorkers(world, city, 0, 0, 0);
         for (int tile = 0; tile < fixture.grid.tileCount(); tile++) {
             if (world.tileWorker(tile) == city) {
                 world.setTileWorker(tile, World.NONE);
@@ -114,7 +116,7 @@ class CitizenOracleTest {
         }
         world.setTileWorker(fixture.at(22, 20), city);
         world.setTileWorker(fixture.at(18, 20), city);
-        assertThat(CityRules.cityFoodSurplus(world, city)).isZero();
+        assertThat(CityYield.cityFoodSurplus(world, city)).isZero();
 
         CitizenOracle oracle = new CitizenOracle();
         oracle.check(world, city);

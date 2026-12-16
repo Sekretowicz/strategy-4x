@@ -1,7 +1,7 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,7 @@ class PeacefulMovesTest {
     void pathGoesAroundAnEmptyCityOfThoseAtPeace() {
         World world = fixture.world();
         int city = fixture.at(12, 12);
-        CityRules.place(world, 1, city, 3, "Neighbour", true);
+        CityFounding.place(world, 1, city, 3, "Neighbour", true);
         int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 12));
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
 
@@ -35,7 +35,7 @@ class PeacefulMovesTest {
     void goToDoesNotSeizeTheCityOfThoseAtPeace() {
         World world = fixture.world();
         int city = fixture.at(12, 12);
-        CityRules.place(world, 1, city, 3, "Neighbour", true);
+        CityFounding.place(world, 1, city, 3, "Neighbour", true);
         int warrior = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(10, 12));
         Pathfinder pathfinder = new Pathfinder(fixture.grid);
 

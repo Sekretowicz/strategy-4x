@@ -2,7 +2,8 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.MoodParams;
 import dev.game4x.core.data.TechDef;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.world.World;
@@ -23,8 +24,8 @@ class BudgetTest {
         Arrays.fill(fixture.ground, AiFixture.COAST);
         fixture.ground[fixture.at(20, 20)] = AiFixture.GRASSLAND;
         World world = fixture.world();
-        int city = CityRules.place(world, 0, fixture.at(20, 20), population, "Capital", true);
-        CityRules.assignWorkers(world, city);
+        int city = CityFounding.place(world, 0, fixture.at(20, 20), population, "Capital", true);
+        CityWorkers.assignWorkers(world, city);
         return world;
     }
 

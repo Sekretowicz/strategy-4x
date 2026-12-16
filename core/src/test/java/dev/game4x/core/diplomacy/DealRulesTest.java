@@ -1,7 +1,7 @@
 package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.UnitRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.world.WorldEvents;
@@ -105,8 +105,8 @@ class DealRulesTest {
                 .isEqualTo(Offer.NOT_AT_WAR);
 
         World strangers = fixture.world();
-        CityRules.place(strangers, 0, fixture.at(8, 8), 1, "A", true);
-        CityRules.place(strangers, 1, fixture.at(30, 30), 1, "B", true);
+        CityFounding.place(strangers, 0, fixture.at(8, 8), 1, "A", true);
+        CityFounding.place(strangers, 1, fixture.at(30, 30), 1, "B", true);
         strangers.players().setPlayerGold(0, 10);
         assertThat(DealRules.canOffer(strangers, 0, 1, DealRules.item(Kind.GOLD, 0, DealRules.NO_ARG, 1)))
                 .isEqualTo(Offer.NO_CONTACT);
@@ -274,7 +274,7 @@ class DealRulesTest {
     @Test
     void citiesAreTradedOnlyInAPeaceTreaty() {
         World world = fixture.acquainted();
-        int city = CityRules.place(world, 0, fixture.at(12, 8), 1, "Town", false);
+        int city = CityFounding.place(world, 0, fixture.at(12, 8), 1, "Town", false);
         long item = DealRules.item(Kind.CITY, 0, city, 0);
 
         assertThat(DealRules.canOffer(world, 0, 1, item)).isEqualTo(Offer.NOT_AT_WAR);
@@ -303,9 +303,9 @@ class DealRulesTest {
         long contact = DealRules.item(Kind.CONTACT, 0, 2, 0);
         // Второй и третий не знакомы.
         World partial = fixture.world();
-        CityRules.place(partial, 0, fixture.at(8, 8), 1, "A", true);
-        CityRules.place(partial, 1, fixture.at(30, 8), 1, "B", true);
-        CityRules.place(partial, 2, fixture.at(8, 30), 1, "C", true);
+        CityFounding.place(partial, 0, fixture.at(8, 8), 1, "A", true);
+        CityFounding.place(partial, 1, fixture.at(30, 8), 1, "B", true);
+        CityFounding.place(partial, 2, fixture.at(8, 30), 1, "C", true);
         partial.diplomacy().setContact(0, 1);
         partial.diplomacy().setContact(0, 2);
 

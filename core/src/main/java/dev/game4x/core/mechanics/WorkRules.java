@@ -337,7 +337,7 @@ public final class WorkRules {
             int job = world.tileJob(tile, slot);
             if (job == world.units().job(unit) && own == Job.COLONY && world.tileOwner(tile) != World.NONE) {
                 // Пока строилась колония, клетку забрали чьи-то границы, а в границах колонии не бывает
-                // (CityRules.claimBorders их сносит): работа пропадает, рабочий свободен.
+                // (CityBorders.claimBorders их сносит): работа пропадает, рабочий свободен.
                 world.setTileJob(tile, slot, 0, 0);
             } else if (job == world.units().job(unit) && world.tileJobProgress(tile, slot) >= bucket(world, tile, own)) {
                 if (own.layer() == null) {

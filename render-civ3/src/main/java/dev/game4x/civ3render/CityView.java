@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import dev.game4x.assets.civ3.Civ3Install;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.view.MapSnapshot;
 
 import java.util.Optional;
@@ -44,7 +44,7 @@ public final class CityView implements Disposable {
     private static final float BADGE_INSET = 0.16f;
     private final IsoProjection iso;
     private final int[] shade = new int[(2 * SHADE_RADIUS + 1) * (2 * SHADE_RADIUS + 1)];
-    private final int[] area = new int[CityRules.MAX_WORK_AREA];
+    private final int[] area = new int[CityWorkers.MAX_WORK_AREA];
 
     public CityView(Optional<Civ3Install> civ3, IsoProjection iso) {
         this.icons = civ3.flatMap(install -> install.art("Art/city screen/CityIcons.pcx"))

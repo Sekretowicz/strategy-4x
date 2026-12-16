@@ -4,7 +4,10 @@ import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.util.Bits;
@@ -19,7 +22,7 @@ import java.util.Arrays;
  * трогать не нужно, он знает только {@link #score} и {@link #best}.
  *
  * <p>Место ценится по округе, которую город будет обрабатывать: урожай клеток (по правилам,
- * {@link CityRules#food(World, int, int)} и соседние) плюс то, что из них выйдет после рабочих,
+ * {@link CityYield#food(World, int, int)} и соседние) плюс то, что из них выйдет после рабочих,
  * плюс ресурсы — чем реже ресурс на карте, тем дороже; клетки чужие и уже поделённые между городами
  * не стоят ничего, а поделённые ещё и штрафуются: округи городов стараются не пересекаться. Вода у самой клетки города
  * умножает оценку: река — сильнее всего, озеро — слабее, морской берег — немного, а мореходам
@@ -74,7 +77,7 @@ public final class CitySites {
     private final GridTopology grid;
     /** Клетки, которые уже может обрабатывать какой-нибудь город — стоящий или обещанный поселенцу. */
     private final long[] shared;
-    /** Клетки слишком близко к стоящим городам ({@link CityRules#markTooClose}) и состав городов, для которого они отмечены. */
+    /** Клетки слишком близко к стоящим городам ({@link CityFounding#markTooClose}) и состав городов, для которого они отмечены. */
     private final long[] tooClose;
     private int tooCloseVersion;
     /** Клетки своих городов и мест, обещанных своим поселенцам. */
@@ -82,7 +85,7 @@ public final class CitySites {
     private int anchorCount;
     /** Сколько из них — обещанные места: они в конце списка. */
     private int reserved;
-    private final int[] area = new int[CityRules.MAX_WORK_AREA];
+    private final int[] area = new int[CityWorkers.MAX_WORK_AREA];
     private final boolean canMine;
     private final boolean canIrrigate;
     /** Прибавка месту за ресурс каждого типа: по редкости на карте. */
@@ -115,7 +118,7 @@ public final class CitySites {
         this.grid = map.grid();
         this.shared = Bits.create(grid.tileCount());
         this.tooClose = Bits.create(grid.tileCount());
-        CityRules.markTooClose(world, tooClose);
+        CityFounding.markTooClose(world, tooClose);
         this.tooCloseVersion = world.cityVersion();
         this.canMine = world.rules().job(Job.MINE) != null;
         this.canIrrigate = world.rules().job(Job.IRRIGATION) != null;
@@ -183,14 +186,14 @@ public final class CitySites {
     private boolean canFound(int tile) {
         if (tooCloseVersion != world.cityVersion()) {
             // За ход игрока город мог появиться или пропасть.
-            CityRules.markTooClose(world, tooClose);
+            CityFounding.markTooClose(world, tooClose);
             tooCloseVersion = world.cityVersion();
         }
-        return CityRules.canFound(world, player, tile, tooClose) == CityRules.FoundCity.OK;
+        return CityFounding.canFound(world, player, tile, tooClose) == CityFounding.FoundCity.OK;
     }
 
     private void share(int center) {
-        int count = CityRules.workArea(world, center, area);
+        int count = CityWorkers.workArea(world, center, area);
         for (int i = 0; i < count; i++) {
             Bits.set(shared, area[i]);
         }
@@ -242,7 +245,7 @@ public final class CitySites {
             nearest = Math.min(nearest, distance);
         }
         int score = resourceValue(tile);
-        int count = CityRules.workArea(world, tile, area);
+        int count = CityWorkers.workArea(world, tile, area);
         for (int i = 0; i < count; i++) {
             if (area[i] != tile) {
                 score += tileValue(area[i]);
@@ -265,9 +268,9 @@ public final class CitySites {
             return -weights.sharedPenalty();
         }
         int improvements = world.tileImprovements(tile);
-        int value = weights.food() * CityRules.food(world, tile, improvements)
-                + weights.shields() * CityRules.shields(world, tile, improvements)
-                + weights.commerce() * CityRules.commerce(world, tile, improvements);
+        int value = weights.food() * CityYield.food(world, tile, improvements)
+                + weights.shields() * CityYield.shields(world, tile, improvements)
+                + weights.commerce() * CityYield.commerce(world, tile, improvements);
         // Что с клетки получится, когда до неё дойдут рабочие: лучшее из шахты и орошения.
         int mine = canMine && !Job.MINE.in(improvements) ? weights.shields() * WorkRules.bonus(world, tile, Job.MINE) : 0;
         int irrigation = canIrrigate && !Job.IRRIGATION.in(improvements)
@@ -478,7 +481,7 @@ public final class CitySites {
             for (int type = 0; type < world.unitTypes().size() && canFerry == 2; type++) {
                 if (Forces.transport(world.unitTypes().get(type))) {
                     for (int city = 0; city < world.cities().count(); city++) {
-                        if (world.cities().owner(city) == player && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                        if (world.cities().owner(city) == player && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                             canFerry = 1;
                             break;
                         }

@@ -15,7 +15,7 @@ class CitizenNationalityTest {
     @Test
     void citizensAreBornWithTheOwnersNationality() {
         World world = fixture.world();
-        int city = CityRules.place(world, 1, fixture.at(12, 12), 3, "Home", true);
+        int city = CityFounding.place(world, 1, fixture.at(12, 12), 3, "Home", true);
 
         assertThat(world.cities().nationals(city, 1)).isEqualTo(3);
         assertThat(world.cities().nationals(city, 0)).isZero();
@@ -28,9 +28,9 @@ class CitizenNationalityTest {
     @Test
     void captureKeepsNationalityAndNewCitizensBelongToTheConqueror() {
         World world = fixture.world();
-        int city = CityRules.place(world, 1, fixture.at(12, 12), 3, "Taken", true);
+        int city = CityFounding.place(world, 1, fixture.at(12, 12), 3, "Taken", true);
 
-        CityRules.capture(world, city, 0);
+        CityTransfer.capture(world, city, 0);
 
         assertThat(world.cities().owner(city)).isZero();
         assertThat(world.cities().nationals(city, 1)).isEqualTo(3);
@@ -56,8 +56,8 @@ class CitizenNationalityTest {
     @Test
     void snapshotNamesTheNationOfEveryFace() {
         World world = fixture.world();
-        int city = CityRules.place(world, 1, fixture.at(12, 12), 2, "Taken", true);
-        CityRules.capture(world, city, 0);
+        int city = CityFounding.place(world, 1, fixture.at(12, 12), 2, "Taken", true);
+        CityTransfer.capture(world, city, 0);
         world.cities().setPopulation(city, 5);
 
         MapSnapshot map = MapSnapshot.of(world);

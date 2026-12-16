@@ -73,7 +73,12 @@ import dev.game4x.core.grid.TilePos;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BuildingRules;
 import dev.game4x.core.mechanics.AirRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityHurry;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityTransfer;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -527,7 +532,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             if (world.unitTypes().get(type).id().equals(build)) {
                 for (int city = 0; city < world.cities().count(); city++) {
                     if (world.cities().owner(city) == activePlayer) {
-                        CityRules.setProduction(world, city, type);
+                        CityProduction.setProduction(world, city, type);
                     }
                 }
                 refresh();
@@ -1096,7 +1101,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                 if (after != before) {
                     world.cities().setGovernor(other, after);
                     // Новые поручения — новая расстановка жителей.
-                    CityRules.assignWorkers(world, other);
+                    CityWorkers.assignWorkers(world, other);
                 }
             }
             if (closed.checked(0)) {
@@ -1119,7 +1124,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int build = world.cities().build(city);
         String what = construction != World.NONE ? world.buildings().get(construction).name()
                 : build != World.NONE ? UnitNames.display(world.unitTypes().get(build).id()) : "nothing";
-        CityRules.Hurry verdict = CityRules.canHurry(world, city);
+        CityHurry.Hurry verdict = CityHurry.canHurry(world, city);
         String refusal = switch (verdict) {
             case OK -> null;
             case DISORDER -> "HURRY_CIVIL_DISORDER";
@@ -1134,15 +1139,15 @@ public final class PrototypeGame extends ApplicationAdapter {
         boolean gold = GovernmentRules.hurry(world, activePlayer) == GovernmentDef.Hurry.GOLD;
         if (refusal != null) {
             // В отказе «не хватает золота» под номером 0 стоит цена, в остальных — имя стройки.
-            String arg = verdict == CityRules.Hurry.NO_GOLD ? Integer.toString(CityRules.hurryGold(world, city)) : what;
+            String arg = verdict == CityHurry.Hurry.NO_GOLD ? Integer.toString(CityHurry.hurryGold(world, city)) : what;
             if (!showScriptPopup(refusal, (closed, ok) -> { }, arg)) {
                 panel.showError("Cannot hurry " + what);
             }
             return;
         }
-        int citizens = gold ? CityRules.hurryGold(world, city) : CityRules.hurryCitizens(world, city);
+        int citizens = gold ? CityHurry.hurryGold(world, city) : CityHurry.hurryCitizens(world, city);
         PopupDialog.Answer answer = (closed, ok) -> {
-            if (ok && closed.item() == 0 && CityRules.hurry(world, city) == CityRules.Hurry.OK) {
+            if (ok && closed.item() == 0 && CityHurry.hurry(world, city) == CityHurry.Hurry.OK) {
                 refresh();
                 openCity = city;
             }
@@ -2781,7 +2786,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             // В режиме основания города: зелёная рамка — здесь можно, красная — нельзя.
             int hoveredTile = grid.indexOf(hovered);
             shapes.setColor(mode != ClickMode.CITY || world.playerCount() == 0 ? Color.WHITE
-                    : CityRules.canFound(world, activePlayer, hoveredTile) == CityRules.FoundCity.OK
+                    : CityFounding.canFound(world, activePlayer, hoveredTile) == CityFounding.FoundCity.OK
                     ? Color.GREEN : Color.RED);
             for (float dy : shiftsY) {
                 for (float dx : shiftsX) {
@@ -3914,7 +3919,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int unit = selectedUnit;
         int order = world.units().order(unit);
         boolean moves = world.units().moves(unit) > 0;
-        return (moves && UnitRules.canFoundCity(world, unit) == CityRules.FoundCity.OK ? Commands.CAN_FOUND_CITY : 0)
+        return (moves && UnitRules.canFoundCity(world, unit) == CityFounding.FoundCity.OK ? Commands.CAN_FOUND_CITY : 0)
                 | (canWork(unit, Job.COLONY) ? Commands.CAN_COLONY : 0)
                 | (canWork(unit, Job.ROAD) ? Commands.CAN_ROAD : 0)
                 | (canWork(unit, Job.MINE) ? Commands.CAN_MINE : 0)
@@ -4438,7 +4443,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     return;
                 }
                 if (ok && closed.item() == 1) {
-                    CityRules.raze(world, taken);
+                    CityTransfer.raze(world, taken);
                     refresh();
                     panel.showNote(name + " is razed");
                 } else if (resisters > 0) {
@@ -4871,7 +4876,7 @@ public final class PrototypeGame extends ApplicationAdapter {
                     if (ok && closed.item() == 1 && ours != World.NONE && world.cities().owner(ours) == activePlayer
                             && before < world.playerCount() && !world.victory().playerDefeated(before)) {
                         // «Rebuff the rebels»: город остаётся у прежнего владельца.
-                        CityRules.defect(world, ours, before);
+                        CityTransfer.defect(world, ours, before);
                         refresh();
                         panel.showNote(name + " is returned");
                     }
@@ -5055,7 +5060,7 @@ public final class PrototypeGame extends ApplicationAdapter {
             return;
         }
         int tile = world.units().tile(selectedUnit);
-        if (UnitRules.canFoundCity(world, selectedUnit) != CityRules.FoundCity.OK) {
+        if (UnitRules.canFoundCity(world, selectedUnit) != CityFounding.FoundCity.OK) {
             foundCity(tile); // объяснит причину отказа
             return;
         }
@@ -5095,7 +5100,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         int shown = openCity;
         // Строки списка: типы юнитов, за ними постройки — номер постройки плюс число типов.
         int units = world.unitTypes().size();
-        if (item < units ? CityRules.setProduction(world, city, item)
+        if (item < units ? CityProduction.setProduction(world, city, item)
                 : BuildingRules.setConstruction(world, city, item - units)) {
             refresh();
             openCity = shown;
@@ -5104,7 +5109,7 @@ public final class PrototypeGame extends ApplicationAdapter {
 
     /** Щелчок при открытом экране города: клетка округи — поставить или снять жителя, сам город — расставить заново. */
     private void clickInCity(int tile) {
-        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
         int count = map.cities().cityWorkArea(openCity, area);
         boolean inside = false;
         for (int i = 0; i < count; i++) {
@@ -5116,8 +5121,8 @@ public final class PrototypeGame extends ApplicationAdapter {
         }
         int city = openCity;
         if (tile == world.cities().tile(city)) {
-            CityRules.assignWorkers(world, city);
-        } else if (!CityRules.toggleWorker(world, city, tile)) {
+            CityWorkers.assignWorkers(world, city);
+        } else if (!CityWorkers.toggleWorker(world, city, tile)) {
             panel.showError(panel.isRussian()
                     ? "Клетку нельзя обрабатывать или свободных жителей нет: сначала снимите жителя с другой клетки"
                     : "The tile cannot be worked or no citizen is free: take one off another tile first");
@@ -5428,8 +5433,8 @@ public final class PrototypeGame extends ApplicationAdapter {
             panel.showError(russian ? "На этой карте нет игроков" : "This map has no players");
             return;
         }
-        CityRules.FoundCity verdict = CityRules.canFound(world, activePlayer, tile);
-        if (verdict != CityRules.FoundCity.OK) {
+        CityFounding.FoundCity verdict = CityFounding.canFound(world, activePlayer, tile);
+        if (verdict != CityFounding.FoundCity.OK) {
             panel.showError((russian ? "Здесь город не основать: " : "Cannot found a city here: ") + switch (verdict) {
                 case WATER -> russian ? "вода" : "water";
                 case TERRAIN -> russian ? "рельеф не позволяет" : "terrain does not allow it";
@@ -5440,11 +5445,11 @@ public final class PrototypeGame extends ApplicationAdapter {
             });
             return;
         }
-        int city = CityRules.found(world, activePlayer, tile, null);
+        int city = CityFounding.found(world, activePlayer, tile, null);
         refresh();
-        panel.showNote(world.cities().name(city) + (russian ? ": еда " : ": food ") + CityRules.cityFood(world, city)
-                + (russian ? ", щиты " : ", shields ") + CityRules.cityShields(world, city)
-                + (russian ? ", торговля " : ", commerce ") + CityRules.cityCommerce(world, city));
+        panel.showNote(world.cities().name(city) + (russian ? ": еда " : ": food ") + CityYield.cityFood(world, city)
+                + (russian ? ", щиты " : ", shields ") + CityYield.cityShields(world, city)
+                + (russian ? ", торговля " : ", commerce ") + CityYield.cityCommerce(world, city));
     }
 
     private void drawPlaceholderTerrain(float dx, float dy) {

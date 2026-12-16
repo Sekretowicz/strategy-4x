@@ -34,7 +34,8 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.grid.CornerTopology;
 import dev.game4x.core.grid.TilePos;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityBorders;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.diplomacy.EspionageRules;
 import dev.game4x.core.mechanics.AirRules;
@@ -174,7 +175,7 @@ final class Civ3WorldBuilder {
             if (tile == GridTopology.NO_TILE || world.cityAt(tile) != World.NONE) {
                 continue;
             }
-            int placed = CityRules.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
+            int placed = CityFounding.place(world, cityOwner[i], tile, Math.max(1, city.int32(tail + 8)),
                     city.string(2, 24), city.u8(1) != 0);
             world.cities().setCulture(placed, Math.max(0, city.int32(tail)));
             Civ3Buildings.place(world, placed, city, 30);
@@ -183,10 +184,10 @@ final class Civ3WorldBuilder {
         // записанный в файле раньше, забрал бы клетки под боком у соседа.
         for (int radius = rules.borderRadius() + 1, widest = radius; radius <= widest; radius++) {
             for (int city = 0; city < world.cities().count(); city++) {
-                int reach = CityRules.borderRadius(world, city);
+                int reach = CityBorders.borderRadius(world, city);
                 widest = Math.max(widest, reach);
                 if (reach >= radius) {
-                    CityRules.claimBorders(world, city, radius);
+                    CityBorders.claimBorders(world, city, radius);
                 }
             }
         }

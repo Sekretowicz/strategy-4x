@@ -125,8 +125,8 @@ public final class OccupationRules {
         }
         int foreign = world.cities().nationals(city, rival)
                 + (world.cities().resistNation(city) == rival ? world.cities().resisters(city) : 0);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             foreign += world.tileOwner(area[i]) == rival ? 1 : 0;
         }
@@ -253,7 +253,7 @@ public final class OccupationRules {
             resisters += random.nextInt(100) < chance ? 1 : 0;
         }
         world.cities().setResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
         return resisters;
     }
 
@@ -272,7 +272,7 @@ public final class OccupationRules {
             resisters -= random.nextInt(100) < chance ? 0 : 1;
         }
         world.cities().setResistance(city, resisters > 0 ? nation : World.NONE, resisters, false);
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
     }
 
     /**
@@ -315,7 +315,7 @@ public final class OccupationRules {
         for (int rival = 0; rival < world.playerCount(); rival++) {
             int chance = flipChance(world, city, rival);
             if (chance > 0 && random.nextInt(CHANCE_SCALE) < chance) {
-                CityRules.defect(world, city, rival);
+                CityTransfer.defect(world, city, rival);
                 return;
             }
         }

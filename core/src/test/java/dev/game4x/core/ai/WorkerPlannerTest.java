@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.Job;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityWorkers;
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ class WorkerPlannerTest {
     void improvesTileThatCityWorks() {
         fixture.river(20, 20);
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int worker = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
 
         WorkerPlanner.Task task = planner(world).choose(worker, reach);
@@ -38,7 +39,7 @@ class WorkerPlannerTest {
     void irrigatesOnlyWhereWaterIs() {
         fixture.river(20, 20);
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int worker = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         WorkerPlanner planner = planner(world);
 
@@ -55,10 +56,10 @@ class WorkerPlannerTest {
     @Test
     void doesNotReplaceIrrigationWithMine() {
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int tile = fixture.at(21, 21);
         world.setTileImprovements(tile, Job.IRRIGATION.code());
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
 
         assertThat(planner(world).value(tile, Job.MINE)).isNegative();
     }
@@ -68,11 +69,11 @@ class WorkerPlannerTest {
         // Упёршемуся в предел роста городу щиты нужнее еды, но шахта вместо орошения — только если и по постоянным
         // весам выгодна: иначе, когда город снова начнёт расти, рабочие вернут орошение, и так без конца.
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         world.cities().setPopulation(city, BuildingRules.maxPopulation(world, city));
         int tile = fixture.at(21, 21);
         world.setTileImprovements(tile, Job.IRRIGATION.code());
-        CityRules.assignWorkers(world, city);
+        CityWorkers.assignWorkers(world, city);
 
         assertThat(YieldWeights.of(world, city)).isNotEqualTo(YieldWeights.BALANCED);
         assertThat(planner(world).value(tile, Job.MINE)).isNotPositive();
@@ -82,7 +83,7 @@ class WorkerPlannerTest {
     void closerWorkerTakesTheTile() {
         // Один рабочий у луга, другой далеко: луг достаётся ближнему, кто бы из них ни спросил первым.
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int far = world.addUnit(AiFixture.WORKER, 0, fixture.at(26, 20));
         int near = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         WorkerPlanner planner = planner(world);
@@ -102,9 +103,9 @@ class WorkerPlannerTest {
                         WorkRules.TAG_IRRIGATION), java.util.List.of(), java.util.List.of(), 1, null, java.util.Set.of()));
         fixture.units = units;
         World world = fixture.world();
-        int city = CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int city = CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         for (int i = 0; i < count; i++) {
             world.setTileImprovements(area[i], Job.IRRIGATION.addTo(Job.ROAD.addTo(0)));
         }
@@ -123,7 +124,7 @@ class WorkerPlannerTest {
         // На холмах шахта даёт два щита, на лугу один: выгода считана правилами, а не своей таблицей.
         fixture.relief[fixture.at(21, 21)] = AiFixture.HILLS;
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         WorkerPlanner planner = planner(world);
         boolean hillWorked = world.tileWorker(fixture.at(21, 21)) != World.NONE;
         boolean flatWorked = world.tileWorker(fixture.at(19, 19)) != World.NONE;
@@ -136,8 +137,8 @@ class WorkerPlannerTest {
     @Test
     void connectsCitiesByRoad() {
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        CityRules.found(world, 0, fixture.at(28, 20), "Second");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(28, 20), "Second");
         WorkerPlanner planner = planner(world);
 
         // Клетка между городами — на пути, клетка в стороне — нет.
@@ -147,7 +148,7 @@ class WorkerPlannerTest {
     @Test
     void workersSpreadOverTiles() {
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
         int first = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         int second = world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         WorkerPlanner planner = planner(world);
@@ -164,8 +165,8 @@ class WorkerPlannerTest {
         fixture.river(20, 20);
         fixture.relief[fixture.at(22, 20)] = AiFixture.HILLS;
         World world = fixture.world();
-        CityRules.found(world, 0, fixture.at(20, 20), "Capital");
-        CityRules.found(world, 0, fixture.at(28, 20), "Second");
+        CityFounding.found(world, 0, fixture.at(20, 20), "Capital");
+        CityFounding.found(world, 0, fixture.at(28, 20), "Second");
         world.addUnit(AiFixture.WORKER, 0, fixture.at(20, 20));
         world.addUnit(AiFixture.WORKER, 0, fixture.at(28, 20));
 

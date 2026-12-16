@@ -3,15 +3,17 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 
 /**
  * Расстановка жителей города по клеткам за ИИ. Саму расстановку делают правила
- * ({@link CityRules#assignWorkers(World, int, int, int, int)}), здесь выбирается, что городу нужнее:
+ * ({@link CityWorkers#assignWorkers(World, int, int, int, int)}), здесь выбирается, что городу нужнее:
  * пробуем веса по порядку и смотрим, что вышло с едой, — так в расчёт попадает настоящий урожай
  * со всеми прибавками, а не его пересказ. Расставив, ИИ усмиряет город: пока в нём беспорядки,
- * снимает жителя с худшей клетки в развлекатели ({@link CityRules#calm}).
+ * снимает жителя с худшей клетки в развлекатели ({@link CityWorkers#calm}).
  *
  * <p>Город, который строит юнита, забирающего жителей (поселенца), ждёт двух вещей: щитов на юнита и жителей,
  * чтобы его отдать ({@link GrowthPlan#keepSize} плюс цена юнита в жителях). Ему жители встают так, чтобы юнит был
@@ -36,7 +38,7 @@ public final class CitizenPlanner {
      */
     public static int assign(World world, int city) {
         int weights = place(world, city);
-        CityRules.calm(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
+        CityWorkers.calm(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
                 YieldWeights.commerce(weights));
         return weights;
     }
@@ -55,18 +57,18 @@ public final class CitizenPlanner {
                 return YieldWeights.WORK;
             }
             assignFed(world, city, YieldWeights.WORK, 0);
-            if (CityRules.cityFoodSurplus(world, city) >= 0) {
+            if (CityYield.cityFoodSurplus(world, city) >= 0) {
                 return YieldWeights.WORK;
             }
         }
         assign(world, city, YieldWeights.BALANCED);
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         if (surplus > 0) {
             return YieldWeights.BALANCED;
         }
         // Еды не хватает даже на рост: больше её дают только «голодные» веса; не дали — прежние лучше.
         assign(world, city, YieldWeights.FEED);
-        if (CityRules.cityFoodSurplus(world, city) > surplus) {
+        if (CityYield.cityFoodSurplus(world, city) > surplus) {
             return YieldWeights.FEED;
         }
         assign(world, city, YieldWeights.BALANCED);
@@ -88,7 +90,7 @@ public final class CitizenPlanner {
         for (int weights : YieldWeights.FOR_UNIT) {
             // С усмирением: в беспорядках город щитов не даёт, и без развлекателей ни одни веса не годились бы.
             assign(world, city, weights);
-            CityRules.calm(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
+            CityWorkers.calm(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
                     YieldWeights.commerce(weights));
             long turns = turnsToUnit(world, city, def, need);
             if (turns < bestTurns) {
@@ -99,11 +101,11 @@ public final class CitizenPlanner {
         // Смеси: щиты при каждом излишке еды от нуля до того, что дают жители на еде. Меньший излишок — больше
         // щитов, но дольше расти до нужных жителей; срок до юнита решает, какой лучше.
         assign(world, city, YieldWeights.FEED);
-        int most = CityRules.cityFoodSurplus(world, city);
+        int most = CityYield.cityFoodSurplus(world, city);
         int bestFloor = -1;
         for (int floor = 0; floor <= most; floor++) {
             assignFed(world, city, YieldWeights.BUILD, floor);
-            CityRules.calm(world, city, YieldWeights.food(YieldWeights.BUILD), YieldWeights.shields(YieldWeights.BUILD),
+            CityWorkers.calm(world, city, YieldWeights.food(YieldWeights.BUILD), YieldWeights.shields(YieldWeights.BUILD),
                     YieldWeights.commerce(YieldWeights.BUILD));
             long turns = turnsToUnit(world, city, def, need);
             if (turns < bestTurns) {
@@ -128,19 +130,19 @@ public final class CitizenPlanner {
      */
     static void assignFed(World world, int city, int weights, int floor) {
         assign(world, city, YieldWeights.FEED);
-        int surplus = CityRules.cityFoodSurplus(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
         int owner = world.cities().owner(city);
         int center = world.cities().tile(city);
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, center, area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, center, area);
         int[] food = new int[count];
         int[] value = new int[count];
         for (int i = 0; i < count; i++) {
             int tile = area[i];
-            food[i] = CityRules.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
+            food[i] = CityYield.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
             value[i] = YieldWeights.value(weights, food[i],
-                    CityRules.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1),
-                    CityRules.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
+                    CityYield.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1),
+                    CityYield.commerce(world, tile) + BuildingRules.tileBonus(world, city, tile, 2));
         }
         while (true) {
             int from = -1;
@@ -178,8 +180,8 @@ public final class CitizenPlanner {
      * {@code need} жителей при нынешнем излишке еды. {@link Long#MAX_VALUE} — никогда или город голодает.
      */
     private static long turnsToUnit(World world, int city, UnitDef def, int need) {
-        int surplus = CityRules.cityFoodSurplus(world, city);
-        int shields = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
+        int surplus = CityYield.cityFoodSurplus(world, city);
+        int shields = CityProduction.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityYield.cityShields(world, city));
         if (surplus < 0 || shields < 0) {
             return Long.MAX_VALUE;
         }
@@ -201,11 +203,11 @@ public final class CitizenPlanner {
 
     private static boolean fed(World world, int city, int weights) {
         assign(world, city, weights);
-        return CityRules.cityFoodSurplus(world, city) >= 0;
+        return CityYield.cityFoodSurplus(world, city) >= 0;
     }
 
     private static void assign(World world, int city, int weights) {
-        CityRules.assignWorkers(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
+        CityWorkers.assignWorkers(world, city, YieldWeights.food(weights), YieldWeights.shields(weights),
                 YieldWeights.commerce(weights));
     }
 }

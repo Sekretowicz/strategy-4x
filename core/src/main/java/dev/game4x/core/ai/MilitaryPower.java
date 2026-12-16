@@ -4,7 +4,7 @@ import dev.game4x.core.data.ExperienceLevel;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.grid.GridTopology;
 import dev.game4x.core.mechanics.AirRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.mechanics.TransportRules;
@@ -101,7 +101,7 @@ public final class MilitaryPower {
             for (int type = 0; type < world.unitTypes().size(); type++) {
                 UnitDef def = world.unitTypes().get(type);
                 if (AirRules.bomber(def) && bomb(def) > bestBomber[owner]
-                        && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                        && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     bestBomber[owner] = bomb(def);
                     bestReach[owner] = def.range();
                 }

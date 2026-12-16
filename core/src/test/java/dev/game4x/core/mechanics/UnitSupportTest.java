@@ -77,9 +77,9 @@ class UnitSupportTest {
     void freeUnitsDependOnGovernmentAndCitySizes() {
         World world = world();
         world.players().setPlayerGovernment(0, DESPOTISM);
-        CityRules.place(world, 0, at(10, 10), 3, "Town", true);
-        CityRules.place(world, 0, at(20, 10), 9, "City", false);
-        CityRules.place(world, 0, at(30, 10), 14, "Metropolis", false);
+        CityFounding.place(world, 0, at(10, 10), 3, "Town", true);
+        CityFounding.place(world, 0, at(20, 10), 9, "City", false);
+        CityFounding.place(world, 0, at(30, 10), 14, "Metropolis", false);
 
         // Деспотия: по четыре на любой город.
         assertThat(GovernmentRules.freeUnits(world, 0)).isEqualTo(12);
@@ -97,7 +97,7 @@ class UnitSupportTest {
     void unitsOverTheLimitCostGoldEveryTurn() {
         World world = world();
         world.players().setPlayerGovernment(0, DESPOTISM);
-        int city = CityRules.place(world, 0, at(10, 10), 3, "Town", true);
+        int city = CityFounding.place(world, 0, at(10, 10), 3, "Town", true);
         units(world, WARRIOR, 4, at(10, 10));
         int taxes = ResearchRules.income(world, 0);
 
@@ -118,7 +118,7 @@ class UnitSupportTest {
     void emptyTreasuryDisbandsTheCheapestUnitsUntilTheRestArePaid() {
         World world = world();
         world.players().setPlayerGovernment(0, DESPOTISM);
-        CityRules.place(world, 0, at(10, 10), 1, "Town", true);
+        CityFounding.place(world, 0, at(10, 10), 1, "Town", true);
         units(world, SPEARMAN, 4, at(10, 10));
         units(world, WARRIOR, 4, at(10, 10));
         int taxes = ResearchRules.income(world, 0) + GovernmentRules.unitSupport(world, 0);
@@ -159,7 +159,7 @@ class UnitSupportTest {
                 new byte[grid.tileCount()], Rivers.none(grid));
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), List.of(temple));
         world.players().setPlayerGovernment(0, DESPOTISM);
-        int city = CityRules.place(world, 0, at(10, 10), 3, "Town", true);
+        int city = CityFounding.place(world, 0, at(10, 10), 3, "Town", true);
         world.addBuilding(city, 0);
 
         assertThat(BuildingRules.maintenance(world, city)).isEqualTo(2);

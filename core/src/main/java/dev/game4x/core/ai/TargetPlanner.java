@@ -3,7 +3,7 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -301,7 +301,7 @@ public final class TargetPlanner implements WarPlanner {
         int city = world.cityAt(port);
         for (int type = 0; city != World.NONE && type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
-            if (Forces.transport(def) && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+            if (Forces.transport(def) && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                 moves = Math.max(moves, def.moves());
             }
         }
@@ -545,7 +545,7 @@ public final class TargetPlanner implements WarPlanner {
         for (int type = 0; type < world.unitTypes().size(); type++) {
             UnitDef def = world.unitTypes().get(type);
             if ((Forces.transport(def) || Forces.warship(def))
-                    && CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                    && CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                 if (Forces.transport(def) && !transport) {
                     transport = true;
                     alone = Forces.selfEscorting(def);

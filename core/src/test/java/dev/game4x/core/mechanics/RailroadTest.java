@@ -28,7 +28,7 @@ class RailroadTest {
         fixture.resources[at(21, 21)] = IRON;
         fixture.resources[at(19, 21)] = COAL;
         World world = fixture.world();
-        CityRules.place(world, 0, at(20, 20), 3, "Rome", true);
+        CityFounding.place(world, 0, at(20, 20), 3, "Rome", true);
         improve(world, at(21, 21), Job.ROAD);
         improve(world, at(19, 21), Job.ROAD);
         return world;
@@ -112,17 +112,17 @@ class RailroadTest {
     void railroadAddsToMineAndIrrigationOnly() {
         World world = fixture.world();
         int tile = at(20, 20);
-        int plain = CityRules.shields(world, tile);
+        int plain = CityYield.shields(world, tile);
         improve(world, tile, Job.RAILROAD);
-        assertThat(CityRules.shields(world, tile)).isEqualTo(plain);
-        assertThat(CityRules.commerce(world, tile)).isEqualTo(CityRules.commerce(world, tile, Job.ROAD.code()));
+        assertThat(CityYield.shields(world, tile)).isEqualTo(plain);
+        assertThat(CityYield.commerce(world, tile)).isEqualTo(CityYield.commerce(world, tile, Job.ROAD.code()));
 
         improve(world, tile, Job.MINE);
-        assertThat(CityRules.shields(world, tile)).isEqualTo(plain + 2);
-        int food = CityRules.food(world, tile);
+        assertThat(CityYield.shields(world, tile)).isEqualTo(plain + 2);
+        int food = CityYield.food(world, tile);
         improve(world, tile, Job.IRRIGATION);
-        assertThat(CityRules.food(world, tile)).isEqualTo(food + 2);
-        assertThat(CityRules.shields(world, tile)).isEqualTo(plain);
+        assertThat(CityYield.food(world, tile)).isEqualTo(food + 2);
+        assertThat(CityYield.shields(world, tile)).isEqualTo(plain);
     }
 
     @Test

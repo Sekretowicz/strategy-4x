@@ -2,7 +2,7 @@ package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.mechanics.CombatRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.diplomacy.DealRules.Kind;
 import dev.game4x.core.diplomacy.DealRules.Offer;
 import dev.game4x.core.world.World;
@@ -49,7 +49,7 @@ class LockedRelationsTest {
     void alliesNeitherAttackNorCaptureEachOther() {
         World world = fixture.world();
         DiplomacyRules.lock(world, 0, 1, false);
-        int city = CityRules.place(world, 1, fixture.at(12, 12), 3, "Ally", true);
+        int city = CityFounding.place(world, 1, fixture.at(12, 12), 3, "Ally", true);
         int attacker = world.addUnit(DiplomacyFixture.WARRIOR, 0, fixture.at(11, 11));
 
         // Пустой город союзника шагом не занять.

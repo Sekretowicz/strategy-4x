@@ -6,7 +6,7 @@ import dev.game4x.core.data.Job;
 import dev.game4x.core.data.ResourceDef;
 import dev.game4x.core.data.TechDef;
 import dev.game4x.core.data.UnitOrder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityTransfer;
 import dev.game4x.core.mechanics.ResearchRules;
 import dev.game4x.core.mechanics.TradeRules;
 import dev.game4x.core.world.World;
@@ -518,7 +518,7 @@ public final class DealRules {
                 }
                 case CONTACT -> world.diplomacy().setContact(taker, arg(item));
                 case WORKER -> giveUnit(world, arg(item), taker);
-                case CITY -> CityRules.cede(world, arg(item), taker);
+                case CITY -> CityTransfer.cede(world, arg(item), taker);
                 case PEACE -> {
                     world.diplomacy().setWar(first, second, false);
                     peaceMade(world, first, second);
@@ -562,7 +562,7 @@ public final class DealRules {
     /**
      * Сколько {@code giver} отдаёт по сделке, в золоте — мерка правил, а не оценка ИИ: золото как есть, золото за ход
      * — за весь срок ({@code DiplomacyParams.perTurnWorth}), технология — по её цене в колбах, ресурс — по ценам
-     * {@code DiplomacyParams} (роскошь — за каждый город получателя), город — по {@link CityRules#worth}, рабочий —
+     * {@code DiplomacyParams} (роскошь — за каждый город получателя), город — по {@link CityTransfer#worth}, рабочий —
      * {@code workerWorth}; соглашения — ничего.
      */
     public static long tribute(World world, int giver, int taker, long[] items) {
@@ -578,7 +578,7 @@ public final class DealRules {
                 case TECH -> ResearchRules.cost(world, arg(item));
                 case RESOURCE -> world.map().resourceTypes().get(arg(item)).kind() == ResourceDef.Kind.LUXURY
                         ? (long) world.cityCountOf(taker) * params.luxuryPerCity() : params.resourceWorth();
-                case CITY -> CityRules.worth(world, arg(item));
+                case CITY -> CityTransfer.worth(world, arg(item));
                 case WORKER -> params.workerWorth();
                 default -> 0;
             };

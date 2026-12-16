@@ -2,7 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.Job;
 import dev.game4x.core.data.UnitOrder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
@@ -60,14 +60,14 @@ class BarbarianHuntTest {
     World world(Log log) {
         World world = fixture.world();
         log.world = world;
-        CityRules.place(world, 0, home, 3, null, true);
+        CityFounding.place(world, 0, home, 3, null, true);
         for (int i = 0; i < 2; i++) {
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, home));
         }
         for (int i = 0; i < 3; i++) {
             UnitRules.fortify(world, world.addUnit(ARCHER, 0, home));
         }
-        CityRules.place(world, 1, fixture.at(50, 30), 3, null, true);
+        CityFounding.place(world, 1, fixture.at(50, 30), 3, null, true);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, fixture.at(50, 30)));
         world.barbarians().addCamp(camp);
         UnitRules.fortify(world, world.addUnit(WARRIOR, world.barbarianPlayer(), camp));

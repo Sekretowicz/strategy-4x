@@ -269,7 +269,7 @@ class PlaytestRunTest {
         }
         int city = dev.game4x.core.mechanics.UnitRules.foundCity(world, settler, null);
         assertThat(city).isNotEqualTo(World.NONE);
-        dev.game4x.core.mechanics.CityRules.defect(world, city, 1);
+        dev.game4x.core.mechanics.CityTransfer.defect(world, city, 1);
         run.turnPlayed();
 
         JsonNode series = run.result().get("series");

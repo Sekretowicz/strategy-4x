@@ -91,7 +91,7 @@ class BarbarianRulesTest {
     void campNeedsFreeLandAwayFromPlayersAndOtherCamps() {
         ground[at(10, 10)] = COAST;
         World world = world(RULES);
-        CityRules.place(world, 0, at(30, 30), 1, "Town", false);
+        CityFounding.place(world, 0, at(30, 30), 1, "Town", false);
         world.addUnit(WARRIOR, 1, at(20, 10));
 
         assertThat(BarbarianRules.canPlaceCamp(world, at(10, 10))).isEqualTo(Camp.TERRAIN);
@@ -151,7 +151,7 @@ class BarbarianRulesTest {
         World world = world(RULES);
         BarbarianRules.placeCamp(world, at(20, 20));
         int raider = world.addUnit(WARRIOR, world.barbarianPlayer(), at(21, 21));
-        CityRules.place(world, 0, at(30, 30), 1, "Town", false);
+        CityFounding.place(world, 0, at(30, 30), 1, "Town", false);
         int other = world.addUnit(WARRIOR, world.barbarianPlayer(), at(31, 31));
 
         assertThat(UnitRules.move(world, raider, at(20, 20))).isEqualTo(Move.OK);

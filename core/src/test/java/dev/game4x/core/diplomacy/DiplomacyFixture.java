@@ -2,7 +2,7 @@ package dev.game4x.core.diplomacy;
 
 import dev.game4x.core.mechanics.WorkRules;
 import dev.game4x.core.mechanics.UnitRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CivDef;
@@ -130,7 +130,7 @@ public final class DiplomacyFixture {
         World world = world();
         int[][] spots = {{8, 8}, {30, 8}, {8, 30}, {30, 30}};
         for (int player = 0; player < players; player++) {
-            CityRules.place(world, player, at(spots[player][0], spots[player][1]), 3, "City" + player, true);
+            CityFounding.place(world, player, at(spots[player][0], spots[player][1]), 3, "City" + player, true);
             world.players().setPlayerGold(player, 1000);
             world.players().learn(player, WRITING);
             for (int other = 0; other < player; other++) {

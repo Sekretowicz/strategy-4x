@@ -3,7 +3,10 @@ package dev.game4x.core.view;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityBorders;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.mechanics.MoodRules;
 import dev.game4x.core.mechanics.OccupationRules;
 import dev.game4x.core.mechanics.TradeRules;
@@ -36,7 +39,7 @@ public final class CitiesView {
     private final int[] cityProduction;
     /** Какие типы юнитов город может строить: бит на пару (город, тип). */
     private final long[] cityCanBuild;
-    /** Рабочая округа каждого города: по {@link CityRules#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
+    /** Рабочая округа каждого города: по {@link CityWorkers#MAX_WORK_AREA} номеров клеток, лишние — {@link #NONE}. */
     private final int[] cityArea;
     /** Урожай каждой клетки: три байта — еда, щиты, торговля. */
     private final byte[] tileYield;
@@ -103,7 +106,7 @@ public final class CitiesView {
             cityCauses[city * 7 + 3] = (short) world.cities().resisters(city);
             cityCauses[city * 7 + 4] = (short) world.cities().resistNation(city);
             // Войной с родиной недовольны те из чужих, кто иначе был бы доволен: рождённые довольными.
-            int bornContent = Math.max(0, CityRules.workingCitizens(world, city) - (causes & 0xFFFF) - (causes >>> 16));
+            int bornContent = Math.max(0, CityWorkers.workingCitizens(world, city) - (causes & 0xFFFF) - (causes >>> 16));
             cityCauses[city * 7 + 5] = (short) Math.min(bornContent, OccupationRules.aggrieved(world, city));
             cityCauses[city * 7 + 6] = (short) Math.min(1000,
                     OccupationRules.flipRisk(world, city) / (OccupationRules.CHANCE_SCALE / 1000));
@@ -120,21 +123,21 @@ public final class CitiesView {
         }
         this.cityProduction = new int[cities * 3];
         this.cityCanBuild = Bits.create(cities * unitTypes.size());
-        this.cityArea = new int[cities * CityRules.MAX_WORK_AREA];
+        this.cityArea = new int[cities * CityWorkers.MAX_WORK_AREA];
         java.util.Arrays.fill(cityArea, NONE);
         this.tileYield = new byte[world == null ? 0 : tiles * 3];
         for (int tile = 0; tile < tiles && world != null; tile++) {
             // Прибавки построек (гавань) — того города, что клетку обрабатывает, иначе того, чья она.
             int home = world.tileWorker(tile) != NONE ? world.tileWorker(tile) : world.tileBorderCity(tile);
             boolean bonus = home != NONE && world.cityAt(tile) == NONE;
-            tileYield[tile * 3] = (byte) (CityRules.food(world, tile)
+            tileYield[tile * 3] = (byte) (CityYield.food(world, tile)
                     + (bonus ? BuildingRules.tileBonus(world, home, tile, 0) : 0));
-            tileYield[tile * 3 + 1] = (byte) (CityRules.shields(world, tile)
+            tileYield[tile * 3 + 1] = (byte) (CityYield.shields(world, tile)
                     + (bonus ? BuildingRules.tileBonus(world, home, tile, 1) : 0));
-            tileYield[tile * 3 + 2] = (byte) (CityRules.commerce(world, tile)
+            tileYield[tile * 3 + 2] = (byte) (CityYield.commerce(world, tile)
                     + (bonus ? BuildingRules.tileBonus(world, home, tile, 2) : 0));
         }
-        int[] area = new int[CityRules.MAX_WORK_AREA];
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
         this.cityName = new String[cities];
         this.cityCapital = Bits.create(cities);
         for (int city = 0; city < cities; city++) {
@@ -146,10 +149,10 @@ public final class CitiesView {
             }
             citySizeLevel[city] = (byte) (world.cities().population(city) <= world.rules().townMaxSize() ? 0
                     : world.cities().population(city) <= world.rules().cityMaxSize() ? 1 : 2);
-            cityYield[city * 3] = CityRules.cityFood(world, city);
-            cityYield[city * 3 + 1] = CityRules.cityShields(world, city);
-            cityYield[city * 3 + 2] = CityRules.cityCommerce(world, city);
-            cityLuxury[city] = CityRules.cityLuxury(world, city);
+            cityYield[city * 3] = CityYield.cityFood(world, city);
+            cityYield[city * 3 + 1] = CityYield.cityShields(world, city);
+            cityYield[city * 3 + 2] = CityYield.cityCommerce(world, city);
+            cityLuxury[city] = CityYield.cityLuxury(world, city);
             cityContinent[city] = (short) world.continentOf(world.cities().tile(city));
             long mood = MoodRules.mood(world, city);
             cityMood[city * 8] = (short) MoodRules.happy(mood);
@@ -163,21 +166,21 @@ public final class CitiesView {
                     | (TradeRules.connected(world, city) ? 4 : 0)
                     | (MoodRules.celebrating(world, city) ? 2 : 0));
             players.addLuxury(world.cities().owner(city), cityLuxury[city]);
-            cityMoney[city * 2] = CityRules.cityScience(world, city);
-            cityMoney[city * 2 + 1] = CityRules.cityTaxes(world, city);
+            cityMoney[city * 2] = CityYield.cityScience(world, city);
+            cityMoney[city * 2 + 1] = CityYield.cityTaxes(world, city);
             cityCulture[city * 3] = world.cities().culture(city);
-            cityCulture[city * 3 + 1] = CityRules.borderLevel(world, city);
-            cityCulture[city * 3 + 2] = CityRules.nextBorderCulture(world, city);
+            cityCulture[city * 3 + 1] = CityBorders.borderLevel(world, city);
+            cityCulture[city * 3 + 2] = CityBorders.nextBorderCulture(world, city);
             cityOrigin[city * 2] = world.cities().founder(city);
             cityOrigin[city * 2 + 1] = world.cities().foundedTurn(city);
             cityGrowth[city * 3] = world.cities().foodStock(city);
-            cityGrowth[city * 3 + 1] = CityRules.growthFood(world, city);
-            cityGrowth[city * 3 + 2] = CityRules.cityFoodSurplus(world, city);
+            cityGrowth[city * 3 + 1] = CityWorkers.growthFood(world, city);
+            cityGrowth[city * 3 + 2] = CityYield.cityFoodSurplus(world, city);
             cityProduction[city * 3] = world.cities().build(city);
             cityProduction[city * 3 + 1] = world.cities().shieldStock(city);
-            cityProduction[city * 3 + 2] = CityRules.turnsToBuild(world, city);
+            cityProduction[city * 3 + 2] = CityProduction.turnsToBuild(world, city);
             cityWorks[city * 4] = world.cities().construction(city);
-            cityWorks[city * 4 + 1] = CityRules.buildCost(world, city);
+            cityWorks[city * 4 + 1] = CityProduction.buildCost(world, city);
             cityWorks[city * 4 + 2] = BuildingRules.cultureGain(world, city);
             cityWorks[city * 4 + 3] = BuildingRules.maintenance(world, city);
             players.addMaintenance(world.cities().owner(city), cityWorks[city * 4 + 3]);
@@ -190,12 +193,12 @@ public final class CitiesView {
                 }
             }
             for (int type = 0; type < unitTypes.size(); type++) {
-                if (CityRules.canBuild(world, city, type) == CityRules.Build.OK) {
+                if (CityProduction.canBuild(world, city, type) == CityProduction.Build.OK) {
                     Bits.set(cityCanBuild, city * unitTypes.size() + type);
                 }
             }
-            int areaSize = CityRules.workArea(world, world.cities().tile(city), area);
-            System.arraycopy(area, 0, cityArea, city * CityRules.MAX_WORK_AREA, areaSize);
+            int areaSize = CityWorkers.workArea(world, world.cities().tile(city), area);
+            System.arraycopy(area, 0, cityArea, city * CityWorkers.MAX_WORK_AREA, areaSize);
             cityName[city] = world.cities().name(city);
             if (world.cities().isCapital(city)) {
                 Bits.set(cityCapital, city);
@@ -510,7 +513,7 @@ public final class CitiesView {
 
     /** Через сколько ходов город достроил бы постройку, начни он сейчас; -1 — никогда. */
     public int cityConstructionTurns(int city, int building) {
-        return CityRules.turnsToBuild(cityBuildingCost(city, building), cityShieldStock(city), cityShields(city));
+        return CityProduction.turnsToBuild(cityBuildingCost(city, building), cityShieldStock(city), cityShields(city));
     }
 
 
@@ -540,7 +543,7 @@ public final class CitiesView {
 
     /** Через сколько ходов город построил бы юнита такого типа, начни он сейчас; -1 — никогда. */
     public int cityBuildTurns(int city, int unitType) {
-        return CityRules.turnsToBuild(unitTypes.get(unitType).cost(), cityShieldStock(city), cityShields(city));
+        return CityProduction.turnsToBuild(unitTypes.get(unitType).cost(), cityShieldStock(city), cityShields(city));
     }
 
 
@@ -553,13 +556,13 @@ public final class CitiesView {
     /**
      * Клетки рабочей округи города, включая его собственную.
      *
-     * @param out место под {@link CityRules#MAX_WORK_AREA} номеров клеток
+     * @param out место под {@link CityWorkers#MAX_WORK_AREA} номеров клеток
      * @return сколько клеток записано
      */
     public int cityWorkArea(int city, int[] out) {
         int count = 0;
-        for (int i = 0; i < CityRules.MAX_WORK_AREA; i++) {
-            int tile = cityArea[city * CityRules.MAX_WORK_AREA + i];
+        for (int i = 0; i < CityWorkers.MAX_WORK_AREA; i++) {
+            int tile = cityArea[city * CityWorkers.MAX_WORK_AREA + i];
             if (tile != NONE) {
                 out[count++] = tile;
             }

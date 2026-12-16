@@ -3,7 +3,8 @@ package dev.game4x.core.ai;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.diplomacy.DiplomacyRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
+import dev.game4x.core.mechanics.CityProduction;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -64,10 +65,10 @@ class SeaCampaignTest {
         World world = fixture.world();
         int[] own = {fixture.at(10, 10), fixture.at(14, 10), port};
         for (int i = 0; i < own.length; i++) {
-            CityRules.place(world, 0, own[i], 3, null, i == 0);
+            CityFounding.place(world, 0, own[i], 3, null, i == 0);
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
         }
-        CityRules.place(world, 1, target, 2, null, true);
+        CityFounding.place(world, 1, target, 2, null, true);
         UnitRules.fortify(world, world.addUnit(WARRIOR, 1, target));
         return world;
     }
@@ -242,7 +243,7 @@ class SeaCampaignTest {
         World world = world();
         // Второй город игрока 1 на том же берегу; война уже идёт; бойцов в порту на два похода, транспорт есть,
         // охраны нет — её построит только производство, а оно строит для первого похода.
-        CityRules.place(world, 1, fixture.at(31, 21), 2, null, false);
+        CityFounding.place(world, 1, fixture.at(31, 21), 2, null, false);
         UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(31, 21)));
         DiplomacyRules.declareWar(world, 0, 1);
         troops(world, ARCHER, 8, port);
@@ -260,10 +261,10 @@ class SeaCampaignTest {
         World world = world();
         // Свои города и на восточном материке (оттуда к городу игрока 1 идут посуху), чужой — и на западном.
         int east = fixture.at(36, 24);
-        CityRules.place(world, 0, fixture.at(31, 21), 1, null, false);
-        CityRules.place(world, 0, east, 1, null, false);
+        CityFounding.place(world, 0, fixture.at(31, 21), 1, null, false);
+        CityFounding.place(world, 0, east, 1, null, false);
         int west = fixture.at(10, 30);
-        CityRules.place(world, 1, west, 2, null, false);
+        CityFounding.place(world, 1, west, 2, null, false);
         for (int city : new int[] {west, target}) {
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, city));
@@ -328,14 +329,14 @@ class SeaCampaignTest {
     void slowShipyardElsewhereDoesNotBlockTheQuickOne() {
         World world = world();
         int port = world.cityAt(this.port);
-        CityRules.place(world, 0, fixture.at(19, 5), 1, null, false);
+        CityFounding.place(world, 0, fixture.at(19, 5), 1, null, false);
         int other = world.cityAt(fixture.at(19, 5));
         MilitaryDemand demand = new MilitaryDemand(0, 3, 0, this.port, true);
         // Другой город начал каравеллу (три места — вся нужда) с нуля, а у порта щитов хватит на неё за ход.
-        CityRules.setProduction(world, other, CARAVEL);
+        CityProduction.setProduction(world, other, CARAVEL);
         world.cities().setShieldStock(other, 0);
         world.cities().setShieldStock(port, UNITS.get(CARAVEL).cost());
-        assertThat(CityRules.turnsToBuild(world, other)).isGreaterThan(1);
+        assertThat(CityProduction.turnsToBuild(world, other)).isGreaterThan(1);
         assertThat(terms(world, port, demand, ProductionPlanner.Term.TRANSPORT)[CARAVEL]).isPositive();
         // Другой город достроит её на этом же ходу: нужда закрыта, порту транспорт не нужен.
         world.cities().setShieldStock(other, UNITS.get(CARAVEL).cost());
@@ -384,9 +385,9 @@ class SeaCampaignTest {
         World world = world();
         // Свой плацдарм на восточном берегу и чужой город в глубине материка.
         int beachhead = fixture.at(31, 21);
-        CityRules.place(world, 0, beachhead, 1, null, false);
+        CityFounding.place(world, 0, beachhead, 1, null, false);
         int inland = fixture.at(40, 20);
-        CityRules.place(world, 1, inland, 1, null, false);
+        CityFounding.place(world, 1, inland, 1, null, false);
         world.addUnit(CARAVEL, 0, port);
 
         Campaign campaign = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(inland));
@@ -398,7 +399,7 @@ class SeaCampaignTest {
         assertThat(fixture.grid.distance(campaign.drop(), beachhead)).isEqualTo(1);
 
         // С двумя своими городами там поход идёт посуху от ближайшего.
-        CityRules.place(world, 0, fixture.at(36, 24), 1, null, false);
+        CityFounding.place(world, 0, fixture.at(36, 24), 1, null, false);
         Campaign byLand = new TargetPlanner(MilitaryAi.Weights.DEFAULT).describe(world, 0, world.cityAt(inland));
         assertThat(byLand.overseas()).isFalse();
         assertThat(byLand.muster()).isEqualTo(fixture.at(36, 24));

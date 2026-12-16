@@ -219,7 +219,7 @@ public final class VictoryRules {
         // С конца: место снесённого города занимает последний, уже просмотренный.
         for (int city = world.cities().count() - 1; city >= 0; city--) {
             if (world.cities().owner(city) == player) {
-                CityRules.raze(world, city);
+                CityTransfer.raze(world, city);
             }
         }
         // Война с выбывшим кончается: иначе его враги до конца партии числились бы воюющими

@@ -4,7 +4,7 @@ import dev.game4x.core.data.DiplomacyParams;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.path.Pathfinder;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyRules;
@@ -99,13 +99,13 @@ class LandCampaignTest {
         World world = fixture.world();
         int[] own = {fixture.at(10, 10), fixture.at(14, 10), fixture.at(10, 14)};
         for (int i = 0; i < own.length; i++) {
-            CityRules.place(world, 0, own[i], 3, null, i == 0);
+            CityFounding.place(world, 0, own[i], 3, null, i == 0);
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, own[i]));
         }
         for (int i = 0; i < 4; i++) {
             UnitRules.fortify(world, world.addUnit(ARCHER, 0, own[0]));
         }
-        CityRules.place(world, 1, fixture.at(24, 10), 2, null, true);
+        CityFounding.place(world, 1, fixture.at(24, 10), 2, null, true);
         UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 10)));
         return world;
     }
@@ -132,7 +132,7 @@ class LandCampaignTest {
         int target = world.cityAt(fixture.at(24, 10));
         long alone = planner.describe(world, 0, target).need();
         // Второй город того же размера и с тем же стражем, чуть дальше.
-        CityRules.place(world, 1, fixture.at(24, 18), 2, null, false);
+        CityFounding.place(world, 1, fixture.at(24, 18), 2, null, false);
         UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
         assertThat(planner.plan(world, 0).targetTile()).isEqualTo(fixture.at(24, 10));
 
@@ -240,7 +240,7 @@ class LandCampaignTest {
     @Test
     void stuckCampaignGivesWayToABetterTarget() {
         World world = world();
-        CityRules.place(world, 1, fixture.at(24, 18), 2, null, false);
+        CityFounding.place(world, 1, fixture.at(24, 18), 2, null, false);
         UnitRules.fortify(world, world.addUnit(WARRIOR, 1, fixture.at(24, 18)));
         Log log = new Log();
         MilitaryAi.DEFAULT.prepare(world, 0, log);
@@ -417,8 +417,8 @@ class LandCampaignTest {
                 world.addUnit(AiFixture.WORKER, 1, tile);
             }
         }
-        CityRules.place(world, 0, fixture.at(10, 10), 3, null, true);
-        CityRules.place(world, 1, fixture.at(22, 10), 1, null, true);
+        CityFounding.place(world, 0, fixture.at(10, 10), 3, null, true);
+        CityFounding.place(world, 1, fixture.at(22, 10), 1, null, true);
         DiplomacyRules.declareWar(world, 0, 1);
         int group = world.addUnit(ARCHER, 0, fixture.at(14, 10));
         Forces.enlist(world, group, UnitOrder.ASSAULT, fixture.at(22, 10), Forces.UNDER_WAY);

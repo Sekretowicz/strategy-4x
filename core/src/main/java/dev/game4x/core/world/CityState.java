@@ -287,7 +287,7 @@ public final class CityState {
     }
 
 
-    /** Меняет только число; границы по культуре раздвигает {@code CityRules.setCulture}. */
+    /** Меняет только число; границы по культуре раздвигает {@code CityBorders.setCulture}. */
     public void setCulture(int city, int culture) {
         cityCulture[city] = culture;
     }

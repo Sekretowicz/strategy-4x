@@ -4,7 +4,7 @@ import dev.game4x.core.diplomacy.DealRules;
 import dev.game4x.core.diplomacy.DiplomacyFixture;
 import dev.game4x.core.diplomacy.DiplomacyRules;
 import dev.game4x.core.diplomacy.WarRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +34,8 @@ class WarDecisionTest {
         World world = optimal == 0 ? fixture.world() : new World(fixture.world().map(),
                 fixture.world().rules().withOptimalCities(optimal), fixture.units, fixture.techs, fixture.civs,
                 fixture.buildings);
-        CityRules.place(world, 0, fixture.at(10, 10), 1, "Home", true);
-        CityRules.place(world, 1, fixture.at(30, 10), 1, "Neighbour", true);
+        CityFounding.place(world, 0, fixture.at(10, 10), 1, "Home", true);
+        CityFounding.place(world, 1, fixture.at(30, 10), 1, "Neighbour", true);
         world.diplomacy().setContact(0, 1);
         return world;
     }
@@ -120,7 +120,7 @@ class WarDecisionTest {
             fixture.ground[island[i]] = AiFixture.GRASSLAND;
         }
         World world = fixture.world();
-        CityRules.place(world, 0, home, 1, "Home", true);
+        CityFounding.place(world, 0, home, 1, "Home", true);
         assertThat(fixture.grid.distance(home, fixture.at(30, 20)))
                 .isLessThanOrEqualTo(ProductionPlanner.Weights.DEFAULT.settleRadius());
 
@@ -219,7 +219,7 @@ class WarDecisionTest {
     void heldCitiesCallForRevanche() {
         DiplomacyFixture fixture = new DiplomacyFixture();
         World world = fixture.acquainted();
-        int taken = CityRules.place(world, 1, fixture.at(20, 20), 1, "Taken", true);
+        int taken = CityFounding.place(world, 1, fixture.at(20, 20), 1, "Taken", true);
         world.cities().setLoot(taken, 0, 0);
         WarFactor.Situation situation = new WarFactor.Situation(world, 0, WarDecision.Weights.DEFAULT);
 

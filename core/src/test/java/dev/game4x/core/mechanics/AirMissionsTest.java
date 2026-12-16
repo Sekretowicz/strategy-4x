@@ -95,8 +95,8 @@ public class AirMissionsTest {
         WorldMap map = new WorldMap(grid, TERRAINS, new byte[grid.tileCount()], none, none,
                 new byte[grid.tileCount()], Rivers.none(grid));
         World world = new World(map, RULES, UNITS, List.of(), Arrays.asList(new CivDef[2]), BUILDINGS);
-        CityRules.place(world, 0, grid.indexOf(10, 10), 3, "Home", true);
-        CityRules.place(world, 1, grid.indexOf(20, 10), 3, "Rival", true);
+        CityFounding.place(world, 0, grid.indexOf(10, 10), 3, "Home", true);
+        CityFounding.place(world, 1, grid.indexOf(20, 10), 3, "Rival", true);
         DiplomacyRules.declareWar(world, 0, 1);
         return world;
     }

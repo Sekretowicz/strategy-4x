@@ -13,7 +13,7 @@ import dev.game4x.core.grid.DiamondGrid;
 import dev.game4x.core.path.Pathfinder;
 import dev.game4x.core.mechanics.BarbarianRules;
 import dev.game4x.core.mechanics.BarbarianRules.Camp;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.CombatRules;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.Rivers;
@@ -184,7 +184,7 @@ class BarbarianAiTest {
     void fullSquadRaidsAnUndefendedCityAndLeavesWithGold() {
         World world = world(0, 0, 0);
         RandomGenerator random = new SplittableRandom(7);
-        int city = CityRules.place(world, 0, at(26, 26), 3, "Town", false);
+        int city = CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         // Вся торговля — в науку: казна сама не растёт, и видно, сколько унесли.
         world.players().setPlayerScienceRate(0, 100);
         world.players().setPlayerGold(0, 100);
@@ -213,7 +213,7 @@ class BarbarianAiTest {
     @Test
     void sackTakesShieldsThenPeopleWhenThereIsNoGold() {
         World world = world(0, 0, 0);
-        int city = CityRules.place(world, 0, at(26, 26), 2, "Town", false);
+        int city = CityFounding.place(world, 0, at(26, 26), 2, "Town", false);
         world.cities().setShieldStock(city, 9);
         int barbarians = world.barbarianPlayer();
 
@@ -239,7 +239,7 @@ class BarbarianAiTest {
     void squadTooWeakForTheCityPillagesTheLandInstead() {
         World world = world(0, 0, 0);
         RandomGenerator random = new SplittableRandom(7);
-        int city = CityRules.place(world, 0, at(26, 26), 3, "Town", false);
+        int city = CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         world.players().setPlayerScienceRate(0, 100);
         world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 3; n++) {
@@ -273,7 +273,7 @@ class BarbarianAiTest {
     void squadWithNothingToTakeWaitsInTheCamp() {
         World world = world(0, 0, 0);
         RandomGenerator random = new SplittableRandom(7);
-        CityRules.place(world, 0, at(26, 26), 3, "Town", false);
+        CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         for (int n = 0; n < 3; n++) {
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
@@ -297,7 +297,7 @@ class BarbarianAiTest {
         World world = world(0, 0, 100);
         RandomGenerator random = new SplittableRandom(7);
         world.addUnit(SETTLER, 1, at(4, 4));
-        CityRules.place(world, 0, at(26, 26), 3, "Town", false);
+        CityFounding.place(world, 0, at(26, 26), 3, "Town", false);
         for (int n = 0; n < 3; n++) {
             UnitRules.fortify(world, world.addUnit(SPEARMAN, 0, at(26, 26)));
         }
@@ -354,8 +354,8 @@ class BarbarianAiTest {
     private String play(long seed) {
         World world = world(1, 2, 100);
         RandomGenerator random = new SplittableRandom(seed);
-        CityRules.place(world, 0, at(10, 10), 3, "North", false);
-        CityRules.place(world, 1, at(30, 30), 3, "South", false);
+        CityFounding.place(world, 0, at(10, 10), 3, "North", false);
+        CityFounding.place(world, 1, at(30, 30), 3, "South", false);
         UnitRules.fortify(world, world.addUnit(SPEARMAN, 1, at(30, 30)));
         world.players().setPlayerGold(0, 100);
         for (int n = 0; n < 20; n++) {

@@ -2,7 +2,7 @@ package dev.game4x.core.ai;
 
 import dev.game4x.core.data.UnitOrder;
 import dev.game4x.core.grid.GridTopology;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityFounding;
 import dev.game4x.core.mechanics.UnitRules;
 import dev.game4x.core.world.World;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class ColonistsTest {
             fixture.ground[tile] = island || east ? AiFixture.GRASSLAND : AiFixture.COAST;
         }
         World world = fixture.world();
-        CityRules.place(world, 0, port, 3, null, true);
+        CityFounding.place(world, 0, port, 3, null, true);
         UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
         UnitRules.fortify(world, world.addUnit(AiFixture.SPEARMAN, 0, port));
         return world;

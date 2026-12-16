@@ -190,7 +190,7 @@ class TransportRulesTest {
     @Test
     void boardingAndUnloadingInPort() {
         World world = world();
-        int city = CityRules.place(world, 0, at(15, 21), 1, "Port", true);
+        int city = CityFounding.place(world, 0, at(15, 21), 1, "Port", true);
         int galley = world.addUnit(GALLEY, 0, at(15, 21));
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
         int frigate = world.addUnit(FRIGATE, 0, at(15, 21));
@@ -229,7 +229,7 @@ class TransportRulesTest {
         int warrior = world.addUnit(WARRIOR, 0, at(15, 21));
         assertThat(TransportRules.canBoard(world, warrior, galley)).isEqualTo(Board.NOT_HERE);
 
-        CityRules.place(world, 0, at(15, 21), 1, "Port", true);
+        CityFounding.place(world, 0, at(15, 21), 1, "Port", true);
         UnitRules.move(world, galley, at(15, 21));
         world.addUnit(WARRIOR, 0, at(15, 21));
         for (int unit = world.units().firstAt(at(15, 21)); unit != World.NONE; unit = world.units().next(unit)) {

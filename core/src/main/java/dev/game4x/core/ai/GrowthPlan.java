@@ -4,7 +4,9 @@ import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.UnitDef;
 import dev.game4x.core.effect.Stat;
 import dev.game4x.core.mechanics.BuildingRules;
-import dev.game4x.core.mechanics.CityRules;
+import dev.game4x.core.mechanics.CityProduction;
+import dev.game4x.core.mechanics.CityWorkers;
+import dev.game4x.core.mechanics.CityYield;
 import dev.game4x.core.world.World;
 
 /**
@@ -38,10 +40,10 @@ public final class GrowthPlan {
     public static int keepSize(World world, int city, int unitType) {
         UnitDef def = world.unitTypes().get(unitType);
         int taken = def.populationCost();
-        int limit = Math.min(BuildingRules.maxPopulation(world, city), CityRules.MAX_WORK_AREA) - taken;
+        int limit = Math.min(BuildingRules.maxPopulation(world, city), CityWorkers.MAX_WORK_AREA) - taken;
         int sets = YieldWeights.FOR_UNIT.length;
-        int[][] food = new int[sets][CityRules.MAX_WORK_AREA + 1];
-        int[][] shields = new int[sets][CityRules.MAX_WORK_AREA + 1];
+        int[][] food = new int[sets][CityWorkers.MAX_WORK_AREA + 1];
+        int[][] shields = new int[sets][CityWorkers.MAX_WORK_AREA + 1];
         int[] known = new int[sets];
         for (int w = 0; w < sets; w++) {
             known[w] = yields(world, city, YieldWeights.FOR_UNIT[w], food[w], shields[w]);
@@ -89,13 +91,13 @@ public final class GrowthPlan {
      */
     public static boolean ready(World world, int city, int unitType) {
         UnitDef def = world.unitTypes().get(unitType);
-        int turns = CityRules.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityRules.cityShields(world, city));
+        int turns = CityProduction.turnsToBuild(def.cost(), world.cities().shieldStock(city), CityYield.cityShields(world, city));
         if (turns < 0) {
             return false;
         }
         int population = world.cities().population(city);
-        int surplus = CityRules.cityFoodSurplus(world, city);
-        int box = CityRules.growthFood(world, city);
+        int surplus = CityYield.cityFoodSurplus(world, city);
+        int box = CityWorkers.growthFood(world, city);
         // Рост за время постройки — по нынешнему излишку: грубо, но в ту сторону, что город не пересохнет.
         long grown = surplus <= 0 || box <= 0 ? 0 : (world.cities().foodStock(city) + (long) surplus * turns) / box;
         long expected = Math.min(population + grown, BuildingRules.maxPopulation(world, city));
@@ -114,7 +116,7 @@ public final class GrowthPlan {
         }
         int need = Math.min(keepSize(world, city, unitType) + world.unitTypes().get(unitType).populationCost(),
                 BuildingRules.maxPopulation(world, city));
-        return world.cities().population(city) >= need || CityRules.cityFoodSurplus(world, city) > 0;
+        return world.cities().population(city) >= need || CityYield.cityFoodSurplus(world, city) > 0;
     }
 
     /**
@@ -191,12 +193,12 @@ public final class GrowthPlan {
      * @return при скольких жителях округа кончается: дальше урожай не растёт
      */
     private static int yields(World world, int city, int weights, int[] food, int[] shields) {
-        int[] area = new int[CityRules.MAX_WORK_AREA];
-        int count = CityRules.workArea(world, world.cities().tile(city), area);
+        int[] area = new int[CityWorkers.MAX_WORK_AREA];
+        int count = CityWorkers.workArea(world, world.cities().tile(city), area);
         int owner = world.cities().owner(city);
         int center = world.cities().tile(city);
-        food[0] = CityRules.food(world, center);
-        shields[0] = CityRules.shields(world, center);
+        food[0] = CityYield.food(world, center);
+        shields[0] = CityYield.shields(world, center);
         long taken = 0;
         int known = 0;
         while (true) {
@@ -210,7 +212,7 @@ public final class GrowthPlan {
                     continue;
                 }
                 int value = YieldWeights.value(weights, tileFood(world, city, tile), tileShields(world, city, tile),
-                        CityRules.commerce(world, tile));
+                        CityYield.commerce(world, tile));
                 if (value > bestValue) {
                     bestValue = value;
                     best = i;
@@ -228,10 +230,10 @@ public final class GrowthPlan {
     }
 
     private static int tileFood(World world, int city, int tile) {
-        return CityRules.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
+        return CityYield.food(world, tile) + BuildingRules.tileBonus(world, city, tile, 0);
     }
 
     private static int tileShields(World world, int city, int tile) {
-        return CityRules.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1);
+        return CityYield.shields(world, tile) + BuildingRules.tileBonus(world, city, tile, 1);
     }
 }
