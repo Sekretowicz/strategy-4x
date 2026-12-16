@@ -97,6 +97,28 @@ abstract class HouseKit extends LandmarkKit {
                 box(x, y, w, d, h, 0, col, win(pp.accent, rows, 2));
                 gable(x, y, w, d, h, h * .3, pp.roof, col, r.nextBoolean(), .07);
             }
+            case TERRACE -> {                        // побелённый дом с плоской крышей-террасой, голубые ставни, иногда купол-часовня
+                box(x, y, w, d, h * .9, 0, pp.wall, win(rgb(64, 112, 172), rows, 2));
+                box(x - .02, y - .02, w + .04, d + .04, 2, h * .9, pp.wall2);
+                box(x + w * .08, y + d * .08, w * .5, d * .5, h * .38, h * .9 + 2, pp.wall, win(rgb(64, 112, 172), 1, 1));
+                if (r.nextDouble() < .35) {
+                    dome(x + w * .33, y + d * .33, Math.min(w, d) * .2, h * 1.28 + 2, rgb(64, 112, 172), 1.0);
+                }
+            }
+            case ARCADE -> {                         // итальянский дом: аркада внизу, жилые окна выше, низкая терракотовая кровля
+                Color col = skin.lowTones[r.nextInt(skin.lowTones.length)];
+                box(x, y, w, d, h, 0, col, win(rgb(64, 112, 172), rows, 2));
+                int n = Math.max(2, (int) Math.round(w * 2.2));
+                for (int i = 0; i < n; i++) {
+                    roundArch(x + (i + .5) * w / n, y + d + .004, w / n * .62, 0, h * .42, rgb(70, 52, 46));
+                }
+                hip(x, y, w, d, h, h * .22, pp.roof, .08);
+            }
+            case HIP_VILLA -> {                      // вилла: два этажа, ставни, пологая вальмовая кровля
+                Color col = skin.lowTones[r.nextInt(skin.lowTones.length)];
+                box(x, y, w, d, h * 1.05, 0, col, win(rgb(64, 112, 172), Math.max(2, rows), 2));
+                hip(x, y, w, d, h * 1.05, h * .42, pp.roof, .1);
+            }
             case BROWNSTONE -> {                     // браунстоун, как в Гарлеме: бурый кирпич, карниз, крыльцо
                 Color col = BROWNSTONES[r.nextInt(BROWNSTONES.length)];
                 box(x, y, w, d, h * .85, 0, col, win(rgb(236, 216, 150), Math.max(1, floorDiv(h * .85, 11)), 2));

@@ -19,6 +19,8 @@ final class CitySkin {
         ROW_HOUSE, PAGODA_ROW, FLAT_HOUSE, PASTEL_GABLE, BROWNSTONE, SPIKE_OCHRE,
         /** Европа, средневековье: фахверк с нависающим верхним этажом, под черепицей или соломой; каменный дом со сланцем. */
         HALF_TIMBER, HALF_TIMBER_THATCH, STONE_HOUSE,
+        /** Средиземноморье: побелённый дом с плоской крышей-террасой, дом с аркадой, вилла с низкой вальмовой кровлей. */
+        TERRACE, ARCADE, HIP_VILLA,
         /** Восточная Азия: серая черепица с обычным скатом, соломенная пирамидальная кровля, двор за низкой стеной, плоская крыша. */
         GRAY_GABLE, THATCH_HIP, COURTYARD, FLAT_BOX,
         /** Америка до и после европейцев: соломенная палапа, глинобитные дома с балками, фальшфасад, коммерческое здание XIX века. */
@@ -221,7 +223,8 @@ final class CitySkin {
                     new House[][] {h(House.CABIN, House.CABIN, House.CABIN, House.DUGOUT, House.DUGOUT),
                             h(House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER, House.HALF_TIMBER_THATCH,
                                     House.HALF_TIMBER_THATCH, House.STONE_HOUSE, House.STONE_HOUSE),
-                            h(House.ROW_HOUSE, House.ROW_HOUSE, House.ROW_HOUSE, House.PLASTER_GABLE), modern},
+                            h(House.ROW_HOUSE, House.ROW_HOUSE, House.PLASTER_GABLE, House.FLAT_BOX, House.FLAT_BOX, House.FLAT_BOX,
+                                    House.FLAT_HOUSE, House.FLAT_HOUSE), modern},
                     new Icon[][] {ic(Icon.HALL), ic(Icon.CHURCH), ic(Icon.CHURCH), ic(Icon.CHURCH, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.HALL_STELE, Centre.HALL_STELE, Centre.HALL_STELE),
                             cs(Centre.CHURCH, Centre.MINSTER, Centre.GOTHIC),
@@ -296,9 +299,10 @@ final class CitySkin {
                     new Color[] {c(238, 234, 224), c(214, 200, 176), c(200, 120, 90), c(168, 190, 200)},
                     new Color[] {c(240, 232, 214), c(236, 214, 170), c(226, 176, 140), c(238, 226, 200), c(228, 206, 170)}, paneBlue,
                     Tree.CYPRESS, Crown.GREEN_DOME, LowRoof.HIP, Tower.CAMPANILE,
-                    new House[][] {h(House.TILED_HUT, House.TILED_HUT, House.TILED_HUT, House.MUD_BOX),
-                            h(House.LOW_GABLE, House.LOW_GABLE, House.PASTEL_GABLE),
-                            h(House.PASTEL_GABLE, House.PASTEL_GABLE, House.PASTEL_GABLE, House.LOW_GABLE), modern},
+                    new House[][] {h(House.TILED_HUT, House.TILED_HUT, House.TILED_HUT, House.TERRACE, House.TERRACE),
+                            h(House.LOW_GABLE, House.PASTEL_GABLE, House.TERRACE, House.TERRACE, House.ARCADE, House.HIP_VILLA),
+                            h(House.PASTEL_GABLE, House.HIP_VILLA, House.HIP_VILLA, House.ARCADE, House.ARCADE, House.TERRACE,
+                                    House.TERRACE), modern},
                     new Icon[][] {ic(Icon.TEMPLE), ic(Icon.AQUEDUCT), ic(Icon.COLONNADE), ic(Icon.CLASSIC_DOME, Icon.SIGNATURE)},
                     new Centre[][] {cs(Centre.TEMPLE, Centre.TEMPLE, Centre.TEMPLE), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO),
                             cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO), cs(Centre.BASILICA, Centre.DOME_CHURCH, Centre.DUOMO)},
