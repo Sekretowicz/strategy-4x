@@ -45,7 +45,7 @@ public final class MoodRules {
         if (!params.active()) {
             return pack(0, workers, 0, entertainers);
         }
-        int content = Math.min(workers, params.contentCitizens());
+        int content = Math.min(workers, world.contentCitizens(world.cityOwner(city)));
         int unhappy = workers - content;
         int resentful = Math.min(content, resentful(world, city));
         content -= resentful;
@@ -114,7 +114,7 @@ public final class MoodRules {
             return 0;
         }
         int workers = Math.min(CityRules.citizens(world, city), CityRules.workingCitizens(world, city));
-        int content = Math.min(workers, params.contentCitizens());
+        int content = Math.min(workers, world.contentCitizens(world.cityOwner(city)));
         return workers - content | Math.min(content, resentful(world, city)) << 16;
     }
 

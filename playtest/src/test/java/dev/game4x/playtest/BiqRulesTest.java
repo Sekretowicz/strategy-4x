@@ -148,4 +148,16 @@ class BiqRulesTest {
         assertThatThrownBy(() -> biq.tech("Warp Drive")).isInstanceOf(BiqRules.UnknownName.class);
         assertThatThrownBy(() -> biq.building("Death Star")).isInstanceOf(BiqRules.UnknownName.class);
     }
+
+    @Test
+    void difficultyLevelsComeFromTheDiffSection() {
+        var levels = biq.rules().mood().levels();
+
+        assertThat(levels).extracting(level -> level.name()).containsExactly("Chieftain", "Warlord", "Regent",
+                "Monarch", "Emperor", "Demigod", "Deity", "Sid");
+        assertThat(levels).extracting(level -> level.costFactor()).containsExactly(20, 12, 10, 9, 8, 7, 6, 4);
+        assertThat(levels.get(0).contentCitizens()).isEqualTo(4);
+        assertThat(levels.get(2).contentCitizens()).isEqualTo(2);
+        assertThat(levels.get(2).researchCostPermille()).isEqualTo(1000);
+    }
 }

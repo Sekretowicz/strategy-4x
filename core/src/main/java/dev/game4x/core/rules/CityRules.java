@@ -1357,8 +1357,13 @@ public final class CityRules {
 
     /** Щиты города за ход вместе с процентами построек (фабрика); в беспорядках — ноль. */
     public static int cityShields(World world, int city) {
-        return MoodRules.disorder(world, city) ? 0
-                : BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
+        if (MoodRules.disorder(world, city)) {
+            return 0;
+        }
+        int shields = BuildingRules.boosted(world, city, Stat.SHIELDS, cityYield(world, city, 1));
+        var level = world.difficultyDef();
+        // Сложность: щиты городов ИИ умножаются на 10 / cost factor (на Regent — без изменений).
+        return level == null || world.playerHuman(world.cityOwner(city)) ? shields : level.aiShields(shields);
     }
 
     /** Торговля города за ход; в беспорядках — ноль, а с ней нет ни науки, ни налогов. */

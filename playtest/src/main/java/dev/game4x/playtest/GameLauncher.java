@@ -135,6 +135,8 @@ public final class GameLauncher extends JFrame {
     private final JSpinner turns = new JSpinner(new SpinnerNumberModel(DEFAULT_TURNS, 1, 2000, 10));
     private final JSpinner seed = new JSpinner(new SpinnerNumberModel(1, 0, Integer.MAX_VALUE, 1));
     private final JCheckBox fog = new JCheckBox("Fog of war", true);
+    /** Уровень сложности (секция DIFF сценария); по умолчанию — «Regent», где правила не искажены. */
+    private final JComboBox<String> difficulty = new JComboBox<>();
     private final JCheckBox autoplay = new JCheckBox("AI plays for me too (watch)");
     private final JCheckBox sound = new JCheckBox("Sound", true);
     private final JComboBox<String> window = new JComboBox<>(new String[] {"1280x800", "1600x900", "1920x1080"});
@@ -325,6 +327,14 @@ public final class GameLauncher extends JFrame {
         worldRow.add(worldButton, BorderLayout.EAST);
         add.row("World", worldRow);
         add.row("Barbarians", barbarians);
+        List<dev.game4x.core.data.DifficultyDef> levels = biq.rules().mood().levels();
+        for (dev.game4x.core.data.DifficultyDef level : levels) {
+            difficulty.addItem(level.name());
+        }
+        if (!levels.isEmpty()) {
+            difficulty.setSelectedIndex(Math.min(dev.game4x.core.world.World.DEFAULT_DIFFICULTY, levels.size() - 1));
+            add.row("Difficulty", difficulty);
+        }
         add.row("Map seed", seed);
         JPanel winPanel = new JPanel(new GridLayout(0, 3, 6, 0));
         wins.values().forEach(winPanel::add);
@@ -791,7 +801,7 @@ public final class GameLauncher extends JFrame {
         launch("Starting " + spec.civs().get(0) + " on seed " + spec.seeds()[0], "run.cmd",
                 "spec:" + file.toAbsolutePath(), "seed:" + spec.seeds()[0], "fog:" + (fog.isSelected() ? "on" : "off"),
                 "ai:" + (autoplay.isSelected() ? "all" : "on"), "sound:" + (sound.isSelected() ? "on" : "off"),
-                "window:" + window.getSelectedItem());
+                "window:" + window.getSelectedItem(), "difficulty:" + Math.max(0, difficulty.getSelectedIndex()));
     }
 
     // ---- Continue

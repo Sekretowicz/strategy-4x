@@ -1510,10 +1510,12 @@ public final class PrototypeGame extends ApplicationAdapter {
     private void openGameMenu() {
         if (record == null) {
             popups.show(Popup.text("Game").title("Game").width(360).cancellable()
-                    .items("Load game...", "Quit"), (closed, ok) -> {
+                    .items("Load game...", "Difficulty...", "Quit"), (closed, ok) -> {
                         if (ok && closed.item() == 0) {
                             openLoadMenu();
                         } else if (ok && closed.item() == 1) {
+                            openDifficultyMenu();
+                        } else if (ok && closed.item() == 2) {
                             Gdx.app.exit();
                         }
                     });
@@ -1522,7 +1524,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         popups.show(Popup.text("Turn " + record.turn() + ". The game is saved after every turn to "
                         + record.file().getFileName().toString().replaceFirst("\\.json$", ".save") + ".")
                 .title("Game").width(440).cancellable()
-                .items("Save game as...", "Load game... (Ctrl+L)", "Turn note (F10)", "Statistics", "Quit"),
+                .items("Save game as...", "Load game... (Ctrl+L)", "Turn note (F10)", "Statistics", "Difficulty...", "Quit"),
                 (closed, ok) -> {
                     if (!ok) {
                         return;
@@ -1532,9 +1534,39 @@ public final class PrototypeGame extends ApplicationAdapter {
                         case 1 -> openLoadMenu();
                         case 2 -> openNote();
                         case 3 -> openStats();
-                        case 4 -> Gdx.app.exit();
+                        case 4 -> openDifficultyMenu();
+                        case 5 -> Gdx.app.exit();
                         default -> {
                         }
+                    }
+                });
+    }
+
+    /** Уровень сложности с запуска ({@code s4x.difficulty}): номер уровня; нет такого — по умолчанию. */
+    private void applyStartDifficulty() {
+        Integer level = Integer.getInteger("s4x.difficulty");
+        if (level != null && level >= 0 && level < world.difficultyLevels().size()) {
+            world.setDifficulty(level);
+        }
+    }
+
+    /** «Difficulty»: смена уровня на лету; действует с ближайших расчётов (щиты ИИ, цена технологий, довольные). */
+    private void openDifficultyMenu() {
+        java.util.List<dev.game4x.core.data.DifficultyDef> levels = world.difficultyLevels();
+        if (levels.isEmpty()) {
+            panel.showNote("This game has no difficulty levels");
+            return;
+        }
+        String[] labels = new String[levels.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = levels.get(i).name() + (i == world.difficulty() ? "  (current)" : "");
+        }
+        popups.show(Popup.text("Difficulty can be changed at any time; it applies from the next calculation.")
+                .title("Difficulty").width(440).cancellable().items(labels), (closed, ok) -> {
+                    if (ok) {
+                        world.setDifficulty(closed.item());
+                        refresh();
+                        panel.showNote("Difficulty: " + levels.get(closed.item()).name());
                     }
                 });
     }
@@ -1856,6 +1888,7 @@ public final class PrototypeGame extends ApplicationAdapter {
         advisors.setResourceIcons(resourceIcons);
         cityScreen.setResourceIcons(resourceIcons);
         world = shown;
+        applyStartDifficulty();
         activePlayer = 0;
         pendingCityClick = World.NONE;
         combatRandom = new SplittableRandom(Long.getLong("s4x.combatseed", 1L));

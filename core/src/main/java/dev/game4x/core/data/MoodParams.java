@@ -16,11 +16,26 @@ package dev.game4x.core.data;
  *                          довольный в нём недоволен
  * @param hurryGold         сколько золота стоит недостающий щит, когда производство ускоряют за
  *                          деньги; с пустым ящиком щитов — вдвое больше. Ноль — за деньги не ускоряют
+ * @param levels            уровни сложности по возрастанию; пустой список — сложности нет
  * @param occupation        захваченные города и чужие жители; {@link OccupationParams#NONE} — захват
  *                          без последствий
  */
 public record MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
-                         int hurryShields, int resentmentTurns, int hurryGold, OccupationParams occupation) {
+                         int hurryShields, int resentmentTurns, int hurryGold, OccupationParams occupation,
+                         java.util.List<DifficultyDef> levels) {
+
+    /** Настроение без уровней сложности. */
+    public MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
+                      int hurryShields, int resentmentTurns, int hurryGold, OccupationParams occupation) {
+        this(contentCitizens, militaryPolice, entertainerLuxury, celebrationSize, hurryShields, resentmentTurns,
+                hurryGold, occupation, java.util.List.of());
+    }
+
+    /** То же настроение с уровнями сложности (из DIFF); пустой список — сложности в игре нет. */
+    public MoodParams withLevels(java.util.List<DifficultyDef> list) {
+        return new MoodParams(contentCitizens, militaryPolice, entertainerLuxury, celebrationSize, hurryShields,
+                resentmentTurns, hurryGold, occupation, list);
+    }
 
     /** Настроение без последствий захвата. */
     public MoodParams(int contentCitizens, int militaryPolice, int entertainerLuxury, int celebrationSize,
@@ -32,7 +47,7 @@ public record MoodParams(int contentCitizens, int militaryPolice, int entertaine
     /** То же настроение с другими числами о захваченных городах. */
     public MoodParams withOccupation(OccupationParams params) {
         return new MoodParams(contentCitizens, militaryPolice, entertainerLuxury, celebrationSize, hurryShields,
-                resentmentTurns, hurryGold, params);
+                resentmentTurns, hurryGold, params, levels);
     }
 
     /** Настроение с принудительным трудом, без ускорения за золото. */
@@ -51,6 +66,7 @@ public record MoodParams(int contentCitizens, int militaryPolice, int entertaine
 
     public MoodParams {
         occupation = occupation == null ? OccupationParams.NONE : occupation;
+        levels = levels == null ? java.util.List.of() : java.util.List.copyOf(levels);
         if (hurryShields < 0 || resentmentTurns < 0 || hurryGold < 0) {
             throw new IllegalArgumentException("Hurry numbers must not be negative");
         }

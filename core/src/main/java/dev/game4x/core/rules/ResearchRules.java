@@ -178,7 +178,9 @@ public final class ResearchRules {
 
     /** Сколько колб стоит технология. */
     public static int cost(World world, int tech) {
-        return Math.max(1, world.techs().get(tech).cost() * world.rules().techRate() / 10);
+        long base = (long) world.techs().get(tech).cost() * world.rules().techRate();
+        var level = world.difficultyDef();
+        return (int) Math.max(1, level == null ? base / 10 : base * level.researchCostPermille() / 10_000);
     }
 
     /** Сколько колб за ход дают города игрока. */

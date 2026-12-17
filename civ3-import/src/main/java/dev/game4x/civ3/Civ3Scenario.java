@@ -1176,7 +1176,24 @@ public record Civ3Scenario(String title, World world, Map<String, Integer> resou
             }
         }
         return new MoodParams(Math.max(0, content), police, entertainer, CELEBRATION_SIZE, HURRY_SHIELDS,
-                RESENTMENT_TURNS, HURRY_GOLD).withOccupation(occupation(biq));
+                RESENTMENT_TURNS, HURRY_GOLD).withOccupation(occupation(biq)).withLevels(difficulties(biq));
+    }
+
+    /**
+     * Уровни сложности из секции DIFF: название (смещение 0, 64 байта), довольные от рождения (+64), «cost factor»
+     * (+100; сверено с цифрами форума: 20, 12, 10, 9, 8, 7, 6, 4) и лишние стартовые войска ИИ (+72, +76).
+     * Остальные числа записи (+68, +80…+96, +104…+112) пока не истолкованы и не читаются.
+     */
+    public static List<dev.game4x.core.data.DifficultyDef> difficulties(BiqFile biq) {
+        List<dev.game4x.core.data.DifficultyDef> levels = new ArrayList<>();
+        for (BiqFile.Record record : biq.section("DIFF")) {
+            if (record.length() < 104) {
+                continue;
+            }
+            levels.add(new dev.game4x.core.data.DifficultyDef(record.string(0, 64).trim(), record.int32(64),
+                    record.int32(100), Math.max(0, record.int32(72)), Math.max(0, record.int32(76))));
+        }
+        return levels;
     }
 
     /**

@@ -61,3 +61,4 @@
 | Экономика и города | [`design/economy.md`](design/economy.md) | 4 |
 | Моддинг | [`design/modding.md`](design/modding.md) | 3 |
 | Открытые вопросы (там же решения по ИИ производства, оценке армий и ядру дипломатии) | [`design/open-questions.md`](design/open-questions.md) | 126 |
+- Сложность (2026-12-17): уровни из DIFF сценария, выбор в окне запуска (`difficulty:N`) и меню игры (Esc → Difficulty), меняется на лету; по умолчанию Regent. Применены cost factor (наука у всех, щиты у ИИ) и довольные у человека; остальные поля DIFF не истолкованы.

@@ -4,6 +4,7 @@ import dev.game4x.core.view.WorldEvents;
 import dev.game4x.core.data.AttitudeParams;
 import dev.game4x.core.data.BuildingDef;
 import dev.game4x.core.data.CityGovernor;
+import dev.game4x.core.data.DifficultyDef;
 import dev.game4x.core.data.CivDef;
 import dev.game4x.core.data.GameRules;
 import dev.game4x.core.data.Job;
@@ -192,6 +193,8 @@ public final class World {
     private final long[] contacts;
     /** Ходит ли за игрока человек: бит на игрока. ИИ сам договаривается только с компьютерными игроками. */
     private final long[] playerHuman;
+    /** Номер текущего уровня сложности в {@code rules().mood().levels()}; меняется на лету. */
+    private int difficulty = -1;
     /** Посольства: бит на направленную пару {@code [player * owners + host]} — посольство игрока в столице host. */
     private final long[] embassies;
     /** Внедрённые шпионы: бит на направленную пару {@code [player * owners + host]} — шпион игрока у host. */
@@ -1433,6 +1436,40 @@ public final class World {
     /** Ходит ли за игрока человек; по умолчанию — нет. */
     public boolean playerHuman(int player) {
         return Bits.get(playerHuman, player);
+    }
+
+    /** Уровни сложности правил; пустой список — их нет. */
+    public List<DifficultyDef> difficultyLevels() {
+        return rules.mood().levels();
+    }
+
+    /** Текущий уровень сложности: номер в {@link #difficultyLevels()}, при отсутствии — {@link #NONE}. */
+    public int difficulty() {
+        List<DifficultyDef> levels = difficultyLevels();
+        return levels.isEmpty() ? NONE : difficulty < 0 ? Math.min(DEFAULT_DIFFICULTY, levels.size() - 1) : difficulty;
+    }
+
+    /** Уровень сложности по умолчанию — третий («Regent»): на нём правила Civ3 не искажены. */
+    public static final int DEFAULT_DIFFICULTY = 2;
+
+    /** Меняет сложность; действует со следующего расчёта (город, исследование), мир не перестраивается. */
+    public void setDifficulty(int level) {
+        if (level < 0 || level >= difficultyLevels().size()) {
+            throw new IllegalArgumentException("No difficulty level " + level);
+        }
+        difficulty = level;
+    }
+
+    /** Сколько жителей города рождаются довольными: у человека — по сложности, у ИИ — по правилам. */
+    public int contentCitizens(int owner) {
+        DifficultyDef def = owner >= 0 && playerHuman(owner) ? difficultyDef() : null;
+        return def != null ? def.contentCitizens() : rules.mood().contentCitizens();
+    }
+
+    /** Определение текущего уровня или {@code null}. */
+    public DifficultyDef difficultyDef() {
+        int level = difficulty();
+        return level == NONE ? null : difficultyLevels().get(level);
     }
 
     public void setPlayerHuman(int player, boolean human) {
@@ -2914,6 +2951,7 @@ public final class World {
             }
             case PRINT_OTHER -> {
                 hash = mix(hash, turn);
+                hash = mix(hash, difficulty);
                 hash = mix(hash, (long) winner << 8 | winKind & 0xFF);
                 hash = mix(hash, campCount);
                 for (int camp = 0; camp < campCount; camp++) {
