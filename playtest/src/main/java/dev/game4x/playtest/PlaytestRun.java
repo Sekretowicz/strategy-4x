@@ -455,7 +455,7 @@ public final class PlaytestRun {
             }
         }
         GameRules rules = rules();
-        world = world(civs, startTypes, rules);
+        world = world(civs, startTypes, rules, human);
         biq.verify(world, rules);
         header(world, civs, rules);
 
@@ -689,8 +689,8 @@ public final class PlaytestRun {
 
     /**
      * Стартовые юниты игрока этой цивилизации: названные спекой — всем одинаково, а без них — как в оригинале: «Start
-     * Unit 1» и «Start Unit 2» правил файла, экспансионистам ещё «Scout». Добавок за уровень сложности (у Civ3 — ИИ
-     * на высоких уровнях) нет: уровня сложности у плейтеста нет.
+     * Unit 1» и «Start Unit 2» правил файла, экспансионистам ещё «Scout». Добавки ИИ за уровень сложности
+     * ({@code s4x.difficulty}) раздаёт {@link dev.game4x.core.ai.StartForces}.
      */
     static List<String> startUnits(PlaytestSpec spec, BiqRules biq, CivDef civ) {
         if (spec.startUnits() != null) {
@@ -703,7 +703,7 @@ public final class PlaytestRun {
         return units;
     }
 
-    private World world(List<CivDef> civs, int[][] startTypes, GameRules rules) {
+    private World world(List<CivDef> civs, int[][] startTypes, GameRules rules, int human) {
         PlaytestSpec.MapSpec map = spec.map();
         MapGenParams params = MapGenParams.builder(seed).continents(map.continents()).landPercent(map.land())
                 .islandsPercent(map.islands()).waterBodiesPercent(map.waters()).hillsPercent(map.hills())
@@ -716,9 +716,20 @@ public final class PlaytestRun {
                     + " players");
         }
         World world = new World(generated, rules, biq.units(), biq.techs(), civs, biq.buildings());
+        // Уровень сложности партии: s4x.difficulty (окно запуска, run.cmd difficulty:N); без него — Regent.
+        Integer level = Integer.getInteger("s4x.difficulty");
+        if (level != null && level >= 0 && level < world.difficultyLevels().size()) {
+            world.setDifficulty(level);
+        }
+        List<String> rulesStart = biq.startUnits().units();
+        int start1 = rulesStart.size() > 0 ? biq.unitIndex(rulesStart.get(0)) : World.NONE;
+        int start2 = rulesStart.size() > 1 ? biq.unitIndex(rulesStart.get(1)) : World.NONE;
         for (int player = 0; player < civs.size(); player++) {
             for (int type : startTypes[player]) {
                 world.addUnit(type, player, generated.startTile(player));
+            }
+            if (spec.startUnits() == null && player != human) {
+                dev.game4x.core.ai.StartForces.add(world, player, generated.startTile(player), start1, start2);
             }
             for (int other = player + 1; spec.peace() && other < civs.size(); other++) {
                 DiplomacyRules.lock(world, player, other, false);

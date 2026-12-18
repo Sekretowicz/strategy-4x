@@ -26,8 +26,8 @@ class DifficultyTest {
     private static final List<UnitDef> UNITS = List.of(
             new UnitDef("warrior", 10, 1, 1, 1, 3, Set.of(UnitRules.TAG_BUILDABLE), List.of(), List.of()));
     private static final List<DifficultyDef> LEVELS = List.of(
-            new DifficultyDef("Chieftain", 4, 20, 0, 0), new DifficultyDef("Warlord", 3, 12, 0, 0),
-            new DifficultyDef("Regent", 2, 10, 0, 0), new DifficultyDef("Sid", 1, 4, 1, 1));
+            new DifficultyDef("Chieftain", 4, 20, 0, 0, 0, 0), new DifficultyDef("Warlord", 3, 12, 0, 0, 0, 0),
+            new DifficultyDef("Regent", 2, 10, 0, 0, 0, 0), new DifficultyDef("Sid", 1, 4, 1, 1, 2, 4));
 
     private final DiamondGrid grid = new DiamondGrid(40, 40, false);
 
@@ -94,5 +94,19 @@ class DifficultyTest {
         World b = world(true);
         b.setDifficulty(3);
         assertThat(a.fingerprint()).isNotEqualTo(b.fingerprint());
+    }
+
+    @Test
+    void startForcesAddTheLevelsUnitsForAiOnly() {
+        World world = world(true);
+        world.setPlayerHuman(0, true);
+        world.setDifficulty(3);
+        int tile = grid.indexOf(10, 10);
+
+        assertThat(dev.game4x.core.ai.StartForces.add(world, 0, tile, 0, 0)).isZero();
+        // Sid: 1 защитник, нападающих нет (нет типа с атакой больше защиты), добавки 2 + 4.
+        int added = dev.game4x.core.ai.StartForces.add(world, 1, tile, 0, 0);
+        assertThat(added).isEqualTo(1 + 2 + 4);
+        assertThat(world.firstUnitAt(tile)).isNotEqualTo(World.NONE);
     }
 }

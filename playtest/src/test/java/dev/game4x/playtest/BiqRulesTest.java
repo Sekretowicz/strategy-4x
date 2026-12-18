@@ -159,5 +159,9 @@ class BiqRulesTest {
         assertThat(levels.get(0).contentCitizens()).isEqualTo(4);
         assertThat(levels.get(2).contentCitizens()).isEqualTo(2);
         assertThat(levels.get(2).researchCostPermille()).isEqualTo(1000);
+        var sid = levels.get(7);
+        assertThat(tuple(sid.aiDefenders(), sid.aiAttackers(), sid.aiExtraStart1(), sid.aiExtraStart2()))
+                .isEqualTo(tuple(12, 6, 2, 4));
+        assertThat(levels.get(0).aiDefenders() + levels.get(2).aiDefenders()).isZero();
     }
 }
